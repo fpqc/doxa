@@ -138,7 +138,7 @@ internal fun UserAccessDialog(panel: LibraryUsers) {
                                 OutlinedButton({ confirm = pending }) { Text("Review pending change") }
                                 TextButton({ discard = true }) { Text("Forget local retry") }
                             }
-                            Button({ panel.addReader() }, Modifier.fillMaxWidth()) { Text("Add a reader") }
+                            Button({ panel.addReader() }, Modifier.fillMaxWidth()) { Text("Enroll new device for someone else") }
                             for (row in roster.people.sortedByDescending { it.isOwner }) {
                                 HorizontalDivider()
                                 TextButton({ person = row }, Modifier.fillMaxWidth()) {

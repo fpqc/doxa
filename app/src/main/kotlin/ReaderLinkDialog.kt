@@ -22,18 +22,19 @@ import kotlinx.coroutines.launch
 
 /** Reader grants have two public QRs. Neither scan authorizes a connection or an assignment. */
 @Composable
-internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -> Unit) {
+internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -> Unit, onSelf: () -> Unit) {
     val scope = rememberCoroutineScope()
     val device = link.device
     val request = link.assignment?.request ?: link.request
     var scanning by remember(link, owner) { mutableStateOf(false) }
+    var resumeOnly by remember(link, owner) { mutableStateOf(false) }
     var forget by remember(link, owner, request, device) { mutableStateOf(false) }
     val dismiss = { if (!link.busy) onDismiss() }
     val title = when {
         forget -> "Forget this reader key?"
         owner && device != null -> "Reader approved"
         owner && link.recovery != null -> "Recover a device"
-        owner -> "Add a reader"
+        owner -> "Enroll new device"
         device != null -> "Reader access"
         else -> "Join a library"
     }
@@ -71,9 +72,22 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
                             }
                         }
                         owner && request == null -> {
-                            link.recovery?.let { Text("Restore access to " + it.displayName + " with a new key. Existing permissions and reading history stay in place.") }
+                            val recovery = link.recovery
+                            if (recovery != null) {
+                                Text("Restore access to " + recovery.displayName + " with a new key. Existing permissions and reading history stay in place.")
+                            } else {
+                                EnrollmentRecipient(myself = false, enabled = !link.busy, switch = onSelf)
+                                ReaderForm(link)
+                                if (remember(link) { link.hasHeldRequest }) {
+                                    TextButton({ resumeOnly = true; scanning = true }, enabled = !link.busy) {
+                                        Text("Scan a saved request")
+                                    }
+                                }
+                            }
                             Text("On the new phone, open Link devices → Join as a reader → Create reader request. Scan that code here.")
-                            Button({ scanning = true }, enabled = !link.busy) { Text("Scan reader request") }
+                            Button({ scanning = true }, enabled = !link.busy && (recovery != null || link.draft.ready)) {
+                                Text("Scan reader request")
+                            }
                         }
                         owner -> ApproveReader(link, requireNotNull(request)) { scanning = true }
                         else -> {
@@ -94,7 +108,7 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
                                     }
                                 }
                                 request != null -> {
-                                    Text("On the owner’s phone, open Link devices → Add a reader → Scan reader request. Compare the fingerprints, then scan the approval here.")
+                                    Text("Ask the owner to scan this request under Enroll new device → For someone else. Compare the fingerprints, then scan the approval here.")
                                     ReaderCode(request, viewport, "Reader request. Scan on the owner’s phone.", request::render)
                                     ReaderFingerprint(request.label, request.fingerprint)
                                     Button({ scanning = true }, enabled = !link.busy) { Text("Scan approval") }
@@ -120,9 +134,10 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
     if (scanning) CloudJoinScanner(
         onScan = { frame ->
             scanning = false
-            if (owner) link.scanRequest(frame) else link.scanApproval(frame)
+            if (owner) link.scanRequest(frame, resumeOnly) else link.scanApproval(frame)
+            resumeOnly = false
         },
-        onDismiss = { scanning = false },
+        onDismiss = { scanning = false; resumeOnly = false },
         title = if (owner) "Scan reader request" else "Scan approval",
         source = if (owner) "the reader request on the new phone" else "the approval on the owner’s phone",
     )
@@ -154,17 +169,36 @@ internal enum class ReaderRole(val wire: String, val title: String, val detail: 
 }
 
 @Composable
+private fun ReaderForm(link: ReaderLinks) {
+    val draft = link.draft
+    OutlinedTextField(draft.name, { link.editDraft(draft.copy(name = it)) }, Modifier.fillMaxWidth(), label = { Text("Person’s name") },
+        enabled = !link.busy, singleLine = true, isError = draft.invalid,
+        supportingText = if (draft.invalid) ({ Text("Use a shorter name without control characters.") }) else null)
+    Text("Choose role", style = MaterialTheme.typography.titleSmall)
+    Column(Modifier.selectableGroup()) {
+        for (option in listOf(ReaderRole.MANAGER, ReaderRole.FRIEND, ReaderRole.GUEST)) {
+            Row(Modifier.fillMaxWidth().selectable(draft.role == option, enabled = !link.busy, role = Role.RadioButton,
+                onClick = { link.editDraft(draft.copy(role = option)) }).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RadioButton(draft.role == option, onClick = null, enabled = !link.busy)
+                Column {
+                    Text(option.title, style = MaterialTheme.typography.titleSmall)
+                    Text(option.detail, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun ApproveReader(link: ReaderLinks, request: ReaderRequest, rescan: () -> Unit) {
     val activity = LocalActivity.current
     val plan = link.assignment
     val recovery = link.recovery
-    var role by remember(request, plan, recovery) {
-        mutableStateOf((plan?.role ?: recovery?.role)?.let { ReaderRole.from(it) } ?: ReaderRole.GUEST)
-    }
-    var name by remember(request, plan, recovery) { mutableStateOf(plan?.displayName ?: recovery?.displayName.orEmpty()) }
-    val displayName = name.trim()
-    val invalid = displayName.any(Char::isISOControl) || displayName.encodeToByteArray().size > 64
-    var compared by remember(request, role, plan, name) { mutableStateOf(false) }
+    val review = link.review
+    val role = review.role
+    val displayName = review.displayName
+    var editing by remember(request, plan) { mutableStateOf(false) }
+    var compared by remember(request, plan, review) { mutableStateOf(false) }
     ReaderFingerprint(request.label, request.fingerprint)
     if (recovery != null) {
         Text("Restore " + recovery.displayName + " · " + role.title)
@@ -172,21 +206,12 @@ private fun ApproveReader(link: ReaderLinks, request: ReaderRequest, rescan: () 
         Text("Check this reader’s identity before restoring access. This device will receive the current permission and any shared reading history. Lost devices will keep access until revoked.")
         if (plan != null) Text("Recovery is pending. Retry the same request to check the server and finish setup.")
     } else if (plan == null) {
-        Text("Choose a name and permission for this person. All linked devices share this permission and a separate reading profile.")
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Reader name") },
-            enabled = !link.busy, singleLine = true, isError = invalid,
-            supportingText = if (invalid) ({ Text("Use a shorter name without control characters.") }) else null)
-        Column(Modifier.selectableGroup()) {
-            for (option in ReaderRole.entries) {
-                Row(Modifier.fillMaxWidth().selectable(role == option, enabled = !link.busy, role = Role.RadioButton,
-                    onClick = { role = option }).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    RadioButton(role == option, onClick = null, enabled = !link.busy)
-                    Column {
-                        Text(option.title, style = MaterialTheme.typography.titleSmall)
-                        Text(option.detail, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
+        if (editing || !link.draft.ready) {
+            ReaderForm(link)
+        } else {
+            Text(displayName + " · " + role.title, style = MaterialTheme.typography.titleMedium)
+            Text(role.detail, style = MaterialTheme.typography.bodySmall)
+            TextButton({ compared = false; editing = true }, enabled = !link.busy) { Text("Edit reader") }
         }
     } else {
         Text("Approval is pending. Retry the same request to check the server and finish setup.")
@@ -201,16 +226,16 @@ private fun ApproveReader(link: ReaderLinks, request: ReaderRequest, rescan: () 
     Text("Approve with your Owner key.", style = MaterialTheme.typography.bodySmall)
     if (activity == null) Text("Close this dialog and reopen Cloud Library to authorize access.")
     Button({
-        if (activity != null) link.assign(activity, role.wire, displayName, compared)
-    }, enabled = activity != null && !link.busy && compared && !invalid && displayName.isNotBlank()) {
+        if (activity != null) link.assign(activity, request, review, compared)
+    }, enabled = activity != null && !link.busy && compared && review.ready) {
         Text(when {
             recovery != null -> if (plan == null) "Restore access" else "Retry recovery"
-            plan == null -> "Grant ${role.title} access"
+            plan == null -> "Authorize device"
             else -> "Retry ${role.title} approval"
         })
     }
     if (plan == null) {
-        TextButton(rescan, enabled = !link.busy) { Text("Scan another request") }
+        TextButton({ compared = false; rescan() }, enabled = !link.busy && review.ready) { Text("Scan another request") }
     } else {
         val scope = rememberCoroutineScope()
         Text("Setting this aside keeps the request on this phone. It won’t cancel or revoke access. Scan the same code to resume.",

@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import io.github.fpqc.doxa.cloudlibrary.*
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerDevice
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerKeyInvitation
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerKeyReply
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.PrivateKey
@@ -97,7 +99,7 @@ private fun validateCommandPath(value: String) {
 internal data class CloudKey(
     val binding: Binding, val id: String, val purpose: Mode, val publicData: String,
     val hardware: String, val launcher: String? = null,
-    // Only the second-phone flow uses this tag. Existing manual keys keep their original line.
+    // Only promotion of an existing reading key uses this tag. SSH-first enrollment gets a normal Owner line.
     val requestedBy: String? = null,
     val generatedHere: Boolean = false,
 ) {
@@ -216,23 +218,33 @@ internal class CloudVault(context: Context) {
     }
 
     suspend fun generate(binding: Binding, purpose: Mode, launcher: String? = null,
-                         imported: ImportedIdentity? = null, requestedBy: String? = null): CloudKey = withContext(Dispatchers.IO) {
+                         imported: ImportedIdentity? = null, requestedBy: String? = null,
+                         invitedKeyId: String? = null): CloudKey = withContext(Dispatchers.IO) {
         val full = purpose == Mode.SHELL
+        if (invitedKeyId != null) {
+            require(full && imported == null && launcher == null && requestedBy == null)
+            require(UUID.fromString(invitedKeyId).run { version() == 4 && toString() == invitedKeyId })
+        }
         require(requestedBy == null || (full && imported == null && launcher == null))
         require(imported == null || full)
         if (forgettingOwner) throw SetupFailure("Finish forgetting the old Owner key before creating a replacement.")
         if (prefs.contains(slot(full))) throw SetupFailure("Forget the previous key before generating a replacement.")
         if (full && !secureLock.isDeviceSecure)
             throw SetupFailure("Set a secure screen lock before saving an Owner key.")
-        val id = UUID.randomUUID().toString()
+        val id = invitedKeyId ?: UUID.randomUUID().toString()
         val name = cloudSshAlias(binding, "$purpose:$id")
         val keys = store()
-        check(!keys.containsAlias(name))
         val pending = slot(full) + ".creating"
-        prefs.getString(pending, null)?.let { deleteAlias(it) }
-        check(prefs.edit().putString(pending, name).commit())
+        val previous = prefs.getString(pending, null)
+        // A stopped SSH-first enrollment can have a key but no published slot yet.
+        val resume = invitedKeyId != null && previous == name && keys.containsAlias(name)
+        if (!resume) {
+            check(!keys.containsAlias(name))
+            previous?.let { deleteAlias(it) }
+            check(prefs.edit().putString(pending, name).commit())
+        }
         try {
-            if (imported == null) {
+            if (!resume && imported == null) {
                 val spec = KeyGenParameterSpec.Builder(name, PURPOSE_SIGN)
                     .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
                     .setDigests(DIGEST_SHA256)
@@ -240,7 +252,7 @@ internal class CloudVault(context: Context) {
                 KeyPairGenerator.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore").apply {
                     initialize(spec.build())
                 }.generateKeyPair()
-            } else {
+            } else if (imported != null) {
                 val spec = KeyProtection.Builder(PURPOSE_SIGN).setDigests(DIGEST_SHA256, DIGEST_SHA512)
                     .setUserAuthenticationRequired(true).setUserAuthenticationParameters(900, AUTH)
                 if (imported.key.algorithm == "RSA") spec.setSignaturePaddings(SIGNATURE_PADDING_RSA_PKCS1)
@@ -266,7 +278,7 @@ internal class CloudVault(context: Context) {
             }
             record
         } catch (error: Exception) {
-            keys.deleteEntry(name)
+            if (!resume) keys.deleteEntry(name)
             if (error is SetupFailure || error is CancellationException) throw error
             throw SetupFailure("Android couldn’t save the key. Check your screen lock and try generating a new key.")
         }
@@ -306,8 +318,24 @@ internal class CloudVault(context: Context) {
         }
     }
 
-    private suspend fun login(key: CloudKey, authorize: () -> Unit) = withContext(Dispatchers.IO) {
-        val signer = try {
+    /** Sign only the typed invitation response. The private handle stays in the vault. */
+    suspend fun invitedReply(invitation: OwnerKeyInvitation, key: CloudKey, label: String,
+                             authorize: () -> Unit): OwnerKeyReply = withContext(Dispatchers.IO) {
+        fun current() {
+            authorize()
+            check(!forgettingOwner && key == admin && key == restore(true) && key.full &&
+                key.generatedHere && key.requestedBy == null && key.binding == invitation.issuer.binding.destination().adminBinding())
+        }
+        current()
+        invitation.checkFresh()
+        invitation.request(signer(key, ::current), key.id, label).also {
+            current()
+            check(it.publicData == key.publicData)
+        }
+    }
+
+    private fun signer(key: CloudKey, authorize: () -> Unit) =
+        try {
             val keys = store()
             val handle = keys.getKey(key.alias, null) as PrivateKey
             val actual = publicBlob(keys.getCertificate(key.alias).publicKey)
@@ -316,6 +344,9 @@ internal class CloudVault(context: Context) {
         } catch (_: Exception) {
             throw SetupFailure("Android can’t open this key. Forget it in Cloud Library and enroll a replacement.")
         }
+
+    private suspend fun login(key: CloudKey, authorize: () -> Unit) = withContext(Dispatchers.IO) {
+        val signer = signer(key, authorize)
         with(key.binding) { SftpLibrary(host, port, account, root, fingerprint, "", signer = signer) }
     }
 

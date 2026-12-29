@@ -114,6 +114,8 @@ internal class LibrarySftp(
     val users = LibraryUsers(this, scope)
     val handoff = OwnerHandoff(this, scope)
     val administrators = AdministratorLinks(context, this, scope)
+    val invitedOwner = InvitedOwner(context, this, scope)
+    val ownerInvite = OwnerInvite(this, scope)
     var linking by mutableStateOf(false)
     init { scope.coroutineContext[Job]?.invokeOnCompletion { enrollment.close() } }
     private var guard: (() -> Unit)? = null
@@ -161,7 +163,8 @@ internal class LibrarySftp(
 
     fun requireSignIn() {
         if (recoveryRequired()) return
-        if (remote.state?.isOwnerFallback == true) accessPanel = true
+        if (invitedOwner.pending) linking = true
+        else if (remote.state?.isOwnerFallback == true) accessPanel = true
         else if (canResume()) reconnect()
         else if (readers.saved || remote.readerRole != null) readers.openReader()
         else if (enrollment.recoveryLabel != null) setup = true
@@ -172,7 +175,7 @@ internal class LibrarySftp(
 
     private fun runTask(quiet: Boolean = false, cleanup: Boolean = false, block: suspend () -> Unit) {
         // Local key cleanup can finish even when the saved transfer queue needs repair.
-        if (busy || enrollment.busy || readers.busy || administrators.showing || users.showing || handoff.showing ||
+        if (busy || invitedOwner.busy || ownerInvite.busy || enrollment.busy || readers.busy || administrators.showing || users.showing || handoff.showing ||
             (!cleanup && recoveryRequired())) return
         busy = true
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -273,7 +276,7 @@ internal class LibrarySftp(
 
     fun useOwner(quiet: Boolean = false) = runTask(quiet) { connectOwner() }
 
-    private suspend fun connectOwner() {
+    internal suspend fun connectOwner() {
         if (!enrollment.verified) throw SetupFailure("Verify the reading key in Link devices before reconnecting.")
         // Completing a manual first-device install may finish only the already paired grant.
         if (vault.pairedWith(enrollment.device) && !vault.pairVerified) withContext(Dispatchers.IO) {

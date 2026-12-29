@@ -24,6 +24,13 @@ internal data class ReaderApproval(val plan: ReaderAssignment, val result: Reade
     }
 }
 
+/** Local form only. Scanning a phone never supplies the person's name or permissions. */
+internal data class ReaderDraft(val name: String = "", val role: ReaderRole = ReaderRole.GUEST) {
+    val displayName get() = name.trim()
+    val invalid get() = displayName.any(Char::isISOControl) || displayName.encodeToByteArray().size > 64
+    val ready get() = displayName.isNotBlank() && !invalid
+}
+
 internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, private val scope: CoroutineScope) {
     private val prefs = context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
     private val credentials = ReaderCredentials(context)
@@ -74,6 +81,19 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
         private set
     private var approval by mutableStateOf<ReaderApproval?>(null)
     private var scanned by mutableStateOf<ReaderRequest?>(null)
+    var draft by mutableStateOf(ReaderDraft())
+        private set
+    val review: ReaderDraft get() = assignment?.let { ReaderDraft(it.displayName, ReaderRole.from(it.role)) }
+        ?: recovery?.let { ReaderDraft(it.displayName, ReaderRole.from(it.role)) }
+        ?: draft
+    val hasHeldRequest get() = sftp.enrollment.device?.let { owner ->
+        prefs.all.keys.any { it.startsWith(slot(owner.grantId) + "/") }
+    } == true
+
+    fun editDraft(value: ReaderDraft) {
+        if (showing && ownerPanel && !busy && assignment == null && recovery == null) draft = value
+    }
+
     var ownerPanel by mutableStateOf(false)
         private set
     var showing by mutableStateOf(false)
@@ -127,8 +147,9 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
             if (recover != null) {
                 require(!recover.isOwner && recover.status == "active" && recover.profileId != owner.profileId)
                 if (previous != null && previous.plan.existing?.profileId != recover.profileId)
-                    throw SetupFailure("Open Add a reader to finish or set aside the previous approval before recovering this device.")
+                    throw SetupFailure("Open Enroll new device → For someone else to finish or set aside the previous approval before recovering this device.")
             }
+            draft = ReaderDraft()
             recovery = previous?.plan?.existing ?: recover
             approval = previous
             scanned = previous?.plan?.request
@@ -136,7 +157,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
             message = null
             showing = true
         } catch (e: Exception) {
-            sftp.message = (e as? SetupFailure)?.reason ?: "Cannot read the saved approval. Check storage and reopen Add a reader."
+            sftp.message = (e as? SetupFailure)?.reason ?: "Cannot read the saved approval. Check storage and reopen Enroll new device → For someone else."
         }
     }
 
@@ -160,6 +181,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
     fun dismiss() {
         if (working) return
         showing = false
+        draft = ReaderDraft()
         sftp.linking = false
         ownerPanel = false
         recovery = null
@@ -197,19 +219,24 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
         local = withContext(Dispatchers.IO) { credentials.create(label) }
     }
 
-    fun scanRequest(frame: ByteArray) {
+    fun scanRequest(frame: ByteArray) = scanRequest(frame, resumeOnly = false)
+
+    fun scanRequest(frame: ByteArray, resumeOnly: Boolean) {
         try {
             if (!showing || !ownerPanel || busy || assignment != null) return
             scanned = null
             val request = ReaderRequest.parse(frame)
             val owner = activeOwner()
-            stored(owner, held(owner, request))?.let { saved ->
+            val saved = stored(owner, held(owner, request))
+            if (saved != null) {
                 if (request != saved.plan.request)
                     throw SetupFailure("The name for this key has changed. Check the original request on the new phone.")
                 if (recovery?.profileId != saved.plan.existing?.profileId)
                     throw SetupFailure("This request was set aside for a different user. Return to the original approval or scan a fresh request.")
                 recovery = saved.plan.existing
                 save(owner, saved)
+            } else if (resumeOnly) {
+                throw SetupFailure("No saved approval matches this phone. Scan the original request or enter a name to add a new reader.")
             }
             scanned = request
             message = null
@@ -237,18 +264,20 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
         }
     }
 
-    fun assign(activity: Activity, role: String, displayName: String, compared: Boolean) {
-        val candidate = scanned ?: return
+    fun assign(activity: Activity, candidate: ReaderRequest, confirmed: ReaderDraft, compared: Boolean) {
         val restore = recovery
         if (!showing || !ownerPanel || !compared || busy || device != null) return
+        if (candidate != scanned || confirmed != review || !confirmed.ready) return
+        val role = confirmed.role.wire
+        val displayName = assignment?.displayName ?: restore?.displayName ?: confirmed.displayName
         val owner = try { activeOwner() } catch (e: SetupFailure) { message = e.reason; return }
         val target = with(owner.binding) { SftpDestination(host, port, account, root, fingerprint) }
         if (!sftp.users.canManage || sftp.vault.admin?.binding != target.adminBinding()) {
-            message = "Use Add a reader on the owner phone that has the Owner key for this library."
+            message = "Use Enroll new device → For someone else on the owner phone that has the Owner key for this library."
             return
         }
         sftp.authenticate(activity, target, forReader = true) {
-            if (ownerPanel && showing && candidate == scanned && restore == recovery) scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (ownerPanel && showing && candidate == scanned && restore == recovery && confirmed == review) scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 perform("Couldn’t confirm access. Check the connection and QR permissions, then retry the same request.") {
                     val guard = sftp.authorization.guard(target)
                     check(owner == activeOwner())
@@ -263,7 +292,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
                                 val review = stored(owner) ?: run {
                                     if (!status.gated || status.revision % 2 != 0L ||
                                         status.profileId != owner.profileId || status.rootId != owner.rootId)
-                                        throw SetupFailure("Finish the pending library change, then reopen Add a reader.")
+                                        throw SetupFailure("Finish the pending library change, then reopen Enroll new device → For someone else.")
                                     val plan = if (restore == null) ReaderAssignment.create(status, candidate, role, displayName)
                                     else {
                                         if (restore !in admin.users(status))
@@ -340,6 +369,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
         }
         approval = null
         scanned = null
+        draft = ReaderDraft()
     }
 
     suspend fun clear() = perform("Couldn’t clear the saved link. Check storage and retry.") {
@@ -349,6 +379,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
             check(prefs.edit().remove(slot(owner.grantId)).commit())
             approval = null
             scanned = null
+            draft = ReaderDraft()
         } else {
             check(!attached)
             forgetLocal()

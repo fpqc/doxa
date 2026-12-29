@@ -4,6 +4,10 @@ import com.jcraft.jsch.JSch
 import com.jcraft.jsch.KeyPair
 import io.github.fpqc.doxa.cloudlibrary.v3.Binding
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerJoin
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerDevice
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerKeyInvitation
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerKeyReply
+import io.github.fpqc.doxa.cloudlibrary.SshSigner
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.security.MessageDigest
@@ -20,6 +24,40 @@ class CloudTicketQrInteropTest {
         checkTicket("manager", true)
         checkTicket("manager", false)
         checkTicket("friend", false)
+    }
+
+    @Test fun fullAccessInvitationAndSignedResponseSurviveTheCameraCodec() {
+        fun id() = UUID.randomUUID().toString()
+        fun pair() = java.security.KeyPairGenerator.getInstance("EC").apply {
+            initialize(java.security.spec.ECGenParameterSpec("secp256r1"))
+        }.generateKeyPair()
+        fun scan(frame: ByteArray): ByteArray = CloudInviteCode.encode(frame).use { code ->
+            val side = code.size * 5
+            val pixels = ByteArray(side * side) { i ->
+                if (code[i / side / 5, (side - 1 - i % side) / 5]) 0 else -1
+            }
+            requireNotNull(CloudInviteCode.scan(pixels, side))
+        }
+        val binding = Binding("books.example", 2222, "owner", "SHA256:" + "A".repeat(43), "/books", id())
+        val owner = OwnerDevice(binding, id(), "17-31", id(),
+            Base64.getEncoder().encodeToString(publicBlob(pair().public)))
+        val offer = OwnerKeyInvitation.create(owner)
+        val key = pair()
+        val keyId = id()
+        var approved: OwnerKeyReply? = null
+        offer.render { wire ->
+            val frame = scan(wire)
+            assertTrue(OwnerKeyInvitation.recognizes(frame))
+            val ticket = OwnerKeyInvitation.parse(frame)
+            assertEquals(offer, ticket)
+            ticket.request(SshSigner(key.private, publicBlob(key.public)), keyId, "Tablet").render {
+                val response = scan(it)
+                assertTrue(!OwnerKeyInvitation.recognizes(response))
+                approved = OwnerKeyReply.parse(response, offer)
+            }
+        }
+        assertEquals(keyId, approved?.keyId)
+        assertEquals(Base64.getEncoder().encodeToString(publicBlob(key.public)), approved?.publicData)
     }
 
     private fun checkTicket(role: String, owner: Boolean) {

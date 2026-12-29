@@ -188,6 +188,14 @@ internal class AdministratorLinks(
         }
     }
 
+    /** A new phone has no reading identity yet. Its own Owner login will create one. */
+    suspend fun installInvitedKey(owner: OwnerDevice, reply: OwnerKeyReply, guard: () -> Unit) {
+        check(active() == owner && sftp.users.canManage && reply.invitation.issuer == owner)
+        session(owner, requireNotNull(vault.admin), guard) { admin, status ->
+            admin.enrollOwnerKey(status, reply, owner, reply.fingerprint, true, true, guard)
+        }
+    }
+
     fun approve(activity: Activity, approvedFingerprint: String) {
         val candidate = request ?: return
         if (!approving || approvedFingerprint != candidate.fingerprint) return

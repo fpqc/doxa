@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa
 
+import android.app.Activity
 import android.content.Context
 import io.github.fpqc.doxa.cloudlibrary.v3.Binding
 import io.github.fpqc.doxa.cloudlibrary.v3.ConnectionState
@@ -28,6 +29,15 @@ class ReaderLinksTest {
         return Base64.getEncoder().encodeToString(publicBlob(keys.generateKeyPair().public))
     }
 
+    @Test fun newReaderNeedsAValidPersonNameAndDefaultsToGuest() {
+        assertEquals(ReaderRole.GUEST, ReaderDraft().role)
+        assertFalse(ReaderDraft("   ").ready)
+        assertFalse(ReaderDraft("A\nB").ready)
+        assertTrue(ReaderDraft("é".repeat(32)).ready)
+        assertFalse(ReaderDraft("é".repeat(33)).ready)
+        assertEquals("Rosa", ReaderDraft("  Rosa  ").displayName)
+    }
+
     @Test fun separateRequestsRestoreOnlyTheOriginalPlanAfterRestart() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val prefs = context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
@@ -35,7 +45,7 @@ class ReaderLinksTest {
         val owner = OwnerDevice(binding, id(), "1-2", id(), key())
         val request = ReaderRequest(key(), "Tablet")
         val status = OwnerStatus(binding, owner.profileId, owner.rootId, 6, true)
-        val plan = ReaderAssignment.create(status, request, "friend")
+        val plan = ReaderAssignment.create(status, request, "friend", "Rosa")
         val state = ConnectionState(binding, Mode.RESTRICTED, rootId = owner.rootId, profileId = owner.profileId)
         val ui = mockk<LibrarySftp>()
         val enrollment = mockk<CloudEnrollment>()
@@ -52,19 +62,56 @@ class ReaderLinksTest {
         val link = ReaderLinks(context, ui, this)
         link.openOwner()
         assertEquals(plan, link.assignment)
+        val original = ReaderDraft("Rosa", ReaderRole.FRIEND)
+        assertEquals(original, link.review)
         link.setAside()
         assertNull(link.assignment)
         val reopened = ReaderLinks(context, ui, this)
         reopened.openOwner()
         val other = ReaderRequest(key(), "Tablet")
+        assertTrue(reopened.hasHeldRequest)
+        other.render { reopened.scanRequest(it, resumeOnly = true) }
+        assertNull(reopened.request)
+        assertNotNull(reopened.message)
+
+        // A draft belongs to the person, not the phone label. Scanning alone grants nothing.
+        val draft = ReaderDraft("Kim", ReaderRole.MANAGER)
+        reopened.editDraft(draft)
+        assertEquals(draft, reopened.review)
         other.render(reopened::scanRequest)
         assertEquals(other, reopened.request)
+        assertEquals(draft, reopened.review)
         assertNull(reopened.assignment)
-        request.render(reopened::scanRequest)
+        val activity = mockk<Activity>()
+        reopened.assign(activity, other, draft, compared = false)
+        reopened.editDraft(draft.copy(role = ReaderRole.GUEST))
+        reopened.assign(activity, other, draft, compared = true)
+        reopened.assign(activity, request, reopened.review, compared = true)
+        assertNull(reopened.assignment)
+        assertFalse(prefs.contains(slot))
+
+        request.render { reopened.scanRequest(it, resumeOnly = true) }
         assertEquals(plan, reopened.assignment)
+        reopened.editDraft(draft)
+        assertEquals(original, reopened.review)
         assertNull(reopened.device)
         reopened.setAside()
+        assertEquals(ReaderDraft(), reopened.review)
         reopened.forgetApproval(owner.grantId)
         assertFalse(prefs.all.keys.any { it.startsWith(slot) })
+
+        val existing = mockk<LibraryUser>()
+        val profile = id()
+        every { existing.isOwner } returns false
+        every { existing.status } returns "active"
+        every { existing.profileId } returns profile
+        every { existing.displayName } returns "Rosa"
+        every { existing.role } returns "friend"
+        reopened.openOwner(existing)
+        reopened.editDraft(draft)
+        other.render(reopened::scanRequest)
+        assertEquals(existing, reopened.recovery)
+        assertEquals(original, reopened.review)
+        assertEquals(other, reopened.request)
     }
 }

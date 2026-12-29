@@ -69,8 +69,11 @@ internal class CloudAuthorization(private val now: () -> Long = SystemClock::ela
 
 internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestination,
                                       forReader: Boolean = false, forAdministrator: Boolean = false, forUsers: Boolean = false,
-                                      forHandoff: Boolean = false, proceed: () -> Unit) {
+                                      forHandoff: Boolean = false, forInvitedOwner: Boolean = false,
+                                      forOwnerInvite: Boolean = false, proceed: () -> Unit) {
     fun activeScreen() = when {
+        forInvitedOwner -> linking && !readers.showing && (invitedOwner.showing || invitedOwner.pending)
+        forOwnerInvite -> linking && !readers.showing && users.canManage && ownerInvite.reply != null
         forAdministrator -> accessPanel && administrators.showing
         forUsers -> accessPanel && users.showing
         forHandoff -> accessPanel && handoff.showing
@@ -79,6 +82,8 @@ internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestinat
     }
     fun failure(reason: String) {
         when {
+            forInvitedOwner -> invitedOwner.authenticationError(reason)
+            forOwnerInvite -> ownerInvite.authenticationError(reason)
             forAdministrator -> administrators.authenticationError(reason)
             forUsers -> users.authenticationError(reason)
             forHandoff -> handoff.authenticationError(reason)
@@ -86,7 +91,8 @@ internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestinat
         }
     }
     if (!activeScreen()) return
-    if (!forAdministrator && !forHandoff && authorization.authorized(endpoint)) return proceed()
+    val fresh = forAdministrator || forHandoff || forInvitedOwner || forOwnerInvite
+    if (!fresh && authorization.authorized(endpoint)) return proceed()
     if (!activity.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
         failure("An Owner key requires a secure screen lock. Set a PIN, pattern or password in Android Settings, or link an existing library with a device key.")
         return
@@ -94,7 +100,7 @@ internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestinat
     val ticket = authorization.begin()
     val prompt = BiometricPrompt.Builder(activity)
         .setTitle("Use the Owner key for full SSH access?")
-        .setSubtitle(if (forAdministrator || forHandoff) "Confirm this Owner key action" else "For this library screen only, up to 15 minutes")
+        .setSubtitle(if (fresh) "Confirm this Owner key action" else "For this library screen only, up to 15 minutes")
         .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
         .build()
     prompt.authenticate(CancellationSignal(), activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {

@@ -58,6 +58,12 @@ internal fun SftpSettings(sftp: LibrarySftp) {
                 TextButton(sftp::upgrade, enabled = ready) { Text("Install Cloud Librarian") }
             CloudOptions(sftp.client)
         }
+        if (sftp.invitedOwner.pending) {
+            Button({ sftp.linking = true }, Modifier.fillMaxWidth(), enabled = !sftp.busy) {
+                Text("Finish Owner setup")
+            }
+            return@Column
+        }
         if (remote.state == null && !sftp.readers.saved) CloudProviderOptions(sftp::requireSignIn)
         if (remote.state != null || sftp.enrollment.device != null || sftp.vault.saved || sftp.vault.hasAdmin)
             Button({ sftp.accessPanel = true }, enabled = !sftp.busy && !sftp.client.working) { Text("Manage access") }
@@ -70,9 +76,11 @@ internal fun SftpSettings(sftp: LibrarySftp) {
                     enabled = !sftp.busy && !sftp.client.working) { Text("Link devices") }
         } else if (remote.state?.mode != Mode.SFTP || sftp.enrollment.device != null) {
             OutlinedButton({ sftp.linking = true }, Modifier.fillMaxWidth(),
-                enabled = !sftp.busy && !sftp.client.working) { Text("Link devices") }
+                enabled = !sftp.busy && !sftp.client.working) {
+                Text(if (sftp.users.canManage) "Enroll new device" else "Link devices")
+            }
             if (remote.state == null && sftp.enrollment.device == null)
-                Text("Already have a library? Use Link devices to scan an invitation or join as a reader.")
+                Text("Use Link devices to join a library or add this phone to your existing profile.")
         }
     }
 }
@@ -143,6 +151,11 @@ private fun ManageAccess(sftp: LibrarySftp) {
                 Text("Your reader key is saved on this phone. Ask the library owner to change or revoke access.")
                 TextButton({ forget = "connection" }, enabled = ready) { Text("Forget connection and keep files") }
                 return@Column
+            }
+            if (sftp.users.canManage) {
+                OutlinedButton({ sftp.linking = true }, Modifier.fillMaxWidth(), enabled = ready) {
+                    Text("Enroll new device")
+                }
             }
             if (sftp.administrators.available) {
                 Button(sftp.administrators::open, Modifier.fillMaxWidth(), enabled = ready) {
@@ -217,7 +230,10 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
     }
     if (sftp.linking && sftp.message == null) {
         val readers = sftp.readers
-        if (readers.showing) ReaderLinkDialog(readers, readers.ownerPanel, readers::dismiss)
+        if (readers.showing) ReaderLinkDialog(readers, readers.ownerPanel, readers::dismiss) {
+            readers.dismiss()
+            sftp.linking = true
+        }
         else OwnerLinksDialog(sftp)
         return
     }
