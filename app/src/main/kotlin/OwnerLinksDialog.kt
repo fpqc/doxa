@@ -261,12 +261,15 @@ private fun FirstOwnerSetup(sftp: LibrarySftp, device: OwnerDevice, ready: Boole
 }
 
 /** No saved-state entry or disk cache for a scannable invitation. */
-internal class InvitationDisplay {
+internal class InvitationDisplay(private val now: () -> Long = System::currentTimeMillis) {
+    // A stopped and restarted screen is active again, but an old request must stay dismissed.
+    private var epoch = 0L
     var active = false
     var code by mutableStateOf<CloudInviteCode?>(null)
         private set
 
     fun clear() {
+        epoch++
         code?.close()
         code = null
     }
@@ -278,10 +281,12 @@ internal class InvitationDisplay {
 
     suspend fun show(issue: suspend ((ByteArray) -> Unit) -> OwnerInvitation?) {
         clear()
+        val request = epoch
         var created: CloudInviteCode? = null
         try {
             val reply = issue { created = CloudInviteCode.encode(it) }
-            if (active && reply?.state == LinkState.ISSUED && reply.singleScan) {
+            if (active && request == epoch && reply?.state == LinkState.ISSUED &&
+                reply.singleScan && reply.expiresAtMillis > now()) {
                 code = created
                 created = null
             }
@@ -298,18 +303,24 @@ internal fun ColumnScope.SingleScanInvitation(
 ) {
     val code = display.code
     LaunchedEffect(id, code, invitation, busy) {
-        if (code != null && !busy) {
+        if (code != null) {
             if (invitation?.state == LinkState.ISSUED) {
                 delay((invitation.expiresAtMillis - System.currentTimeMillis()).coerceAtLeast(0))
+            } else if (busy) {
+                // Refresh temporarily clears the status. Keep the symbol hidden until the reply.
+                return@LaunchedEffect
             }
-            display.clear()
+            if (display.code === code) display.clear()
         }
     }
-    if (invitation?.state == LinkState.ISSUED && code != null) {
+    val issued = invitation?.takeIf { it.state == LinkState.ISSUED }
+    if (issued != null && issued.expiresAtMillis <= System.currentTimeMillis()) {
+        Text("This code appears to have expired. Refresh status to check whether the device joined before it expired.")
+    } else if (issued != null && code != null) {
         Text("Keep this code private. The first person to use it gets access without another approval.")
         CloudInviteQr(code, Modifier.align(Alignment.CenterHorizontally).widthIn(max = viewport))
         Text("On the new phone, open Cloud Library → Scan invitation. Once connected, you can close this screen.")
-        Text("Expires at " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(invitation.expiresAtMillis)),
+        Text("Expires at " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(issued.expiresAtMillis)),
             style = MaterialTheme.typography.bodySmall)
     } else if (!busy) {
         Text("Refresh the status to see if the device joined. If it hasn’t joined, cancel this invitation before showing a new code.")

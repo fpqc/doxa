@@ -170,6 +170,7 @@ class CloudEnrollmentTest {
     private fun reply(desiredState: LinkState, id: String = invite) = mockk<OwnerInvitation> {
         every { invitationId } returns id
         every { state } returns desiredState
+        every { expiresAtMillis } returns 1000L
         every { singleScan } returns true
         every { candidate } returns this@CloudEnrollmentTest.candidate
     }
@@ -339,7 +340,7 @@ class CloudEnrollmentTest {
     }
 
     @Test fun singleUseDisplayForgetsTheSymbolOnDismissalOrIfBackgrounded() = runTest {
-        val display = InvitationDisplay()
+        val display = InvitationDisplay { 999L }
         suspend fun draw() = display.show { render ->
             render(byteArrayOf(0, 0, 0, 1, 65, 66))
             reply(LinkState.ISSUED)
@@ -353,6 +354,24 @@ class CloudEnrollmentTest {
         display.clear()
         assertNull(display.code)
         for (x in 0 until qr.size) for (y in 0 until qr.size) assertFalse(qr[x, y])
+    }
+
+    @Test fun returningToTheScreenCannotRedisplayAnInterruptedOrExpiredInvitation() = runTest {
+        var clock = 999L
+        val display = InvitationDisplay { clock }.apply { active = true }
+        suspend fun issue(beforeReply: () -> Unit) = display.show { render ->
+            render(byteArrayOf(0, 0, 0, 1, 65, 66))
+            beforeReply()
+            reply(LinkState.ISSUED)
+        }
+        issue {
+            display.active = false
+            display.clear()
+            display.active = true
+        }
+        assertNull(display.code)
+        issue { clock = 1000L }
+        assertNull(display.code)
     }
 
     @Test fun scanIsOfflineRejectsDuplicatesAndDisposesSecretsOnDismissalOrExpiry() = runTest {
