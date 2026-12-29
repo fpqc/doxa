@@ -35,6 +35,7 @@ data class OwnerDevice(
 
 /** A verified server reply. The UI can display a candidate but cannot supply a different one. */
 class OwnerInvitation internal constructor(internal val receipt: LinkReceipt) {
+    val singleScan get() = receipt.link.singleScan
     val invitationId get() = receipt.link.invitationId
     val expiresAtMillis get() = receipt.link.expiresAtMillis
     val state get() = receipt.state
@@ -82,10 +83,13 @@ class OwnerEnrollment private constructor(
     }
 
     /** Persist the public ID first. The QR buffer is cleared as soon as draw returns or throws. */
-    fun issue(invitationId: String, approved: Boolean, draw: (ByteArray) -> Unit): OwnerInvitation {
+    fun issue(invitationId: String, approved: Boolean, draw: (ByteArray) -> Unit): OwnerInvitation =
+        issue(invitationId, approved, singleScan = false, draw = draw)
+
+    fun issue(invitationId: String, approved: Boolean, singleScan: Boolean, draw: (ByteArray) -> Unit): OwnerInvitation {
         require(approved)
         return restricted { links ->
-            links.invite(invitationId, approved).use { ticket ->
+            links.invite(invitationId, approved, singleScan).use { ticket ->
                 ticket.render(draw)
                 OwnerInvitation(LinkReceipt(ticket.link, LinkState.ISSUED, null))
             }
@@ -115,6 +119,7 @@ class OwnerJoin private constructor(private val ticket: OwnerTicket) : Closeable
         return ReaderDevice(binding, profileId, rootId, device.grantId, role, device.publicData, accessRevision)
     }
     val rootId get() = ticket.link.rootId
+    val singleScan get() = ticket.link.singleScan
     val invitationId get() = ticket.link.invitationId
     val expiresAtMillis get() = ticket.link.expiresAtMillis
 

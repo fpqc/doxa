@@ -182,6 +182,26 @@ class OwnerBootstrap internal constructor(
         return current(recovered.snapshot(), allowNewer = true).snapshot()
     }
 
+    /** Save the invitation ID first. A lost QR cannot be redisplayed, but it can be cancelled. */
+    @Synchronized fun inviteReader(
+        expected: OwnerStatus, invitationId: String, displayName: String, role: String,
+        existing: LibraryUser?, approved: Boolean, draw: (ByteArray) -> Unit,
+    ): OwnerInvitation {
+        require(approved && expected.gated)
+        val status = current(expected, allowNewer = true)
+        requireClean(status.snapshot())
+        return admin.inviteReader(status, invitationId, displayName, role, existing).use { ticket ->
+            ticket.render(draw)
+            OwnerInvitation(LinkReceipt(ticket.link, LinkState.ISSUED, null))
+        }
+    }
+
+    @Synchronized fun readerInvitation(expected: OwnerStatus, invitationId: String): OwnerInvitation =
+        OwnerInvitation(admin.readerInvitation(current(expected, allowNewer = true), invitationId))
+
+    @Synchronized fun cancelReaderInvitation(expected: OwnerStatus, invitationId: String): OwnerInvitation =
+        OwnerInvitation(admin.cancelReaderInvitation(current(expected, allowNewer = true), invitationId))
+
     /** Retry a lost reply with the same saved plan. Only the matching admin receipt can resume it. */
     @Synchronized fun assignReader(
         plan: ReaderAssignment, comparedFingerprint: String, confirmed: Boolean,

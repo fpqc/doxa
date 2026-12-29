@@ -159,14 +159,15 @@ class ReaderEnrollmentTest {
         start()
     }
 
-    private fun linkTablet(reader: ReaderEnrollment, grants: MutableMap<String, GateGrant>) {
+    private fun linkTablet(reader: ReaderEnrollment, grants: MutableMap<String, GateGrant>, singleScan: Boolean = false) {
         val issuer = reader.links()
         val tablet = Phone("Tablet")
-        val qr = frame { draw -> issuer.issue(id(), true, draw) }
+        val qr = frame { draw -> issuer.issue(id(), true, singleScan, draw) }
         lateinit var local: ReaderDevice
         val invitation = OwnerJoin.parse(qr)
         invitation.use { join ->
             assertFalse(join.ownerProfile)
+            assertEquals(singleScan, join.singleScan)
             assertEquals(reader.device.role, join.role)
             join.redeem(true, tablet.request.label) {
                 OwnerDevice(it.binding, it.profileId, it.rootId, id(), tablet.request.publicData).also { fresh ->
@@ -177,8 +178,10 @@ class ReaderEnrollmentTest {
         }
         assertEquals(reader.device.profileId, local.profileId)
         grants[local.publicData] = local.grant
-        val pending = issuer.status(invitation.invitationId)
-        assertEquals(LinkState.CONFIRMED, issuer.confirm(pending, local.fingerprint, true).state)
+        val receipt = issuer.status(invitation.invitationId)
+        assertEquals(singleScan, receipt.singleScan)
+        if (singleScan) assertEquals(LinkState.CONFIRMED, receipt.state)
+        else assertEquals(LinkState.CONFIRMED, issuer.confirm(receipt, local.fingerprint, true).state)
         val linked = ReaderEnrollment(local, tablet.signer)
         assertEquals(local, linked.verify())
         assertThrows(IllegalArgumentException::class.java) { linked.links().requestAdministrator(newDevicePublicKey()) }
@@ -187,6 +190,119 @@ class ReaderEnrollmentTest {
         assertFalse(row.isOwner)
         issuer.revoke(row, true)
         assertTrue(issuer.devices().single { it.grantId == row.grantId }.revoked)
+    }
+
+    @Test fun onlyAnOwnerSponsoredSingleScanCanIssueAGuestTicket() {
+        val reader = OwnerIdentity(binding, id())
+        val temporary = deviceFingerprint(newDevicePublicKey())
+        val link = LinkIdentity(reader, status.rootId, "admin", id(), 1L, temporary,
+            "guest", 1L, isOwner = false, singleScan = true)
+        assertThrows(IllegalArgumentException::class.java) { link.copy(issuerId = id()) }
+        assertThrows(IllegalArgumentException::class.java) { link.copy(singleScan = false) }
+        assertThrows(IllegalArgumentException::class.java) { link.copy(role = "manager", isOwner = true) }
+        val qr = frame { draw ->
+            OwnerTicket.issue { link.copy(temporaryFingerprint = deviceFingerprint(it)) }.use { it.render(draw) }
+        }
+        OwnerJoin.parse(qr).use {
+            assertTrue(it.singleScan)
+            assertEquals("guest", it.role)
+            assertFalse(it.ownerProfile)
+            assertEquals(reader.profileId, it.profileId)
+        }
+    }
+
+    @Test fun singleScanAuthorizesAnExactReaderAndVerifiesWithoutAnotherApproval() {
+        with(GateFixture(temp, binding)) {
+            install()
+            val grants = ConcurrentHashMap<String, GateGrant>()
+            val server = restrictedServer(grants)
+            try {
+                val phone = Phone("Owner")
+                val probe = OwnerDevice(endpoint.copy(port = server.port), id(), "1-2", id(), phone.request.publicData)
+                val pin = assertThrows(UntrustedServer::class.java) { OwnerEnrollment(probe, phone.signer).verify() }
+                val origin = probe.binding.copy(fingerprint = pin.fingerprint)
+                OwnerBootstrap(GateAdmin(hostFor(null), origin), origin).use { admin ->
+                    val fresh = admin.initialize(probe.profileId, true)
+                    val first = probe.copy(binding = origin, rootId = fresh.rootId)
+                    managed.writeText(first.line(account.path) + "\n")
+                    val active = admin.enableLinks(admin.activate(fresh, first, true, true), true, true)
+                    grants[first.publicData] = first.grant
+                    val owner = OwnerEnrollment(first, phone.signer)
+                    val tablet = Phone("Reader only")
+                    val reduced = frame { draw -> owner.issue(id(), true, singleScan = true, draw = draw) }
+                    val linked = OwnerJoin.parse(reduced).use { join ->
+                        assertTrue(join.ownerProfile && join.singleScan)
+                        join.redeem(true, tablet.request.label) {
+                            OwnerDevice(it.binding, it.profileId, it.rootId, id(), tablet.request.publicData)
+                        }
+                    }
+                    grants[linked.publicData] = linked.grant
+                    OwnerEnrollment(linked, tablet.signer).verify()
+                    assertEquals(first.profileId, linked.profileId)
+
+                    val cancelled = id()
+                    admin.inviteReader(active, cancelled, "Unused", "guest", null, true) {}
+                    assertEquals(LinkState.CANCELLED, admin.cancelReaderInvitation(active, cancelled).state)
+                    assertEquals(1, admin.users(active).size)
+                    assertThrows(IllegalArgumentException::class.java) {
+                        admin.inviteReader(active, id(), "User", "manager", null, false) { fail() }
+                    }
+                    val ownerRow = admin.users(active).single()
+                    assertThrows(IllegalArgumentException::class.java) {
+                        admin.inviteReader(active, id(), ownerRow.displayName, ownerRow.role, ownerRow, true) { fail() }
+                    }
+
+                    fun add(name: String, role: String, existing: LibraryUser? = null): ReaderEnrollment {
+                        val invitationId = id()
+                        val qr = frame { draw ->
+                            val issued = admin.inviteReader(active, invitationId, name, role, existing, true, draw)
+                            assertTrue(issued.singleScan)
+                            assertEquals(LinkState.ISSUED, issued.state)
+                        }
+                        val receiver = Phone("Phone")
+                        val device = OwnerJoin.parse(qr).use { join ->
+                            assertTrue(join.singleScan && !join.ownerProfile)
+                            assertEquals(role, join.role)
+                            assertEquals(existing?.accessRevision ?: 1L, join.accessRevision)
+                            if (existing != null) assertEquals(existing.profileId, join.profileId)
+                            val saved = join.redeem(true, receiver.request.label) {
+                                OwnerDevice(it.binding, it.profileId, it.rootId, id(), receiver.request.publicData)
+                            }
+                            join.readerDevice(saved)
+                        }
+                        assertTrue(qr.all { it == 0.toByte() })
+                        assertFalse(managed.readLines().any { " --invite $invitationId " in it })
+                        grants[device.publicData] = device.grant
+                        val reader = ReaderEnrollment(device, receiver.signer)
+                        assertEquals(device, reader.verify())
+                        val receipt = admin.readerInvitation(active, invitationId)
+                        assertEquals(LinkState.CONFIRMED, receipt.state)
+                        assertEquals(LinkCandidate(device.grantId, device.fingerprint, receiver.request.label), receipt.candidate)
+                        return reader
+                    }
+                    for (role in listOf("guest", "friend", "manager")) {
+                        val name = "New $role"
+                        val reader = add(name, role)
+                        val user = admin.users(active).single { it.profileId == reader.device.profileId }
+                        assertEquals(name, user.displayName)
+                        assertEquals(1, user.deviceCount)
+                        if (role != "guest") linkTablet(reader, grants, singleScan = true)
+                        val second = add(name, role, user)
+                        assertNotEquals(reader.device.grantId, second.device.grantId)
+                        assertEquals(reader.device.profileId, second.device.profileId)
+                        if (role == "friend") {
+                            admin.changeUser(active, user, "manager", id(), true)
+                            assertThrows(SetupFailure::class.java) {
+                                admin.inviteReader(active, id(), name, role, user, true) { fail() }
+                            }
+                            val updated = admin.users(active).single { it.profileId == user.profileId }
+                            assertTrue(updated.accessRevision > user.accessRevision)
+                            add(name, updated.role, updated)
+                        }
+                    }
+                }
+            } finally { server.stop(true) }
+        }
     }
 
     @Test fun eachReaderRoleResumesLostAssignmentAndVerifiesOverFreshPinnedRestrictedSsh() =

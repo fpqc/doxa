@@ -203,7 +203,7 @@ internal class Shell private constructor(private val host:Host,private val launc
             }
             if (expectedRootId != null) {
                 require(!forced && command in setOf("activate", "grant", "revoke", "roster", "enable links", "recover", "assign", "withdraw", "reactivate",
-                    "users", "change permission", "revoke user"))
+                    "users", "change permission", "revoke user", "invite reader", "reader invitation", "cancel reader"))
                 put("expectedRootId", expectedRootId)
             }
             if (expectedAccessRevision != null) {

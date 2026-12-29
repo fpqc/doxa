@@ -224,6 +224,61 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
         return change(RosterEntry(grant.owner, grant.rootId, grant.grantId, grant.fingerprint, false), false)
     }
 
+    private fun readerLink(
+        status: GateStatus, invitationId: String, command: String, fields: JsonObjectBuilder.() -> Unit = {},
+    ): LinkReceipt {
+        require(status.gated && status.owner.binding == binding)
+        requireV4(invitationId)
+        val reply = shell.call(command, buildJsonObject {
+            put("invitationId", invitationId)
+            fields()
+        }, binding, expectedRootId = status.rootId)
+        val user = OwnerIdentity(binding, reply.text("profileId"))
+        require(user != status.owner)
+        val receipt = LinkReceipt.parse(user, reply)
+        val link = receipt.link
+        require(link.rootId == status.rootId && link.invitationId == invitationId &&
+            link.issuerId == "admin" && link.singleScan && !link.isOwner)
+        return receipt
+    }
+
+    /** The QR can add one device to this exact reader, never grant a shell login. */
+    fun inviteReader(
+        status: GateStatus, invitationId: String, displayName: String, role: String, existing: LibraryUser?,
+    ): OwnerTicket {
+        checkDeviceLabel(displayName)
+        require(role in libraryRoles)
+        if (existing != null) {
+            require(existing.binding == binding && existing.rootId == status.rootId)
+            require(!existing.isOwner && existing.status == "active" && existing.profileId != status.owner.profileId)
+            require(existing.displayName == displayName && existing.role == role)
+        }
+        val profileId = existing?.profileId ?: UUID.randomUUID().toString()
+        return OwnerTicket.issue { blob ->
+            val receipt = readerLink(status, invitationId, "invite reader") {
+                put("approved", true)
+                put("publicKey", blob)
+                put("profileId", profileId)
+                put("role", role)
+                put("displayName", displayName)
+                put("createProfile", existing == null)
+                existing?.let { put("expectedAccessRevision", it.accessRevision) }
+            }
+            val link = receipt.link
+            require(receipt.state == LinkState.ISSUED && link.owner.profileId == profileId &&
+                link.role == role && link.accessRevision == (existing?.accessRevision ?: 1L))
+            link
+        }
+    }
+
+    fun readerInvitation(status: GateStatus, invitationId: String) =
+        readerLink(status, invitationId, "reader invitation")
+
+    fun cancelReaderInvitation(status: GateStatus, invitationId: String) =
+        readerLink(status, invitationId, "cancel reader").also {
+            require(it.state in setOf(LinkState.CANCELLED, LinkState.EXPIRED, LinkState.DISPUTED))
+        }
+
     /** One new user and first device, never a role change on an existing user. */
     fun assign(grant: GateGrant, label: String, createProfile: Boolean, confirmed: Boolean,
                displayName: String = label): GateStatus {

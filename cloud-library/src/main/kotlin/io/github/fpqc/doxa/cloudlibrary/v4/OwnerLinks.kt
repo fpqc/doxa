@@ -10,7 +10,7 @@ import java.io.Closeable
 import java.nio.ByteBuffer
 import java.util.Base64
 
-private fun requireV4(value: String) = require(uuidName.matches(value) && value[14] == '4')
+internal fun requireV4(value: String) = require(uuidName.matches(value) && value[14] == '4')
 
 internal fun checkDeviceLabel(label: String) {
     require(label.isNotBlank() && label.none(Char::isISOControl) &&
@@ -27,12 +27,17 @@ internal data class LinkIdentity(
     val owner: OwnerIdentity, val rootId: String, val issuerId: String, val invitationId: String,
     val expiresAtMillis: Long, val temporaryFingerprint: String,
     val role: String = "manager", val accessRevision: Long = 1, val isOwner: Boolean = true,
+    val singleScan: Boolean = false,
 ) {
     init {
         owner.binding.checkLinkEndpoint()
-        require(role in setOf("manager", "friend") && accessRevision > 0 && (!isOwner || role == "manager"))
+        require(role in libraryRoles && accessRevision > 0 && (!isOwner || role == "manager"))
+        if (issuerId == "admin") require(singleScan && !isOwner)
+        else {
+            requireV4(issuerId)
+            require(role != "guest")
+        }
         require(sshFingerprint.matches(temporaryFingerprint))
-        requireV4(issuerId)
         requireV4(invitationId)
         require(rootId.matches(Regex("[0-9]+-[0-9]+")) && expiresAtMillis > 0)
     }
@@ -60,12 +65,14 @@ internal data class LinkReceipt(val link: LinkIdentity, val state: LinkState, va
             require(reply.text("libraryId") == owner.binding.libraryId && reply.text("profileId") == owner.profileId)
             val link = LinkIdentity(owner, reply.text("rootId"), reply.text("issuerId"),
                 reply.text("invitationId"), reply.long("expiresAtMillis"), reply.text("temporaryFingerprint"),
-                reply.text("role"), reply.long("accessRevision"), reply.flag("isOwner"))
+                reply.text("role"), reply.long("accessRevision"), reply.flag("isOwner"),
+                "autoConfirm" in reply && reply.flag("autoConfirm"))
             val state = LinkState.entries.single { it.name.lowercase() == reply.text("state") }
             val candidate = if (listOf("grantId", "fingerprint", "label").any { it in reply })
                 LinkCandidate(reply.text("grantId"), reply.text("fingerprint"), reply.text("label"))
                 else null
             if (state == LinkState.ISSUED) require(candidate == null)
+            if (link.singleScan) require(state != LinkState.PENDING)
             if (state == LinkState.PENDING || state == LinkState.CONFIRMED) require(candidate != null)
             return LinkReceipt(link, state, candidate)
         }
@@ -126,14 +133,15 @@ internal class OwnerLinks(
     }
 
     // Save the public invitation ID before requesting a link so a lost reply remains cancellable.
-    fun invite(invitationId: String, approved: Boolean): OwnerTicket {
+    fun invite(invitationId: String, approved: Boolean, singleScan: Boolean = false): OwnerTicket {
         require(approved)
         return OwnerTicket.issue { blob ->
             val receipt = request("invite", invitationId) {
                 put("publicKey", blob)
                 put("approved", true)
+                if (singleScan) put("autoConfirm", true)
             }
-            require(receipt.state == LinkState.ISSUED)
+            require(receipt.state == LinkState.ISSUED && receipt.link.singleScan == singleScan)
             receipt.link
         }
     }
@@ -162,6 +170,7 @@ private fun LinkIdentity.header() = buildJsonObject {
     put("schema", 4)
     put("role", role)
     put("isOwner", isOwner)
+    if (singleScan) put("autoConfirm", true)
     put("accessRevision", accessRevision)
     put("accessModel", USER_ACCESS_MODEL)
     put("libraryId", binding.libraryId)
@@ -255,7 +264,7 @@ internal class OwnerTicket private constructor(val link: LinkIdentity, private v
                 val owner = OwnerIdentity(binding, v.text("profileId"))
                 val link = LinkIdentity(owner, v.text("rootId"), v.text("issuerId"), v.text("invitationId"),
                     v.long("expiresAtMillis"), v.text("temporaryFingerprint"), v.text("role"),
-                    v.long("accessRevision"), v.flag("isOwner"))
+                    v.long("accessRevision"), v.flag("isOwner"), "autoConfirm" in v && v.flag("autoConfirm"))
                 require(link.header().contentEquals(header))
                 val pem = ByteArray(input.remaining()).also { input.get(it) }
                 try {
@@ -300,6 +309,7 @@ internal fun claimDevice(host: Host, link: LinkIdentity, grant: GateGrant, label
         put("label", label)
     }, link.owner.binding)
     val receipt = LinkReceipt.parse(link.owner, result)
-    require(receipt == LinkReceipt(link, LinkState.PENDING, expected))
+    val state = if (link.singleScan) LinkState.CONFIRMED else LinkState.PENDING
+    require(receipt == LinkReceipt(link, state, expected))
     return PendingDevice(grant, receipt)
 }
