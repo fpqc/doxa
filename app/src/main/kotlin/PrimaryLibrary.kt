@@ -279,14 +279,18 @@ internal class PrimaryLibrary(
     var catalogMessage by mutableStateOf<String?>(null)
         private set
 
-    internal fun accept(data: Inventory, publish: Boolean) {
-        check(data.projected && data.library == library && remote.cleanRevision() == data.revision)
+    internal suspend fun accept(data: Inventory, publish: Boolean) {
+        check(data.projected && data.library == library)
+        val edit = prefs.edit()
+        val restored = restoreReaderBooks(data, edit) { hash(it) }
+        check(remote.cleanRevision() == data.revision)
         val retired = index?.books.orEmpty().values.filter { old ->
             old.scope.bookHash in data.retired && old.scope.generationId != data.books[old.scope.bookHash]?.scope?.generationId
         }
         if (retired.any { prefs.contains(pref("dirty/" + localId(it))) })
             ui.message = "Deleted on another device. Unsent edits remain here for review."
-        check(prefs.edit().putString(pref("index"),Json.encodeToString(data)).commit())
+        check(edit.putString(pref("index"),Json.encodeToString(data)).commit())
+        restored.forEach { validLocal.add(verifiedKey(it)) }
         retired.forEach { transfers.forget(localId(it)) }
         display(data)
         confirmedProvider = remote

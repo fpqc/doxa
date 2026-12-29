@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa
 
+import androidx.core.net.toUri
 import androidx.room.Room
+import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import io.github.fpqc.doxa.cloudlibrary.v4.ProfileBook
 import io.github.fpqc.doxa.cloudlibrary.v4.ProfileReader
@@ -30,10 +32,11 @@ class ReaderLibraryAccessTest {
         .digest(bytes).joinToString("") { "%02x".format(it) }
 
     /** Only shared catalog, record and content reads are available to this guest. */
-    private inner class ReadOnlyLibrary : RemoteProvider {
+    private inner class ReadOnlyLibrary(revision: Long? = null) : RemoteProvider {
         override val readOnly = true
         override val state = ConnectionState(Binding("host", 22, "test", "SHA256:test", "/books", id()),
-            Mode.RESTRICTED, rootId = "1-2", profileKey = "a".repeat(64), profileId = id())
+            Mode.RESTRICTED, rootId = "1-2", profileKey = "a".repeat(64), profileId = id(),
+            readerRole = revision?.let { "friend" }, accessRevision = revision, grantId = revision?.let { id() })
         val original = "guest book".encodeToByteArray()
         private val scope = BookGeneration(state.binding.libraryId, hash(original), AnnotationIds.next())
         val book = EntryRecord.create(scope, original.size.toLong(), "book.epub", "EPUB",
@@ -64,6 +67,81 @@ class ReaderLibraryAccessTest {
                 }
                 else -> error("Unexpected guest operation: $command")
             }
+        }
+    }
+
+    @Test fun roleRefreshRepairsExistingUploadAndUsesOneRoomRowAfterRestart() = roleRefresh("manager")
+    @Test fun roleRefreshReusesDownloadedBytesButNeverPublishesGuestHistory() = roleRefresh("guest")
+    @Test fun roleRefreshRejectsChangedBytesEvenWithMatchingNameAndSize() = roleRefresh("manager", corrupt = true)
+    @Test fun roleRefreshDoesNotAdoptRetiredGeneration() = roleRefresh("manager", retired = true)
+
+    private fun roleRefresh(oldRole: String, corrupt: Boolean = false, retired: Boolean = false) = runBlocking<Unit> {
+        val context = RuntimeEnvironment.getApplication()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val store = RecentFilesRepository(context, db)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val file = BookImporter(context).createBookFile(id() + ".epub")
+        suspend fun settle() = withTimeout(10000) { scope.coroutineContext.job.children.toList().joinAll() }
+        try {
+            val peer = ReadOnlyLibrary(4)
+            val record = peer.book
+            val old = "b".repeat(64)
+            val digest = record.scope.bookHash
+            val lib = record.scope.libraryId
+            val generation = if (retired) AnnotationIds.next() else record.scope.generationId
+            val path = "$digest/$generation"
+            val source = "$lib/$old"
+            val rowId = if (oldRole == "guest") "cloud-$old-$digest-$generation" else digest
+            file.writeBytes(if (corrupt) ByteArray(peer.original.size) else peer.original)
+            val row = RecentFileItem(rowId, file.toUri().toString(), FileType.EPUB, record.name, 1,
+                title = "Book", fileSize = file.length(), progressPercentage = 0.42f)
+            check(rowId in store.insertDownloads(listOf(row)))
+            val setup = mockk<RemoteLibrarySetup>()
+            val queue = TransferQueue()
+            every { setup.state } returns null
+            every { setup.queue } returns queue
+            every { setup.readerRole } returns "friend"
+            every { setup.provider } returns peer
+            every { peer.profileReader.profileId } returns requireNotNull(peer.state.profileId)
+            every { peer.profileReader.accessKey } returns requireNotNull(peer.state.profileKey)
+            every { peer.profileReader.previousBookKeys(null) } returns mapOf(old to oldRole)
+            val ui = LibrarySftp(context, store, scope) {}
+            val client = PrimaryLibrary(context, store, scope, ui, setup) {}
+            settle()
+            every { setup.state } returns peer.state
+            val edit = client.prefs.edit().putLong("$source/verified/$path", 1)
+                .putString("$source/dirty/$rowId", "pending")
+            if (oldRole != "guest") edit.putString("$source/id/$path", rowId)
+                .putString("reader-owner/$rowId", "profiles/$old/$lib/$path/")
+            check(edit.commit())
+            client.display(peer.catalog)
+            assertEquals(2, ui.catalog.value.merge(listOf(row)).size)
+            client.accept(peer.catalog, false)
+            assertEquals("pending", client.prefs.getString("$source/dirty/$rowId", null))
+            assertFalse(client.prefs.contains(client.pref("dirty/$rowId")))
+            assertTrue(queue.snapshot().isEmpty())
+            if (corrupt || retired) {
+                assertTrue(ui.catalog.value.downloadedIds().isEmpty())
+                assertNotEquals(rowId, client.localId(record))
+                return@runBlocking
+            }
+            assertEquals(rowId, client.localId(record))
+            assertEquals(oldRole != "guest", client.reading.owns(rowId, record))
+            assertEquals(setOf(rowId), ui.catalog.value.downloadedIds())
+            assertSame(row, ui.catalog.value.merge(listOf(row)).single())
+            ui.catalog.value = SftpCatalog()
+            val restarted = PrimaryLibrary(context, store, scope, ui, setup) {}
+            withTimeout(10000) {
+                while (rowId !in ui.catalog.value.downloadedIds()) delay(10)
+            }
+            assertEquals(rowId, restarted.localId(record))
+            assertEquals(setOf(rowId), ui.catalog.value.downloadedIds())
+            assertSame(row, ui.catalog.value.merge(listOf(row)).single())
+            assertArrayEquals(peer.original, file.readBytes())
+        } finally {
+            scope.cancel()
+            file.delete()
+            db.close()
         }
     }
 

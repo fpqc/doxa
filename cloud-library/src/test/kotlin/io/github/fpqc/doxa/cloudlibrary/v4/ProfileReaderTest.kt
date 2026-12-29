@@ -19,6 +19,22 @@ class ProfileReaderTest {
     private val writer = EventWriter(book, device, true)
     private val clock = EventClock(1700000000000, 0)
 
+    @Test fun fileLookupSurvivesSkippedPermissionsButStaysInsideOneReaderGrant() {
+        val reader = access.copy(isOwner = false, accessRevision = 4)
+        val earlier = reader.copy(accessRevision = 2)
+        val history = ProfileReader(Memory(reader)).previousBookKeys(null)
+        assertEquals("manager", history[ProfileReader.key(earlier)])
+        assertEquals("friend", history[ProfileReader.key(earlier.copy(role = "friend"))])
+        assertFalse(ProfileReader.key(reader) in history)
+        assertFalse(ProfileReader.key(earlier.copy(grantId = random())) in history)
+        assertFalse(ProfileReader.key(earlier.copy(rootId = "3-4")) in history)
+        assertFalse(ProfileReader.key(earlier.copy(owner = OwnerIdentity(binding, random()))) in history)
+        assertTrue(ProfileReader(Memory()).previousBookKeys(null).isEmpty())
+        val later = ProfileReader(Memory(reader.copy(accessRevision = 9_007_199_254_740_991L)))
+        assertEquals(8 * libraryRoles.size, later.previousBookKeys(null).size)
+        assertEquals("manager", later.previousBookKeys(2)[ProfileReader.key(earlier)])
+    }
+
     private inner class Memory(override val access: ProfileAccess = this@ProfileReaderTest.access) : ProfileStore {
         val rows = mutableMapOf<ProfileFile, ProfileValue>()
         val writes = mutableListOf<ProfileKind>()

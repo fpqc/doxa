@@ -15,6 +15,25 @@ class ProfileReader internal constructor(private val store: ProfileStore) {
     val managesLibrary get() = store.access.managesLibrary
     val canWriteReading get() = store.access.canWrite(ProfileKind.NOTES)
 
+    /**
+     * Local file lookup only. Keep the grant, profile and pinned store fixed. An access
+     * revision still owns its own queue, checkpoints and permissions. Older clients did
+     * not remember the last connected revision, so bound the one-time lookback.
+     */
+    fun previousBookKeys(lastConnected: Long?): Map<String, String> {
+        val current = store.access
+        if (current.isOwner || current.accessRevision <= 1) return emptyMap()
+        val latest = current.accessRevision - 1
+        val revisions: Iterable<Long> = if (lastConnected != null && lastConnected in 1..latest)
+            listOf(lastConnected)
+        else latest downTo maxOf(1L, latest - 7)
+        return buildMap {
+            for (revision in revisions) for (role in libraryRoles) {
+                put(key(current.copy(role = role, accessRevision = revision)), role)
+            }
+        }
+    }
+
     private val catalog = ProfileSync(store.access) {}
     fun catalog(rebuild: Boolean = false, inspectDamage: Boolean = false): Inventory {
         val data = catalog.catalog(store, rebuild, inspectDamage)
