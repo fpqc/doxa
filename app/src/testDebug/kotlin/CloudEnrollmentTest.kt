@@ -1,0 +1,320 @@
+package io.github.fpqc.doxa
+
+import io.github.fpqc.doxa.cloudlibrary.UntrustedServer
+import io.github.fpqc.doxa.cloudlibrary.v3.Binding
+import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
+import io.github.fpqc.doxa.cloudlibrary.v4.LinkCandidate
+import io.github.fpqc.doxa.cloudlibrary.v4.LinkState
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerDevice
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerEnrollment
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerInvitation
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerJoin
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import java.io.IOException
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
+import java.util.Base64
+import java.util.UUID
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.junit.Assert.*
+import org.junit.Test
+
+class CloudEnrollmentTest {
+    private fun id() = UUID.randomUUID().toString()
+    private val binding = Binding("example.org", 22, "reader", "SHA256:" + "A".repeat(43), "/books", id())
+    private val profile = id()
+    private val root = "17-31"
+    private val invite = id()
+    private val signer = mockk<OwnerEnrollment>()
+    private val owner = OwnerDevice(binding, profile, root, id(), Base64.getEncoder().encodeToString(
+        publicBlob(KeyPairGenerator.getInstance("EC").apply {
+            initialize(ECGenParameterSpec("secp256r1"))
+        }.generateKeyPair().public)
+    ))
+    private val candidate = LinkCandidate(id(), "SHA256:" + "E".repeat(43), "Phone")
+
+    private inner class Keys(var record: EnrollmentRecord? = null) : EnrollmentKeys {
+        var unreadable = false
+        var creations = 0
+        override fun read(): EnrollmentRecord? {
+            check(!unreadable)
+            return record
+        }
+        override fun create(binding: Binding, profileId: String, rootId: String, claimId: String?, claimLabel: String?): OwnerDevice {
+            creations++
+            check(record == null && binding == owner.binding && profileId == profile && rootId == root)
+            record = EnrollmentRecord(owner, claimId = claimId, claimLabel = claimLabel)
+            return owner
+        }
+        override fun save(before: EnrollmentRecord, after: EnrollmentRecord) {
+            check(record == before)
+            record = after
+        }
+        override fun owner(device: OwnerDevice): OwnerEnrollment {
+            check(device == owner)
+            return signer
+        }
+        override fun forget(record: EnrollmentRecord) {
+            check(record == this.record)
+            this.record = null
+        }
+    }
+
+    private fun ticket() = mockk<OwnerJoin>(relaxUnitFun = true) {
+        every { binding } returns this@CloudEnrollmentTest.binding
+        every { profileId } returns profile
+        every { rootId } returns root
+        every { invitationId } returns invite
+        every { expiresAtMillis } returns 1000L
+    }
+
+    private fun reply(desiredState: LinkState, id: String = invite) = mockk<OwnerInvitation> {
+        every { invitationId } returns id
+        every { state } returns desiredState
+        every { candidate } returns this@CloudEnrollmentTest.candidate
+    }
+
+    @Test fun manualSetupRequiresConsentThenFreshVerification() = runTest {
+        val keys = Keys()
+        val flow = CloudEnrollment(keys)
+        flow.prepare(binding, profile, root, approved = false)
+        assertNull(flow.device)
+        flow.prepare(binding, profile, root, approved = true)
+        flow.prepare(binding, profile, root, approved = true)
+        assertEquals(1, keys.creations)
+        flow.issue(true) { fail() }
+        assertNull(flow.invitationId)
+        assertFalse(flow.verified)
+        every { signer.verify() } returns Unit
+        flow.verify()
+        assertTrue(CloudEnrollment(keys).verified)
+        verify(exactly = 1) { signer.verify() }
+        verify(exactly = 0) { signer.issue(any(), any(), any()) }
+    }
+
+    @Test fun approvedClaimStillNeedsVerificationAndDoesNotOverwriteTheSavedDevice() = runTest {
+        val keys = Keys()
+        val ticket = ticket()
+        every { ticket.redeem(true, "Phone", any()) } answers {
+            thirdArg<(OwnerJoin) -> OwnerDevice>()(ticket)
+        }
+        val flow = CloudEnrollment(keys, { ticket }, { 1L })
+        flow.scan(byteArrayOf(1))
+        flow.redeem(true, "Phone")
+        assertNull(flow.message)
+        assertEquals(owner, flow.device)
+        assertFalse(flow.verified)
+        assertEquals("Phone", flow.claimLabel)
+        val another = byteArrayOf(9)
+        flow.scan(another)
+        assertArrayEquals(ByteArray(1), another)
+        assertNull(flow.offer)
+        assertEquals(1, keys.creations)
+        verify(exactly = 1) { ticket.close() }
+    }
+
+    @Test fun lostIssueReplyLeavesOnlyPublicIdAndCanBeCancelledAfterRestart() = runTest {
+        val keys = Keys(EnrollmentRecord(owner, verified = true))
+        val flow = CloudEnrollment(keys)
+        var issued: String? = null
+        every { signer.issue(any(), true, any()) } answers {
+            issued = firstArg<String>()
+            assertEquals(issued, keys.record?.invitationId)
+            throw IOException("never show private details")
+        }
+        flow.issue(false) { fail() }
+        assertNull(flow.invitationId)
+        flow.issue(true) { fail() }
+        val id = requireNotNull(issued)
+        assertEquals(id, flow.invitationId)
+        assertFalse(requireNotNull(flow.message).contains("private details"))
+        val record = Json.decodeFromString<EnrollmentRecord>(Json.encodeToString(keys.record!!))
+        assertEquals(EnrollmentRecord(owner, verified = true, invitationId = id), record)
+        val restarted = CloudEnrollment(keys)
+        restarted.issue(true) { fail() }
+        verify(exactly = 1) { signer.issue(any(), any(), any()) }
+        every { signer.cancel(id) } returns reply(LinkState.CANCELLED, id)
+        restarted.cancel()
+        assertNull(restarted.invitationId)
+        assertEquals(LinkState.CANCELLED, restarted.invitation?.state)
+    }
+
+    @Test fun offlineIssueAndDeniedLookupsRequireExplicitLocalForgetBeforeReissuing() = runTest {
+        val original = EnrollmentRecord(owner, verified = true)
+        val keys = Keys(original)
+        every { signer.issue(any(), true, any()) } throws IOException("Offline before invite")
+        CloudEnrollment(keys).issue(true) { fail() }
+        val id = requireNotNull(keys.record?.invitationId)
+        val reopened = CloudEnrollment(keys)
+        every { signer.status(id) } throws SetupFailure("DENIED")
+        every { signer.cancel(id) } throws SetupFailure("DENIED")
+        repeat(2) {
+            reopened.refresh()
+            reopened.cancel()
+            assertEquals(id, reopened.invitationId)
+        }
+        reopened.forgetInvitation(id, confirmed = false)
+        reopened.forgetInvitation(UUID.randomUUID().toString(), confirmed = true)
+        reopened.issue(true) { fail() }
+        assertEquals(original.copy(invitationId = id), keys.record)
+        verify(exactly = 1) { signer.issue(any(), true, any()) }
+
+        reopened.forgetInvitation(id, confirmed = true)
+        assertEquals(original, keys.record)
+        assertNull(reopened.invitation)
+        verify(exactly = 2) { signer.cancel(id) }
+        val next = CloudEnrollment(keys)
+        every { signer.issue(any(), true, any()) } answers { reply(LinkState.ISSUED, firstArg<String>()) }
+        next.issue(true) {}
+        assertEquals(LinkState.ISSUED, next.invitation?.state)
+        assertNotEquals(id, requireNotNull(next.invitationId))
+        assertEquals(owner, next.device)
+        verify(exactly = 2) { signer.issue(any(), true, any()) }
+    }
+
+    @Test fun staleForgetCannotRemoveAReplacementInvitation() = runTest {
+        val original = EnrollmentRecord(owner, verified = true, invitationId = invite)
+        val keys = Keys(original)
+        val stale = CloudEnrollment(keys)
+        val replacement = original.copy(invitationId = id())
+        keys.record = replacement
+        stale.forgetInvitation(invite, confirmed = true)
+        assertEquals(replacement, keys.record)
+        assertEquals(replacement.invitationId, stale.invitationId)
+        verify(exactly = 0) { signer.cancel(any()) }
+    }
+
+    @Test fun approvalRequiresCurrentReceiptFingerprintAndConsent() = runTest {
+        val keys = Keys(EnrollmentRecord(owner, verified = true, invitationId = invite))
+        val flow = CloudEnrollment(keys)
+        val pending = reply(LinkState.PENDING)
+        every { signer.status(invite) } returns pending
+        flow.refresh()
+        flow.confirm(pending, candidate.fingerprint, false)
+        flow.confirm(pending, "different", true)
+        flow.confirm(reply(LinkState.PENDING), candidate.fingerprint, true)
+        verify(exactly = 0) { signer.confirm(any(), any(), any()) }
+        every { signer.confirm(pending, candidate.fingerprint, true) } throws IOException()
+        flow.confirm(pending, candidate.fingerprint, true)
+        assertNull(flow.invitation)
+        flow.confirm(pending, candidate.fingerprint, true)
+        verify(exactly = 1) { signer.confirm(any(), any(), any()) }
+        assertEquals(invite, flow.invitationId)
+        every { signer.status(invite) } returns reply(LinkState.CONFIRMED)
+        flow.refresh()
+        assertNull(flow.invitationId)
+        assertEquals(LinkState.CONFIRMED, flow.invitation?.state)
+    }
+
+    @Test fun scanIsOfflineRejectsDuplicatesAndDisposesSecretsOnDismissalOrExpiry() = runTest {
+        val keys = Keys()
+        val ticket = ticket()
+        var clock = 999L
+        var scans = 0
+        val flow = CloudEnrollment(keys, {
+            scans++
+            ticket
+        }, { clock })
+        val frame = byteArrayOf(4, 3, 2, 1)
+        flow.scan(frame)
+        assertArrayEquals(ByteArray(4), frame)
+        assertEquals(binding, flow.offer?.binding)
+        val duplicate = byteArrayOf(7)
+        flow.scan(duplicate)
+        assertArrayEquals(ByteArray(1), duplicate)
+        assertEquals(1, scans)
+        flow.redeem(true, "é".repeat(33))
+        assertNotNull(flow.offer)
+        clock++
+        flow.redeem(true, "Phone")
+        assertNull(flow.offer)
+        flow.scan(byteArrayOf(1))
+        assertNull(flow.offer)
+        clock--
+        flow.scan(byteArrayOf(2))
+        flow.redeem(false, "Phone")
+        flow.scan(byteArrayOf(3))
+        flow.close()
+        verify(exactly = 4) { ticket.close() }
+        verify(exactly = 0) { ticket.redeem(any(), any(), any()) }
+        assertEquals(0, keys.creations)
+    }
+
+    @Test fun invalidFrameOrChangedPinNeverCreatesADevice() = runTest {
+        val keys = Keys()
+        val invalid = byteArrayOf(9, 8, 7)
+        CloudEnrollment(keys).scan(invalid)
+        assertArrayEquals(ByteArray(3), invalid)
+        val ticket = ticket()
+        every { ticket.redeem(any(), any(), any()) } throws UntrustedServer("different")
+        val flow = CloudEnrollment(keys, { ticket }, { 1L })
+        flow.scan(byteArrayOf(1))
+        flow.redeem(true, "Phone")
+        assertNull(flow.offer)
+        assertNull(flow.device)
+        assertTrue(requireNotNull(flow.message).contains("fingerprint"))
+        assertEquals(0, keys.creations)
+        verify(exactly = 1) { ticket.close() }
+    }
+
+    @Test fun permanentKeySurvivesLostClaimButAccessNeedsSeparateVerification() = runTest {
+        val keys = Keys()
+        val ticket = ticket()
+        every { ticket.redeem(true, "Phone", any()) } answers {
+            thirdArg<(OwnerJoin) -> OwnerDevice>()(ticket)
+            assertEquals(EnrollmentRecord(owner, claimId = invite, claimLabel = "Phone"), keys.record)
+            throw IOException()
+        }
+        val flow = CloudEnrollment(keys, { ticket }, { 1L })
+        flow.scan(byteArrayOf(1))
+        flow.redeem(true, "Phone")
+        assertNull(flow.offer)
+        assertFalse(flow.verified)
+        verify(exactly = 1) { ticket.close() }
+        val reopened = CloudEnrollment(keys)
+        assertEquals(owner, reopened.device)
+        assertEquals("Phone", reopened.claimLabel)
+        every { signer.verify() } throws IOException()
+        reopened.verify()
+        assertFalse(reopened.verified)
+        every { signer.verify() } returns Unit
+        reopened.verify()
+        assertTrue(reopened.verified)
+        assertNull(keys.record?.claimId)
+        assertEquals(1, keys.creations)
+    }
+
+    @Test fun unreadableRecordCannotBeOverwrittenAndLocalDeletionIsExplicit() = runTest {
+        val record = EnrollmentRecord(owner, verified = true, invitationId = invite)
+        val keys = Keys(record).apply { unreadable = true }
+        val flow = CloudEnrollment(keys, { error("No scan while unreadable") })
+        flow.clearMessage()
+        assertNotNull(flow.message)
+        flow.prepare(binding, profile, root, true)
+        flow.forget(true)
+        flow.scan(byteArrayOf(1))
+        assertEquals(0, keys.creations)
+        assertEquals(record, keys.record)
+        keys.unreadable = false
+        val reopened = CloudEnrollment(keys)
+        reopened.forget(false)
+        assertEquals(record, keys.record)
+        reopened.forget(true)
+        assertNull(keys.record)
+        verify(exactly = 0) { signer.cancel(any()) }
+    }
+
+    @Test fun ownerAliasBindsProfileRootGrantAndEndpointSeparatelyFromV3() {
+        val grant = owner.grantId
+        val alias = ownerAlias(binding, profile, root, grant)
+        assertNotEquals(alias, ownerAlias(binding.copy(host = "other"), profile, root, grant))
+        assertNotEquals(alias, ownerAlias(binding, id(), root, grant))
+        assertNotEquals(alias, ownerAlias(binding, profile, "17-32", grant))
+        assertNotEquals(alias, ownerAlias(binding, profile, root, id()))
+        assertNotEquals(alias, cloudSshAlias(binding, "RESTRICTED:$grant"))
+    }
+}

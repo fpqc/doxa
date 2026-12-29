@@ -1,0 +1,244 @@
+package io.github.fpqc.doxa
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.fpqc.doxa.cloudlibrary.UntrustedServer
+import io.github.fpqc.doxa.cloudlibrary.v3.Binding
+import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
+import io.github.fpqc.doxa.cloudlibrary.v4.LinkState
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerDevice
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerInvitation
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerJoin
+import java.io.Closeable
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** The consent screen receives only public fields, never the one-time credential. */
+internal data class EnrollmentOffer(
+    val binding: Binding,
+    val profileId: String,
+    val rootId: String,
+    val invitationId: String,
+    val expiresAtMillis: Long,
+)
+
+/** Screen-scoped owner enrollment. No v3 credentials or active Cloud Library settings are used. */
+internal class CloudEnrollment(
+    private val keys: EnrollmentKeys,
+    private val parse: (ByteArray) -> OwnerJoin = { OwnerJoin.parse(it) },
+    private val now: () -> Long = System::currentTimeMillis,
+) : Closeable {
+    constructor(context: Context) : this(AndroidEnrollmentKeys(context.applicationContext))
+
+    private var saved by mutableStateOf<EnrollmentRecord?>(null)
+    private var joining: OwnerJoin? = null
+    private var closed = false
+    private var unreadable = false
+    val device get() = saved?.device
+    val verified get() = saved?.verified == true
+    val invitationId get() = saved?.invitationId
+    val claimLabel get() = saved?.claimLabel
+    var invitation by mutableStateOf<OwnerInvitation?>(null)
+        private set
+    var offer by mutableStateOf<EnrollmentOffer?>(null)
+        private set
+    var message by mutableStateOf<String?>(null)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+
+    init { reload() }
+
+    private fun reload() {
+        saved = try {
+            keys.read().also { unreadable = false }
+        } catch (_: Exception) {
+            unreadable = true
+            message = "Cannot read this device’s enrollment. Check local storage before creating another key."
+            null
+        }
+    }
+
+    fun clearMessage() { if (!unreadable) message = null }
+
+    private suspend fun perform(failure: String, work: () -> OwnerInvitation?) {
+        if (busy || closed || unreadable) return
+        busy = true
+        message = null
+        // An interrupted action must never leave a stale candidate available for approval.
+        invitation = null
+        try {
+            val result = withContext(Dispatchers.IO) { work() }
+            if (!closed) invitation = result
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: UntrustedServer) {
+            message = "The server key does not match. Check the fingerprint with the server owner before retrying."
+        } catch (e: SetupFailure) {
+            message = e.reason
+        } catch (_: Exception) {
+            message = failure
+        } finally {
+            reload()
+            busy = false
+        }
+    }
+
+    suspend fun prepare(binding: Binding, profileId: String, rootId: String, approved: Boolean) {
+        if (!approved || device != null || offer != null) return
+        perform("Could not prepare the device key. Check the library, profile and root IDs and Android Keystore.") {
+            keys.create(binding, profileId, rootId, null, null)
+            null
+        }
+    }
+
+    suspend fun verify() {
+        val before = saved ?: return
+        perform("This device could not connect. Check the network and ask the owner to confirm its fingerprint, then verify again.") {
+            check(keys.read() == before)
+            keys.owner(before.device).verify()
+            keys.save(before, before.copy(verified = true, claimId = null, claimLabel = null))
+            null
+        }
+    }
+
+    private fun remember(record: EnrollmentRecord, reply: OwnerInvitation): OwnerInvitation {
+        check(reply.invitationId == record.invitationId)
+        when (reply.state) {
+            LinkState.ISSUED, LinkState.PENDING -> check(keys.read() == record)
+            LinkState.CONFIRMED, LinkState.CANCELLED, LinkState.EXPIRED, LinkState.DISPUTED ->
+                keys.save(record, record.copy(invitationId = null))
+        }
+        return reply
+    }
+
+    /** Draw immediately on the IO worker. The frame is destroyed when the callback returns. */
+    suspend fun issue(approved: Boolean, draw: (ByteArray) -> Unit) {
+        val before = saved ?: return
+        if (!approved || !before.verified || before.invitationId != null) return
+        perform("Could not display an invitation. Check the connection and refresh its status before trying again.") {
+            val id = UUID.randomUUID().toString()
+            val recorded = before.copy(invitationId = id)
+            val owner = keys.owner(before.device)
+            // A lost issue reply can leave a real invitation on the server.
+            keys.save(before, recorded)
+            remember(recorded, owner.issue(id, approved, draw))
+        }
+    }
+
+    suspend fun refresh() {
+        val before = saved ?: return
+        val id = before.invitationId ?: return
+        perform("Cannot check this invitation. Check the connection and refresh again.") {
+            remember(before, keys.owner(before.device).status(id))
+        }
+    }
+
+    suspend fun cancel() {
+        val before = saved ?: return
+        val id = before.invitationId ?: return
+        perform("Cancellation was not confirmed. Refresh to check the invitation before retrying.") {
+            remember(before, keys.owner(before.device).cancel(id))
+        }
+    }
+
+    /** Drop only this local tracking ID. A lost reply never proves that the server cancelled the link. */
+    suspend fun forgetInvitation(expectedId: String, confirmed: Boolean) {
+        val before = saved ?: return
+        if (!confirmed || before.invitationId != expectedId) return
+        perform("Could not forget this invitation. Check local storage and reopen device linking.") {
+            keys.save(before, before.copy(invitationId = null))
+            null
+        }
+    }
+
+    suspend fun confirm(pending: OwnerInvitation, comparedFingerprint: String, confirmed: Boolean) {
+        val before = saved ?: return
+        if (!confirmed || busy || closed) return
+        if (!before.verified || pending !== invitation || pending.state != LinkState.PENDING ||
+            pending.invitationId != before.invitationId || pending.candidate?.fingerprint != comparedFingerprint) {
+            message = "The device or fingerprint does not match. Cancel the invitation and compare a fresh link."
+            return
+        }
+        perform("Approval was not confirmed. Refresh to check the invitation before trying again.") {
+            check(keys.read() == before)
+            remember(before, keys.owner(before.device).confirm(pending, comparedFingerprint, confirmed))
+        }
+    }
+
+    /** Synchronous, offline and single-use, including malformed or duplicate camera frames. */
+    fun scan(frame: ByteArray) {
+        try {
+            if (closed || busy || unreadable || device != null || joining != null) return
+            val ticket = parse(frame)
+            joining = ticket
+            if (ticket.expiresAtMillis <= now()) {
+                dismissOffer()
+                message = "This invitation appears expired. Check the device clock or request a new code."
+                return
+            }
+            offer = EnrollmentOffer(ticket.binding, ticket.profileId, ticket.rootId,
+                ticket.invitationId, ticket.expiresAtMillis)
+            message = null
+        } catch (_: Exception) {
+            dismissOffer()
+            message = "This is not a valid Doxa invitation. Scan a new code from the owner’s device."
+        } finally {
+            frame.fill(0)
+        }
+    }
+
+    fun dismissOffer() {
+        offer = null
+        joining?.close()
+        joining = null
+    }
+
+    suspend fun redeem(approved: Boolean, label: String) {
+        if (!approved) return dismissOffer()
+        if (busy || closed) return
+        val ticket = joining ?: return
+        if (label.isBlank() || label.any(Char::isISOControl) ||
+            runCatching { label.encodeToByteArray(throwOnInvalidSequence = true).size }.getOrDefault(65) > 64) {
+            message = "Enter a device name of up to 64 UTF-8 bytes without control characters."
+            return
+        }
+        joining = null
+        offer = null
+        ticket.use {
+            perform("The link was not confirmed. If a key was created, compare its fingerprint and verify it. Otherwise request a fresh code.") {
+                if (ticket.expiresAtMillis <= now()) throw SetupFailure("The invitation expired. Request a fresh code.")
+                check(keys.read() == null)
+                val submitted = ticket.redeem(approved, label) { link ->
+                    check(link === ticket)
+                    // Only reached after pinned authentication. Persist the new identity before submission.
+                    keys.create(link.binding, link.profileId, link.rootId, link.invitationId, label)
+                }
+                check(keys.read() == EnrollmentRecord(submitted, claimId = ticket.invitationId, claimLabel = label))
+                // Submission does not confer access. Verify separately after the owner approves.
+                null
+            }
+        }
+    }
+
+    suspend fun forget(confirmed: Boolean) {
+        val before = saved ?: return
+        if (!confirmed) return
+        // Explicit local deletion also works after a lost reply or when the server is offline.
+        // The warning must distinguish this from cancelling an invitation or revoking a grant.
+        perform("Android could not forget this device key. Check local storage and try again.") {
+            keys.forget(before)
+            null
+        }
+    }
+
+    override fun close() {
+        closed = true
+        dismissOffer()
+        invitation = null
+    }
+}
