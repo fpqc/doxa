@@ -34,6 +34,8 @@ Each new reader starts with a separate profile. Use [Link another phone](#link-a
 
 Under **Manage access → Users**, the owner can review each user, change permissions across all linked phones and revoke access. **My devices** shows only devices on your profile. A revoked device keeps previously downloaded copies.
 
+After a permission change, pull down in the library to check your access. Doxa reconnects automatically with the same reader key and shows your current role. Previous transfers and unsent edits stay paused. Start a new upload once the refreshed library shows the upload arrow.
+
 Your **owner profile** keeps your reading history together. Personal SFTP uses it by default. Switching to Cloud Librarian or completing an authorized handoff back to SFTP keeps that same profile. If Cloud Librarian stops responding, Doxa pauses the connection until you restore access or complete the handoff.
 
 - A **device key** in Android Keystore signs in for everyday use. The gate limits a linked key to the configured library and profile. A plain SFTP key relies on the server to restrict file access.

@@ -83,6 +83,10 @@ internal enum class LibraryAction {
     fun canReconnect(savedKey: Boolean, busy: Boolean): Boolean =
         savedKey && !busy && (this == READING || this == REFRESH)
 
+    // Reauthenticate the reader even when a write was interrupted. The post-login
+    // refresh is terminal so a second change cannot cause a reconnect loop.
+    fun onAccessChange() = if (this == AFTER_LOGIN) OTHER else REFRESH
+
     fun acceptsSession(requested: RemoteProvider?, current: RemoteProvider?): Boolean =
         this == OTHER || (requested != null && current === requested)
 }
@@ -93,6 +97,7 @@ internal class LibrarySftp(
     private val scope: CoroutineScope,
     open: (RecentFileItem) -> Unit,
 ) {
+    private val appContext = context.applicationContext
     val remote = RemoteLibrarySetup(context, scope)
     val catalog = MutableStateFlow(SftpCatalog())
     var connected by mutableStateOf(false)
@@ -302,11 +307,14 @@ internal class LibrarySftp(
         keyLogin = true
         deviceLogin = true
         try {
-            readers.login(interactive = linking && readers.showing && !readers.ownerPanel)
+            val changed = readers.login(interactive = linking && readers.showing && !readers.ownerPanel)
             connected = true
             reconnectError = null
             accessPanel = false
             client.refresh(afterLogin = true)
+            if (changed != null) android.widget.Toast.makeText(appContext,
+                "Access updated · " + changed.title + ". Previous transfers and edits remain paused.",
+                android.widget.Toast.LENGTH_LONG).show()
         } finally { deviceLogin = false }
     }
 

@@ -6,6 +6,9 @@ import io.github.fpqc.doxa.cloudlibrary.v3.Binding
 import io.github.fpqc.doxa.cloudlibrary.v3.ConnectionState
 import io.github.fpqc.doxa.cloudlibrary.v3.Mode
 import io.github.fpqc.doxa.cloudlibrary.v4.*
+import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -53,6 +56,57 @@ class ReaderLinksTest {
         assertTrue(ReaderDraft("é".repeat(32)).ready)
         assertFalse(ReaderDraft("é".repeat(33)).ready)
         assertEquals("Rosa", ReaderDraft("  Rosa  ").displayName)
+    }
+
+    @Test fun verifiedReaderReauthenticatesOnceAndMarksOnlyTheAttachedRevision() = runBlocking<Unit> {
+        val context = RuntimeEnvironment.getApplication()
+        val binding = Binding("books.example", 22, "reader", "SHA256:" + "A".repeat(43), "/books", id())
+        val friend = ReaderDevice(binding, id(), "1-2", id(), "friend", key())
+        val before = ReaderRecord(ReaderRequest(friend.publicData, "Tablet"), friend, true, id())
+        val manager = friend.copy(role = "manager", accessRevision = 2)
+        val updated = before.refreshed(manager)
+        val state = ConnectionState(binding, Mode.RESTRICTED, rootId = friend.rootId, profileId = friend.profileId,
+            readerRole = friend.role, accessRevision = 1, grantId = friend.grantId, grantFingerprint = friend.fingerprint,
+            profileKey = "c".repeat(64))
+        val ui = mockk<LibrarySftp>(relaxed = true)
+        every { ui.remote.state } returns state
+        every { ui.remote.provider } returns null
+        val credentials = mockk<ReaderCredentials>()
+        val old = mockk<ReaderEnrollment>()
+        val fresh = mockk<ReaderEnrollment>()
+        val live = mockk<ReaderDevice>()
+        every { live.matches(state) } returns true
+        every { live.accessRevision } returns 2L
+        every { credentials.read() } returns before
+        every { credentials.enrollment(before) } returns old
+        every { old.verify() } returns live
+        every { credentials.refreshAccess(before, live) } returns updated
+        every { credentials.enrollment(updated) } returns fresh
+        every { credentials.markVerified(updated) } returns updated
+        val client = ui.client
+        coEvery { client.connectReader(old) } throws UserAccessChanged()
+        coEvery { client.connectReader(fresh) } returns Unit
+        val links = ReaderLinks(context, ui, this, credentials)
+        assertEquals(ReaderRole.MANAGER, links.login(interactive = false))
+        assertEquals(manager, links.device)
+        coVerify(exactly = 1) { client.connectReader(fresh) }
+        verify(exactly = 1) { credentials.markVerified(updated) }
+        verify(exactly = 0) { credentials.markVerified(before) }
+
+        // A second change races the new login. Do not loop or mark the failed revision verified.
+        coEvery { client.connectReader(fresh) } throws UserAccessChanged()
+        val retry = ReaderLinks(context, ui, this, credentials)
+        val failure = runCatching { retry.login(interactive = false) }.exceptionOrNull()
+        assertTrue(failure is SetupFailure && failure.reason.contains("changed again"))
+        coVerify(exactly = 2) { client.connectReader(fresh) }
+        verify(exactly = 1) { credentials.markVerified(updated) }
+
+        // Revocation ends the attempt before the grant can be refreshed.
+        coEvery { client.connectReader(old) } throws SetupFailure("ACCESS_DENIED")
+        val revoked = ReaderLinks(context, ui, this, credentials)
+        assertEquals("ACCESS_DENIED", (runCatching { revoked.login(false) }.exceptionOrNull() as SetupFailure).reason)
+        verify(exactly = 2) { old.verify() }
+        coVerify(exactly = 2) { client.connectReader(fresh) }
     }
 
     @Test fun lostReaderInvitationRestoresOnlyItsPublicTrackingAndOriginalRecipient() = runBlocking {

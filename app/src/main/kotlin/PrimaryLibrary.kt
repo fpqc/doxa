@@ -462,7 +462,13 @@ internal class PrimaryLibrary(
                     if (changed || (session?.state?.readerRole != null &&
                             e is SetupFailure && e.reason in setOf("ACCESS_DENIED", "DENIED"))) {
                         confirmedProvider = null
-                        ui.lostConnection(session, LibraryAction.OTHER)
+                        val recovery = if (changed && session?.state?.readerRole != null)
+                            trigger.onAccessChange() else LibraryAction.OTHER
+                        if (ui.lostConnection(session, recovery)) {
+                            transfers.stop("Access changed · start a new transfer after reconnecting")
+                            status = null
+                            return@withLock
+                        }
                         val explanation = if (changed)
                             "Your library permission changed. Transfers and edits are paused. Reconnect in Reader access to review it."
                         else "Access denied. Check this device with the library owner before reconnecting. Local files and edits are kept."

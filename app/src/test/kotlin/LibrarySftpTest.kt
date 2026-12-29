@@ -16,6 +16,15 @@ class LibrarySftpTest {
         assertFalse(LibraryAction.OTHER.canReconnect(savedKey = true, busy = false))
     }
 
+    @Test fun permissionChangeReconnectsEvenAfterAnInterruptedWriteButNeverLoops() {
+        for (trigger in LibraryAction.entries) {
+            val recovery = trigger.onAccessChange()
+            assertEquals(trigger != LibraryAction.AFTER_LOGIN, recovery.canReconnect(savedKey = true, busy = false))
+            assertFalse(recovery.canReconnect(savedKey = false, busy = false))
+            assertFalse(recovery.canReconnect(savedKey = true, busy = true))
+        }
+    }
+
     @Test fun connectionChangeDiscardsQueuedReadingAndRefreshRequests() {
         fun session() = java.lang.reflect.Proxy.newProxyInstance(
             RemoteProvider::class.java.classLoader, arrayOf(RemoteProvider::class.java)

@@ -42,9 +42,11 @@ internal fun eligibleReaders(users: List<LibraryUser>, ownerId: String) =
     users.filter { it.status == "active" && !it.isOwner && it.profileId != ownerId }
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { user: LibraryUser -> user.displayName }.thenBy { it.profileId })
 
-internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, private val scope: CoroutineScope) {
+internal class ReaderLinks(
+    context: Context, private val sftp: LibrarySftp, private val scope: CoroutineScope,
+    private val credentials: ReaderCredentials = ReaderCredentials(context),
+) {
     private val prefs = context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
-    private val credentials = ReaderCredentials(context)
     val issuer = CloudEnrollment(ReaderInvitationKeys(context, credentials))
     private var unreadable by mutableStateOf(false)
     private var local by mutableStateOf<ReaderRecord?>(null)
@@ -378,17 +380,16 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
         sftp.useReader()
     }
 
-    suspend fun login(interactive: Boolean) {
+    suspend fun login(interactive: Boolean): ReaderRole? {
         val before = local ?: throw SetupFailure("This phone has no saved reader key. Request a new reader link.")
         if (!interactive && !verified) throw SetupFailure("Open Reader access to finish connecting this device.")
         val prior = sftp.remote.state
         val access = withContext(Dispatchers.IO) { credentials.enrollment(before) }
-        val changing = prior != null && prior.accessRevision != access.device.accessRevision
-        try {
-            // openProvider verifies live authority. A second login is only needed to
-            // recover the new identity after a changed permission fences publication.
-            if (changing && !interactive) throw UserAccessChanged()
+        // A previous attempt may have saved the new revision before attaching it.
+        // Even then, openProvider must authenticate the grant against the live library.
+        val accepted = try {
             sftp.client.connectReader(access)
+            before
         } catch (error: SetupFailure) {
             if (error.reason == "UNSUPPORTED_SCHEMA")
                 throw SetupFailure("This helper or library uses an incompatible access model. Ask the owner to verify the installed version.")
@@ -400,20 +401,31 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
                 throw SetupFailure("Verify the original reader profile and device before reconnecting.")
             if (prior != null && live.accessRevision <= (prior.accessRevision ?: Long.MAX_VALUE))
                 throw SetupFailure("The server returned older permissions. Check the library with the owner.")
-            local = withContext(Dispatchers.IO) { credentials.refreshAccess(before, live) }
+            val refreshed = withContext(Dispatchers.IO) { credentials.refreshAccess(before, live) }
+            local = refreshed
             issuer.reload()
-            // Capture fresh approval even if a later promotion restored the former role.
-            throw SetupFailure("Your access changed to " + ReaderRole.from(live.role).title +
-                ". Previous transfers and edits are paused. Review Reader access, then connect to start new transfers.")
+            if (!before.verified || prior == null)
+                throw SetupFailure("This invitation now grants " + ReaderRole.from(live.role).title +
+                    " access. Review Reader access, then connect.")
+            // Retry the login once. attach() archives the old ledger and starts an empty queue.
+            val retry = withContext(Dispatchers.IO) { credentials.enrollment(refreshed) }
+            try {
+                sftp.client.connectReader(retry)
+            } catch (_: UserAccessChanged) {
+                throw SetupFailure("Your permissions changed again during sign-in. Refresh the library to reconnect.")
+            }
+            refreshed
         }
         try {
-            local = withContext(Dispatchers.IO) { credentials.markVerified(before) }
+            local = withContext(Dispatchers.IO) { credentials.markVerified(accepted) }
             issuer.reload()
         } catch (e: Exception) {
             sftp.remote.disconnect()
             throw e
         }
         dismiss()
+        val device = requireNotNull(accepted.device)
+        return if (prior != null && prior.accessRevision != device.accessRevision) ReaderRole.from(device.role) else null
     }
 
     suspend fun clear() = perform("Couldn’t clear the reader key. Check storage and retry.") {
