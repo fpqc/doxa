@@ -73,6 +73,9 @@ class CloudVaultStorageTest {
             val reopened = CloudVault(directory("after"))
             check(!reopened.saved && !reopened.hasAdmin)
             val secure = app.getSystemService(android.app.KeyguardManager::class.java).isDeviceSecure
+            InstrumentationRegistry.getArguments().getString("expectedSecure")?.let {
+                assertEquals("Unexpected screen-lock state", it.toBooleanStrict(), secure)
+            }
             val result = runCatching { reopened.generate(binding, Mode.SHELL) }
             if (secure) {
                 val admin = result.getOrThrow()
