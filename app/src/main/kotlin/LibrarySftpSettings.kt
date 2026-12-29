@@ -57,6 +57,7 @@ internal fun SftpSettings(sftp: LibrarySftp) {
         if (remote.state == null) CloudProviderOptions(sftp::requireSignIn)
         if (remote.state != null || sftp.vault.saved || sftp.vault.hasAdmin)
             Button({ sftp.accessPanel = true }, enabled = !sftp.busy && !sftp.client.working) { Text("Manage access") }
+        OwnerLinkPreview(enabled = !sftp.busy && !sftp.client.working)
     }
 }
 
