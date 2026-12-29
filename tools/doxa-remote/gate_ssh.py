@@ -15,6 +15,8 @@ from test import encode as canonical, sha, uid
 
 
 def packet(command, library, args=None, **fields):
+    if command in ("stage", "commit", "delete", "replace", "invite", "invitation", "confirm", "cancel", "revoke device"):
+        fields.setdefault("expectedAccessRevision", 1)
     data = json.dumps(dict(protocol="1.0", requestId=uid(), command=command,
                            libraryId=library, args=args or {}, **fields),
                       sort_keys=True, separators=(",", ":")).encode()
@@ -73,7 +75,7 @@ def exercise_links(base, library, first, second, ssh, run, admin, device):
         receipt = command(approver, "invite", **args)
         assert receipt["state"] == "issued"
         assert receipt["invitationId"] == invitation and receipt["profileId"] == profile
-        assert receipt["role"] == "owner" and receipt["libraryId"] == library
+        assert receipt["isOwner"] and receipt["role"] == "manager" and receipt["libraryId"] == library
         assert receipt["temporaryFingerprint"] == temporary["fingerprint"]
         assert managed.read_text().count(public(name)) == 1
         return invitation, ssh(name)
@@ -194,11 +196,11 @@ def exercise_sharing(base, library, first, second, ssh, run, admin, device):
     def public(name):
         return (base / f"{name}.pub").read_text().split()[1]
 
-    def assign(name, role, profile, *, create=True):
+    def assign(name, role, profile):
         grant = second if name == "second" else device(name)
         grant = dict(grant, role=role, profileId=profile)
         receipt = admin("assign", **grant, publicKey=public(name), label=name,
-                        confirmed=True, createProfile=create)
+                        confirmed=True, displayName=name, createProfile=True)
         assert receipt["active"] and grant.items() <= receipt.items()
         assert managed.read_text().count(public(name)) == 1
         return grant
@@ -207,10 +209,11 @@ def exercise_sharing(base, library, first, second, ssh, run, admin, device):
         "second": assign("second", "guest", uid()),
         "guest": assign("guest", "guest", uid()),
         "friend": assign("friend", "friend", reader),
-        "manager": assign("manager", "manager", reader, create=False),
+        "manager": assign("manager", "manager", uid()),
     }
     # Use an unused key so the invitation cannot be refused for key reuse.
     device("spare")
+    device("other")
     invite = dict(invitationId=uid(), publicKey=public("spare"), approved=True)
     keys = managed.read_bytes()
     binding = dict(bookHash=book.h, generationId=book.generation)
@@ -257,7 +260,12 @@ def exercise_sharing(base, library, first, second, ssh, run, admin, device):
         for name, key in grants.items():
             caps = call(name, "capabilities")
             assert caps["active"] and key.items() <= caps.items()
-            call(name, "invite", invite, deny=True)
+            if key["role"] == "guest":
+                call(name, "invite", invite, deny=True)
+            else:
+                trial = dict(invite, invitationId=uid(), publicKey=public("spare") if name=="friend" else public("other"))
+                assert call(name,"invite",trial)["role"]==key["role"]
+                assert call(name,"cancel",dict(invitationId=trial["invitationId"]))["state"]=="cancelled"
             call(name, "roster", deny=True)
             call(name, "revoke", dict(grantId=first["grantId"], fingerprint=first["fingerprint"]), deny=True)
         assert managed.read_bytes() == keys
@@ -281,7 +289,14 @@ def exercise_sharing(base, library, first, second, ssh, run, admin, device):
         position = dict(binding, kind="progress")
         read("friend", position, b"")
         replace("friend", "progress", shared)
-        read("manager", position, shared)
+        read("manager", position, b"")
+        before = managed.read_bytes()
+        # Both role edits apply on the already-open connection, without a key edit.
+        for revision, permission in enumerate(("manager", "friend"), 1):
+            admin("change permission", profileId=reader, role=permission, confirmed=True,
+                  operationId=uid(), expectedAccessRevision=revision)
+            assert call("friend","capabilities")["role"] == permission
+            assert managed.read_bytes()==before
         read("first", position, own)
         for name in ("second", "guest"):
             call(name, "read", position, deny=True)
@@ -338,7 +353,7 @@ def exercise_sftp_access(base, library, first, second, ssh, run, admin, device):
                        ("lost", "friend")):
         grant = dict(second if name == "second" else device(name), role=role, profileId=uid())
         blob = (base / f"{name}.pub").read_text().split()[1]
-        approved = admin("assign", **grant, publicKey=blob, label=role,
+        approved = admin("assign", **grant, publicKey=blob, label=role, displayName=name,
                          confirmed=True, createProfile=True)
         assert approved["active"] and grant.items() <= approved.items()
         grants[name] = grant
@@ -410,7 +425,7 @@ def exercise(base, binary, *, scenario=None):
 
     def admin(command, *, success=True, **args):
         fields = {"root": str(root)}
-        if command in ("grant", "activate", "revoke", "roster", "enable links", "recover", "assign",
+        if command in ("grant", "activate", "revoke", "roster", "change permission", "enable links", "recover", "assign",
                        "withdraw", "reactivate"):
             fields["expectedRootId"] = f"{root.stat().st_dev}-{root.stat().st_ino}"
         request = packet(command, library, args, **fields)
@@ -421,12 +436,13 @@ def exercise(base, binary, *, scenario=None):
     def device(name):
         sp.run(["ssh-keygen", "-q", "-t", "ecdsa", "-b", "256", "-N", "", "-f", base/name], check=True)
         fingerprint = sp.check_output(["ssh-keygen", "-lf", base/(name+".pub")], text=True).split()[1]
-        return dict(profileId=profile, role="owner", grantId=uid(), fingerprint=fingerprint)
+        return dict(profileId=profile, grantId=uid(), fingerprint=fingerprint)
 
     def entry(name, grant, path=gate):
         public = " ".join((base/(name+".pub")).read_text().split()[:2])
-        line = (f'{path} --root {root} --profile {grant["profileId"]} --role {grant["role"]} '
+        line = (f'{path} --root {root} --profile {grant["profileId"]} '
                 f'--grant {grant["grantId"]} --fingerprint {grant["fingerprint"]}')
+        if "role" in grant: line += " --role " + grant["role"]
         return f'restrict,command="{line}" {public} doxa-device-{grant["grantId"]}\n'
 
     first, second = device("first"), device("second")

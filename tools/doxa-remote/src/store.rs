@@ -749,31 +749,6 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool, grant: Option<&gate::Grant>
             }
             return profile::run(&root, uuid(&q["libraryId"])?, g, a, r, cmd == "replace");
         }
-        let writer = g.shared_writer();
-        let allowed = match cmd {
-            "stat" | "capabilities" | "list" | "scan" => true,
-            "read" => part(&a["kind"]).is_ok(),
-            "hash" if a.get("stageId").is_none() => {
-                part(&a["kind"]).is_ok() || (writer && a["kind"] == "membership")
-            }
-            "stage" | "hash" => writer && part(&a["kind"]).is_ok(),
-            "delete" | "commit" | "status" if writer => {
-                let scope = &a["scope"];
-                let destructive = scope["action"] == "delete" && scope["files"].is_object();
-                a.get("kind").is_none()
-                    && a.get("position").is_none()
-                    && a.get("manifestDigest").is_none()
-                    && if destructive {
-                        cmd != "commit" || a["finalizeOnly"] == true
-                    } else {
-                        cmd != "delete"
-                            && scope["action"] == "publish"
-                            && scope.get("files").is_none()
-                    }
-            }
-            _ => false,
-        };
-        ensure(allowed, "DENIED")?;
     } else if matches!(cmd, "version" | "capabilities") {
         fields(q, &["command", "protocol", "requestId", "args"])?;
         fields(a, &[])?;
@@ -836,13 +811,41 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool, grant: Option<&gate::Grant>
     // Grant changes serialize with publication. Do not hold the library lock
     // across incoming stage bytes. A revoked stage can never be committed.
     let _lock;
+    let mut auth = V::Null;
     if let Some(g) = grant {
         let lock = root.lock(mutation)?;
         let caps = g.authorize(&root, id)?;
+        let writer = g.shared_writer();
+        let allowed = match cmd {
+            "stat" | "capabilities" | "list" | "scan" => true,
+            "read" => part(&a["kind"]).is_ok(),
+            "hash" if a.get("stageId").is_none() => {
+                part(&a["kind"]).is_ok() || (writer && a["kind"] == "membership")
+            }
+            "stage" | "hash" => writer && part(&a["kind"]).is_ok(),
+            "delete" | "commit" | "status" if writer => {
+                let scope = &a["scope"];
+                let destructive = scope["action"] == "delete" && scope["files"].is_object();
+                a.get("kind").is_none()
+                    && a.get("position").is_none()
+                    && a.get("manifestDigest").is_none()
+                    && if destructive {
+                        cmd != "commit" || a["finalizeOnly"] == true
+                    } else {
+                        cmd != "delete"
+                            && scope["action"] == "publish"
+                            && scope.get("files").is_none()
+                    }
+            }
+            _ => false,
+        };
+        ensure(allowed, "DENIED")?;
+
         if cmd == "capabilities" {
             fields(a, &[])?;
             return Ok((caps, None));
         }
+        auth = caps;
         if cmd == "stage" {
             root.writer_lease()?;
             ensure(root.revision()? % 2 == 0, "BUSY")?;
@@ -872,7 +875,13 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool, grant: Option<&gate::Grant>
     let value = match cmd {
         "stat" | "init" => {
             fields(a, &[])?;
-            json!({"libraryId":id,"revision":rev,"rootId":root.identity()?})
+            let mut answer = json!({"libraryId":id,"revision":rev,"rootId":root.identity()?});
+            if grant.is_some() {
+                for k in ["accessRevision", "role", "isOwner", "accessModel"] {
+                    answer[k] = auth[k].clone();
+                }
+            }
+            answer
         }
         "stage" => {
             ensure(rev % 2 == 0, "BUSY")?;

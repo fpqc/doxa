@@ -21,7 +21,7 @@ fn serve() -> Result<bool> {
         let mut grant = None;
         let (fixed, readonly) = match cli.as_slice() {
             _ if admin => (None, false),
-            [_, _, _, _, _, _, _, _, _, _] => {
+            [_, _, _, _, _, _, _, _] => {
                 grant = Some(store::gate::Grant::parse(&cli)?);
                 (None, false)
             }
@@ -59,9 +59,10 @@ fn serve() -> Result<bool> {
         if admin {
             return store::gate::admin(&q).map(|v| (v, None));
         }
-        if let Some(g) = &grant {
+        if let Some(g) = &mut grant {
             ensure(q.get("root").is_none(), "DENIED")?;
             q["root"] = json!(g.path());
+            g.bind_request(&mut q)?;
             if let Some(reply) = g.enrollment(&q)? {
                 return Ok((reply, None));
             }

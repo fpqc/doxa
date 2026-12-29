@@ -70,8 +70,9 @@ def setup(base, keys, role, extra=False):
     for label, blob in zip(("manager", "friend", "guest"), keys):
         fp = base64.b64encode(hashlib.sha256(base64.b64decode(blob)).digest()).decode().rstrip("=")
         key = dict(role=label, grantId=uid(), profileId=uid(), fingerprint="SHA256:" + fp)
-        assigned = f.admin("assign", **key, label=label, publicKey=blob, confirmed=True, createProfile=True)
+        assigned = f.admin("assign", **key, displayName=label, label=label, publicKey=blob, confirmed=True, createProfile=True)
         assert assigned["active"] and key.items() <= assigned.items()
+        key.pop("role")
         f.roles[label] = key
     f.writer = f.roles[role]
     f.other = f.roles["manager" if role == "owner" else "owner"]
@@ -152,7 +153,7 @@ def parity(f):
 
 def frame(f):
     body = encode(dict(protocol="1.0", requestId=uid(), libraryId=book.library,
-                       command="delete", operationId=f.op, args=f.args))
+                       command="delete", expectedAccessRevision=1, operationId=f.op, args=f.args))
     return struct.pack(">I", len(body)) + body
 
 

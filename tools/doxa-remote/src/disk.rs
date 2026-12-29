@@ -205,6 +205,9 @@ impl Dir {
     pub fn replace_managed_keys(&self, b: &[u8], check: impl FnOnce() -> Result<()>) -> Result<()> {
         self.atomic_checked(self, "authorized_keys", b, true, check)
     }
+    pub fn replace_user(&self, id: &str, b: &[u8]) -> Result<()> {
+        self.atomic(&format!("{id}.json"), b, true)
+    }
     pub fn replace_link(&self, id: &str, b: &[u8]) -> Result<()> {
         self.atomic(&format!("{id}.json"), b, true)
     }

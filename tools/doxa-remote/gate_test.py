@@ -17,11 +17,11 @@ from test import encode, sha, uid
 
 def grant(profile):
     fp = base64.b64encode(os.urandom(32)).decode().rstrip("=")
-    return dict(profileId=profile, role="owner", grantId=uid(), fingerprint="SHA256:" + fp)
+    return dict(profileId=profile, grantId=uid(), fingerprint="SHA256:" + fp)
 
 
 def device(root, key):
-    return ["--root", str(root), "--profile", key["profileId"], "--role", key["role"],
+    return ["--root", str(root), "--profile", key["profileId"], *([ "--role", key["role"]] if "role" in key else []),
             "--grant", key["grantId"], "--fingerprint", key["fingerprint"]]
 
 
@@ -31,10 +31,12 @@ def call(gate, path, who, command, args=None, *, operation=None, body=b"", raw=b
                    command=command, args=args or {})
     if who is None:
         request["root"] = str(path)
-        if command in ("grant", "activate", "revoke", "roster"):
+        if command in ("grant", "activate", "revoke", "roster", "users", "change permission", "revoke user"):
             request["expectedRootId"] = f"{path.stat().st_dev}-{path.stat().st_ino}"
     if operation:
         request["operationId"] = operation
+    if who is not None and command in ("stage", "commit", "delete", "replace", "invite", "invitation", "confirm", "cancel", "revoke device"):
+        request["expectedAccessRevision"] = who.get("accessRevision", 1)
     request.update(extra)
     frame = encode(request)
     env = os.environ.copy()
@@ -114,7 +116,9 @@ def access(gate, root):
     call(gate, root, a, "inspect", deny=True)
     call(gate, root, a, "roster", deny=True)
     listing = call(gate, root, None, "roster")
-    assert listing["entries"] == sorted([dict(a, revoked=False), dict(b, revoked=False)], key=lambda g:g["grantId"])
+    assert len(listing["entries"]) == 2
+    for row, expected in zip(listing["entries"], sorted([a,b], key=lambda g:g["grantId"])):
+        assert dict(expected, role="manager", revoked=False, isOwner=True, accessRevision=1).items() <= row.items()
     assert listing["cursor"] is None
     call(gate, root, None, "grant", dict(a, grantId=uid()), deny=True)
     call(gate, root, None, "grant", dict(a, fingerprint=grant(profile)["fingerprint"]), deny=True)
@@ -220,10 +224,8 @@ def profile_files(gate, root, a, b):
     assert not call(gate, root, a, "list")["entries"][0]["hasMetadata"]
     for data in (progress, notes, ink, visibility, shelves, metadata):
         read(data["kind"])
-        # The peer may hold a Friend key sharing this profile with a Manager.
+        # The two devices share the same live role.
         if data["kind"] == "metadata":
-            if b["role"] == "friend":
-                write(data, who=b, deny="DENIED")
             write(data)
         else:
             write(data, who=b)
@@ -414,7 +416,7 @@ def revoke_during_replace(gate, root, a, b, target):
     body = encode(dict(before, payload=rows, payloadDigest=sha(encode(rows)), revision=before["revision"] + 1))
     args = dict(kind="bookshelves", expectedRevision=before["revision"], expectedDigest=before["payloadDigest"],
                 length=len(body), sha256=sha(body))
-    frame = encode(dict(protocol="1.0", requestId=uid(), libraryId=book.library, command="replace", args=args))
+    frame = encode(dict(protocol="1.0", requestId=uid(), libraryId=book.library, expectedAccessRevision=1, command="replace", args=args))
     with sp.Popen([gate, *device(root, a)], stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
                   env={**os.environ, "SSH_ORIGINAL_COMMAND": "false"}) as proc:
         try:

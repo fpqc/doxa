@@ -86,7 +86,9 @@ fn evidence(root: &Dir, path: &str, id: &str, h: &V, a: &V) -> Result<V> {
     sha(digest)?;
     let list = page(root, path, id, h, &json!({}))?;
     ensure(list["rosterDigest"] == *digest, "STALE")?;
-    let history = enroll::history(root, path, id, h)?;
+    let links = enroll::history(root, path, id, h)?;
+    let changes = users::history(root)?;
+    let history = crate::wire::digest(&canonical(&json!([links, changes])));
     Ok(json!({
         "schema":4, "libraryId":id, "rootId":h["rootId"], "ownerProfileId":h["ownerProfileId"],
         "gateId":h["gateId"], "authorityId":authority(h), "prior":h["lastHandoffId"],

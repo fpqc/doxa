@@ -22,6 +22,8 @@ def public(base, name):
 
 
 def packet(command, args, **extra):
+    if command in ("stage", "commit", "delete", "replace", "invite", "invitation", "confirm", "cancel", "revoke device"):
+        extra.setdefault("expectedAccessRevision", 1)
     data = json.dumps(dict(protocol="1.0", libraryId=library, requestId=uid(), command=command, args=args, **extra),
                       ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
     return struct.pack(">I", len(data)) + data
@@ -142,7 +144,7 @@ class Fixture:
         assert before["state"] == "approved"
         key = before["candidate"]["key"]
         blob = before["candidate"]["publicKey"]
-        assert dict(key, revoked=False) in self.admin("roster")["entries"]
+        assert any(dict(key, revoked=False).items() <= row.items() for row in self.admin("roster")["entries"])
         assert self.managed.read_text().count(blob) == 1
 
         revoke = dict(grantId=key["grantId"], fingerprint=key["fingerprint"])
@@ -155,7 +157,7 @@ class Fixture:
         assert blob not in self.managed.read_text()
         call(self.gate, self.root, key, "capabilities", deny="DENIED")
         roster = self.admin("roster")
-        assert dict(key, revoked=True) in roster["entries"]
+        assert any(dict(key, revoked=True).items() <= row.items() for row in roster["entries"])
         # The historical receipt must not block an otherwise clean withdrawal.
         assert self.admin("withdraw", profileId=self.profile, expectedRevision=roster["revision"],
                           exclusive=True, confirmed=True, handoffId=uid(),

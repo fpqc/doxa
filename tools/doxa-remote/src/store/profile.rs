@@ -298,6 +298,8 @@ pub(super) fn run(
     replace: bool,
 ) -> Result<Reply> {
     let kind = string(&args["kind"])?;
+    let lock = root.lock(replace)?;
+    let authorization = grant.authorize(root, library)?;
     // The caller never supplies a profile. Public metadata is the only
     // shared envelope, and only library writers may replace it.
     ensure(
@@ -331,8 +333,7 @@ pub(super) fn run(
         None
     };
     fields(args, &keys)?;
-    let lock = root.lock(replace)?;
-    let authorization = grant.authorize(root, library)?;
+
     let profile = uuid(&authorization["profileId"])?;
     let address = Address {
         library,

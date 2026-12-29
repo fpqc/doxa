@@ -220,15 +220,14 @@ impl Managed {
         ensure(key["fingerprint"] == fp, "DENIED")?;
         let id = v4(&key["grantId"])?;
         let profile = v4(&key["profileId"])?;
-        let role = string(&key["role"])?;
+
         let (flag, mark) = if temporary {
-            ensure(role == "owner", "DENIED")?;
             ("invite", "invite")
         } else {
             ("grant", "device")
         };
         let line = format!(
-            "restrict,command=\"{}{SUFFIX} --root {} --profile {profile} --role {role} --{flag} {id} --fingerprint {fp}\" ecdsa-sha2-nistp256 {blob} doxa-{mark}-{id}\n",
+            "restrict,command=\"{}{SUFFIX} --root {} --profile {profile} --{flag} {id} --fingerprint {fp}\" ecdsa-sha2-nistp256 {blob} doxa-{mark}-{id}\n",
             self.home, self.path
         );
         ensure(line.len() < 8192, "LIMIT")?;
@@ -308,7 +307,7 @@ mod tests {
     const DEVICE: &str = "10000000-0000-4000-8000-000000000003";
 
     fn key(blob: &str, id: &str) -> V {
-        json!({"role":"owner","profileId":"20000000-0000-4000-8000-000000000001",
+        json!({"profileId":"20000000-0000-4000-8000-000000000001",
             "grantId":id,"fingerprint": fingerprint(blob).unwrap()})
     }
 
