@@ -30,11 +30,14 @@ internal data class EnrollmentRecord(
     val invitationId: String? = null,
     val claimId: String? = null,
     val claimLabel: String? = null,
+    val recoveryLabel: String? = null,
 )
 
 internal interface EnrollmentKeys {
     fun read(): EnrollmentRecord?
     fun create(binding: Binding, profileId: String, rootId: String, claimId: String?, claimLabel: String?): OwnerDevice
+    fun createRecovery(binding: Binding, profileId: String, rootId: String, label: String): OwnerDevice =
+        error("Owner recovery requires the owner credential store")
     fun save(before: EnrollmentRecord, after: EnrollmentRecord)
     fun owner(device: OwnerDevice): OwnerEnrollment
     fun forget(record: EnrollmentRecord)
@@ -86,6 +89,15 @@ internal class AndroidEnrollmentKeys(context: Context) : EnrollmentKeys {
     }
 
     override fun create(binding: Binding, profileId: String, rootId: String, claimId: String?, claimLabel: String?) =
+        createKey(binding, profileId, rootId, claimId, claimLabel, null)
+
+    override fun createRecovery(binding: Binding, profileId: String, rootId: String, label: String): OwnerDevice {
+        require(validRecoveryLabel(label))
+        return createKey(binding, profileId, rootId, null, null, label)
+    }
+
+    private fun createKey(binding: Binding, profileId: String, rootId: String, claimId: String?,
+                          claimLabel: String?, recoveryLabel: String?) =
         synchronized(lock) {
             if (read() != null) throw SetupFailure("A device key already exists. Verify it before linking again.")
             val grantId = UUID.randomUUID().toString()
@@ -101,7 +113,7 @@ internal class AndroidEnrollmentKeys(context: Context) : EnrollmentKeys {
             check(prefs.edit().putString("creating", alias).commit())
             val publicData = generateEnrollmentKey(store, alias)
             val device = OwnerDevice(binding, profileId, rootId, grantId, publicData)
-            val record = EnrollmentRecord(device, claimId = claimId, claimLabel = claimLabel)
+            val record = EnrollmentRecord(device, claimId = claimId, claimLabel = claimLabel, recoveryLabel = recoveryLabel)
             check(prefs.edit().putString("owner", Json.encodeToString(record)).remove("creating").commit())
             device
         }

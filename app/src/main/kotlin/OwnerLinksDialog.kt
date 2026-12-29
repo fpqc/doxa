@@ -187,6 +187,15 @@ private fun ColumnScope.OwnerPanel(
     val permission = ReaderRole.from(readerRole ?: "manager")
     val ready = !link.busy && !sftp.busy && (readerRole == null || sftp.readers.canLink)
     when {
+        link.recoveryLabel != null -> {
+            Text("Recovery for ${link.recoveryLabel} is pending. Use the saved Owner key to retry with this same device.")
+            DeviceFingerprint("This device", device.fingerprint)
+            TextButton({
+                sftp.linking = false
+                sftp.setup = true
+            }, enabled = ready) { Text("Resume owner recovery") }
+            return
+        }
         pending -> ActiveInvitation(link, invitation, display, maxHeight, permission)
         claim != null -> {
             Text("On the other phone, tap Check request. Compare the full fingerprint below before approving.")

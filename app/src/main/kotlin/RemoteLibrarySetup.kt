@@ -244,10 +244,18 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     }
 
     suspend fun bootstrap(expected: OwnerPlan, link: CloudEnrollment, enableLinks: Boolean,
-                          authorize: () -> Unit,
+                          authorize: () -> Unit, recoveryLabel: String? = null,
                           pair: (OwnerDevice) -> Unit) = withContext(Dispatchers.IO) {
         requireOwnerSetup()
         check(expected === proposal && expected.artifact != null)
+        if (recoveryLabel != null) {
+            if (!expected.gated || expected.createsLibrary || expected.action != Approval.EXECUTE)
+                throw SetupFailure("Recovery needs an existing active Cloud Librarian. Check the server and library folder.")
+            if (state != null)
+                throw SetupFailure("A previous connection is saved. Finish outstanding transfers and forget that connection before enrolling a replacement.")
+        } else if (link.recoveryLabel != null) {
+            throw SetupFailure("Resume the saved recovery in SSH setup before changing the connection.")
+        }
         val existing = link.device
         if (existing != null && (existing.binding != expected.binding || existing.profileId != expected.profileId))
             throw SetupFailure("This phone already has a device key for another library. Check Link devices before changing servers.")
@@ -264,8 +272,12 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                 throw SetupFailure("The library folder identity changed. Check the original server before reconnecting.")
             save("ownerHome", expected.home)
             ownerHome = expected.home
+            if (recoveryLabel != null) {
+                admin.recoverPhone(status, link, recoveryLabel, true, enableLinks, authorize, pair)
+                return@withContext null
+            }
             if (existing == null && status.gated)
-                throw SetupFailure("Cloud Librarian is active. Scan an invitation from another owner device in Link devices.")
+                throw SetupFailure("Use Link devices or recover this owner profile with your saved Owner key.")
             if (existing == null) link.prepare(status.binding, status.profileId, status.rootId, approved = true)
             val device = link.device ?: throw SetupFailure(link.message ?: "Could not create the device key. Check Android Keystore.")
             if (device.rootId != status.rootId)
@@ -323,6 +335,11 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
 
 @Composable
 internal fun RemoteApproval(sftp: LibrarySftp, request: OwnerPlan) {
+    if (request.gated && request.action == Approval.EXECUTE &&
+        (sftp.enrollment.device == null || sftp.enrollment.recoveryLabel != null)) {
+        OwnerRecoveryDialog(sftp, request)
+        return
+    }
     var acknowledged by remember(request) { mutableStateOf(false) }
     var links by remember(request) { mutableStateOf(false) }
     val label = when (request.action) {

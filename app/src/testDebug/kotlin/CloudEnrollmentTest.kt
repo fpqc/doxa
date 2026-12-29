@@ -5,6 +5,8 @@ import io.github.fpqc.doxa.cloudlibrary.v3.Binding
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
 import io.github.fpqc.doxa.cloudlibrary.v4.LinkCandidate
 import io.github.fpqc.doxa.cloudlibrary.v4.LinkState
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerBootstrap
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerStatus
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerDevice
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerEnrollment
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerInvitation
@@ -50,6 +52,11 @@ class CloudEnrollmentTest {
             record = EnrollmentRecord(owner, claimId = claimId, claimLabel = claimLabel)
             return owner
         }
+        override fun createRecovery(binding: Binding, profileId: String, rootId: String, label: String): OwnerDevice {
+            val device = create(binding, profileId, rootId, null, null)
+            record = requireNotNull(record).copy(recoveryLabel = label)
+            return device
+        }
         override fun save(before: EnrollmentRecord, after: EnrollmentRecord) {
             check(record == before)
             record = after
@@ -62,6 +69,91 @@ class CloudEnrollmentTest {
             check(record == this.record)
             this.record = null
         }
+    }
+
+    private val active get() = OwnerStatus(binding, profile, root, 6L, true)
+
+    @Test fun lostRecoveryReplyReusesTheSameKeyUntilRestrictedVerification() = runTest {
+        val keys = Keys()
+        val admin = mockk<OwnerBootstrap>()
+        val state = active
+        val pairs = mutableListOf<OwnerDevice>()
+        every { admin.recover(state, owner, "New phone", true) } throws IOException("lost reply")
+        val failure = runCatching {
+            admin.recoverPhone(state, CloudEnrollment(keys), "New phone", true, false, {}) { pairs.add(it) }
+        }.exceptionOrNull()
+        assertTrue(failure is SetupFailure)
+        assertTrue((failure as SetupFailure).reason.contains("Retry SSH setup"))
+        val pending = requireNotNull(keys.record)
+        assertEquals("New phone", pending.recoveryLabel)
+        assertFalse(pending.verified)
+        keys.record = Json.decodeFromString<EnrollmentRecord>(Json.encodeToString(pending))
+        val retry = CloudEnrollment(keys)
+        every { admin.recover(state, owner, "New phone", true) } returns state
+        admin.recoverPhone(state, retry, "New phone", true, false, {}) { pairs.add(it) }
+        assertEquals(1, keys.creations)
+        assertEquals(listOf(owner, owner), pairs)
+        verify(exactly = 2) { admin.recover(state, owner, "New phone", true) }
+        verify(exactly = 0) { admin.enableLinks(any(), any(), any()) }
+        every { signer.verify() } throws IOException("offline")
+        retry.verify()
+        assertFalse(retry.verified)
+        assertEquals("New phone", retry.recoveryLabel)
+        every { signer.verify() } returns Unit
+        retry.verify()
+        assertTrue(CloudEnrollment(keys).verified)
+        assertNull(keys.record?.recoveryLabel)
+    }
+
+    @Test fun recoveryNeedsConsentCleanGateAndTheOriginalIdentity() = runTest {
+        val keys = Keys()
+        val admin = mockk<OwnerBootstrap>()
+        suspend fun denied(state: OwnerStatus = active, name: String = "Phone", approved: Boolean = true) {
+            val error = runCatching {
+                admin.recoverPhone(state, CloudEnrollment(keys), name, approved, false, {}) { fail() }
+            }.exceptionOrNull()
+            assertTrue(error is SetupFailure)
+        }
+        denied(approved = false)
+        denied(active.copy(gated = false))
+        denied(active.copy(revision = 7L))
+        denied(name = " ")
+        denied(name = "a\nb")
+        denied(name = "é".repeat(33))
+        assertTrue(validRecoveryLabel("é".repeat(32)))
+        assertEquals(0, keys.creations)
+        keys.record = EnrollmentRecord(owner, recoveryLabel = "Phone")
+        denied(name = "Other")
+        denied(active.copy(rootId = "2-9"))
+        denied(active.copy(profileId = id()))
+        denied(active.copy(binding = binding.copy(libraryId = id())))
+        keys.record = EnrollmentRecord(owner, claimId = invite, claimLabel = "Phone")
+        denied()
+        keys.record = EnrollmentRecord(owner, verified = true)
+        denied()
+        assertEquals(0, keys.creations)
+        verify(exactly = 0) { admin.recover(any(), any(), any(), any()) }
+    }
+
+    @Test fun recoveryRechecksAuthorizationAndOnlyEnablesLinksWithConsent() = runTest {
+        val keys = Keys()
+        val admin = mockk<OwnerBootstrap>()
+        val link = CloudEnrollment(keys)
+        var checks = 0
+        val error = runCatching {
+            admin.recoverPhone(active, link, "Phone", true, true, {
+                if (++checks > 1) throw SetupFailure("Expired")
+            }) { fail() }
+        }.exceptionOrNull()
+        assertTrue(error is SetupFailure)
+        verify(exactly = 0) { admin.enableLinks(any(), any(), any()) }
+        verify(exactly = 0) { admin.recover(any(), any(), any(), any()) }
+        val updated = active.copy(revision = 8L)
+        every { admin.enableLinks(active, true, true) } returns updated
+        every { admin.recover(updated, owner, "Phone", true) } returns updated
+        admin.recoverPhone(active, link, "Phone", true, true, {}) { assertEquals(owner, it) }
+        verify(exactly = 1) { admin.recover(updated, owner, "Phone", true) }
+        assertFalse(link.verified)
     }
 
     private fun ticket() = mockk<OwnerJoin>(relaxUnitFun = true) {

@@ -125,6 +125,7 @@ internal class LibrarySftp(
     private var keyLogin = false
     // Only an actual login with this saved key may pair the reading credential.
     private var signedOwner: CloudKey? = null
+    val signedInWithOwnerKey get() = signedOwner != null && signedOwner == vault.admin && vault.pendingAdministrator == null
     var lastKey by mutableStateOf(remote.state?.mode == Mode.RESTRICTED || remote.usedKey)
         private set
 
@@ -160,6 +161,7 @@ internal class LibrarySftp(
         if (recoveryRequired()) return
         if (canResume()) reconnect()
         else if (readers.saved || remote.readerRole != null) readers.openReader()
+        else if (enrollment.recoveryLabel != null) setup = true
         else if (enrollment.device != null) linking = true
         else if (vault.saved || vault.hasAdmin || remote.state != null) accessPanel = true
         else setup = true
@@ -207,11 +209,12 @@ internal class LibrarySftp(
         if (!busy && setup) cancelRequest()
     }
 
-    fun approveRemote(proposal: OwnerPlan, acknowledged: Boolean, links: Boolean) = runTask {
-        finishLogin(proposal, acknowledged, links)
+    fun approveRemote(proposal: OwnerPlan, acknowledged: Boolean, links: Boolean, recoveryLabel: String? = null) = runTask {
+        finishLogin(proposal, acknowledged, links, recoveryLabel)
     }
 
-    private suspend fun finishLogin(proposal: OwnerPlan, acknowledged: Boolean, links: Boolean = false) {
+    private suspend fun finishLogin(proposal: OwnerPlan, acknowledged: Boolean, links: Boolean = false,
+                                    recoveryLabel: String? = null) {
         try {
             if (client.working) throw SetupFailure("Finish the current transfer before changing access.")
             if (!deviceLogin) requireNotNull(guard).invoke()
@@ -220,7 +223,9 @@ internal class LibrarySftp(
                 if (connected) throw SetupFailure("Disconnect before changing Cloud Librarian access.")
                 if (remote.state?.mode == Mode.SFTP && !proposal.gated) client.beforeActivation()
                 val signer = signedOwner
-                val warning = remote.bootstrap(proposal, enrollment, links, requireNotNull(guard)) { device ->
+                if (recoveryLabel != null && (!signedInWithOwnerKey || readers.saved))
+                    throw SetupFailure("Sign in with the saved Owner key on a phone without an existing reader connection.")
+                val warning = remote.bootstrap(proposal, enrollment, links, requireNotNull(guard), recoveryLabel) { device ->
                     if (signer != null) vault.bindCompanion(signer, device, verified = false)
                 }
                 // Drop privileged access before testing an independent, restricted login.
@@ -228,6 +233,10 @@ internal class LibrarySftp(
                 accessPanel = false
                 enrollment.verify()
                 if (!enrollment.verified || enrollment.message != null) {
+                    if (recoveryLabel != null) {
+                        message = "The reading key was registered but sign-in failed. Check the server and retry SSH setup with the same Owner key."
+                        return
+                    }
                     linking = true
                     message = listOfNotNull(warning, enrollment.message,
                         "Setup is pending. Check the reading key in Link devices. If missing, install its exact public line, then verify again.").joinToString(" ")
@@ -237,7 +246,9 @@ internal class LibrarySftp(
                     vault.bindCompanion(signer, requireNotNull(enrollment.device), verified = true)
                 }
                 connectOwner()
-                if (warning != null) message = warning
+                if (recoveryLabel != null)
+                    message = "Owner profile recovered. Revoke lost devices in Manage access and remove any lost Owner keys from authorized_keys."
+                else if (warning != null) message = warning
                 return
             }
             remote.approvePersonal(proposal, acknowledged, setupOnly = !deviceLogin, client.uploadCheckpoints())

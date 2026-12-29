@@ -44,6 +44,7 @@ internal class CloudEnrollment(
     val verified get() = saved?.verified == true
     val invitationId get() = saved?.invitationId
     val claimLabel get() = saved?.claimLabel
+    val recoveryLabel get() = saved?.recoveryLabel
     var invitation by mutableStateOf<OwnerInvitation?>(null)
         private set
     var offer by mutableStateOf<EnrollmentOffer?>(null)
@@ -114,12 +115,32 @@ internal class CloudEnrollment(
         }
     }
 
+    /** Only an explicitly approved Owner session may call this, before any server change. */
+    internal suspend fun recoveryDevice(status: io.github.fpqc.doxa.cloudlibrary.v4.OwnerStatus, label: String): OwnerDevice {
+        if (busy || closed || unreadable || offer != null || joining != null || !status.gated ||
+            status.revision % 2L != 0L || !validRecoveryLabel(label))
+            throw SetupFailure("Check the device enrollment and finish pending changes before recovery.")
+        if (saved == null) {
+            perform("Could not create a replacement reading key. Check Android Keystore and reopen SSH setup.") {
+                keys.createRecovery(status.binding, status.profileId, status.rootId, label)
+                null
+            }
+        }
+        val record = saved ?: throw SetupFailure(message ?: "No replacement key was saved. Reopen SSH setup.")
+        val device = record.device
+        if (keys.read() != record || record.verified || record.recoveryLabel != label ||
+            record.invitationId != null || record.claimId != null || record.claimLabel != null ||
+            device.binding != status.binding || device.profileId != status.profileId || device.rootId != status.rootId)
+            throw SetupFailure("This recovery does not match the saved device. Check the server, library and original device name.")
+        return device
+    }
+
     suspend fun verify() {
         val before = saved ?: return
         perform("This device could not connect. Check the network and ask the owner to confirm its fingerprint, then verify again.") {
             check(keys.read() == before)
             keys.owner(before.device).verify()
-            keys.save(before, before.copy(verified = true, claimId = null, claimLabel = null))
+            keys.save(before, before.copy(verified = true, claimId = null, claimLabel = null, recoveryLabel = null))
             null
         }
     }

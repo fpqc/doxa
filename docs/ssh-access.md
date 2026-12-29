@@ -192,6 +192,15 @@ While Doxa is idle, append the entire copied line on its own line at the end of 
 
 OpenSSH’s [authorized_keys format](https://man.openbsd.org/sshd.8#AUTHORIZED_KEYS_FILE_FORMAT) explains the restrictions. The [ssh-keygen manual](https://man.openbsd.org/ssh-keygen.1) covers fingerprint checks.
 
+## Recover the owner profile
+
+If another owner phone still works, use [Another phone](#another-phone). If you have lost every linked device, you can recover the existing owner profile on a replacement phone. This requires an active Cloud Librarian and an Owner key already authorized for the account.
+
+1. On a phone without a saved library connection, [create an Owner key](#create-the-owner-key) and [install its public line](#install-a-public-line) using an independent login if needed. Leave the existing Doxa section intact.
+2. In **Cloud Library → SSH**, sign in with the saved Owner key. Check the server fingerprint, account, library folder and owner profile under **Recover owner access**. Give this phone a device name. If the account has never had a managed Doxa section, select **Enable QR invitations if needed**.
+3. Stop other key editors, confirm exclusive control and tap **Recover access**. Doxa adds a restricted reading key to the same owner profile and verifies a fresh login. Books and reading history stay in place.
+4. If interrupted, reopen SSH setup with the same key and choose **Resume recovery**. Keep the saved device key until verification finishes. After connecting, [revoke lost devices](#manage-users-and-devices) and remove each lost Owner public key separately. Recovery leaves existing logins in place.
+
 ## Another phone
 
 Use this for **another device you control**. The owner, Friends and Managers can link a phone to the same profile. Both devices share reading history and permissions. A Manager can delete books for everyone. Guests cannot issue invitations. Linking creates a new restricted device key without copying any private key or granting shell access. For a personal SFTP library, follow [SFTP only](#sftp-only).

@@ -70,6 +70,13 @@ class AdministratorStorageTest {
                 assertFalse(CloudVault(fixture).hasAdmin)
                 assertThrows(SetupFailure::class.java) { owner.owner(device) }
             }
+            owner.read()?.let { owner.forget(it) }
+            val recovered = owner.createRecovery(device.binding, device.profileId, device.rootId, "Replacement")
+            val reopened = AndroidEnrollmentKeys(fixture)
+            assertNotEquals(device.grantId, recovered.grantId)
+            assertNotEquals(device.publicData, recovered.publicData)
+            assertEquals(EnrollmentRecord(recovered, recoveryLabel = "Replacement"), reopened.read())
+            assertEquals(recovered, reopened.owner(recovered).device)
         } finally {
             CloudVault(fixture).clear(full = true)
             owner.read()?.let { owner.forget(it) }
