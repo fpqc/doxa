@@ -1,14 +1,15 @@
-//! Exclusive Doxa key file. The administrator configures sshd to consult this
-//! file separately and opts in under the gate's library lock. No caller may
-//! supply a path, key options or comment, even through the administrative API.
+//! One opt-in section of the account's regular authorized_keys. Keep the first
+//! owner and setup keys outside it. Only the helper writes inside the section.
+//! No caller supplies a path, SSH options or comments.
 use super::*;
 use base64ct::{Base64, Base64Unpadded, Encoding};
 use sha2::{Digest, Sha256};
 use std::cell::RefCell;
 
 const SUFFIX: &str = "/.local/lib/doxa-remote/gate";
-const KEYS: &str = "doxa_authorized_keys";
-const MARKER: &str = "# doxa-managed-v1 ";
+const KEYS: &str = "authorized_keys";
+const BEGIN: &str = "# BEGIN DOXA MANAGED KEYS v1 ";
+const END: &str = "# END DOXA MANAGED KEYS v1 ";
 const PREFIX: &[u8] = b"\0\0\0\x13ecdsa-sha2-nistp256\0\0\0\x08nistp256\0\0\0\x41";
 
 pub(super) fn fingerprint(blob: &str) -> Result<String> {
@@ -34,7 +35,7 @@ pub(super) struct Managed {
     ssh: Dir,
     home: String,
     path: String,
-    marker: String,
+    binding: String,
     // Detect changes between operations on a single handle, including a
     // replacement whose contents are otherwise valid.
     previous: RefCell<Snapshot>,
@@ -43,7 +44,55 @@ pub(super) struct Managed {
 #[derive(PartialEq)]
 struct Snapshot {
     inode: u64,
-    bytes: String,
+    changed: (i64, i64),
+    bytes: Vec<u8>,
+}
+
+// Only the bounded, generated section is text. Ordinary lines are opaque bytes.
+struct Section<'a> {
+    before: &'a [u8],
+    body: &'a str,
+    after: &'a [u8],
+}
+
+impl Snapshot {
+    fn section(&self, binding: &str) -> Result<Option<Section<'_>>> {
+        let mut start = None;
+        let mut section = None;
+        let mut offset = 0;
+        for line in self.bytes.split_inclusive(|b| *b == b'\n') {
+            let end = offset + line.len();
+            let trimmed = line.trim_ascii_start();
+            if trimmed.starts_with(b"# BEGIN DOXA")
+                || trimmed.starts_with(b"# END DOXA")
+                || trimmed.starts_with(b"# doxa-managed-")
+            {
+                ensure(section.is_none(), "CONFLICT")?;
+                if let Some((begin, pos)) = start {
+                    let raw = &self.bytes[pos..offset];
+                    let header = format!("{BEGIN}{binding} {}\n", digest(raw));
+                    ensure(
+                        &self.bytes[begin..pos] == header.as_bytes()
+                            && line == format!("{END}{binding}\n").as_bytes(),
+                        "CONFLICT",
+                    )?;
+                    let body = std::str::from_utf8(raw).map_err(|_| Fault("CONFLICT"))?;
+                    section = Some(Section {
+                        before: &self.bytes[..begin],
+                        body,
+                        after: &self.bytes[end..],
+                    });
+                    start = None;
+                } else {
+                    ensure(line.starts_with(BEGIN.as_bytes()), "CONFLICT")?;
+                    start = Some((offset, end));
+                }
+            }
+            offset = end;
+        }
+        ensure(start.is_none(), "CONFLICT")?;
+        Ok(section)
+    }
 }
 
 fn check_private(meta: &std::fs::Metadata, mode: u32) -> Result<()> {
@@ -63,7 +112,8 @@ fn load(ssh: &Dir) -> Result<Snapshot> {
     ensure(!bytes.contains(&0), "BAD_JSON")?;
     Ok(Snapshot {
         inode: meta.ino(),
-        bytes: String::from_utf8(bytes).map_err(|_| Fault("BAD_JSON"))?,
+        changed: (meta.ctime(), meta.ctime_nsec()),
+        bytes,
     })
 }
 
@@ -101,20 +151,15 @@ fn open_at(home: &str, root: &Dir, path: &str, id: &str, provision: bool) -> Res
         ssh,
         home: home.into(),
         path: path.into(),
-        marker: format!("{MARKER}{binding} "),
+        binding,
         previous: RefCell::new(prior),
     };
-    if provision && !file.previous.borrow().bytes.starts_with(MARKER) {
-        let original = file.previous.borrow().bytes.clone();
-        ensure(
-            (original.is_empty() || original.ends_with('\n'))
-                && original.lines().all(|s| {
-                    let line = s.trim_start_matches([' ', '\t']);
-                    line.is_empty() || (line.starts_with('#') && !line.starts_with(MARKER))
-                }),
-            "CONFLICT",
-        )?;
-        file.publish(&original)?;
+    let missing = file.previous.borrow().section(&file.binding)?.is_none();
+    if missing {
+        ensure(provision, "DENIED")?;
+        // Once enabled, never silently replace a lost section or forget live grants.
+        ensure(!root.exists("links")?, "CONFLICT")?;
+        file.publish("")?;
     }
     file.body()?;
     Ok(file)
@@ -133,22 +178,36 @@ impl Managed {
     pub(super) fn body(&self) -> Result<String> {
         self.unchanged()?;
         let previous = self.previous.borrow();
-        let (header, body) = previous.bytes.split_once('\n').ok_or(Fault("DENIED"))?;
-        // This digest detects external edits. The account's access controls
-        // and the gate roster are the authorization boundary.
-        ensure(
-            header.strip_prefix(&self.marker) == Some(digest(body.as_bytes()).as_str())
-                && (body.is_empty() || body.ends_with('\n')),
-            "CONFLICT",
-        )?;
-        Ok(body.into())
+        Ok(previous
+            .section(&self.binding)?
+            .ok_or(Fault("DENIED"))?
+            .body
+            .to_owned())
     }
 
     fn publish(&self, body: &str) -> Result<()> {
-        let updated = format!("{}{}\n{body}", self.marker, digest(body.as_bytes()));
+        let updated = {
+            let snapshot = self.previous.borrow();
+            // Prepend on initial opt-in. Even a final line with no newline is untouched.
+            let section = snapshot.section(&self.binding)?.unwrap_or(Section {
+                before: &[],
+                body: "",
+                after: &snapshot.bytes,
+            });
+            let block = format!(
+                "{BEGIN}{} {}\n{body}{END}{}\n",
+                self.binding,
+                digest(body.as_bytes()),
+                self.binding
+            );
+            [section.before, block.as_bytes(), section.after].concat()
+        };
         ensure(updated.len() <= MAX, "LIMIT")?;
         self.unchanged()?;
-        self.ssh.replace_managed_keys(updated.as_bytes())?;
+        // Recheck after syncing the staged bytes, immediately before rename.
+        // Other tools must still respect the exclusive editing window.
+        self.ssh
+            .replace_managed_keys(&updated, || self.unchanged())?;
         let after = load(&self.ssh)?;
         ensure(after.bytes == updated, "INDETERMINATE")?;
         self.previous.replace(after);
@@ -179,7 +238,21 @@ impl Managed {
     fn inspect(&self, key: &V, blob: &str, temporary: bool) -> Result<(String, String, bool)> {
         let line = self.line(key, blob, temporary)?;
         let id = v4(&key["grantId"])?;
-        let body = self.body()?;
+        self.unchanged()?;
+        let previous = self.previous.borrow();
+        let section = previous.section(&self.binding)?.ok_or(Fault("DENIED"))?;
+        let needle = blob.trim_end_matches('=').as_bytes();
+        for outside in [section.before, section.after] {
+            for foreign in outside.split(|b| *b == b'\n') {
+                if !foreign.trim_ascii_start().starts_with(b"#") {
+                    ensure(
+                        !foreign.windows(needle.len()).any(|v| v == needle),
+                        "CONFLICT",
+                    )?;
+                }
+            }
+        }
+        let body = section.body.to_owned();
         let mut found = false;
         for prior in body.split_inclusive('\n') {
             if prior == line {
@@ -201,21 +274,6 @@ impl Managed {
 
     pub(super) fn add(&self, key: &V, blob: &str, temporary: bool) -> Result<()> {
         let (mut body, line, found) = self.inspect(key, blob, temporary)?;
-        // The server owner still has to exclude any other configured key
-        // sources. Reject a duplicate in the default file when present.
-        if self.ssh.exists("authorized_keys")? {
-            let mut bytes = Vec::new();
-            self.ssh
-                .file("authorized_keys")?
-                .take(1024 * 1024 + 1)
-                .read_to_end(&mut bytes)?;
-            ensure(bytes.len() <= 1024 * 1024, "LIMIT")?;
-            let needle = blob.trim_end_matches('=').as_bytes();
-            ensure(
-                !bytes.windows(needle.len()).any(|v| v == needle),
-                "CONFLICT",
-            )?;
-        }
         if !found {
             body.push_str(&line);
             self.publish(&body)?;
@@ -334,7 +392,8 @@ mod tests {
         assert!(file.contains(&permanent, B, false).unwrap());
         assert!(!file.contains(&pending, A, true).unwrap());
         let saved = fs::read_to_string(f.file()).unwrap();
-        assert!(saved.contains("# handler comment\n\nrestrict,command=\""));
+        assert!(saved.ends_with("# handler comment\n\n"));
+        assert!(saved.contains("\nrestrict,command=\""));
         assert!(saved.contains(&format!(" --grant {DEVICE} ")));
         assert!(!saved.contains(A));
         drop(file);
@@ -345,8 +404,16 @@ mod tests {
         fs::write(f.file(), &changed).unwrap();
         assert!(file.add(&pending, A, true).is_err());
         drop(file);
-        assert!(f.open(LIBRARY, true).is_err());
-        assert_eq!(fs::read_to_string(f.file()).unwrap(), changed);
+        // A new operation accepts an ordinary edit outside the section.
+        f.open(LIBRARY, true)
+            .unwrap()
+            .add(&pending, A, true)
+            .unwrap();
+        assert!(
+            fs::read_to_string(f.file())
+                .unwrap()
+                .ends_with("# handler comment\n\n# external\n")
+        );
     }
 
     #[test]
@@ -355,12 +422,10 @@ mod tests {
         fs::set_permissions(f.file(), fs::Permissions::from_mode(0o644)).unwrap();
         assert!(f.open(LIBRARY, true).is_err());
         fs::set_permissions(f.file(), fs::Permissions::from_mode(0o600)).unwrap();
-        let ordinary = f.0.join(".ssh/authorized_keys");
+        let ordinary = f.0.join("other");
         let login = format!("ecdsa-sha2-nistp256 {A} login\n");
         fs::write(&ordinary, &login).unwrap();
         fs::write(f.file(), &login).unwrap();
-        assert!(f.open(LIBRARY, true).is_err());
-        fs::write(f.file(), "").unwrap();
         let file = f.open(LIBRARY, true).unwrap();
         let saved = fs::read(f.file()).unwrap();
         assert!(file.add(&key(A, TEMP), A, true).is_err());
@@ -373,5 +438,70 @@ mod tests {
         symlink(&ordinary, f.file()).unwrap();
         assert!(f.open(LIBRARY, true).is_err());
         assert_eq!(fs::read_to_string(&ordinary).unwrap(), login);
+    }
+
+    #[test]
+    fn only_managed_bytes_change_and_loss_never_resets_enrollment() {
+        let f = Fixture::new();
+        let ordinary = b"# existing comment\xff\r\n# no trailing newline";
+        fs::write(f.file(), ordinary).unwrap();
+        drop(f.open(LIBRARY, true).unwrap());
+        let empty = fs::read(f.file()).unwrap();
+        assert!(empty.starts_with(BEGIN.as_bytes()) && empty.ends_with(ordinary));
+        let before = format!("ecdsa-sha2-nistp256 {A} first owner\n  # disabled {B}\n");
+        let initial = [before.as_bytes(), &empty].concat();
+        fs::write(f.file(), &initial).unwrap();
+        let file = f.open(LIBRARY, false).unwrap();
+        assert!(file.add(&key(A, DEVICE), A, false).is_err());
+        file.add(&key(B, TEMP), B, true).unwrap();
+        let current = fs::read(f.file()).unwrap();
+        assert!(current.starts_with(before.as_bytes()) && current.ends_with(ordinary));
+        file.remove(&key(B, TEMP), B, true).unwrap();
+        assert_eq!(fs::read(f.file()).unwrap(), initial);
+        drop(file);
+        fs::create_dir(f.0.join("books/links")).unwrap();
+        fs::write(f.file(), ordinary).unwrap();
+        assert!(f.open(LIBRARY, true).is_err());
+        assert_eq!(fs::read(f.file()).unwrap(), ordinary);
+    }
+
+    #[test]
+    fn malformed_duplicate_and_altered_sections_are_never_repaired() {
+        let f = Fixture::new();
+        drop(f.open(LIBRARY, true).unwrap());
+        let original = fs::read_to_string(f.file()).unwrap();
+        let header = original.lines().next().unwrap();
+        for bad in [
+            format!("{original}{original}"),
+            format!("{header}\n"),
+            format!("{header}\n{original}"),
+            format!(" {original}"),
+            original.replace(BEGIN, "# BEGIN DOXA MANAGED KEYS v2 "),
+            original.replace(END, "# foreign line\n# END DOXA MANAGED KEYS v1 "),
+            original.replace(END, "# END DOXA MANAGED KEYS v1 broken"),
+            original.split_once('\n').unwrap().1.into(),
+        ] {
+            fs::write(f.file(), &bad).unwrap();
+            assert!(f.open(LIBRARY, true).is_err());
+            assert_eq!(fs::read_to_string(f.file()).unwrap(), bad);
+        }
+    }
+
+    #[test]
+    fn full_file_and_same_bytes_on_another_inode_stop_publication() {
+        let f = Fixture::new();
+        let data = vec![b'#'; MAX];
+        fs::write(f.file(), &data).unwrap();
+        assert!(f.open(LIBRARY, true).is_err());
+        assert_eq!(fs::read(f.file()).unwrap(), data);
+        fs::write(f.file(), "").unwrap();
+        let file = f.open(LIBRARY, true).unwrap();
+        let new = f.0.join("copy");
+        fs::copy(f.file(), &new).unwrap();
+        fs::rename(&new, f.file()).unwrap();
+        assert!(file.add(&key(B, TEMP), B, true).is_err());
+        drop(file);
+        fs::hard_link(f.file(), f.0.join("another")).unwrap();
+        assert!(f.open(LIBRARY, true).is_err());
     }
 }

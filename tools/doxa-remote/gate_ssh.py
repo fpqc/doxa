@@ -10,7 +10,7 @@ import tempfile
 import time
 
 import test as book
-from ssh_fixture import server
+from ssh_fixture import managed_parts, server
 from test import encode as canonical, sha, uid
 
 
@@ -57,7 +57,7 @@ def exercise_links(base, library, first, second, ssh, run, admin, device):
     """All grants and shelves belong to a disposable owner in the loopback fixture."""
     profile = first["profileId"]
     root = base / "books"
-    managed = base / ".ssh/doxa_authorized_keys"
+    managed = base / ".ssh/authorized_keys"
     issuer, candidate = ssh("first"), ssh("second")
 
     def public(name):
@@ -107,7 +107,9 @@ def exercise_links(base, library, first, second, ssh, run, admin, device):
     opt_in = dict(profileId=profile, exclusive=True)
     command(issuer, "enable links", **opt_in, success=False)
     admin("enable links", profileId=profile, exclusive=False, success=False)
+    original = managed.read_bytes()
     assert admin("enable links", **opt_in)["profileId"] == profile
+    assert managed_parts(managed) == (b"", b"", original)
     command(issuer, "invite", invitationId=uid(), publicKey=public("second"),
             role="manager", approved=True, success=False)
     token, temporary = issue("login")
@@ -122,6 +124,7 @@ def exercise_links(base, library, first, second, ssh, run, admin, device):
     assert review["issuerId"] == first["grantId"] and review["fingerprint"] == second["fingerprint"]
     assert command(issuer, "confirm", **confirmation(token))["state"] == "confirmed"
     assert managed.read_text().count(public("second")) == 1 and "Tablet" not in managed.read_text()
+    assert managed_parts(managed)[2] == original
     same_profile(candidate, second)
     command(candidate, "roster", success=False)
 
@@ -131,6 +134,7 @@ def exercise_links(base, library, first, second, ssh, run, admin, device):
     with master(temporary, base/"mux-cancel") as existing:
         assert command(issuer, "cancel", invitationId=token)["state"] == "cancelled"
         assert public("cancel") not in managed.read_text()
+        assert managed_parts(managed)[2] == original
         command(existing, "enroll", **claim(token, third, "third"), success=False)
     token, temporary = issue("timeout")
     with master(temporary, base/"mux-time") as existing:
@@ -162,6 +166,8 @@ def exercise_links(base, library, first, second, ssh, run, admin, device):
         command(existing, "enroll", **claim(token, other, "other"), success=False)
     assert not admin("revoke", grantId=first["grantId"], fingerprint=first["fingerprint"])["active"]
     assert all(entry["revoked"] for entry in admin("roster")["entries"])
+    assert managed_parts(managed) == (b"", b"", original)
+    reply(run(issuer, packet("stat", library)), False)
 
     # Reinstall after loss of both devices, using only the administrative SSH credential.
     replacement = device("fresh")
@@ -181,7 +187,7 @@ def exercise_links(base, library, first, second, ssh, run, admin, device):
 
 def exercise_sharing(base, library, first, second, ssh, run, admin, device):
     """Exercise supported operations over independently authenticated SSH connections."""
-    managed = base / ".ssh/doxa_authorized_keys"
+    managed = base / ".ssh/authorized_keys"
     owner_profile, reader = first["profileId"], uid()
     admin("enable links", profileId=owner_profile, exclusive=True)
 
@@ -426,7 +432,7 @@ def exercise(base, binary, *, scenario=None):
     first, second = device("first"), device("second")
     with server(base, forced=None if linking else "internal-sftp",
                 linking=linking, with_sftp=with_sftp) as config:
-        authorized = base / "authorized"
+        authorized = base / ".ssh/authorized_keys"
         unrelated = authorized.read_text()
         known = base / "known"
         port = config["port"]
@@ -471,7 +477,12 @@ def exercise(base, binary, *, scenario=None):
         if linking:
             original = authorized.read_bytes()
             scenario(base, library, first, second, ssh, run, admin, device)
-            assert authorized.read_bytes() == original
+            # The manually provisioned owner stays outside the managed block even
+            # after roster revocation. The Full-access key must still authenticate.
+            before, body, after = managed_parts(authorized)
+            assert before == b"" and after == original
+            assert first["grantId"].encode() not in body
+            assert admin("roster")["entries"]
             return
         assert admin("grant", **second)["active"]
         both = unrelated + entry("first", first) + entry("second", second)

@@ -205,8 +205,8 @@ impl Dir {
     pub fn metadata(&self) -> Result<std::fs::Metadata> {
         Ok(self.0.metadata()?)
     }
-    pub fn replace_managed_keys(&self, b: &[u8]) -> Result<()> {
-        self.atomic("doxa_authorized_keys", b, true)
+    pub fn replace_managed_keys(&self, b: &[u8], check: impl FnOnce() -> Result<()>) -> Result<()> {
+        self.atomic_checked(self, "authorized_keys", b, true, check)
     }
     pub fn replace_link(&self, id: &str, b: &[u8]) -> Result<()> {
         self.atomic(&format!("{id}.json"), b, true)
@@ -236,6 +236,16 @@ impl Dir {
         self.atomic_from(self, s, b, replace)
     }
     fn atomic_from(&self, source: &Dir, s: &str, b: &[u8], replace: bool) -> Result<()> {
+        self.atomic_checked(source, s, b, replace, || Ok(()))
+    }
+    fn atomic_checked(
+        &self,
+        source: &Dir,
+        s: &str,
+        b: &[u8],
+        replace: bool,
+        check: impl FnOnce() -> Result<()>,
+    ) -> Result<()> {
         ensure(b.len() <= MAX, "LIMIT")?;
         let mut random = [0; 16];
         File::open("/dev/urandom")?.read_exact(&mut random)?;
@@ -249,6 +259,7 @@ impl Dir {
         let from = name(&tmp)?;
         let to = name(s)?;
         point("position-replace")?;
+        check()?;
         checked(unsafe { libc::renameat(source.fd(), from.as_ptr(), self.fd(), to.as_ptr()) })?;
         point("position-replaced")?;
         self.sync()?;

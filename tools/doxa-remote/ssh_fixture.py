@@ -2,6 +2,7 @@
 import base64
 import contextlib
 import getpass
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,8 +12,31 @@ import sys
 import tempfile
 import time
 
+BEGIN = b"# BEGIN DOXA MANAGED KEYS v1 "
+END = b"# END DOXA MANAGED KEYS v1 "
+
+
+def managed_parts(path):
+    """Validate the single managed block and return its byte-exact surroundings."""
+    assert path.parent.stat().st_mode & 0o7777 == 0o700
+    assert path.stat().st_mode & 0o7777 == 0o600
+    contents = path.read_bytes()
+    assert contents.count(BEGIN) == contents.count(END) == 1
+    before, marked = contents.split(BEGIN)
+    assert not before or before.endswith(b"\n")
+    header, rest = marked.split(b"\n", 1)
+    binding, digest = header.split(b" ")
+    body, after = rest.split(END + binding + b"\n")
+    assert not body or body.endswith(b"\n")
+    assert hashlib.sha256(body).hexdigest().encode() == digest
+    return before, body, after
+
+
 @contextlib.contextmanager
 def server(base, forced=None, *, linking=False, with_sftp=False):
+    base = base.resolve(strict=True)
+    if base == Path.home().resolve() or (base / ".ssh").exists():
+        raise ValueError("Use an unused disposable fixture directory")
     ssh = Path.home()/".doxa-2a/ssh-test"
     env = dict(os.environ, LD_LIBRARY_PATH=f"{ssh}/usr/lib/x86_64-linux-gnu:{ssh}/lib/x86_64-linux-gnu")
     for name in ["host", "client"]:
@@ -24,17 +48,14 @@ def server(base, forced=None, *, linking=False, with_sftp=False):
     line = 'restrict ' + (base/"client.pub").read_text()
     if forced:
         line = f'command="{forced}",' + line
-    (base/"authorized").write_text(line)
-    authorized = f"{base}/authorized"
+    # A fresh disposable home is the sole key source, including the bootstrap credential.
+    authorized = base / ".ssh/authorized_keys"
+    authorized.parent.mkdir(mode=0o700)
+    authorized.touch(mode=0o600, exist_ok=False)
+    authorized.write_text(line)
     subsystem = f"Subsystem sftp internal-sftp -d {base}"
-    if linking:
-        # Simulate the separate admin-installed key source in the disposable account.
-        managed = base / ".ssh/doxa_authorized_keys"
-        managed.parent.mkdir(mode=0o700)
-        managed.touch(mode=0o600, exist_ok=False)
-        authorized += f" {managed}"
-        if not with_sftp:
-            subsystem = ""
+    if linking and not with_sftp:
+        subsystem = ""
     user = getpass.getuser()
     (base/"config").write_text(f"""Port {port}
 ListenAddress 127.0.0.1

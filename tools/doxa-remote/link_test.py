@@ -11,6 +11,7 @@ import tempfile
 import time
 
 from gate_test import call, device, grant
+from ssh_fixture import managed_parts
 from test import uid, library
 
 
@@ -34,9 +35,11 @@ class Fixture:
         shutil.copy2(binary, self.gate)
         self.root = base / "library"
         self.root.mkdir()
-        self.managed = base / ".ssh/doxa_authorized_keys"
+        self.managed = base / ".ssh/authorized_keys"
         self.managed.parent.mkdir(mode=0o700)
-        self.managed.touch(mode=0o600)
+        self.managed.touch(mode=0o600, exist_ok=False)
+        self.foreign = b"# handler comment with trailing spaces  \n\n"
+        self.managed.write_bytes(self.foreign)
         self.profile = uid()
         self.owner = grant(self.profile)
         self.keys = keys
@@ -45,6 +48,7 @@ class Fixture:
         self.admin("activate", profileId=self.profile, exclusive=True, expectedRevision=0,
                    grantId=self.owner["grantId"], fingerprint=self.owner["fingerprint"])
         self.admin("enable links", profileId=self.profile, exclusive=True)
+        assert managed_parts(self.managed) == (b"", b"", self.foreign)
         self.token = uid()
         self.candidate = uid()
         self.approve = dict(invitationId=self.token, approved=True, publicKey=keys[0])
@@ -127,6 +131,7 @@ class Fixture:
         lines = self.managed.read_text()
         assert self.keys[0] not in lines and lines.count(self.keys[1]) == 1
         assert "Reader" not in lines
+        assert managed_parts(self.managed)[2] == self.foreign
         assert len(self.admin("roster")["entries"]) == 2
         return points
 
@@ -176,6 +181,54 @@ class Fixture:
             assert self.managed.read_bytes() == before
             assert list((self.root / "links").glob("*.json")) == []
 
+    def edit_outside(self):
+        # An administrator may add independent keys before and after the block.
+        before = f'restrict ecdsa-sha2-nistp256 {self.keys[4]} first  \n'.encode()
+        after = self.foreign + f'ecdsa-sha2-nistp256 {self.keys[5]} last\n'.encode()
+        self.managed.write_bytes(before + self.managed.read_bytes() + after[len(self.foreign):])
+        invitation = self.invoke(self.issuer, packet("invite", self.approve))
+        assert invitation["state"] == "issued"
+        prefix, body, suffix = managed_parts(self.managed)
+        assert (prefix, suffix) == (before, after) and self.keys[0].encode() in body
+        # Edit a foreign comment again between issuing and cancelling the same invitation.
+        suffix += b"  # second administrator\n"
+        self.managed.write_bytes(self.managed.read_bytes() + b"  # second administrator\n")
+        self.invoke(self.issuer, packet("cancel", dict(invitationId=self.token)))
+        assert managed_parts(self.managed) == (before, b"", suffix)
+
+    def invalid_sections(self):
+        begin, end = self.managed.read_bytes().removesuffix(self.foreign).splitlines(keepends=True)
+        bad = [b"", begin, end, end + begin, begin + begin + end + end, (begin + end) * 2,
+               begin.replace(b" v1 ", b" v2 ") + end, begin + end[:-2] + b"!\n",
+               begin + b"# unapproved edit\n" + end]
+        for block in bad:
+            damaged = block + self.foreign
+            self.managed.write_bytes(damaged)
+            self.invoke(self.issuer, packet("invite", self.approve), deny=True)
+            assert self.managed.read_bytes() == damaged
+            assert not list((self.root / "links").glob("*.json"))
+
+    def duplicate_outside(self, candidate):
+        # The same public key outside the managed block could carry different restrictions.
+        index = 1 if candidate else 0
+        foreign = f'restrict ecdsa-sha2-nistp256 {self.keys[index]} independent\n'.encode()
+        if candidate:
+            receipt = self.invoke(self.issuer, packet("invite", self.approve))
+            temporary = dict(self.owner, grantId=self.token, fingerprint=receipt["temporaryFingerprint"])
+            flags = ["--invite" if f == "--grant" else f for f in device(self.root, temporary)]
+            self.invoke(flags, packet("enroll", self.claim))
+            args = dict(invitationId=self.token, grantId=self.candidate,
+                        fingerprint=self.status()["fingerprint"], confirmed=True)
+            # The collision appears after the issuer reviewed the candidate.
+            self.managed.write_bytes(foreign + self.managed.read_bytes())
+            self.invoke(self.issuer, packet("confirm", args), deny=True)
+            assert managed_parts(self.managed) == (foreign, b"", self.foreign)
+        else:
+            self.managed.write_bytes(self.managed.read_bytes() + foreign)
+            self.invoke(self.issuer, packet("invite", self.approve), deny=True)
+            assert managed_parts(self.managed) == (b"", b"", self.foreign + foreign)
+        assert len(self.admin("roster")["entries"]) == 1
+
     def quotas(self):
         for i in range(5):
             token = uid()
@@ -223,6 +276,10 @@ if __name__ == "__main__":
         # Recover and confirm have different fault traces. Locate each publication independently.
         fresh().recover(stop=fresh().recover())
         fresh().run(*boundaries["link-grant"], revoke=True)
+        fresh().edit_outside()
+        fresh().invalid_sections()
+        fresh().duplicate_outside(candidate=False)
+        fresh().duplicate_outside(candidate=True)
         fresh().quotas()
         fresh().capacity()
         print("Cloud 3.4 framing, labels, quotas, recovery, post-publication revocation and 8 interrupted link boundaries OK")
