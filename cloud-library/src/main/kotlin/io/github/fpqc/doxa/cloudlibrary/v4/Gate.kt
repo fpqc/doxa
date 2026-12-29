@@ -146,7 +146,7 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
 
     fun users(): List<LibraryUser> {
         val status = inspect()
-        require(status.gated)
+        require(status.gated || status.fallback)
         return pages("users", "profileId", status).entries.map { LibraryUser.parse(status, it.jsonObject) }
             .also { rows -> require(rows.single { it.isOwner }.status == "active") }
     }
@@ -169,11 +169,12 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
     }
 
     /** Handoff binds both tables, including revoked users with no remaining active grants. */
-    private fun reviewedDigest(status: GateStatus, reviewed: List<RosterEntry>): String {
+    internal fun reviewedDigest(status: GateStatus, reviewed: List<RosterEntry>, reviewedUsers: List<LibraryUser>? = null): String {
         val grants = pages("roster", "grantId", status)
         val users = pages("users", "profileId", status)
         require(devices(status, grants.entries) == reviewed && grants.digest == users.digest)
-        require(users.entries.map { LibraryUser.parse(status, it.jsonObject) }.single { it.isOwner }.status == "active")
+        val people = users.entries.map { LibraryUser.parse(status, it.jsonObject) }
+        require(people.single { it.isOwner }.status == "active" && (reviewedUsers == null || people == reviewedUsers))
         val computed = buildJsonObject {
             put("users", users.entries)
             put("devices", grants.entries)

@@ -4,7 +4,7 @@ import io.github.fpqc.doxa.cloudlibrary.v4.*
 import java.util.UUID
 import kotlinx.serialization.json.JsonPrimitive
 
-private const val GATE = ".local/lib/doxa-remote/gate"
+internal const val GATE = ".local/lib/doxa-remote/gate"
 
 /** Immutable review of one SSH session. No unverified executable participates in discovery. */
 class OwnerPlan internal constructor(
@@ -35,7 +35,7 @@ class OwnerPlan internal constructor(
     }
 }
 
-private fun Host.matches(path: String, artifact: Artifact, uid: Int): Boolean {
+internal fun Host.matches(path: String, artifact: Artifact, uid: Int): Boolean {
     val file = stat(path) ?: return false
     if (file.uid != uid || !file.regular || file.mode != 448 || file.size != artifact.size.toLong() ||
         get(path).use { it.bounded(artifact.size) }.sha() != artifact.digest)

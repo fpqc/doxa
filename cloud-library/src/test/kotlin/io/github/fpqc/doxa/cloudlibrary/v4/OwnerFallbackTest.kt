@@ -48,6 +48,109 @@ class OwnerFallbackTest {
             setup(host).ownerFallback(receipt, fullAccessApproved = true, exclusive = true, recovery = recover)
     }
 
+    @Test fun androidHandoffRequiresEachApprovalAndTheExactReviewedInterval() = with(Library()) {
+        val device = OwnerDevice(endpoint, owner.profileId, grant.rootId, grant.grantId, grant.publicData)
+        val prior = open().use { it.state }
+        val binary = server.gate.readBytes()
+        val manifest = buildJsonObject {
+            put("schema", 4)
+            for (key in listOf("minProtocol", "maxProtocol", "protocol")) put(key, "1.0")
+            put("version", "1.0.0")
+            put("sourceDigest", binary.sha())
+            put("sourceRevision", "f".repeat(40))
+            put("targets", buildJsonObject {
+                for (arch in Architecture.entries) put(arch.target, buildJsonObject {
+                    put("target", arch.target)
+                    put("architecture", arch.target.substringBefore('-'))
+                    put("length", binary.size)
+                    put("sha256", if (arch == Architecture.X64) binary.sha() else arch.target.encodeToByteArray().sha())
+                })
+            })
+        }
+        val bundle = HelperBundle { name ->
+            if (name == "manifest.json") manifest.toString().byteInputStream() else binary.inputStream()
+        }
+        val full = object : Host by server.disk {
+            override fun chmod(path: String, mode: Int) {
+                require(File(path).parentFile == server.gate.parentFile && mode == 448)
+                java.nio.file.Files.setPosixFilePermissions(File(path).toPath(),
+                    java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"))
+            }
+            override fun remove(path: String, directory: Boolean) {
+                require(!directory && File(path) == server.gate)
+                removeGate()
+            }
+            override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T =
+                if (command == "uname -m") consume("x86_64\n".byteInputStream())
+                else server.hostFor(null).execute(command, request, consume)
+        }
+        fun session() = RemoteSetup(full, bundle, endpoint, null, TransferQueue())
+        fun inspect(saved: String? = null) = session().use { it.reviewHandoff(device, saved, true) }
+        fun change(review: HandoffReview, action: HandoffAction, exclusive: Boolean = true) =
+            session().use { it.changeHandoff(review, action, true, exclusive) {} }
+
+        assertThrows(IllegalArgumentException::class.java) { session().reviewHandoff(device, null, false) }
+        val review = inspect()
+        assertEquals(HandoffPhase.SHARING, review.phase)
+        assertEquals(device.grantId, review.devices.single().grantId)
+        assertTrue(review.users.single().isOwner)
+        assertEquals(review.ticket, inspect(review.ticket).ticket)
+        assertThrows(IllegalArgumentException::class.java) { change(review, HandoffAction.WITHDRAW, false) }
+        assertThrows(IllegalArgumentException::class.java) { change(review, HandoffAction.UNINSTALL) }
+        change(review, HandoffAction.WITHDRAW)
+        val withdrawn = inspect(review.ticket)
+        assertEquals(HandoffPhase.WITHDRAWN, withdrawn.phase)
+        assertEquals(review.ticket, withdrawn.ticket)
+        assertTrue(server.gate.isFile)
+        assertThrows(IllegalArgumentException::class.java) { change(withdrawn, HandoffAction.UNINSTALL, false) }
+        change(withdrawn, HandoffAction.UNINSTALL)
+        assertFalse(server.gate.exists())
+        val personal = setup().use { it.reviewHandoff(device, null, true) }
+        assertEquals(HandoffPhase.PERSONAL, personal.phase)
+        assertTrue(personal.users.isEmpty() && personal.devices.isEmpty())
+        assertThrows(IllegalArgumentException::class.java) { setup().openHandoff(personal, prior, emptyMap(), true, false) }
+        assertThrows(IllegalArgumentException::class.java) {
+            setup().openHandoff(personal, prior.copy(readerRole = "manager"), emptyMap(), true, true)
+        }
+        val sessionState = setup().use { it.openHandoff(personal, prior, emptyMap(), true, true) }.let {
+            assertEquals(0L, it.finishHandoff())
+            it.state
+        }
+        assertEquals(personal.profileKey, sessionState.profileKey)
+        assertNotEquals(prior.profileKey, sessionState.profileKey)
+        assertThrows(IllegalArgumentException::class.java) {
+            setup().openHandoff(personal, sessionState.copy(profileKey = prior.profileKey), emptyMap(), true, true)
+        }
+        change(personal, HandoffAction.REINSTALL)
+        assertThrows(SetupFailure::class.java) { open() }
+        val installed = inspect()
+        assertEquals(HandoffPhase.WITHDRAWN, installed.phase)
+        change(installed, HandoffAction.REACTIVATE)
+        open().use { assertEquals(prior, it.state) }
+        assertThrows(SetupFailure::class.java) { change(installed, HandoffAction.UNINSTALL) }
+        assertTrue(server.gate.isFile)
+    }
+
+    @Test fun anotherPhoneCanDiscoverTheOwnerIntervalButAReceiptAloneCannotAuthorizeIt() = with(Library()) {
+        val other = OwnerDevice(endpoint, owner.profileId, grant.rootId, id(), newDevicePublicKey())
+        admin.enableLinks(admin.inspect(), exclusive = true)
+        admin.recover(other.grant, "Second phone", confirmed = true)
+        val second = GateProvider.open(server.hostFor(other.grant), other.grant).use { it.state }
+        val receipt = admin.withdraw(admin.planWithdrawal(admin.roster()), confirmed = true, exclusive = true)
+        removeGate()
+        assertEquals(receipt, server.disk.withdrawnInterval(other))
+        val review = setup().use { it.reviewHandoff(other, null, true) }
+        setup().use { it.openHandoff(review, second, emptyMap(), true, true) }.use { writer ->
+            assertEquals(other.profileId, writer.state.profileId)
+            assertEquals(0L, writer.finishHandoff())
+        }
+        assertThrows(SetupFailure::class.java) { server.disk.withdrawnInterval(other.copy(profileId = id())) }
+        val header = server.folder.resolve("library.json")
+        val old = decode(header.readBytes())
+        header.writeBytes(JsonObject(old + ("access" to JsonPrimitive("gated"))).canonical())
+        assertThrows(IllegalArgumentException::class.java) { server.disk.withdrawnInterval(other) }
+    }
+
     @Test fun handoffRequiresLiveConsentAndFencesStaleSessions() = with(Library()) {
         val restricted = open()
         assertThrows(IllegalArgumentException::class.java) { admin.withdraw(plan, false, true) }

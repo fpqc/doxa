@@ -112,6 +112,7 @@ internal class LibrarySftp(
     val enrollment = CloudEnrollment(context)
     val readers = ReaderLinks(context, this, scope)
     val users = LibraryUsers(this, scope)
+    val handoff = OwnerHandoff(this, scope)
     val administrators = AdministratorLinks(context, this, scope)
     var linking by mutableStateOf(false)
     init { scope.coroutineContext[Job]?.invokeOnCompletion { enrollment.close() } }
@@ -132,6 +133,7 @@ internal class LibrarySftp(
     private var attemptedResume = false
     private fun canResume(): Boolean {
         val profile = remote.state ?: return false
+        if (profile.isOwnerFallback) return false
         if (profile.readerRole != null) return readers.resumes(profile)
         if (profile.mode == Mode.RESTRICTED) return enrollment.verified &&
             enrollment.device?.binding == profile.binding && enrollment.device?.rootId == profile.rootId
@@ -159,7 +161,8 @@ internal class LibrarySftp(
 
     fun requireSignIn() {
         if (recoveryRequired()) return
-        if (canResume()) reconnect()
+        if (remote.state?.isOwnerFallback == true) accessPanel = true
+        else if (canResume()) reconnect()
         else if (readers.saved || remote.readerRole != null) readers.openReader()
         else if (enrollment.recoveryLabel != null) setup = true
         else if (enrollment.device != null) linking = true
@@ -169,7 +172,7 @@ internal class LibrarySftp(
 
     private fun runTask(quiet: Boolean = false, cleanup: Boolean = false, block: suspend () -> Unit) {
         // Local key cleanup can finish even when the saved transfer queue needs repair.
-        if (busy || enrollment.busy || readers.busy || administrators.showing || users.showing ||
+        if (busy || enrollment.busy || readers.busy || administrators.showing || users.showing || handoff.showing ||
             (!cleanup && recoveryRequired())) return
         busy = true
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -318,13 +321,28 @@ internal class LibrarySftp(
         }
     }
 
+    fun handoffConnected() {
+        check(remote.provider?.state?.isOwnerFallback == true)
+        attemptedResume = true
+        connected = true
+        reconnectError = null
+        accessPanel = false
+        client.refresh(afterLogin = true)
+    }
+
     fun disconnect() = runTask {
         if (client.working) throw SetupFailure("Wait for the current library operation to finish.")
         cancelRequest()
         attemptedResume = true
         reconnectError = null
-        withContext(Dispatchers.IO) { remote.disconnect() }
-        connected = false
+        if (remote.provider?.state?.isOwnerFallback == true) {
+            try {
+                client.switchOwnerWriter { remote.finishHandoff() }
+            } finally { connected = remote.provider != null }
+        } else {
+            withContext(Dispatchers.IO) { remote.disconnect() }
+            connected = false
+        }
     }
 
     fun clearSignIn() = runTask {
@@ -369,6 +387,7 @@ internal class LibrarySftp(
 
     fun reconnect(quiet: Boolean = false) {
         when {
+            remote.state?.isOwnerFallback == true -> if (!quiet) accessPanel = true
             remote.readerRole != null -> useReader(quiet)
             remote.state?.mode == Mode.RESTRICTED -> useOwner(quiet)
             else -> reconnectPersonal(quiet)

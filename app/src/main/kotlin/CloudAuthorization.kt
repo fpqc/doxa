@@ -69,10 +69,11 @@ internal class CloudAuthorization(private val now: () -> Long = SystemClock::ela
 
 internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestination,
                                       forReader: Boolean = false, forAdministrator: Boolean = false, forUsers: Boolean = false,
-                                      proceed: () -> Unit) {
+                                      forHandoff: Boolean = false, proceed: () -> Unit) {
     fun activeScreen() = when {
         forAdministrator -> accessPanel && administrators.showing
         forUsers -> accessPanel && users.showing
+        forHandoff -> accessPanel && handoff.showing
         forReader -> linking && readers.showing && readers.ownerPanel
         else -> setup
     }
@@ -80,11 +81,12 @@ internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestinat
         when {
             forAdministrator -> administrators.authenticationError(reason)
             forUsers -> users.authenticationError(reason)
+            forHandoff -> handoff.authenticationError(reason)
             else -> message = reason
         }
     }
     if (!activeScreen()) return
-    if (!forAdministrator && authorization.authorized(endpoint)) return proceed()
+    if (!forAdministrator && !forHandoff && authorization.authorized(endpoint)) return proceed()
     if (!activity.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
         failure("An Owner key requires a secure screen lock. Set a PIN, pattern or password in Android Settings, or link an existing library with a device key.")
         return
@@ -92,7 +94,7 @@ internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestinat
     val ticket = authorization.begin()
     val prompt = BiometricPrompt.Builder(activity)
         .setTitle("Use the Owner key for full SSH access?")
-        .setSubtitle(if (forAdministrator) "Confirm this Owner key action" else "For this library screen only, up to 15 minutes")
+        .setSubtitle(if (forAdministrator || forHandoff) "Confirm this Owner key action" else "For this library screen only, up to 15 minutes")
         .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
         .build()
     prompt.authenticate(CancellationSignal(), activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {

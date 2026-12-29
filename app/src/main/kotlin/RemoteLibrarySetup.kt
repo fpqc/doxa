@@ -156,7 +156,8 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
 
     private fun attach(next: RemoteProvider, setupOnly: Boolean = false,
                        upgrade: ((ConnectionState) -> Unit)? = null, reader: ReaderDevice? = null,
-                       prior: ConnectionState? = null, readerQueue: TransferQueue? = null) {
+                       prior: ConnectionState? = null, readerQueue: TransferQueue? = null,
+                       handoff: HandoffReview? = null) {
         var close = true
         try {
             val updated = next.state
@@ -192,8 +193,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                     requireOwnerSetup()
                     require(updated.readerRole == null)
                     if (old != null && old != updated) {
-                        if (old.binding != updated.binding || old.profileId != updated.profileId ||
-                            old.mode != Mode.SFTP || updated.mode != Mode.RESTRICTED || queue.snapshot().isNotEmpty())
+                        if (!old.canSwitchOwnerTransport(updated, handoff) || queue.snapshot().isNotEmpty())
                             throw SetupFailure("A different device or profile owns this library. Finish pending transfers and forget the old connection before linking again.")
                         requireNotNull(upgrade).invoke(updated)
                     }
@@ -307,6 +307,33 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                 }
             }
             null
+        }
+    }
+
+    fun handoffSession(login: SftpLibrary, device: OwnerDevice): RemoteSetup {
+        requireOwnerSetup()
+        val current = requireNotNull(state)
+        require(current.matchesHandoffOwner(device) && proposal == null && provider == null)
+        return login.prepareRemote(bundle, TransferQueue(), libraryId = current.binding.libraryId, requireCredential = true)
+    }
+
+    fun attachHandoff(session: RemoteSetup, review: HandoffReview, recovery: Map<String, JsonObject>,
+                      upgrade: (ConnectionState) -> Unit) {
+        val prior = requireNotNull(state)
+        require(prior.matchesHandoffOwner(review.device) && provider == null)
+        if (queue.snapshot().any { it.profileKey != review.profileKey || it.libraryId != prior.binding.libraryId })
+            throw SetupFailure("Finish the transfers on the previous connection before changing writers.")
+        val next = session.openHandoff(review, prior, recovery, fullAccessApproved = true, exclusive = true)
+        attach(next, upgrade = upgrade, handoff = review)
+    }
+
+    fun finishHandoff() {
+        val open = requireNotNull(provider)
+        require(open.state.isOwnerFallback)
+        try {
+            open.finishHandoff()
+        } finally {
+            provider = null
         }
     }
 

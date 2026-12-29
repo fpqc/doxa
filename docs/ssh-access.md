@@ -274,6 +274,17 @@ Both QR codes carry public data. The request shows the device name and public ke
 - **Revoke access** blocks the selected person’s devices and open invitations. Check the device count before confirming. Existing downloads and reading history remain. Adding the person again starts a separate profile.
 - A change to Guest leaves remote history on the server. Guest activity stays on the phone. If a reply gets lost, refresh the list and use **Review pending change** before retrying. **Forget local retry** cannot undo a server change.
 
+## Pause sharing and switch to personal SFTP
+
+Use a connected owner phone with a verified Owner key. Finish all transfers, stop every other writer and disconnect this phone. Open **Manage access → Switch between sharing and personal SFTP → Review server**. Authenticate with the Owner key and check the account, folder, users and devices.
+
+1. Confirm exclusive access and choose **Pause sharing**. Review the server again. All linked phones lose shared access until you resume it. Profiles and files stay in place.
+2. To continue, confirm **Remove Cloud Librarian** separately. This affects every library using the same executable on the SSH account. You can still choose **Resume sharing** instead while the helper is installed.
+3. Review the server and choose **Start personal SFTP session**. Only one owner phone may write at a time. Use **Finish personal SFTP session** before switching phones. After an interruption, reconnect the last writing phone first to finish its pending work.
+4. To share again, finish the session and choose **Reinstall Cloud Librarian**. Review the users and devices again, then choose **Resume sharing**. Doxa checks the reading key before reconnecting. Revoked devices remain revoked.
+
+If a step loses its reply, use **Review server** to check what finished. A connection failure alone never turns on personal SFTP.
+
 ## SFTP only
 
 For a personal SFTP account without a helper, check the host fingerprint and sign in through **SSH** on each phone. Choose **Continue with SFTP** when offered. Confirm **I will use one writing device at a time.** In **Manage access** select **Generate device key**, then **Save public key (.pub)** or **Copy public key line**. Have the server owner [install it](#install-a-public-line) and tap **Verify device access**. Repeat for another phone using the exact same library folder. QR invitations need Cloud Librarian.

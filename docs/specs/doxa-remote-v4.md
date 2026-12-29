@@ -132,7 +132,7 @@ Reject malformed or duplicate markers, a binding or body digest mismatch and det
 
 ### Checkpoint 3.6 · Isolation and recovery
 
-This checkpoint covers the gate and Kotlin clients. Android setup requests Full-access authorization and explicit exclusive control for activation. Owner withdrawal and reactivation below require separate approvals. Do not infer support for an Android handoff screen from the protocol.
+Android exposes [Library sharing](../ssh-access.md#pause-sharing-and-switch-to-personal-sftp) under Manage access on a paired owner phone. Require Owner key authorization and explicit exclusive control for activation. Review the live state between withdrawal, helper removal, opening a personal session, reinstallation and reactivation. Require separate approval for each change. Never silently downgrade a failed connection.
 
 **Switching writers.** Use a separate interactive Owner key connection. Before changing anything, save the library, root identity, owner profile, clean revision, new handoff UUIDv4 and digest of the reviewed users and grants including revisions and revoked entries. Keep every restricted queue under its original binding.
 

@@ -622,11 +622,27 @@ internal class PrimaryLibrary(
         }
     }
 
-    /** Only the interactive personal → gate handoff calls this, after matching endpoint and profile.
+    /** Caller holds the library lock. Never move a pending operation between writer identities. */
+    fun requireWriterIdle() {
+        if (manager.queue.snapshot().isNotEmpty() || prefs.contains(pref("approvedDeletion")) ||
+            prefs.getBoolean(pref("shelfPending"), false) ||
+            index?.books?.values?.any { prefs.contains(pref("dirty/" + localId(it))) } == true)
+            throw SetupFailure("Reconnect the previous writer and finish transfers, reading changes and shelf updates first.")
+    }
+
+    /** Serialize the change with queued refreshes and capture recovery only under the old binding. */
+    suspend fun switchOwnerWriter(block: suspend () -> Unit) = withContext(Dispatchers.IO) {
+        loaded.await()
+        lock.withLock { block() }
+    }
+
+    /** Only an interactive owner transport change calls this, after matching endpoint and profile.
      * Preserve local associations. No server receipts, profiles or pending events cross grants. */
     fun rebindPersonal(next: ConnectionState) {
         val old = requireNotNull(manager.state)
-        require(old.mode == Mode.SFTP && next.mode == Mode.RESTRICTED && old.binding == next.binding &&
+        require(((old.mode == Mode.SFTP && next.mode == Mode.RESTRICTED) ||
+            (old.mode == Mode.RESTRICTED && next.isOwnerFallback && next.rootId == old.rootId)) &&
+            old.readerRole == null && next.readerRole == null && old.binding == next.binding &&
             old.profileId != null && old.profileId == next.profileId && old.profileKey != null)
         val to = requireNotNull(next.profileKey)
         val lib = old.binding.libraryId
@@ -944,7 +960,7 @@ internal class PrimaryLibrary(
         val provider = remote
         check(provider.state == manager.state)
         val pending = q.snapshot().filter { it.libraryId == id }
-        if (provider.state.mode == Mode.RESTRICTED && pending.any { it.profileKey != provider.state.profileKey })
+        if ((provider.state.mode == Mode.RESTRICTED || provider.state.isOwnerFallback) && pending.any { it.profileKey != provider.state.profileKey })
             throw SetupFailure("A transfer was queued with different permissions. Reconnect with the original grant before retrying.")
         if (!canManageLibrary && pending.any { it.work != Work.DOWNLOAD })
             throw SetupFailure("A pending transfer needs the original library grant. Reconnect with that device key.")

@@ -44,15 +44,17 @@ internal fun SftpSettings(sftp: LibrarySftp) {
             sftp.reconnectError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             val ready = !sftp.busy && !sftp.client.working
             if (sftp.connected) {
-                TextButton(sftp::disconnect, enabled = ready) { Text("Disconnect and keep profile") }
+                TextButton(sftp::disconnect, enabled = ready) { Text(if (state.isOwnerFallback) "Finish personal SFTP session" else "Disconnect and keep profile") }
             } else if (when {
+                state.isOwnerFallback -> false
                 state.readerRole != null -> sftp.readers.resumes(state)
                 state.mode == Mode.RESTRICTED -> sftp.enrollment.verified
                 else -> sftp.vault.verified
             }) {
                 Button({ sftp.reconnect() }, enabled = ready) { Text("Reconnect") }
             }
-            if (BuildConfig.FLAVOR == "libre" && !sftp.connected && state.mode == Mode.SFTP)
+            if (state.isOwnerFallback) Text("Personal SFTP · One writing device at a time. Use Manage access to reconnect or resume sharing.")
+            else if (BuildConfig.FLAVOR == "libre" && !sftp.connected && state.mode == Mode.SFTP)
                 TextButton(sftp::upgrade, enabled = ready) { Text("Install Cloud Librarian") }
             CloudOptions(sftp.client)
         }
@@ -125,6 +127,12 @@ private fun ManageAccess(sftp: LibrarySftp) {
     }
     AlertDialog(onDismissRequest = close, title = { Text("Manage access") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (sftp.handoff.available) {
+                OutlinedButton(sftp.handoff::open, Modifier.fillMaxWidth(), enabled = ready && !sftp.connected) {
+                    Text("Switch between sharing and personal SFTP")
+                }
+                if (sftp.connected) Text("Disconnect this phone first. Finish any pending transfers before switching writers.")
+            }
             UserAccessEntry(sftp)
             if (state?.readerRole != null) {
                 Text("Your reader key is saved on this phone. Ask the library owner to change or revoke access.")
@@ -151,7 +159,7 @@ private fun ManageAccess(sftp: LibrarySftp) {
                 Button({ sftp.reconnect() }, enabled = ready && !sftp.connected && !incompatible) {
                     Text(if (vault.verified) "Reconnect" else "Verify device access")
                 }
-            } else if (!vault.saved && state?.mode == Mode.SFTP) {
+            } else if (!vault.saved && state?.mode == Mode.SFTP && !state.isOwnerFallback) {
                 Text("Generate a device key for everyday reading. The private key stays in Android Keystore. You’ll install one public line on the server.")
                 Button({ sftp.createDevice(state.binding) }, enabled = ready) { Text("Generate device key") }
             }
@@ -190,6 +198,10 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
     val activity = LocalActivity.current ?: return
     CloudAuthorizationLifecycle(sftp)
     LaunchedEffect(sftp) { sftp.onLibraryShown() }
+    if (sftp.handoff.showing) {
+        OwnerHandoffDialog(sftp.handoff, activity)
+        return
+    }
     if (sftp.administrators.showing) {
         AdministratorDialog(sftp.administrators)
         return

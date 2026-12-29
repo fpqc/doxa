@@ -190,6 +190,11 @@ class RemoteSetup internal constructor(
         claimDevice(host, link, grant, label)
     }
 
+    internal fun <T> inspectHandoff(block: () -> T): T = queue.handoff {
+        check(!active && pending == null && prior == null)
+        block()
+    }
+
     internal fun gateAdmin(): GateAdmin = queue.handoff {
         check(!active && pending == null && prior == null)
         GateAdmin(host, endpoint).also { active = true }

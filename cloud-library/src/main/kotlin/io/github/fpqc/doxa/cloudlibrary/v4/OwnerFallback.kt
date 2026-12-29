@@ -35,6 +35,12 @@ internal data class OwnerFallback(val plan: Withdrawal, val gateId: String) {
     init { require(hashName.matches(gateId)) }
 
     fun checkStore(host: Host) {
+        checkEvidence(host)
+        host.requireHelperAbsent()
+    }
+
+    // A withdrawn gate may still exist during an explicitly approved uninstall or reinstall.
+    fun checkEvidence(host: Host) {
         val root = plan.owner.binding.root
         val header = host.storeHeader(root, profiles = true, fallback = true)
             ?: throw SetupFailure("The shared library is missing. Check the server before reconnecting.")
@@ -66,7 +72,6 @@ internal data class OwnerFallback(val plan: Withdrawal, val gateId: String) {
             evidence["prior"] == (header["lastHandoffId"] ?: JsonNull) &&
             evidence["authorityId"] == (header["authorityId"] ?: header["gateId"]) &&
             hashName.matches(evidence.text("historyDigest")))
-        host.requireHelperAbsent()
     }
 }
 
