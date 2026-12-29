@@ -20,6 +20,11 @@ import java.util.UUID
 
 internal data class PositionOffer(val id:String,val local:JsonObject,val remote:JsonObject,val access:String?=null)
 internal data class NoteReview(val id:String,val heads:NoteHeads,val access:String?=null)
+internal fun newestPeerPosition(slots: List<JsonObject>, device: String): JsonObject? =
+    slots.filterNot { it["deviceId"] == JsonPrimitive(device) }
+        .maxWithOrNull(compareBy({ it.getValue("updatedAtMillis").jsonPrimitive.long },
+            { it.getValue("deviceId").jsonPrimitive.content }))
+
 @Serializable private data class SavedStream(
     val journal:Journal,
     val pending:List<String> = emptyList(),
@@ -135,7 +140,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         if (profile?.progressAvailable == false) return
         val slots=profile?.positions() ?: server.positions(r.scope)
         val own=slots.singleOrNull { it["deviceId"]==JsonPrimitive(device) }
-        val newest=slots.filterNot { it===own }.maxByOrNull { it.getValue("updatedAtMillis").jsonPrimitive.long }
+        val newest=newestPeerPosition(slots,device)
         val local=row.locator()
         if(newest!=null && newest.getValue("updatedAtMillis").jsonPrimitive.long>row.readingPositionModifiedTimestamp &&
             newest["locator"]!=local && prefs.getString(prefix(r)+"declined",null)!=newest.toString()) {
@@ -299,26 +304,29 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
                 }
                 consumed.add(name)
             }
+            val versions by lazy(LazyThreadSafetyMode.NONE) {
+                merged.facts.filter { it.kind == "note" }.associateBy { it.id }
+            }
             for(mark in snapshot?.entries.orEmpty()) {
                 val stamp=mark.data.identity
                 val item=stamp.itemId
                 val known=prior.items[item]
                 if(saved.fingerprints[item]==stamp.eventId || key+"delete/"+item in consumed) continue
                 val base=previous.items[item]
-                val changed=JsonObject(mark.data.fields.filter { base?.fields?.get(it.key)!=it.value })
+                val changed=mark.changedFields(base?.fields)
                 val time=EventClock(minOf(stamp.updatedAtMillis,clock.deviceTime),0)
                 val created=known?.origin?.created ?: minOf(stamp.createdAtMillis,time.deviceTime)
-                if(changed.isNotEmpty() && (known==null || known.fields!=mark.data.fields))
+                if(changed.isNotEmpty() && (known==null || known.renderedFields()!=mark.data.fields))
                     draft(mark.data.kind,buildJsonObject {
                         put("action",if(known==null) "create" else "edit")
                         put("fields",if(known==null) mark.data.fields else changed)
                     },item,created,time=time)
-                val heads=base?.notes?.versions.orEmpty()
-                if(mark.note!=heads.firstOrNull()?.noteText && heads.size<=1) {
+                val parents=mark.noteParents(base,known) { versions[it] }
+                if(parents!=null) {
                     val event=AnnotationIds.next()
                     draft("note",buildJsonObject {
                         put("versionId",event);put("text",mark.note)
-                        putJsonArray("supersedes") { heads.map { it.id }.sorted().forEach { add(it) } }
+                        putJsonArray("supersedes") { parents.forEach { add(it) } }
                     },item,created,event,time)
                 }
             }

@@ -22,6 +22,35 @@ import io.github.fpqc.doxa.shared.EpubAnnotationSerializer as Epub
 
 internal data class Mark(val data:ReaderItemFields,val note:String?=null)
 
+private val emptyThread = JsonArray(emptyList())
+
+internal fun ProjectedItem.renderedFields(): JsonObject =
+    if (fields["thread"] == emptyThread) JsonObject(fields - "thread") else fields
+
+internal fun Mark.changedFields(previous: JsonObject?): JsonObject = buildJsonObject {
+    for ((key, value) in data.fields) if (previous?.get(key) != value) put(key, value)
+    // Local PDF files omit empty comment lists. Omission in a sparse edit means unchanged.
+    if (data.kind == "annotation" && "thread" !in data.fields &&
+        (previous?.get("thread") as? JsonArray)?.isNotEmpty() == true) put("thread", emptyThread)
+}
+
+/** Null skips publication. An empty list starts a new branch without claiming unseen edits. */
+internal fun Mark.noteParents(
+    base: ProjectedItem?, known: ProjectedItem?, version: (String) -> LibraryEvent?
+): List<String>? {
+    // A permission change fences the old checkpoint, but the Room mark still records
+    // which versions were displayed. A peer may already have superseded those versions.
+    val prior = if (base != null) base.notes?.versions.orEmpty() else {
+        val ids = data.identity.noteHeads
+        if (ids.size > 1) return null
+        val seen = ids.singleOrNull()?.let(version)?.takeIf { it.item == data.identity.itemId }
+        if (seen == null && known?.notes?.versions?.any { it.noteText == note } == true) return null
+        listOfNotNull(seen)
+    }
+    if (prior.size > 1 || note == prior.firstOrNull()?.noteText) return null
+    return prior.map { it.id }
+}
+
 private fun String?.array()=if(isNullOrBlank()) JsonArray(emptyList()) else Json.parseToJsonElement(this).jsonArray
 
 private class PdfFiles(desk:PrimaryLibrary,val id:String) {
@@ -63,7 +92,7 @@ internal class ReaderSnapshot private constructor(
             val e=item.origin
             val heads=item.notes?.versions.orEmpty()
             val stamp=AnnotationIdentity(id,e.created,e.updated,e.device,e.device,e.id,heads.map { it.id })
-            val mark=Mark(ReaderItemFields(e.kind,stamp,item.fields),heads.firstOrNull()?.noteText)
+            val mark=Mark(ReaderItemFields(e.kind,stamp,item.renderedFields()),heads.firstOrNull()?.noteText)
             if(old?.data?.fields!=mark.data.fields || old.note!=mark.note || old.data.identity.noteHeads!=stamp.noteHeads)
                 result[id]=mark
         }
