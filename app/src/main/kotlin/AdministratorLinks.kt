@@ -183,6 +183,7 @@ internal class AdministratorLinks(
 
     private suspend fun session(
         owner: OwnerDevice, key: CloudKey, guard: () -> Unit,
+        installApproved: Boolean = false,
         action: (OwnerBootstrap, OwnerStatus) -> Unit,
     ) = withContext(Dispatchers.IO) {
         check(keys.read()?.let { it.verified && it.device == owner && it.invitationId == null } == true)
@@ -190,9 +191,9 @@ internal class AdministratorLinks(
         val login = if (key == vault.pendingAdministrator) vault.verificationLogin(key, guard)
                     else vault.fullLogin(key.binding, guard)
         guard()
-        login.prepareRemote(HelperBundle { error("No installation during administrator enrollment") },
+        login.prepareRemote(sftp.remote.bundle,
             TransferQueue(), libraryId = owner.binding.libraryId, requireCredential = true).use { setup ->
-            setup.ownerAdmin(owner.binding, fullAccessApproved = true).use { admin ->
+            setup.ownerAdmin(owner.binding, fullAccessApproved = true, installApproved = installApproved).use { admin ->
                 val status = admin.inspect()
                 owner.requireLiveAdministrator(status, admin.roster(status))
                 guard()
@@ -204,7 +205,7 @@ internal class AdministratorLinks(
     /** A new phone has no reading identity yet. Its own Owner login will create one. */
     suspend fun installInvitedKey(owner: OwnerDevice, reply: OwnerKeyReply, guard: () -> Unit) {
         check(active() == owner && sftp.users.canManage && reply.invitation.issuer == owner)
-        session(owner, requireNotNull(vault.admin), guard) { admin, status ->
+        session(owner, requireNotNull(vault.admin), guard, installApproved = true) { admin, status ->
             admin.enrollOwnerKey(status, reply, owner, reply.fingerprint, true, true, guard)
         }
     }
@@ -217,7 +218,7 @@ internal class AdministratorLinks(
             check(vault.pendingAdministrator == null && request === candidate)
             candidate.checkInvitation(challenge)
             check(challenge.issuer == owner)
-            session(owner, requireNotNull(vault.admin), guard) { admin, status ->
+            session(owner, requireNotNull(vault.admin), guard, installApproved = true) { admin, status ->
                 admin.addAdministrator(status, candidate, owner, approvedFingerprint, true, true, challenge, guard)
             }
             submitted = true

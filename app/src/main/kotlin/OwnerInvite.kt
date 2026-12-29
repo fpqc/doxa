@@ -167,6 +167,7 @@ internal fun ColumnScope.OwnerEnrollmentForm(sftp: LibrarySftp, viewport: Dp, re
     } else {
         Text(reply.label, style = MaterialTheme.typography.titleMedium)
         with(offer.issuer.binding) { Text("$account@$host:$port$root") }
+        KeyHelperConsent()
         Text("Only authorize a request scanned directly from the new phone. Make sure nobody else is editing this account’s SSH keys.")
         if (flow.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Button({ if (activity != null) flow.approve(activity, reply) }, Modifier.fillMaxWidth(),

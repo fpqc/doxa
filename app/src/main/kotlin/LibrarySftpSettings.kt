@@ -141,6 +141,7 @@ private fun ManageAccess(sftp: LibrarySftp) {
                     owner?.let { PublicLine("Owner key", it) }
                     Text(if (item == "connection") "All saved keys and the profile will be forgotten. Downloaded books stay."
                         else "Your connection profile and downloaded books stay.")
+                    if (remoteRemoval) KeyHelperConsent()
                     if (remoteRemoval) Row {
                         Checkbox(exclusive, { exclusive = it })
                         Text("No one else is editing SSH keys. Remove the exact public line shown above.")
@@ -254,6 +255,10 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
     val activity = LocalActivity.current ?: return
     CloudAuthorizationLifecycle(sftp)
     LaunchedEffect(sftp) { sftp.onLibraryShown() }
+    sftp.setupRemoval?.takeIf { sftp.message == null }?.let {
+        SetupKeyDialog(sftp, activity, it)
+        return
+    }
     if (sftp.handoff.showing) {
         OwnerHandoffDialog(sftp.handoff, activity)
         return

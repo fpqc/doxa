@@ -20,7 +20,7 @@ import java.util.UUID
 /** Preferences hold only non-secret bindings and queue identities. CloudVault is separate. */
 internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, connected: RemoteProvider? = null) {
     private val prefs = context.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
-    private val bundle = HelperBundle { context.assets.open("doxa-remote/$it") }
+    val bundle = HelperBundle { context.assets.open("doxa-remote/$it") }
     private data class SavedSetup(val state: ConnectionState?, val queue: List<Pending>, val usedKey: Boolean)
 
     // A library UUID cannot identify a reader. profileKey includes the role, grant,

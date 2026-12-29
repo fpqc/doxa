@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.cloudlibrary.v3.HelperBundle
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,7 @@ internal suspend fun retireOwnerEntry(
     local()
 }
 
-internal suspend fun CloudVault.retireGenerated(key: CloudKey, guard: () -> Unit) {
+internal suspend fun CloudVault.retireGenerated(key: CloudKey, bundle: HelperBundle, guard: () -> Unit) {
     require(key.ownsServerEntry && admin == key && !forgettingOwner)
     try {
         guard()
@@ -33,7 +34,7 @@ internal suspend fun CloudVault.retireGenerated(key: CloudKey, guard: () -> Unit
             else fullLogin(key.binding, guard)
         withContext(Dispatchers.IO) {
             login.removeGeneratedOwnerKey(key.id, key.requestedBy, key.publicData, key.fingerprint,
-                confirmed = true, exclusive = true) {
+                confirmed = true, exclusive = true, bundle = bundle, installApproved = true) {
                 guard()
                 check(admin == key && !forgettingOwner)
             }

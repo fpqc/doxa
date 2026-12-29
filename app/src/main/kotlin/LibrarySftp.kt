@@ -206,6 +206,7 @@ internal class LibrarySftp(
     }
 
     fun cancelRequest() {
+        setupRemoval = null
         signedOwner = null
         guard = null
         deviceLogin = false
@@ -467,7 +468,7 @@ internal class LibrarySftp(
             if (vault.hasAdmin && expected == null && !confirmedAbsent)
                 throw SetupFailure("The saved key is unreadable. Check authorized_keys on the server before removing the local entry.")
             retireOwnerEntry(expected, { vault.admin }, confirmedAbsent, remove = { key ->
-                vault.retireGenerated(key, requireNotNull(authorize))
+                vault.retireGenerated(key, remote.bundle, requireNotNull(authorize))
             }, local = {
                 if (connection) {
                     accessPanel = false
@@ -491,23 +492,62 @@ internal class LibrarySftp(
         generation++
     }
 
+    var setupRemoval by mutableStateOf<SetupRemoval?>(null)
+        private set
+
+    fun keepSetupKey(expected: SetupRemoval) {
+        if (!busy && setupRemoval === expected) {
+            setupRemoval = null
+            authorization.lock()
+        }
+    }
+
+    fun deauthorizeSetupKey(expected: SetupRemoval, exclusive: Boolean) = runTask {
+        if (!setup || connected || !expected.approved(setupRemoval, vault.admin, exclusive)) return@runTask
+        val target = expected.setup.target
+        try {
+            val guard = authorization.guard(target)
+            vault.removeSetupKey(expected, remote.bundle) {
+                guard()
+                check(setup && !connected && expected.approved(setupRemoval, vault.admin, exclusive))
+            }
+            message = "Setup public key deauthorized on ${target.user}@${target.host}:${target.port}. Connect with this phone’s saved Owner key."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            message = "Couldn’t confirm deauthorization. Check ~/.ssh/authorized_keys for ${expected.setup.fingerprint} on ${target.user}@${target.host}:${target.port}. The new Owner key is still saved."
+        } finally {
+            setupRemoval = null
+            authorization.lock()
+        }
+    }
+
     fun installOwnerKey(target: SftpDestination, secret: String, setupKey: ByteArray? = null,
                         onSaved: (suspend (String) -> Unit)? = null) = runTask {
-        if (!setup || connected || readers.saved || invitedOwner.pending || remote.readerRole != null || remote.proposal != null)
+        if (!setup || connected || setupRemoval != null || readers.saved || invitedOwner.pending || remote.readerRole != null || remote.proposal != null)
             throw SetupFailure("Open SSH setup for this account and finish any pending connection before adding a key.")
         // runTask starts undispatched. Take ownership of a copy before the picker clears its buffer.
         val bytes = setupKey?.copyOf()
         val checkAccess = authorization.guard(target)
         keyLogin = bytes != null
         try {
-            vault.provisionAdministrator(target, secret, checkAccess, bytes)
+            val source = vault.provisionAdministrator(target, secret, checkAccess, remote.bundle, bytes)
+            bytes?.fill(0)
             checkAccess()
             if (bytes == null) onSaved?.invoke(secret)
             lastKey = true
             generation++
-            message = if (bytes == null)
-                "Owner key verified. Use the saved key to connect. Password login is still enabled on the server."
-            else "Owner key verified. Connect with the saved Owner key. Doxa no longer needs the setup keyfile or pasted key."
+            if (source == null) {
+                message = "Owner key verified. Use the saved key to connect. Password login is still enabled on the server."
+            } else {
+                try {
+                    setupRemoval = vault.inspectSetupKey(source, remote.bundle, checkAccess)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    message = "Owner key verified. Doxa couldn’t confirm a single unrestricted entry for the setup key. Nothing was removed. Connect with the saved Owner key and check ~/.ssh/authorized_keys manually if you want to revoke the setup key."
+                }
+            }
         } finally {
             bytes?.fill(0)
             authorization.lock()

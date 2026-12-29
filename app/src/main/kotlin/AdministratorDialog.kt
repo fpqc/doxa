@@ -96,6 +96,7 @@ internal fun AdministratorPanel(
                             Text("Full shell access lets the other phone run commands, read private data and change SSH keys.",
                                 color = MaterialTheme.colorScheme.error)
                             Text("Removing a device from Doxa won’t revoke SSH access. To revoke it, remove its public key on the server and end existing sessions.")
+                            KeyHelperConsent()
                             Text("Only proceed if nobody else is editing this account’s SSH keys. Android will ask you to confirm your identity.")
                             Button({ onApprove(candidate.fingerprint) }, enabled = ready) { Text("Grant full SSH access") }
                             TextButton(onReset, enabled = !busy) { Text("Scan a different request") }

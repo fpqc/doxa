@@ -17,6 +17,7 @@ import io.github.fpqc.doxa.cloudlibrary.SshSigner
 import io.github.fpqc.doxa.cloudlibrary.importSshIdentity
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import kotlinx.coroutines.*
+import java.util.Base64
 
 internal fun CloudKey.canInstallFromSetup(target: SftpDestination) =
     full && generatedHere && requestedBy == null && target.fingerprint != null && binding == target.adminBinding()
@@ -24,22 +25,30 @@ internal fun CloudKey.canInstallFromSetup(target: SftpDestination) =
 /** A selected or pasted key authorizes this session only. Never put it in Android Keystore. */
 internal suspend fun SftpDestination.setupKeyLogin(
     bytes: ByteArray, passphrase: String, guard: () -> Unit,
-): SftpLibrary = withContext(Dispatchers.IO) {
+): SftpLibrary = parseSetupLogin(bytes, passphrase, guard).login
+
+private class SetupLogin(val login: SftpLibrary, val publicData: String)
+
+private suspend fun SftpDestination.parseSetupLogin(
+    bytes: ByteArray, passphrase: String, guard: () -> Unit,
+): SetupLogin = withContext(Dispatchers.IO) {
     require(fingerprint != null)
     if (bytes.size !in 1..128 * 1024) throw SetupFailure("Choose a readable SSH private key up to 128 KiB.")
     guard()
     val identity = importSshIdentity(bytes, passphrase) ?: throw SetupFailure("Choose an RSA or P-256 setup key.")
     guard()
-    SftpLibrary(host, port, user, folder, fingerprint, "", signer = SshSigner(identity.key, identity.blob, guard))
+    val login = SftpLibrary(host, port, user, folder, fingerprint, "", signer = SshSigner(identity.key, identity.blob, guard))
+    SetupLogin(login, Base64.getEncoder().encodeToString(identity.blob))
 }
 
 /** Install a distinct phone-generated key with one temporary password or key login. */
 internal suspend fun CloudVault.provisionAdministrator(
-    target: SftpDestination, secret: String, guard: () -> Unit, setupKey: ByteArray? = null,
-) {
+    target: SftpDestination, secret: String, guard: () -> Unit, bundle: HelperBundle, setupKey: ByteArray? = null,
+): VerifiedSetupKey? {
     require((setupKey != null || secret.isNotEmpty()) && target.fingerprint != null)
     guard()
-    val bootstrap = if (setupKey == null) target.client(secret, null) else target.setupKeyLogin(setupKey, secret, guard)
+    val temporary = setupKey?.let { target.parseSetupLogin(it, secret, guard) }
+    val bootstrap = temporary?.login ?: target.client(secret, null)
     val binding = target.adminBinding()
     val key = admin ?: generate(binding, Mode.SHELL)
     if (!key.canInstallFromSetup(target))
@@ -49,16 +58,20 @@ internal suspend fun CloudVault.provisionAdministrator(
         guard()
         if (admin != key) throw SetupFailure("The saved key changed. Reopen SSH setup before trying again.")
     }
-    withContext(Dispatchers.IO) {
+    return withContext(Dispatchers.IO) {
         checked()
-        bootstrap.installFullAccessKey(key.id, key.publicData, key.fingerprint, true, true, checked)
-        try {
-            checked()
-            fullLogin(binding, checked).verifyFullAccessKey()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            throw SetupFailure("The public line was added, but this key couldn’t sign in and run a command. Keep the original login and check authorized_keys. Retry with the same key.")
+        bootstrap.installFullAccessKey(key.id, key.publicData, key.fingerprint, confirmed = true, exclusive = true,
+            bundle = bundle, installApproved = true, guard = checked)
+        VerifiedSetupKey.afterLogin(target, key, temporary?.publicData) {
+            try {
+                checked()
+                fullLogin(binding, checked).verifyFullAccessKey()
+                checked()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                throw SetupFailure("The public line was added, but this key couldn’t sign in and run a command. Keep the original login and check authorized_keys. Retry with the same key.")
+            }
         }
     }
 }
@@ -121,8 +134,9 @@ internal fun AddOwnerKey(target: SftpDestination, enabled: Boolean, usingKey: Bo
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${target.user}@${target.host}:${target.port}")
-                if (usingKey) Text("Android generates a new hardware-backed Owner key. Doxa uses your setup key once to register the public key on the server. After verification, this phone no longer needs the setup key. Your original login stays unchanged.")
+                if (usingKey) Text("Android generates a new hardware-backed Owner key. Doxa uses your setup key once to register the public key on the server. After verification, you can keep the setup key authorized or remove its public entry from this account.")
                 else Text("Use this password once to add this phone’s hardware-backed Owner key. Password login stays enabled.")
+                KeyHelperConsent()
                 Text("Doxa will add the public key to ~/.ssh/authorized_keys, creating the folder and file if needed, then test a separate login with the new key.")
                 Text("This grants shell access to private data and other keys. Only continue if you control this account, it uses this file and nobody else is editing SSH keys.")
             }
