@@ -47,6 +47,12 @@ def exercise(f):
     assert standby == admin("withdraw", **args)
     deny(f, "activate", {}, "DENIED")
     assert admin("roster")["rosterDigest"] == args["rosterDigest"]
+    # Administrative reactivation reviews the same frozen users + grants digest.
+    assert admin("users")["rosterDigest"] == args["rosterDigest"]
+    deny(f, "change permission", dict(profileId=manager["profileId"], expectedAccessRevision=1,
+         operationId=uid(), role="guest", confirmed=True), "DENIED")
+    deny(f, "revoke user", dict(profileId=manager["profileId"], expectedAccessRevision=1,
+         operationId=uid(), confirmed=True), "DENIED")
     for actor in (manager, f.owner):
         call(f.gate, root, actor, "stat", deny="DENIED")
     old = f.base / "withdrawn"

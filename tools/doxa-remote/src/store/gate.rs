@@ -510,7 +510,10 @@ pub fn admin(q: &V) -> Result<V> {
     }
     if h["access"] == "fallback" {
         ensure(
-            matches!(cmd, "inspect" | "roster" | "reactivate" | "withdraw"),
+            matches!(
+                cmd,
+                "inspect" | "roster" | "users" | "reactivate" | "withdraw"
+            ),
             "DENIED",
         )?;
     }
