@@ -61,6 +61,7 @@ internal fun inspectOwner(host: Host, bundle: HelperBundle, target: Binding, off
             if (it["schema"] != JsonPrimitive(4) || it["encoding"] != JsonPrimitive(1) ||
                 it["layout"] != JsonPrimitive("bundle1") || it.text("access") !in setOf("personal", "gated"))
                 throw SetupFailure("Choose an empty folder or an active Doxa v4 library. Older stores and withdrawn gates cannot connect here.")
+            if (it.text("access") == "gated") it.requireUserModel()
         }
     }
     val binding = header?.let { target.copy(libraryId = it.text("libraryId")) } ?: target

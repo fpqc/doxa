@@ -155,6 +155,8 @@ internal class ProfileSync(
         val problem = try {
             reconcile(store, file, upload, required, inventory)
             null
+        } catch (changed: UserAccessChanged) {
+            throw changed
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (e: Exception) {

@@ -28,7 +28,7 @@ class OwnerLinksTest {
     private val pin = "SHA256:" + "A".repeat(43)
     private val binding = Binding("127.0.0.1", 22, "reader", pin, "/books", id())
     private val owner = OwnerIdentity(binding, id())
-    private val access = ProfileAccess(owner, "owner", id(), "1-2")
+    private val access = ProfileAccess(owner, "manager", id(), "1-2", isOwner = true)
 
     private fun link(blob: String, account: OwnerIdentity = owner): LinkIdentity {
         val grant = GateGrant(account, "1-2", blob)
@@ -52,7 +52,7 @@ class OwnerLinksTest {
         assertThrows(SetupFailure::class.java) { OwnerTicket.scan(appended) }
         assertTrue(appended.all { it == 0.toByte() })
         val wrongRole = buffer.copyOf()
-        val role = "\"role\":\"owner\"".encodeToByteArray()
+        val role = "\"role\":\"manager\"".encodeToByteArray()
         val start = wrongRole.indices.first { i -> role.indices.all { wrongRole[i + it] == role[it] } }
         wrongRole[start + 8] = 'g'.code.toByte()
         val scanned = OwnerTicket.scan(buffer)
@@ -134,7 +134,10 @@ class OwnerLinksTest {
                 put("libraryId", binding.libraryId)
                 put("profileId", owner.profileId)
                 put("rootId", token.rootId)
-                put("role", "owner")
+                put("role", "manager")
+                put("accessModel", "users-v1")
+                put("isOwner", true)
+                put("accessRevision", 1)
                 put("issuerId", token.issuerId)
                 put("invitationId", token.invitationId)
                 put("temporaryFingerprint", token.temporaryFingerprint)

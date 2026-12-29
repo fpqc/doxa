@@ -23,6 +23,11 @@ class OwnerGrant internal constructor(internal val entry: RosterEntry) {
     val fingerprint get() = entry.fingerprint
     val role get() = entry.role
     val revoked get() = entry.revoked
+    val isOwner get() = entry.isOwner
+    val accessRevision get() = entry.accessRevision
+    val label get() = entry.label
+    val enrolledAtMillis get() = entry.enrolledAtMillis
+    val issuer get() = entry.issuer
 }
 
 private fun GateStatus.snapshot(): OwnerStatus {
@@ -91,10 +96,27 @@ class OwnerBootstrap internal constructor(
         return grants.map(::OwnerGrant)
     }
 
+    @Synchronized fun users(expected: OwnerStatus): List<LibraryUser> {
+        val start = current(expected, allowNewer = true)
+        val users = admin.users()
+        current(start.snapshot(), allowNewer = true)
+        return users
+    }
+
+    /** Null role revokes the user. Keep the operation ID and original snapshot across retries. */
+    @Synchronized fun changeUser(expected: OwnerStatus, user: LibraryUser, role: String?,
+                                 operationId: String, confirmed: Boolean): OwnerStatus {
+        require(confirmed && expected.gated && expected.profileId != user.profileId &&
+            expected.binding == user.binding && expected.rootId == user.rootId)
+        current(expected, allowNewer = true)
+        val changed = admin.changeUser(user, role, operationId, confirmed)
+        return current(changed.snapshot(), allowNewer = true).snapshot()
+    }
+
     /**
      * Initial handoff only. Retry with the original device and reviewed snapshot after either
      * grant or activation loses its reply. Never create another grant on an already gated root.
-     * The server owner still installs device.line(home) and verifies with the restricted key.
+     * The account may then install the companion or export the same line for manual installation.
      */
     @Synchronized fun activate(
         expected: OwnerStatus, device: OwnerDevice, approved: Boolean, exclusive: Boolean,
@@ -107,21 +129,36 @@ class OwnerBootstrap internal constructor(
         if (status.snapshot() != expected && status.snapshot() != active)
             throw SetupFailure("The library changed. Inspect it before activating this device.")
         val grant = device.grant
-        val row = RosterEntry(grant.owner, grant.rootId, grant.grantId, grant.fingerprint, false)
         val entries = admin.roster()
         if (status.gated) {
-            if (row !in entries)
+            if (entries.none { it.matches(grant) })
                 throw SetupFailure("The gate is active. Link this device from an owner device or use recovery.")
             return current(active).snapshot()
         }
-        if (entries.any { it != row && (!it.revoked || it.fingerprint == row.fingerprint || it.grantId == row.grantId) })
+        if (entries.any { !it.matches(grant) && (!it.revoked || it.fingerprint == grant.fingerprint || it.grantId == grant.grantId) })
             throw SetupFailure("Another grant conflicts with this device. Review the roster before retrying.")
         current(expected)
-        if (row !in entries) require(admin.grant(grant) == status)
+        if (entries.none { it.matches(grant) }) require(admin.grant(grant) == status)
         val activated = admin.activate(status, grant, exclusive)
         require(activated.snapshot() == active)
-        require(row in admin.roster())
+        require(admin.roster().any { it.matches(grant) })
         return current(active).snapshot()
+    }
+
+    /** Authorize only this phone's first device line, rechecking the roster under the account lock. */
+    @Synchronized fun installCompanion(expected: OwnerStatus, device: OwnerDevice, home: String,
+                                       confirmed: Boolean, guard: () -> Unit = {}) {
+        require(confirmed && expected.gated)
+        checkDevice(expected, device)
+        commandPath(home)
+        fun validate() {
+            val live = current(expected, allowNewer = true).snapshot()
+            requireClean(live)
+            require(roster(live).any { it.entry.matches(device.grant) })
+            guard()
+        }
+        validate()
+        admin.installCompanion(expected, device, home, ::validate)
     }
 
     /** Explicit opt-in for the Doxa section of the account’s SSH key file. */
@@ -141,8 +178,7 @@ class OwnerBootstrap internal constructor(
         requireClean(expected)
         val status = current(expected)
         val recovered = admin.recover(device.grant, label, approved)
-        val row = RosterEntry(status.owner, status.rootId, device.grantId, device.fingerprint, false)
-        require(row in admin.roster())
+        require(admin.roster().any { it.matches(device.grant) })
         return current(recovered.snapshot(), allowNewer = true).snapshot()
     }
 
@@ -150,14 +186,31 @@ class OwnerBootstrap internal constructor(
     @Synchronized fun assignReader(
         plan: ReaderAssignment, comparedFingerprint: String, confirmed: Boolean,
     ): ReaderDevice {
+        require(plan.existing == null)
+        return enrollReader(plan, comparedFingerprint, confirmed)
+    }
+
+    /** Existing readers retain their role, user ID and history even after loss of all devices. */
+    @Synchronized fun recoverReader(
+        plan: ReaderAssignment, comparedFingerprint: String, confirmed: Boolean,
+    ): ReaderDevice {
+        require(plan.existing != null)
+        return enrollReader(plan, comparedFingerprint, confirmed)
+    }
+
+    private fun enrollReader(plan: ReaderAssignment, comparedFingerprint: String, confirmed: Boolean): ReaderDevice {
         require(confirmed && comparedFingerprint == plan.request.fingerprint)
         val status = current(plan.expected, allowNewer = true)
         requireClean(status.snapshot())
         val device = plan.device
         val grant = device.grant
-        val assigned = admin.assign(grant, plan.request.label, createProfile = true, confirmed = true)
-        val row = RosterEntry(grant.owner, grant.rootId, grant.grantId, grant.fingerprint, false, grant.role)
-        require(row in admin.roster())
+        val assigned = if (plan.existing == null) {
+            admin.assign(grant, plan.request.label, createProfile = true, confirmed = true, displayName = plan.displayName)
+        } else {
+            admin.recover(grant, plan.request.label, confirmed = true)
+        }
+        val row = admin.roster().single { it.matches(grant) }
+        require(row.role == plan.role && row.accessRevision == device.accessRevision)
         current(assigned.snapshot(), allowNewer = true)
         return device
     }

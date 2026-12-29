@@ -32,7 +32,8 @@ import java.util.UUID
     val rootId: String? = null,
     val profileKey: String? = null, val profileId: String? = null,
     // Cached reader restriction for offline use. Live permissions still come from the gate.
-    val readerRole: String? = null
+    val readerRole: String? = null,
+    val grantId: String? = null, val grantFingerprint: String? = null, val accessRevision: Long? = null
 )
 @Serializable data class ArtifactRecord(val digest:String,val length:Int) {
     init { require(hashName.matches(digest)&&length in 1..16777216) }
@@ -71,7 +72,7 @@ internal fun Host.storeHeader(root:String, profiles:Boolean, fallback:Boolean=fa
     if(names.isEmpty()) return null
     require(!fallback || profiles)
     val required=requiredDirs+requiredFiles+(if(profiles) setOf("profiles") else emptySet())+
-        (if(fallback) setOf("grants", "handoffs") else emptySet())
+        (if(fallback) setOf("users", "grants", "handoffs") else emptySet())
     val allowed=required+"catalog"+(if(fallback) setOf("links") else emptySet())
     if(!names.containsAll(required)||!allowed.containsAll(names))
         throw SetupFailure("Expected an empty directory or an unmixed Doxa v${if(profiles) 4 else 3} library. No files were changed.")
@@ -181,7 +182,7 @@ class RemoteSetup internal constructor(
 
     internal fun openGate(grant: GateGrant): GateProvider = queue.handoff(reconnect = true) {
         check(!active && pending == null && prior == null && grant.owner.binding == endpoint)
-        GateProvider.open(host, grant).also { active = true }
+        GateProvider.open(host, grant).also { it.checkPending(queue.snapshot()); active = true }
     }
 
     internal fun enroll(link: LinkIdentity, grant: GateGrant, label: String) = queue.handoff {

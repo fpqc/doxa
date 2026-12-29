@@ -31,6 +31,24 @@ internal fun Host.installAdministrator(
     publishKey(ADMINISTRATOR_COMMAND, listOf(root, status.rootId, marker, id, request.publicData), recheck)
 }
 
+/** The first restricted grant is outside the managed section. Only an approved
+ * account session may install it. Verify the same active grant under lock. */
+internal fun Host.installCompanion(
+    expected: OwnerStatus, device: OwnerDevice, home: String, recheck: () -> Unit,
+) {
+    require(expected.gated && expected.binding == device.binding &&
+        expected.profileId == device.profileId && expected.rootId == device.rootId)
+    device.line(home) // Validate the complete forced command, including its length.
+    val root = commandPath(expected.binding.root)
+    val marker = buildJsonArray {
+        add(expected.binding.libraryId)
+        add(root)
+        add(expected.rootId)
+    }.canonical().sha()
+    publishKey(COMPANION_COMMAND, listOf(root, expected.rootId, marker, device.grantId,
+        device.publicData, commandPath(home), device.profileId), recheck)
+}
+
 /** Only an explicitly approved password login can create a first independent shell login. */
 internal fun Host.installPasswordKey(id: String, publicData: String, guard: () -> Unit) {
     require(uuidName.matches(id) && id[14] == '4')
@@ -40,9 +58,12 @@ internal fun Host.installPasswordKey(id: String, publicData: String, guard: () -
 
 private fun Host.publishKey(command: String, values: List<String>, recheck: () -> Unit) {
     val password = command == PASSWORD_KEY_COMMAND
-    val uncertain = if (password)
-        "Could not confirm the SSH key change. Try signing in with the saved key before retrying setup."
-        else UNCERTAIN
+    val companion = command == COMPANION_COMMAND
+    val uncertain = when {
+        password -> "Could not confirm the SSH key change. Try signing in with the saved key before retrying setup."
+        companion -> "Could not confirm the device line. Verify this device in Link devices before retrying."
+        else -> UNCERTAIN
+    }
     val fields = values.joinToString("\n", postfix = "\n").encodeToByteArray()
     require(fields.size < 8192)
     var sent = false
@@ -67,15 +88,15 @@ private fun Host.publishKey(command: String, values: List<String>, recheck: () -
     } catch (e: Exception) {
         if (sent) throw SetupFailure(uncertain)
         if (e is SetupFailure && e.reason != "Remote command did not complete") throw e
-        if (password) throw SetupFailure("Check SSH command access and /usr/bin/python3, or add the saved public key manually.")
-        throw SetupFailure("Could not check administrator access. Check Python 3 and allow two SSH sessions, then retry.")
+        if (password || companion) throw SetupFailure("Check SSH command access and /usr/bin/python3, or add the saved public key manually.")
+        throw SetupFailure("Could not check SSH access. Check Python 3 and allow two SSH sessions, then retry.")
     }
     when (response) {
         'K'.code -> if (!sent) throw SetupFailure(uncertain)
         'B'.code -> throw SetupFailure("A library or SSH key change is in progress. Wait for it to finish and try again.")
-        'P'.code -> throw SetupFailure("Adding an administrator needs /usr/bin/python3. Add the public key manually instead.")
+        'P'.code -> throw SetupFailure("Automatic key setup needs /usr/bin/python3. Add the public key manually instead.")
         'C'.code -> throw SetupFailure("The SSH key file changed or contains a conflicting entry. Review authorized_keys before retrying.")
-        'M'.code -> throw SetupFailure(if (password) "Check the damaged Doxa section of authorized_keys before retrying."
+        'M'.code -> throw SetupFailure(if (password || companion) "Check the damaged Doxa section of authorized_keys before retrying."
             else "Check the Doxa section of authorized_keys and enable QR invitations before retrying.")
         'F'.code -> throw SetupFailure("The SSH key file would exceed 64 KiB. Review authorized_keys before retrying.")
         'U'.code -> throw SetupFailure("Check ownership, links and permissions. Use 700 for .ssh and 600 for authorized_keys.")
@@ -84,12 +105,12 @@ private fun Host.publishKey(command: String, values: List<String>, recheck: () -
 }
 
 private const val UNCERTAIN =
-    "Could not confirm the key change. Verify Full access on the new phone or retry with the same code."
+    "Could not confirm the key change. Verify the Owner key on the new phone or retry with the same code."
 
 // Linux only. No user input in shell text. Isolated Python, no third-party modules.
 // A one-byte commit after the locked roster check is required even for an exact retry.
 private const val KEY_TRANSACTION = """if [ -x /usr/bin/python3 ]; then exec /usr/bin/python3 -IS -c '
-import fcntl, hashlib, os, re, signal, stat, sys
+import base64, fcntl, hashlib, os, re, signal, stat, sys
 
 limit = 65536
 uid = os.geteuid()
@@ -179,7 +200,7 @@ def contains(data, marker, tag, blob, line):
     check(header == starts + hashlib.sha256(body).hexdigest().encode() + b"\n", "M")
     return found
 
-def publish(primary):
+def publish(primary, companion=False):
     # The command fixes the policy. No stdin field can select the bootstrap path.
     marker = None
     if not primary:
@@ -191,9 +212,28 @@ def publish(primary):
         check(identity == str(meta.st_dev) + "-" + str(meta.st_ino), "C")
         lock = regular(library, "lock")
         fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
-    tag = (b"doxa-full-" if primary else b"doxa-admin-") + field(rb"[0-9a-f-]{36}")
+    ident = field(rb"[0-9a-f-]{36}")
     blob = field(rb"[A-Za-z0-9+/]{139}=")
-    line = b"restrict ecdsa-sha2-nistp256 " + blob + b" " + tag + b"\n"
+    options = b"restrict"
+    if companion:
+        account_path = field(rb"/[a-zA-Z0-9._/-]+")
+        check(account_path == os.getcwdb(), "C")
+        profile = field(rb"[0-9a-f-]{36}")
+        fingerprint = base64.b64encode(hashlib.sha256(base64.b64decode(blob, validate=True)).digest()).rstrip(b"=")
+        options += (b",command=\"" + account_path + b"/.local/lib/doxa-remote/gate --root " +
+            root.encode() + b" --profile " + profile + b" --grant " + ident +
+            b" --fingerprint SHA256:" + fingerprint + b"\"")
+        tag = b"doxa-device-" + ident
+        # A first grant can predate opt-in. Never bypass an existing section binding.
+        try:
+            os.stat("links", dir_fd=library, follow_symlinks=False)
+            links = True
+        except FileNotFoundError:
+            links = False
+    else:
+        tag = (b"doxa-full-" if primary else b"doxa-admin-") + ident
+    line = options + b" ecdsa-sha2-nistp256 " + blob + b" " + tag + b"\n"
+    check(len(line) <= 8192, "F")
     home = home_dir()
     ssh = None
     prior = None
@@ -202,8 +242,10 @@ def publish(primary):
         fcntl.flock(ssh, fcntl.LOCK_EX | fcntl.LOCK_NB)
         prior = snapshot(ssh)
     except FileNotFoundError:
-        check(primary, "M")
+        check(primary or companion, "M")
     old = prior[2] if prior is not None else b""
+    if companion and not links and b"# BEGIN DOXA" not in old:
+        marker = None
     found = contains(old, marker, tag, blob, line)
     # Prepend so the existing file, including any unterminated final line, stays intact.
     updated = old if found else line + old
@@ -212,10 +254,10 @@ def publish(primary):
     check(source.read(2) == b"Y", "C")
     signal.alarm(0)
 
-    # Create only with explicit password setup approval. Exclusive creation
+    # Create only with explicit setup approval. Exclusive creation
     # detects a competing writer and never truncates a newly appeared key file.
     if prior is None:
-        check(primary and os.path.samestat(os.fstat(home), os.fstat(home_dir())), "C")
+        check((primary or companion) and os.path.samestat(os.fstat(home), os.fstat(home_dir())), "C")
         os.umask(0o077)
         if ssh is None:
             os.mkdir(".ssh", 0o700, dir_fd=home)
@@ -277,4 +319,5 @@ except OSError:
 '; else printf P; fi"""
 
 internal const val ADMINISTRATOR_COMMAND = KEY_TRANSACTION + "False" + KEY_RESULT
+internal const val COMPANION_COMMAND = KEY_TRANSACTION + "False, True" + KEY_RESULT
 internal const val PASSWORD_KEY_COMMAND = KEY_TRANSACTION + "True" + KEY_RESULT

@@ -8,16 +8,16 @@ import kotlinx.serialization.json.*
 @Serializable
 internal data class ProfileAccess(
     val owner: OwnerIdentity, val role: String, val grantId: String?, val rootId: String?,
-    val handoffId: String? = null
+    val handoffId: String? = null, val accessRevision: Long = 1, val isOwner: Boolean = grantId == null
 ) {
-    // 'owner' names the profile holder. Only the authenticated role conveys library authority.
-    val managesLibrary get() = role == "owner" || role == "manager"
+    // The same profile always has a single live role. A revision change fences its old outbox.
+    val managesLibrary get() = role == "manager"
     fun canRead(kind: ProfileKind) = kind == ProfileKind.METADATA || role != "guest"
     fun canWrite(kind: ProfileKind) = if (kind == ProfileKind.METADATA) managesLibrary else role != "guest"
 
     init {
-        require(role in setOf("owner", "manager", "friend", "guest"))
-        require(grantId != null || role == "owner")
+        require(role in libraryRoles && accessRevision > 0 && (!isOwner || role == "manager"))
+        require(grantId != null || isOwner)
         require(grantId == null || handoffId == null)
         val id = grantId ?: handoffId
         require((id == null) == (rootId == null))

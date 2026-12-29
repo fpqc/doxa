@@ -139,7 +139,7 @@ class AdministratorRequestTest {
             val entry = row(owner)
             val others = roster.filterNot { it.grantId == entry.grantId }
             assertThrows(SetupFailure::class.java) { request.validate(approver, status, others) }
-            for (changed in listOf(entry.copy(revoked = true), entry.copy(role = "manager"),
+            for (changed in listOf(entry.copy(revoked = true), entry.copy(isOwner = false),
                     entry.copy(fingerprint = request.fingerprint), entry.copy(grantId = id()),
                     entry.copy(owner = OwnerIdentity(binding, id())), entry.copy(rootId = "1-3")))
                 assertThrows(SetupFailure::class.java) { request.validate(approver, status, others + OwnerGrant(changed)) }

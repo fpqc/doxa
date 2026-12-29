@@ -29,7 +29,7 @@ class GateReadersTest {
             val sam = OwnerIdentity(server.endpoint, id())
             val status = admin.initialize(alex)
             fun device(person: OwnerIdentity) = GateGrant(person, status.rootId, newDevicePublicKey(),
-                role = if (person == alex) "owner" else "friend")
+                role = if (person == alex) null else "friend")
             val phone = device(alex)
             val tablet = device(alex)
             val other = device(sam)
@@ -39,7 +39,7 @@ class GateReadersTest {
             admin.enableLinks(active, exclusive = true)
             admin.recover(tablet, "Alex tablet", confirmed = true)
             admin.assign(other, "Sam phone", createProfile = true, confirmed = true)
-            admin.assign(lost, "Sam tablet", createProfile = false, confirmed = true)
+            admin.recover(lost, "Sam tablet", confirmed = true)
             fun open(device: GateGrant) = GateProvider.open(server.hostFor(device), device)
             open(phone).use { a ->
                 open(tablet).use { b ->

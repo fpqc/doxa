@@ -35,7 +35,7 @@ class AdministratorInstallationTest {
         val signer = SshSigner(pair.private, Base64.getDecoder().decode(blob))
     }
 
-    private inner class Fixture(val files: GateFixture, val binding: Binding, val adminKey: Key) {
+    private inner class Fixture(val files: GateFixture, val binding: Binding, val adminKey: Key, managedLinks: Boolean = true) {
         val issuer: OwnerDevice
         val recipient: OwnerEnrollment
         val candidate = Key()
@@ -52,11 +52,14 @@ class AdministratorInstallationTest {
             recipient = administratorPhone(binding, initial.profileId, initial.rootId)
             request = recipient.requestAdministrator(candidate.blob)
             files.managed.writeText("restrict ecdsa-sha2-nistp256 ${adminKey.blob} doxa-full-${id()}\n" +
-                issuer.line(files.account.path) + "\n# independent recovery login without trailing newline")
+                (if (managedLinks) issuer.line(files.account.path) + "\n" else "") +
+                "# independent recovery login without trailing newline")
             files.managed.appendBytes(byteArrayOf(-1))
             status = admin.activate(initial, issuer, true, true)
-            admin.enableLinks(status, true, true)
-            admin.recover(status, recipient.device, "Tablet", true)
+            if (managedLinks) {
+                admin.enableLinks(status, true, true)
+                admin.recover(status, recipient.device, "Tablet", true)
+            }
             admin.close()
             original = files.managed.readBytes()
         }
@@ -74,7 +77,7 @@ class AdministratorInstallationTest {
             val gate = files.hostFor(null)
             return object : Host by gate {
                 override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T {
-                    if (command != ADMINISTRATOR_COMMAND) return gate.execute(command, request, consume)
+                    if (command != ADMINISTRATOR_COMMAND && command != COMPANION_COMMAND) return gate.execute(command, request, consume)
                     before()
                     val child = ProcessBuilder("/bin/sh", "-c", command).directory(files.account).apply {
                         environment()["HOME"] = files.account.path
@@ -115,6 +118,56 @@ class AdministratorInstallationTest {
     private fun fixture(): Fixture {
         val files = GateFixture(temp, endpoint)
         return Fixture(files, files.endpoint, Key())
+    }
+
+    @Test(timeout = 60_000) fun firstCompanionRequiresApprovalAndKeepsExistingLoginsAcrossLostReply() {
+        val files = GateFixture(temp, endpoint)
+        with(Fixture(files, files.endpoint, Key(), managedLinks = false)) {
+            val home = files.account.path
+            admin(local()).use { setup ->
+                assertThrows(IllegalArgumentException::class.java) {
+                    setup.installCompanion(status, issuer, home, false)
+                }
+                assertThrows(SetupFailure::class.java) {
+                    setup.installCompanion(status, issuer, home, true) { throw SetupFailure("Expired") }
+                }
+                assertThrows(SetupFailure::class.java) {
+                    setup.installCompanion(status, issuer, "$home/other", true)
+                }
+                assertArrayEquals(original, files.managed.readBytes())
+            }
+            admin(local(loseReply = true)).use { setup ->
+                assertThrows(SetupFailure::class.java) { setup.installCompanion(status, issuer, home, true) }
+            }
+            val line = issuer.line(home) + "\n"
+            assertFalse(line.contains("--role"))
+            val installed = line.encodeToByteArray() + original
+            assertArrayEquals(installed, files.managed.readBytes())
+            val inode = Files.getAttribute(files.managed.toPath(), "unix:ino")
+            admin(local()).use { setup ->
+                setup.installCompanion(status, issuer, home, true)
+                assertEquals(inode, Files.getAttribute(files.managed.toPath(), "unix:ino"))
+                setup.enableLinks(status, true, true)
+                val marked = files.managed.readBytes()
+                setup.installCompanion(status, issuer, home, true)
+                assertArrayEquals(marked, files.managed.readBytes())
+                assertTrue(marked.takeLast(installed.size).toByteArray().contentEquals(installed))
+            }
+        }
+    }
+
+    @Test fun companionCannotDuplicateAnExistingManagedGrantOrBypassMissingSection() = with(fixture()) {
+        admin(local()).use { setup ->
+            assertThrows(SetupFailure::class.java) {
+                setup.installCompanion(status, recipient.device, files.account.path, true)
+            }
+            assertArrayEquals(original, files.managed.readBytes())
+            files.managed.writeText("# lost section\n")
+            assertThrows(SetupFailure::class.java) {
+                setup.installCompanion(status, issuer, files.account.path, true)
+            }
+            assertEquals("# lost section\n", files.managed.readText())
+        }
     }
 
     @Test(timeout = 60_000) fun preservesTheRecoveryLoginAndProvesNewSignInOnSeparatePinnedSshSession() {

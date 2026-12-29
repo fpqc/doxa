@@ -13,7 +13,7 @@ class ProfileReaderTest {
     private fun item() = Uuid.generateV7().toString()
     private val binding = Binding("fixture", 22, "user", "SHA256:pin", "/books", random())
     private val owner = OwnerIdentity(binding, random())
-    private val access = ProfileAccess(owner, "owner", random(), "1-2")
+    private val access = ProfileAccess(owner, "manager", random(), "1-2", isOwner = true)
     private val book = BookGeneration(binding.libraryId, "a".repeat(64), item())
     private val device = random()
     private val writer = EventWriter(book, device, true)
@@ -134,7 +134,7 @@ class ProfileReaderTest {
         val state = ProfileReader(Memory()).book(book)
         state.queuePosition(progressRow(book, device))
         val saved = state.checkpoint()
-        for (changed in listOf(access.copy(grantId = random()), access.copy(role = "friend"),
+        for (changed in listOf(access.copy(grantId = random()), access.copy(role = "friend", isOwner = false), access.copy(accessRevision = 2),
             access.copy(owner = owner.copy(profileId = random())), access.copy(rootId = "1-3"))) {
             val cloud = Memory(changed)
             assertThrows(IllegalArgumentException::class.java) { ProfileReader(cloud).book(book, saved) }

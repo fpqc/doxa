@@ -50,6 +50,10 @@ tasks.register<Test>("checkCatalogInterop") {
         includeTestsMatching("*.AdministratorInstallationTest")
         includeTestsMatching("*.OwnerEnrollmentTest")
         includeTestsMatching("*.ReaderEnrollmentTest")
+        includeTestsMatching("*.UserAccessTest")
+        includeTestsMatching("*.GateTest")
+        includeTestsMatching("*.GateReadersTest")
+        includeTestsMatching("*.OwnerFallbackTest")
     }
     val assets = rootProject.layout.projectDirectory.dir("app/build/generated/doxaRemote/assets/doxa-remote")
     inputs.dir(assets)

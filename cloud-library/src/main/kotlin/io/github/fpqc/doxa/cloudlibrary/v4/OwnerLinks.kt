@@ -25,10 +25,12 @@ internal fun Binding.checkLinkEndpoint() {
 
 internal data class LinkIdentity(
     val owner: OwnerIdentity, val rootId: String, val issuerId: String, val invitationId: String,
-    val expiresAtMillis: Long, val temporaryFingerprint: String
+    val expiresAtMillis: Long, val temporaryFingerprint: String,
+    val role: String = "manager", val accessRevision: Long = 1, val isOwner: Boolean = true,
 ) {
     init {
         owner.binding.checkLinkEndpoint()
+        require(role in setOf("manager", "friend") && accessRevision > 0 && (!isOwner || role == "manager"))
         require(sshFingerprint.matches(temporaryFingerprint))
         requireV4(issuerId)
         requireV4(invitationId)
@@ -36,7 +38,8 @@ internal data class LinkIdentity(
     }
 
     fun checkIssuer(access: ProfileAccess) {
-        require(access.role == "owner" && access.owner == owner && access.rootId == rootId && access.grantId == issuerId)
+        require(access.owner == owner && access.rootId == rootId && access.grantId == issuerId &&
+            access.role == role && access.accessRevision == accessRevision && access.isOwner == isOwner)
     }
 }
 
@@ -53,10 +56,11 @@ enum class LinkState { ISSUED, PENDING, CONFIRMED, CANCELLED, EXPIRED, DISPUTED 
 internal data class LinkReceipt(val link: LinkIdentity, val state: LinkState, val candidate: LinkCandidate?) {
     companion object {
         fun parse(owner: OwnerIdentity, reply: JsonObject): LinkReceipt {
-            require(reply.text("libraryId") == owner.binding.libraryId &&
-                reply.text("profileId") == owner.profileId && reply.text("role") == "owner")
+            reply.requireUserModel()
+            require(reply.text("libraryId") == owner.binding.libraryId && reply.text("profileId") == owner.profileId)
             val link = LinkIdentity(owner, reply.text("rootId"), reply.text("issuerId"),
-                reply.text("invitationId"), reply.long("expiresAtMillis"), reply.text("temporaryFingerprint"))
+                reply.text("invitationId"), reply.long("expiresAtMillis"), reply.text("temporaryFingerprint"),
+                reply.text("role"), reply.long("accessRevision"), reply.flag("isOwner"))
             val state = LinkState.entries.single { it.name.lowercase() == reply.text("state") }
             val candidate = if (listOf("grantId", "fingerprint", "label").any { it in reply })
                 LinkCandidate(reply.text("grantId"), reply.text("fingerprint"), reply.text("label"))
@@ -68,12 +72,45 @@ internal data class LinkReceipt(val link: LinkIdentity, val state: LinkState, va
     }
 }
 
-/** Only a restricted owner connection can issue or approve a same-profile link. */
+/** All operations here stay on one eligible authenticated user. */
 internal class OwnerLinks(
     private val access: ProfileAccess, private val call: (String, JsonObject) -> JsonObject
 ) {
     init {
-        require(access.role == "owner" && access.grantId != null)
+        require(access.role != "guest" && access.grantId != null)
+    }
+
+    private fun checkCaller(reply: JsonObject) {
+        reply.requireUserModel()
+        require(reply.text("libraryId") == access.owner.binding.libraryId &&
+            reply.text("profileId") == access.owner.profileId && reply.text("rootId") == access.rootId &&
+            reply.text("grantId") == access.grantId && reply.flag("active") && reply.flag("isOwner") == access.isOwner)
+        if (reply.long("accessRevision") != access.accessRevision || reply.text("role") != access.role)
+            throw UserAccessChanged()
+    }
+
+    fun devices(): List<RosterEntry> {
+        val page = accessPages("grantId") { args -> call("devices", args).also(::checkCaller) }
+        require(page.entries.canonical().sha() == page.digest)
+        return page.entries.map { row ->
+            RosterEntry.parse(access.owner.binding, requireNotNull(access.rootId), row.jsonObject).also {
+                require(it.owner == access.owner && it.role == access.role && it.isOwner == access.isOwner &&
+                    it.accessRevision == access.accessRevision)
+            }
+        }
+    }
+
+    fun revoke(entry: RosterEntry, confirmed: Boolean) {
+        require(confirmed && entry.owner == access.owner && entry.rootId == access.rootId &&
+            entry.isOwner == access.isOwner && entry.grantId != access.grantId)
+        require(devices().any { it == entry.copy(revoked = it.revoked) })
+        val reply = call("revoke device", buildJsonObject {
+            put("grantId", entry.grantId)
+            put("fingerprint", entry.fingerprint)
+            put("confirmed", true)
+        })
+        checkCaller(reply)
+        require(entry.copy(revoked = true) in devices())
     }
 
     private fun request(command: String, id: String, extra: JsonObjectBuilder.() -> Unit = {}): LinkReceipt {
@@ -123,7 +160,10 @@ internal class OwnerLinks(
 private fun LinkIdentity.header() = buildJsonObject {
     val binding = owner.binding
     put("schema", 4)
-    put("role", "owner")
+    put("role", role)
+    put("isOwner", isOwner)
+    put("accessRevision", accessRevision)
+    put("accessModel", USER_ACCESS_MODEL)
     put("libraryId", binding.libraryId)
     put("profileId", owner.profileId)
     put("rootId", rootId)
@@ -214,7 +254,8 @@ internal class OwnerTicket private constructor(val link: LinkIdentity, private v
                     v.text("hostFingerprint"), v.text("root"), v.text("libraryId"))
                 val owner = OwnerIdentity(binding, v.text("profileId"))
                 val link = LinkIdentity(owner, v.text("rootId"), v.text("issuerId"), v.text("invitationId"),
-                    v.long("expiresAtMillis"), v.text("temporaryFingerprint"))
+                    v.long("expiresAtMillis"), v.text("temporaryFingerprint"), v.text("role"),
+                    v.long("accessRevision"), v.flag("isOwner"))
                 require(link.header().contentEquals(header))
                 val pem = ByteArray(input.remaining()).also { input.get(it) }
                 try {
@@ -248,7 +289,8 @@ internal class OwnerTicket private constructor(val link: LinkIdentity, private v
 
 /** Submission never invokes administration, the regular data connection or SFTP. */
 internal fun claimDevice(host: Host, link: LinkIdentity, grant: GateGrant, label: String): PendingDevice {
-    require(grant.role == "owner" && grant.owner == link.owner && grant.rootId == link.rootId)
+    require(grant.owner == link.owner && grant.rootId == link.rootId && grant.access.role == link.role &&
+        grant.access.accessRevision == link.accessRevision && grant.access.isOwner == link.isOwner)
     require(grant.fingerprint != link.temporaryFingerprint)
     val expected = LinkCandidate(grant.grantId, grant.fingerprint, label)
     val result = Shell.gateDevice(host).call("enroll", buildJsonObject {

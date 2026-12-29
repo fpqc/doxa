@@ -33,26 +33,37 @@ data class ReaderRequest(val publicData: String, val label: String) {
 }
 
 /**
- * The administrator chooses the role and creates a fresh profile. Save this public plan before
- * assignment and retain it across reconnects. Never generate replacement IDs on a retry.
+ * Create a new user or recover a device on one explicitly reviewed existing user.
+ * Persist this public plan across reconnects. Never generate replacement IDs on a retry.
  */
 @Serializable
 data class ReaderAssignment private constructor(
     val expected: OwnerStatus, val request: ReaderRequest, val role: String,
-    val profileId: String, val grantId: String,
+    val profileId: String, val grantId: String, val displayName: String = request.label,
+    val existing: LibraryUser? = null,
 ) {
     init {
+        checkDeviceLabel(displayName)
         require(expected.gated && expected.revision >= 0 && expected.revision % 2L == 0L)
         validateOwnerEndpoint(expected.binding, expected.profileId, expected.rootId)
         require(profileId != expected.profileId && grantId != expected.profileId)
+        if (existing != null) {
+            require(existing.binding == expected.binding && existing.rootId == expected.rootId)
+            require(!existing.isOwner && existing.status == "active" && existing.profileId == profileId)
+            require(existing.role == role && existing.displayName == displayName)
+        }
     }
 
     @Transient internal val device =
-        ReaderDevice(expected.binding, profileId, expected.rootId, grantId, role, request.publicData)
+        ReaderDevice(expected.binding, profileId, expected.rootId, grantId, role, request.publicData,
+            existing?.accessRevision ?: 1)
 
     companion object {
-        fun create(expected: OwnerStatus, request: ReaderRequest, role: String) =
-            ReaderAssignment(expected, request, role, UUID.randomUUID().toString(), UUID.randomUUID().toString())
+        fun create(expected: OwnerStatus, request: ReaderRequest, role: String, displayName: String = request.label) =
+            ReaderAssignment(expected, request, role, UUID.randomUUID().toString(), UUID.randomUUID().toString(), displayName)
+
+        fun recovery(expected: OwnerStatus, request: ReaderRequest, user: LibraryUser) =
+            ReaderAssignment(expected, request, user.role, user.profileId, UUID.randomUUID().toString(), user.displayName, user)
     }
 }
 
@@ -60,7 +71,7 @@ data class ReaderAssignment private constructor(
 @Serializable
 data class ReaderDevice(
     val binding: Binding, val profileId: String, val rootId: String,
-    val grantId: String, val role: String, val publicData: String,
+    val grantId: String, val role: String, val publicData: String, val accessRevision: Long = 1,
 ) {
     init {
         binding.checkLinkEndpoint()
@@ -69,14 +80,18 @@ data class ReaderDevice(
         require(header().canonical().size <= MAX_READER_HEADER)
     }
 
-    @Transient internal val grant = GateGrant(OwnerIdentity(binding, profileId), rootId, publicData, grantId, role)
+    @Transient internal val grant = GateGrant(OwnerIdentity(binding, profileId), rootId, publicData, grantId, role, accessRevision)
     val fingerprint get() = grant.fingerprint
 
     /** Reconnect only the exact saved grant. A matching cache never proves the grant is still live. */
-    fun matches(state: ConnectionState): Boolean =
-        state.mode == Mode.RESTRICTED && state.binding == binding && state.rootId == rootId &&
-            state.profileId == profileId && state.readerRole == role &&
-            state.profileKey == ProfileReader.key(grant.access)
+    fun matches(state: ConnectionState): Boolean {
+        val observedRole = state.readerRole ?: return false
+        val observedRevision = state.accessRevision ?: return false
+        if (observedRole !in libraryRoles || observedRevision < 1) return false
+        return state.mode == Mode.RESTRICTED && state.binding == binding && state.rootId == rootId &&
+            state.profileId == profileId && state.grantId == grantId && state.grantFingerprint == fingerprint &&
+            state.profileKey == ProfileReader.key(grant.access.copy(role = observedRole, accessRevision = observedRevision))
+    }
 
     private fun header() = buildJsonObject {
         put("schema", 4)
@@ -91,6 +106,7 @@ data class ReaderDevice(
         put("rootId", rootId)
         put("grantId", grantId)
         put("role", role)
+        put("accessRevision", accessRevision)
     }
 
     fun render(draw: (ByteArray) -> Unit) = drawReaderFrame(header(), publicData, draw)
@@ -101,27 +117,30 @@ data class ReaderDevice(
             require(request.publicData == key)
             val binding = Binding(h.text("host"), h.long("port").toInt(), h.text("account"),
                 h.text("hostFingerprint"), h.text("root"), h.text("libraryId"))
-            ReaderDevice(binding, h.text("profileId"), h.text("rootId"), h.text("grantId"), h.text("role"), key)
+            ReaderDevice(binding, h.text("profileId"), h.text("rootId"), h.text("grantId"), h.text("role"), key, h.long("accessRevision"))
                 .also { require(it.header() == h) }
         }
     }
 }
 
-/** Always verify live capabilities with the new private key. Never issue owner links or fall back. */
+/** Same-user devices share one role, always resolved by the helper on a fresh connection. */
 class ReaderEnrollment(val device: ReaderDevice, private val signer: SshSigner) {
+    fun links() = OwnerEnrollment(device, signer)
+
     fun openProvider(queue: TransferQueue = TransferQueue()): RemoteProvider {
         val b = device.binding
-        if (queue.snapshot().any { it.libraryId != b.libraryId ||
-                (!device.grant.access.managesLibrary && it.work != Work.DOWNLOAD) })
+        if (queue.snapshot().any { it.libraryId != b.libraryId })
             throw SetupFailure("Use the transfer queue for this library and reader grant before connecting.")
         if (!signer.identity().publicKeyBlob.contentEquals(Base64.getDecoder().decode(device.publicData)))
             throw SetupFailure("The saved key does not match this reader. Use the original phone or request access again.")
         val client = SftpLibrary(b.host, b.port, b.account, b.root, b.fingerprint, "", signer = signer)
         return client.prepareRemote(HelperBundle { error("Reader access cannot install a helper") },
-            queue, libraryId = b.libraryId).use { it.openGate(device.grant) }
+            queue, libraryId = b.libraryId, requireCredential = true).use { it.openGate(device.grant) }
     }
 
-    fun verify() = openProvider().use { Unit }
+    fun verify(): ReaderDevice = openProvider().use {
+        device.copy(role = requireNotNull(it.state.readerRole), accessRevision = requireNotNull(it.state.accessRevision))
+    }
 }
 
 // Same binary QR envelope as the owner scanner. Both reader frames carry a public SSH blob only.

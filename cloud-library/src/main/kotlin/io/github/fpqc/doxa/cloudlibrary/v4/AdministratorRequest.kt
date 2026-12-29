@@ -89,7 +89,7 @@ class AdministratorRequest private constructor(private val claim: Claim, private
         fun active(phone: OwnerDevice): Boolean {
             val grant = roster.singleOrNull { it.grantId == phone.grantId || it.fingerprint == phone.fingerprint }
                 ?: return false
-            return !grant.revoked && grant.role == "owner" && grant.entry.owner == phone.grant.owner &&
+            return !grant.revoked && grant.isOwner && grant.entry.owner == phone.grant.owner &&
                 grant.entry.rootId == phone.rootId && grant.grantId == phone.grantId &&
                 grant.fingerprint == phone.fingerprint
         }

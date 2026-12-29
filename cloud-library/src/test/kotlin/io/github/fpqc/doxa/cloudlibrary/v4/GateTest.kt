@@ -32,15 +32,15 @@ class GateTest {
     @Test fun renderOnlyValidatedForcedLines() {
         for (role in listOf("guest", "friend", "manager")) {
             val reader = GateGrant(owner, "1-2", data, role = role)
-            assertTrue(" --role $role --grant " in reader.line("/home/reader"))
-            assertThrows(IllegalArgumentException::class.java) {
+            assertFalse(" --role " in reader.line("/home/reader"))
+            if (role == "guest") assertThrows(IllegalArgumentException::class.java) {
                 OwnerLinks(reader.access) { _, _ -> error("Unexpected network call") }
             }
         }
         assertThrows(IllegalArgumentException::class.java) { GateGrant(owner, "1-2", data, role = "unknown") }
         val line = grant.line("/home/reader")
         assertEquals("restrict,command=\"/home/reader/.local/lib/doxa-remote/gate --root /books " +
-            "--profile ${owner.profileId} --role owner --grant ${grant.grantId} --fingerprint ${grant.fingerprint}\" " +
+            "--profile ${owner.profileId} --grant ${grant.grantId} --fingerprint ${grant.fingerprint}\" " +
             "ecdsa-sha2-nistp256 $data doxa-device-${grant.grantId}", line)
         assertTrue(grant.fingerprint.matches(Regex("SHA256:[a-zA-Z0-9+/]{43}")))
         for (bad in listOf("/home/here --role guest", "/tmp/../home", "/x`id`", "/home/\nroot", "/x\"")) {
@@ -79,7 +79,10 @@ class GateTest {
                         put("profileId", owner.profileId)
                         put("rootId", grant.rootId)
                         put("grantId", grant.grantId)
-                        put("role", "owner")
+                        put("role", "manager")
+                        put("isOwner", true)
+                        put("accessRevision", 1)
+                        put("accessModel", "users-v1")
                         put("access", "gated")
                         put("fingerprint", grant.fingerprint)
                         put("active", true)
@@ -92,10 +95,12 @@ class GateTest {
                 return consume(out.toByteArray().inputStream())
             }
         }
-        for (key in listOf("libraryId", "profileId", "rootId", "grantId", "role", "access", "fingerprint", "active")) {
+        for (key in listOf("libraryId", "profileId", "rootId", "grantId", "role", "access", "fingerprint", "active", "isOwner", "accessRevision")) {
             mismatch = key
             assertThrows(IllegalArgumentException::class.java) { GateProvider.open(host, grant) }
         }
+        mismatch = "accessModel"
+        assertThrows(SetupFailure::class.java) { GateProvider.open(host, grant) }
         mismatch = ""
         GateProvider.open(host, grant).use { client ->
             val connected = calls
@@ -393,9 +398,10 @@ class GateTest {
             val profile = existing ?: OwnerIdentity(status.owner.binding, id())
             val grant = GateGrant(profile, status.rootId, newDevicePublicKey(), role = role)
             assertThrows(IllegalArgumentException::class.java) { admin.grant(grant) }
-            assertThrows(IllegalArgumentException::class.java) { admin.recover(grant, role, true) }
-            assertThrows(IllegalArgumentException::class.java) { admin.assign(grant, role, existing == null, false) }
-            admin.assign(grant, role, createProfile = existing == null, confirmed = true)
+            assertThrows(IllegalArgumentException::class.java) { admin.assign(grant, role, true, false) }
+            assertThrows(IllegalArgumentException::class.java) { admin.assign(grant, role, false, true) }
+            if (existing == null) admin.assign(grant, role, createProfile = true, confirmed = true)
+            else admin.recover(grant, role, confirmed = true)
             assertTrue(grant.line(account.path) in managed.readLines())
             val row = admin.roster().single { it.grantId == grant.grantId }
             assertEquals(role, row.role)
@@ -416,7 +422,8 @@ class GateTest {
             assertThrows(SetupFailure::class.java) { reader.replace(metadata, null, emptyPayload) }
             assertThrows(SetupFailure::class.java) { reader.request(Command.STATUS, record.publication(0), id()) }
             assertThrows(IllegalStateException::class.java) { reader.prepareRemoval(record, id(), null, 1L) }
-            assertThrows(IllegalArgumentException::class.java) { reader.links }
+            if (reader.access.role == "guest") assertThrows(IllegalArgumentException::class.java) { reader.links }
+            else assertEquals(reader.access.grantId, reader.links.devices().single().grantId)
         }
         val guests = List(2) { assign("guest") }
         for (grant in guests) open(grant).use { guest ->
@@ -447,7 +454,7 @@ class GateTest {
 
         open(assign("manager")).use { manager ->
             assertFalse(manager.readOnly)
-            assertThrows(IllegalArgumentException::class.java) { manager.links }
+            assertEquals(manager.access.grantId, manager.links.devices().single().grantId)
             assertNull(manager.read(shelves))
             val q = ProfileSync(manager.access) {}
             q.enqueue(shelves, shelfRow(key.libraryId, "Manager's shelf"))

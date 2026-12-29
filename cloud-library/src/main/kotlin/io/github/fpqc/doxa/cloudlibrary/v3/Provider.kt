@@ -112,14 +112,17 @@ internal class ShellProvider(host:Host,state:ConnectionState,private val shell:S
     val work:Work,
     // Generate an ID for new work only. A restored upload needs its original receipt key.
     @Required val operationId:String=UUID.randomUUID().toString(),
-    val uncertain:Boolean=false
+    val uncertain:Boolean=false,
+    val profileKey:String?=null
 ) {
     init {
         BookGeneration(libraryId, bookHash, generationId)
         require(localId.isNotBlank() && uuidName.matches(operationId))
         require(work != Work.DOWNLOAD || !uncertain)
+        require(profileKey == null || hashName.matches(profileKey))
     }
-    fun sameBook(other:Pending)=libraryId==other.libraryId&&bookHash==other.bookHash&&generationId==other.generationId
+    fun sameBook(other:Pending)=libraryId==other.libraryId&&bookHash==other.bookHash&&generationId==other.generationId&&
+        profileKey==other.profileKey
 }
 
 /** Persist identifiers only. An interrupted mutation requires status before replay or handoff. */

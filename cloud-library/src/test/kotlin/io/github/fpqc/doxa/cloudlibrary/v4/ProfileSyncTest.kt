@@ -41,7 +41,7 @@ internal fun titleRow(key: BookGeneration, title: String) = fact(key, "metadata"
 class ProfileSyncTest {
     private val binding = Binding("fixture", 22, "user", "SHA256:pin", "/books", device())
     private val owner = OwnerIdentity(binding, device())
-    private val scope = ProfileAccess(owner, "owner", device(), "1-2")
+    private val scope = ProfileAccess(owner, "manager", device(), "1-2", isOwner = true)
     private val book = BookGeneration(binding.libraryId, "1".repeat(64), uuid7())
     private val shelves = ProfileFile(ProfileKind.BOOKSHELVES)
     private val progress = ProfileFile(ProfileKind.PROGRESS, book)
@@ -113,7 +113,8 @@ class ProfileSyncTest {
         assertEquals(saved.getValue(shelves), restored)
         for (wrong in listOf(scope.copy(grantId = device()), scope.copy(owner = owner.copy(profileId = device())),
             scope.copy(owner = owner.copy(binding = binding.copy(libraryId = device()))),
-            scope.copy(role = "guest"), scope.copy(role = "manager"), scope.copy(role = "friend"),
+            scope.copy(role = "guest", isOwner = false), scope.copy(isOwner = false),
+            scope.copy(role = "friend", isOwner = false), scope.copy(accessRevision = 2),
             scope.copy(grantId = null, rootId = null), scope.copy(rootId = "2-3"))) {
             val cloud = Store(wrong)
             assertThrows(IllegalArgumentException::class.java) { restart().sync(cloud) }
@@ -131,7 +132,7 @@ class ProfileSyncTest {
     }
 
     @Test fun guestCachesRemainLocalAcrossRestartAndRoleChanges() {
-        val guest = scope.copy(role = "guest")
+        val guest = scope.copy(role = "guest", isOwner = false)
         val q = ProfileSync(guest) { saved[it.file] = it }
         val cloud = Store(guest)
         val notes = ProfileFile(ProfileKind.NOTES, book)
@@ -169,8 +170,8 @@ class ProfileSyncTest {
         ownerQueue.enqueue(metadata, titleRow(book, "Edited"))
         val intent = saved.getValue(metadata)
         assertNull(ownerQueue.sync(cloud).single().warning)
-        for (role in listOf("owner", "manager", "friend", "guest")) {
-            val access = scope.copy(role = role)
+        for (role in listOf("manager", "friend", "guest")) {
+            val access = scope.copy(role = role, isOwner = false)
             val store = Store(access)
             store.data[metadata] = cloud.data.getValue(metadata)
             val q = ProfileSync(access) {}

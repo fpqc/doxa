@@ -69,7 +69,7 @@ class K5ReadingTest {
     }
 
     private inner class Store : ProfileStore {
-        override val access = ProfileAccess(owner, "owner", null, null)
+        override val access = ProfileAccess(owner, "manager", null, null)
         val files = mutableMapOf<ProfileFile, ByteArray>()
         var written = 0L
         var writes = 0

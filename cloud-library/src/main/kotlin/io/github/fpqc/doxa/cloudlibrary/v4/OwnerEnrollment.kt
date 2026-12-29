@@ -29,7 +29,7 @@ data class OwnerDevice(
         val b = binding
         return SftpLibrary(b.host, b.port, b.account, b.root, b.fingerprint, "", signer = signer)
             .prepareRemote(HelperBundle { error("No installation during device linking") },
-                queue, libraryId = b.libraryId)
+                queue, libraryId = b.libraryId, requireCredential = true)
     }
 }
 
@@ -42,23 +42,44 @@ class OwnerInvitation internal constructor(internal val receipt: LinkReceipt) {
 }
 
 /** Each action opens a fresh pinned, restricted device session. No admin key or SFTP fallback. */
-class OwnerEnrollment(val device: OwnerDevice, private val signer: SshSigner) {
+class OwnerEnrollment private constructor(
+    val device: OwnerDevice, private val signer: SshSigner, private val reader: ReaderDevice?
+) {
+    constructor(device: OwnerDevice, signer: SshSigner) : this(device, signer, null)
+    internal constructor(reader: ReaderDevice, signer: SshSigner) : this(
+        OwnerDevice(reader.binding, reader.profileId, reader.rootId, reader.grantId, reader.publicData), signer, reader
+    )
+
+    private val credential get() = reader?.grant ?: device.grant
     private inline fun <T> restricted(call: (OwnerLinks) -> T): T = device.session(signer).use { setup ->
-        setup.openGate(device.grant).use { gate -> call(gate.links) }
+        setup.openGate(credential).use { gate ->
+            if (credential.access != gate.access) throw UserAccessChanged()
+            call(gate.links)
+        }
     }
 
     /** The caller owns the returned provider and supplies a queue scoped to this exact device grant. */
     fun openProvider(queue: TransferQueue = TransferQueue()): RemoteProvider {
         if (queue.snapshot().any { it.libraryId != device.binding.libraryId })
             throw SetupFailure("Use the transfer queue for this library and device before connecting.")
-        return device.session(signer, queue).use { setup -> setup.openGate(device.grant) }
+        return device.session(signer, queue).use { setup -> setup.openGate(credential) }
     }
 
     /** Run again with the new device key after the issuer confirms the fingerprint. */
     fun verify() = restricted { Unit }
 
     /** Sign a public request locally. Only a separate Full-access login can approve it. */
-    fun requestAdministrator(publicData: String) = AdministratorRequest.issue(device, signer, publicData)
+    fun requestAdministrator(publicData: String): AdministratorRequest {
+        require(reader == null)
+        return AdministratorRequest.issue(device, signer, publicData)
+    }
+
+    fun devices(): List<OwnerGrant> = restricted { it.devices().map(::OwnerGrant) }
+
+    fun revoke(grant: OwnerGrant, confirmed: Boolean) {
+        require(confirmed && grant.profileId == device.profileId && grant.grantId != device.grantId)
+        restricted { it.revoke(grant.entry, confirmed) }
+    }
 
     /** Persist the public ID first. The QR buffer is cleared as soon as draw returns or throws. */
     fun issue(invitationId: String, approved: Boolean, draw: (ByteArray) -> Unit): OwnerInvitation {
@@ -76,7 +97,6 @@ class OwnerEnrollment(val device: OwnerDevice, private val signer: SshSigner) {
 
     fun confirm(pending: OwnerInvitation, comparedFingerprint: String, confirmed: Boolean): OwnerInvitation {
         require(confirmed && pending.state == LinkState.PENDING && pending.candidate?.fingerprint == comparedFingerprint)
-        pending.receipt.link.checkIssuer(device.grant.access)
         return restricted { OwnerInvitation(it.confirm(pending.receipt, comparedFingerprint, confirmed)) }
     }
 }
@@ -85,13 +105,25 @@ class OwnerEnrollment(val device: OwnerDevice, private val signer: SshSigner) {
 class OwnerJoin private constructor(private val ticket: OwnerTicket) : Closeable {
     val binding get() = ticket.link.owner.binding
     val profileId get() = ticket.link.owner.profileId
+    val role get() = ticket.link.role
+    val ownerProfile get() = ticket.link.isOwner
+    val accessRevision get() = ticket.link.accessRevision
+
+    /** Persist a reader invitation as a reader credential, never as a privileged owner binding. */
+    fun readerDevice(device: OwnerDevice): ReaderDevice {
+        require(!ownerProfile && device.binding == binding && device.rootId == rootId && device.profileId == profileId)
+        return ReaderDevice(binding, profileId, rootId, device.grantId, role, device.publicData, accessRevision)
+    }
     val rootId get() = ticket.link.rootId
     val invitationId get() = ticket.link.invitationId
     val expiresAtMillis get() = ticket.link.expiresAtMillis
 
     /** Save the new device locally in the callback, after SSH authentication, before submission. */
     fun redeem(approved: Boolean, label: String, newDevice: (OwnerJoin) -> OwnerDevice): OwnerDevice {
-        val grant = ticket.redeem(approved, label) { newDevice(this).grant }.grant
+        val grant = ticket.redeem(approved, label) {
+            val created = newDevice(this)
+            if (ownerProfile) created.grant else readerDevice(created).grant
+        }.grant
         return OwnerDevice(binding, profileId, rootId, grant.grantId, grant.publicData)
     }
 

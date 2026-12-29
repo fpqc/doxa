@@ -40,7 +40,8 @@ internal data class OwnerFallback(val plan: Withdrawal, val gateId: String) {
             ?: throw SetupFailure("The shared library is missing. Check the server before reconnecting.")
         val allowed = setOf("schema", "encoding", "layout", "libraryId", "createdAtMillis",
             "ownerProfileId", "access", "rootId", "gateId", "authorityId", "lastHandoffId",
-            "handoffId", "rosterDigest")
+            "handoffId", "rosterDigest", "accessModel")
+        header.requireUserModel()
         if (!allowed.containsAll(header.keys) || header["access"] != JsonPrimitive("fallback") ||
             header["schema"] != JsonPrimitive(4) || header["encoding"] != JsonPrimitive(1) ||
             header["layout"] != JsonPrimitive("bundle1") || header.long("createdAtMillis") < 0 ||

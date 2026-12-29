@@ -126,7 +126,8 @@ class OwnerBootstrapTest {
             admin.roster(active).single { it.grantId == tablet.grantId }
         }
         assertEquals(tablet.fingerprint, row.fingerprint)
-        assertEquals("owner", row.role)
+        assertEquals("manager", row.role)
+        assertTrue(row.isOwner)
         assertEquals(profile, row.profileId)
         assertFalse(row.revoked)
         session().use { admin ->
@@ -159,6 +160,24 @@ class OwnerBootstrapTest {
             }
         }
 
+    @Test fun preUserGateRequiresExplicitRecoveryBeforeHelperDiscovery() = with(GateFixture(temp, binding)) {
+        val header = buildJsonObject {
+            put("schema", 4)
+            put("encoding", 1)
+            put("layout", "bundle1")
+            put("libraryId", endpoint.libraryId)
+            put("ownerProfileId", profile)
+            put("access", "gated")
+        }.canonical()
+        val published = folder.resolve("library.json")
+        published.writeBytes(header)
+        for (offer in listOf(false, true)) {
+            val failure = assertThrows(SetupFailure::class.java) { setup(disk, endpoint).use { it.planOwner(offer) } }
+            assertTrue(failure.reason.contains("incompatible access model"))
+            assertArrayEquals(header, published.readBytes())
+        }
+    }
+
     /** Independent books may advance the revision after inspect and before an admin reply. */
     @Test fun rootBoundOperationsAcceptOnlyMonotonicRevisionsAndExactGrants() {
         val owner = OwnerIdentity(binding, profile)
@@ -184,6 +203,7 @@ class OwnerBootstrapTest {
                     put("ok", true)
                     putJsonObject("result") {
                         put("schema", 4)
+                        put("accessModel", "users-v1")
                         put("access", "gated")
                         put("libraryId", binding.libraryId)
                         put("profileId", grant?.owner?.profileId ?: profile)
@@ -191,7 +211,9 @@ class OwnerBootstrapTest {
                         put("revision", if (action == "inspect") 4 else 6)
                         if (grant != null) {
                             put("grantId", grant.grantId)
-                            put("role", grant.role)
+                            put("role", grant.access.role)
+                            put("isOwner", grant.access.isOwner)
+                            put("accessRevision", grant.access.accessRevision)
                             put("fingerprint", grant.fingerprint)
                             put("active", true)
                         }

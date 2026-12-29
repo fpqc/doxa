@@ -193,7 +193,7 @@ internal class Shell private constructor(private val host:Host,private val launc
     fun call(command:String,args:JsonObject=JsonObject(emptyMap()),binding:Binding?=null,
              operation:String?=null,input:InputStream?=null,output:OutputStream?=null,
              page:((JsonObject)->Unit)?=null, expectedRootId:String?=null,
-             maxOutput:Long=Long.MAX_VALUE):JsonObject {
+             maxOutput:Long=Long.MAX_VALUE, expectedAccessRevision:Long?=null):JsonObject {
         val id=UUID.randomUUID().toString()
         val body=buildJsonObject {
             put("protocol","1.0"); put("requestId",id); put("command",command); put("args",args)
@@ -202,8 +202,14 @@ internal class Shell private constructor(private val host:Host,private val launc
                 if(!forced) put("root",binding.root)
             }
             if (expectedRootId != null) {
-                require(!forced && command in setOf("activate", "grant", "revoke", "roster", "enable links", "recover", "assign", "withdraw", "reactivate"))
+                require(!forced && command in setOf("activate", "grant", "revoke", "roster", "enable links", "recover", "assign", "withdraw", "reactivate",
+                    "users", "change permission", "revoke user"))
                 put("expectedRootId", expectedRootId)
+            }
+            if (expectedAccessRevision != null) {
+                require(forced && expectedAccessRevision > 0 && command in setOf("stage", "commit", "delete",
+                    "replace", "invite", "invitation", "confirm", "cancel", "revoke device"))
+                put("expectedAccessRevision", expectedAccessRevision)
             }
             if(operation!=null) put("operationId",operation)
         }.canonical()
@@ -217,6 +223,8 @@ internal class Shell private constructor(private val host:Host,private val launc
             require(r.text("requestId")==id && r.text("protocol")=="1.0")
             if(r["ok"]!=JsonPrimitive(true)){
                 val reason=r.text("code")
+                if (expectedAccessRevision != null && reason == "ACCESS_CHANGED")
+                    throw io.github.fpqc.doxa.cloudlibrary.v4.UserAccessChanged()
                 throw SetupFailure(if(reason.matches(Regex("[A-Z_]{1,32}"))) reason else "Invalid helper reply")
             }
             return r.getValue("result").jsonObject
