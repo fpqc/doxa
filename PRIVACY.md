@@ -24,6 +24,8 @@ Network services can see your IP address and request details. Their operators co
 
 ## Credentials and backups on Android
 
+In the Debug preview, when you choose to scan a Cloud Library invitation, Doxa asks for camera access. It processes the frames on your device without saving or sending images. The QR code contains the server connection details and a short-lived, one-use SSH key. Show it only to the device you intend to link. Doxa uses the temporary key to contact your server after you approve the invitation. Permanent private keys stay on each device.
+
 Doxa stores a Cloud Library connection profile and generates a device key in Android Keystore for routine SSH sign-in. The server receives the public key, which identifies an installation. For setup, you can generate a separate Full-access key or provide an existing one. Doxa saves an imported Full-access key in Keystore only when you choose to save it. Doxa uses the passphrase during import and leaves the original file in place. Copying a public key line places that line on the system clipboard.
 
 Forgetting a saved key on the device keeps the connection profile. To revoke server access, remove the matching public line on the server and close existing sessions. Earlier imported sign-in keys remain disabled until you remove the local copy.

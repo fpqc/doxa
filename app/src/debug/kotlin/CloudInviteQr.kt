@@ -1,0 +1,118 @@
+package io.github.fpqc.doxa
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.view.TextureView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
+import androidx.lifecycle.compose.LifecycleResumeEffect
+
+/** Draw on whole pixels. No QR image is saved, shared or copied into accessibility text. */
+@Composable
+internal fun CloudInviteQr(code: CloudInviteCode, modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxWidth().aspectRatio(1f).semantics {
+        contentDescription = "One-time device invitation. Scan in Doxa on your other device."
+    }) {
+        drawRect(Color.White)
+        val pitch = (size.minDimension / code.size).toInt().coerceAtLeast(1)
+        val offset = (size.minDimension.toInt() - code.size * pitch) / 2
+        for (y in 0 until code.size) {
+            var x = 0
+            while (x < code.size) {
+                if (!code[x, y]) {
+                    x++
+                    continue
+                }
+                val start = x++
+                while (x < code.size && code[x, y]) x++
+                drawRect(Color.Black,
+                    Offset((offset + start * pitch).toFloat(), (offset + y * pitch).toFloat()),
+                    Size(((x - start) * pitch).toFloat(), pitch.toFloat()))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CloudJoinScanner(onScan: (ByteArray) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var allowed by remember {
+        mutableStateOf(context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+    }
+    var denied by remember { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = it
+        denied = !it
+    }
+    var error by remember { mutableStateOf(false) }
+    val deliver by rememberUpdatedState(onScan)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        title = { Text("Scan invitation") },
+        text = {
+            BoxWithConstraints {
+                val viewport = maxHeight
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when {
+                        !allowed -> Text(if (denied) {
+                            "Camera permission was denied. Allow camera access in Android app settings and try again."
+                        } else {
+                            "Doxa needs camera access to scan the invitation on your other device. Frames stay on this device."
+                        })
+                        error -> Text("Doxa couldn’t open the camera. Check camera access, close other camera apps and try again.")
+                        else -> {
+                            Text("Center the entire Doxa code in the square. Keep both devices steady.")
+                            val preview = remember(context) { TextureView(context) }
+                            AndroidView({ preview }, Modifier.align(Alignment.CenterHorizontally)
+                                .widthIn(max = viewport).fillMaxWidth().aspectRatio(1f))
+                            LifecycleResumeEffect(preview) {
+                                val scanner = CloudQrCamera(preview, { deliver(it) }, { error = true })
+                                scanner.start()
+                                onPauseOrDispose { scanner.close() }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            when {
+                !allowed -> TextButton({ permission.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
+                error -> TextButton({ error = false }) { Text("Try again") }
+                else -> Unit
+            }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+    )
+}

@@ -595,6 +595,8 @@ dependencies {
     androidTestImplementation(libs.kotlinx.coroutines.test)
 
     debugImplementation(libs.androidx.ui.test.manifest)
+    debugImplementation(libs.zxing)
+    add("testDebugImplementation", libs.jsch)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
