@@ -18,6 +18,15 @@ import kotlinx.serialization.json.buildJsonArray
  */
 internal fun Host.installAdministrator(
     status: OwnerStatus, request: AdministratorRequest, recheck: () -> Unit,
+) = installApprovedKey(ADMINISTRATOR_COMMAND, status, request.device.grantId,
+    request.publicData, request.fingerprint, recheck)
+
+internal fun Host.installOwnerKey(
+    status: OwnerStatus, reply: OwnerKeyReply, recheck: () -> Unit,
+) = installApprovedKey(OWNER_KEY_COMMAND, status, reply.keyId, reply.publicData, reply.fingerprint, recheck)
+
+private fun Host.installApprovedKey(
+    command: String, status: OwnerStatus, id: String, publicData: String, fingerprint: String, recheck: () -> Unit,
 ) {
     val root = commandPath(status.binding.root)
     val marker = buildJsonArray {
@@ -25,10 +34,9 @@ internal fun Host.installAdministrator(
         add(root)
         add(status.rootId)
     }.canonical().sha()
-    val id = request.device.grantId
     require(uuidName.matches(id) && id[14] == '4' && status.rootId.matches(Regex("[0-9]+-[0-9]+")))
-    require(deviceFingerprint(request.publicData) == request.fingerprint)
-    publishKey(ADMINISTRATOR_COMMAND, listOf(root, status.rootId, marker, id, request.publicData), recheck)
+    require(deviceFingerprint(publicData) == fingerprint)
+    publishKey(command, listOf(root, status.rootId, marker, id, publicData), recheck)
 }
 
 /** The first restricted grant is outside the managed section. Only an approved
@@ -200,7 +208,7 @@ def contains(data, marker, tag, blob, line):
     check(header == starts + hashlib.sha256(body).hexdigest().encode() + b"\n", "M")
     return found
 
-def publish(primary, companion=False):
+def publish(primary, companion=False, invited_owner=False):
     # The command fixes the policy. No stdin field can select the bootstrap path.
     marker = None
     if not primary:
@@ -231,7 +239,7 @@ def publish(primary, companion=False):
         except FileNotFoundError:
             links = False
     else:
-        tag = (b"doxa-full-" if primary else b"doxa-admin-") + ident
+        tag = (b"doxa-full-" if primary or invited_owner else b"doxa-admin-") + ident
     line = options + b" ecdsa-sha2-nistp256 " + blob + b" " + tag + b"\n"
     check(len(line) <= 8192, "F")
     home = home_dir()
@@ -319,5 +327,6 @@ except OSError:
 '; else printf P; fi"""
 
 internal const val ADMINISTRATOR_COMMAND = KEY_TRANSACTION + "False" + KEY_RESULT
+internal const val OWNER_KEY_COMMAND = KEY_TRANSACTION + "False, False, True" + KEY_RESULT
 internal const val COMPANION_COMMAND = KEY_TRANSACTION + "False, True" + KEY_RESULT
 internal const val PASSWORD_KEY_COMMAND = KEY_TRANSACTION + "True" + KEY_RESULT

@@ -215,6 +215,25 @@ class OwnerBootstrap internal constructor(
         return device
     }
 
+    /** Install the independent Owner login first. Recovery on the new phone provisions its reader key. */
+    @Synchronized fun enrollOwnerKey(
+        expected: OwnerStatus, reply: OwnerKeyReply, approver: OwnerDevice,
+        approvedFingerprint: String, confirmed: Boolean, exclusive: Boolean,
+        guard: () -> Unit = {},
+    ) {
+        require(confirmed && exclusive && expected.gated && approvedFingerprint == reply.fingerprint)
+        checkDevice(expected, approver)
+        requireClean(expected)
+        fun validate() {
+            val live = current(expected, allowNewer = true).snapshot()
+            requireClean(live)
+            reply.validate(approver, live, roster(live))
+            guard()
+        }
+        validate()
+        admin.installOwnerKey(expected, reply, ::validate)
+    }
+
     /** Adds only the approved public key. The new administrator must still prove a fresh sign-in. */
     @Synchronized fun addAdministrator(
         expected: OwnerStatus, request: AdministratorRequest, approver: OwnerDevice,

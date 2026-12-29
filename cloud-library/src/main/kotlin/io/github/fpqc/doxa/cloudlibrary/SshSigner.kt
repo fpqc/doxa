@@ -5,6 +5,7 @@ import com.jcraft.jsch.JSch
 import com.jcraft.jsch.KeyPair
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
 import io.github.fpqc.doxa.cloudlibrary.v4.AdministratorRequest
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerKeyReply
 import java.io.*
 import java.math.BigInteger
 import java.security.PrivateKey
@@ -63,9 +64,14 @@ class SshSigner(
     private val blob: ByteArray,
     private val authorize: () -> Unit = {},
 ) {
-    internal fun signAdministratorRequest(claim: AdministratorRequest.Claim): ByteArray {
-        require(blob.contentEquals(java.util.Base64.getDecoder().decode(claim.device.publicData)))
-        val input = claim.signingInput()
+    internal fun signAdministratorRequest(claim: AdministratorRequest.Claim) =
+        signProof(claim.device.publicData, claim.signingInput())
+
+    internal fun signOwnerKeyReply(claim: OwnerKeyReply.Claim) =
+        signProof(claim.publicData, claim.signingInput())
+
+    private fun signProof(publicData: String, input: ByteArray): ByteArray {
+        require(blob.contentEquals(java.util.Base64.getDecoder().decode(publicData)))
         return Signature.getInstance("SHA256withECDSA").run {
             authorize()
             initSign(handle)

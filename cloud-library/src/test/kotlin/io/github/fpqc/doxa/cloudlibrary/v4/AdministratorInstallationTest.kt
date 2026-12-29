@@ -77,7 +77,8 @@ class AdministratorInstallationTest {
             val gate = files.hostFor(null)
             return object : Host by gate {
                 override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T {
-                    if (command != ADMINISTRATOR_COMMAND && command != COMPANION_COMMAND) return gate.execute(command, request, consume)
+                    if (command !in setOf(ADMINISTRATOR_COMMAND, OWNER_KEY_COMMAND, COMPANION_COMMAND))
+                        return gate.execute(command, request, consume)
                     before()
                     val child = ProcessBuilder("/bin/sh", "-c", command).directory(files.account).apply {
                         environment()["HOME"] = files.account.path
@@ -213,6 +214,52 @@ class AdministratorInstallationTest {
             }
         } finally {
             server.stop(true)
+        }
+    }
+
+    @Test(timeout = 60_000) fun ownerInvitationAddsOnlyTheApprovedShellKeyAndRetriesAfterLostReply() = with(fixture()) {
+        val reply = OwnerKeyInvitation.create(issuer).request(candidate.signer, id(), "New phone")
+        fun enroll(setup: OwnerBootstrap, confirmed: Boolean = true, exclusive: Boolean = true,
+                   fingerprint: String = reply.fingerprint, guard: () -> Unit = {}) =
+            setup.enrollOwnerKey(status, reply, issuer, fingerprint, confirmed, exclusive, guard)
+        val roster = admin(local(before = { error("Unexpected command") })).use { setup ->
+            assertThrows(IllegalArgumentException::class.java) { enroll(setup, confirmed = false) }
+            assertThrows(IllegalArgumentException::class.java) { enroll(setup, exclusive = false) }
+            assertThrows(IllegalArgumentException::class.java) { enroll(setup, fingerprint = issuer.fingerprint) }
+            setup.roster(status).map { it.grantId to it.fingerprint }
+        }
+        var locked = false
+        admin(local(ready = { locked = true })).use { setup ->
+            val failure = assertThrows(SetupFailure::class.java) {
+                enroll(setup) { if (locked) throw SetupFailure("Approval expired") }
+            }
+            assertEquals("Approval expired", failure.reason)
+        }
+        assertArrayEquals(original, files.managed.readBytes())
+        admin(local(loseReply = true)).use { setup ->
+            assertTrue(assertThrows(SetupFailure::class.java) { enroll(setup) }.reason.contains("same code"))
+        }
+        val inode = Files.getAttribute(files.managed.toPath(), "unix:ino")
+        admin(local()).use { setup ->
+            enroll(setup)
+            assertEquals(roster, setup.roster(status).map { it.grantId to it.fingerprint })
+        }
+        assertEquals(inode, Files.getAttribute(files.managed.toPath(), "unix:ino"))
+        val login = "restrict ecdsa-sha2-nistp256 ${candidate.blob} doxa-full-${reply.keyId}\n"
+        assertArrayEquals(login.encodeToByteArray() + original, files.managed.readBytes())
+    }
+
+    @Test fun ownerInvitationNeedsManagedLinksBeforeAddingAnyKey() {
+        val files = GateFixture(temp, endpoint)
+        with(Fixture(files, files.endpoint, Key(), managedLinks = false)) {
+            val reply = OwnerKeyInvitation.create(issuer).request(candidate.signer, id(), "New phone")
+            admin(local()).use { setup ->
+                val failure = assertThrows(SetupFailure::class.java) {
+                    setup.enrollOwnerKey(status, reply, issuer, reply.fingerprint, true, true)
+                }
+                assertTrue(failure.reason.contains("enable QR invitations"))
+            }
+            assertArrayEquals(original, files.managed.readBytes())
         }
     }
 

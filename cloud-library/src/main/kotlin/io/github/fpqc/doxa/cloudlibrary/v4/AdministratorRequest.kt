@@ -48,18 +48,7 @@ class AdministratorRequest private constructor(private val claim: Claim, private
     }
 
     init {
-        require(signature.size in SIGNATURE_BYTES)
-        require(ASN1Sequence.getInstance(signature).getEncoded("DER").contentEquals(signature))
-        // OwnerDevice has already validated the entire nistp256 SSH blob and its uncompressed point.
-        val blob = Base64.getDecoder().decode(device.publicData)
-        val algorithm = AlgorithmIdentifier(X9ObjectIdentifiers.id_ecPublicKey, X9ObjectIdentifiers.prime256v1)
-        val spki = SubjectPublicKeyInfo(algorithm, blob.copyOfRange(blob.size - 65, blob.size))
-        val ownerKey = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(spki.encoded))
-        require(Signature.getInstance("SHA256withECDSA").run {
-            initVerify(ownerKey)
-            update(claim.signingInput())
-            verify(signature)
-        })
+        verifyOwnerProof(device.publicData, claim.signingInput(), signature)
     }
 
     fun checkFresh() = checkTime(System.currentTimeMillis())
@@ -135,4 +124,20 @@ class AdministratorRequest private constructor(private val claim: Claim, private
             frame.fill(0)
         }
     }
+}
+
+/** Both enrollment flows validate a canonical P-256 SSH key before checking a domain-bound proof. */
+internal fun verifyOwnerProof(publicData: String, input: ByteArray, signature: ByteArray) {
+    require(signature.size in 8..72)
+    require(ASN1Sequence.getInstance(signature).getEncoded("DER").contentEquals(signature))
+    // The typed claim already validated the entire nistp256 SSH blob and its uncompressed point.
+    val blob = Base64.getDecoder().decode(publicData)
+    val algorithm = AlgorithmIdentifier(X9ObjectIdentifiers.id_ecPublicKey, X9ObjectIdentifiers.prime256v1)
+    val spki = SubjectPublicKeyInfo(algorithm, blob.copyOfRange(blob.size - 65, blob.size))
+    val ownerKey = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(spki.encoded))
+    require(Signature.getInstance("SHA256withECDSA").run {
+        initVerify(ownerKey)
+        update(input)
+        verify(signature)
+    })
 }

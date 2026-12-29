@@ -98,6 +98,11 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
 
     fun inspect() = GateStatus.parse(binding, shell.call("inspect", binding = binding))
 
+    fun installOwnerKey(status: OwnerStatus, reply: OwnerKeyReply, recheck: () -> Unit) {
+        require(status.binding == binding)
+        host.installOwnerKey(status, reply, recheck)
+    }
+
     fun installAdministrator(status: OwnerStatus, request: AdministratorRequest, recheck: () -> Unit) {
         require(status.binding == binding)
         host.installAdministrator(status, request, recheck)

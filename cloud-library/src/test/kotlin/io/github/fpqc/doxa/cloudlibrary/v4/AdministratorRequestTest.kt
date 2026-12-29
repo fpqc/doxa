@@ -56,6 +56,71 @@ class AdministratorRequestTest {
         return failure.reason
     }
 
+    @Test fun publicOwnerInvitationAndReplyBindExactlyOneLiveIssuerAndIndependentSigningKey() {
+        val invitation = OwnerKeyInvitation.create(approver)
+        val pair = keyPair()
+        val data = PublicKeyEntry.toString(pair.public).substringAfter(' ')
+        val keyId = id()
+        var signs = 0
+        val signer = SshSigner(pair.private, Base64.getDecoder().decode(data)) { signs++ }
+        lateinit var wire: ByteArray
+        invitation.render { wire = it.copyOf() }
+        assertTrue(OwnerKeyInvitation.recognizes(wire))
+        assertFalse(OwnerKeyInvitation.recognizes(render()))
+        assertThrows(SetupFailure::class.java) { OwnerKeyInvitation.parse(wire + byteArrayOf(0)) }
+        val parsed = OwnerKeyInvitation.parse(wire)
+        assertTrue(wire.all { it == 0.toByte() })
+        assertEquals(invitation, parsed)
+        assertEquals(approver, parsed.issuer)
+        val expiry = parsed.expiresAtMillis
+        parsed.checkTime(expiry - 1)
+        parsed.checkTime(expiry - 11 * 60_000L)
+        assertThrows(SetupFailure::class.java) { parsed.checkTime(expiry) }
+        assertThrows(SetupFailure::class.java) { parsed.checkTime(expiry - 11 * 60_000L - 1) }
+        assertThrows(IllegalArgumentException::class.java) { parsed.request(signer, keyId, "bad\nname") }
+        assertThrows(IllegalArgumentException::class.java) { parsed.request(signer, "not-an-id", "Phone") }
+        assertEquals(0, signs)
+        parsed.request(signer, keyId, "Phone").render { wire = it.copyOf() }
+        assertEquals(1, signs)
+        assertFalse(OwnerKeyInvitation.recognizes(wire))
+        assertThrows(SetupFailure::class.java) { OwnerKeyReply.parse(wire.copyOf(), OwnerKeyInvitation.create(approver)) }
+        assertThrows(SetupFailure::class.java) { OwnerKeyReply.parse(render(), invitation) }
+        val input = ByteBuffer.wrap(wire)
+        val header = ByteArray(input.int).also { input.get(it) }
+        val signature = ByteArray(input.remaining()).also { input.get(it) }
+        val fields = decode(header)
+        fun changed(field: String, value: String) =
+            frame(JsonObject(fields + (field to JsonPrimitive(value))).canonical(), signature)
+        val unscoped = Signature.getInstance("SHA256withECDSA").run { initSign(pair.private); update(header); sign() }
+        for (bad in listOf(changed("keyId", id()), changed("label", "Other"), changed("publicData", candidate),
+                frame(header, unscoped), frame(header + byteArrayOf(32), signature), wire + byteArrayOf(1))) {
+            assertThrows(SetupFailure::class.java) { OwnerKeyReply.parse(bad, invitation) }
+            assertTrue(bad.all { it == 0.toByte() })
+        }
+        val reply = OwnerKeyReply.parse(wire, invitation)
+        assertTrue(wire.all { it == 0.toByte() })
+        assertEquals(invitation, reply.invitation)
+        assertEquals(data, reply.publicData)
+        assertEquals(keyId, reply.keyId)
+        assertEquals("Phone", reply.label)
+        assertEquals(deviceFingerprint(data), reply.fingerprint)
+        reply.validate(approver, status, roster)
+        assertThrows(SetupFailure::class.java) { reply.validate(device, status, roster) }
+        for (bad in listOf(status.copy(gated = false), status.copy(revision = 5L), status.copy(rootId = "2-3"),
+                status.copy(profileId = id()), status.copy(binding = binding.copy(host = "other.lan"))))
+            assertThrows(SetupFailure::class.java) { reply.validate(approver, bad, roster) }
+        val issuer = row(approver)
+        for (bad in listOf(issuer.copy(revoked = true), issuer.copy(isOwner = false), issuer.copy(grantId = id()),
+                issuer.copy(rootId = "3-4"), issuer.copy(fingerprint = device.fingerprint)))
+            assertThrows(SetupFailure::class.java) { reply.validate(approver, status, listOf(OwnerGrant(bad))) }
+        for (revoked in listOf(true, false)) {
+            val row = row(device).copy(fingerprint = reply.fingerprint, revoked = revoked)
+            assertThrows(SetupFailure::class.java) {
+                reply.validate(approver, status, listOf(OwnerGrant(issuer), OwnerGrant(row)))
+            }
+        }
+    }
+
     @Test fun canonicalPublicRequestBindsBothKeysAndRejectsMixedFrames() {
         val wire = render()
         val input = ByteBuffer.wrap(wire)
