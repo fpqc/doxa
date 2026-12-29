@@ -11,8 +11,8 @@ Android uses **v4** for both personal SFTP and Cloud Librarian. Use a new, empty
 **Cloud Librarian** checks books and maintains your catalog over SSH. Libre bundles the program and offers to install it on Linux. It runs when needed. For a file-only account without Cloud Librarian use [personal SFTP](ssh-access.md#sftp-only). That path requires one writing device at a time and a separate public key line for each device.
 
 1. On the first phone tap the cloud icon and choose **SSH**. Enter the host, port, SSH username and **Absolute folder path**, for example `/home/reader/Books`. Choose **Check server** and compare the entire fingerprint with a trusted copy.
-2. Follow [first phone setup](ssh-access.md#first-phone) to sign in with a setup password or Full-access key. For Cloud Librarian, review the folder and requested installation or activation. Stop other writers before confirming. Check **Enable QR invitations** only after the administrator has [configured the separate OpenSSH file](ssh-access.md#enable-qr-invitations-on-the-server).
-3. Under **Owner device** check the SSH home directory. Tap **Copy public key line**. Have the server owner [append the entire line](ssh-access.md#install-a-public-line) to the ordinary `~/.ssh/authorized_keys`. This first line is manual even with QR enabled. Choose **Verify access and connect**.
+2. Follow [first phone setup](ssh-access.md#first-phone) to sign in with a setup password or Full-access key. For Cloud Librarian, review the folder and requested installation or activation. Stop other writers before confirming. Check **Enable QR invitations** only if you can [prevent overlapping key updates](ssh-access.md#enable-qr-invitations-on-the-server). Doxa manages a marked section of the existing `~/.ssh/authorized_keys`.
+3. Under **Owner device** check the SSH home directory. Tap **Copy public key line**. Have the server owner [append the entire line](ssh-access.md#install-a-public-line) outside the managed section of `~/.ssh/authorized_keys`. Install the first owner line and any Full-access line manually, even with QR enabled. Choose **Verify access and connect**.
 
 ### Link another phone
 
@@ -23,7 +23,7 @@ Use **Link devices → Show one-time QR code** on the verified phone. On the new
 ### Manage access
 
 - A **device key** in Android Keystore signs in for everyday use. The gate limits a linked key to the configured library and profile. A plain SFTP key relies on the server to restrict file access.
-- A **Full-access key** can control everything the SSH account can access, including other keys. Keep an independent administrator login. Passwords and passphrases are temporary.
+- A **Full-access key** can control everything the SSH account can access, including other keys. We recommend a separate account in an isolated container or VM to limit risk to unrelated files. Keep an independent administrator login. Passwords and passphrases are temporary.
 - **Revocation** requires action on the server. For a lost owner device disable its grant first. Withdraw the corresponding SSH access and close existing sessions. See [credentials and backups](../PRIVACY.md#credentials-and-backups-on-android).
 
 ## Read on two devices
