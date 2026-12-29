@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -482,10 +483,15 @@ internal fun PaginatedReaderScreen(
             }
         }
 
-        LaunchedEffect(anchorLocatorForReconfig) {
-            anchorLocatorForReconfig?.let { locator ->
-                onReconfigurationAnchorCaptured(locator)
+        // Scope the shield to the pending anchor. A cancelled worker from the
+        // previous layout must never drop the shield on its replacement.
+        if (anchorLocatorForReconfig != null) {
+            DisposableEffect(Unit) {
                 onReconfigurationRestoreActiveChanged(true)
+                onDispose { onReconfigurationRestoreActiveChanged(false) }
+            }
+            LaunchedEffect(anchorLocatorForReconfig) {
+                anchorLocatorForReconfig?.let(onReconfigurationAnchorCaptured)
             }
         }
 
@@ -596,7 +602,6 @@ internal fun PaginatedReaderScreen(
                 Timber.tag("POS_DIAG").d("Restoration Triggered. Anchor Locator: $anchorLocatorForReconfig")
 
                 try {
-                    onReconfigurationRestoreActiveChanged(true)
                     snapshotFlow { paginator.isLoading }.filter { !it }.first()
 
                     val destination = landing.destination(
@@ -631,24 +636,26 @@ internal fun PaginatedReaderScreen(
                             }
                         }
                     }
-                    anchorLocatorForReconfig = null
                 } finally {
-                    onReconfigurationRestoreActiveChanged(false)
+                    if (currentPaginatorRef.value === paginator) anchorLocatorForReconfig = null
                 }
             }
         }
 
-        LaunchedEffect(paginator, pagerState) {
-            snapshotFlow { pagerState.isScrollInProgress }.collect { paginator.browsing.value = it }
+        // The retained viewport owns the drag. PagerState only starts scrolling
+        // on release. Keep low-priority layout and prefix renumbering off both.
+        val dragging = paginatedJump.contentDrags.collectIsDraggedAsState()
+        LaunchedEffect(paginator, pagerState, dragging) {
+            snapshotFlow { pagerState.isScrollInProgress || dragging.value }
+                .collect { paginator.browsing.value = it }
         }
-        // Prefix corrections are synchronous with count changes. Never cancel a
-        // gesture to renumber, and keep the facing pair on an odd correction.
-        LaunchedEffect(paginator, pagerState) {
+        LaunchedEffect(paginator, pagerState, dragging) {
             snapshotFlow {
-                val origin = paginator.spreads.origin
-                val idle = !pagerState.isScrollInProgress && pagerState.currentPageOffsetFraction == 0f
-                if (idle && (!paginator.preparingPageCounts || pagerState.currentPage < 4))
-                    origin else 0
+                if (anchorLocatorForReconfig == null && canRenumberSpreads(
+                        dragging.value, pagerState.isScrollInProgress, pagerState.currentPageOffsetFraction,
+                        paginator.preparingPageCounts, pagerState.currentPage
+                    )
+                ) paginator.spreads.origin else 0
             }.collect { origin ->
                 if (origin != 0 && !(origin == -1 && isTwoPageSpread)) {
                     val target = paginator.spreads.settle(pagerState.currentPage, isTwoPageSpread)

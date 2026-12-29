@@ -147,6 +147,10 @@ OSS debug build also passed. Both ARM variants contain the Office Oxide bridge.
 
 ## Reading during pagination
 
+**Leviathan R7 regression, Pixel 8 Pro Test.** Hold turns until the previous nonempty document is ready and the restored text and visible spread are present. Once readable, keep the origin and drag offset stable as prefix counts change. Yield background pagination through finger contact and settling. Invalidate a turn if its pages disappear.
+
+From 766/799 at original size, raise the font three steps and drag during reflow. With signed Libre 422e10b2, request #3025 stayed on the same passage in all six samples. Repeating after pagination (#3026) turned 1267 to 1268 of 1321. With Fast and compose-content cd50619, #3031 matched the completed-layout control in all six 1008 × 1900 reading crops at (0, 170) during reflow. A reverse drag returned to the original text and settled at 1267/1321. The footer was excluded. These captures test gesture continuity only. They do not measure frame times.
+
 1. The shared horizontal page builder exposes an optional callback after closing each page. The callback observes the exact immutable page added to the result, including split blocks and final margins. It does not start a second traversal or change cache formats. The shared host suite, SourceNativeLayoutTest, architecture check and OSS debug build passed. Partition tests compare emitted pages in order across batch sizes and worker counts. No Android surface consumes these pages yet.
 
 2. BookPaginator prioritizes nearby files. OpeningPages holds committed pages outside the final page cache and matches a source block and character range. ReadingSpreads keeps a presentation origin separate from the stored layout. Focused paginator and spread tests, architecture and OSS debug build passed. The tests cover both signs of prefix corrections, RTL, first and last singletons, explicit retargeting and split paragraphs. Surface activation follows separately.

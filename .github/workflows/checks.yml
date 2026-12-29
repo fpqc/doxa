@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: fpqc/compose-content
-          ref: 8bf64a360edc7c15d32decf36fda8875d4d589e8
+          ref: cd50619026384d8d6e4ebfec99c9af2ba04354bc
           path: third_party/compose-content
           persist-credentials: false
       - &java

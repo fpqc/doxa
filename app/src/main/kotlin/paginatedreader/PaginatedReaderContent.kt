@@ -387,7 +387,7 @@ internal fun PaginatedReaderContent(
     val latestTotalBookPages = rememberUpdatedState(totalBookPageCount)
     val latestTwoPageSpread = rememberUpdatedState(isTwoPageSpread)
     val spreadTap = remember { SpreadTapPosition() }
-    LaunchedEffect(pagerState) {
+    LaunchedEffect(pagerState, spreads) {
         var previousSpread = pagerState.currentPage
         snapshotFlow { pagerState.currentPage }.collect { newSpread ->
             // Keep attached neighbours for dragging and selection. Drop layouts
