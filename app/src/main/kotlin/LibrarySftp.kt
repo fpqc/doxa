@@ -372,9 +372,25 @@ internal class LibrarySftp(
         generation++
     }
 
+    fun installPasswordKey(target: SftpDestination, password: String, onSaved: (suspend (String) -> Unit)?) = runTask {
+        if (!setup || connected || readers.saved || remote.readerRole != null || remote.proposal != null)
+            throw SetupFailure("Open SSH setup for this account and finish any pending connection before adding a key.")
+        val checkAccess = authorization.guard(target)
+        keyLogin = false
+        try {
+            vault.provisionAdministrator(target, password, checkAccess)
+            checkAccess()
+            onSaved?.invoke(password)
+            lastKey = true
+            generation++
+            message = "Full-access key verified. Use the saved key to connect. Password login is still enabled on the server."
+        } finally { authorization.lock() }
+    }
+
     fun connect(target: SftpDestination, secret: String, key: ByteArray? = null,
                 mode: Mode = Mode.SFTP,
-                reuse: Boolean = false, save: Boolean = false, challenge: (String) -> Unit) {
+                reuse: Boolean = false, save: Boolean = false,
+                onPasswordAccepted: (suspend (String) -> Unit)? = null, challenge: (String) -> Unit) {
         // Copy before returning to the UI so it can erase the picker buffer immediately.
         if (busy || enrollment.busy || recoveryRequired()) return
         val bytes = key?.copyOf()
@@ -406,7 +422,11 @@ internal class LibrarySftp(
                     }
                 }
                 checkAccess()
-                remote.prepare(login, offerHelper = mode == Mode.SHELL)
+                remote.prepare(login, offerHelper = mode == Mode.SHELL, requireCredential = onPasswordAccepted != null)
+                if (!keyLogin && onPasswordAccepted != null) {
+                    checkAccess()
+                    onPasswordAccepted(secret)
+                }
                 continueSignIn()
             } catch (e: UntrustedServer) {
                 if (target.fingerprint != null) throw e

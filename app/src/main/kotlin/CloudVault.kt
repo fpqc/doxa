@@ -91,6 +91,7 @@ internal data class CloudKey(
     val hardware: String, val launcher: String? = null,
     // Only the second-phone flow uses this tag. Existing manual keys keep their original line.
     val requestedBy: String? = null,
+    val generatedHere: Boolean = false,
 ) {
     // SHELL is for administration only. Never use its identity in a provider.
     val full get() = purpose == Mode.SHELL
@@ -199,7 +200,8 @@ internal class CloudVault(context: Context) {
                 else -> "Security level unknown"
             }
             val blob = publicBlob(keys.getCertificate(name).publicKey)
-            val record = CloudKey(binding, id, purpose, Base64.getEncoder().encodeToString(blob), level, launcher, requestedBy)
+            val record = CloudKey(binding, id, purpose, Base64.getEncoder().encodeToString(blob), level, launcher, requestedBy,
+                generatedHere = full && imported == null && requestedBy == null)
             record.line()
             check(prefs.edit().remove(pending).putString(slot(full), Json.encodeToString(record)).commit())
             if (full) {

@@ -119,11 +119,12 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         session = null
     }
 
-    suspend fun prepare(client: SftpLibrary, offerHelper: Boolean) {
+    suspend fun prepare(client: SftpLibrary, offerHelper: Boolean, requireCredential: Boolean = false) {
         requireOwnerSetup()
         cancelProposal()
         withContext(Dispatchers.IO) {
-            val setup = client.prepareRemote(bundle, queue, libraryId = state?.binding?.libraryId ?: UUID.randomUUID().toString())
+            val setup = client.prepareRemote(bundle, queue, libraryId = state?.binding?.libraryId ?: UUID.randomUUID().toString(),
+                requireCredential = requireCredential)
             try {
                 val next = setup.planOwner(offerHelper, state)
                 session = setup

@@ -239,9 +239,13 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
         DisposableEffect(Unit) { onDispose { privateKey?.fill(0) } }
         var fingerprint by remember { mutableStateOf(saved.fingerprint) }
         val canEdit = editable && fingerprint == null && !sftp.busy
+        var savePassword by remember(fingerprint, useKey, reuse) { mutableStateOf(false) }
+        fun passwordSaver(target: SftpDestination): (suspend (String) -> Unit)? =
+            if (savePassword && !useKey && !reuse) ({ value -> saveSshPassword(activity, target, value) }) else null
         val cancel = { if (!sftp.busy) sftp.cancelRequest() }
         AlertDialog(
             onDismissRequest = cancel,
+            properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn),
             title = { Text(if (sftp.upgradeRequested) "Install Cloud Librarian" else "Cloud Library · SSH") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -258,7 +262,7 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     if (fingerprint != null) {
                         if (editable) {
                             Text("Verify this fingerprint before connecting.")
-                            TextButton({ fingerprint = null }, enabled = !sftp.busy) { Text("Edit server") }
+                            TextButton({ password = ""; fingerprint = null }, enabled = !sftp.busy) { Text("Edit server") }
                         }
                         Text(fingerprint.orEmpty(), style = MaterialTheme.typography.bodySmall)
                     }
@@ -268,10 +272,10 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     if (fingerprint != null) {
                         Text("Full access can change every file the SSH account controls, including other keys. Use a dedicated library account. Setup ends before reading or transfers start.")
                         sftp.vault.admin?.let {
-                            Text("Before connecting, add this public key as one line in ~/.ssh/authorized_keys on the server. Keep it outside the Doxa section.")
+                            Text("If this key isn’t installed yet, add its public line to ~/.ssh/authorized_keys outside the Doxa section. To retry with a password, uncheck Use saved Full-access key.")
                             PublicLine("Full-access key", it)
                             Row {
-                                Checkbox(reuse, { value -> reuse = value })
+                                Checkbox(reuse, { value -> password = ""; reuse = value }, enabled = !sftp.busy)
                                 Text("Use saved Full-access key")
                             }
                         }
@@ -303,7 +307,27 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                                 label = { Text(if (useKey) "Passphrase (optional)" else "Setup password") }, singleLine = true,
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                            Text("Passwords and passphrases are never saved.")
+                            if (useKey) Text("Doxa doesn’t save the passphrase.")
+                            else {
+                                val target = SftpDestination(host.trim(), port.toInt(), user.trim(), folder.trim(), fingerprint)
+                                val vault = sftp.vault
+                                key(target) {
+                                    SshPasswordOptions(activity, target, !sftp.busy, password.isNotEmpty(),
+                                        allowInstall = mode == Mode.SHELL && !sftp.connected &&
+                                            (!vault.hasAdmin || vault.admin?.canInstallFromPassword(target) == true),
+                                        save = savePassword, setSave = { savePassword = it },
+                                        fill = { if (!sftp.busy && !useKey && !reuse && fingerprint == target.fingerprint) password = it },
+                                        onInstall = {
+                                            sftp.authorization.lock()
+                                            sftp.authenticate(activity, target) {
+                                                if (!useKey && !reuse && fingerprint == target.fingerprint) {
+                                                    sftp.installPasswordKey(target, password, passwordSaver(target))
+                                                    password = ""
+                                                }
+                                            }
+                                        })
+                                }
+                            }
                         }
                     }
                     if (sftp.busy) LinearProgressIndicator()
@@ -318,7 +342,7 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                         else -> sftp.authenticate(activity, target) {
                             val bytes = if (!useKey || reuse) null else if (paste) pasted.encodeToByteArray() else privateKey
                             sftp.connect(target, if (reuse) "" else password, bytes, mode, reuse,
-                                save && useKey && !reuse && !hasSavedKey) {}
+                                save && useKey && !reuse && !hasSavedKey, passwordSaver(target)) {}
                             bytes?.fill(0)
                             privateKey?.fill(0)
                             privateKey = null
