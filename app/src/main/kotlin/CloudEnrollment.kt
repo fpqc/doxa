@@ -81,10 +81,11 @@ internal class CloudEnrollment(
             message = "The server key does not match. Check the fingerprint with the server owner before retrying."
         } catch (e: SetupFailure) {
             message = when (e.reason) {
-                "LIMIT" -> "The server limits active devices and invitations per hour. Check linked devices or wait an hour before trying again."
+                "LIMIT" -> "Check the device and hourly invitation limits. If both are clear, check that ~/.ssh/authorized_keys has room for a new entry within 64 KiB."
+                "UNSAFE_PATH" -> "Check that the SSH account owns ~/.ssh (0700) and its regular authorized_keys file (0600). Use regular paths without symbolic or hard links."
                 "BUSY" -> "There may be an outstanding invitation. Check or cancel it on the issuing device before trying again."
                 "DENIED", "ACCESS_DENIED" -> if (invitationId != null)
-                    "The server could not confirm this invitation. Check the dedicated SSH key file and device permissions. If no invitation exists, forget the local invitation."
+                    "The server could not confirm this invitation. Check the Doxa section in ~/.ssh/authorized_keys and this device’s permissions. If no invitation exists, forget the local invitation."
                     else "Access denied. Check the owner’s approval and the server’s SSH key configuration before verifying again."
                 else -> if (e.reason.matches(Regex("[A-Z_]+"))) failure else e.reason
             }

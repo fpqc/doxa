@@ -68,6 +68,7 @@ internal fun SftpSettings(sftp: LibrarySftp) {
 @Composable
 private fun PublicLine(title: String, key: CloudKey) {
     Text(title, style = MaterialTheme.typography.titleMedium)
+    if (key.full) Text("Keep this login outside the Doxa section in ~/.ssh/authorized_keys so device changes leave your shell access intact.")
     SelectionContainer {
         Column {
             Text(key.hardware + " · " + key.fingerprint)

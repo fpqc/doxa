@@ -181,7 +181,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    throw SetupFailure("Owner access activated. QR setup was not confirmed. Finish the public key step in Link devices. Check OpenSSH and ~/.ssh/doxa_authorized_keys (0600, .ssh 0700), then retry QR setup from Manage access.")
+                    throw SetupFailure("Owner access activated. QR setup was not confirmed. Finish the public key step in Link devices. Check ~/.ssh/authorized_keys (0600, .ssh 0700, 65,536 bytes maximum) for duplicate keys or damaged Doxa markers. Stop other key updates and retry from Manage access.")
                 }
             }
         }
@@ -231,13 +231,14 @@ internal fun RemoteApproval(sftp: LibrarySftp, request: OwnerPlan) {
                 }
                 if (!request.gated)
                     Text("Create the first owner device key and activate restricted access. This ends direct SFTP access. You’ll add one public key line to the server.")
+                Text("Full access can change unrelated files on this account. We recommend a separate account in an isolated container or VM.", style = MaterialTheme.typography.bodySmall)
                 Row {
                     Checkbox(acknowledged, { acknowledged = it }, enabled = !sftp.busy)
                     Text("I control this account and have stopped other writers.")
                 }
                 Row {
                     Checkbox(links, { links = it }, enabled = !sftp.busy)
-                    Text("Enable QR invitations. I configured OpenSSH to use ~/.ssh/doxa_authorized_keys and only Doxa manages that file.")
+                    Text("Enable QR invitations. Allow Doxa to manage a marked section of ~/.ssh/authorized_keys. Keep other tools from editing this file during Doxa key updates.")
                 }
             }
             request.fallbackReason?.let { Text(it) }

@@ -157,7 +157,7 @@ private fun ColumnScope.OwnerPanel(link: CloudEnrollment, device: OwnerDevice, d
         }, enabled = !link.busy) { Text("Show one-time QR code") }
     }
     if (claim == null && !link.verified) {
-        Text("Add this entire public line to the account’s ~/.ssh/authorized_keys. Keep the Full-access key. Then verify this device.")
+        Text("Append this entire line to ~/.ssh/authorized_keys outside the Doxa section. Leave the Full-access key in place. Then verify this device.")
         Text("Grant ID\n${device.grantId}", style = MaterialTheme.typography.bodySmall)
         TextButton({ sftp.linking = false; sftp.upgrade() }, enabled = !sftp.busy && !link.busy) {
             Text("Resume SSH setup with this key")
