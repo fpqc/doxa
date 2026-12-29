@@ -14,7 +14,7 @@ When you link a folder, Doxa can scan it again in the background. With folder me
 
 ## When information leaves your device
 
-- **Cloud Library.** When you connect your own SSH/SFTP server, it receives connection and authentication requests. Uploading sends the original file, its name and metadata, and any cover. If you remember an upload choice, later imports can upload automatically. Opening, leaving, or refreshing a cloud book can exchange reading positions, bookmarks, annotations, metadata edits, and identifiers for the book, events, and app installation. Pending changes can retry later. If you approve Cloud Librarian, Doxa installs a program called `doxa-remote` on that account. People with access to the remote files can read the books and records.
+- **Cloud Library.** When you connect your own SSH/SFTP server, it receives connection and authentication requests. Uploading sends the original file, its name and metadata, and any cover. If you remember an upload choice, later imports can upload automatically. Opening, leaving or refreshing a cloud book can exchange reading positions, bookmarks, annotations, visibility, metadata edits, and identifiers for the library, profile, book, events and app installation. Pending changes can retry later. With your approval Doxa can install Cloud Librarian at `~/.local/lib/doxa-remote/gate` on that account. Anyone with access to the underlying server files can read the books and records, including reading data.
 - **Catalogs and downloads.** Browsing or searching an OPDS catalog can send queries, login details, and requests for listings, covers, and books to the catalog and its download hosts. Examples include Project Gutenberg and Standard Ebooks. Downloading fonts or the speech bubble detection model contacts Google Fonts or Hugging Face.
 - **Read Aloud.** Your selected speech engine receives text to speak. It may use a network service. Online voices can send passages, voice settings, and authentication details to providers such as Google Gemini or Fish Audio. Preparing audio ahead of playback can send text you have not heard yet.
 - **AI features.** Dictionary, summary, and recap requests can send selected text, surrounding passages, chapter content, or page images with the prompt and your API credentials to the selected provider, such as Google Gemini or Groq.
@@ -24,11 +24,13 @@ Network services can see your IP address and request details. Their operators co
 
 ## Credentials and backups on Android
 
-In the Debug preview, when you choose to scan a Cloud Library invitation, Doxa asks for camera access. It processes the frames on your device without saving or sending images. The QR code contains the server connection details and a short-lived, one-use SSH key. Show it only to the device you intend to link. Doxa uses the temporary key to contact your server after you approve the invitation. Permanent private keys stay on each device.
+When you scan a Cloud Library invitation, Doxa asks for camera access. It processes the frames on your device without saving or sending images. The QR code contains the SSH address, account, server fingerprint, folder and library identifiers, and a temporary one-use SSH private key. Show it only to a device you control. Doxa contacts your server after you request owner access. The new device shares the same reading history and can delete books or link other devices. Each phone keeps its own permanent private key.
+
+With QR linking enabled, Cloud Librarian manages temporary and linked public keys in a dedicated OpenSSH file on your server. The server stores the device name you choose, public keys and fingerprints, invitation and grant identifiers, profile, approval state and operation times. Receipts can remain after an invitation expires or a device loses access. Closing the QR screen or forgetting a request locally does not cancel a server invitation.
 
 Doxa stores a Cloud Library connection profile and generates a device key in Android Keystore for routine SSH sign-in. The server receives the public key, which identifies an installation. For setup, you can generate a separate Full-access key or provide an existing one. Doxa saves an imported Full-access key in Keystore only when you choose to save it. Doxa uses the passphrase during import and leaves the original file in place. Copying a public key line places that line on the system clipboard.
 
-Forgetting a saved key on the device keeps the connection profile. To revoke server access, remove the matching public line on the server and close existing sessions. Earlier imported sign-in keys remain disabled until you remove the local copy.
+Forgetting a key on the phone cannot revoke server access. For a Cloud Librarian device, disable its grant on the server first. Withdraw the corresponding SSH access and close active sessions. Copies already downloaded to a device remain there. See [SSH access and lost devices](docs/ssh-access.md#troubleshooting).
 
 On Android, Doxa encrypts saved AI provider keys, OPDS catalogs (including login details and addresses), and OPDS stream page templates with keys in Android Keystore. Doxa decrypts those details in memory when needed. Use trusted catalogs over HTTPS and avoid secrets in URLs. Stream page templates stay in device-local storage excluded from backup. The library still stores book identifiers supplied by catalogs, which can themselves be URLs. You may need to reconnect after restoring a backup.
 
@@ -38,7 +40,7 @@ If Android backup is enabled, your backup provider may receive the library datab
 
 ## Removing data and getting help
 
-**Remove download** keeps the remote book. Hiding a book keeps its data. To delete a cloud book, review the scope shown under **Permanently delete** and confirm it. Remote transaction records and deletion markers can remain. Disconnecting a server does not erase it.
+**Remove download** keeps the remote book. Hiding a book keeps its data. To delete a cloud book, review the scope shown under **Permanently delete** and confirm it. Remote transaction records, deletion markers and personal history for the retired book can remain. Disconnecting a server does not erase it.
 
 Clearing app storage or uninstalling removes app-private data on that device. Separately manage linked folders, exports, remote copies, and backups. Keep copies of important books, reading data, and original keys before clearing storage.
 

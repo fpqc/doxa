@@ -37,6 +37,12 @@ Doxa also adds Read Aloud Sync. Turn it on to resume speech at the first visible
 
 In this [16-second demo with sound](docs/demos/read-aloud-sync.mp4?raw=1), a long press starts Alice’s opening paragraph. A tap on the right edge turns the page, and the narrator picks up mid-sentence at “either a waistcoat-pocket.” The gold circles show both touches.
 
+## Cloud Library
+
+Read locally without a Doxa account. To use your own SSH server, [set up a personal SFTP library](docs/ssh-access.md#sftp-only) or use Libre to [install Cloud Librarian](docs/ssh-access.md#first-phone). Android uses schema 4. Older test libraries need a separate folder.
+
+With Cloud Librarian you can [link your other devices by QR code](docs/ssh-access.md#another-phone). This shares the same owner profile, including reading history and permission to delete books. The first phone needs a manually authorized public key. QR linking also requires [one-time OpenSSH configuration](docs/ssh-access.md#enable-qr-invitations-on-the-server).
+
 ## Core Features from upstream
 
 * **Formats:** PDF, EPUB, MOBI/AZW3, FB2, DOCX, ODT/FODT, TXT, Markdown, HTML, and comic archives.
@@ -53,7 +59,7 @@ See [published releases](https://github.com/fpqc/doxa/releases) for downloads. S
 | Edition | Android package | Use |
 | --- | --- | --- |
 | Libre | `io.github.fpqc.doxa.libre` | F-Droid candidate with the optional Cloud Library helper |
-| OSS | `io.github.fpqc.doxa` | Existing Doxa package with SFTP access |
+| OSS | `io.github.fpqc.doxa` | Existing Doxa package without the bundled installer |
 
 Android keeps the two libraries separate. Back up your book files and reading data before removing an installation. Uninstalling erases private app data.
 
