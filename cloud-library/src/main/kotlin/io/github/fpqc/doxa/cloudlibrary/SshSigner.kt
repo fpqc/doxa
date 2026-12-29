@@ -4,6 +4,7 @@ import com.jcraft.jsch.Identity
 import com.jcraft.jsch.JSch
 import com.jcraft.jsch.KeyPair
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
+import io.github.fpqc.doxa.cloudlibrary.v4.AdministratorRequest
 import java.io.*
 import java.math.BigInteger
 import java.security.PrivateKey
@@ -62,6 +63,17 @@ class SshSigner(
     private val blob: ByteArray,
     private val authorize: () -> Unit = {},
 ) {
+    internal fun signAdministratorRequest(claim: AdministratorRequest.Claim): ByteArray {
+        require(blob.contentEquals(java.util.Base64.getDecoder().decode(claim.device.publicData)))
+        val input = claim.signingInput()
+        return Signature.getInstance("SHA256withECDSA").run {
+            authorize()
+            initSign(handle)
+            update(input)
+            sign()
+        }
+    }
+
     internal fun identity() = object : Identity {
         override fun getName() = "Cloud Library"
         override fun getAlgName() = if (handle.algorithm == "RSA") "ssh-rsa" else "ecdsa-sha2-nistp256"

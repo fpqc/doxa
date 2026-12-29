@@ -57,6 +57,9 @@ class OwnerEnrollment(val device: OwnerDevice, private val signer: SshSigner) {
     /** Run again with the new device key after the issuer confirms the fingerprint. */
     fun verify() = restricted { Unit }
 
+    /** Sign a public request locally. Only a separate Full-access login can approve it. */
+    fun requestAdministrator(publicData: String) = AdministratorRequest.issue(device, signer, publicData)
+
     /** Persist the public ID first. The QR buffer is cleared as soon as draw returns or throws. */
     fun issue(invitationId: String, approved: Boolean, draw: (ByteArray) -> Unit): OwnerInvitation {
         require(approved)
