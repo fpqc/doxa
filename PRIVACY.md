@@ -1,6 +1,6 @@
 # Doxa privacy policy
 
-Updated December 28, 2026
+Updated December 29, 2026
 
 [Doxa](https://github.com/fpqc/doxa) is a reader you can use without a Doxa account. You can open and read local books offline. The project does not operate a central library, sell reading data, serve ads, or receive automatic usage analytics or crash reports from the reader.
 
@@ -34,7 +34,11 @@ Guest reading data stays on the device. Friends and Managers can sync reading da
 
 With QR linking enabled, Cloud Librarian manages temporary and linked public keys in a marked section of `~/.ssh/authorized_keys` on your server. The server stores the device name you choose, public keys and fingerprints, invitation and grant identifiers, profile, approval state and operation times. Receipts can remain after an invitation expires or a device loses access. Closing the QR screen or forgetting a request locally does not cancel a server invitation.
 
-Doxa stores a Cloud Library connection profile and generates a device key in Android Keystore for routine SSH sign-in. The server receives the public key, which identifies an installation. For setup, you can generate a separate Full-access key or provide an existing one. Doxa saves an imported Full-access key in Keystore only when you choose to save it. Doxa uses the passphrase during import and leaves the original file in place. Copying a public key line places that line on the system clipboard.
+Doxa stores a Cloud Library connection profile and generates a device key in Android Keystore for routine SSH sign-in. The server receives the public key, which identifies an installation. For setup, you can generate a separate Full-access key or provide an existing one. Doxa saves an imported Full-access key in Keystore only when you choose to save it. Doxa uses the passphrase during import and leaves the original file in place. Copying a public key line places that line on the system clipboard. **Save public key (.pub)** writes the public line to the document provider you choose. A restricted line can include server paths, profile and device identifiers.
+
+**Administrator access.** The administrator QR contains the server address, account, host fingerprint, folder, library and profile identifiers, the linked device grant, public keys, request time and signature. It contains no private key. With your approval, Doxa can add a Full-access public key outside the managed section on the server. This allows commands as the SSH account. Removing the phone from Doxa does not revoke that access.
+
+**SSH passwords.** Doxa does not keep your setup password. If you ask Android to save it, the selected password manager receives the password and an identifier containing the SSH username, host, port and server key fingerprint. **Fill with Android** requests a password for that same identifier. To remove a saved password, use your password manager. Doxa never offers to save a key import passphrase there.
 
 Forgetting a key on the phone cannot revoke server access. For a Cloud Librarian device, disable its grant on the server first. Withdraw the corresponding SSH access and close active sessions. Copies already downloaded to a device remain there. See [SSH access and lost devices](docs/ssh-access.md#troubleshooting).
 

@@ -43,6 +43,8 @@ Read locally without a Doxa account. To use your own SSH server, [set up a perso
 
 With Cloud Librarian you can [link your other devices by QR code](docs/ssh-access.md#another-phone). This shares the same owner profile, including reading history and permission to delete books. The first phone needs a manually authorized public key. To enable QR linking, [allow Doxa to manage a marked section](docs/ssh-access.md#enable-qr-invitations-on-the-server) of `~/.ssh/authorized_keys`. If OpenSSH already reads that file, no root access or sshd changes are needed.
 
+To give another linked owner phone its own SSH login for server administration, [add an administrator](docs/ssh-access.md#add-an-administrator). Ordinary reading and syncing use the restricted device key.
+
 ## Core Features from upstream
 
 * **Formats:** PDF, EPUB, MOBI/AZW3, FB2, DOCX, ODT/FODT, TXT, Markdown, HTML, and comic archives.
