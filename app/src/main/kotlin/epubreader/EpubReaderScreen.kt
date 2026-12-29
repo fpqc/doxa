@@ -1785,8 +1785,10 @@ internal fun EpubReaderHost(
         isTwoPageSpread -> 250
         else -> 400
     }
+    fun canTurnReaderPage() = canTurnPaginatedPage(isPagerInitialized, navigation.isPaginatedReconfigurationRestoring)
+
     val turnReaderPage: suspend (Int, Boolean) -> Unit = turn@{ target, tap ->
-        if (target == paginatedPagerState.currentPage) return@turn
+        if (!canTurnReaderPage() || target == paginatedPagerState.currentPage) return@turn
         manualBrowse()
         val finishTurn = beginReaderTurn()
         try {
@@ -3666,22 +3668,17 @@ internal fun EpubReaderHost(
                 }
 
                 fun navigateReaderPage(targetPage: Int) {
-                    latestBrowseAway()
-                    when {
-                        isNativeVerticalMode -> {
-                            val lastPage = (nativeVerticalTotalPages - 1).coerceAtLeast(0)
-                            verticalScrollRequests.nativeVerticalScrollRequest = targetPage.coerceIn(0, lastPage)
-                        }
-                        else -> {
-                            scope.launch {
-                                val pageCount = paginatedPagerState.pageCount
-                                if (pageCount <= 0) return@launch
-                                val page = targetPage.coerceIn(0, pageCount - 1)
-                                if (page != paginatedPagerState.currentPage) {
-                                    turnReaderPage(page, false)
-                                }
-                            }
-                        }
+                    if (isNativeVerticalMode) {
+                        latestBrowseAway()
+                        val lastPage = (nativeVerticalTotalPages - 1).coerceAtLeast(0)
+                        verticalScrollRequests.nativeVerticalScrollRequest = targetPage.coerceIn(0, lastPage)
+                        return
+                    }
+                    // Key events reach this container even when the reflow overlay covers the pager.
+                    if (!canTurnReaderPage()) return
+                    scope.launch {
+                        val pageCount = paginatedPagerState.pageCount
+                        if (pageCount > 0) turnReaderPage(targetPage.coerceIn(0, pageCount - 1), false)
                     }
                 }
 
@@ -3708,23 +3705,8 @@ internal fun EpubReaderHost(
                         onVerticalStep = { direction ->
                             scrollVerticalReaderBy(verticalScrollRequests.volumeStep(direction))
                         },
-                        onNextPage = {
-                            scope.launch {
-                                val pageCount = paginatedPagerState.pageCount
-                                if (pageCount > 0) {
-                                    val targetPage = (paginatedPagerState.currentPage + 1).coerceAtMost(pageCount - 1)
-                                    if (targetPage != paginatedPagerState.currentPage) {
-                                        turnReaderPage(targetPage, false)
-                                    }
-                                }
-                            }
-                        },
-                        onPrevPage = {
-                            scope.launch {
-                                val targetPage = (paginatedPagerState.currentPage - 1).coerceAtLeast(0)
-                                turnReaderPage(targetPage, false)
-                            }
-                        }
+                        onNextPage = { navigateReaderPageBy(1) },
+                        onPrevPage = { navigateReaderPageBy(-1) }
                     )
                     .epubReaderKeyboardNavigationHandler(
                         enabled = !searchState.isSearchActive,

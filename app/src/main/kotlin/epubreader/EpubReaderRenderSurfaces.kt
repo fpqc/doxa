@@ -566,6 +566,8 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                         }
                                     } else {
                                         scope.launch {
+                                            val restoring = navigation.isPaginatedReconfigurationRestoring
+                                            if (!canTurnPaginatedPage(isPagerInitialized, restoring)) return@launch
                                             paginatedJump.tap(action) { target ->
                                                 tapHint?.onTurn(paginatedPagerState, paginatedJump, target)
                                                 turnReaderPage(target)

@@ -5,6 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EpubPaginatedOpenStateTest {
+    @Test fun turnsWaitForTheAnchorAndResumeDuringBackgroundCounting() {
+        assertFalse(canTurnPaginatedPage(initialized = false, restoring = false))
+        assertFalse(canTurnPaginatedPage(initialized = false, restoring = true))
+        assertFalse(canTurnPaginatedPage(initialized = true, restoring = true))
+        assertTrue(canTurnPaginatedPage(initialized = true, restoring = false))
+        org.junit.Assert.assertEquals(PageWait.COUNTING, pageWait(true, false, counting = true))
+    }
+
     @Test fun onlyOneStatusWhileRebuilding() {
         assertFalse(PageWait.RESTORING.showFooter())
         assertTrue(PageWait.COUNTING.showFooter())
