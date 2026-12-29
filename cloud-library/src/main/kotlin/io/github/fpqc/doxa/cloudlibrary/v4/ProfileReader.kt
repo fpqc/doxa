@@ -72,11 +72,15 @@ private class Checkpoint(
     }
 
     fun encode(): String = Json.encodeToString(LocalProfileArchive(key, scope, rows.values.toList()))
-    fun sync(files: Collection<ProfileFile>, inventory: Inventory? = null) {
-        for (result in sync.sync(store, files.filterNot { it in warnings }, inventory)) {
-            if (result.warning != null) warnings[result.file] = result.warning
+    // An explicit refresh may revalidate a failed file. Delivery in the same pass must
+    // leave it alone, even when other edits can go through.
+    fun refresh(files: Collection<ProfileFile>, inventory: Inventory? = null) {
+        for (result in sync.sync(store, files, inventory)) {
+            if (result.warning == null) warnings.remove(result.file)
+            else warnings[result.file] = result.warning
         }
     }
+    fun deliver() = refresh(sync.pending().filterNot { it in warnings })
     val warning get() = warnings.values.firstOrNull()
     fun blocked(kind: ProfileKind) = ProfileFile(kind, scope) in warnings
 }
@@ -100,7 +104,7 @@ class ProfileBook internal constructor(
     fun history() = EventHistory(scope, kinds.flatMap { kind -> rows(kind).map { LibraryEvent.mint(it.jsonObject) } })
 
     /** A previously saved checkpoint can retry after a process death, including a lost final reply. */
-    fun pull() = state.sync((kinds + ProfileKind.PROGRESS).map(::file))
+    fun pull() = state.refresh((kinds + ProfileKind.PROGRESS).map(::file))
     fun queuePosition(position: JsonObject) = state.sync.enqueue(file(ProfileKind.PROGRESS), position)
 
     fun queue(events: List<LibraryEvent>) {
@@ -127,7 +131,7 @@ class ProfileBook internal constructor(
     }
 
     /** Persist checkpoint() after queueing and before this call. */
-    fun deliver() = state.sync(state.sync.pending())
+    fun deliver() = state.deliver()
 }
 
 data class ProfileShelf(val id: String, val name: String, val order: Long, val members: Set<BookGeneration>)
@@ -139,7 +143,7 @@ class ProfileShelves internal constructor(private val store: ProfileStore, saved
     private val library = store.access.owner.binding.libraryId
     val warning get() = state.warning
     fun checkpoint() = state.encode()
-    fun sync(inventory: Inventory? = null) = state.sync(listOf(file), inventory)
+    fun sync(inventory: Inventory? = null) = state.refresh(listOf(file), inventory)
     fun view(live: Set<BookGeneration>) = state.sync.shelves(live).map {
         ProfileShelf(it.shelfId, it.name, it.order, it.members)
     }

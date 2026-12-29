@@ -146,6 +146,69 @@ class ProfileReaderTest {
         for ((file, value) in untouched) assertEquals(value, cloud.rows[file])
     }
 
+    @Test fun explicitPullRechecksMissingNotesBeforeSendingPendingEdits() {
+        val cloud = Memory()
+        val handle = ProfileReader(cloud).book(book)
+        fun bookmark(page: Int) = writer.draft(clock, page.toLong(), "bookmark", item(), null, buildJsonObject {
+            put("action", "create")
+            putJsonObject("fields") { putJsonObject("locator") { put("pageIndex", page) } }
+        })!!
+        val first = bookmark(1)
+        val second = bookmark(2)
+        val file = ProfileFile(ProfileKind.NOTES, book)
+        handle.queue(listOf(first))
+        handle.deliver()
+        val original = cloud.rows.getValue(file)
+        cloud.rows.remove(file)
+        handle.pull()
+        assertFalse(handle.annotationsAvailable)
+        handle.queue(listOf(second))
+        handle.queuePosition(progressRow(book, device))
+        cloud.reads.clear()
+        handle.deliver()
+        assertEquals(listOf(ProfileKind.PROGRESS), cloud.reads)
+        handle.pull()
+        assertTrue(handle.hasPending)
+        assertNotNull(handle.warning)
+        assertFalse(file in cloud.rows)
+        assertEquals(setOf(first, second), handle.history().facts)
+
+        cloud.rows[file] = original
+        handle.pull()
+        assertNull(handle.warning)
+        assertTrue(handle.annotationsAvailable)
+        assertFalse(handle.hasPending)
+        assertEquals(2, cloud.writes.count { it == ProfileKind.NOTES })
+        val peer = ProfileReader(cloud).book(book)
+        peer.pull()
+        assertEquals(setOf(first, second), peer.history().facts)
+    }
+
+    @Test fun shelfRetryAfterLostReplyAcceptsPeerRenameWithoutReplayingCreation() {
+        val cloud = Memory()
+        val reader = ProfileReader(cloud)
+        val handle = reader.shelves()
+        val live = setOf(book)
+        val shelf = ProfileShelf(item(), "Before", 1L, live)
+        handle.queue(device, clock, live, emptyList(), listOf(shelf), emptySet())
+        cloud.lose = ProfileKind.BOOKSHELVES
+        handle.sync()
+        assertNotNull(handle.warning)
+        cloud.lose = null
+
+        val peer = reader.shelves()
+        peer.sync()
+        val renamed = shelf.copy(name = "After")
+        peer.queue(random(), clock.copy(deviceTime = clock.deviceTime + 1), live,
+            peer.view(live), listOf(renamed), emptySet())
+        peer.sync()
+        assertNull(peer.warning)
+        handle.sync()
+        assertNull(handle.warning)
+        assertEquals(listOf(renamed), handle.view(live))
+        assertEquals(2, cloud.writes.size)
+    }
+
     @Test fun outboxRejectsAChangedAccessBindingOrGenerationBeforeAnyRemoteRead() {
         val state = ProfileReader(Memory()).book(book)
         state.queuePosition(progressRow(book, device))
