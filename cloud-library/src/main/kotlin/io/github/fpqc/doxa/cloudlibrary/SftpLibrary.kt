@@ -4,6 +4,7 @@ import com.jcraft.jsch.*
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import io.github.fpqc.doxa.cloudlibrary.v4.deviceFingerprint
 import io.github.fpqc.doxa.cloudlibrary.v4.installPasswordKey
+import io.github.fpqc.doxa.cloudlibrary.v4.retireOwnerLogin
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.Base64
@@ -53,6 +54,34 @@ class SftpLibrary(
         JschHost(authenticate(requireCredential = true)).use { session ->
             guard()
             session.installPasswordKey(id, publicData, guard)
+        }
+    }
+
+    /**
+     * For a locally generated Owner credential only. The caller checks generation provenance
+     * and retains the local key until the server acknowledges removal of its exact public line.
+     * A promoted reading device uses its grant ID in the tag instead of the Owner key ID.
+     */
+    fun removeGeneratedOwnerKey(keyId: String, requestedBy: String?, publicData: String,
+                                approvedFingerprint: String, confirmed: Boolean, exclusive: Boolean, guard: () -> Unit) {
+        require(confirmed && exclusive && pin != null && signer != null && privateKey == null && password.isEmpty())
+        require(uuidName.matches(keyId) && keyId[14] == '4')
+        require(requestedBy == null || (uuidName.matches(requestedBy) && requestedBy[14] == '4'))
+        require(deviceFingerprint(publicData) == approvedFingerprint)
+        require(signer.identity().publicKeyBlob.contentEquals(Base64.getDecoder().decode(publicData)))
+        guard()
+        val ssh = try {
+            authenticate(requireCredential = true)
+        } catch (e: UntrustedServer) {
+            throw e
+        } catch (e: SetupFailure) {
+            throw e
+        } catch (_: Exception) {
+            throw SetupFailure("Could not sign in with this Owner key. Check the connection and confirm the key in authorized_keys.")
+        }
+        JschHost(ssh).use { session ->
+            guard()
+            session.retireOwnerLogin(keyId, requestedBy, publicData, guard)
         }
     }
 

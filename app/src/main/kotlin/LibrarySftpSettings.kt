@@ -111,31 +111,69 @@ private fun ManageAccess(sftp: LibrarySftp) {
     var forget by remember { mutableStateOf<String?>(null) }
     val close = { sftp.accessPanel = false }
     forget?.let { item ->
+        val owner = vault.admin?.takeUnless { item == "device key" }
+        val unknown = item != "device key" && vault.hasAdmin && owner == null
+        val generated = owner?.ownsServerEntry == true
+        val activity = LocalActivity.current
+        var absent by remember(item, owner) { mutableStateOf(false) }
+        var exclusive by remember(item, owner) { mutableStateOf(false) }
+        val remoteRemoval = generated && !absent
         AlertDialog(onDismissRequest = { forget = null }, title = { Text("Forget $item?") },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (item != "device key" && vault.hasAdmin) {
                         Text("If this is your last working Owner key, you may have to repeat manual setup. Test another Owner login before continuing.",
                             color = MaterialTheme.colorScheme.error)
-                        Text("Forgetting this key permanently deletes it from this phone. Its public key stays in authorized_keys on the server.")
+                        if (generated && owner != null) {
+                            with(owner.binding) { Text("$account@$host:$port") }
+                            Text("Doxa will remove this generated public key from authorized_keys, then permanently delete its private key from this phone. Existing SSH sessions stay open.")
+                        } else if (unknown) {
+                            Text("This phone can’t identify the old key. Check the server manually before clearing this entry.")
+                        } else {
+                            Text("This key was supplied separately. Forgetting the local copy leaves the original file and server entry untouched.")
+                        }
                     } else Text("Deleting a key on this device is permanent. Keep another way to sign in.")
-                    Text("To revoke SSH access, remove the matching line from authorized_keys and close existing sessions.")
+                    if (item != "Owner key" && vault.device != null)
+                        Text("Remove the matching SFTP device line from authorized_keys separately.")
                     if (item != "device key" && vault.pairedGrant != null)
                         Text("This also deletes the paired reading key and ends everyday access on this phone. Revoke its device grant separately. Other phones keep their access.")
                     if (item != "Owner key") vault.device?.let { PublicLine("Device key", it) }
-                    if (item != "device key") vault.admin?.let { PublicLine("Owner key", it) }
+                    owner?.let { PublicLine("Owner key", it) }
                     Text(if (item == "connection") "All saved keys and the profile will be forgotten. Downloaded books stay."
                         else "Your connection profile and downloaded books stay.")
+                    if (remoteRemoval) Row {
+                        Checkbox(exclusive, { exclusive = it })
+                        Text("No one else is editing SSH keys. Remove the exact public line shown above.")
+                    }
+                    if (generated || unknown) Row {
+                        Checkbox(absent, { absent = it; exclusive = false })
+                        Text("I checked the server. This key was never installed or has already been removed.")
+                    }
                 }
             }, dismissButton = { TextButton({ forget = null }) { Text("Cancel") } },
-            confirmButton = { TextButton({
-                when (item) {
-                    "connection" -> { close(); sftp.forgetRemote() }
-                    "device key" -> sftp.clearSignIn()
-                    else -> sftp.clearAdmin()
+            confirmButton = {
+                val allow = ready && (!unknown || absent) && (!remoteRemoval || (exclusive && activity != null))
+                TextButton({
+                    when {
+                        item == "device key" -> { forget = null; sftp.clearSignIn() }
+                        remoteRemoval -> {
+                            val target = requireNotNull(owner).binding.destination()
+                            sftp.authenticate(requireNotNull(activity), target, forRetirement = true) {
+                                if (forget == item && vault.admin == owner && exclusive && !absent) {
+                                    forget = null
+                                    sftp.forgetAccess(owner, item == "connection", false, sftp.authorization.guard(target))
+                                }
+                            }
+                        }
+                        else -> {
+                            forget = null
+                            sftp.forgetAccess(owner, item == "connection", absent)
+                        }
+                    }
+                }, enabled = allow) {
+                    Text(if (remoteRemoval) "Remove and forget" else "Forget locally", color = MaterialTheme.colorScheme.error)
                 }
-                forget = null
-            }, enabled = ready) { Text("Forget", color = MaterialTheme.colorScheme.error) } })
+            })
         return
     }
     AlertDialog(onDismissRequest = close, title = { Text("Manage access") }, text = {

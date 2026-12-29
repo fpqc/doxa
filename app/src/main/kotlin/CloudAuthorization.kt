@@ -70,10 +70,11 @@ internal class CloudAuthorization(private val now: () -> Long = SystemClock::ela
 internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestination,
                                       forReader: Boolean = false, forAdministrator: Boolean = false, forUsers: Boolean = false,
                                       forHandoff: Boolean = false, forInvitedOwner: Boolean = false,
-                                      forOwnerInvite: Boolean = false, proceed: () -> Unit) {
+                                      forOwnerInvite: Boolean = false, forRetirement: Boolean = false, proceed: () -> Unit) {
     fun activeScreen() = when {
         forInvitedOwner -> linking && !readers.showing && (invitedOwner.showing || invitedOwner.pending)
         forOwnerInvite -> linking && !readers.showing && users.canManage && ownerInvite.reply != null
+        forRetirement -> accessPanel && !linking && !busy && !client.working
         forAdministrator -> accessPanel && administrators.showing
         forUsers -> accessPanel && users.showing
         forHandoff -> accessPanel && handoff.showing
@@ -91,7 +92,7 @@ internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestinat
         }
     }
     if (!activeScreen()) return
-    val fresh = forAdministrator || forHandoff || forInvitedOwner || forOwnerInvite
+    val fresh = forAdministrator || forHandoff || forInvitedOwner || forOwnerInvite || forRetirement
     if (!fresh && authorization.authorized(endpoint)) return proceed()
     if (!activity.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
         failure("An Owner key requires a secure screen lock. Set a PIN, pattern or password in Android Settings, or link an existing library with a device key.")

@@ -282,7 +282,7 @@ class RemoteLibraryRecoveryTest {
             ui.clearSignIn()
             assertEquals(reason, ui.message)
             ui.message = null
-            ui.forgetRemote()
+            ui.forgetAccess(null, connection = true, confirmedAbsent = false)
             assertEquals(reason, ui.message)
             assertFalse(ui.busy)
             assertTrue(ui.vault.saved)

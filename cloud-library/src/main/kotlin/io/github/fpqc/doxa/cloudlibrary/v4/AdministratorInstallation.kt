@@ -57,17 +57,25 @@ internal fun Host.installCompanion(
         device.publicData, commandPath(home), device.profileId), recheck)
 }
 
-/** Only an explicitly approved password login can create a first independent shell login. */
+/** A fresh password or independent setup key can authorize the first generated Owner login. */
 internal fun Host.installPasswordKey(id: String, publicData: String, guard: () -> Unit) {
     require(uuidName.matches(id) && id[14] == '4')
     deviceFingerprint(publicData)
     publishKey(PASSWORD_KEY_COMMAND, listOf(id, publicData), guard)
 }
 
+/** Only this credential's pinned, authenticated login may retire its public line. */
+internal fun Host.retireOwnerLogin(keyId: String, requestedBy: String?, publicData: String, guard: () -> Unit) {
+    val command = if (requestedBy == null) REMOVE_OWNER_COMMAND else REMOVE_PROMOTED_COMMAND
+    publishKey(command, listOf(requestedBy ?: keyId, publicData), guard)
+}
+
 private fun Host.publishKey(command: String, values: List<String>, recheck: () -> Unit) {
     val password = command == PASSWORD_KEY_COMMAND
     val companion = command == COMPANION_COMMAND
+    val retiring = command == REMOVE_OWNER_COMMAND || command == REMOVE_PROMOTED_COMMAND
     val uncertain = when {
+        retiring -> "Could not confirm removal. Check authorized_keys from another login before retrying or deleting the local Owner key."
         password -> "Could not confirm the SSH key change. Try signing in with the saved key before retrying setup."
         companion -> "Could not confirm the device line. Verify this device in Link devices before retrying."
         else -> UNCERTAIN
@@ -96,9 +104,15 @@ private fun Host.publishKey(command: String, values: List<String>, recheck: () -
     } catch (e: Exception) {
         if (sent) throw SetupFailure(uncertain)
         if (e is SetupFailure && e.reason != "Remote command did not complete") throw e
+        if (retiring) throw SetupFailure("Check SSH command access and /usr/bin/python3 before trying to remove this Owner key again.")
         if (password || companion) throw SetupFailure("Check SSH command access and /usr/bin/python3, or add the saved public key manually.")
         throw SetupFailure("Could not check SSH access. Check Python 3 and allow two SSH sessions, then retry.")
     }
+    if (retiring && sent && response != 'K'.code) throw SetupFailure(uncertain)
+    if (retiring && response == 'P'.code)
+        throw SetupFailure("Removing the Owner key needs /usr/bin/python3. Check authorized_keys from another login.")
+    if (retiring && (response == 'C'.code || response == 'M'.code))
+        throw SetupFailure("Could not match one unchanged Owner key outside the managed section. Check authorized_keys for edits or duplicates.")
     when (response) {
         'K'.code -> if (!sent) throw SetupFailure(uncertain)
         'B'.code -> throw SetupFailure("A library or SSH key change is in progress. Wait for it to finish and try again.")
@@ -179,17 +193,17 @@ def snapshot(ssh, name=keys):
         check(b"\0" not in data, "C")
         return meta.st_ino, meta.st_ctime_ns, data
 
-def contains(data, marker, tag, blob, line):
+def locate(data, marker, tag, blob, line):
     marks = []
-    found = False
+    found = None
     offset = 0
     for part in data.split(b"\n"):
         row = part + b"\n"
         if part.lstrip().startswith((b"# BEGIN DOXA", b"# END DOXA", b"# doxa-managed-")):
             marks.append((offset, row))
         if row == line:
-            check(not found and len(marks) != 1 and offset + len(row) <= len(data), "C")
-            found = True
+            check(found is None and len(marks) != 1 and offset + len(row) <= len(data), "C")
+            found = offset
         else:
             check(blob[:-2] not in part and tag not in part, "C")
         offset += len(row)
@@ -208,10 +222,11 @@ def contains(data, marker, tag, blob, line):
     check(header == starts + hashlib.sha256(body).hexdigest().encode() + b"\n", "M")
     return found
 
-def publish(primary, companion=False, invited_owner=False):
+def publish(primary, companion=False, invited_owner=False, retire=False):
     # The command fixes the policy. No stdin field can select the bootstrap path.
     marker = None
-    if not primary:
+    account_only = primary or retire
+    if not account_only:
         root = field(rb"/[a-zA-Z0-9._/-]+").decode()
         identity = field(rb"[0-9]+-[0-9]+").decode()
         marker = field(rb"[0-9a-f]{64}")
@@ -250,13 +265,18 @@ def publish(primary, companion=False, invited_owner=False):
         fcntl.flock(ssh, fcntl.LOCK_EX | fcntl.LOCK_NB)
         prior = snapshot(ssh)
     except FileNotFoundError:
-        check(primary or companion, "M")
+        check(not retire and (primary or companion), "M")
     old = prior[2] if prior is not None else b""
     if companion and not links and b"# BEGIN DOXA" not in old:
         marker = None
-    found = contains(old, marker, tag, blob, line)
-    # Prepend so the existing file, including any unterminated final line, stays intact.
-    updated = old if found else line + old
+    offset = locate(old, marker, tag, blob, line)
+    if retire:
+        # Splice the one validated line, retaining all other bytes exactly.
+        check(offset is not None, "C")
+        updated = old[:offset] + old[offset+len(line):]
+    else:
+        # Prepend so the existing file, including any unterminated final line, stays intact.
+        updated = old if offset is not None else line + old
     check(len(updated) <= limit, "F")
     print("R", end="", flush=True)
     check(source.read(2) == b"Y", "C")
@@ -282,13 +302,13 @@ def publish(primary, companion=False, invited_owner=False):
         check(prior[0] == inode and not prior[2], "C")
 
     def current():
-        if not primary:
+        if not account_only:
             check(os.path.samestat(os.fstat(library), os.fstat(walk(root))), "C")
             check(os.path.samestat(os.fstat(lock), os.fstat(regular(library, "lock"))), "C")
         check(os.path.samestat(os.fstat(ssh), os.fstat(account(home_dir()))), "C")
         return snapshot(ssh)
 
-    if not found:
+    if updated != old:
         temp = ".pending-" + os.urandom(16).hex()
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
         fd = os.open(temp, flags, 0o600, dir_fd=ssh)
@@ -330,3 +350,5 @@ internal const val ADMINISTRATOR_COMMAND = KEY_TRANSACTION + "False" + KEY_RESUL
 internal const val OWNER_KEY_COMMAND = KEY_TRANSACTION + "False, False, True" + KEY_RESULT
 internal const val COMPANION_COMMAND = KEY_TRANSACTION + "False, True" + KEY_RESULT
 internal const val PASSWORD_KEY_COMMAND = KEY_TRANSACTION + "True" + KEY_RESULT
+internal const val REMOVE_OWNER_COMMAND = KEY_TRANSACTION + "True, retire=True" + KEY_RESULT
+internal const val REMOVE_PROMOTED_COMMAND = KEY_TRANSACTION + "False, retire=True" + KEY_RESULT

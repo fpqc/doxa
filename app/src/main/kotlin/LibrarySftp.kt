@@ -358,7 +358,7 @@ internal class LibrarySftp(
         message = "Device key forgotten. Profile and downloads kept. Revoke the old public key on the server."
     }
 
-    fun forgetRemote() = runTask {
+    private suspend fun forgetConnection() {
         if (remote.queue.snapshot().isNotEmpty()) throw SetupFailure("Finish or cancel pending transfers before forgetting this library.")
         reconnectError = null
         cancelRequest()
@@ -449,9 +449,32 @@ internal class LibrarySftp(
         }
     }
 
-    fun clearAdmin() = runTask(cleanup = true) {
-        forgetOwner()
-        message = "Owner key forgotten on this phone. Remove the matching SSH line and revoke the device grant separately on the server."
+    fun forgetAccess(expected: CloudKey?, connection: Boolean, confirmedAbsent: Boolean,
+                     authorize: (() -> Unit)? = null) = runTask(cleanup = !connection) {
+        try {
+            if (client.working || remote.provider?.state?.isOwnerFallback == true)
+                throw SetupFailure("Finish all transfers and any personal SFTP session before forgetting access.")
+            if (connection && remote.queue.snapshot().isNotEmpty())
+                throw SetupFailure("Finish or cancel pending transfers before forgetting this library.")
+            if (vault.hasAdmin && expected == null && !confirmedAbsent)
+                throw SetupFailure("The saved key is unreadable. Check authorized_keys on the server before removing the local entry.")
+            retireOwnerEntry(expected, { vault.admin }, confirmedAbsent, remove = { key ->
+                vault.retireGenerated(key, requireNotNull(authorize))
+            }, local = {
+                if (connection) {
+                    accessPanel = false
+                    forgetConnection()
+                } else {
+                    val paired = vault.pairedGrant != null
+                    forgetOwner()
+                    message = when {
+                        expected?.ownsServerEntry == true && !confirmedAbsent ->
+                            "Owner key removed from the server and this phone."
+                        else -> "Owner key forgotten on this phone. Server entries were left unchanged."
+                    } + if (paired) " Revoke the reading grant separately from another device." else ""
+                }
+            })
+        } finally { authorization.lock() }
     }
 
     fun generateAdmin(target: SftpDestination) = runTask {

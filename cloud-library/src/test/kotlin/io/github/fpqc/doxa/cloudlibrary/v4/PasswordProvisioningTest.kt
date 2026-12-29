@@ -31,6 +31,7 @@ class PasswordProvisioningTest {
     @get:Rule val temp = TemporaryFolder()
     private val secret = UUID.randomUUID().toString()
     private val id = UUID.randomUUID().toString()
+    private val grantId = UUID.randomUUID().toString()
     private val pair = KeyPairGenerator.getInstance("EC").apply {
         initialize(ECGenParameterSpec("secp256r1"))
     }.generateKeyPair()
@@ -48,6 +49,7 @@ class PasswordProvisioningTest {
     private val ssh get() = owner.resolve(".ssh")
     private val keys get() = ssh.resolve("authorized_keys")
     @Volatile private var commandDenied = false
+    @Volatile private var loseRemovalReply = false
 
     private fun password(user: String = "owner", portPin: String? = pin, input: String = secret) =
         SftpLibrary("127.0.0.1", server.port, user, "/books", portPin, input)
@@ -55,6 +57,13 @@ class PasswordProvisioningTest {
         SftpLibrary("127.0.0.1", server.port, user, "/books", serverPin, "", signer = signer).verifyFullAccessKey()
     private fun add(login: SftpLibrary = password(), guard: () -> Unit = {}) =
         login.installFullAccessKey(id, blob, fingerprint, true, true, guard)
+
+    private fun ownerLogin(serverPin: String = pin) =
+        SftpLibrary("127.0.0.1", server.port, "owner", "/books", serverPin, "", signer = signer)
+    private fun retire(login: SftpLibrary = ownerLogin(), requestedBy: String? = null, publicData: String = blob,
+                       approved: String = fingerprint, confirmed: Boolean = true, exclusive: Boolean = true,
+                       guard: () -> Unit = {}) =
+        login.removeGeneratedOwnerKey(id, requestedBy, publicData, approved, confirmed, exclusive, guard)
 
     private fun fixture(noCredentials: Boolean = false, body: () -> Unit) {
         assumeTrue(System.getProperty("os.name") == "Linux" && File("/usr/bin/python3").canExecute())
@@ -74,12 +83,21 @@ class PasswordProvisioningTest {
         }
         server.setPublickeyAuthenticator { name, publicKey, _ ->
             val file = homes.getValue(name).resolve(".ssh/authorized_keys")
-            file.exists() && file.readLines().contains("restrict " + PublicKeyEntry.toString(publicKey) + " doxa-full-" + id)
+            val prefix = "restrict " + PublicKeyEntry.toString(publicKey)
+            file.exists() && file.readLines().any {
+                it == "$prefix doxa-full-$id" || it == "$prefix doxa-admin-$grantId"
+            }
         }
         server.setCommandFactory { channel, command ->
-            require(command == PASSWORD_KEY_COMMAND || command == FULL_ACCESS_PROOF)
+            val retiring = command == REMOVE_OWNER_COMMAND || command == REMOVE_PROMOTED_COMMAND
+            require(retiring || command == PASSWORD_KEY_COMMAND || command == FULL_ACCESS_PROOF)
             commands.incrementAndGet()
-            val action = if (commandDenied) "printf unavailable" else command
+            val action = when {
+                commandDenied -> "printf unavailable"
+                // Forward the readiness byte, drain the response but drop the commit acknowledgement.
+                retiring && loseRemovalReply -> "{ $command; } | { dd bs=1 count=1 2>/dev/null; cat >/dev/null; }"
+                else -> command
+            }
             val home = homes.getValue(channel.session.username)
             InvertedShellWrapper(ProcessShell("/bin/sh", "-c",
                 "cd \"\$1\" && export HOME=\"\$1\" && " + action, "fixture", home.path))
@@ -144,8 +162,75 @@ class PasswordProvisioningTest {
         }
         assertThrows(SetupFailure::class.java) { add() }
         assertThrows(SetupFailure::class.java) { verify() }
+        assertThrows(SetupFailure::class.java) { retire() }
         assertEquals(0, commands.get())
         assertFalse(ssh.exists())
+    }
+
+    @Test(timeout = 60_000) fun retiresExactExportedAndPromotedLinesWithoutChangingOtherBytes() = fixture {
+        add()
+        val marker = "a".repeat(64)
+        val body = "restrict,command=\"internal-sftp\" ecdsa-sha2-nistp256 ${newDevicePublicKey()} existing\n"
+        val managed = "# BEGIN DOXA MANAGED KEYS v1 $marker ${body.encodeToByteArray().sha()}\n$body" +
+            "# END DOXA MANAGED KEYS v1 $marker\n"
+        val independent = "restrict ecdsa-sha2-nistp256 ${newDevicePublicKey()} doxa-full-${UUID.randomUUID()}\n"
+        val tail = "# manual entry without final newline"
+        val expected = (independent + managed + tail).encodeToByteArray()
+        keys.writeText(independent + line + managed + tail)
+        retire()
+        assertArrayEquals(expected, keys.readBytes())
+        assertThrows(SetupFailure::class.java) { verify() }
+        keys.writeText(independent + managed + "restrict $key doxa-admin-$grantId\n" + tail)
+        retire(requestedBy = grantId)
+        assertArrayEquals(expected, keys.readBytes())
+        assertFalse(other.resolve(".ssh").exists())
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(keys.toPath())))
+    }
+
+    @Test(timeout = 60_000) fun retirementRequiresTheExactSignerConsentAndUnchangedRemoteLine() = fixture {
+        add()
+        val before = commands.get()
+        assertThrows(IllegalArgumentException::class.java) { retire(confirmed = false) }
+        assertThrows(IllegalArgumentException::class.java) { retire(exclusive = false) }
+        assertThrows(IllegalArgumentException::class.java) { retire(login = password()) }
+        assertThrows(IllegalArgumentException::class.java) { retire(approved = "wrong") }
+        val another = newDevicePublicKey()
+        assertThrows(IllegalArgumentException::class.java) {
+            retire(publicData = another, approved = deviceFingerprint(another))
+        }
+        assertThrows(UntrustedServer::class.java) { retire(login = ownerLogin("wrong pin")) }
+        assertEquals(before, commands.get())
+        val expired = assertThrows(SetupFailure::class.java) {
+            retire { if (commands.get() > before) throw SetupFailure("Approval expired") }
+        }
+        assertEquals("Approval expired", expired.reason)
+        assertThrows(SetupFailure::class.java) { retire(requestedBy = grantId) }
+        assertEquals(line, keys.readText())
+
+        val marker = "a".repeat(64)
+        val managed = "# BEGIN DOXA MANAGED KEYS v1 $marker ${line.encodeToByteArray().sha()}\n$line" +
+            "# END DOXA MANAGED KEYS v1 $marker\n"
+        for (bad in listOf(line + line, line + line.replace(blob, another),
+            line + line.replace("doxa-full-$id", "manual"), managed)) {
+            keys.writeText(bad)
+            assertThrows(SetupFailure::class.java) { retire() }
+            assertEquals(bad, keys.readText())
+        }
+        keys.writeText(line)
+        var checks = 0
+        val edited = line.replace("restrict ", "restrict,command=\"internal-sftp\" ")
+        assertThrows(SetupFailure::class.java) {
+            retire { if (++checks == 2) keys.writeText(edited) }
+        }
+        assertEquals(edited, keys.readText())
+    }
+
+    @Test(timeout = 60_000) fun retirementDoesNotInferFailureAfterLosingTheAcknowledgement() = fixture {
+        add()
+        loseRemovalReply = true
+        val failure = assertThrows(SetupFailure::class.java) { retire() }
+        assertTrue(failure.reason.contains("another login"))
+        assertEquals("", keys.readText())
     }
 
     @Test(timeout = 60_000) fun preservesManagedKeysAndRefusesConflictsOrLinks() = fixture {
