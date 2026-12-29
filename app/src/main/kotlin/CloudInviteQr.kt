@@ -39,9 +39,13 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 
 /** Draw on whole pixels. No QR image is saved, shared or copied into accessibility text. */
 @Composable
-internal fun CloudInviteQr(code: CloudInviteCode, modifier: Modifier = Modifier) {
+internal fun CloudInviteQr(
+    code: CloudInviteCode,
+    modifier: Modifier = Modifier,
+    description: String = "One-time device invitation. Scan in Doxa on your other device.",
+) {
     Canvas(modifier.fillMaxWidth().aspectRatio(1f).semantics {
-        contentDescription = "One-time device invitation. Scan in Doxa on your other device."
+        contentDescription = description
     }) {
         drawRect(Color.White)
         val pitch = (size.minDimension / code.size).toInt().coerceAtLeast(1)
@@ -64,7 +68,12 @@ internal fun CloudInviteQr(code: CloudInviteCode, modifier: Modifier = Modifier)
 }
 
 @Composable
-internal fun CloudJoinScanner(onScan: (ByteArray) -> Unit, onDismiss: () -> Unit) {
+internal fun CloudJoinScanner(
+    onScan: (ByteArray) -> Unit,
+    onDismiss: () -> Unit,
+    title: String = "Scan invitation",
+    source: String = "the invitation on your other device",
+) {
     val context = LocalContext.current
     var allowed by remember {
         mutableStateOf(context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -79,7 +88,7 @@ internal fun CloudJoinScanner(onScan: (ByteArray) -> Unit, onDismiss: () -> Unit
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
-        title = { Text("Scan invitation") },
+        title = { Text(title) },
         text = {
             BoxWithConstraints {
                 val viewport = maxHeight
@@ -88,7 +97,7 @@ internal fun CloudJoinScanner(onScan: (ByteArray) -> Unit, onDismiss: () -> Unit
                         !allowed -> Text(if (denied) {
                             "Camera permission was denied. Allow camera access in Android app settings and try again."
                         } else {
-                            "Doxa needs camera access to scan the invitation on your other device. Frames stay on this device."
+                            "Doxa needs camera access to scan $source. Frames stay on this device."
                         })
                         error -> Text("Doxa couldn’t open the camera. Check camera access, close other camera apps and try again.")
                         else -> {

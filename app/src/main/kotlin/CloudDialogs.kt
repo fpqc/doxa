@@ -42,13 +42,33 @@ private fun CheckLine(text:String,value:Boolean,change:(Boolean)->Unit) {
 @Composable
 internal fun CloudOptions(client:PrimaryLibrary) {
     val data=client.index
-    val ready=client.manager.provider!=null && !client.working
     client.catalogMessage?.let { Text(it) }
     Text("Library details",style=MaterialTheme.typography.titleMedium)
     data?.let { Text(it.books.size.toString()+" books · Last updated "+date(it.checked)) }
+    if (client.canManageLibrary) LibraryManagement(client)
+    else if (client.canSyncReading)
+        Text("Download books and sync reading progress, annotations, hidden books and shelves with this profile. Metadata edits stay on this device.")
+    else Text("Download books to read here. Progress, annotations, hidden books, shelves and metadata edits stay on this device.")
+    for(id in client.hidden) {
+        TextButton({ client.hide(id,false) }) { Text("Unhide "+(client.ui.catalog.value.books[id]?.name ?: id.take(12))) }
+    }
+    for(note in client.reading.conflicts) {
+        TextButton({ client.reading.reviewing=note }) {
+            Badge { Text("Conflict") }
+            Text(" "+(client.ui.catalog.value.books[note.id]?.name ?: "Note"))
+        }
+    }
+    if (client.ui.transfers.active == null) TransferLine(client)
+}
+
+@Composable
+private fun LibraryManagement(client:PrimaryLibrary) {
+    val data=client.index
+    val ready=client.manager.provider!=null && !client.working
     Text("Add books through Doxa. Metadata edits stay in Doxa. Other apps still see the original file.")
     for((key,label) in listOf("wifi" to "Upload only on Wi-Fi","verify" to "Verify SFTP uploads automatically on Wi-Fi")) {
-        var checked by remember(client.library,key) { mutableStateOf(client.enabled(key)) }
+        if (key == "verify" && client.manager.state?.mode != Mode.SFTP) continue
+        var checked by remember(client.manager.state,key) { mutableStateOf(client.enabled(key)) }
         CheckLine(label,checked) { checked=it;client.remember(key,it) }
     }
     TextButton({ client.resetChoice() }) { Text("Ask again when adding books") }
@@ -85,16 +105,6 @@ internal fun CloudOptions(client:PrimaryLibrary) {
             confirmButton={ TextButton(client::startFresh,enabled=ready) { Text("Recover as a new book") } },
             dismissButton={ TextButton({ client.recovery=null }) { Text("Cancel") } })
     }
-    for(id in client.hidden) {
-        TextButton({ client.hide(id,false) }) { Text("Unhide "+(client.ui.catalog.value.books[id]?.name ?: id.take(12))) }
-    }
-    for(note in client.reading.conflicts) {
-        TextButton({ client.reading.reviewing=note }) {
-            Badge { Text("Conflict") }
-            Text(" "+(client.ui.catalog.value.books[note.id]?.name ?: "Note"))
-        }
-    }
-    if (client.ui.transfers.active == null) TransferLine(client)
 }
 
 @Composable
@@ -177,7 +187,7 @@ internal fun CloudDialogs(client:PrimaryLibrary) {
         return
     }
     val batch=client.batch
-    if(batch.isNotEmpty()) {
+    if(client.canManageLibrary && batch.isNotEmpty()) {
         var save by remember(batch) { mutableStateOf(false) }
         AlertDialog(onDismissRequest={ client.answer(false,false) },title={ Text("Add to your cloud library?") },
             text={ Column { Text("Choose where to keep "+batch.size+" book(s).")
@@ -186,7 +196,7 @@ internal fun CloudDialogs(client:PrimaryLibrary) {
             confirmButton={ TextButton({ client.answer(true,save) }) { Text("Upload to cloud") } })
         return
     }
-    client.extractionPrompt?.let { row ->
+    client.extractionPrompt?.takeIf { client.canManageLibrary }?.let { row ->
         val dismiss={ client.extractionPrompt=null }
         AlertDialog(onDismissRequest=dismiss,title={ Text("Re-extract metadata?") },
             text={ Text("Doxa can recover metadata from this device’s copy. The original file and record will stay unchanged. Covers stay on this device.") },
@@ -194,21 +204,25 @@ internal fun CloudDialogs(client:PrimaryLibrary) {
             confirmButton={ TextButton({ dismiss();client.recoverMetadata(row) }) { Text("Re-extract metadata") } })
         return
     }
-    client.verifyPrompt?.let { row ->
+    client.verifyPrompt?.takeIf { client.canManageLibrary }?.let { row ->
         val dismiss={ client.verifyPrompt=null }
         AlertDialog(onDismissRequest=dismiss,title={ Text("Verify upload?") },
-            text={ Text("SFTP verification reads the entire file over your connection. Data charges may apply.") },
+            text={ Text(if (state?.mode == Mode.SFTP)
+                "SFTP verification reads the entire file over your connection. Data charges may apply."
+                else "Doxa will check this device’s copy against the file held by the Cloud Librarian.") },
             dismissButton={ TextButton(dismiss) { Text("Cancel") } },
             confirmButton={ TextButton({ dismiss();client.request(listOf(row),manual=true) }) { Text("Verify") } })
         return
     }
-    client.removal?.let { prompt ->
+    client.removal?.takeIf { client.canManageLibrary }?.let { prompt ->
         var checked by remember(prompt) { mutableStateOf(false) }
         val dismiss={ client.removal=null }
         AlertDialog(onDismissRequest=dismiss,title={ Text("Permanently delete?") },
             text={ Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(prompt.row.displayName+" on "+client.manager.state?.binding?.host)
-                Text("Remove "+prompt.plan.files+" cloud files, the device copy and all bookmarks and annotations. A deletion record remains. An older fallback catalog can retain metadata until its slot is reused.")
+                if (state?.mode == Mode.RESTRICTED && state.profileKey != null)
+                    Text("Delete this book for everyone and remove this device’s copy. Saved profile history stays on the server and cannot be used with a new copy of the book.")
+                else Text("Remove "+prompt.plan.files+" cloud files, the device copy and all bookmarks and annotations. A deletion record remains. An older fallback catalog can retain metadata until its slot is reused.")
                 Text("Confirmation "+prompt.plan.digest.take(16))
                 if(client.manager.state?.mode==Mode.SFTP) Text("Use only one writing device. SFTP cannot exclude other writers.")
                 CheckLine("I understand this cannot be undone",checked) { checked=it }
@@ -221,7 +235,9 @@ internal fun CloudDialogs(client:PrimaryLibrary) {
         val rows=client.hidePrompt
         val dismiss={ client.hidePrompt=emptyList() }
         AlertDialog(onDismissRequest=dismiss,title={ Text("Delete on this device and hide?") },
-            text={ Text("Remove verified downloads from this device. The read-only library stays unchanged.") },
+            text={ Text(if (client.canSyncReading)
+                "Remove verified downloads here and hide these books on devices using this profile. The shared books stay in the library."
+                else "Remove verified downloads and hide these books on this device. The shared books stay in the library.") },
             dismissButton={ TextButton(dismiss) { Text("Cancel") } },
             confirmButton={ TextButton({ client.hideLocal(rows) }) { Text("Delete on this device and hide") } })
     }
@@ -246,7 +262,7 @@ internal fun ReadingDialogs(client:PrimaryLibrary) {
         val version=versions[selected]
         var edit by remember(version) { mutableStateOf(version.noteText.orEmpty()) }
         val dismiss={ reading.reviewing=null }
-        val enabled=client.manager.provider?.readOnly==false
+        val enabled=client.manager.provider!=null && client.canSyncReading
         AlertDialog(onDismissRequest=dismiss,title={ Text("Note conflict") },text={
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 @Suppress("DEPRECATION")

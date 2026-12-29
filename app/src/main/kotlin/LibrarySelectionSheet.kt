@@ -135,7 +135,9 @@ internal fun LibrarySelectionSheet(
     val reduceMotion = io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy().reduceMotion
     val sftp = LocalSftp.current
     val primary = sftp?.client
-    val readOnly = primary?.manager?.provider?.readOnly == true && selected.all { primary.record(it.bookId) != null }
+    val restricted = demo == null && primary?.canManageLibrary == false
+    val readOnly = restricted && selected.all { primary?.record(it.bookId) != null }
+    val mixedAccess = restricted && !readOnly && selected.any { primary?.record(it.bookId) != null }
     val personalOnly = primary?.manager?.provider?.state?.let {
         it.profileKey != null && it.mode == io.github.fpqc.doxa.cloudlibrary.v3.Mode.SFTP
     } == true && selected.any { primary?.record(it.bookId) != null }
@@ -146,7 +148,10 @@ internal fun LibrarySelectionSheet(
         val offline = demo == null && primary?.liveCatalog != true
         if (offline && primary?.library != null) {
             add(LibraryShortcut("Reconnect", Icons.Default.Cloud) { sftp?.requireSignIn() })
-        } else if (!offline) addAll(transferShortcuts(selected.map(::transfer).filter { demo != null || it != LibraryTransfer.DOWNLOADED || onRemoveDownloads != null }) { action ->
+        } else if (!offline) addAll(transferShortcuts(selected.map(::transfer).filter {
+            (it != LibraryTransfer.UPLOAD || !restricted) &&
+                (demo != null || it != LibraryTransfer.DOWNLOADED || onRemoveDownloads != null)
+        }) { action ->
             val group = selected.filter { transfer(it) == action }
             when {
                 demo != null -> group.forEach { demo.play(it.bookId, action, reduceMotion) }
@@ -182,8 +187,9 @@ internal fun LibrarySelectionSheet(
             if (primary != null && primary.liveCatalog && selected.size == 1) {
                 val row = selected.single()
                 if (primary.record(row.bookId) != null) {
-                    add(LibraryShortcut("Refresh reading data", Icons.Default.Check) { primary.refreshBook(row) })
-                    if (row.isAvailable && primary.manager.provider?.readOnly == false &&
+                    if (primary.canSyncReading)
+                        add(LibraryShortcut("Refresh reading data", Icons.Default.Check) { primary.refreshBook(row) })
+                    if (row.isAvailable && primary.canManageLibrary &&
                         (EmbeddedEbookMetadataExtractor.canExtractEmbeddedCover(row.type) || row.type == FileType.PDF))
                         add(LibraryShortcut("Re-extract metadata", Icons.Default.Info) { primary.extractionPrompt=row })
                     add(LibraryShortcut("Hide", Icons.Default.Close) { primary.hide(row.bookId, true); onTransferred() })
@@ -330,7 +336,10 @@ internal fun LibrarySelectionSheet(
                         }
                     }
                 }
-                if (!inShelf && personalOnly && demo == null) {
+                if (!inShelf && mixedAccess) {
+                    if (expanded) Text("Select only cloud books to remove downloads and hide them, or only local books to delete them.",
+                        modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                } else if (!inShelf && personalOnly && demo == null) {
                     if (expanded) Text("Permanent cloud deletion requires Cloud Librarian. You can remove downloads or hide books.",
                         modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
                 } else Column(if (expanded) Modifier else Modifier.clearAndSetSemantics { }) {

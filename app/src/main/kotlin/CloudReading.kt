@@ -45,7 +45,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
     fun watchShelves() = shelves.watch()
     fun rebindShelves(from: String, to: String) = shelves.rebind(from, to)
     suspend fun syncShelves() = shelves.sync()
-    private val mayWriteReading get() = desk.manager.provider?.let { it.profileReader?.canWriteReading ?: !it.readOnly } != false
+    private val mayWriteReading get() = desk.canSyncReading
 
     // A duplicate hash is insufficient to assign the local file's annotations to a profile.
     fun bindLocal(id:String) {
@@ -89,6 +89,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         return Json.parseToJsonElement(raw).jsonObject
     }
     fun recover(r:EntryRecord,fields:JsonObject) {
+        if (!desk.canManageLibrary) return
         check(prefs.edit().putString(prefix(r)+"recover",fields.toString()).commit())
         desk.dirty(desk.localId(r))
     }
@@ -111,10 +112,10 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         if(record!=null) {
             val key=prefix(record)
             val edit=prefs.edit().putString(key+"metadata",data.toString())
-            if(desk.manager.provider?.readOnly!=true && changes.isNotEmpty()) {
+            if(desk.canManageLibrary && changes.isNotEmpty()) {
                 val old=Json.parseToJsonElement(prefs.getString(key+"override","{}")!!).jsonObject
                 edit.putString(key+"override",JsonObject(old+changes).toString())
-            } else if(desk.manager.provider?.readOnly==true) edit.putBoolean(key+"privateMetadata",true)
+            } else if(!desk.canManageLibrary) edit.putBoolean(key+"privateMetadata",true)
             check(edit.commit())
         }
         store.updateUserEditableMetadata(row.bookId,data.editable(),coverImagePath=cover)
@@ -183,6 +184,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
     }
 
     suspend fun refresh() {
+        if (!mayWriteReading) return
         val inventory=desk.index ?: return
         for (r in inventory.books.values) {
             val id=desk.localId(r)
@@ -214,6 +216,9 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
     }
 
     suspend fun sync(id:String,opening:Boolean) {
+        // Guest progress and annotations stay in the local reader store. Never
+        // open a remote personal file or build an outbox for a guest book.
+        if (access != null && !mayWriteReading) return
         val record=desk.record(id) ?: return
         val server=desk.remote
         val key=prefix(record)
@@ -267,7 +272,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
                     continue
                 }
                 val action=name.removePrefix(key)
-                if(server.readOnly && (action=="recover" || action=="override")) continue
+                if(!desk.canManageLibrary && (action=="recover" || action=="override")) continue
                 if(profile?.annotationsAvailable==false && (action.startsWith("delete/") || action.startsWith("resolve/"))) continue
                 when {
                     action=="recover" -> draft("metadata",buildJsonObject {

@@ -38,27 +38,37 @@ internal fun SftpSettings(sftp: LibrarySftp) {
             Text(when (remote.provider?.readOnly) {
                 true -> "Connected read-only"
                 false -> "Connected"
-                null -> if (sftp.vault.saved || sftp.enrollment.verified) "Disconnected · Sign-in saved" else "Sign in to reconnect"
+                null -> if (sftp.vault.saved || sftp.enrollment.verified || sftp.readers.resumes(state)) "Disconnected · Sign-in saved" else "Sign in to reconnect"
             })
+            state.readerRole?.let { Text("Reader access · " + it.replaceFirstChar(Char::uppercase)) }
             sftp.reconnectError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             val ready = !sftp.busy && !sftp.client.working
             if (sftp.connected) {
                 TextButton(sftp::disconnect, enabled = ready) { Text("Disconnect and keep profile") }
-            } else if (if (state.mode == Mode.RESTRICTED) sftp.enrollment.verified else sftp.vault.verified) {
+            } else if (when {
+                state.readerRole != null -> sftp.readers.resumes(state)
+                state.mode == Mode.RESTRICTED -> sftp.enrollment.verified
+                else -> sftp.vault.verified
+            }) {
                 Button({ sftp.reconnect() }, enabled = ready) { Text("Reconnect") }
             }
             if (BuildConfig.FLAVOR == "libre" && !sftp.connected && state.mode == Mode.SFTP)
                 TextButton(sftp::upgrade, enabled = ready) { Text("Install Cloud Librarian") }
             CloudOptions(sftp.client)
         }
-        if (remote.state == null) CloudProviderOptions(sftp::requireSignIn)
+        if (remote.state == null && !sftp.readers.saved) CloudProviderOptions(sftp::requireSignIn)
         if (remote.state != null || sftp.enrollment.device != null || sftp.vault.saved || sftp.vault.hasAdmin)
             Button({ sftp.accessPanel = true }, enabled = !sftp.busy && !sftp.client.working) { Text("Manage access") }
-        if (remote.state?.mode != Mode.SFTP || sftp.enrollment.device != null)
-            OutlinedButton({ sftp.linking = true }, Modifier.fillMaxWidth(),
-                enabled = !sftp.busy && !sftp.client.working) {
-                Text(if (sftp.enrollment.device == null) "Link devices · Scan invitation" else "Link devices")
+        if (sftp.readers.saved || remote.readerRole != null) {
+            OutlinedButton(sftp.readers::openReader, Modifier.fillMaxWidth(), enabled = !sftp.busy && !sftp.client.working) {
+                Text(if (sftp.readers.verified) "Reader access" else "Finish joining as a reader")
             }
+        } else if (remote.state?.mode != Mode.SFTP || sftp.enrollment.device != null) {
+            OutlinedButton({ sftp.linking = true }, Modifier.fillMaxWidth(),
+                enabled = !sftp.busy && !sftp.client.working) { Text("Link devices") }
+            if (remote.state == null && sftp.enrollment.device == null)
+                Text("Already have a library? Use Link devices to scan an invitation or join as a reader.")
+        }
     }
 }
 
@@ -109,6 +119,11 @@ private fun ManageAccess(sftp: LibrarySftp) {
     }
     AlertDialog(onDismissRequest = close, title = { Text("Manage access") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state?.readerRole != null) {
+                Text("Your reader key is saved on this phone. Ask the library owner to change or revoke access.")
+                TextButton({ forget = "connection" }, enabled = ready) { Text("Forget connection and keep files") }
+                return@Column
+            }
             val device = vault.device
             if (vault.legacy) Text("Your old imported key is disabled. Remove the saved copy and link a device key. Your books and pending transfers stay here.")
             if (device != null) {
@@ -145,7 +160,9 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
     CloudAuthorizationLifecycle(sftp)
     LaunchedEffect(sftp) { sftp.onLibraryShown() }
     if (sftp.linking && sftp.message == null) {
-        OwnerLinksDialog(sftp)
+        val readers = sftp.readers
+        if (readers.showing) ReaderLinkDialog(readers, readers.ownerPanel, readers::dismiss)
+        else OwnerLinksDialog(sftp)
         return
     }
     if (!sftp.setup && !sftp.accessPanel && sftp.message == null) CloudDialogs(sftp.client)
@@ -239,6 +256,7 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     if (fingerprint != null) {
                         Text("Full access can change every file the SSH account controls, including other keys. Use a dedicated library account. Setup ends before reading or transfers start.")
                         sftp.vault.admin?.let {
+                            Text("Before connecting, add this public key as one line in ~/.ssh/authorized_keys on the server. Keep it outside the Doxa section.")
                             PublicLine("Full-access key", it)
                             Row {
                                 Checkbox(reuse, { value -> reuse = value })

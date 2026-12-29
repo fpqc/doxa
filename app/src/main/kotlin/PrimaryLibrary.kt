@@ -91,6 +91,21 @@ internal fun libraryFailure(operation: String, error: Exception): String = when 
     else -> "$operation couldn’t finish. Pull down to refresh. If it fails again, reconnect in Cloud Library."
 }
 
+// Friend has a read-only library but a writable reading profile. Keep those decisions
+// independent, and apply the saved grant's limits even while disconnected.
+internal data class LibraryPermissions(val manage: Boolean, val syncReading: Boolean)
+internal fun libraryPermissions(role: String?, provider: RemoteProvider?): LibraryPermissions {
+    val manages = role == null || role == "manager"
+    val personal = manages || role == "friend"
+    if (provider == null) return LibraryPermissions(manages, personal)
+    val reader = provider.profileReader
+    val legacyWriter = reader == null && role == null && !provider.readOnly
+    return LibraryPermissions(
+        manages && !provider.readOnly && (reader?.managesLibrary ?: legacyWriter),
+        personal && (reader?.canWriteReading ?: legacyWriter)
+    )
+}
+
 internal class PrimaryLibrary(
     val context:Context, val store:AndroidBookStore, val scope:CoroutineScope,
     val ui:LibrarySftp, val manager:RemoteLibrarySetup, val open:(RecentFileItem)->Unit
@@ -116,6 +131,14 @@ internal class PrimaryLibrary(
     val remote get()=manager.provider ?: throw SetupFailure("Sign in to resume.")
     private var confirmedProvider by mutableStateOf<RemoteProvider?>(null)
     val liveCatalog get() = confirmedProvider != null && confirmedProvider === manager.provider && index?.library == library
+    private val permissions get() = libraryPermissions(manager.readerRole, manager.provider)
+    val canManageLibrary get() = permissions.manage
+    val canSyncReading get() = permissions.syncReading
+    private fun allowManagement(): Boolean {
+        if (canManageLibrary) return true
+        ui.message = "Only a manager or owner can change or verify the shared library. Your local files are unchanged."
+        return false
+    }
     val reading=CloudReading(this)
     fun wifi():Boolean {
         val cm=context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
@@ -202,7 +225,7 @@ internal class PrimaryLibrary(
     init { reading.watchShelves() }
 
     fun shelvesChanged() {
-        if (manager.provider?.profileReader != null) launch("Bookshelves", LibraryAction.READING) { reading.syncShelves() }
+        if (canSyncReading && manager.provider?.profileReader != null) launch("Bookshelves", LibraryAction.READING) { reading.syncShelves() }
     }
 
     internal fun display(data:Inventory) {
@@ -269,6 +292,7 @@ internal class PrimaryLibrary(
     }
 
     fun reviewRecovery(d:DamagedGeneration)=launch("Check local copy") {
+        if (!allowManagement()) return@launch
         check(d.key.libraryId==library && !remote.readOnly)
         val row=matchingLocal(d) ?: throw SetupFailure("Keep a matching local copy on this device before recovery.")
         val source=EntryRecord.create(d.key,d.length,row.displayName,row.type.name,buildJsonObject {},0)
@@ -276,6 +300,7 @@ internal class PrimaryLibrary(
     }
 
     fun startFresh() {
+        if (!allowManagement()) return
         val (plan,row)=recovery ?: return
         recovery=null
         launch("Recover as a new book") {
@@ -384,6 +409,7 @@ internal class PrimaryLibrary(
     }
 
     private fun launch(title:String, trigger: LibraryAction = LibraryAction.OTHER, action:suspend ()->Unit) {
+        val requestedBinding = manager.state
         val requestedSession = manager.provider
         scope.launch(Dispatchers.IO) {
             loaded.await()
@@ -391,7 +417,7 @@ internal class PrimaryLibrary(
                 val session = manager.provider
                 // Old queued open/leave requests are covered by the new connection's current
                 // book and pending flags. Never carry a book request to another library.
-                if (!trigger.acceptsSession(requestedSession, session)) return@withLock
+                if (requestedBinding != manager.state || !trigger.acceptsSession(requestedSession, session)) return@withLock
                 task=currentCoroutineContext().job
                 working=true
                 status=TransferStatus(title,"Checking library")
@@ -409,7 +435,9 @@ internal class PrimaryLibrary(
                         status = null
                         return@withLock
                     }
-                    val reason = libraryFailure(title, e)
+                    val reason = if (!canManageLibrary && e is IntegrityFailure)
+                        "The downloaded file could not be verified. Refresh and retry, or ask the library owner to verify the book."
+                    else libraryFailure(title, e)
                     status=(status ?: TransferStatus(title,"")).copy(phase=reason)
                     if (transfers.active == null) ui.message = reason
                     else if (reason == "Uploaded · verification pending") {
@@ -442,12 +470,17 @@ internal class PrimaryLibrary(
                     detach(row,file)
                 }
                 reading.hide(row.bookId,true)
+                if (canSyncReading) {
+                    dirty(row.bookId)
+                    reading.sync(row.bookId, false)
+                }
             }
             display(index!!)
         }
     }
 
     fun refreshBook(row:RecentFileItem)=launch("Refresh reading data") {
+        if (!canSyncReading) return@launch
         refreshNow()
         reading.sync(row.bookId,true)
         display(index!!)
@@ -472,6 +505,7 @@ internal class PrimaryLibrary(
     }
 
     fun recoverMetadata(row:RecentFileItem)=launch("Re-extract metadata") {
+        if (!allowManagement()) return@launch
         val r=requireNotNull(record(row.bookId))
         require(!remote.readOnly && hash(row)==(r.scope.bookHash to r.length))
         remote.confirmRecord(r)
@@ -603,6 +637,7 @@ internal class PrimaryLibrary(
     }
     fun refresh(force:Boolean=false,inspectDamage:Boolean=false,afterLogin:Boolean=false) {
         if(manager.provider==null) { ui.requireSignIn();return }
+        if ((force || inspectDamage) && !allowManagement()) return
         val trigger = when {
             force -> LibraryAction.OTHER
             afterLogin -> LibraryAction.AFTER_LOGIN
@@ -610,7 +645,7 @@ internal class PrimaryLibrary(
         }
         launch("Cloud Library", trigger) {
             val approval = pref("approvedDeletion")
-            prefs.getString(approval, null)?.let { saved ->
+            if (canManageLibrary) prefs.getString(approval, null)?.let { saved ->
                 val scope = Json.parseToJsonElement(saved).jsonObject
                 val outcome = try {
                     remote.reconcileRemoval(scope)
@@ -652,6 +687,7 @@ internal class PrimaryLibrary(
     fun pullInventory()=launch("Refresh library", LibraryAction.REFRESH) { refreshNow() }
 
     fun audit()=launch("Verify library") {
+        if (!allowManagement()) return@launch
         val data=remote.inventory(inspectDamage=true,hints=index)
         diagnostics=data.takeIf { it.problems.isNotEmpty() }
         index?.let(::display)
@@ -685,9 +721,11 @@ internal class PrimaryLibrary(
     }
 
     fun added(ids:List<String>,explicit:Boolean=false) {
-        if(library==null || ids.isEmpty()) return
+        val binding = manager.state ?: return
+        if(ids.isEmpty() || !canManageLibrary) return
         scope.launch {
             loaded.await()
+            if (binding != manager.state || !canManageLibrary) return@launch
             val fresh=ids.distinct().filterNot { it in index?.books.orEmpty() }
             if(fresh.size!=ids.distinct().size) ui.message="Already in your cloud library."
             if(fresh.isEmpty()) return@launch
@@ -701,15 +739,21 @@ internal class PrimaryLibrary(
     fun answer(upload:Boolean,save:Boolean) {
         val ids=batch
         batch=emptyList()
+        if (!canManageLibrary) return
         if(save) prefs.edit().putString(pref("import"),if(upload) "upload" else "device").apply()
         if(upload) queueImports(ids)
     }
     private fun queueImports(ids:List<String>) {
-        scope.launch { request(ids.mapNotNull { store.getFileByBookId(it) }) }
+        val binding = manager.state ?: return
+        scope.launch {
+            val rows = ids.mapNotNull { store.getFileByBookId(it) }
+            if (manager.state == binding && canManageLibrary) request(rows)
+        }
     }
     fun request(items:List<RecentFileItem>,read:Boolean=false,manual:Boolean=false) {
         if(items.isEmpty()) return
         if(library==null) { ui.requireSignIn();return }
+        if (items.any { it.isAvailable } && !allowManagement()) return
         val id=library!!
         if(read) requestedOpen.addAll(items.map { it.bookId })
         items.forEach(transfers::queue)
@@ -836,7 +880,10 @@ internal class PrimaryLibrary(
         val q = manager.queue
         val id = requireNotNull(library)
         val provider = remote
+        check(provider.state == manager.state)
         val pending = q.snapshot().filter { it.libraryId == id }
+        if (!canManageLibrary && pending.any { it.work != Work.DOWNLOAD })
+            throw SetupFailure("A pending transfer needs the original library grant. Reconnect with that device key.")
         val checkSize = provider.state.mode == Mode.SFTP && pending.any { it.work == Work.UPLOAD }
         val batch = pending.map {
             currentCoroutineContext().ensureActive()
@@ -1036,7 +1083,7 @@ internal class PrimaryLibrary(
     }
 
     fun opened(id:String) {
-        if(library==null) return
+        if(library==null || !canSyncReading) return
         if(reading.current!=id) leave()
         reading.current=id
         if(manager.provider!=null) launch("Reading data", LibraryAction.READING) {
@@ -1046,10 +1093,10 @@ internal class PrimaryLibrary(
         }
     }
     fun dirty(id:String) {
-        if(library!=null) prefs.edit().putString(pref("dirty/$id"),UUID.randomUUID().toString()).apply()
+        if(library!=null && canSyncReading) prefs.edit().putString(pref("dirty/$id"),UUID.randomUUID().toString()).apply()
     }
     fun leave(id:String?=reading.current) {
-        if(id==null || library==null) return
+        if(id==null || library==null || !canSyncReading) return
         if(reading.current==id) { reading.current=null;reading.offer=null }
         dirty(id)
         if(manager.provider!=null) launch("Saving reading data", LibraryAction.READING) {
@@ -1065,6 +1112,7 @@ internal class PrimaryLibrary(
     }
 
     fun remove(rows:List<RecentFileItem>,permanent:Boolean) {
+        if (permanent && !allowManagement()) return
         if(permanent && rows.size!=1) { ui.message="Review one cloud book at a time.";return }
         launch(if (permanent) "Prepare deletion" else "Remove download") {
             refreshNow()
@@ -1137,7 +1185,7 @@ internal class PrimaryLibrary(
         display(index!!)
     }
     fun confirm(prompt:RemovalPrompt) {
-        if(removal!==prompt) return
+        if(removal!==prompt || !allowManagement()) return
         removal=null
         launch(prompt.row.displayName) {
             val row=prompt.row

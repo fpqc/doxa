@@ -12,6 +12,7 @@ import io.github.fpqc.doxa.cloudlibrary.v3.*
 import kotlinx.coroutines.*
 import io.github.fpqc.doxa.cloudlibrary.v4.*
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -22,13 +23,35 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     private val bundle = HelperBundle { context.assets.open("doxa-remote/$it") }
     private data class SavedSetup(val state: ConnectionState?, val queue: List<Pending>, val usedKey: Boolean)
 
+    // A library UUID cannot identify a reader. profileKey includes the role, grant,
+    // profile, root and pinned endpoint. Bind even an empty queue to that identity.
+    @Serializable
+    private data class ReaderQueue(val state: ConnectionState, val transfers: List<Pending>) {
+        init {
+            require(state.mode == Mode.RESTRICTED && state.readerRole in setOf("guest", "friend", "manager"))
+            require(state.activeDigest == null && !state.sftpWarningAccepted && state.installed.isEmpty())
+            validateOwnerEndpoint(state.binding, requireNotNull(state.profileId), requireNotNull(state.rootId))
+            require(requireNotNull(state.profileKey).matches(Regex("[a-f0-9]{64}")))
+            if (transfers.any { it.libraryId != state.binding.libraryId ||
+                    (it.work != Work.DOWNLOAD && (it.work != Work.UPLOAD || state.readerRole != "manager")) })
+                throw SetupFailure("This transfer needs the original library grant. Reconnect with that device key.")
+        }
+    }
+
     // The profile and transfer log are one recovery unit. Never attach a
     // partially decoded queue to another library or write an empty replacement.
     private fun restore(connected: RemoteProvider?): SavedSetup {
-        val profile = connected?.state ?: prefs.getString("binding", null)?.let {
-            Json.decodeFromString<ConnectionState>(it)
+        val saved = prefs.getString("binding", null)?.let { Json.decodeFromString<ConnectionState>(it) }
+        val profile = connected?.state ?: saved
+        val pending = if (profile?.readerRole != null) {
+            require(saved == profile && !prefs.contains("queue"))
+            val ledger = Json.decodeFromString<ReaderQueue>(requireNotNull(prefs.getString("readerQueue", null)))
+            require(ledger.state == profile)
+            ledger.transfers
+        } else {
+            require(saved?.readerRole == null && !prefs.contains("readerQueue"))
+            Json.decodeFromString<List<Pending>>(prefs.getString("queue", null) ?: "[]")
         }
-        val pending = Json.decodeFromString<List<Pending>>(prefs.getString("queue", null) ?: "[]")
         require(profile != null || !prefs.contains("sshAlias"))
         // PrimaryLibrary.drain handles only file transfers. Never replay another
         // work kind through its download branch after an upgrade or partial restore.
@@ -45,12 +68,18 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     private fun requireReady() {
         restoreError?.let { throw SetupFailure(it) }
     }
+    private fun requireOwnerSetup() {
+        requireReady()
+        if (readerRole != null)
+            throw SetupFailure("This library uses a reader key. Reconnect as a reader or forget this library before setting up owner access.")
+    }
     private fun save(key: String, value: String?) {
         requireReady()
         check(prefs.edit().putString(key, value).commit())
     }
     var state by mutableStateOf<ConnectionState?>(null)
         private set
+    val readerRole get() = state?.readerRole
     var proposal by mutableStateOf<OwnerPlan?>(null)
         private set
     private var session: RemoteSetup? = null
@@ -71,7 +100,12 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         else null
         state = saved?.state
         usedKey = saved?.usedKey ?: false
-        queue = TransferQueue(saved?.queue.orEmpty()) { save("queue", Json.encodeToString(it)) }
+        queue = TransferQueue(saved?.queue.orEmpty()) { pending ->
+            requireReady()
+            val active = state
+            if (active?.readerRole != null) save("readerQueue", Json.encodeToString(ReaderQueue(active, pending)))
+            else save("queue", Json.encodeToString(pending))
+        }
         if (saved != null) provider = connected
         scope.coroutineContext[Job]?.invokeOnCompletion {
             session?.close()
@@ -86,7 +120,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     }
 
     suspend fun prepare(client: SftpLibrary, offerHelper: Boolean) {
-        requireReady()
+        requireOwnerSetup()
         cancelProposal()
         withContext(Dispatchers.IO) {
             val setup = client.prepareRemote(bundle, queue, libraryId = state?.binding?.libraryId ?: UUID.randomUUID().toString())
@@ -102,6 +136,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     }
 
     suspend fun declineInstall(expected: OwnerPlan) = withContext(Dispatchers.IO) {
+        requireOwnerSetup()
         check(expected === proposal && expected.mayDeclineInstall)
         proposal = checkNotNull(session).planOwner(false, state)
     }
@@ -110,30 +145,61 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         private set
 
     private fun attach(next: RemoteProvider, setupOnly: Boolean = false,
-                       upgrade: ((ConnectionState) -> Unit)? = null) {
+                       upgrade: ((ConnectionState) -> Unit)? = null, reader: ReaderDevice? = null,
+                       prior: ConnectionState? = null) {
         var close = true
         try {
             val updated = next.state
             require(updated.profileKey != null && updated.profileId != null)
-            val old = state
-            if (old != null && old != updated) {
-                if (old.binding != updated.binding || old.profileId != updated.profileId ||
-                    old.mode != Mode.SFTP || updated.mode != Mode.RESTRICTED || queue.snapshot().isNotEmpty())
-                    throw SetupFailure("A different device or profile owns this library. Finish pending transfers and forget the old connection before linking again.")
-                requireNotNull(upgrade).invoke(updated)
+            // TransferQueue uses this same monitor for all saves. An enqueue must
+            // see either the old connection and queue or the complete new pair.
+            val last = synchronized(queue) {
+                val old = state
+                if (reader != null) {
+                    if (prior != old || !reader.matches(updated) || old != null && old != updated)
+                        throw SetupFailure("The connected reader grant does not match the saved approval. Check the library and device in Link devices.")
+                    val pending = queue.snapshot()
+                    if (old == null && pending.isNotEmpty())
+                        throw SetupFailure("Finish pending transfers before connecting as a reader.")
+                    val ledger = ReaderQueue(updated, pending)
+                    check(prefs.edit().putString("binding", Json.encodeToString(updated))
+                        .putString("readerQueue", Json.encodeToString(ledger)).remove("queue").commit())
+                } else {
+                    requireOwnerSetup()
+                    require(updated.readerRole == null)
+                    if (old != null && old != updated) {
+                        if (old.binding != updated.binding || old.profileId != updated.profileId ||
+                            old.mode != Mode.SFTP || updated.mode != Mode.RESTRICTED || queue.snapshot().isNotEmpty())
+                            throw SetupFailure("A different device or profile owns this library. Finish pending transfers and forget the old connection before linking again.")
+                        requireNotNull(upgrade).invoke(updated)
+                    }
+                    save("binding", Json.encodeToString(updated))
+                }
+                val previous = provider
+                state = updated
+                provider = if (setupOnly) null else next
+                close = setupOnly
+                previous
             }
-            save("binding", Json.encodeToString(updated))
-            provider?.close()
-            state = updated
-            provider = if (setupOnly) null else next
-            close = setupOnly
+            last?.close()
         } finally {
             if (close) next.close()
         }
     }
 
-    suspend fun connectOwner(owner: OwnerEnrollment, upgrade: (ConnectionState) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun connectReader(login: ReaderEnrollment) = withContext(Dispatchers.IO) {
         requireReady()
+        val prior = state
+        if (prior != null && !login.device.matches(prior))
+            throw SetupFailure("This reader key belongs to a different library or grant. Finish pending work and forget the saved connection first.")
+        if (prior == null && queue.snapshot().isNotEmpty())
+            throw SetupFailure("Finish pending transfers before connecting as a reader.")
+        cancelProposal()
+        attach(login.openProvider(queue), reader = login.device, prior = prior)
+    }
+
+    suspend fun connectOwner(owner: OwnerEnrollment, upgrade: (ConnectionState) -> Unit) = withContext(Dispatchers.IO) {
+        requireOwnerSetup()
         val device = owner.device
         state?.let { prior ->
             if (prior.binding != device.binding || prior.profileId != device.profileId ||
@@ -145,14 +211,14 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
 
     suspend fun approvePersonal(expected: OwnerPlan, acknowledged: Boolean, setupOnly: Boolean,
                                 recovery: Map<String, JsonObject>) = withContext(Dispatchers.IO) {
-        requireReady()
+        requireOwnerSetup()
         check(expected === proposal && expected.artifact == null)
         attach(checkNotNull(session).openPersonal(expected, acknowledged || !expected.warning, recovery), setupOnly)
     }
 
     suspend fun bootstrap(expected: OwnerPlan, link: CloudEnrollment, enableLinks: Boolean,
                           authorize: () -> Unit) = withContext(Dispatchers.IO) {
-        requireReady()
+        requireOwnerSetup()
         check(expected === proposal && expected.artifact != null)
         val existing = link.device
         if (existing != null && (existing.binding != expected.binding || existing.profileId != expected.profileId))
@@ -195,14 +261,18 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
 
     suspend fun forget() = withContext(Dispatchers.IO) {
         requireReady()
-        check(queue.snapshot().isEmpty())
+        val last = synchronized(queue) {
+            check(queue.snapshot().isEmpty())
+            check(prefs.edit().remove("binding").remove("ownerHome").remove("queue").remove("readerQueue").commit())
+            val previous = provider
+            provider = null
+            ownerHome = null
+            state = null
+            previous
+        }
         cancelProposal()
-        provider?.close()
-        provider = null
-        save("binding", null)
-        save("ownerHome", null)
-        ownerHome = null
-        state = null
+        last?.close()
+        Unit
     }
 }
 

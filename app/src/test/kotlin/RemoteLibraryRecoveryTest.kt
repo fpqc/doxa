@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerEnrollment
+import io.github.fpqc.doxa.cloudlibrary.v4.ReaderDevice
+import io.github.fpqc.doxa.cloudlibrary.v4.ReaderEnrollment
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -70,6 +72,118 @@ class RemoteLibraryRecoveryTest {
         assertEquals(saved, RemoteLibrarySetup(context, this).state)
         setup.disconnect()
         assertNull(setup.provider)
+    }
+
+    private fun readerState(role: String) = profile.copy(
+        binding = profile.binding.copy(fingerprint = "SHA256:" + "A".repeat(43)), mode = Mode.RESTRICTED,
+        profileId = id(), profileKey = "b".repeat(64), rootId = "1-2", readerRole = role
+    )
+
+    private fun readerLogin(approved: ConnectionState, session: RemoteProvider): ReaderEnrollment {
+        val device = mockk<ReaderDevice>()
+        every { device.matches(any()) } answers { firstArg<ConnectionState>() == approved }
+        val login = mockk<ReaderEnrollment>()
+        every { login.device } returns device
+        every { login.openProvider(any()) } returns session
+        return login
+    }
+
+    @Test fun readerQueueResumesOnlyWithItsOwnGrantAndForgetClearsTheBinding() = runBlocking {
+        for (role in listOf("guest", "friend", "manager")) {
+            val saved = readerState(role)
+            val session = mockk<RemoteProvider>(relaxUnitFun = true)
+            every { session.state } returns saved
+            val setup = RemoteLibrarySetup(context, this)
+            val login = readerLogin(saved, session)
+            setup.connectReader(login)
+            val work = if (role == "manager") upload.copy(uncertain = false)
+                else upload.copy(work = Work.DOWNLOAD, uncertain = false)
+            if (role != "manager") assertThrows(SetupFailure::class.java) { setup.queue.enqueue(upload) }
+            setup.queue.enqueue(work)
+            setup.disconnect()
+            assertFalse(prefs.contains("queue"))
+            assertTrue(prefs.contains("readerQueue"))
+
+            val resumed = RemoteLibrarySetup(context, this)
+            assertNull(resumed.restoreError)
+            assertEquals(role, resumed.readerRole)
+            assertEquals(listOf(work), resumed.queue.snapshot())
+            val owner = mockk<OwnerEnrollment>()
+            assertTrue(runCatching { resumed.connectOwner(owner) { fail("No reader upgrade") } }.exceptionOrNull() is SetupFailure)
+            verify(exactly = 0) { owner.openProvider(any()) }
+            val changed = saved.copy(profileKey = "c".repeat(64))
+            val otherLogin = readerLogin(changed, session)
+            assertTrue(runCatching { resumed.connectReader(otherLogin) }.exceptionOrNull() is SetupFailure)
+            verify(exactly = 0) { otherLogin.openProvider(any()) }
+            every { session.state } returns changed
+            assertTrue(runCatching { resumed.connectReader(login) }.exceptionOrNull() is SetupFailure)
+            assertNull(resumed.provider)
+            assertEquals(saved, resumed.state)
+            assertEquals(listOf(work), resumed.queue.snapshot())
+            every { session.state } returns saved
+            resumed.connectReader(login)
+            assertSame(session, resumed.provider)
+            assertTrue(runCatching { resumed.forget() }.isFailure)
+            assertEquals(work, resumed.queue.start(work.libraryId, work.operationId))
+            resumed.queue.finish(work.operationId, true)
+            resumed.forget()
+            assertFalse(prefs.contains("readerQueue"))
+            assertFalse(prefs.contains("binding"))
+            val fresh = RemoteLibrarySetup(context, this)
+            assertNull(fresh.restoreError)
+            assertNull(fresh.state)
+        }
+    }
+
+    @Test fun readerCannotAdoptAnOwnerOrPersonalQueue() = runBlocking {
+        val saved = readerState("friend")
+        val login = readerLogin(saved, mockk<RemoteProvider>())
+        for (other in listOf(saved.copy(readerRole = null), saved.copy(mode = Mode.SFTP, readerRole = null))) {
+            check(prefs.edit().putString("binding", Json.encodeToString(other))
+                .putString("queue", Json.encodeToString(listOf(upload))).commit())
+            val setup = RemoteLibrarySetup(context, this)
+            assertTrue(runCatching { setup.connectReader(login) }.exceptionOrNull() is SetupFailure)
+            assertEquals(other, setup.state)
+            assertEquals(listOf(upload), setup.queue.snapshot())
+        }
+        verify(exactly = 0) { login.openProvider(any()) }
+    }
+
+    @Test fun malformedReaderOrMisboundTransferLogIsPreservedAndPaused() = runBlocking {
+        val saved = readerState("friend")
+        val binding = Json.encodeToString(saved)
+        val session = mockk<RemoteProvider>(relaxUnitFun = true)
+        every { session.state } returns saved
+        val initial = RemoteLibrarySetup(context, this)
+        initial.connectReader(readerLogin(saved, session))
+        initial.disconnect()
+        val original = requireNotNull(prefs.getString("readerQueue", null))
+        val ledger = Json.parseToJsonElement(original).jsonObject
+        fun changed(state: ConnectionState) = JsonObject(ledger +
+            ("state" to Json.parseToJsonElement(Json.encodeToString(state)))).toString()
+        val forged = JsonObject(ledger + ("transfers" to Json.parseToJsonElement(Json.encodeToString(listOf(upload))))).toString()
+        val invalid = listOf(
+            saved.copy(readerRole = "owner"), saved.copy(readerRole = "unknown"),
+            saved.copy(profileKey = "bad"), saved.copy(profileId = null),
+            saved.copy(rootId = null), saved.copy(mode = Mode.SFTP)
+        )
+        for ((state, queue) in invalid.map { Json.encodeToString(it) to changed(it) } + listOf(
+            binding to null, binding to forged, binding to "{",
+            binding to changed(saved.copy(profileKey = "c".repeat(64))),
+            binding to changed(saved.copy(readerRole = "manager")),
+            Json.encodeToString(saved.copy(readerRole = null)) to original
+        )) {
+            check(prefs.edit().putString("binding", state).putString("readerQueue", queue).commit())
+            val before = prefs.all
+            val setup = RemoteLibrarySetup(context, this)
+            assertNotNull(setup.restoreError)
+            assertNull(setup.state)
+            assertThrows(SetupFailure::class.java) { setup.queue.enqueue(upload) }
+            assertEquals(before, prefs.all)
+        }
+        check(prefs.edit().putString("binding", binding).putString("readerQueue", original)
+            .putString("queue", Json.encodeToString(listOf(upload))).commit())
+        assertNotNull(RemoteLibrarySetup(context, this).restoreError)
     }
 
     @Test fun unreadableOrMismatchedStateCannotBeOverwritten() = runBlocking {

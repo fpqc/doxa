@@ -100,6 +100,7 @@ internal class LibrarySftp(
     val vault = CloudVault(context)
     val authorization = CloudAuthorization()
     val enrollment = CloudEnrollment(context)
+    val readers = ReaderLinks(context, this, scope)
     var linking by mutableStateOf(false)
     init { scope.coroutineContext[Job]?.invokeOnCompletion { enrollment.close() } }
     private var guard: (() -> Unit)? = null
@@ -116,6 +117,7 @@ internal class LibrarySftp(
     private var attemptedResume = false
     private fun canResume(): Boolean {
         val profile = remote.state ?: return false
+        if (profile.readerRole != null) return readers.resumes(profile)
         if (profile.mode == Mode.RESTRICTED) return enrollment.verified &&
             enrollment.device?.binding == profile.binding && enrollment.device?.rootId == profile.rootId
         val key = vault.device ?: return false
@@ -139,6 +141,7 @@ internal class LibrarySftp(
     fun requireSignIn() {
         if (recoveryRequired()) return
         if (canResume()) reconnect()
+        else if (readers.saved || remote.readerRole != null) readers.openReader()
         else if (enrollment.device != null) linking = true
         else if (vault.saved || vault.hasAdmin || remote.state != null) accessPanel = true
         else setup = true
@@ -146,7 +149,7 @@ internal class LibrarySftp(
 
     private fun runTask(quiet: Boolean = false, block: suspend () -> Unit) {
         // Also guard forget and clearSignIn before either can touch the vault.
-        if (busy || enrollment.busy || recoveryRequired()) return
+        if (busy || enrollment.busy || readers.busy || recoveryRequired()) return
         busy = true
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
@@ -155,7 +158,7 @@ internal class LibrarySftp(
                 throw e
             } catch (e: Exception) {
                 val reason = if (e is SetupFailure && e.reason.matches(Regex("[A-Z_]+")))
-                    "Cloud Librarian refused the request (${e.reason}). Check the owner grant and SSH authorization, then reconnect."
+                    "Cloud Librarian refused the request (${e.reason}). Check the device grant and SSH authorization, then reconnect."
                 else cloudLoginFailure(e, keyLogin, deviceLogin)
                 if (guard != null) {
                     guard = null
@@ -234,6 +237,19 @@ internal class LibrarySftp(
         } finally { deviceLogin = false }
     }
 
+    fun useReader(quiet: Boolean = false) = runTask(quiet) {
+        if (client.working && remote.provider != null) throw SetupFailure("Finish the current transfer before connecting.")
+        keyLogin = true
+        deviceLogin = true
+        try {
+            readers.login(interactive = linking && readers.showing && !readers.ownerPanel)
+            connected = true
+            reconnectError = null
+            accessPanel = false
+            client.refresh(afterLogin = true)
+        } finally { deviceLogin = false }
+    }
+
     internal suspend fun lostConnection(failed: RemoteProvider?, action: LibraryAction): Boolean {
         if (failed == null || remote.provider !== failed) return action != LibraryAction.OTHER
         remote.disconnect()
@@ -271,9 +287,13 @@ internal class LibrarySftp(
         if (remote.queue.snapshot().isNotEmpty()) throw SetupFailure("Finish or cancel pending transfers before forgetting this library.")
         reconnectError = null
         cancelRequest()
-        if (enrollment.device != null) {
+        if (client.working) throw SetupFailure("Wait for the current library operation to finish.")
+        val ownerId = enrollment.device?.grantId
+        if (readers.saved) readers.forgetLocal()
+        if (ownerId != null) {
             enrollment.forget(confirmed = true)
             if (enrollment.device != null) throw SetupFailure("The owner key could not be removed. Check Android Keystore and retry.")
+            readers.forgetApproval(ownerId)
         }
         vault.clear()
         vault.clear(full = true)
@@ -294,7 +314,11 @@ internal class LibrarySftp(
     }
 
     fun reconnect(quiet: Boolean = false) {
-        if (remote.state?.mode == Mode.RESTRICTED) useOwner(quiet) else reconnectPersonal(quiet)
+        when {
+            remote.readerRole != null -> useReader(quiet)
+            remote.state?.mode == Mode.RESTRICTED -> useOwner(quiet)
+            else -> reconnectPersonal(quiet)
+        }
     }
 
     private fun reconnectPersonal(quiet: Boolean) = runTask(quiet) {

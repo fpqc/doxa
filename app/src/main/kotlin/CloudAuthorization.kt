@@ -67,7 +67,10 @@ internal class CloudAuthorization(private val now: () -> Long = SystemClock::ela
     }
 }
 
-internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestination, proceed: () -> Unit) {
+internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestination,
+                                      forReader: Boolean = false, proceed: () -> Unit) {
+    fun activeScreen() = if (forReader) linking && readers.showing && readers.ownerPanel else setup
+    if (!activeScreen()) return
     if (authorization.authorized(endpoint)) return proceed()
     if (!activity.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
         message = "Full access requires a secure screen lock. Set a PIN, pattern or password in Android Settings, or link an existing library with a device key."
@@ -82,10 +85,10 @@ internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestinat
     prompt.authenticate(CancellationSignal(), activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
             authorization.foreground()
-            if (setup && !activity.isFinishing && !activity.isDestroyed && authorization.grant(ticket, endpoint)) proceed()
+            if (activeScreen() && !activity.isFinishing && !activity.isDestroyed && authorization.grant(ticket, endpoint)) proceed()
         }
         override fun onAuthenticationError(code: Int, text: CharSequence) {
-            if (setup && code !in listOf(BiometricPrompt.BIOMETRIC_ERROR_CANCELED, BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED))
+            if (activeScreen() && code !in listOf(BiometricPrompt.BIOMETRIC_ERROR_CANCELED, BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED))
                 message = "Android couldn’t confirm your identity. Check the screen lock and try again."
         }
     })
