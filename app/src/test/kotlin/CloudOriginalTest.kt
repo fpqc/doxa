@@ -123,7 +123,8 @@ class CloudOriginalTest {
                 val ui = LibrarySftp(context,store,scope) {}
                 val library = PrimaryLibrary(context,store,scope,ui,RemoteLibrarySetup(context,scope,peer)) {}
                 withTimeout(10000) { scope.coroutineContext.job.children.toList().joinAll() }
-                assertEquals(value == cached, library.index != null)
+                assertEquals("Restoring projection for test case ${value?.javaClass?.simpleName}, status=${ui.message}",
+                    value == cached, library.index != null)
                 val before = peer.scans
                 library.refresh()
                 withTimeout(10000) { scope.coroutineContext.job.children.toList().joinAll() }

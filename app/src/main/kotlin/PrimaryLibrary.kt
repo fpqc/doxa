@@ -208,6 +208,10 @@ internal class PrimaryLibrary(
             }
         }
     }
+    // display() can run on the IO dispatcher before the constructor returns.
+    // All the fields it reads, including the diagnostics delegate, must be ready.
+    var diagnostics by mutableStateOf<Inventory?>(null)
+        private set
     private val loaded=scope.async(Dispatchers.IO) {
         for (pending in manager.queue.snapshot().filter { it.libraryId == library }) {
             val row = store.getFileByBookId(pending.localId)
@@ -289,8 +293,6 @@ internal class PrimaryLibrary(
         catalogMessage = null
     }
 
-    var diagnostics by mutableStateOf<Inventory?>(null)
-        private set
     var recovery by mutableStateOf<Pair<RecoveryPlan,RecentFileItem>?>(null)
     var checkDamage by mutableStateOf(false)
 
