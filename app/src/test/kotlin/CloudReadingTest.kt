@@ -10,6 +10,25 @@ import java.util.UUID
 import kotlin.uuid.Uuid
 
 class CloudReadingTest {
+    @Test fun oneFileWarningDoesNotStrandLaterBooksOrShelves() = kotlinx.coroutines.runBlocking<Unit> {
+        val calls = mutableListOf<String>()
+        val warning = refreshReadingFiles(sequenceOf("one", "two"), { id, report ->
+            calls.add(id)
+            if (id == "one") report("one · damaged notes")
+        }) { calls.add("shelves") }
+        assertEquals("one · damaged notes", warning)
+        assertEquals(listOf("one", "two", "shelves"), calls)
+        calls.clear()
+        val failure = runCatching {
+            refreshReadingFiles(sequenceOf("one", "two"), { id, _ ->
+                calls.add(id)
+                throw CloudConnectionLost()
+            }) { calls.add("shelves") }
+        }
+        assertTrue(failure.exceptionOrNull() is CloudConnectionLost)
+        assertEquals(listOf("one"), calls)
+    }
+
     private val book = BookGeneration(UUID.randomUUID().toString(), "a".repeat(64), id())
     private val device = UUID.randomUUID().toString()
     private val writer = EventWriter(book, device, true)

@@ -35,6 +35,22 @@ internal fun newestPeerPosition(slots: List<JsonObject>, device: String): JsonOb
 )
 
 /** A single atomic checkpoint owns both high-water evidence and the exact unsent bytes. */
+/** Report file warnings after the batch. Session failures and cancellation still stop it. */
+internal suspend fun refreshReadingFiles(
+    ids: Sequence<String>,
+    book: suspend (String, (String) -> Unit) -> Unit,
+    shelves: suspend () -> Unit,
+): String? {
+    var first: String? = null
+    var count = 0
+    for (id in ids) book(id) { warning ->
+        if (first == null) first = warning
+        count++
+    }
+    shelves()
+    return if (count <= 1) first else "$count books need attention. $first"
+}
+
 internal class CloudReading(private val desk:PrimaryLibrary) {
     private val prefs=desk.prefs
     private val store=desk.store
@@ -192,12 +208,10 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
     suspend fun refresh() {
         if (!mayWriteReading) return
         val inventory=desk.index ?: return
-        for (r in inventory.books.values) {
-            val id=desk.localId(r)
-            if (current==id || prefs.contains(desk.pref("dirty/$id"))) sync(id,current==id)
-        }
-        // A rejected shelf update must not stall reading-data retries.
-        syncShelves()
+        val pending = inventory.books.values.asSequence().map { desk.localId(it) }
+            .filter { current == it || prefs.contains(desk.pref("dirty/$it")) }
+        val warning = refreshReadingFiles(pending, { id, warn -> sync(id, current == id, warn) }, ::syncShelves)
+        if (warning != null) desk.ui.message = warning
     }
 
     fun deleted(id:String,items:Collection<String>) {
@@ -221,7 +235,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         desk.leave(shown.id)
     }
 
-    suspend fun sync(id:String,opening:Boolean) {
+    suspend fun sync(id:String,opening:Boolean, warn: (String) -> Unit = { throw SetupFailure(it) }) {
         // Guest progress and annotations stay in the local reader store. Never
         // open a remote personal file or build an outbox for a guest book.
         if (access != null && !mayWriteReading) return
@@ -395,7 +409,8 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
             profile=profile?.checkpoint(),consumed=emptyMap()))
         profile?.warning?.let {
             desk.dirty(id)
-            throw SetupFailure(it)
+            warn(record.name.take(80) + " · " + it)
+            return
         }
         if(writable && ticket!=null && prefs.getString(dirty,null)==ticket) prefs.edit().remove(dirty).apply()
     }

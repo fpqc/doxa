@@ -41,9 +41,11 @@ class ProfileReaderTest {
         val reads = mutableListOf<ProfileKind>()
         var retired: BookGeneration? = null
         var lose: ProfileKind? = null
+        var disconnected = false
         var unavailable: ProfileKind? = null
         override fun read(file: ProfileFile): ProfileValue? {
             reads += file.kind
+            if (disconnected) throw CloudConnectionLost()
             if (file.kind == unavailable) throw IOException()
             return rows[file]
         }
@@ -144,6 +146,20 @@ class ProfileReaderTest {
         assertEquals(1, cloud.writes.count { it == ProfileKind.NOTES })
         assertEquals(3, cloud.writes.count { it == ProfileKind.INK })
         for ((file, value) in untouched) assertEquals(value, cloud.rows[file])
+    }
+
+    @Test fun disconnectStopsTheSessionAndKeepsUnsentProgress() {
+        val cloud = Memory()
+        val handle = ProfileReader(cloud).book(book)
+        handle.queuePosition(progressRow(book, device))
+        cloud.disconnected = true
+        assertThrows(CloudConnectionLost::class.java) { handle.pull() }
+        assertEquals(1, cloud.reads.size)
+        assertTrue(handle.hasPending)
+        cloud.disconnected = false
+        handle.pull()
+        assertFalse(handle.hasPending)
+        assertEquals(listOf(ProfileKind.PROGRESS), cloud.writes)
     }
 
     @Test fun explicitPullRechecksMissingNotesBeforeSendingPendingEdits() {

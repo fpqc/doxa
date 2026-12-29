@@ -155,6 +155,9 @@ internal class ProfileSync(
         val problem = try {
             reconcile(store, file, upload, required, inventory)
             null
+        } catch (lost: CloudConnectionLost) {
+            // One dead session affects every book. Let the app reconnect once.
+            throw lost
         } catch (changed: UserAccessChanged) {
             throw changed
         } catch (cancel: CancellationException) {
@@ -163,7 +166,6 @@ internal class ProfileSync(
             val action = when {
                 e is SetupFailure && e.reason == "STALE" -> "Another device is editing this file. Retry shortly."
                 e is SetupFailure && e.reason == "DENIED" -> "Access denied. Check this device’s grant."
-                e is CloudConnectionLost -> "Connection lost. Reconnect to retry."
                 e is ProfileOverflow || e is SetupFailure && e.reason == "LIMIT" ->
                     "File size limit reached. Export the local edits."
                 e is java.io.IOException -> "Could not sync. Check access and retry. Local edits are preserved."
