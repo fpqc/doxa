@@ -139,7 +139,7 @@ class AdministratorInstallationTest {
         try {
             fun login(pin: String?, key: Key) = SftpLibrary("127.0.0.1", server.port,
                 "owner", files.folder.path, pin, "", signer = key.signer)
-                .prepareRemote(HelperBundle { error("No installation") }, TransferQueue(), libraryId = endpoint.libraryId)
+                .prepareRemote(HelperBundle { error("No installation") }, TransferQueue(), libraryId = endpoint.libraryId, requireCredential = pin != null)
             val pin = assertThrows(UntrustedServer::class.java) { login(null, first) }.fingerprint
             val live = files.endpoint.copy(port = server.port, fingerprint = pin)
             with(Fixture(files, live, first)) {

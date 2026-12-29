@@ -28,15 +28,29 @@ internal fun Host.installAdministrator(
     val id = request.device.grantId
     require(uuidName.matches(id) && id[14] == '4' && status.rootId.matches(Regex("[0-9]+-[0-9]+")))
     require(deviceFingerprint(request.publicData) == request.fingerprint)
-    val fields = listOf(root, status.rootId, marker, id, request.publicData)
-        .joinToString("\n", postfix = "\n").encodeToByteArray()
+    publishKey(ADMINISTRATOR_COMMAND, listOf(root, status.rootId, marker, id, request.publicData), recheck)
+}
+
+/** Only an explicitly approved password login can create a first independent shell login. */
+internal fun Host.installPasswordKey(id: String, publicData: String, guard: () -> Unit) {
+    require(uuidName.matches(id) && id[14] == '4')
+    deviceFingerprint(publicData)
+    publishKey(PASSWORD_KEY_COMMAND, listOf(id, publicData), guard)
+}
+
+private fun Host.publishKey(command: String, values: List<String>, recheck: () -> Unit) {
+    val password = command == PASSWORD_KEY_COMMAND
+    val uncertain = if (password)
+        "Could not confirm the SSH key change. Try signing in with the saved key before retrying setup."
+        else UNCERTAIN
+    val fields = values.joinToString("\n", postfix = "\n").encodeToByteArray()
     require(fields.size < 8192)
     var sent = false
     val response = try {
         PipedOutputStream().use { decision ->
             PipedInputStream(decision, 8192).use { requestStream ->
                 decision.write(fields)
-                execute(ADMINISTRATOR_COMMAND, requestStream) { reply ->
+                execute(command, requestStream) { reply ->
                     var result = reply.read()
                     if (result == 'R'.code) {
                         recheck()
@@ -51,19 +65,21 @@ internal fun Host.installAdministrator(
             }
         }
     } catch (e: Exception) {
-        if (sent) throw SetupFailure(UNCERTAIN)
+        if (sent) throw SetupFailure(uncertain)
         if (e is SetupFailure && e.reason != "Remote command did not complete") throw e
+        if (password) throw SetupFailure("Check SSH command access and /usr/bin/python3, or add the saved public key manually.")
         throw SetupFailure("Could not check administrator access. Check Python 3 and allow two SSH sessions, then retry.")
     }
     when (response) {
-        'K'.code -> if (!sent) throw SetupFailure(UNCERTAIN)
+        'K'.code -> if (!sent) throw SetupFailure(uncertain)
         'B'.code -> throw SetupFailure("A library or SSH key change is in progress. Wait for it to finish and try again.")
         'P'.code -> throw SetupFailure("Adding an administrator needs /usr/bin/python3. Add the public key manually instead.")
         'C'.code -> throw SetupFailure("The SSH key file changed or contains a conflicting entry. Review authorized_keys before retrying.")
-        'M'.code -> throw SetupFailure("Check the Doxa section of authorized_keys and enable QR invitations before retrying.")
+        'M'.code -> throw SetupFailure(if (password) "Check the damaged Doxa section of authorized_keys before retrying."
+            else "Check the Doxa section of authorized_keys and enable QR invitations before retrying.")
         'F'.code -> throw SetupFailure("The SSH key file would exceed 64 KiB. Review authorized_keys before retrying.")
         'U'.code -> throw SetupFailure("Check ownership, links and permissions. Use 700 for .ssh and 600 for authorized_keys.")
-        else -> throw SetupFailure(UNCERTAIN)
+        else -> throw SetupFailure(uncertain)
     }
 }
 
@@ -72,7 +88,7 @@ private const val UNCERTAIN =
 
 // Linux only. No user input in shell text. Isolated Python, no third-party modules.
 // A one-byte commit after the locked roster check is required even for an exact retry.
-internal const val ADMINISTRATOR_COMMAND = """if [ -x /usr/bin/python3 ]; then exec /usr/bin/python3 -IS -c '
+private const val KEY_TRANSACTION = """if [ -x /usr/bin/python3 ]; then exec /usr/bin/python3 -IS -c '
 import fcntl, hashlib, os, re, signal, stat, sys
 
 limit = 65536
@@ -111,14 +127,17 @@ def regular(parent, name, private=False):
     os.close(path)
     return fd
 
-def account():
+def home_dir():
     home = os.getcwd()
     check(home == os.environ.get("HOME"))
     folder = walk(home)
     user = os.fstat(folder)
     check(user.st_uid == uid and not user.st_mode & 0o022)
+    return folder
+
+def account(folder):
     ssh = os.open(".ssh", directory, dir_fd=folder)
-    os.close(folder)
+    user = os.fstat(folder)
     meta = os.fstat(ssh)
     check(meta.st_uid == uid and meta.st_dev == user.st_dev and stat.S_IMODE(meta.st_mode) == 0o700)
     return ssh
@@ -132,8 +151,6 @@ def snapshot(ssh, name=keys):
         return meta.st_ino, meta.st_ctime_ns, data
 
 def contains(data, marker, tag, blob, line):
-    starts = b"# BEGIN DOXA MANAGED KEYS v1 " + marker + b" "
-    ends = b"# END DOXA MANAGED KEYS v1 " + marker + b"\n"
     marks = []
     found = False
     offset = 0
@@ -147,29 +164,46 @@ def contains(data, marker, tag, blob, line):
         else:
             check(blob[:-2] not in part and tag not in part, "C")
         offset += len(row)
+    if not marks and marker is None:
+        return found
     check(len(marks) == 2, "M")
     (start, header), (end, footer) = marks
+    prefix = b"# BEGIN DOXA MANAGED KEYS v1 "
+    if marker is None:
+        marker = header[len(prefix):len(prefix)+64]
+        check(re.fullmatch(rb"[0-9a-f]{64}", marker), "M")
+    starts = prefix + marker + b" "
+    ends = b"# END DOXA MANAGED KEYS v1 " + marker + b"\n"
     check(footer == ends and end + len(footer) <= len(data), "M")
     body = data[start+len(header):end]
     check(header == starts + hashlib.sha256(body).hexdigest().encode() + b"\n", "M")
     return found
 
-def publish():
-    root = field(rb"/[a-zA-Z0-9._/-]+").decode()
-    identity = field(rb"[0-9]+-[0-9]+").decode()
-    marker = field(rb"[0-9a-f]{64}")
-    tag = b"doxa-admin-" + field(rb"[0-9a-f-]{36}")
+def publish(primary):
+    # The command fixes the policy. No stdin field can select the bootstrap path.
+    marker = None
+    if not primary:
+        root = field(rb"/[a-zA-Z0-9._/-]+").decode()
+        identity = field(rb"[0-9]+-[0-9]+").decode()
+        marker = field(rb"[0-9a-f]{64}")
+        library = walk(root)
+        meta = os.fstat(library)
+        check(identity == str(meta.st_dev) + "-" + str(meta.st_ino), "C")
+        lock = regular(library, "lock")
+        fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    tag = (b"doxa-full-" if primary else b"doxa-admin-") + field(rb"[0-9a-f-]{36}")
     blob = field(rb"[A-Za-z0-9+/]{139}=")
     line = b"restrict ecdsa-sha2-nistp256 " + blob + b" " + tag + b"\n"
-    library = walk(root)
-    meta = os.fstat(library)
-    check(identity == str(meta.st_dev) + "-" + str(meta.st_ino), "C")
-    lock = regular(library, "lock")
-    fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
-    ssh = account()
-    fcntl.flock(ssh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    prior = snapshot(ssh)
-    old = prior[2]
+    home = home_dir()
+    ssh = None
+    prior = None
+    try:
+        ssh = account(home)
+        fcntl.flock(ssh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        prior = snapshot(ssh)
+    except FileNotFoundError:
+        check(primary, "M")
+    old = prior[2] if prior is not None else b""
     found = contains(old, marker, tag, blob, line)
     # Prepend so the existing file, including any unterminated final line, stays intact.
     updated = old if found else line + old
@@ -178,10 +212,30 @@ def publish():
     check(source.read(2) == b"Y", "C")
     signal.alarm(0)
 
+    # Create only with explicit password setup approval. Exclusive creation
+    # detects a competing writer and never truncates a newly appeared key file.
+    if prior is None:
+        check(primary and os.path.samestat(os.fstat(home), os.fstat(home_dir())), "C")
+        os.umask(0o077)
+        if ssh is None:
+            os.mkdir(".ssh", 0o700, dir_fd=home)
+            os.fsync(home)
+            ssh = account(home)
+            fcntl.flock(ssh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        check(os.path.samestat(os.fstat(ssh), os.fstat(account(home))), "C")
+        fd = os.open(keys, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600, dir_fd=ssh)
+        with os.fdopen(fd, "wb"):
+            inode = os.fstat(fd).st_ino
+            os.fsync(fd)
+        os.fsync(ssh)
+        prior = snapshot(ssh)
+        check(prior[0] == inode and not prior[2], "C")
+
     def current():
-        check(os.path.samestat(os.fstat(library), os.fstat(walk(root))), "C")
-        check(os.path.samestat(os.fstat(lock), os.fstat(regular(library, "lock"))), "C")
-        check(os.path.samestat(os.fstat(ssh), os.fstat(account())), "C")
+        if not primary:
+            check(os.path.samestat(os.fstat(library), os.fstat(walk(root))), "C")
+            check(os.path.samestat(os.fstat(lock), os.fstat(regular(library, "lock"))), "C")
+        check(os.path.samestat(os.fstat(ssh), os.fstat(account(home_dir()))), "C")
         return snapshot(ssh)
 
     if not found:
@@ -209,9 +263,18 @@ def publish():
 
 signal.alarm(60)
 try:
-    publish()
+    publish("""
+
+private const val KEY_RESULT = """)
+except FileExistsError:
+    check(False, "C")
+except (PermissionError, NotADirectoryError, IsADirectoryError):
+    check(False, "U")
 except BlockingIOError:
     check(False, "B")
 except OSError:
     check(False, "I")
 '; else printf P; fi"""
+
+internal const val ADMINISTRATOR_COMMAND = KEY_TRANSACTION + "False" + KEY_RESULT
+internal const val PASSWORD_KEY_COMMAND = KEY_TRANSACTION + "True" + KEY_RESULT

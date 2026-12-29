@@ -2,12 +2,15 @@ package io.github.fpqc.doxa.cloudlibrary
 
 import com.jcraft.jsch.*
 import io.github.fpqc.doxa.cloudlibrary.v3.*
+import io.github.fpqc.doxa.cloudlibrary.v4.deviceFingerprint
+import io.github.fpqc.doxa.cloudlibrary.v4.installPasswordKey
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
 
 private const val TIMEOUT = 20000
+internal const val FULL_ACCESS_PROOF = "printf '%s\\n' doxa-full-access-v1"
 
 class UntrustedServer(val fingerprint: String) : IOException("Verify the server key")
 
@@ -26,8 +29,9 @@ class SftpLibrary(
 
     /** This path must never construct a legacy connection or open a subsystem on a forced key. */
     fun prepareRemote(bundle: HelperBundle, queue: TransferQueue, prior: ConnectionState? = null,
-                      libraryId: String = prior?.binding?.libraryId ?: UUID.randomUUID().toString()): RemoteSetup {
-        val ssh = authenticate()
+                      libraryId: String = prior?.binding?.libraryId ?: UUID.randomUUID().toString(),
+                      requireCredential: Boolean = false): RemoteSetup {
+        val ssh = authenticate(requireCredential)
         try {
             val binding = Binding(host, port, user, requireNotNull(pin), folder, libraryId)
             return RemoteSetup(JschHost(ssh), bundle, binding, prior, queue)
@@ -37,7 +41,41 @@ class SftpLibrary(
         }
     }
 
-    private fun authenticate(): Session {
+    /**
+     * Authorize a new public line for this account only after a fresh password login.
+     * This session never inspects a library, runs a gate command or returns to a provider.
+     */
+    fun installFullAccessKey(id: String, publicData: String, approvedFingerprint: String,
+                             confirmed: Boolean, exclusive: Boolean, guard: () -> Unit) {
+        require(confirmed && exclusive && pin != null && signer == null && privateKey == null && password.isNotEmpty())
+        require(uuidName.matches(id) && id[14] == '4' && deviceFingerprint(publicData) == approvedFingerprint)
+        guard()
+        JschHost(authenticate(requireCredential = true)).use { session ->
+            guard()
+            session.installPasswordKey(id, publicData, guard)
+        }
+    }
+
+    /** Opening a provider or logging in with a password is never proof of this key. */
+    fun verifyFullAccessKey() {
+        require(pin != null && signer != null && privateKey == null && password.isEmpty())
+        try {
+            JschHost(authenticate(requireCredential = true)).use { session ->
+                session.execute(FULL_ACCESS_PROOF, byteArrayOf().inputStream()) { reply ->
+                    check(reply.bounded(32).decodeToString() == "doxa-full-access-v1\n")
+                }
+            }
+        } catch (e: UntrustedServer) {
+            throw e
+        } catch (e: Exception) {
+            throw SetupFailure("Couldn’t verify Full access. Check the saved public line and SSH command access, then retry with this key.")
+        }
+    }
+
+    private fun authenticate(requireCredential: Boolean): Session {
+        if (requireCredential) {
+            require(pin != null && privateKey == null && ((signer != null) xor password.isNotEmpty()))
+        }
         val client = JSch()
         var refused: String? = null
         client.hostKeyRepository = object : HostKeyRepository by client.hostKeyRepository {
@@ -52,12 +90,30 @@ class SftpLibrary(
         val session = client.getSession(user, host, port)
         try {
             session.setConfig("StrictHostKeyChecking", "yes")
+            // A server can accept the initial SSH "none" request. For installation and
+            // verification require that JSch actually used the chosen credential.
+            var used = false
             if (signer != null) {
                 session.setConfig("PreferredAuthentications", "publickey")
-                client.addIdentity(signer.identity(), null)
+                val key = signer.identity()
+                val checked = if (!requireCredential) key else object : Identity by key {
+                    override fun getSignature(data: ByteArray) =
+                        key.getSignature(data).also { used = it != null }
+                    override fun getSignature(data: ByteArray, algorithm: String) =
+                        key.getSignature(data, algorithm).also { used = it != null }
+                }
+                client.addIdentity(checked, null)
             } else if (privateKey == null) {
                 session.setConfig("PreferredAuthentications", "password")
-                session.setPassword(password.encodeToByteArray())
+                if (!requireCredential) session.setPassword(password.encodeToByteArray())
+                else session.userInfo = object : UserInfo {
+                    override fun promptPassword(message: String?) = !used
+                    override fun getPassword() = this@SftpLibrary.password.also { used = true }
+                    override fun promptYesNo(message: String?) = false
+                    override fun promptPassphrase(message: String?) = false
+                    override fun getPassphrase(): String? = null
+                    override fun showMessage(message: String?) = Unit
+                }
             } else {
                 session.setConfig("PreferredAuthentications", "publickey")
                 val bytes = privateKey.copyOf()
@@ -76,6 +132,9 @@ class SftpLibrary(
                 refused?.let { throw UntrustedServer(it) }
                 throw e
             }
+            session.userInfo = null
+            if (requireCredential && !used)
+                throw SetupFailure("The server didn’t request this credential. Check its SSH authentication settings.")
             // The authenticated session must not retain an import-time private key.
             client.removeAllIdentity()
             session.serverAliveInterval = 15_000
