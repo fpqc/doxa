@@ -236,7 +236,7 @@ Open **Cloud Library → Manage access → Add an Owner key** on both phones. Th
 
 ### Forgetting a key and revoking access
 
-**Manage access → Forget Owner key** permanently deletes the Owner key and its paired reading key from this phone. Verify a separate working login first. The phone loses everyday access, even if the keys were originally added at different times. Other phones, downloads, the saved connection and pending edits stay intact. Cancelling an unfinished promotion by forgetting the pending key leaves the previously linked reading key alone.
+**Manage access → Forget Owner key** permanently deletes the Owner key and its paired reading key from this phone. Test another Owner login first. If you forget the last working Owner key, you may have to repeat manual setup. The public key remains in the server’s authorized_keys file. The phone loses everyday access, even if the keys were originally added at different times. Other phones, downloads, the saved connection and pending edits stay intact. Cancelling an unfinished promotion by forgetting the pending key leaves the previously linked reading key alone.
 
 **To retire the phone on the server**, [revoke its device grant](#manage-users-and-devices), remove its exact Owner public line and end existing SSH sessions for that key. Local deletion leaves server access in place. Revoking the device grant alone leaves the Owner key working. Keep independent recovery logins intact. Never edit the managed section by hand.
 

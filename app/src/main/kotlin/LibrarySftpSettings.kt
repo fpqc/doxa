@@ -106,7 +106,12 @@ private fun ManageAccess(sftp: LibrarySftp) {
         AlertDialog(onDismissRequest = { forget = null }, title = { Text("Forget $item?") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text("Deleting a key on this device is permanent. Keep another way to sign in. To revoke access, remove the matching authorized_keys line on the server and close existing sessions.")
+                    if (item != "device key" && vault.hasAdmin) {
+                        Text("If this is your last working Owner key, you may have to repeat manual setup. Test another Owner login before continuing.",
+                            color = MaterialTheme.colorScheme.error)
+                        Text("Forgetting this key permanently deletes it from this phone. Its public key stays in authorized_keys on the server.")
+                    } else Text("Deleting a key on this device is permanent. Keep another way to sign in.")
+                    Text("To revoke SSH access, remove the matching line from authorized_keys and close existing sessions.")
                     if (item != "device key" && vault.pairedGrant != null)
                         Text("This also deletes the paired reading key and ends everyday access on this phone. Revoke its device grant separately. Other phones keep their access.")
                     if (item != "Owner key") vault.device?.let { PublicLine("Device key", it) }
