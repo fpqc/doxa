@@ -104,7 +104,7 @@ class CloudOriginalTest {
             peer.records[hash] = record.encoded()
             val cached = Inventory(key.libraryId,0,mapOf(hash to record),emptyMap(),emptySet(),0,
                 views=mapOf(hash to CatalogView(record.metadata,false)),projected=true)
-            val prefs = context.getSharedPreferences("primary_v3",android.content.Context.MODE_PRIVATE)
+            val prefs = context.getSharedPreferences("primary_v4",android.content.Context.MODE_PRIVATE)
             val index = key.libraryId+"/index"
             check(prefs.edit().putLong(key.libraryId+"/verified/"+hash+"/"+key.generationId,1L).commit())
             val noView = cached.copy(views=emptyMap())

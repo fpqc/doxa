@@ -38,7 +38,7 @@ class CloudVaultStorageTest {
             override fun getApplicationContext(): Context = this
             override fun getNoBackupFilesDir() = File(app.cacheDir, "$fixture-$suffix")
             override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
-                check(name == "cloud_library_v3")
+                check(name == "cloud_library_v4")
                 return prefs
             }
         }
@@ -110,7 +110,7 @@ class CloudVaultStorageTest {
         val context = object : ContextWrapper(app) {
             override fun getApplicationContext(): Context = this
             override fun getSharedPreferences(file: String, mode: Int): SharedPreferences =
-                if (file == "cloud_library_v3") prefs else super.getSharedPreferences("$name-$file", mode)
+                if (file == "cloud_library_v4") prefs else super.getSharedPreferences("$name-$file", mode)
             override fun getFilesDir() = File(app.cacheDir, name).also { it.mkdirs() }
             override fun getNoBackupFilesDir() = File(filesDir, "private").also { it.mkdirs() }
             override fun getCacheDir() = File(filesDir, "cache").also { it.mkdirs() }

@@ -70,7 +70,9 @@ internal fun CloudOptions(client:PrimaryLibrary) {
     for((key,problem) in (review ?: data)?.problems.orEmpty().entries.take(30)) {
         Text(problem+" · "+key.take(12)+" · No changes made")
         val d=review?.recoverable?.get(key)
-        if(d!=null && client.manager.provider?.readOnly==false) {
+        if (d != null && client.manager.provider?.profileReader != null)
+            Text("Keep the original. This damaged generation needs server review before it can be replaced.")
+        else if(d!=null && client.manager.provider?.readOnly==false) {
             TextButton({ client.reviewRecovery(d) },enabled=ready) { Text("Recover as a new book") }
         } else if(review!=null && key !in review.books && !key.startsWith("leftover-")) {
             Text("Recovery blocked. The library could not verify this generation and its history.")

@@ -10,15 +10,16 @@ import androidx.compose.ui.Modifier
 import io.github.fpqc.doxa.cloudlibrary.SftpLibrary
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import kotlinx.coroutines.*
+import io.github.fpqc.doxa.cloudlibrary.v4.*
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
 
 /** Preferences hold only non-secret bindings and queue identities. CloudVault is separate. */
 internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, connected: RemoteProvider? = null) {
-    private val prefs = context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
     private val bundle = HelperBundle { context.assets.open("doxa-remote/$it") }
-    fun artifact(arch: Architecture) = bundle.artifact(arch)
     private data class SavedSetup(val state: ConnectionState?, val queue: List<Pending>, val usedKey: Boolean)
 
     // The profile and transfer log are one recovery unit. Never attach a
@@ -50,7 +51,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     }
     var state by mutableStateOf<ConnectionState?>(null)
         private set
-    var proposal by mutableStateOf<Proposal?>(null)
+    var proposal by mutableStateOf<OwnerPlan?>(null)
         private set
     private var session: RemoteSetup? = null
     var provider by mutableStateOf<RemoteProvider?>(null)
@@ -84,14 +85,13 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         session = null
     }
 
-    suspend fun prepare(client: SftpLibrary, mode: Mode, id: String, removal: ArtifactRecord?, deviceOnly: Boolean = false) {
+    suspend fun prepare(client: SftpLibrary, offerHelper: Boolean) {
         requireReady()
         cancelProposal()
         withContext(Dispatchers.IO) {
-            val setup = client.prepareRemote(bundle, queue, state, state?.binding?.libraryId ?:
-                if (mode == Mode.RESTRICTED || deviceOnly) id else UUID.randomUUID().toString())
+            val setup = client.prepareRemote(bundle, queue, libraryId = state?.binding?.libraryId ?: UUID.randomUUID().toString())
             try {
-                val next = if (removal == null) setup.propose(mode, allowLimitedAccount = true, deviceOnly = deviceOnly) else setup.removal(removal)
+                val next = setup.planOwner(offerHelper, state)
                 session = setup
                 proposal = next
             } catch (e: Throwable) {
@@ -101,34 +101,89 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         }
     }
 
-    suspend fun declineInstall(expected: Proposal) = withContext(Dispatchers.IO) {
+    suspend fun declineInstall(expected: OwnerPlan) = withContext(Dispatchers.IO) {
         check(expected === proposal && expected.mayDeclineInstall)
-        proposal = checkNotNull(session).propose(Mode.SFTP)
+        proposal = checkNotNull(session).planOwner(false, state)
     }
 
-    var deviceLauncher by mutableStateOf(prefs.getString("librarianPath", null))
+    var ownerHome by mutableStateOf(prefs.getString("ownerHome", null))
         private set
 
-    suspend fun approve(expected: Proposal, acknowledged: Boolean, setupOnly: Boolean = false) = withContext(Dispatchers.IO) {
-        requireReady()
-        check(expected === proposal)
-        val setup = checkNotNull(session)
-        var next: RemoteProvider? = null
+    private fun attach(next: RemoteProvider, setupOnly: Boolean = false,
+                       upgrade: ((ConnectionState) -> Unit)? = null) {
+        var close = true
         try {
-            val path = if (setupOnly) setup.deviceLauncher(expected) else deviceLauncher
-            val updated = if (expected.action == Approval.UNINSTALL) setup.uninstall(expected)
-                else setup.accept(expected, acknowledged).also { next = it }.state
-            check(prefs.edit().putString("binding", Json.encodeToString(updated))
-                .putString("librarianPath", path).commit())
-            deviceLauncher = path
+            val updated = next.state
+            require(updated.profileKey != null && updated.profileId != null)
+            val old = state
+            if (old != null && old != updated) {
+                if (old.binding != updated.binding || old.profileId != updated.profileId ||
+                    old.mode != Mode.SFTP || updated.mode != Mode.RESTRICTED || queue.snapshot().isNotEmpty())
+                    throw SetupFailure("A different device or profile owns this library. Finish pending transfers and forget the old connection before linking again.")
+                requireNotNull(upgrade).invoke(updated)
+            }
+            save("binding", Json.encodeToString(updated))
             provider?.close()
             state = updated
-            // Setup can inspect, install or initialize. Only a separate device login can start the queue.
             provider = if (setupOnly) null else next
-            if (!setupOnly) next = null
+            close = setupOnly
         } finally {
-            next?.close()
-            cancelProposal()
+            if (close) next.close()
+        }
+    }
+
+    suspend fun connectOwner(owner: OwnerEnrollment, upgrade: (ConnectionState) -> Unit) = withContext(Dispatchers.IO) {
+        requireReady()
+        val device = owner.device
+        state?.let { prior ->
+            if (prior.binding != device.binding || prior.profileId != device.profileId ||
+                (prior.mode == Mode.RESTRICTED && prior.rootId != device.rootId))
+                throw SetupFailure("Check the saved library and owner identity before reconnecting.")
+        }
+        attach(owner.openProvider(queue), upgrade = upgrade)
+    }
+
+    suspend fun approvePersonal(expected: OwnerPlan, acknowledged: Boolean, setupOnly: Boolean,
+                                recovery: Map<String, JsonObject>) = withContext(Dispatchers.IO) {
+        requireReady()
+        check(expected === proposal && expected.artifact == null)
+        attach(checkNotNull(session).openPersonal(expected, acknowledged || !expected.warning, recovery), setupOnly)
+    }
+
+    suspend fun bootstrap(expected: OwnerPlan, link: CloudEnrollment, enableLinks: Boolean,
+                          authorize: () -> Unit) = withContext(Dispatchers.IO) {
+        requireReady()
+        check(expected === proposal && expected.artifact != null)
+        val existing = link.device
+        if (existing != null && (existing.binding != expected.binding || existing.profileId != expected.profileId))
+            throw SetupFailure("This phone already has an owner key for another library. Check Link devices before changing servers.")
+        authorize()
+        checkNotNull(session).administer(expected, approved = true).use { admin ->
+            authorize()
+            val status = if (expected.createsLibrary) admin.initialize(expected.profileId, approved = true)
+                else admin.inspect()
+            require(status.binding == expected.binding && status.profileId == expected.profileId &&
+                status.gated == expected.gated && status.revision % 2L == 0L)
+            if (state?.rootId?.let { it != status.rootId } == true)
+                throw SetupFailure("The library folder identity changed. Check the original server before reconnecting.")
+            save("ownerHome", expected.home)
+            ownerHome = expected.home
+            if (existing == null && status.gated)
+                throw SetupFailure("Cloud Librarian is active. Scan an invitation from another owner device in Link devices.")
+            if (existing == null) link.prepare(status.binding, status.profileId, status.rootId, approved = true)
+            val device = link.device ?: throw SetupFailure(link.message ?: "Could not create the owner key. Check Android Keystore.")
+            authorize()
+            val active = admin.activate(status, device, approved = true, exclusive = true)
+            if (enableLinks) {
+                authorize()
+                try {
+                    admin.enableLinks(active, approved = true, exclusive = true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    throw SetupFailure("Owner access activated. QR setup was not confirmed. Finish the public key step in Link devices. Check OpenSSH and ~/.ssh/doxa_authorized_keys (0600, .ssh 0700), then retry QR setup from Manage access.")
+                }
+            }
         }
     }
 
@@ -145,22 +200,20 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         provider?.close()
         provider = null
         save("binding", null)
-        save("librarianPath", null)
-        deviceLauncher = null
+        save("ownerHome", null)
+        ownerHome = null
         state = null
     }
 }
 
 @Composable
-internal fun RemoteApproval(sftp: LibrarySftp, request: Proposal) {
+internal fun RemoteApproval(sftp: LibrarySftp, request: OwnerPlan) {
     var acknowledged by remember(request) { mutableStateOf(false) }
+    var links by remember(request) { mutableStateOf(false) }
     val label = when (request.action) {
         Approval.INSTALL -> "Install Cloud Librarian"
-        Approval.UPDATE -> "Update Cloud Librarian"
-        Approval.EXECUTE -> "Run Cloud Librarian"
-        Approval.SFTP_ONLY -> "Continue with SFTP"
-        Approval.FORCED -> "Connect with restricted key"
-        Approval.UNINSTALL -> "Uninstall Cloud Librarian"
+        Approval.EXECUTE -> "Manage Cloud Librarian"
+        else -> "Continue with SFTP"
     }
     val cancel = { if (!sftp.busy) sftp.cancelRequest() }
     AlertDialog(onDismissRequest = cancel, title = { Text(label) }, text = {
@@ -171,20 +224,25 @@ internal fun RemoteApproval(sftp: LibrarySftp, request: Proposal) {
             }
             if (request.createsLibrary) Text("Create a new Doxa library in this empty directory.")
             request.artifact?.let {
-                Text("Cloud Librarian checks your books and keeps the catalog up to date. Doxa runs it over SSH as needed. Older versions stay installed.")
-                Text(it.architecture.target)
-                Text("SHA-256 " + it.digest)
-                Text("~/" + it.path)
-            }
-            request.removal?.let {
-                Text("Remove only this Cloud Librarian version and its empty version directory. Keep the library and SSH configuration.")
-                Text("~/" + it.path)
+                if (request.action == Approval.INSTALL) {
+                    Text("Install the verified helper in ${request.home}/.local/lib/doxa-remote/gate.")
+                    Text(it.architecture.target)
+                    Text("SHA-256 " + it.digest, style = MaterialTheme.typography.bodySmall)
+                }
+                if (!request.gated)
+                    Text("Create the first owner device key and activate restricted access. This ends direct SFTP access. You’ll add one public key line to the server.")
+                Row {
+                    Checkbox(acknowledged, { acknowledged = it }, enabled = !sftp.busy)
+                    Text("I control this account and have stopped other writers.")
+                }
+                Row {
+                    Checkbox(links, { links = it }, enabled = !sftp.busy)
+                    Text("Enable QR invitations. I configured OpenSSH to use ~/.ssh/doxa_authorized_keys and only Doxa manages that file.")
+                }
             }
             request.fallbackReason?.let { Text(it) }
-            if (request.mayDeclineInstall) {
-                Text("You can use SFTP without installing Cloud Librarian and upgrade later.")
+            if (request.mayDeclineInstall)
                 TextButton({ sftp.declineInstall(request) }, enabled = !sftp.busy) { Text("Continue with SFTP") }
-            }
             if (request.warning) {
                 Text(SINGLE_WRITER_WARNING)
                 Row {
@@ -194,7 +252,7 @@ internal fun RemoteApproval(sftp: LibrarySftp, request: Proposal) {
             }
         }
     }, confirmButton = {
-        TextButton({ sftp.approveRemote(request, acknowledged) },
-            enabled = !sftp.busy && (!request.warning || acknowledged)) { Text(label) }
+        TextButton({ sftp.approveRemote(request, acknowledged, links) },
+            enabled = !sftp.busy && (acknowledged || (!request.warning && request.artifact == null))) { Text(label) }
     }, dismissButton = { TextButton(cancel, enabled = !sftp.busy) { Text("Cancel") } })
 }

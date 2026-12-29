@@ -41,23 +41,27 @@ internal fun SftpSettings(sftp: LibrarySftp) {
             Text(when (remote.provider?.readOnly) {
                 true -> "Connected read-only"
                 false -> "Connected"
-                null -> if (sftp.vault.saved) "Disconnected · Sign-in saved" else "Sign in to reconnect"
+                null -> if (sftp.vault.saved || sftp.enrollment.verified) "Disconnected · Sign-in saved" else "Sign in to reconnect"
             })
             sftp.reconnectError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             val ready = !sftp.busy && !sftp.client.working
             if (sftp.connected) {
                 TextButton(sftp::disconnect, enabled = ready) { Text("Disconnect and keep profile") }
-            } else if (sftp.vault.verified) {
+            } else if (if (state.mode == Mode.RESTRICTED) sftp.enrollment.verified else sftp.vault.verified) {
                 Button({ sftp.reconnect() }, enabled = ready) { Text("Reconnect") }
             }
-            if (BuildConfig.FLAVOR == "libre" && state.mode == Mode.SFTP)
+            if (BuildConfig.FLAVOR == "libre" && !sftp.connected && state.mode == Mode.SFTP)
                 TextButton(sftp::upgrade, enabled = ready) { Text("Install Cloud Librarian") }
             CloudOptions(sftp.client)
         }
         if (remote.state == null) CloudProviderOptions(sftp::requireSignIn)
-        if (remote.state != null || sftp.vault.saved || sftp.vault.hasAdmin)
+        if (remote.state != null || sftp.enrollment.device != null || sftp.vault.saved || sftp.vault.hasAdmin)
             Button({ sftp.accessPanel = true }, enabled = !sftp.busy && !sftp.client.working) { Text("Manage access") }
-        OwnerLinkPreview(enabled = !sftp.busy && !sftp.client.working)
+        if (remote.state?.mode != Mode.SFTP || sftp.enrollment.device != null)
+            OutlinedButton({ sftp.linking = true }, Modifier.fillMaxWidth(),
+                enabled = !sftp.busy && !sftp.client.working) {
+                Text(if (sftp.enrollment.device == null) "Link devices · Scan invitation" else "Link devices")
+            }
     }
 }
 
@@ -91,7 +95,7 @@ private fun ManageAccess(sftp: LibrarySftp) {
                     Text("Deleting a key on this device is permanent. Keep another way to sign in. To revoke access, remove the matching authorized_keys line on the server and close existing sessions.")
                     if (item != "Full-access key") vault.device?.let { PublicLine("Device key", it) }
                     if (item != "device key") vault.admin?.let { PublicLine("Full-access key", it) }
-                    Text(if (item == "connection") "Both keys and the profile will be forgotten. Downloaded books stay."
+                    Text(if (item == "connection") "All saved keys and the profile will be forgotten. Downloaded books stay."
                         else "Your connection profile and downloaded books stay.")
                 }
             }, dismissButton = { TextButton({ forget = null }) { Text("Cancel") } },
@@ -110,8 +114,7 @@ private fun ManageAccess(sftp: LibrarySftp) {
             val device = vault.device
             if (vault.legacy) Text("Your old imported key is disabled. Remove the saved copy and link a device key. Your books and pending transfers stay here.")
             if (device != null) {
-                val incompatible = state != null && ((state.mode == Mode.SFTP) != (device.purpose == Mode.SFTP) ||
-                    (sftp.remote.deviceLauncher != null && device.launcher != sftp.remote.deviceLauncher))
+                val incompatible = state?.binding != device.binding || state.mode != Mode.SFTP || device.purpose != Mode.SFTP
                 if (incompatible)
                     Text("This device key is for the previous setup. Remove the old line on the server, forget this device key and generate a replacement.")
                 else if (!vault.verified)
@@ -121,13 +124,9 @@ private fun ManageAccess(sftp: LibrarySftp) {
                 Button({ sftp.reconnect() }, enabled = ready && !sftp.connected && !incompatible) {
                     Text(if (vault.verified) "Reconnect" else "Verify device access")
                 }
-            } else if (!vault.saved && state != null) {
-                val plain = state.mode == Mode.SFTP
+            } else if (!vault.saved && state?.mode == Mode.SFTP) {
                 Text("Generate a device key for everyday reading. The private key stays in Android Keystore. You’ll install one public line on the server.")
-                if (plain || sftp.remote.deviceLauncher != null) {
-                    Button({ sftp.createDevice(state.binding, if (plain) Mode.SFTP else Mode.RESTRICTED,
-                        sftp.remote.deviceLauncher) }, enabled = ready) { Text("Generate device key") }
-                } else Text("Open SSH setup to check Cloud Librarian or enter the verified executable path.")
+                Button({ sftp.createDevice(state.binding) }, enabled = ready) { Text("Generate device key") }
             }
             if (vault.saved) {
                 if (device == null && !vault.legacy) Text("Device key unavailable. Forget this key and enroll again.")
@@ -135,7 +134,7 @@ private fun ManageAccess(sftp: LibrarySftp) {
             }
             vault.admin?.let { PublicLine("Full-access key", it) }
             if (vault.hasAdmin) TextButton({ forget = "Full-access key" }, enabled = ready) { Text("Forget Full-access key") }
-            TextButton({ close(); sftp.setup = true }, enabled = ready) { Text("SSH setup and Cloud Librarian") }
+            TextButton({ close(); sftp.setup = true }, enabled = ready && !sftp.connected) { Text("SSH setup and Cloud Librarian") }
             if (state != null) TextButton({ forget = "connection" }, enabled = ready) { Text("Forget connection and keep files") }
         }
     }, confirmButton = { TextButton(close) { Text("Done") } })
@@ -147,27 +146,26 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
     val activity = LocalActivity.current ?: return
     CloudAuthorizationLifecycle(sftp)
     LaunchedEffect(sftp) { sftp.onLibraryShown() }
+    if (sftp.linking && sftp.message == null) {
+        OwnerLinksDialog(sftp)
+        return
+    }
     if (!sftp.setup && !sftp.accessPanel && sftp.message == null) CloudDialogs(sftp.client)
     if (sftp.accessPanel && remote.proposal == null && sftp.message == null) ManageAccess(sftp)
     if (sftp.setup || !sftp.busy) remote.proposal?.takeIf { it.needsConfirmation }?.let { RemoteApproval(sftp, it); return }
     val catalog by sftp.catalog.collectAsState()
     if (sftp.setup) key(catalog.destination, sftp.formId) {
-        val saved = (remote.state?.binding ?: sftp.vault.admin?.binding ?: sftp.vault.device?.binding)?.run { SftpDestination(host, port, account, root, fingerprint) }
+        val saved = (remote.state?.binding ?: sftp.enrollment.device?.binding ?: sftp.vault.admin?.binding ?: sftp.vault.device?.binding)?.run { SftpDestination(host, port, account, root, fingerprint) }
             ?: catalog.destination
         val mode = when {
-            remote.state?.mode == Mode.RESTRICTED -> Mode.SHELL
             BuildConfig.FLAVOR != "libre" -> Mode.SFTP
+            remote.state?.mode == Mode.RESTRICTED -> Mode.SHELL
             sftp.upgradeRequested -> Mode.SHELL
             else -> remote.state?.mode ?: Mode.SHELL
         }
-        var id by remember { mutableStateOf(remote.state?.binding?.libraryId.orEmpty()) }
-        var launcher by remember { mutableStateOf(remote.deviceLauncher.orEmpty()) }
-        var manual by remember { mutableStateOf(remote.state == null && !sftp.vault.saved && !sftp.vault.hasAdmin) }
-        var plain by remember { mutableStateOf(mode == Mode.SFTP) }
         var save by remember { mutableStateOf(false) }
         var pasted by remember { mutableStateOf("") }
         var paste by remember { mutableStateOf(false) }
-        var removal by remember { mutableStateOf<ArtifactRecord?>(null) }
         val editable = saved.fingerprint == null
         var host by remember { mutableStateOf(saved.host) }
         var port by remember { mutableStateOf(saved.port.toString()) }
@@ -220,11 +218,6 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
             title = { Text(if (sftp.upgradeRequested) "Install Cloud Librarian" else "Cloud Library · SSH") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!manual) for (item in remote.state?.installed.orEmpty()) {
-                        FilterChip(removal == item, { removal = if (removal == item) null else item }, {
-                            Text("Uninstall Cloud Librarian " + item.digest.take(12))
-                        }, enabled = !sftp.busy)
-                    }
                     if (canEdit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(host, { host = it }, Modifier.weight(1f), label = { Text("Host") }, singleLine = true)
@@ -245,21 +238,7 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     if (sftp.authorization.active()) {
                         TextButton(sftp::lockAdmin) { Text("Lock full access") }
                     }
-                    if (fingerprint != null && !sftp.vault.saved && removal == null && !sftp.upgradeRequested) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(manual, { manual = true }, { Text("Link device") })
-                            FilterChip(!manual, { manual = false }, { Text("Set up server") })
-                        }
-                    }
-                    if (fingerprint != null && manual) {
-                        Text("For an existing v3 library, use its ID from library.json. For a new library, choose Set up server.")
-                        OutlinedTextField(id, { id = it }, enabled = remote.state == null, label = { Text("Library ID") })
-                        if (BuildConfig.FLAVOR == "libre" && remote.state == null) Row {
-                            Checkbox(plain, { plain = it })
-                            Text("SFTP-only account without Cloud Librarian")
-                        }
-                        if (!plain) OutlinedTextField(launcher, { launcher = it }, label = { Text("Absolute path to doxa-remote") })
-                    } else if (fingerprint != null) {
+                    if (fingerprint != null) {
                         Text("Full access can change every file the SSH account controls, including other keys. Use a dedicated library account. Setup ends before reading or transfers start.")
                         sftp.vault.admin?.let {
                             PublicLine("Full-access key", it)
@@ -308,14 +287,9 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     val target = SftpDestination(host.trim(), port.toInt(), user.trim(), folder.trim(), fingerprint)
                     when {
                         fingerprint == null -> sftp.connect(target, "", mode = mode) { fingerprint = it }
-                        manual -> {
-                            val binding = runCatching { target.adminBinding().copy(libraryId = id.trim()) }.getOrNull()
-                            if (binding == null) sftp.message = "Check the absolute folder and library UUID in library.json."
-                            else sftp.createDevice(binding, if (plain) Mode.SFTP else Mode.RESTRICTED, launcher.trim().takeUnless { plain })
-                        }
                         else -> sftp.authenticate(activity, target) {
                             val bytes = if (!useKey || reuse) null else if (paste) pasted.encodeToByteArray() else privateKey
-                            sftp.connect(target, if (reuse) "" else password, bytes, mode, removal, reuse,
+                            sftp.connect(target, if (reuse) "" else password, bytes, mode, reuse,
                                 save && useKey && !reuse && !hasSavedKey) {}
                             bytes?.fill(0)
                             privateKey?.fill(0)
@@ -326,13 +300,10 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     }
                 }, enabled = !sftp.busy && host.isNotBlank() && user.isNotBlank() && folder.startsWith("/") &&
                     (port.toIntOrNull() ?: 0) in 1..65535 && !reading && folder.trim() != "/" &&
-                    (fingerprint == null || if (manual) id.isNotBlank() && (plain || launcher.isNotBlank())
-                        else reuse || if (useKey) (if (paste) pasted.isNotBlank() else privateKey != null) else password.isNotEmpty())) {
+                    (fingerprint == null || reuse || if (useKey) (if (paste) pasted.isNotBlank() else privateKey != null) else password.isNotEmpty())) {
                     Text(when {
                         fingerprint == null -> "Check server"
-                        manual -> "Trust and generate device key"
                         editable -> "Trust and connect"
-                        removal != null -> "Review removal"
                         else -> "Connect"
                     })
                 }

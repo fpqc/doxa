@@ -26,7 +26,7 @@ internal data class EnrollmentOffer(
     val expiresAtMillis: Long,
 )
 
-/** Screen-scoped owner enrollment. No v3 credentials or active Cloud Library settings are used. */
+/** The library owns the durable grant. The dialog owns only transient QR frames and approvals. */
 internal class CloudEnrollment(
     private val keys: EnrollmentKeys,
     private val parse: (ByteArray) -> OwnerJoin = { OwnerJoin.parse(it) },
@@ -63,6 +63,7 @@ internal class CloudEnrollment(
         }
     }
 
+    fun owner() = keys.owner(requireNotNull(device))
     fun clearMessage() { if (!unreadable) message = null }
 
     private suspend fun perform(failure: String, work: () -> OwnerInvitation?) {
@@ -79,7 +80,14 @@ internal class CloudEnrollment(
         } catch (_: UntrustedServer) {
             message = "The server key does not match. Check the fingerprint with the server owner before retrying."
         } catch (e: SetupFailure) {
-            message = e.reason
+            message = when (e.reason) {
+                "LIMIT" -> "The server limits active devices and invitations per hour. Check linked devices or wait an hour before trying again."
+                "BUSY" -> "There may be an outstanding invitation. Check or cancel it on the issuing device before trying again."
+                "DENIED", "ACCESS_DENIED" -> if (invitationId != null)
+                    "The server could not confirm this invitation. Check the dedicated SSH key file and device permissions. If no invitation exists, forget the local invitation."
+                    else "Access denied. Check the owner’s approval and the server’s SSH key configuration before verifying again."
+                else -> if (e.reason.matches(Regex("[A-Z_]+"))) failure else e.reason
+            }
         } catch (_: Exception) {
             message = failure
         } finally {

@@ -58,7 +58,7 @@ internal class ReaderSnapshot private constructor(
         val result=local.toMutableMap()
         for((id,item) in projected.items) {
             val old=local[id]
-            if(desk.remote.readOnly && old!=null) continue
+            if(old!=null && !(desk.remote.profileReader?.canWriteReading ?: !desk.remote.readOnly)) continue
             if(item.deleted) { result.remove(id);continue }
             val e=item.origin
             val heads=item.notes?.versions.orEmpty()

@@ -3,6 +3,10 @@ package io.github.fpqc.doxa
 import android.content.Context
 import androidx.room.Room
 import io.github.fpqc.doxa.cloudlibrary.v3.*
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerEnrollment
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.RecentFilesRepository
 import java.util.UUID
@@ -24,7 +28,7 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(RobolectricTestRunner::class)
 class RemoteLibraryRecoveryTest {
     private val context get() = RuntimeEnvironment.getApplication()
-    private val prefs get() = context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE)
+    private val prefs get() = context.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
     private fun id() = UUID.randomUUID().toString()
     private val profile = ConnectionState(Binding("host", 22, "test", "SHA256:pin", "/books", id()), Mode.SFTP)
     private val upload = Pending(profile.binding.libraryId, "a".repeat(64), kotlin.uuid.Uuid.generateV7().toString(), "local", Work.UPLOAD, uncertain = true)
@@ -38,6 +42,34 @@ class RemoteLibraryRecoveryTest {
         assertEquals(profile, setup.state)
         assertEquals(listOf(upload), setup.queue.snapshot())
         assertTrue(setup.usedKey)
+    }
+
+    @Test fun ownerReconnectPinsGrantBeforeExposingTheQueue() = runBlocking {
+        val saved = profile.copy(mode = Mode.RESTRICTED, profileId = id(), profileKey = "a".repeat(64), rootId = "1-2")
+        check(prefs.edit().putString("binding", Json.encodeToString(saved))
+            .putString("queue", Json.encodeToString(listOf(upload))).commit())
+        val setup = RemoteLibrarySetup(context, this)
+        val owner = mockk<OwnerEnrollment>()
+        val session = mockk<RemoteProvider>(relaxUnitFun = true)
+        every { owner.device } returns mockk {
+            every { binding } returns saved.binding
+            every { profileId } returns requireNotNull(saved.profileId)
+            every { rootId } returns requireNotNull(saved.rootId)
+        }
+        every { owner.openProvider(setup.queue) } returns session
+        every { session.state } returns saved.copy(profileKey = "b".repeat(64))
+        val refused = runCatching { setup.connectOwner(owner) { fail("No handoff") } }.exceptionOrNull()
+        assertTrue(refused is SetupFailure)
+        verify(exactly = 1) { session.close() }
+        assertNull(setup.provider)
+        assertEquals(saved, setup.state)
+        assertEquals(listOf(upload), setup.queue.snapshot())
+        every { session.state } returns saved
+        setup.connectOwner(owner) { fail("Reconnect is not an upgrade") }
+        assertSame(session, setup.provider)
+        assertEquals(saved, RemoteLibrarySetup(context, this).state)
+        setup.disconnect()
+        assertNull(setup.provider)
     }
 
     @Test fun unreadableOrMismatchedStateCannotBeOverwritten() = runBlocking {

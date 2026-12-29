@@ -112,6 +112,8 @@ class AndroidBackupRulesContractTest {
             "ai_byok_prefs.xml",
             "cloud_library_v3.xml",
             "primary_v3.xml",
+            "primary_v4.xml",
+            "cloud_library_v4.xml",
             "cloud_folder_sync.xml",
             "reader_opds_prefs.xml",
             "reader_user_prefs.xml",

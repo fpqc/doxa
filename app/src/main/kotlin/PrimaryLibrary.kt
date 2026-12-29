@@ -95,7 +95,7 @@ internal class PrimaryLibrary(
     val context:Context, val store:AndroidBookStore, val scope:CoroutineScope,
     val ui:LibrarySftp, val manager:RemoteLibrarySetup, val open:(RecentFileItem)->Unit
 ) {
-    val prefs=context.getSharedPreferences("primary_v3",Context.MODE_PRIVATE)
+    val prefs=context.getSharedPreferences("primary_v4",Context.MODE_PRIVATE)
     private val lock=Mutex()
 
     private val requestedOpen=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
@@ -121,12 +121,13 @@ internal class PrimaryLibrary(
         val cm=context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
         return cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)==true
     }
-    fun pref(key:String)="$library/$key"
+    fun pref(key:String)=manager.state?.profileKey?.let { "$library/$it/$key" } ?: "$library/$key"
     fun enabled(key:String)=prefs.getBoolean(pref(key),true)
     fun remember(key:String,value:Boolean) { prefs.edit().putBoolean(pref(key),value).apply() }
     fun record(id:String)=ui.catalog.value.books[id]?.id?.let { index?.books?.get(it) }
     private fun key(r:EntryRecord)=r.scope.bookHash+"/"+r.scope.generationId
     fun localId(r:EntryRecord)=prefs.getString(pref("id/"+key(r)),null)
+        ?: manager.state?.profileKey?.let { "cloud-$it-${r.scope.bookHash}-${r.scope.generationId}" }
         ?: if(r.data["predecessorTombstoneDigest"]!=JsonNull) key(r).replace('/','-') else r.scope.bookHash
     private fun verifiedKey(r:EntryRecord)=pref("verified/"+key(r))
     fun original(row:RecentFileItem):BookMetadataEdit {
@@ -198,6 +199,12 @@ internal class PrimaryLibrary(
             status=null
         }
     }
+    init { reading.watchShelves() }
+
+    fun shelvesChanged() {
+        if (manager.provider?.profileReader != null) launch("Bookshelves", LibraryAction.READING) { reading.syncShelves() }
+    }
+
     internal fun display(data:Inventory) {
         check(library==data.library)
         val binding=requireNotNull(manager.state).binding
@@ -236,7 +243,7 @@ internal class PrimaryLibrary(
         check(prefs.edit().putString(pref("index"),Json.encodeToString(data)).commit())
         display(data)
         confirmedProvider = remote
-        toPublish = data.takeIf { publish && !remote.readOnly }
+        toPublish = data.takeIf { publish && !remote.readOnly && remote.profileReader == null }
         catalogMessage = null
     }
 
@@ -515,6 +522,68 @@ internal class PrimaryLibrary(
             else request(listOf(row))
         }
     }
+    suspend fun beforeActivation() = withContext(Dispatchers.IO) {
+        loaded.await()
+        lock.withLock {
+            val data = index ?: throw SetupFailure("Reconnect and refresh your personal library before activating Cloud Librarian.")
+            if (manager.queue.snapshot().isNotEmpty() ||
+                data.books.values.any { prefs.contains(pref("dirty/" + localId(it))) } ||
+                prefs.getBoolean(pref("shelfPending"), false))
+                throw SetupFailure("Reconnect and refresh personal SFTP to finish pending transfers, reading data and shelf changes first.")
+        }
+    }
+
+    /** Only the interactive personal → gate handoff calls this, after matching endpoint and profile.
+     * Preserve local associations. No server receipts, profiles or pending events cross grants. */
+    fun rebindPersonal(next: ConnectionState) {
+        val old = requireNotNull(manager.state)
+        require(old.mode == Mode.SFTP && next.mode == Mode.RESTRICTED && old.binding == next.binding &&
+            old.profileId != null && old.profileId == next.profileId && old.profileKey != null)
+        val to = requireNotNull(next.profileKey)
+        val lib = old.binding.libraryId
+        val edit = prefs.edit()
+        for (book in index?.books.orEmpty().values) {
+            val local = localId(book)
+            val path = key(book)
+            if (!reading.owns(local, book)) continue
+            edit.putString("$lib/$to/id/$path", local)
+            edit.putString("reader-owner/$local", "profiles/$to/$lib/$path/")
+            // restoreVerified will hash the actual local copy again under the new identity.
+            if (verifiedKey(book) in validLocal) edit.putLong("$lib/$to/verified/$path", 0L)
+            edit.putString("$lib/$to/dirty/$local", UUID.randomUUID().toString())
+        }
+        reading.rebindShelves(requireNotNull(old.profileKey), to)
+        check(edit.commit())
+    }
+
+    fun clearProjection() {
+        confirmedProvider = null
+        requestedOpen.clear()
+        transfers.rows.clear()
+        transfers.focus = null
+        extractionPrompt = null
+        verifyPrompt = null
+        hidePrompt = emptyList()
+        removal = null
+        uploadWarning = null
+        diagnostics = null
+        recovery = null
+        checkDamage = false
+        toPublish = null
+        catalogMessage = null
+        validLocal.clear()
+        reading.current = null
+        reading.offer = null
+        reading.reviewing = null
+        reading.conflicts = emptyList()
+        index = null
+        rejectedRevision = null
+        hidden = emptySet()
+        ui.catalog.value = SftpCatalog()
+        status = null
+        batch = emptyList()
+    }
+
     suspend fun forget() = withContext(Dispatchers.IO) {
         loaded.await()
         lock.withLock {
@@ -522,38 +591,14 @@ internal class PrimaryLibrary(
             // erase local annotations, pending edits, or original book files.
             val id = library
             if (id != null) {
-                val edit = prefs.edit().remove("$id/index")
+                val edit = prefs.edit().remove(pref("index"))
                 for (key in prefs.all.keys) {
-                    if (key.startsWith("$id/verified/") || key.startsWith("$id/cover/")) edit.remove(key)
+                    if (key.startsWith(pref("verified/")) || key.startsWith(pref("cover/"))) edit.remove(key)
                 }
                 check(edit.commit())
             }
             manager.forget()
-            confirmedProvider = null
-            requestedOpen.clear()
-            transfers.rows.clear()
-            transfers.focus = null
-            extractionPrompt = null
-            verifyPrompt = null
-            hidePrompt = emptyList()
-            removal = null
-            uploadWarning = null
-            diagnostics = null
-            recovery = null
-            checkDamage = false
-            toPublish = null
-            catalogMessage = null
-            validLocal.clear()
-            reading.current = null
-            reading.offer = null
-            reading.reviewing = null
-            reading.conflicts = emptyList()
-            index = null
-            rejectedRevision = null
-            hidden = emptySet()
-            ui.catalog.value = SftpCatalog()
-            status = null
-            batch = emptyList()
+            clearProjection()
         }
     }
     fun refresh(force:Boolean=false,inspectDamage:Boolean=false,afterLogin:Boolean=false) {
@@ -564,6 +609,30 @@ internal class PrimaryLibrary(
             else -> LibraryAction.REFRESH
         }
         launch("Cloud Library", trigger) {
+            val approval = pref("approvedDeletion")
+            prefs.getString(approval, null)?.let { saved ->
+                val scope = Json.parseToJsonElement(saved).jsonObject
+                val outcome = try {
+                    remote.reconcileRemoval(scope)
+                } catch (failure: SetupFailure) {
+                    // A crash while reserving the issuer can leave no inspectable intent.
+                    // Keep ambiguous evidence. A clean revision permits browsing only.
+                    if (failure.reason != "CONFLICT") throw failure
+                    remote.cleanRevision()
+                    val operation = scope.getValue("operationId").jsonPrimitive.content
+                    check(prefs.edit().putString(pref("unresolvedDeletion/$operation"), saved)
+                        .remove(approval).commit())
+                    ui.message = "Deletion could not be confirmed. Local files kept. Verify the library before making more changes."
+                    refreshNow()
+                    return@launch
+                }
+                check(prefs.edit().remove(approval).commit())
+                ui.message = when (outcome) {
+                    "aborted", "absent" -> "Deletion did not complete. Your local copy was kept. Review the book before trying again."
+                    "removalPending" -> "Book retired. Review leftover files on the server. Local files were kept."
+                    else -> "Remote deletion confirmed. Review any local copy separately."
+                }
+            }
             if(force) {
                 refreshNow(true,inspectDamage)
                 publishPending()
@@ -575,7 +644,7 @@ internal class PrimaryLibrary(
             drain()
             refreshNow()
             reading.refresh()
-            refreshNow()
+            if (remote.profileReader == null) refreshNow()
             display(requireNotNull(index))
         }
     }
@@ -703,6 +772,16 @@ internal class PrimaryLibrary(
 
     // Establish whether an interrupted upload already published before counting additions.
     // Restaging creates a new operation ID, which needs its own approval.
+    fun uploadCheckpoints(): Map<String,JsonObject> = manager.queue.snapshot().filter {
+        it.work == Work.UPLOAD && it.uncertain && it.libraryId == library
+    }.mapNotNull { row ->
+        val raw = prefs.getString(pref("receipt/" + row.operationId), null) ?: return@mapNotNull null
+        val args = Json.parseToJsonElement(raw).jsonObject
+        val scope = args.getValue("scope").jsonObject
+        require(scope["sha256"] == JsonPrimitive(row.bookHash) && scope["generationId"] == JsonPrimitive(row.generationId))
+        row.operationId to args
+    }.toMap()
+
     private fun reconcileUpload(provider: RemoteProvider, work: Pending): Pending {
         if (!work.uncertain) return work
         val op = work.operationId
@@ -710,15 +789,35 @@ internal class PrimaryLibrary(
         var restage = true
         prefs.getString(receipt, null)?.let {
             val args = Json.parseToJsonElement(it).jsonObject
-            val proof = provider.request(Command.STATUS, args, op)
+            val scope = args.getValue("scope").jsonObject
+            require(scope["sha256"] == JsonPrimitive(work.bookHash) && scope["generationId"] == JsonPrimitive(work.generationId))
+            var proof = try {
+                provider.request(Command.STATUS, args, op)
+            } catch (e: SetupFailure) {
+                if (e.reason != "TOMBSTONED" || provider.state.mode != Mode.RESTRICTED) throw e
+                val live = provider.discover().inventory
+                if (live.incomplete || work.bookHash !in live.retired ||
+                    live.books[work.bookHash]?.scope?.generationId == work.generationId) throw e
+                // The existing generation check below keeps the local copy and stops this queue row.
+                buildJsonObject { put("state", "complete") }
+            }
+            if (proof["state"] == JsonPrimitive("verified") && provider.state.mode == Mode.RESTRICTED) {
+                val revision = provider.cleanRevision()
+                val expected = scope.getValue("expectedRevision").jsonPrimitive.long
+                if (revision < expected) throw SetupFailure("Library revision decreased. Check the server before retrying.")
+                if (revision == expected || remote.discover().inventory.books.containsKey(work.bookHash))
+                    proof = provider.request(Command.COMMIT, args, op)
+                else proof = buildJsonObject { put("state", "staging") } // Never reuse a stale operation.
+            }
+            if (proof["state"] == JsonPrimitive("published") ||
+                (proof["state"] == JsonPrimitive("indeterminate") && provider.state.mode == Mode.RESTRICTED)) {
+                proof = provider.request(Command.COMMIT, JsonObject(args + ("finalizeOnly" to JsonPrimitive(true))), op)
+            }
             when (proof["state"]?.jsonPrimitive?.content) {
                 "complete" -> restage = false
+                "duplicate" -> { provider.confirmDuplicate(args, proof); restage = false }
                 "absent", "staging", "aborted" -> Unit
-                "published" -> {
-                    provider.request(Command.COMMIT, JsonObject(args + ("finalizeOnly" to JsonPrimitive(true))), op)
-                    restage = false
-                }
-                else -> throw SetupFailure("Publication needs review.")
+                else -> throw SetupFailure("The server could not confirm the interrupted upload. Check the library and reconnect before retrying.")
             }
             prefs.edit().remove(receipt).apply()
         }
@@ -728,15 +827,21 @@ internal class PrimaryLibrary(
     }
 
     private suspend fun drain(manual: String? = null, approved: SftpUploadWarning? = null) {
+        val changed = manager.queue.snapshot().isNotEmpty()
+        drainTransfers(manual, approved)
+        if (changed && manager.provider?.profileReader != null) reading.syncShelves()
+    }
+
+    private suspend fun drainTransfers(manual: String?, approved: SftpUploadWarning?) {
         val q = manager.queue
         val id = requireNotNull(library)
         val provider = remote
         val pending = q.snapshot().filter { it.libraryId == id }
         val checkSize = provider.state.mode == Mode.SFTP && pending.any { it.work == Work.UPLOAD }
-        val batch = if (checkSize) pending.map {
+        val batch = pending.map {
             currentCoroutineContext().ensureActive()
             reconcileUpload(provider, it)
-        } else pending
+        }
 
         // Hand the decision back to the UI without holding a queue item or the library mutex.
         // Downloads and verification of existing books can proceed in the meantime.
@@ -762,7 +867,7 @@ internal class PrimaryLibrary(
         for ((i, item) in batch.withIndex()) {
             currentCoroutineContext().ensureActive()
             if (item in waiting) continue
-            val work = if (checkSize) item else reconcileUpload(provider, item)
+            val work = item
             val op = work.operationId
             val receipt = pref("receipt/$op")
             val local = store.getFileByBookId(work.localId)
@@ -837,6 +942,7 @@ internal class PrimaryLibrary(
                     refreshNow()
                     check(index!!.books[digest]==actual)
                     stamp(actual)
+                    reading.bindLocal(row.bookId)
                     if(book==null && !pending[i].uncertain && row.editable()!=original(row)) {
                         val first=original(row).fields()
                         reading.saveMetadata(row,JsonObject(row.editable().fields().filter { it.value!=first[it.key] }),null)
@@ -1040,8 +1146,15 @@ internal class PrimaryLibrary(
             val file=localCopy(row,r)
             if (file != null && file.managed == null)
                 throw SetupFailure("Remove download first. The original outside Doxa will be kept.")
+            val gated = remote.profileReader != null && remote.state.mode == Mode.RESTRICTED
+            if (gated) {
+                if (prefs.contains(pref("approvedDeletion")))
+                    throw SetupFailure("A previous deletion is awaiting confirmation from the server. Refresh before deleting another book.")
+                check(prefs.edit().putString(pref("approvedDeletion"),prompt.plan.scope.toString()).commit())
+            }
             val result=remote.removeConfirmed(prompt.plan,prompt.plan.digest)
             check(result in setOf("complete","removalPending"))
+            if (gated) check(prefs.edit().remove(pref("approvedDeletion")).commit())
             if(file!=null) detach(row,file)
             store.deleteFilePermanently(listOf(row.bookId))
             reading.erase(r)

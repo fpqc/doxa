@@ -32,7 +32,7 @@ class LibraryUpgradeTest {
     private val isolated = object : ContextWrapper(app) {
         override fun getApplicationContext(): Context = this
         override fun getSharedPreferences(key: String, mode: Int): SharedPreferences {
-            check(key == "cloud_library_v3")
+            check(key == "cloud_library_v4")
             return preferences
         }
     }

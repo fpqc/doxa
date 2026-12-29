@@ -46,7 +46,7 @@ internal fun ownerAlias(binding: Binding, profile: String, root: String, grant: 
 
 private val OwnerDevice.alias get() = ownerAlias(binding, profileId, rootId, grantId)
 
-/** This slot can never import an administrator key or replace the phone's existing v3 identity. */
+/** This slot can never import an administrator key or replace the phone's personal SFTP identity. */
 internal class AndroidEnrollmentKeys(context: Context) : EnrollmentKeys {
     private val prefs = context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
     private fun keys() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

@@ -136,6 +136,9 @@ internal fun LibrarySelectionSheet(
     val sftp = LocalSftp.current
     val primary = sftp?.client
     val readOnly = primary?.manager?.provider?.readOnly == true && selected.all { primary.record(it.bookId) != null }
+    val personalOnly = primary?.manager?.provider?.state?.let {
+        it.profileKey != null && it.mode == io.github.fpqc.doxa.cloudlibrary.v3.Mode.SFTP
+    } == true && selected.any { primary?.record(it.bookId) != null }
     val downloadedBookIds = LocalDownloadedIds.current
     fun transfer(book: RecentFileItem) = demo?.state(book.bookId, book.libraryTransfer(downloadedBookIds)) ?: book.libraryTransfer(downloadedBookIds)
     var showMore by remember(selected.map { it.bookId }) { mutableStateOf(false) }
@@ -327,7 +330,10 @@ internal fun LibrarySelectionSheet(
                         }
                     }
                 }
-                Column(if (expanded) Modifier else Modifier.clearAndSetSemantics { }) {
+                if (!inShelf && personalOnly && demo == null) {
+                    if (expanded) Text("Permanent cloud deletion requires Cloud Librarian. You can remove downloads or hide books.",
+                        modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                } else Column(if (expanded) Modifier else Modifier.clearAndSetSemantics { }) {
                     HorizontalDivider(Modifier.padding(16.dp))
                     TextButton(
                         if (readOnly && !inShelf) ({ primary?.hidePrompt = selected }) else onDelete, enabled = expanded, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),

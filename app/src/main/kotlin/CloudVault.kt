@@ -121,7 +121,7 @@ internal data class CloudKey(
 }
 
 internal class CloudVault(context: Context) {
-    private val prefs = context.getSharedPreferences("cloud_library_v3", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
     private val secureLock by lazy { context.getSystemService(android.app.KeyguardManager::class.java) }
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     private fun slot(full: Boolean) = if (full) "sshAdminV1" else "sshDeviceV1"
