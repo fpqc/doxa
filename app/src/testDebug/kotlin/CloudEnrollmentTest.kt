@@ -164,11 +164,13 @@ class CloudEnrollmentTest {
         every { expiresAtMillis } returns 1000L
         every { role } returns "manager"
         every { ownerProfile } returns true
+        every { singleScan } returns true
     }
 
     private fun reply(desiredState: LinkState, id: String = invite) = mockk<OwnerInvitation> {
         every { invitationId } returns id
         every { state } returns desiredState
+        every { singleScan } returns true
         every { candidate } returns this@CloudEnrollmentTest.candidate
     }
 
@@ -187,11 +189,11 @@ class CloudEnrollmentTest {
         flow.verify()
         assertTrue(CloudEnrollment(keys).verified)
         verify(exactly = 1) { signer.verify() }
-        verify(exactly = 0) { signer.issue(any(), any(), any()) }
+        verify(exactly = 0) { signer.issue(any(), any(), any(), any()) }
     }
 
     @Test fun readerInvitationsCannotCreateAnOwnerEnrollment() = runTest {
-        for (role in listOf("friend", "manager")) {
+        for (role in listOf("guest", "friend", "manager")) {
             val keys = Keys()
             val ticket = ticket()
             every { ticket.role } returns role
@@ -218,7 +220,7 @@ class CloudEnrollmentTest {
         }
     }
 
-    @Test fun approvedClaimStillNeedsVerificationAndDoesNotOverwriteTheSavedDevice() = runTest {
+    @Test fun oneScanVerifiesThePermanentDeviceKeyWithoutOverwritingIt() = runTest {
         val keys = Keys()
         val ticket = ticket()
         every { ticket.redeem(true, "Phone", any()) } answers {
@@ -226,11 +228,13 @@ class CloudEnrollmentTest {
         }
         val flow = CloudEnrollment(keys, { ticket }, { 1L })
         flow.scan(byteArrayOf(1))
+        every { signer.verify() } returns Unit
         flow.redeem(true, "Phone")
         assertNull(flow.message)
         assertEquals(owner, flow.device)
-        assertFalse(flow.verified)
-        assertEquals("Phone", flow.claimLabel)
+        assertTrue(flow.verified)
+        assertNull(flow.claimLabel)
+        verify(exactly = 1) { signer.verify() }
         val another = byteArrayOf(9)
         flow.scan(another)
         assertArrayEquals(ByteArray(1), another)
@@ -243,7 +247,7 @@ class CloudEnrollmentTest {
         val keys = Keys(EnrollmentRecord(owner, verified = true))
         val flow = CloudEnrollment(keys)
         var issued: String? = null
-        every { signer.issue(any(), true, any()) } answers {
+        every { signer.issue(any(), true, true, any()) } answers {
             issued = firstArg<String>()
             assertEquals(issued, keys.record?.invitationId)
             throw IOException("never show private details")
@@ -258,7 +262,7 @@ class CloudEnrollmentTest {
         assertEquals(EnrollmentRecord(owner, verified = true, invitationId = id), record)
         val restarted = CloudEnrollment(keys)
         restarted.issue(true) { fail() }
-        verify(exactly = 1) { signer.issue(any(), any(), any()) }
+        verify(exactly = 1) { signer.issue(any(), any(), any(), any()) }
         every { signer.cancel(id) } returns reply(LinkState.CANCELLED, id)
         restarted.cancel()
         assertNull(restarted.invitationId)
@@ -268,7 +272,7 @@ class CloudEnrollmentTest {
     @Test fun offlineIssueAndDeniedLookupsRequireExplicitLocalForgetBeforeReissuing() = runTest {
         val original = EnrollmentRecord(owner, verified = true)
         val keys = Keys(original)
-        every { signer.issue(any(), true, any()) } throws IOException("Offline before invite")
+        every { signer.issue(any(), true, true, any()) } throws IOException("Offline before invite")
         CloudEnrollment(keys).issue(true) { fail() }
         val id = requireNotNull(keys.record?.invitationId)
         val reopened = CloudEnrollment(keys)
@@ -283,19 +287,19 @@ class CloudEnrollmentTest {
         reopened.forgetInvitation(UUID.randomUUID().toString(), confirmed = true)
         reopened.issue(true) { fail() }
         assertEquals(original.copy(invitationId = id), keys.record)
-        verify(exactly = 1) { signer.issue(any(), true, any()) }
+        verify(exactly = 1) { signer.issue(any(), true, true, any()) }
 
         reopened.forgetInvitation(id, confirmed = true)
         assertEquals(original, keys.record)
         assertNull(reopened.invitation)
         verify(exactly = 2) { signer.cancel(id) }
         val next = CloudEnrollment(keys)
-        every { signer.issue(any(), true, any()) } answers { reply(LinkState.ISSUED, firstArg<String>()) }
+        every { signer.issue(any(), true, true, any()) } answers { reply(LinkState.ISSUED, firstArg<String>()) }
         next.issue(true) {}
         assertEquals(LinkState.ISSUED, next.invitation?.state)
         assertNotEquals(id, requireNotNull(next.invitationId))
         assertEquals(owner, next.device)
-        verify(exactly = 2) { signer.issue(any(), true, any()) }
+        verify(exactly = 2) { signer.issue(any(), true, true, any()) }
     }
 
     @Test fun staleForgetCannotRemoveAReplacementInvitation() = runTest {
@@ -310,26 +314,45 @@ class CloudEnrollmentTest {
         verify(exactly = 0) { signer.cancel(any()) }
     }
 
-    @Test fun approvalRequiresCurrentReceiptFingerprintAndConsent() = runTest {
+    @Test fun previousApprovalCodesAreDiscardedBeforeConnecting() = runTest {
+        val keys = Keys()
+        val old = ticket()
+        every { old.singleScan } returns false
+        val flow = CloudEnrollment(keys, { old }, { 1L })
+        flow.scan(byteArrayOf(1))
+        flow.redeem(true, "Phone")
+        assertNull(flow.offer)
+        assertNull(flow.device)
+        assertNotNull(flow.message)
+        verify(exactly = 1) { old.close() }
+        verify(exactly = 0) { old.redeem(any(), any(), any()) }
+    }
+
+    @Test fun refreshShowsTheCompletedLinkWithoutASecondApproval() = runTest {
         val keys = Keys(EnrollmentRecord(owner, verified = true, invitationId = invite))
         val flow = CloudEnrollment(keys)
-        val pending = reply(LinkState.PENDING)
-        every { signer.status(invite) } returns pending
-        flow.refresh()
-        flow.confirm(pending, candidate.fingerprint, false)
-        flow.confirm(pending, "different", true)
-        flow.confirm(reply(LinkState.PENDING), candidate.fingerprint, true)
-        verify(exactly = 0) { signer.confirm(any(), any(), any()) }
-        every { signer.confirm(pending, candidate.fingerprint, true) } throws IOException()
-        flow.confirm(pending, candidate.fingerprint, true)
-        assertNull(flow.invitation)
-        flow.confirm(pending, candidate.fingerprint, true)
-        verify(exactly = 1) { signer.confirm(any(), any(), any()) }
-        assertEquals(invite, flow.invitationId)
         every { signer.status(invite) } returns reply(LinkState.CONFIRMED)
         flow.refresh()
         assertNull(flow.invitationId)
         assertEquals(LinkState.CONFIRMED, flow.invitation?.state)
+        verify(exactly = 0) { signer.confirm(any(), any(), any()) }
+    }
+
+    @Test fun singleUseDisplayForgetsTheSymbolOnDismissalOrIfBackgrounded() = runTest {
+        val display = InvitationDisplay()
+        suspend fun draw() = display.show { render ->
+            render(byteArrayOf(0, 0, 0, 1, 65, 66))
+            reply(LinkState.ISSUED)
+        }
+        draw()
+        assertNull(display.code)
+        display.active = true
+        draw()
+        val qr = requireNotNull(display.code)
+        assertTrue((0 until qr.size).any { x -> (0 until qr.size).any { y -> qr[x, y] } })
+        display.clear()
+        assertNull(display.code)
+        for (x in 0 until qr.size) for (y in 0 until qr.size) assertFalse(qr[x, y])
     }
 
     @Test fun scanIsOfflineRejectsDuplicatesAndDisposesSecretsOnDismissalOrExpiry() = runTest {
@@ -378,7 +401,7 @@ class CloudEnrollmentTest {
         flow.redeem(true, "Phone")
         assertNull(flow.offer)
         assertNull(flow.device)
-        assertTrue(requireNotNull(flow.message).contains("fingerprint"))
+        assertTrue(requireNotNull(flow.message).contains("SSH server key"))
         assertEquals(0, keys.creations)
         verify(exactly = 1) { ticket.close() }
     }

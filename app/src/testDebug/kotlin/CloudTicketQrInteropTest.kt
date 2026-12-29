@@ -24,6 +24,7 @@ class CloudTicketQrInteropTest {
         checkTicket("manager", true)
         checkTicket("manager", false)
         checkTicket("friend", false)
+        for (role in listOf("guest", "friend", "manager")) checkTicket(role, false, fromOwner = true)
     }
 
     @Test fun fullAccessInvitationAndSignedResponseSurviveTheCameraCodec() {
@@ -60,7 +61,7 @@ class CloudTicketQrInteropTest {
         assertEquals(Base64.getEncoder().encodeToString(publicBlob(key.public)), approved?.publicData)
     }
 
-    private fun checkTicket(role: String, owner: Boolean) {
+    private fun checkTicket(role: String, owner: Boolean, fromOwner: Boolean = false) {
         fun id() = UUID.randomUUID().toString()
         val binding = Binding("books.example", 2222, "reader", "SHA256:" + "A".repeat(43), "/books", id())
         val profile = id()
@@ -74,12 +75,13 @@ class CloudTicketQrInteropTest {
                 put("accessModel", "users-v1")
                 put("accessRevision", 1)
                 put("account", binding.account)
+                put("autoConfirm", true)
                 put("expiresAtMillis", expiry)
                 put("host", binding.host)
                 put("hostFingerprint", binding.fingerprint)
                 put("invitationId", invitation)
                 put("isOwner", owner)
-                put("issuerId", id())
+                put("issuerId", if (fromOwner) "admin" else id())
                 put("libraryId", binding.libraryId)
                 put("port", binding.port)
                 put("profileId", profile)
@@ -118,6 +120,7 @@ class CloudTicketQrInteropTest {
             assertEquals(expiry, it.expiresAtMillis)
             assertEquals(role, it.role)
             assertEquals(owner, it.ownerProfile)
+            assertTrue(it.singleScan)
             assertEquals(1L, it.accessRevision)
         }
     }

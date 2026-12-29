@@ -2,7 +2,6 @@ package io.github.fpqc.doxa
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -10,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -67,7 +65,6 @@ internal fun OwnerLinksDialog(sftp: LibrarySftp) {
             enrolling -> "Enroll new device"
             offer != null -> "Link this device?"
             link.claimLabel != null -> "Finish linking"
-            link.invitation?.state == LinkState.PENDING -> "Compare fingerprints"
             link.invitationId != null -> "Link your other device"
             device != null && !link.verified -> "Set up this device"
             else -> "Link devices"
@@ -101,20 +98,11 @@ internal fun OwnerLinksDialog(sftp: LibrarySftp) {
                             OwnerPanel(link, device, display, viewport, sftp) { forget = true }
                         }
                         offer != null -> JoinPanel(sftp, link, offer, scope)
-                        link.busy -> Text("Requesting approval from the other device…")
+                        link.busy -> Text("Connecting with this device’s new key…")
                         else -> {
-                            Text("I already have a profile", style = MaterialTheme.typography.titleMedium)
-                            Text("Scan the invitation shown on your linked phone to keep your reading history and permissions.")
+                            Text("Scan the one-time invitation shown on a linked phone to join a library or add this device to your profile.")
                             Button({ scanning = true }, Modifier.fillMaxWidth(), enabled = !sftp.busy) {
                                 Text("Scan invitation")
-                            }
-                            if (sftp.remote.state == null) {
-                                HorizontalDivider()
-                                Text("I’m a new user", style = MaterialTheme.typography.titleMedium)
-                                Text("Show the owner a request from this phone. The owner chooses your permission.")
-                                OutlinedButton({ sftp.readers.openReader() }, Modifier.fillMaxWidth(), enabled = !sftp.busy) {
-                                    Text("Join as a reader")
-                                }
                             }
                             Text("Starting a new library? Close this dialog and choose SSH.",
                                 style = MaterialTheme.typography.bodySmall)
@@ -174,18 +162,18 @@ private fun DeviceFingerprint(name: String, fingerprint: String) {
 @Composable
 private fun JoinPanel(sftp: LibrarySftp, link: CloudEnrollment, offer: EnrollmentOffer, scope: CoroutineScope) {
     var label by remember(offer) { mutableStateOf("") }
-    Text("Name this device. Compare the server key with Connection details on the other phone.")
+    Text("Give this device a name you’ll recognize in the library.")
     OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), label = { Text("Device name") }, singleLine = true)
     Text("${offer.binding.account}@${offer.binding.host}:${offer.binding.port}\n${offer.binding.root}")
-    DeviceFingerprint("Server key", offer.binding.fingerprint)
-    LibraryIds(offer.binding.libraryId, offer.profileId, offer.rootId)
     Text(if (offer.ownerProfile) "Owner profile · Manager" else ReaderRole.from(offer.role).title,
         style = MaterialTheme.typography.titleMedium)
     Text(ReaderRole.from(offer.role).detail)
-    Text("This sends the device name and public key for approval. This phone will share your reading history. The library owner can access reading data on the server.")
+    Text("This phone will register its name and public key with the library.")
+    if (offer.role != "guest") Text("The library owner can access reading data on the server.")
     Button({ scope.launch {
         link.redeem(approved = true, label = label.trim(), readerKey = sftp.readers::claim)
-        if (!offer.ownerProfile) sftp.readers.finishClaim()
+        if (!offer.ownerProfile) sftp.readers.finishClaim(link.message)
+        else if (link.verified && link.message == null) sftp.useOwner()
     } }, modifier = Modifier.fillMaxWidth(), enabled = !link.busy && label.isNotBlank()) { Text("Link this device") }
     Text("Invitation expires at " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(offer.expiresAtMillis)),
         style = MaterialTheme.typography.bodySmall)
@@ -213,32 +201,24 @@ private fun ColumnScope.OwnerPanel(
             }, enabled = ready) { Text("Resume owner recovery") }
             return
         }
-        pending -> ActiveInvitation(link, invitation, display, maxHeight, permission)
-        claim != null -> {
-            Text("On the other phone, tap Check request. Compare the full fingerprint below before approving.")
-            DeviceFingerprint("This device · $claim", device.fingerprint)
-            Text("Once the other phone shows Device approved, finish here.")
+        pending -> {
+            val id = requireNotNull(link.invitationId)
+            Text("Your profile · " + permission.title, style = MaterialTheme.typography.titleMedium)
+            SingleScanInvitation(id, invitation, display, maxHeight, link.busy, link.message != null,
+                refresh = { scope.launch { link.refresh() } },
+                cancel = { scope.launch { link.cancel() } },
+                forget = { scope.launch { link.forgetInvitation(id, confirmed = true) } })
         }
+        claim != null -> Text("This phone saved its key for $claim. Retry the connection to finish linking.")
         !link.verified -> FirstOwnerSetup(sftp, device, ready)
         else -> {
-            when (invitation?.state) {
-                LinkState.CONFIRMED -> {
-                    Text("Device approved", style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text("On the new device, tap Verify access and connect. You can close this screen.")
-                    HorizontalDivider()
-                }
-                LinkState.CANCELLED -> Text("Invitation cancelled.")
-                LinkState.DISPUTED -> Text("This invitation was disputed. Check both devices before inviting again.")
-                LinkState.EXPIRED -> Text("Invitation expired. Create a fresh invitation to try again.")
-                else -> Unit
-            }
+            InvitationResult(invitation?.state)
             when {
                 readerRole == null && sftp.users.canManage ->
                     OwnerEnrollmentForm(sftp, maxHeight, ready) { scope.launch { display.issue(link) } }
                 else -> {
                     Text("Add my other device", style = MaterialTheme.typography.titleMedium)
-                    Text("Share your reading history and " + permission.title + " permission. Only link a device you control.")
+                    Text("Share your reading history and " + permission.title + " permission. Anyone with this code can join. Only show it to a device you control.")
                     Text(permission.detail, style = MaterialTheme.typography.bodySmall)
                     Button({ scope.launch { display.issue(link) } }, Modifier.fillMaxWidth(), enabled = ready) {
                         Text("Show one-time QR code")
@@ -298,7 +278,7 @@ private fun FirstOwnerSetup(sftp: LibrarySftp, device: OwnerDevice, ready: Boole
 }
 
 /** No saved-state entry or disk cache for a scannable invitation. */
-private class InvitationDisplay {
+internal class InvitationDisplay {
     var active = false
     var code by mutableStateOf<CloudInviteCode?>(null)
         private set
@@ -308,12 +288,17 @@ private class InvitationDisplay {
         code = null
     }
 
-    suspend fun issue(link: CloudEnrollment) {
+    suspend fun issue(link: CloudEnrollment) = show { draw ->
+        link.issue(approved = true, draw = draw)
+        link.invitation
+    }
+
+    suspend fun show(issue: suspend ((ByteArray) -> Unit) -> OwnerInvitation?) {
+        clear()
         var created: CloudInviteCode? = null
         try {
-            link.issue(approved = true) { created = CloudInviteCode.encode(it) }
-            if (active && link.invitation?.state == LinkState.ISSUED && created != null) {
-                clear()
+            val reply = issue { created = CloudInviteCode.encode(it) }
+            if (active && reply?.state == LinkState.ISSUED && reply.singleScan) {
                 code = created
                 created = null
             }
@@ -324,71 +309,61 @@ private class InvitationDisplay {
 }
 
 @Composable
-private fun ColumnScope.ActiveInvitation(link: CloudEnrollment, invitation: OwnerInvitation?, display: InvitationDisplay, maxHeight: Dp, permission: ReaderRole) {
-    val scope = rememberCoroutineScope()
-    val candidate = invitation?.candidate
+internal fun ColumnScope.SingleScanInvitation(
+    id: String, invitation: OwnerInvitation?, display: InvitationDisplay, viewport: Dp,
+    busy: Boolean, failed: Boolean, refresh: () -> Unit, cancel: () -> Unit, forget: () -> Unit,
+) {
     val code = display.code
-    var checked by remember(link.invitationId) { mutableStateOf(false) }
-    LaunchedEffect(invitation, code, link.busy) {
-        if (code != null && !link.busy) {
+    LaunchedEffect(id, code, invitation, busy) {
+        if (code != null && !busy) {
             if (invitation?.state == LinkState.ISSUED) {
                 delay((invitation.expiresAtMillis - System.currentTimeMillis()).coerceAtLeast(0))
             }
             display.clear()
         }
     }
-    if (invitation?.state == LinkState.PENDING && candidate != null) {
-        Text("Check the name and full fingerprint against This device on the new phone. If either differs, cancel the invitation.")
-        DeviceFingerprint(candidate.label, candidate.fingerprint)
-        Text("This device will share your reading history and " + permission.title + " permission.")
-        Text(permission.detail, style = MaterialTheme.typography.bodySmall)
-        var compared by remember(invitation) { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .toggleable(compared, enabled = !link.busy, role = Role.Checkbox, onValueChange = { compared = it }),
-            verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(compared, null, enabled = !link.busy)
-            Text("The full fingerprints match", Modifier.padding(start = 12.dp))
-        }
-        Button({
-            scope.launch { link.confirm(invitation, candidate.fingerprint, compared) }
-        }, modifier = Modifier.fillMaxWidth(), enabled = compared && !link.busy) { Text("Authorize device") }
-    } else {
-        if (invitation?.state == LinkState.ISSUED && code != null) {
-            Text("On the new phone, open Link devices → Scan invitation.")
-            CloudInviteQr(code, Modifier.align(Alignment.CenterHorizontally).widthIn(max = maxHeight))
-            if (checked) Text("No request yet. Tap Link this device on the new phone, then check again here.")
-            else Text("Tap Link this device on the new phone. Then check the request here.")
-            Text("Expires at " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(invitation.expiresAtMillis)),
-                style = MaterialTheme.typography.bodySmall)
-        } else if (!link.busy) {
-            Text("If the new device requested access, check the request here. To get another code, cancel this invitation first.")
-        }
-        Button({
-            scope.launch {
-                link.refresh()
-                checked = link.invitation?.state == LinkState.ISSUED
-            }
-        }, Modifier.fillMaxWidth(), enabled = !link.busy) { Text("Check request") }
+    if (invitation?.state == LinkState.ISSUED && code != null) {
+        Text("Keep this code private. The first person to use it gets access without another approval.")
+        CloudInviteQr(code, Modifier.align(Alignment.CenterHorizontally).widthIn(max = viewport))
+        Text("On the new phone, open Link devices → Scan invitation. Once connected, you can close this screen.")
+        Text("Expires at " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(invitation.expiresAtMillis)),
+            style = MaterialTheme.typography.bodySmall)
+    } else if (!busy) {
+        Text("Refresh the status to see if the device joined. If it hasn’t joined, cancel this invitation before showing a new code.")
     }
-    TextButton({ display.clear(); scope.launch { link.cancel() } }, enabled = !link.busy) {
-        Text("Cancel invitation")
-    }
-    val id = link.invitationId
-    if (id != null && invitation == null && !link.busy && link.message != null) {
+    OutlinedButton(refresh, Modifier.fillMaxWidth(), enabled = !busy) { Text("Refresh status") }
+    TextButton({ display.clear(); cancel() }, enabled = !busy) { Text("Cancel invitation") }
+    if (!busy && failed) {
         var confirming by remember(id) { mutableStateOf(false) }
         TextButton({ confirming = true }) { Text("Forget invitation on this device") }
         if (confirming) AlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text("Stop tracking this invitation?") },
-            text = { Text("Your device key stays on this phone. This cannot cancel an invitation on the server. A new code may be refused until the old one expires, up to ten minutes.") },
+            text = { Text("This cannot cancel an invitation on the server. Anyone with the code can still join until it expires, up to ten minutes.") },
             confirmButton = {
                 TextButton({
                     confirming = false
                     display.clear()
-                    scope.launch { link.forgetInvitation(id, confirmed = true) }
+                    forget()
                 }) { Text("Forget invitation") }
             },
             dismissButton = { TextButton({ confirming = false }) { Text("Keep tracking") } },
         )
+    }
+}
+
+@Composable
+internal fun InvitationResult(state: LinkState?) {
+    when (state) {
+        LinkState.CONFIRMED -> {
+            Text("Device linked", style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary)
+            Text("If you don’t recognize this device, revoke it from the device list.")
+            HorizontalDivider()
+        }
+        LinkState.CANCELLED -> Text("Invitation cancelled.")
+        LinkState.DISPUTED -> Text("This invitation was disputed. Check both devices before inviting again.")
+        LinkState.EXPIRED -> Text("Invitation expired. Create a fresh invitation to try again.")
+        else -> Unit
     }
 }

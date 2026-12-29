@@ -102,20 +102,24 @@ class LibraryUsersTest {
         val pair = KeyPairGenerator.getInstance("EC").apply {
             initialize(ECGenParameterSpec("secp256r1"))
         }.generateKeyPair()
-        val request = ReaderRequest(Base64.getEncoder().encodeToString(publicBlob(pair.public)), "New phone")
+        val owner = OwnerDevice(status.binding, status.profileId, status.rootId, id(),
+            Base64.getEncoder().encodeToString(publicBlob(pair.public)))
         for (role in listOf("friend", "manager", "guest")) {
             val person = user(role, count = 0)
-            val pending = ReaderApproval(ReaderAssignment.recovery(status, request, person))
-            val saved = Json.decodeFromString<ReaderApproval>(Json.encodeToString(pending))
+            val pending = ReaderInvitation(owner, id(), person.displayName, role, person)
+            val saved = Json.decodeFromString<ReaderInvitation>(Json.encodeToString(pending))
             assertEquals(pending, saved)
-            assertEquals(person.profileId, saved.plan.profileId)
-            assertEquals(person.role, saved.plan.role)
-            val result = ReaderDevice(status.binding, person.profileId, status.rootId, pending.plan.grantId,
-                person.role, request.publicData, person.accessRevision)
-            assertEquals(result, saved.copy(result = result).result)
-            assertThrows(IllegalArgumentException::class.java) { saved.copy(result = result.copy(accessRevision = 1L)) }
+            assertEquals(person.profileId, saved.existing?.profileId)
+            assertEquals(person.role, saved.role)
+            assertEquals(person.accessRevision, saved.existing?.accessRevision)
+            assertThrows(IllegalArgumentException::class.java) {
+                saved.copy(role = if (role == "guest") "friend" else "guest")
+            }
+            assertThrows(IllegalArgumentException::class.java) { saved.copy(displayName = "Other") }
         }
         for (invalid in listOf(user("manager", owner = true), user("guest", state = "revoked")))
-            assertThrows(IllegalArgumentException::class.java) { ReaderAssignment.recovery(status, request, invalid) }
+            assertThrows(IllegalArgumentException::class.java) {
+                ReaderInvitation(owner, id(), invalid.displayName, invalid.role, invalid)
+            }
     }
 }

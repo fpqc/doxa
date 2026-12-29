@@ -8,6 +8,7 @@ import io.github.fpqc.doxa.cloudlibrary.v3.Mode
 import io.github.fpqc.doxa.cloudlibrary.v4.*
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import java.security.KeyPairGenerator
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
@@ -54,14 +55,12 @@ class ReaderLinksTest {
         assertEquals("Rosa", ReaderDraft("  Rosa  ").displayName)
     }
 
-    @Test fun separateRequestsRestoreOnlyTheOriginalPlanAfterRestart() = runBlocking {
+    @Test fun lostReaderInvitationRestoresOnlyItsPublicTrackingAndOriginalRecipient() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val prefs = context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
         val binding = Binding("books.example", 22, "reader", "SHA256:" + "A".repeat(43), "/books", id())
         val owner = OwnerDevice(binding, id(), "1-2", id(), key())
-        val request = ReaderRequest(key(), "Tablet")
-        val status = OwnerStatus(binding, owner.profileId, owner.rootId, 6, true)
-        val plan = ReaderAssignment.create(status, request, "friend", "Rosa")
+        val plan = ReaderInvitation(owner, id(), "Rosa", "friend", null)
         val state = ConnectionState(binding, Mode.RESTRICTED, rootId = owner.rootId, profileId = owner.profileId)
         val ui = mockk<LibrarySftp>()
         val enrollment = mockk<CloudEnrollment>()
@@ -73,49 +72,25 @@ class ReaderLinksTest {
         every { enrollment.verified } returns true
         every { enrollment.invitationId } returns null
         every { remote.state } returns state
-        val slot = "review.reader/" + owner.grantId
-        check(prefs.edit().putString(slot, Json.encodeToString(ReaderApproval(plan))).commit())
-        val link = ReaderLinks(context, ui, this)
-        link.openOwner()
-        link.changeRecipient()
-        assertEquals(plan, link.assignment)
-        val original = ReaderDraft("Rosa", ReaderRole.FRIEND)
-        assertEquals(original, link.review)
-        link.setAside()
-        assertNull(link.assignment)
+        val slot = "invite.reader/" + owner.grantId
+        check(prefs.edit().putString(slot, Json.encodeToString(plan)).commit())
         val reopened = ReaderLinks(context, ui, this)
         reopened.openOwner()
-        val other = ReaderRequest(key(), "Tablet")
-        assertTrue(reopened.hasHeldRequest)
-        other.render { reopened.scanRequest(it, resumeOnly = true) }
-        assertNull(reopened.request)
-        assertNotNull(reopened.message)
-
-        // A draft belongs to the person, not the phone label. Scanning alone grants nothing.
+        reopened.changeRecipient()
+        assertEquals(plan, reopened.pending)
+        val original = ReaderDraft("Rosa", ReaderRole.FRIEND)
+        assertEquals(original, reopened.review)
+        assertFalse(reopened.canIssue)
         val draft = ReaderDraft("Kim", ReaderRole.MANAGER)
         reopened.editDraft(draft)
-        assertEquals(draft, reopened.review)
-        other.render(reopened::scanRequest)
-        assertEquals(other, reopened.request)
-        assertEquals(draft, reopened.review)
-        assertNull(reopened.assignment)
-        val activity = mockk<Activity>()
-        reopened.assign(activity, other, draft, compared = false)
-        reopened.editDraft(draft.copy(role = ReaderRole.GUEST))
-        reopened.assign(activity, other, draft, compared = true)
-        reopened.assign(activity, request, reopened.review, compared = true)
-        assertNull(reopened.assignment)
-        assertFalse(prefs.contains(slot))
-
-        request.render { reopened.scanRequest(it, resumeOnly = true) }
-        assertEquals(plan, reopened.assignment)
-        reopened.editDraft(draft)
         assertEquals(original, reopened.review)
-        assertNull(reopened.device)
-        reopened.setAside()
-        assertEquals(ReaderDraft(), reopened.review)
-        reopened.forgetApproval(owner.grantId)
-        assertFalse(prefs.all.keys.any { it.startsWith(slot) })
+        assertNull(reopened.receipt)
+        reopened.forgetInvitation(plan.copy(invitationId = id()))
+        assertEquals(plan, reopened.pending)
+        assertTrue(prefs.contains(slot))
+        reopened.forgetInvitation(plan)
+        assertNull(reopened.pending)
+        assertFalse(prefs.contains(slot))
 
         val existing = mockk<LibraryUser>()
         val profile = id()
@@ -126,20 +101,51 @@ class ReaderLinksTest {
         every { existing.role } returns "friend"
         reopened.openOwner(existing)
         reopened.editDraft(draft)
-        other.render(reopened::scanRequest)
         assertEquals(existing, reopened.recovery)
         assertTrue(reopened.existingMode)
-        assertTrue(reopened.canScan)
+        assertTrue(reopened.canIssue)
         assertEquals(original, reopened.review)
-        assertEquals(other, reopened.request)
         reopened.changeRecipient()
         assertFalse(reopened.existingMode)
-        assertFalse(reopened.canScan)
+        assertFalse(reopened.canIssue)
         assertNull(reopened.request)
         assertNull(reopened.recovery)
         assertEquals(ReaderDraft(), reopened.review)
         reopened.editDraft(original)
-        reopened.assign(activity, other, original, compared = true)
-        assertNull(reopened.assignment)
+        // Authorization for a stale draft must never use the current profile.
+        reopened.issue(mockk<Activity>(), draft, InvitationDisplay())
+        assertNull(reopened.pending)
+        assertFalse(prefs.contains(slot))
+    }
+
+    @Test fun readerClaimConnectsAutomaticallyButLostRepliesKeepTheSavedKeyForRetry() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
+        val binding = Binding("books.example", 22, "reader", "SHA256:" + "A".repeat(43), "/books", id())
+        val reader = ReaderDevice(binding, id(), "1-2", id(), "guest", key())
+        val record = ReaderRecord(ReaderRequest(reader.publicData, "Tablet"), reader, keyId = id())
+        check(prefs.edit().putString("reader", Json.encodeToString(record)).commit())
+        val ui = mockk<LibrarySftp>(relaxUnitFun = true)
+        every { ui.busy } returns false
+        every { ui.remote } returns mockk { every { state } returns null }
+        every { ui.enrollment } returns mockk { every { device } returns null }
+        every { ui.vault } returns mockk {
+            every { hasAdmin } returns false
+            every { saved } returns false
+        }
+        val interrupted = ReaderLinks(context, ui, this)
+        interrupted.finishClaim("Retry")
+        assertEquals("Retry", interrupted.message)
+        assertTrue(interrupted.showing)
+        assertFalse(interrupted.verified)
+        assertEquals(reader, interrupted.device)
+        verify(exactly = 0) { ui.useReader(any()) }
+
+        val linked = ReaderLinks(context, ui, this)
+        linked.finishClaim(null)
+        verify(exactly = 1) { ui.useReader(false) }
+        assertFalse(linked.ownerPanel)
+        assertFalse(linked.canLink)
+        assertEquals(reader, linked.device)
     }
 }

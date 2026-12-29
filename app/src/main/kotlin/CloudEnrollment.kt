@@ -77,7 +77,7 @@ internal class CloudEnrollment(
         if (busy || closed || unreadable) return
         busy = true
         message = null
-        // An interrupted action must never leave a stale candidate available for approval.
+        // An interrupted request must not leave a stale status on the screen.
         invitation = null
         try {
             val result = withContext(Dispatchers.IO) { work() }
@@ -85,7 +85,7 @@ internal class CloudEnrollment(
         } catch (e: CancellationException) {
             throw e
         } catch (_: UntrustedServer) {
-            message = "The server key does not match. Check the fingerprint with the server owner before retrying."
+            message = "The SSH server key changed. Ask the library owner to check the server before retrying."
         } catch (_: io.github.fpqc.doxa.cloudlibrary.v4.UserAccessChanged) {
             message = "Your permission changed. Reconnect in Reader access before linking a device."
         } catch (e: SetupFailure) {
@@ -96,7 +96,7 @@ internal class CloudEnrollment(
                 "BUSY" -> "There may be an outstanding invitation. Check or cancel it on the issuing device before trying again."
                 "DENIED", "ACCESS_DENIED" -> if (invitationId != null)
                     "The server could not confirm this invitation. Check the Doxa section in ~/.ssh/authorized_keys and this device’s permissions. If no invitation exists, forget the local invitation."
-                    else "Access denied. Check the owner’s approval and the server’s SSH key configuration before verifying again."
+                    else "Access denied. Ask the owner to check device access and issue a new invitation if needed."
                 else -> if (e.reason.matches(Regex("[A-Z_]+"))) failure else e.reason
             }
         } catch (_: Exception) {
@@ -137,7 +137,7 @@ internal class CloudEnrollment(
 
     suspend fun verify() {
         val before = saved ?: return
-        perform("This device could not connect. Check the network and ask the owner to confirm its fingerprint, then verify again.") {
+        perform("Could not verify this device. Check the network and retry. If access was revoked, ask for a new invitation.") {
             check(keys.read() == before)
             keys.owner(before.device).verify()
             keys.save(before, before.copy(verified = true, claimId = null, claimLabel = null, recoveryLabel = null))
@@ -165,7 +165,7 @@ internal class CloudEnrollment(
             val owner = keys.owner(before.device)
             // A lost issue reply can leave a real invitation on the server.
             keys.save(before, recorded)
-            remember(recorded, owner.issue(id, approved, draw))
+            remember(recorded, owner.issue(id, approved, singleScan = true, draw = draw))
         }
     }
 
@@ -195,26 +195,17 @@ internal class CloudEnrollment(
         }
     }
 
-    suspend fun confirm(pending: OwnerInvitation, comparedFingerprint: String, confirmed: Boolean) {
-        val before = saved ?: return
-        if (!confirmed || busy || closed) return
-        if (!before.verified || pending !== invitation || pending.state != LinkState.PENDING ||
-            pending.invitationId != before.invitationId || pending.candidate?.fingerprint != comparedFingerprint) {
-            message = "The device or fingerprint does not match. Cancel the invitation and compare a fresh link."
-            return
-        }
-        perform("Approval was not confirmed. Refresh to check the invitation before trying again.") {
-            check(keys.read() == before)
-            remember(before, keys.owner(before.device).confirm(pending, comparedFingerprint, confirmed))
-        }
-    }
-
     /** Synchronous, offline and single-use, including malformed or duplicate camera frames. */
     fun scan(frame: ByteArray) {
         try {
             if (closed || busy || unreadable || device != null || joining != null) return
             val ticket = parse(frame)
             joining = ticket
+            if (!ticket.singleScan) {
+                dismissOffer()
+                message = "This code needs a second approval. Update Doxa on both devices and request a new invitation."
+                return
+            }
             if (ticket.expiresAtMillis <= now()) {
                 dismissOffer()
                 message = "This invitation appears expired. Check the device clock or request a new code."
@@ -252,7 +243,7 @@ internal class CloudEnrollment(
         joining = null
         offer = null
         ticket.use {
-            perform("The link was not confirmed. If a key was created, compare its fingerprint and verify it. Otherwise request a fresh code.") {
+            perform("Couldn’t confirm enrollment. Retry with the saved device key or ask for a new invitation if no key was created.") {
                 if (ticket.expiresAtMillis <= now()) throw SetupFailure("The invitation expired. Request a fresh code.")
                 check(keys.read() == null)
                 val submitted = ticket.redeem(approved, label) { link ->
@@ -269,10 +260,11 @@ internal class CloudEnrollment(
                 } else {
                     check(keys.read() == null)
                 }
-                // Submission does not confer access. Verify separately after the issuing device approves.
                 null
             }
         }
+        // Never trust the QR alone. Reconnect with the newly saved key before marking it verified.
+        if (device != null && message == null) verify()
     }
 
     suspend fun forget(confirmed: Boolean) {

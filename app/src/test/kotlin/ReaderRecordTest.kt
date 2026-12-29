@@ -3,8 +3,6 @@ package io.github.fpqc.doxa
 import io.github.fpqc.doxa.cloudlibrary.v3.Binding
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
 import io.github.fpqc.doxa.cloudlibrary.v4.OwnerDevice
-import io.github.fpqc.doxa.cloudlibrary.v4.OwnerStatus
-import io.github.fpqc.doxa.cloudlibrary.v4.ReaderAssignment
 import io.github.fpqc.doxa.cloudlibrary.v4.ReaderDevice
 import io.github.fpqc.doxa.cloudlibrary.v4.ReaderRequest
 import java.security.KeyPairGenerator
@@ -66,23 +64,16 @@ class ReaderRecordTest {
         }
     }
 
-    @Test fun pendingApprovalKeepsBothIdsAndCannotShowADifferentGrantAfterRestart() {
-        val req = request()
-        val sample = approved(req)
+    @Test fun trackingUsesOnlyTheOwnerAndInvitationWithoutAPeerKey() {
+        val sample = approved(request())
         val owner = OwnerDevice(sample.binding, id(), sample.rootId, id(), request().publicData)
-        val status = OwnerStatus(owner.binding, owner.profileId, owner.rootId, 6, true)
-        val plan = ReaderAssignment.create(status, req, "friend", "Alice")
-        assertEquals("Tablet", plan.request.label)
-        assertEquals("Alice", plan.displayName)
-        val pending = ReaderApproval(plan)
-        assertEquals(pending, Json.decodeFromString<ReaderApproval>(Json.encodeToString(pending)))
-        assertTrue(pending.belongsTo(owner))
-        assertFalse(pending.belongsTo(owner.copy(profileId = id())))
-        val result = sample.copy(profileId = plan.profileId, grantId = plan.grantId)
-        val ready = pending.copy(result = result)
-        assertEquals(ready, Json.decodeFromString<ReaderApproval>(Json.encodeToString(ready)))
-        assertThrows(IllegalArgumentException::class.java) { pending.copy(result = result.copy(role = "manager")) }
-        assertThrows(IllegalArgumentException::class.java) { pending.copy(result = result.copy(grantId = id())) }
+        val pending = ReaderInvitation(owner, id(), "Alice", "friend", null)
+        val saved = Json.encodeToString(pending)
+        assertEquals(pending, Json.decodeFromString<ReaderInvitation>(saved))
+        assertFalse(saved.contains(sample.publicData))
+        assertThrows(IllegalArgumentException::class.java) { pending.copy(role = "owner") }
+        assertThrows(IllegalArgumentException::class.java) { pending.copy(invitationId = "bad-id") }
+        assertThrows(IllegalArgumentException::class.java) { pending.copy(displayName = " ") }
     }
 
     @Test fun invalidStoredIdsUnboundVerificationAndMismatchedPublicKeysFailClosed() {

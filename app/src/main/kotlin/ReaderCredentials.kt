@@ -23,7 +23,7 @@ private fun readerAlias(keyId: String): String {
     return "doxa.reader.v4.$keyId"
 }
 
-/** Public fields only. The alias is derived locally, never supplied by either QR code. */
+/** Public fields only. The alias is derived locally, never supplied by the invitation. */
 @Serializable
 internal data class ReaderRecord(
     val request: ReaderRequest,
@@ -50,7 +50,7 @@ internal data class ReaderRecord(
 
     fun bind(approval: ReaderDevice): ReaderRecord {
         if (request.publicData != approval.publicData || device != null && device != approval)
-            throw SetupFailure("This approval does not match the saved request. Scan the approval for this phone.")
+            throw SetupFailure("This device key does not match the invitation. Ask for a fresh code.")
         return copy(device = approval)
     }
 }
@@ -74,7 +74,7 @@ internal class ReaderCredentials(context: Context) {
             runCatching { label.encodeToByteArray(throwOnInvalidSequence = true).size }.getOrDefault(65) > 64)
             throw SetupFailure("Enter a device name of up to 64 UTF-8 bytes without control characters.")
         val keys = store()
-        // No request QR is shown until the record is durable. Resume the same
+        // Persist the record before submitting the key. Resume the same
         // unpublished key after process death without overwriting an existing alias.
         val id = prefs.getString(CREATING, null) ?: UUID.randomUUID().toString().also {
             check(!keys.containsAlias(readerAlias(it)))
@@ -87,7 +87,7 @@ internal class ReaderCredentials(context: Context) {
         privateHandle(keys, alias)
         if (link == null) persist(record)
         else {
-            check(!link.ownerProfile && link.role in setOf("friend", "manager"))
+            check(link.singleScan && !link.ownerProfile && link.role in setOf("guest", "friend", "manager"))
             val candidate = OwnerDevice(link.binding, link.profileId, link.rootId, UUID.randomUUID().toString(), publicData)
             persist(record.bind(link.readerDevice(candidate)))
         }
@@ -112,7 +112,7 @@ internal class ReaderCredentials(context: Context) {
     }
 
     fun enrollment(record: ReaderRecord): ReaderEnrollment = synchronized(lock) {
-        val device = record.device ?: throw SetupFailure("Scan the owner’s approval before connecting.")
+        val device = record.device ?: throw SetupFailure("Forget the unfinished reader key and scan a fresh invitation.")
         val keys = store()
         requireCurrent(record)
         val publicKey = checkedBlob(keys, record)
@@ -153,18 +153,18 @@ internal class ReaderCredentials(context: Context) {
 
     private fun blob(keys: KeyStore, alias: String): ByteArray {
         val certificate = keys.getCertificate(alias) ?: throw SetupFailure(
-            "Android cannot find this reader key. Forget it and ask the owner to approve a new request.")
+            "Android cannot find this reader key. Forget it and ask the owner to send a fresh invitation.")
         return publicBlob(certificate.publicKey)
     }
 
     private fun checkedBlob(keys: KeyStore, record: ReaderRecord) = blob(keys, record.alias).also {
         if (Base64.getEncoder().encodeToString(it) != record.request.publicData)
-            throw SetupFailure("The Android reader key and request do not match. Check the saved device fingerprint.")
+            throw SetupFailure("This phone’s key changed. Ask the owner for a new invitation.")
     }
 
     private fun privateHandle(keys: KeyStore, alias: String): PrivateKey {
         val key = keys.getKey(alias, null) as? PrivateKey ?: throw SetupFailure(
-            "Android cannot open this reader key. Forget it and ask the owner to approve a new request.")
+            "Android cannot open this reader key. Forget it and ask the owner to send a fresh invitation.")
         val info = KeyFactory.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore").getKeySpec(key, KeyInfo::class.java)
         check(key.encoded == null && !info.isUserAuthenticationRequired && info.keystoreAlias == alias &&
             info.origin == ORIGIN_GENERATED && info.purposes == PURPOSE_SIGN)
