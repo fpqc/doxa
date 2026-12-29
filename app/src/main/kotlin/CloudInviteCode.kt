@@ -45,9 +45,18 @@ internal class CloudInviteCode private constructor(private val modules: BitMatri
         fun scan(luminance: ByteArray, side: Int): ByteArray? {
             require(side in 1..2048 && luminance.size == side * side)
             val source = PlanarYUVLuminanceSource(luminance, side, side, 0, 0, side, side, false)
+            val image = BinaryBitmap(HybridBinarizer(source))
+            val hints = mapOf(DecodeHintType.CHARACTER_SET to Charsets.ISO_8859_1.name())
             val result = try {
-                QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source)),
-                    mapOf(DecodeHintType.CHARACTER_SET to Charsets.ISO_8859_1.name()))
+                val reader = QRCodeReader()
+                try {
+                    reader.decode(image, hints)
+                } catch (_: ReaderException) {
+                    // Dense symbols can fool finder-pattern detection in one scan order.
+                    // Retry once from the opposite corner, reusing the binary image.
+                    image.blackMatrix.rotate180()
+                    reader.decode(image, hints)
+                }
             } catch (_: ReaderException) {
                 return null
             }

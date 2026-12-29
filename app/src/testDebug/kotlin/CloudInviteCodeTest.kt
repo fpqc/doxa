@@ -14,6 +14,23 @@ class CloudInviteCodeTest {
         ByteBuffer.allocate(4 + header + key).putInt(header)
             .put(ByteArray(header + key) { it.toByte() }).array()
 
+    @Test fun denseRotatedFramesSurviveAmbiguousFinderPatterns() {
+        // Deterministic synthetic payloads that fail the first detection pass in ZXing 3.6.
+        for (seed in listOf(32, 121, 185, 202, 206, 212, 244, 357, 378, 418, 465, 583)) {
+            val header = 560 + seed % 100
+            val wire = ByteArray(4 + header + 228)
+            java.util.Random(seed.toLong()).nextBytes(wire)
+            ByteBuffer.wrap(wire).putInt(header)
+            CloudInviteCode.encode(wire).use { code ->
+                val side = code.size * 5
+                val rotated = ByteArray(side * side) { i ->
+                    if (code[i / side / 5, (side - 1 - i % side) / 5]) 0 else -1
+                }
+                assertArrayEquals("seed $seed", wire, CloudInviteCode.scan(rotated, side))
+            }
+        }
+    }
+
     @Test fun singleSymbolRoundTripsOpaqueBytesAtBothErrorCorrectionLevels() {
         for ((header, key) in listOf(560 to 228, 1815 to 512, 1816 to 512, 2048 to 512)) {
             val wire = frame(header, key)
