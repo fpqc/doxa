@@ -198,6 +198,9 @@ internal class ReaderLinks(
     fun resumes(state: ConnectionState) = verified && local?.device?.matches(state) == true
 
     private fun slot(id: String) = "invite.reader/$id"
+    // Presence means a request may still need reconciliation. Only the server can report its status.
+    val hasSavedInvitation get() = sftp.enrollment.device?.let { prefs.contains(slot(it.grantId)) } == true
+
     private fun stored(owner: OwnerDevice) = prefs.getString(slot(owner.grantId), null)?.let {
         Json.decodeFromString<ReaderInvitation>(it).also { saved -> require(saved.owner == owner) }
     }

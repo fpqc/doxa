@@ -85,6 +85,21 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
     var message by mutableStateOf<String?>(null)
         private set
 
+    var page by mutableStateOf<CloudPeoplePage>(CloudPeoplePage.List)
+        private set
+    val pageKey get() = page
+    val pageTitle get() = page.title(admin)
+
+    fun show(next: CloudPeoplePage) {
+        if (showing && !busy && roster != null) page = next
+    }
+
+    fun back() {
+        if (busy) return
+        val parent = page.parent()
+        if (parent == null) close() else page = parent
+    }
+
     fun open(activity: Activity, users: Boolean) {
         if (showing || sftp.busy || !sftp.accessPanel || !canListOwn || users && !canManage) return
         admin = users
@@ -96,8 +111,15 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
         if (busy) return
         roster = null
         message = null
+        page = CloudPeoplePage.List
         showing = false
         sftp.authorization.lock()
+    }
+
+    fun addMyDevice() {
+        if (!showing || busy || !canListOwn) return
+        close()
+        if (sftp.remote.readerRole != null) sftp.readers.openLinks() else sftp.linking = true
     }
 
     fun addReader(recover: LibraryUser? = null) {
@@ -110,14 +132,17 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
 
     fun authenticationError(reason: String) { message = reason }
 
-    private fun run(action: suspend () -> UserRoster) {
+    private fun run(returnTo: String? = null, action: suspend () -> UserRoster) {
         if (busy || !showing) return
         busy = true
         message = null
         roster = null
+        page = CloudPeoplePage.List
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                roster = withContext(Dispatchers.IO) { action() }
+                val updated = withContext(Dispatchers.IO) { action() }
+                roster = updated
+                page = updated.afterChange(returnTo)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: UntrustedServer) {
@@ -147,10 +172,11 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
         if (!showing || !admin || busy || !canManage) return
         val target = device.binding.destination()
         val before = roster
+        val review = page
         sftp.authenticate(activity, target, forUsers = true) {
-            if (!showing || !admin || roster !== before || owner != device || !canManage) return@authenticate
+            if (!showing || !admin || roster !== before || page !== review || owner != device || !canManage) return@authenticate
             val guard = sftp.authorization.guard(target)
-            run {
+            run(returnTo = change?.user?.profileId ?: remove?.profileId) {
                 val login = sftp.vault.fullLogin(target.adminBinding(), guard)
                 guard()
                 login.prepareRemote(HelperBundle { error("No installation during user management") },

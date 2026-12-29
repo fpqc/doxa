@@ -44,6 +44,43 @@ class LibraryUsersTest {
         }
     }
 
+    @Test fun inlineBackTracksThePersonAndDeviceWithoutOpeningAnOwnerRosterForAReader() {
+        val friend = user("friend")
+        val phone = device(friend)
+        val profile = CloudPeoplePage.Profile(friend)
+        val detail = CloudPeoplePage.Device(friend, phone)
+        assertEquals(detail, CloudPeoplePage.RemoveDevice(detail).parent())
+        assertEquals(profile, detail.parent())
+        assertEquals(profile, CloudPeoplePage.Permission(friend).parent())
+        assertEquals(profile, CloudPeoplePage.RemoveReader(UserChange(status, friend, null)).parent())
+        assertEquals(CloudPeoplePage.List, profile.parent())
+        assertEquals(CloudPeoplePage.List, CloudPeoplePage.Device(null, phone).parent())
+        assertEquals("My devices", CloudPeoplePage.List.title(admin = false))
+        assertNull(CloudPeoplePage.List.parent())
+        assertThrows(IllegalArgumentException::class.java) { CloudPeoplePage.Device(user("manager"), phone) }
+    }
+
+    @Test fun rosterRefreshResolvesByProfileIdAndRevocationPreservesThisPhone() {
+        val owner = user("manager", owner = true)
+        val here = device(owner)
+        val first = user("friend")
+        val second = user("manager") // same display name, different profile
+        val one = device(first)
+        val two = device(second)
+        val roster = UserRoster(status, listOf(first, owner, second), listOf(here, one, two), here.grantId)
+        assertEquals(CloudPeoplePage.Profile(second), roster.afterChange(second.profileId))
+        assertEquals(CloudPeoplePage.List, roster.afterChange(id()))
+        assertFalse(roster.canRevoke(CloudPeoplePage.Device(owner, here)))
+        assertFalse(roster.canRevoke(CloudPeoplePage.Device(null, two)))
+        val other = CloudPeoplePage.Device(second, two)
+        assertTrue(roster.canRevoke(other))
+        assertFalse(roster.copy(pending = UserChange(status, second, "guest")).canRevoke(other))
+        val own = UserRoster(null, emptyList(), listOf(one, device(first)), one.grantId)
+        assertFalse(own.canRevoke(CloudPeoplePage.Device(null, one)))
+        assertFalse(own.canRevoke(CloudPeoplePage.Device(null, two)))
+        assertTrue(own.canRevoke(CloudPeoplePage.Device(null, own.devices.last())))
+    }
+
     @Test fun interruptedChangeAndRevokeKeepTheOriginalIdentityAndReview() {
         val friend = user("friend")
         for (target in listOf("guest", "manager", null)) {
