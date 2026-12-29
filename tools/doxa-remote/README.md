@@ -4,6 +4,10 @@ The [Stage 3a review](STAGE-3A.md) covers Libre packaging, SSH setup and the pro
 
 Linux core only. This checkpoint includes destructive operations. No Android integration or production deployment. Never run the fixtures against an existing library. Linux must provide openat2, renameat2 with no replacement, directory fsync, advisory locks and /proc/self/fd. An unsupported primitive fails closed.
 
+## Libre packaging during schema 4 development
+
+Android still needs the schema 3 helper. When compiler inputs differ, `reproduce.py --package` exports the pinned sources from local Git history into a temporary directory. Use a full checkout with Git and tar available. Packaging builds all three targets offline and checks the pinned input digest and each binary hash. Ordinary reproduction and helper tests continue to use the working tree.
+
 ## Reproduce the checkpoint
 
 Use an x86-64 Linux host with Python 3.11+, a working host C linker, readelf and qemu-arm and qemu-aarch64 with openat2 support (tested with QEMU 10.2.1). Keep build outputs and temporary directories on a Linux filesystem. Check space on the volume holding the WSL virtual disk too. Run here, without root. The current compiler commit is checked in reproduce.py. Use a dedicated Cargo home.

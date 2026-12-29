@@ -23,8 +23,14 @@ source = Path.cwd()
 cache = Path(os.environ.get("CARGO_HOME", Path.home()/".cargo"))
 rust = sp.check_output(["rustc","-Vv"], text=True)
 assert "4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25" in rust
-inputs = [Path(s) for s in ("Cargo.lock","Cargo.toml",".cargo/config.toml","canonical-vectors.json")]
-inputs += sorted(Path("src").rglob("*.rs"))
+# The Libre client still speaks schema 3 while the working tree develops schema 4.
+package_revision = "8b520cf39e2ab3efe65573ce0c08d3a5b3f2324d"
+package_digest = "ca847d9700d6ec50761ddf1af1c6b76a3a625d7387d791c61e397dd54c00c895"
+manifests = ("Cargo.lock", "Cargo.toml", ".cargo/config.toml", "canonical-vectors.json")
+
+
+def compiler_inputs():
+    return [Path(s) for s in manifests] + sorted(Path("src").rglob("*.rs"))
 
 
 def digest(path):
@@ -105,11 +111,27 @@ def build(base, identity, test=True):
 with tempfile.TemporaryDirectory() as tmp:
     base=Path(tmp)
     space(base)
+    inputs = compiler_inputs()
+    if sys.argv[1:] == ["--package"] and build_id() != package_digest:
+        print(f"Libre schema 3 uses pinned helper sources at {package_revision}", flush=True)
+        pinned = base/"pinned"
+        pinned.mkdir()
+        try:
+            archive = sp.check_output(
+                ["git", "--no-replace-objects", "archive", package_revision, "src", *manifests],
+                env=dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_NO_LAZY_FETCH="1"),
+            )
+        except (OSError, sp.CalledProcessError) as error:
+            raise SystemExit(f"Libre packaging needs the local Git commit {package_revision}. Use a full checkout.") from error
+        sp.run(["tar", "-x", "-C", pinned], input=archive, check=True)
+        os.chdir(pinned)
+        inputs = compiler_inputs()
     identity=build_id()
+    if sys.argv[1:] == ["--package"] and identity != package_digest:
+        raise SystemExit("The pinned Libre helper source digest does not match")
     audit(base)
     if sys.argv[1:] == ["--package"]:
         # Only the compiler inputs and exact release binaries accepted in A4.
-        assert identity == "ca847d9700d6ec50761ddf1af1c6b76a3a625d7387d791c61e397dd54c00c895"
         expected = {
             "x86_64-unknown-linux-musl":"7787e0b0b99cac10d1e61bf785f0666a9e19433e0e71c31a7b652848bde86c11",
             "aarch64-unknown-linux-musl":"157d4e165f40cbe035dd18fabbd8a8ec1fc1b621195f0bc1196701ebf0a01566",
@@ -125,7 +147,7 @@ with tempfile.TemporaryDirectory() as tmp:
             meta.update(architecture=target.split("-")[0],target=target)
             shutil.copyfile(base/"target"/target/"release/doxa-remote",out/target)
             assert digest(out/target)==expected[target]
-        manifest.update(sourceRevision="8b520cf39e2ab3efe65573ce0c08d3a5b3f2324d",
+        manifest.update(sourceRevision=package_revision,
                         minProtocol="1.0",maxProtocol="1.0",schema=3)
         shutil.copyfile(base/"NOTICES",out/"NOTICES")
         (out/"manifest.json").write_text(json.dumps(manifest,sort_keys=True,indent=2)+"\n")
