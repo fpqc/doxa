@@ -29,6 +29,22 @@ class ReaderLinksTest {
         return Base64.getEncoder().encodeToString(publicBlob(keys.generateKeyPair().public))
     }
 
+    @Test fun existingUserListIsActiveNonOwnersOnlyAndKeepsDuplicateNamesDistinct() {
+        fun user(id: String, name: String, state: String = "active", owner: Boolean = false): LibraryUser {
+            val person = mockk<LibraryUser>()
+            every { person.profileId } returns id
+            every { person.displayName } returns name
+            every { person.status } returns state
+            every { person.isOwner } returns owner
+            return person
+        }
+        val rows = listOf(user("z", "Rosa"), user("b", "anna"), user("a", "Rosa"),
+            user("owner", "Me"), user("other", "Admin", owner = true),
+            user("old", "Old", "revoked"), user("wait", "Pending", "pending"))
+        assertEquals(listOf("b", "a", "z"), eligibleReaders(rows, "owner").map { it.profileId })
+        assertTrue(eligibleReaders(emptyList(), "owner").isEmpty())
+    }
+
     @Test fun newReaderNeedsAValidPersonNameAndDefaultsToGuest() {
         assertEquals(ReaderRole.GUEST, ReaderDraft().role)
         assertFalse(ReaderDraft("   ").ready)
@@ -61,6 +77,7 @@ class ReaderLinksTest {
         check(prefs.edit().putString(slot, Json.encodeToString(ReaderApproval(plan))).commit())
         val link = ReaderLinks(context, ui, this)
         link.openOwner()
+        link.changeRecipient()
         assertEquals(plan, link.assignment)
         val original = ReaderDraft("Rosa", ReaderRole.FRIEND)
         assertEquals(original, link.review)
@@ -111,7 +128,18 @@ class ReaderLinksTest {
         reopened.editDraft(draft)
         other.render(reopened::scanRequest)
         assertEquals(existing, reopened.recovery)
+        assertTrue(reopened.existingMode)
+        assertTrue(reopened.canScan)
         assertEquals(original, reopened.review)
         assertEquals(other, reopened.request)
+        reopened.changeRecipient()
+        assertFalse(reopened.existingMode)
+        assertFalse(reopened.canScan)
+        assertNull(reopened.request)
+        assertNull(reopened.recovery)
+        assertEquals(ReaderDraft(), reopened.review)
+        reopened.editDraft(original)
+        reopened.assign(activity, other, original, compared = true)
+        assertNull(reopened.assignment)
     }
 }

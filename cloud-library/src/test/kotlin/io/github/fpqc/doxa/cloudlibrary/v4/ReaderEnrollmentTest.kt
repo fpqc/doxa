@@ -291,6 +291,20 @@ class ReaderEnrollmentTest {
                         assertNotEquals(device.grantId, restored.grantId)
                         grants[restored.publicData] = restored.grant
                         assertEquals(restored, ReaderEnrollment(restored, replacement.signer).verify())
+
+                        // Existing user can add another device without retiring the current one.
+                        val tablet = Phone("Library tablet")
+                        val current = session.users(active).single { it.profileId == restored.profileId }
+                        val secondPlan = ReaderAssignment.recovery(active, tablet.request, current)
+                        val second = session.recoverReader(secondPlan, tablet.request.fingerprint, true)
+                        assertEquals(restored.profileId, second.profileId)
+                        assertEquals(restored.accessRevision, second.accessRevision)
+                        assertEquals(restored.role, second.role)
+                        assertNotEquals(restored.grantId, second.grantId)
+                        grants[second.publicData] = second.grant
+                        assertEquals(second, ReaderEnrollment(second, tablet.signer).verify())
+                        assertEquals(restored, ReaderEnrollment(restored, replacement.signer).verify())
+                        assertEquals(2, session.users(active).single { it.profileId == restored.profileId }.deviceCount)
                     }
                 }
             } finally { server.stop(true) }

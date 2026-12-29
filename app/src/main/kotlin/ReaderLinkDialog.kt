@@ -7,6 +7,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,7 +35,6 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
     val title = when {
         forget -> "Forget this reader key?"
         owner && device != null -> "Reader approved"
-        owner && link.recovery != null -> "Recover a device"
         owner -> "Enroll new device"
         device != null -> "Reader access"
         else -> "Join a library"
@@ -72,21 +73,18 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
                             }
                         }
                         owner && request == null -> {
-                            val recovery = link.recovery
-                            if (recovery != null) {
-                                Text("Restore access to " + recovery.displayName + " with a new key. Existing permissions and reading history stay in place.")
-                            } else {
-                                EnrollmentRecipient(myself = false, enabled = !link.busy, switch = onSelf)
-                                ReaderForm(link)
-                                if (remember(link) { link.hasHeldRequest }) {
-                                    TextButton({ resumeOnly = true; scanning = true }, enabled = !link.busy) {
-                                        Text("Scan a saved request")
-                                    }
+                            EnrollmentRecipient(myself = false, enabled = !link.busy, switch = onSelf)
+                            ChooseReader(link)
+                            if (!link.existingMode && remember(link) { link.hasHeldRequest }) {
+                                TextButton({ resumeOnly = true; scanning = true }, enabled = !link.busy) {
+                                    Text("Scan a saved request")
                                 }
                             }
-                            Text("On the new phone, open Link devices → Join as a reader → Create reader request. Scan that code here.")
-                            Button({ scanning = true }, enabled = !link.busy && (recovery != null || link.draft.ready)) {
-                                Text("Scan reader request")
+                            if (!link.existingMode || link.recovery != null) {
+                                Text("On the new phone, open Link devices → Join as a reader → Create reader request. Scan that code here.")
+                                Button({ scanning = true }, enabled = !link.busy && link.canScan) {
+                                    Text("Scan reader request")
+                                }
                             }
                         }
                         owner -> ApproveReader(link, requireNotNull(request)) { scanning = true }
@@ -169,6 +167,56 @@ internal enum class ReaderRole(val wire: String, val title: String, val detail: 
 }
 
 @Composable
+private fun ChooseReader(link: ReaderLinks) {
+    val activity = LocalActivity.current
+    val existing = link.existingMode
+    val ready = !link.busy
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!existing, { if (existing) link.changeRecipient() }, label = { Text("New user") },
+            enabled = ready, modifier = Modifier.weight(1f))
+        FilterChip(existing, { if (!existing && activity != null) link.loadReaders(activity) },
+            label = { Text("Existing user") }, enabled = ready && activity != null, modifier = Modifier.weight(1f))
+    }
+    if (!existing) {
+        ReaderForm(link)
+        return
+    }
+    val users = link.choices
+    val selected = link.recovery
+    if (!users.isNullOrEmpty()) {
+        var choosing by remember(users) { mutableStateOf(false) }
+        Box(Modifier.fillMaxWidth()) {
+            OutlinedButton({ choosing = true }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
+                Text(selected?.displayName ?: "Choose a user", Modifier.weight(1f))
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+            }
+            DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                for (user in users) {
+                    DropdownMenuItem(text = {
+                        Column {
+                            Text(user.displayName)
+                            Text(ReaderRole.from(user.role).title + " · ID " + user.profileId.take(8),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }, onClick = { choosing = false; link.selectReader(user) }, enabled = ready)
+                }
+            }
+        }
+    } else if (users != null) {
+        Text("No active readers yet. Choose New user to add someone.")
+    }
+    if (selected != null) {
+        val role = ReaderRole.from(selected.role)
+        Text(selected.displayName + " · " + role.title, style = MaterialTheme.typography.titleMedium)
+        Text(role.detail, style = MaterialTheme.typography.bodySmall)
+        Text("User ID\n" + selected.profileId, style = MaterialTheme.typography.bodySmall)
+    }
+    if (ready && activity != null) TextButton({ link.loadReaders(activity) }) {
+        Text(if (users == null && selected == null) "Load users" else "Refresh users")
+    }
+}
+
+@Composable
 private fun ReaderForm(link: ReaderLinks) {
     val draft = link.draft
     OutlinedTextField(draft.name, { link.editDraft(draft.copy(name = it)) }, Modifier.fillMaxWidth(), label = { Text("Person’s name") },
@@ -201,9 +249,11 @@ private fun ApproveReader(link: ReaderLinks, request: ReaderRequest, rescan: () 
     var compared by remember(request, plan, review) { mutableStateOf(false) }
     ReaderFingerprint(request.label, request.fingerprint)
     if (recovery != null) {
-        Text("Restore " + recovery.displayName + " · " + role.title)
+        Text(recovery.displayName + " · " + role.title, style = MaterialTheme.typography.titleMedium)
         Text("User ID\n" + recovery.profileId, style = MaterialTheme.typography.bodySmall)
-        Text("Check this reader’s identity before restoring access. This device will receive the current permission and any shared reading history. Lost devices will keep access until revoked.")
+        Text(role.detail, style = MaterialTheme.typography.bodySmall)
+        if (role != ReaderRole.GUEST) Text("This phone will have access to this user’s synced reading history, notes and shelves.")
+        Text("Other devices keep access until revoked.")
         if (plan != null) Text("Recovery is pending. Retry the same request to check the server and finish setup.")
     } else if (plan == null) {
         if (editing || !link.draft.ready) {
@@ -229,12 +279,13 @@ private fun ApproveReader(link: ReaderLinks, request: ReaderRequest, rescan: () 
         if (activity != null) link.assign(activity, request, review, compared)
     }, enabled = activity != null && !link.busy && compared && review.ready) {
         Text(when {
-            recovery != null -> if (plan == null) "Restore access" else "Retry recovery"
             plan == null -> "Authorize device"
+            recovery != null -> "Retry device approval"
             else -> "Retry ${role.title} approval"
         })
     }
     if (plan == null) {
+        TextButton(link::changeRecipient, enabled = !link.busy) { Text("Change user") }
         TextButton({ compared = false; rescan() }, enabled = !link.busy && review.ready) { Text("Scan another request") }
     } else {
         val scope = rememberCoroutineScope()

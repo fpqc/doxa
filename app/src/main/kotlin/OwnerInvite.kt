@@ -107,7 +107,7 @@ internal fun EnrollmentRecipient(myself: Boolean, enabled: Boolean, switch: () -
             modifier = Modifier.weight(1f), enabled = enabled)
     }
     Text(if (myself) "Existing owner ID · Share my reading history and shelves."
-        else "New user ID · Separate reading history and shelves.", style = MaterialTheme.typography.bodySmall)
+        else "Separate profile · No access to your personal reading history.", style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

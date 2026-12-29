@@ -31,6 +31,10 @@ internal data class ReaderDraft(val name: String = "", val role: ReaderRole = Re
     val ready get() = displayName.isNotBlank() && !invalid
 }
 
+internal fun eligibleReaders(users: List<LibraryUser>, ownerId: String) =
+    users.filter { it.status == "active" && !it.isOwner && it.profileId != ownerId }
+        .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { user: LibraryUser -> user.displayName }.thenBy { it.profileId })
+
 internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, private val scope: CoroutineScope) {
     private val prefs = context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
     private val credentials = ReaderCredentials(context)
@@ -79,6 +83,80 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
 
     var recovery by mutableStateOf<LibraryUser?>(null)
         private set
+    var existingMode by mutableStateOf(false)
+        private set
+    var choices by mutableStateOf<List<LibraryUser>?>(null)
+        private set
+    val canScan get() = if (existingMode) recovery != null else draft.ready
+
+    private fun resetRecipient(user: LibraryUser? = null) {
+        recovery = user
+        existingMode = user != null
+        choices = null
+        scanned = null
+        draft = ReaderDraft()
+        message = null
+    }
+
+    fun changeRecipient() {
+        if (!showing || !ownerPanel || busy || assignment != null) return
+        resetRecipient()
+    }
+
+    fun selectReader(user: LibraryUser) {
+        if (!showing || !ownerPanel || busy || assignment != null || scanned != null || !existingMode) return
+        if (choices?.any { it === user } != true) return
+        recovery = user
+        message = null
+    }
+
+    fun loadReaders(activity: Activity) {
+        if (!showing || !ownerPanel || busy || assignment != null || scanned != null) return
+        resetRecipient()
+        existingMode = true
+        val owner = try { activeOwner() } catch (e: SetupFailure) { message = e.reason; return }
+        val target = owner.binding.destination()
+        if (!sftp.users.canManage || sftp.vault.admin?.binding != target.adminBinding()) {
+            message = "Reconnect with this library’s Owner key to load existing users."
+            return
+        }
+        sftp.authenticate(activity, target, forReader = true) {
+            if (!showing || !ownerPanel || !existingMode || assignment != null || scanned != null) return@authenticate
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                perform("Couldn’t load users. Check the connection and refresh the list.") {
+                    val users = withOwner(owner, target) { admin, status, guard ->
+                        val rows = admin.users(status)
+                        guard()
+                        eligibleReaders(rows, owner.profileId)
+                    }
+                    check(owner == activeOwner() && sftp.users.canManage)
+                    choices = users
+                }
+            }
+        }
+    }
+
+    private suspend fun <T> withOwner(
+        owner: OwnerDevice, target: SftpDestination,
+        action: (OwnerBootstrap, OwnerStatus, () -> Unit) -> T,
+    ): T {
+        val guard = sftp.authorization.guard(target)
+        check(owner == activeOwner() && sftp.users.canManage)
+        val login = sftp.vault.fullLogin(target.adminBinding(), guard)
+        return withContext(Dispatchers.IO) {
+            guard()
+            login.prepareRemote(HelperBundle { error("No installation during enrollment") },
+                TransferQueue(), libraryId = owner.binding.libraryId, requireCredential = true).use { setup ->
+                setup.ownerAdmin(owner.binding, fullAccessApproved = true).use { admin ->
+                    val status = admin.inspect()
+                    owner.requireLiveAdministrator(status, admin.roster(status))
+                    guard()
+                    action(admin, status, guard)
+                }
+            }
+        }
+    }
+
     private var approval by mutableStateOf<ReaderApproval?>(null)
     private var scanned by mutableStateOf<ReaderRequest?>(null)
     var draft by mutableStateOf(ReaderDraft())
@@ -91,7 +169,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
     } == true
 
     fun editDraft(value: ReaderDraft) {
-        if (showing && ownerPanel && !busy && assignment == null && recovery == null) draft = value
+        if (showing && ownerPanel && !busy && assignment == null && !existingMode) draft = value
     }
 
     var ownerPanel by mutableStateOf(false)
@@ -149,8 +227,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
                 if (previous != null && previous.plan.existing?.profileId != recover.profileId)
                     throw SetupFailure("Open Enroll new device → For someone else to finish or set aside the previous approval before recovering this device.")
             }
-            draft = ReaderDraft()
-            recovery = previous?.plan?.existing ?: recover
+            resetRecipient(previous?.plan?.existing ?: recover)
             approval = previous
             scanned = previous?.plan?.request
             ownerPanel = true
@@ -171,7 +248,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
             return
         }
         approval = null
-        recovery = null
+        resetRecipient()
         ownerPanel = false
         message = null
         showing = true
@@ -181,11 +258,9 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
     fun dismiss() {
         if (working) return
         showing = false
-        draft = ReaderDraft()
+        resetRecipient()
         sftp.linking = false
         ownerPanel = false
-        recovery = null
-        scanned = null
         approval = null
         sftp.authorization.lock()
     }
@@ -224,6 +299,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
     fun scanRequest(frame: ByteArray, resumeOnly: Boolean) {
         try {
             if (!showing || !ownerPanel || busy || assignment != null) return
+            if (existingMode && recovery == null) throw SetupFailure("Choose an existing user before scanning a request.")
             scanned = null
             val request = ReaderRequest.parse(frame)
             val owner = activeOwner()
@@ -267,7 +343,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
     fun assign(activity: Activity, candidate: ReaderRequest, confirmed: ReaderDraft, compared: Boolean) {
         val restore = recovery
         if (!showing || !ownerPanel || !compared || busy || device != null) return
-        if (candidate != scanned || confirmed != review || !confirmed.ready) return
+        if (existingMode != (restore != null) || candidate != scanned || confirmed != review || !confirmed.ready) return
         val role = confirmed.role.wire
         val displayName = assignment?.displayName ?: restore?.displayName ?: confirmed.displayName
         val owner = try { activeOwner() } catch (e: SetupFailure) { message = e.reason; return }
@@ -279,36 +355,25 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
         sftp.authenticate(activity, target, forReader = true) {
             if (ownerPanel && showing && candidate == scanned && restore == recovery && confirmed == review) scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 perform("Couldn’t confirm access. Check the connection and QR permissions, then retry the same request.") {
-                    val guard = sftp.authorization.guard(target)
-                    check(owner == activeOwner())
-                    val login = sftp.vault.fullLogin(target.adminBinding(), guard)
-                    withContext(Dispatchers.IO) {
-                        guard()
-                        login.prepareRemote(HelperBundle { error("No installation during enrollment") },
-                            TransferQueue(), libraryId = owner.binding.libraryId, requireCredential = true).use { setup ->
-                            setup.ownerAdmin(owner.binding, fullAccessApproved = true).use { admin ->
-                                val status = admin.inspect()
-                                owner.requireLiveAdministrator(status, admin.roster(status))
-                                val review = stored(owner) ?: run {
-                                    if (!status.gated || status.revision % 2 != 0L ||
-                                        status.profileId != owner.profileId || status.rootId != owner.rootId)
-                                        throw SetupFailure("Finish the pending library change, then reopen Enroll new device → For someone else.")
-                                    val plan = if (restore == null) ReaderAssignment.create(status, candidate, role, displayName)
-                                    else {
-                                        if (restore !in admin.users(status))
-                                            throw SetupFailure("Access changed. Reopen Users and check the current permission before recovering a device.")
-                                        ReaderAssignment.recovery(status, candidate, restore)
-                                    }
-                                    ReaderApproval(plan).also { save(owner, it) }
-                                }
-                                require(review.plan.request == candidate && review.plan.role == role && review.plan.displayName == displayName)
-                                guard()
-                                check(review.plan.existing == restore)
-                                val granted = if (restore == null) admin.assignReader(review.plan, candidate.fingerprint, confirmed = true)
-                                    else admin.recoverReader(review.plan, candidate.fingerprint, confirmed = true)
-                                save(owner, review.copy(result = granted))
+                    withOwner(owner, target) { admin, status, guard ->
+                        val review = stored(owner) ?: run {
+                            if (!status.gated || status.revision % 2 != 0L ||
+                                status.profileId != owner.profileId || status.rootId != owner.rootId)
+                                throw SetupFailure("Finish the pending library change, then reopen Enroll new device → For someone else.")
+                            val plan = if (restore == null) ReaderAssignment.create(status, candidate, role, displayName)
+                            else {
+                                if (restore !in admin.users(status))
+                                    throw SetupFailure("Access changed. Choose Change user and refresh the list before approving this phone.")
+                                ReaderAssignment.recovery(status, candidate, restore)
                             }
+                            ReaderApproval(plan).also { save(owner, it) }
                         }
+                        require(review.plan.request == candidate && review.plan.role == role && review.plan.displayName == displayName)
+                        guard()
+                        check(review.plan.existing == restore)
+                        val granted = if (restore == null) admin.assignReader(review.plan, candidate.fingerprint, confirmed = true)
+                            else admin.recoverReader(review.plan, candidate.fingerprint, confirmed = true)
+                        save(owner, review.copy(result = granted))
                     }
                 }
             }
@@ -368,8 +433,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
                 .putString(held(owner, review.plan.request), Json.encodeToString(review)).commit())
         }
         approval = null
-        scanned = null
-        draft = ReaderDraft()
+        resetRecipient()
     }
 
     suspend fun clear() = perform("Couldn’t clear the saved link. Check storage and retry.") {
