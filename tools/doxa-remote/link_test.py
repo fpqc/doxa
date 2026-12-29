@@ -95,7 +95,7 @@ class Fixture:
     def status(self):
         return call(self.gate, self.root, self.owner, "invitation", dict(invitationId=self.token))
 
-    def run(self, stop_phase=None, stop=None):
+    def run(self, stop_phase=None, stop=None, *, revoke=False):
         points = {}
         for command, args in (("invite", self.approve), ("enroll", self.claim), ("confirm", None)):
             if command == "confirm":
@@ -114,6 +114,8 @@ class Fixture:
                     assert self.keys[1] not in self.managed.read_text()
                     continue
                 if command == "confirm":
+                    if revoke:
+                        return self.revoke_published(self.token, flags, frame)
                     assert self.status()["state"] == "confirmed"
             out = self.invoke(flags, frame)
             points.update({name: (command, i) for name, i in self.trace.items()})
@@ -127,6 +129,40 @@ class Fixture:
         assert "Reader" not in lines
         assert len(self.admin("roster")["entries"]) == 2
         return points
+
+    def revoke_published(self, receipt_id, flags, frame):
+        # The roster committed but the helper died before finalizing its receipt.
+        path = self.root / "links" / f"{receipt_id}.json"
+        before = json.loads(path.read_bytes())
+        assert before["state"] == "approved"
+        key = before["candidate"]["key"]
+        blob = before["candidate"]["publicKey"]
+        assert dict(key, revoked=False) in self.admin("roster")["entries"]
+        assert self.managed.read_text().count(blob) == 1
+
+        revoke = dict(grantId=key["grantId"], fingerprint=key["fingerprint"])
+        assert not self.admin("revoke", **revoke)["active"]
+        after = json.loads(path.read_bytes())
+        assert after == dict(before, state="confirmed", updatedAtMillis=after["updatedAtMillis"]), receipt_id
+        assert not self.admin("revoke", **revoke)["active"]
+        self.invoke(flags, frame, deny=True)
+        assert json.loads(path.read_bytes()) == after
+        assert blob not in self.managed.read_text()
+        call(self.gate, self.root, key, "capabilities", deny="DENIED")
+        roster = self.admin("roster")
+        assert dict(key, revoked=True) in roster["entries"]
+        # The historical receipt must not block an otherwise clean withdrawal.
+        assert self.admin("withdraw", profileId=self.profile, expectedRevision=roster["revision"],
+                          exclusive=True, confirmed=True, handoffId=uid(),
+                          rosterDigest=roster["rosterDigest"])["access"] == "fallback"
+
+    def recover(self, stop=None):
+        frame = packet("recover", self.recovery_request(), root=str(self.root),
+                       expectedRootId=self.admin("roster")["rootId"])
+        self.invoke(["--admin"], frame, stop=stop)
+        if stop is None:
+            return self.trace["link-grant"]
+        self.revoke_published(self.candidate, ["--admin"], frame)
 
     def framing(self):
         before = self.managed.read_bytes()
@@ -151,14 +187,17 @@ class Fixture:
         self.invoke(self.issuer, packet("invite", dict(self.approve, publicKey=self.keys[5])), deny=True)
         assert len(list((self.root / "links").glob("*.json"))) == 5
 
+    def recovery_request(self):
+        fingerprint = sp.check_output(["ssh-keygen", "-lf", self.base.parent/"0.pub"], text=True).split()[1]
+        return dict(profileId=self.profile, label="Recovery", publicKey=self.keys[0],
+                    grantId=self.candidate, fingerprint=fingerprint, confirmed=True)
+
     def capacity(self):
         for _ in range(4):
             self.admin("grant", **grant(self.profile))
         self.invoke(self.issuer, packet("invite", self.approve), deny=True)
         # Full-access replacement remains possible even at the delegated-device cap.
-        fingerprint = sp.check_output(["ssh-keygen", "-lf", self.base.parent/"0.pub"], text=True).split()[1]
-        request = dict(profileId=self.profile, label="Recovery", publicKey=self.keys[0],
-                       grantId=uid(), fingerprint=fingerprint, confirmed=True)
+        request = self.recovery_request()
         assert self.admin("recover", **request)["active"]
         assert self.admin("recover", **request)["active"]
         assert len(self.admin("roster")["entries"]) == 6
@@ -181,6 +220,9 @@ if __name__ == "__main__":
                                    "link-approved", "link-key", "link-grant", "link-final"}
         for phase, index in boundaries.values():
             fresh().run(phase, index)
+        # Recover and confirm have different fault traces. Locate each publication independently.
+        fresh().recover(stop=fresh().recover())
+        fresh().run(*boundaries["link-grant"], revoke=True)
         fresh().quotas()
         fresh().capacity()
-        print("Cloud 3.4 framing, labels, quotas, recovery and 8 interrupted link boundaries OK")
+        print("Cloud 3.4 framing, labels, quotas, recovery, post-publication revocation and 8 interrupted link boundaries OK")

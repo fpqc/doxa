@@ -170,6 +170,16 @@ impl<'a> Links<'a> {
     fn maintain(&mut self) -> Result<()> {
         let time = now()?;
         for r in &mut self.receipts {
+            // Revocation can follow publication before its receipt is finalized.
+            // The exact validated roster row proves historical publication only.
+            if r["state"] == "approved"
+                && self
+                    .grants
+                    .iter()
+                    .any(|row| row["revoked"] == true && row["key"] == r["candidate"]["key"])
+            {
+                save(&self.dir, r, "confirmed")?;
+            }
             if r["issuer"] == "admin" {
                 continue;
             }
