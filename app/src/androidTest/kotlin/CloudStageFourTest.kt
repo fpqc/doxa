@@ -108,16 +108,30 @@ class CloudStageFourTest {
             compose.onNodeWithText("Disconnect").assertDoesNotExist()
             compose.onNodeWithText("Forget connection…").assertDoesNotExist()
             compose.onNodeWithText("Set up with SSH").performScrollTo().performClick()
-            compose.onNodeWithText("SSH key").performScrollTo().performClick()
             compose.onNodeWithText("Host").assertExists()
+            compose.onNodeWithText("Check server").assertIsNotEnabled()
+            compose.onNodeWithText("SSH key").assertDoesNotExist()
+            compose.onNodeWithText("Choose private key").assertDoesNotExist()
+            back()
+            compose.onNodeWithText("Scan invitation").assertExists()
+
+            // A saved host pin opens the credential step without contacting a server.
+            compose.runOnIdle {
+                ui.catalog.value = SftpCatalog(destination = SftpDestination(
+                    "books.example", 22, "reader", "/books", "SHA256:" + "A".repeat(43)
+                ))
+            }
+            compose.onNodeWithText("Set up with SSH").performScrollTo().performClick()
+            compose.onNodeWithText("SSH key").performScrollTo().performClick()
             compose.onNodeWithText("Passphrase (optional)").assertExists()
             compose.onNodeWithText("Choose private key").assertExists()
-            compose.onNodeWithText("Check server").assertExists()
+            compose.onNodeWithText("Connect").assertIsNotEnabled()
             back()
             compose.onNodeWithText("Scan invitation").assertExists()
             back()
             compose.runOnIdle {
                 check(!ui.setup && !ui.accessPanel)
+                ui.catalog.value = SftpCatalog()
                 transfers.start("upload", "Novel", Work.UPLOAD)
                 transfers.report(TransferStatus("Novel", "Uploading", 51, 100))
                 transfers.rows["queued"] = TransferView("queued", "Waiting book", false)
