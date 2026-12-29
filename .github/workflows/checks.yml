@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   tests:
-    name: Android unit and shared host tests
+    name: Libre, Cloud Library and shared tests
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -41,13 +41,19 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
-      - name: Prepare Android SDK
-        run: bash scripts/ci_android.sh
-      - name: App unit tests and shared Android host tests
+      - &libre-sdk
+        name: Prepare Android and Cloud Librarian
+        run: |
+          bash scripts/ci_android.sh
+          bash scripts/ci_libre.sh
+      - name: Libre unit tests, packaged helper and shared host tests
         env:
           # Robolectric downloads Android runtime jars outside Gradle's resolver.
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
-        run: ./gradlew -I scripts/ci_repositories.gradle --continue --max-workers=2 :compose-content:testDebugUnitTest :app:testOssDebugUnitTest :shared:testAndroidHostTest
+        run: |
+          ./gradlew -I scripts/ci_repositories.gradle --continue --max-workers=2 \
+            :compose-content:testDebugUnitTest :shared:testAndroidHostTest :app:testLibreDebugUnitTest \
+            :cloud-library:checkCatalogInterop :cloud-library:test
       - &reports
         name: Upload failure reports
         if: failure()
@@ -61,20 +67,14 @@ jobs:
           retention-days: 7
 
   libre:
-    name: Libre debug APK and Cloud Library
+    name: Libre debug and test APKs
     runs-on: ubuntu-24.04
     timeout-minutes: 55
-    outputs:
-      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - *checkout
       - *renderer
       - *java
-      - &libre-sdk
-        name: Prepare Android and Cloud Librarian
-        run: |
-          bash scripts/ci_android.sh
-          bash scripts/ci_libre.sh
+      - *libre-sdk
       - name: Build Libre and its instrumentation APK
         run: |
           ./gradlew -I scripts/ci_repositories.gradle --max-workers=2 :app:assembleLibreDebug :app:assembleLibreDebugAndroidTest
@@ -84,7 +84,6 @@ jobs:
           python3 -B -c 'from scripts.check_libre_apk import check_helpers; import zipfile; check_helpers(zipfile.ZipFile("build/libre-debug/app-libre-debug.apk"))'
           (cd build/libre-debug && sha256sum *.apk > SHA256SUMS)
       - name: Save both APKs before tests
-        id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: libre-debug-${{ github.sha }}
@@ -92,23 +91,16 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
-      - name: Libre unit tests and packaged Cloud Librarian interoperability
-        env:
-          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
-        run: |
-          ./gradlew -I scripts/ci_repositories.gradle --continue --max-workers=2 \
-            :cloud-library:checkCatalogInterop :cloud-library:test :app:testLibreDebugUnitTest
       - *reports
 
   emulator:
     name: Android 15 enrollment and key storage
     needs: libre
-    if: ${{ !cancelled() && needs.libre.outputs.artifact != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - *checkout
-      - name: Get this run's tested pair
+      - name: Download this run's APKs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: libre-debug-${{ github.sha }}
@@ -144,19 +136,6 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
-      - *reports
-
-  debug:
-    name: OSS debug APK
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - *checkout
-      - *renderer
-      - *java
-      - run: bash scripts/ci_android.sh
-      - name: Build debug APK and native libraries
-        run: ./gradlew -I scripts/ci_repositories.gradle --max-workers=2 :app:assembleOssDebug
       - *reports
 
   rust:

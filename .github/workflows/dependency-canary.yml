@@ -70,7 +70,9 @@ jobs:
           java-version: '21'
       - name: Prepare Android SDK
         if: steps.plan.outputs.changed == 'true'
-        run: bash scripts/ci_android.sh
+        run: |
+          bash scripts/ci_android.sh
+          bash scripts/ci_libre.sh
       - name: Compile and test the candidate in this disposable checkout
         if: steps.plan.outputs.changed == 'true'
         env:
@@ -78,4 +80,4 @@ jobs:
         run: |
           ./gradlew -I scripts/ci_repositories.gradle --continue --max-workers=2 \
             :cloud-library:test :compose-content:testDebugUnitTest :shared:testAndroidHostTest \
-            :app:testOssDebugUnitTest :app:assembleOssDebug :app:assembleOssDebugAndroidTest
+            :app:testLibreDebugUnitTest :app:assembleLibreDebug :app:assembleLibreDebugAndroidTest
