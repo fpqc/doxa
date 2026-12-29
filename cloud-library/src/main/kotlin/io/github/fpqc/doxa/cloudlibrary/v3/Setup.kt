@@ -29,7 +29,8 @@ import java.util.UUID
 @Serializable data class ConnectionState(
     val binding:Binding, val mode:Mode, val activeDigest:String?=null,
     val sftpWarningAccepted:Boolean=false, val installed:List<ArtifactRecord> = emptyList(),
-    val rootId: String? = null
+    val rootId: String? = null,
+    val profileKey: String? = null, val profileId: String? = null
 )
 @Serializable data class ArtifactRecord(val digest:String,val length:Int) {
     init { require(hashName.matches(digest)&&length in 1..16777216) }
@@ -103,7 +104,7 @@ class Proposal internal constructor(
 
 internal class Installer(private val host:Host,private val bundle:HelperBundle,private val root:String) {
     private val home get()=safePath(host.home)
-    private fun checkTree(create:Boolean):Int {
+    internal fun checkTree(create:Boolean):Int {
         val base="$home/$BASE"
         require(root!=home && !root.startsWith("$base/") && !base.startsWith("$root/") && base!=root)
         val uid=host.stat(home)?.uid ?: throw SetupFailure("Cannot establish home ownership")
@@ -168,7 +169,7 @@ internal class Installer(private val host:Host,private val bundle:HelperBundle,p
 }
 
 class RemoteSetup internal constructor(
-    private val host:Host,private val bundle:HelperBundle,private val endpoint:Binding,
+    internal val host:Host,internal val bundle:HelperBundle,internal val endpoint:Binding,
     private val prior:ConnectionState?,private val queue:TransferQueue
 ):Closeable {
     private val installer=Installer(host,bundle,endpoint.root)
@@ -269,6 +270,40 @@ class RemoteSetup internal constructor(
         state.copy(installed=state.installed-rec, activeDigest=state.activeDigest?.takeUnless { it==rec.digest },
             mode = if (remaining) Mode.SHELL else Mode.SFTP, sftpWarningAccepted = false)
     }
+    /** One pinned SSH session for setup. Approval is scoped to the exact inspected proposal. */
+    private var ownerPlan: OwnerPlan? = null
+
+    fun planOwner(offerHelper: Boolean, saved: ConnectionState? = null): OwnerPlan {
+        check(!active && prior == null && pending == null)
+        ownerPlan = null
+        return inspectOwner(host, bundle, endpoint, offerHelper, saved).also { ownerPlan = it }
+    }
+
+    fun openPersonal(plan: OwnerPlan, acknowledged: Boolean, recovery: Map<String, JsonObject> = emptyMap()): RemoteProvider =
+        queue.handoff(reconnect = !plan.createsLibrary) {
+            check(!active && plan === ownerPlan && plan.artifact == null)
+            if (!acknowledged) throw SetupFailure(SINGLE_WRITER_WARNING)
+            val expected = if (plan.createsLibrary) null else OwnerIdentity(plan.binding, plan.profileId)
+            if (recovery.isNotEmpty()) {
+                require(expected != null && recovery.keys.all { op ->
+                    queue.snapshot().any { it.operationId == op && it.libraryId == plan.binding.libraryId &&
+                        it.work == Work.UPLOAD && it.uncertain }
+                })
+            }
+            OwnerLibrary.connect(host, plan.binding, plan.createsLibrary, expected, recovery, plan.profileId)
+                .also { active = true }
+        }
+
+    fun administer(plan: OwnerPlan, approved: Boolean): io.github.fpqc.doxa.cloudlibrary.v4.OwnerBootstrap =
+        queue.handoff {
+            check(!active && plan === ownerPlan && plan.artifact != null)
+            if (!approved) throw SetupFailure("Approve Full-access setup first.")
+            if (queue.snapshot().isNotEmpty()) throw SetupFailure("Finish pending transfers before changing access.")
+            plan.install(host, bundle)
+            io.github.fpqc.doxa.cloudlibrary.v4.OwnerBootstrap(GateAdmin(host, plan.binding), plan.binding)
+                .also { active = true }
+        }
+
     private fun reconnect(p: Proposal) = prior != null && prior.binding == p.binding && when (prior.mode) {
         Mode.SFTP -> p.action == Approval.SFTP_ONLY
         Mode.RESTRICTED -> p.action == Approval.FORCED

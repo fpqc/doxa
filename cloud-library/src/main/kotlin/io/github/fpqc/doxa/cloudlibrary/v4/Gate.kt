@@ -102,8 +102,16 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
         }
     }
 
+    // These commands bind expectedRootId, not expectedRevision. A concurrent book upload
+    // may advance the revision between inspect and the locked reply. Preserve the new value
+    // without relaxing the gate, profile, endpoint or per-command grant checks.
+    private fun GateStatus.reconcile(reply: GateStatus, profile: OwnerIdentity = owner): GateStatus {
+        require(reply.revision >= revision && reply == copy(owner = profile, revision = reply.revision))
+        return copy(revision = reply.revision)
+    }
+
     fun roster(): List<RosterEntry> {
-        val status = inspect()
+        var status = inspect()
         val entries = mutableListOf<RosterEntry>()
         var token: String? = null
         var cursor: String? = null
@@ -115,7 +123,7 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
                 }
             }
             val page = shell.call("roster", args, binding, expectedRootId = status.rootId)
-            require(GateStatus.parse(binding, page) == status)
+            status = status.reconcile(GateStatus.parse(binding, page))
             val digest = page.text("rosterDigest")
             require(hashName.matches(digest) && (token == null || token == digest))
             token = digest
@@ -205,8 +213,7 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
             put("createProfile", createProfile)
         }, binding, expectedRootId = grant.rootId)
         grant.verify(result, active = true)
-        require(GateStatus.parse(binding, result) == current.copy(owner = grant.owner))
-        return current
+        return current.reconcile(GateStatus.parse(binding, result), grant.owner)
     }
 
     fun revoke(entry: RosterEntry): GateStatus {
@@ -229,21 +236,21 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
             }
         }, binding, expectedRootId = entry.rootId)
         val confirmed = GateStatus.parse(binding, result)
-        require(confirmed.owner == entry.owner && confirmed.rootId == current.rootId && confirmed.gated == current.gated)
         require(result.text("grantId") == entry.grantId && result.text("role") == entry.role &&
             result.text("fingerprint") == entry.fingerprint && result["active"] == JsonPrimitive(!revoke && confirmed.gated))
-        return confirmed.copy(owner = current.owner)
+        return current.reconcile(confirmed, entry.owner)
     }
 
     /** The server owner confirms a dedicated account and an exclusively managed SSH file. */
     fun enableLinks(expected: GateStatus, exclusive: Boolean): GateStatus {
         require(exclusive && expected.gated && expected.owner.binding == binding)
-        require(expected.revision % 2L == 0L && inspect() == expected)
+        val current = expected.reconcile(inspect())
+        require(expected.revision % 2L == 0L && current.revision % 2L == 0L)
         val result = shell.call("enable links", buildJsonObject {
             put("profileId", expected.owner.profileId)
             put("exclusive", true)
         }, binding, expectedRootId = expected.rootId)
-        return GateStatus.parse(binding, result).also { require(it == expected) }
+        return current.reconcile(GateStatus.parse(binding, result))
     }
 
     /** Recovery reuses the existing owner profile. Verify a new connection before revoking old keys. */
@@ -262,7 +269,7 @@ internal class GateAdmin(private val host: Host, private val binding: Binding) :
             put("confirmed", true)
         }, binding, expectedRootId = grant.rootId)
         grant.verify(result, active = true)
-        return GateStatus.parse(binding, result).also { require(it == current) }
+        return current.reconcile(GateStatus.parse(binding, result))
     }
 
     fun activate(expected: GateStatus, grant: GateGrant, exclusive: Boolean): GateStatus {
@@ -287,6 +294,8 @@ internal class GateProvider private constructor(
     host: Host, state: ConnectionState, private val shell: Shell, grant: GateGrant
 ) : BoundProvider(host, state, readOnly = !grant.access.managesLibrary), ProfileStore, StreamingInventory {
     override val access = grant.access
+    override val profileReader = ProfileReader(this)
+    init { this.state = state.copy(profileKey = profileReader.accessKey, profileId = profileReader.profileId) }
     val links get() = OwnerLinks(access) { command, args ->
         synchronized(this) {
             if (closed || !host.connected) throw CloudConnectionLost()

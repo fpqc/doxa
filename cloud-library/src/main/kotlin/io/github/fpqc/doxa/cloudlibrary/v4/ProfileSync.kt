@@ -67,13 +67,15 @@ internal class ProfileSync(
         return file.merge(library, state.lastGood?.payload?.jsonArray ?: emptyPayload, state.pending)
     }
 
-    @Synchronized fun enqueue(file: ProfileFile, change: JsonObject) {
+    fun enqueue(file: ProfileFile, change: JsonObject) = enqueueBatch(file, JsonArray(listOf(change)))
+
+    // Merge a whole local edit batch once. Replaying the entire history for each stroke is quadratic.
+    @Synchronized fun enqueueBatch(file: ProfileFile, delta: JsonArray) {
         val state = row(file)
         if (file.kind == ProfileKind.METADATA && !access.managesLibrary) throw SetupFailure("DENIED")
         val current = local(file)
-        val delta = JsonArray(listOf(change))
         val combined = if (file.kind == ProfileKind.PROGRESS)
-            ReadingData.movement(file.book!!, current, change)
+            ReadingData.movement(file.book!!, current, delta.single().jsonObject)
         else file.merge(library, current, delta)
         if (combined == current) return
         // Guest data never enters the outbox, even while offline or after a restart.
@@ -98,7 +100,7 @@ internal class ProfileSync(
         require(view.quarantined.isEmpty()) { "Conflicting annotation history" }
     }
 
-    private fun reconcile(store: ProfileStore, file: ProfileFile, upload: Boolean, required: Boolean) {
+    private fun reconcile(store: ProfileStore, file: ProfileFile, upload: Boolean, required: Boolean, inventory: Inventory?) {
         val state = row(file)
         repeat(3) {
             val remote = store.read(file)
@@ -115,7 +117,26 @@ internal class ProfileSync(
                 return
             }
             val rows = remote?.payload?.jsonArray ?: emptyPayload
-            val merged = file.merge(library, rows, state.pending)
+            // A membership may already have landed before another device retired the book.
+            // Preserve unaccepted edits in the local checkpoint, never retarget to a new generation.
+            val held = if (file.kind == ProfileKind.BOOKSHELVES && inventory != null) {
+                val accepted = rows.toHashSet()
+                state.pending.filterTo(linkedSetOf()) { event ->
+                    val row = event.jsonObject
+                    if (event in accepted || "bookHash" !in row) return@filterTo false
+                    val hash = row.text("bookHash")
+                    hash in inventory.retired && hash !in inventory.problems &&
+                        inventory.books[hash]?.scope?.generationId != row.text("generationId")
+                }
+            } else emptySet()
+            if (held.isNotEmpty()) {
+                require(inventory != null && inventory.library == library && inventory.revision >= 0 &&
+                    inventory.revision % 2L == 0L && store.sharedRevision() == inventory.revision)
+                // Check event-id conflicts even for held rows.
+                file.merge(library, rows, state.pending)
+            }
+            val merged = file.merge(library, rows,
+                if (held.isEmpty()) state.pending else JsonArray(state.pending.filterNot { it in held }))
             checkJoined(file, merged)
             // A reply may have been lost after the server accepted the exact edit.
             val confirmed = if (merged == rows) remote else try {
@@ -124,15 +145,15 @@ internal class ProfileSync(
                 if (error.reason == "STALE") return@repeat
                 throw error
             }
-            save(state.copy(lastGood = confirmed, pending = emptyPayload))
+            save(state.copy(lastGood = confirmed, pending = JsonArray(held.toList())))
             return
         }
         throw SetupFailure("STALE")
     }
 
-    private fun one(store: ProfileStore, file: ProfileFile, upload: Boolean, required: Boolean = false): FileSyncResult {
+    private fun one(store: ProfileStore, file: ProfileFile, upload: Boolean, required: Boolean = false, inventory: Inventory? = null): FileSyncResult {
         val problem = try {
-            reconcile(store, file, upload, required)
+            reconcile(store, file, upload, required, inventory)
             null
         } catch (cancel: CancellationException) {
             throw cancel
@@ -151,24 +172,26 @@ internal class ProfileSync(
         return FileSyncResult(file, problem)
     }
 
-    @Synchronized fun sync(store: ProfileStore, files: Collection<ProfileFile> = pending()): List<FileSyncResult> {
+    @Synchronized fun sync(store: ProfileStore, files: Collection<ProfileFile> = pending(), inventory: Inventory? = null): List<FileSyncResult> {
         require(store.access == access)
         files.forEach(::checkFile)
         return files.distinct().filter { access.canRead(it.kind) }
-            .map { one(store, it, upload = access.canWrite(it.kind)) }
+            .map { one(store, it, upload = access.canWrite(it.kind), inventory = inventory) }
     }
 
     /** Never serve a previous projection just because the bundle revision matches. */
-    @Synchronized fun catalog(store: ProfileStore, rebuild: Boolean = false): Inventory {
+    @Synchronized fun catalog(store: ProfileStore, rebuild: Boolean = false, inspectDamage: Boolean = false): Inventory {
         require(store.access == access)
-        val base = store.recordsForCatalog(rebuild)
+        val base = if (inspectDamage && store is RemoteProvider) store.inventory(inspectDamage = true)
+            else store.recordsForCatalog(rebuild)
         require(base.library == library)
         val problems = base.problems.toMutableMap()
         val views = base.books.mapValues { (hash, record) ->
             val file = ProfileFile(ProfileKind.METADATA, record.scope)
             val present = hash !in base.withoutSidecars
             if (present || row(file).lastGood != null) {
-                one(store, file, upload = false, required = present).warning?.let { problems[hash] = it }
+                one(store, file, upload = false, required = present && record.damage == null)
+                    .warning?.let { problems.putIfAbsent(hash, it) }
             }
             // Public views never include private visibility or unconfirmed local overrides.
             val events = row(file).lastGood?.payload?.jsonArray ?: emptyPayload
@@ -176,7 +199,7 @@ internal class ProfileSync(
         }
         check(store.sharedRevision() == base.revision)
         val result = base.copy(views = views, projected = true, problems = problems)
-        if (rebuild && store is OwnerLibrary) store.publishRecords(result)
+        if (rebuild && !inspectDamage && !result.incomplete && store is OwnerLibrary) store.publishRecords(result)
         return result
     }
 }

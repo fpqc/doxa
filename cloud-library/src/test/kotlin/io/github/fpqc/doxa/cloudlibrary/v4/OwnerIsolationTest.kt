@@ -25,6 +25,7 @@ class OwnerIsolationTest {
         override var atomicReplace = true
         val trace = mutableListOf<String>()
         var afterStage: () -> Unit = {}
+        var interruptMove: Boolean? = null
         var loseReply = false
         var afterVerification: () -> Unit = {}
         override fun unresolved(dirs: List<String>): List<String> =
@@ -50,7 +51,9 @@ class OwnerIsolationTest {
         }
         override fun mkdir(path: String) { check(access(path).mkdir()) }
         override fun rename(from: String, to: String) {
+            if (to.startsWith("/lib/objects/") && interruptMove == false) throw IOException("before bundle")
             check(access(from).renameTo(access(to)))
+            if (to.startsWith("/lib/objects/") && interruptMove == true) throw IOException("after bundle")
             if (loseReply) throw IOException("lost reply")
         }
         override fun remove(path: String, directory: Boolean) = error("No unlink")
@@ -338,6 +341,51 @@ class OwnerIsolationTest {
             assertTrue(disk.local("/lib/objects").list()!!.isEmpty())
             assertEquals(0L, disk.local("/lib/revision").length())
             assertArrayEquals(content, disk.local("/lib/staging/$operation/content").readBytes())
+        }
+    }
+
+    @Test fun reconnectRequiresOriginalCheckpointOnBothSidesOfTheBundleMove() {
+        for (after in listOf(false, true)) {
+            val disk = Disk()
+            val bytes = "test book".encodeToByteArray()
+            val key = BookGeneration(endpoint.libraryId, bytes.sha(), kotlin.uuid.Uuid.generateV7().toString())
+            val record = EntryRecord.create(key, bytes.size.toLong(), "test.epub", "EPUB", buildJsonObject {}, 1)
+            val op = id()
+            val queue = TransferQueue()
+            fun session() = RemoteSetup(disk, HelperBundle { error("No helper") }, endpoint, null, queue)
+            val start = session()
+            val plan = start.planOwner(false)
+            assertTrue(plan.warning && plan.createsLibrary)
+            assertThrows(SetupFailure::class.java) { start.openPersonal(plan, false) }
+            val writer = start.openPersonal(plan, true)
+            val saved = writer.state
+            assertNotNull(saved.profileKey)
+            queue.enqueue(Pending(endpoint.libraryId, key.bookHash, key.generationId, "local", Work.UPLOAD, op))
+            queue.start(endpoint.libraryId)
+            var checkpoint: JsonObject? = null
+            disk.interruptMove = after
+            assertThrows(IOException::class.java) {
+                writer.publish(record, op, null, { bytes.inputStream() }) { checkpoint = it }
+            }
+            writer.close()
+            queue.finish(op, false)
+            disk.interruptMove = null
+            assertEquals(1L, disk.local("/lib/revision").length())
+            session().use { setup ->
+                val retry = setup.planOwner(false, saved)
+                assertThrows(SetupFailure::class.java) { setup.openPersonal(retry, true) }
+                assertThrows(IllegalArgumentException::class.java) {
+                    setup.openPersonal(retry, true, mapOf(id() to checkNotNull(checkpoint)))
+                }
+                setup.openPersonal(retry, true, mapOf(op to checkNotNull(checkpoint))).use { resumed ->
+                    assertEquals(saved, resumed.state)
+                    assertEquals(2L, resumed.cleanRevision())
+                    assertEquals(record, resumed.discover().inventory.books[key.bookHash])
+                    val out = ByteArrayOutputStream()
+                    resumed.verify(record, out)
+                    assertArrayEquals(bytes, out.toByteArray())
+                }
+            }
         }
     }
 

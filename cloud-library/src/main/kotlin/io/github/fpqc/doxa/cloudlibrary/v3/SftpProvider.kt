@@ -654,8 +654,29 @@ internal class SftpProvider(
     /** Resume an exact pre-commit checkpoint after a lost SFTP session. */
     internal fun resumeFallback(pending: FallbackPublication) {
         require(fallback == pending.receipt)
-        val op = pending.operation
-        val args = pending.args
+        resumePublication(pending.operation, pending.args)
+    }
+
+    internal fun resumePersonal(op: String, args: JsonObject) {
+        require(personal && fallback == null && uuidName.matches(op) && args.keys == setOf("scope"))
+        val scope = args.getValue("scope").jsonObject
+        require(scope.keys == setOf("action", "expectedRevision", "sha256", "generationId",
+            "recordDigest", "length", "predecessorTombstoneDigest"))
+        BookGeneration(binding.libraryId, scope.text("sha256"), scope.text("generationId"))
+        require(hashName.matches(scope.text("recordDigest")) && scope.text("action") == "publish")
+        checkStore()
+        host.requireHelperAbsent()
+        // Before a durable intent, ordinary queue reconciliation can restage the upload.
+        // Never finish an unrelated writer's transaction just because the revision is odd.
+        host.checkDirectory("$root/operations")
+        val journal = "$root/operations/$op"
+        if (host.stat(journal) == null) return
+        host.checkDirectory(journal)
+        if (host.stat("$journal/intent.json") == null) return
+        resumePublication(op, args)
+    }
+
+    private fun resumePublication(op: String, args: JsonObject) {
         checkStore()
         val rev = revision()
         val status = publication(op, args, true, rev)
@@ -720,7 +741,7 @@ internal class SftpProvider(
             host.stat(staged) != null -> "staging"
             else -> "absent"
         })
-        val interrupted = resume && fallback != null && begun
+        val interrupted = resume && personal && begun
         require((rev == expected || (interrupted && rev == expected + 1)) &&
             chain.active == null && (!begun || interrupted))
         val rec = record(staged, h, g, chain.head)

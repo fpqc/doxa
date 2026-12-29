@@ -22,14 +22,14 @@ data class OwnerDevice(
     /** For the server owner to install manually when provisioning the first device. */
     fun line(home: String) = grant.line(home)
 
-    internal fun session(signer: SshSigner): RemoteSetup {
+    internal fun session(signer: SshSigner, queue: TransferQueue = TransferQueue()): RemoteSetup {
         val blob = signer.identity().publicKeyBlob
         if (!blob.contentEquals(Base64.getDecoder().decode(publicData)))
             throw SetupFailure("The saved key does not match this owner device. Select the original key or link again.")
         val b = binding
         return SftpLibrary(b.host, b.port, b.account, b.root, b.fingerprint, "", signer = signer)
             .prepareRemote(HelperBundle { error("No installation during device linking") },
-                TransferQueue(), libraryId = b.libraryId)
+                queue, libraryId = b.libraryId)
     }
 }
 
@@ -45,6 +45,13 @@ class OwnerInvitation internal constructor(internal val receipt: LinkReceipt) {
 class OwnerEnrollment(val device: OwnerDevice, private val signer: SshSigner) {
     private inline fun <T> restricted(call: (OwnerLinks) -> T): T = device.session(signer).use { setup ->
         setup.openGate(device.grant).use { gate -> call(gate.links) }
+    }
+
+    /** The caller owns the returned provider and supplies a queue scoped to this exact device grant. */
+    fun openProvider(queue: TransferQueue = TransferQueue()): RemoteProvider {
+        if (queue.snapshot().any { it.libraryId != device.binding.libraryId })
+            throw SetupFailure("Use the transfer queue for this library and device before connecting.")
+        return device.session(signer, queue).use { setup -> setup.openGate(device.grant) }
     }
 
     /** Run again with the new device key after the issuer confirms the fingerprint. */

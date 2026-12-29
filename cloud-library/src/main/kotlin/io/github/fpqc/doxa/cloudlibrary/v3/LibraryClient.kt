@@ -177,6 +177,10 @@ internal fun EntryRecord.publication(revision:Long)=buildJsonObject {
 
 fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, input:()->InputStream,
                            previous:Inventory?=null, allowLargeSftp:Boolean=false, beforeCommit:(JsonObject)->Unit):Inventory {
+    if (this is io.github.fpqc.doxa.cloudlibrary.v4.OwnerLibrary) {
+        publish(record, op, cover, input, allowLargeSftp, beforeCommit = beforeCommit)
+        return profileReader.catalog()
+    }
     val key=record.scope
     require(record.damage==null && !readOnly && key.libraryId==state.binding.libraryId)
     val current=discover(previous).inventory
@@ -198,7 +202,12 @@ fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, inpu
     stage(op,"record",record.data.canonical())
     val args=record.publication(current.revision)
     beforeCommit(args)
-    request(Command.COMMIT,args,op)
+    val proof = request(Command.COMMIT,args,op)
+    profileReader?.let { reader ->
+        if (proof["state"] == JsonPrimitive("duplicate")) return confirmDuplicate(args, proof)
+        confirmRecord(record)
+        return reader.catalog().also { check(it.books[key.bookHash] == record) }
+    }
     val rev=cleanRevision()
     if(rev==current.revision+2) {
         confirmRecord(record)
@@ -207,6 +216,21 @@ fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, inpu
             books=current.books+(key.bookHash to record),withoutSidecars=current.withoutSidecars+key.bookHash)
     }
     return discover(rebuild=true).inventory.also { check(it.books.getValue(key.bookHash).length==record.length) }
+}
+
+/** A concurrent ordinary upload may win with another immutable generation. */
+fun RemoteProvider.confirmDuplicate(args: JsonObject, proof: JsonObject): Inventory {
+    val scope = args.getValue("scope").jsonObject
+    check(scope["predecessorTombstoneDigest"] == JsonNull && proof.text("state") == "duplicate")
+    val snapshot = requireNotNull(profileReader).catalog()
+    val hash = scope.text("sha256")
+    val winner = snapshot.books.getValue(hash)
+    check(hash !in snapshot.retired && winner.damage == null && winner.scope.bookHash == hash &&
+        winner.scope.generationId == proof.text("existingGenerationId") &&
+        winner.digest == proof.text("existingRecordDigest") && winner.length == scope.long("length"))
+    verify(winner)
+    check(cleanRevision() == snapshot.revision)
+    return snapshot
 }
 
 /** A projection cannot certify a generation or authorize a transfer by itself. */
@@ -264,7 +288,25 @@ data class Removal internal constructor(val scope:JsonObject) {
     val files get()=scope.getValue("files").jsonObject.size
 }
 
+/** Inspect the exact prior approval. Never issue a second delete or guess about local files. */
+fun RemoteProvider.reconcileRemoval(scope: JsonObject): String {
+    require(this is GateProvider && scope.text("action") == "delete" &&
+        scope.text("libraryId") == state.binding.libraryId && scope.text("rootId") == state.rootId)
+    val plan = Removal(scope)
+    val args = buildJsonObject { put("scope", scope) }
+    var proof = request(Command.STATUS, args, plan.op)
+    if (proof.text("state") == "absent") return "absent"
+    require(proof.text("scopeDigest") == plan.digest)
+    if (proof.text("state") in setOf("published", "indeterminate")) {
+        proof = request(Command.COMMIT, JsonObject(args + ("finalizeOnly" to JsonPrimitive(true))), plan.op)
+    }
+    require(proof.text("operationId") == plan.op && proof.text("scopeDigest") == plan.digest)
+    return proof.text("state").also { require(it in setOf("aborted", "removalPending", "tombstoned", "complete")) }
+}
+
 fun RemoteProvider.prepareRemoval(record:EntryRecord,device:String,localId:String?,now:Long):Removal {
+    if (profileReader != null && state.mode == Mode.SFTP)
+        throw SetupFailure("Permanent deletion requires Cloud Librarian. You can remove the download or hide this book instead.")
     val key=record.scope
     check(record.damage==null && !readOnly && state.binding.libraryId==key.libraryId)
     val rev=cleanRevision()

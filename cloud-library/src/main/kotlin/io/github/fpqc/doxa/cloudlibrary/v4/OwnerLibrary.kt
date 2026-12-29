@@ -3,7 +3,6 @@ package io.github.fpqc.doxa.cloudlibrary.v4
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
-import java.io.Closeable
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
@@ -42,23 +41,30 @@ internal data class OwnerIdentity(val binding: Binding, val profileId: String) {
 internal class OwnerLibrary private constructor(
     private val host: Host, val identity: OwnerIdentity, private val shared: SftpProvider,
     private val interval: OwnerFallback? = null
-) : Closeable, ProfileStore {
+) : RemoteProvider by shared, ProfileStore {
     override val access = ProfileAccess(identity, "owner", null, interval?.plan?.rootId, interval?.plan?.handoffId)
+    override val profileReader = ProfileReader(this)
+    override val state get() = shared.state.copy(profileKey = profileReader.accessKey, profileId = profileReader.profileId)
     override fun scanShared() = inventory()
     @Synchronized override fun recordsForCatalog(rebuild: Boolean) = shared.ownerRecords(rebuild)
     @Synchronized override fun sharedRevision() = shared.cleanRevision()
 
     companion object {
-        fun connect(host: Host, endpoint: Binding, create: Boolean, expected: OwnerIdentity?): OwnerLibrary {
+        fun connect(host: Host, endpoint: Binding, create: Boolean, expected: OwnerIdentity?,
+                    recovery: Map<String, JsonObject> = emptyMap(), newProfile: String = UUID.randomUUID().toString()): OwnerLibrary {
             require(expected == null || (!create && expected.binding == endpoint))
             host.requireHelperAbsent()
-            val identity = if (create) OwnerIdentity(endpoint, UUID.randomUUID().toString())
+            val identity = if (create) OwnerIdentity(endpoint, newProfile)
                 else OwnerIdentity.inspect(host, endpoint)
             if (expected != null && identity != expected)
                 throw SetupFailure("The saved library or owner profile changed. Check the server.")
             val state = ConnectionState(identity.binding, Mode.SFTP, sftpWarningAccepted = true)
             val provider = SftpProvider(host, state, identity)
             if (create) provider.initialize()
+            if (recovery.isNotEmpty()) {
+                require(expected == identity)
+                for ((operation, args) in recovery) provider.resumePersonal(operation, args)
+            }
             provider.cleanRevision()
             // Only descend after comparing both IDs with the pin. Never enumerate profiles.
             host.checkDirectory("${identity.directory}/books")

@@ -22,6 +22,16 @@ data class DiscoveryResult(val inventory: Inventory, val source: Discovery)
 /** Only remote facts enter the manifest. Never serialize local overrides or pending events. */
 fun RemoteProvider.discover(previous: Inventory? = null, rebuild: Boolean = false, inspectDamage:Boolean=false,
                             checkpoint: () -> Unit = {}): DiscoveryResult {
+    profileReader?.let { reader ->
+        checkpoint()
+        if (previous != null && previous.library == state.binding.libraryId && previous.revision > cleanRevision())
+            throw SetupFailure("Library revision decreased. Review the remote store.")
+        val data = reader.catalog(rebuild, inspectDamage)
+        if (previous?.library == data.library && previous.revision > data.revision)
+            throw SetupFailure("Library revision decreased. Review the remote store.")
+        checkpoint()
+        return DiscoveryResult(data, Discovery.SCAN)
+    }
     // The v3 catalog includes personal visibility. Never even probe those slots for a v4 store.
     if (this is GateProvider || (this is SftpProvider && personal))
         return DiscoveryResult(inventory(inspectDamage = inspectDamage), Discovery.SCAN)

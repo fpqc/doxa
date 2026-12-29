@@ -17,6 +17,7 @@ enum class Command(val wire:String,val writes:Boolean=false) {
 /** Blocking transport boundary. The caller owns the temporary download until verification succeeds. */
 interface RemoteProvider:Closeable {
     val state:ConnectionState
+    val profileReader: io.github.fpqc.doxa.cloudlibrary.v4.ProfileReader? get() = null
     val readOnly:Boolean
     fun request(command:Command,args:JsonObject=JsonObject(emptyMap()),operation:String?=null,
                 input:InputStream?=null,output:OutputStream?=null):JsonObject

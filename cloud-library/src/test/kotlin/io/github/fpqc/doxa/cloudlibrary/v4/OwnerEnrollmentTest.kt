@@ -165,6 +165,33 @@ class OwnerEnrollmentTest {
             assertEquals(LinkState.CONFIRMED, issuer.confirm(pending, linked.fingerprint, true).state)
             assertTrue(linked.line(account.path) in managed.readLines())
             client.verify()
+            val queue = TransferQueue()
+            client.openProvider(queue).use { provider ->
+                assertEquals(linked.binding, provider.state.binding)
+                assertEquals(linked.rootId, provider.state.rootId)
+                assertEquals(Mode.RESTRICTED, provider.state.mode)
+                assertEquals(0L, provider.request(Command.STAT).long("revision"))
+                val bytes = "Original EPUB bytes".encodeToByteArray()
+                val book = BookGeneration(linked.binding.libraryId, bytes.sha(), kotlin.uuid.Uuid.generateV7().toString())
+                val entry = EntryRecord.create(book, bytes.size.toLong(), "book.epub", "EPUB",
+                    kotlinx.serialization.json.buildJsonObject {}, 1)
+                assertEquals(entry, provider.publish(entry, id(), null, { bytes.inputStream() }) {}.books[book.bookHash])
+                issuer.openProvider().use { first ->
+                    assertEquals(first.state.profileId, provider.state.profileId)
+                    assertNotEquals(first.state.profileKey, provider.state.profileKey)
+                    val snapshot = first.discover().inventory
+                    assertTrue(snapshot.projected)
+                    val received = snapshot.books.getValue(book.bookHash)
+                    val output = ByteArrayOutputStream()
+                    first.verify(received, output)
+                    assertArrayEquals(bytes, output.toByteArray())
+                    val removal = first.prepareRemoval(received, id(), null, 2)
+                    assertEquals("complete", first.removeConfirmed(removal, removal.digest))
+                    assertEquals("tombstoned", first.reconcileRemoval(removal.scope))
+                }
+                assertTrue(provider.discover().inventory.books.isEmpty())
+            }
+            assertTrue(queue.snapshot().isEmpty())
             val another = client.issue(id(), true) {}
             assertEquals(LinkState.CANCELLED, client.cancel(another.invitationId).state)
         } finally { server.stop(true) }
