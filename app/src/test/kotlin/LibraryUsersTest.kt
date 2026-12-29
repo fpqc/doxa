@@ -1,0 +1,105 @@
+package io.github.fpqc.doxa
+
+import io.github.fpqc.doxa.cloudlibrary.v3.Binding
+import io.github.fpqc.doxa.cloudlibrary.v4.*
+import io.mockk.every
+import io.mockk.mockk
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
+import java.util.Base64
+import java.util.UUID
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class LibraryUsersTest {
+    private fun id() = UUID.randomUUID().toString()
+    private val status = OwnerStatus(
+        Binding("books.example", 22, "reader", "SHA256:" + "A".repeat(43), "/books", id()),
+        id(), "1-2", 6, true
+    )
+    private fun user(role: String, owner: Boolean = false, state: String = "active", count: Int = 1) =
+        Json.decodeFromJsonElement<LibraryUser>(buildJsonObject {
+            put("binding", Json.encodeToJsonElement(status.binding))
+            put("rootId", status.rootId)
+            put("profileId", if (owner) status.profileId else id())
+            put("displayName", if (owner) "Alex" else "Sam")
+            put("role", role)
+            put("status", state)
+            put("accessRevision", 3L)
+            put("isOwner", owner)
+            put("deviceCount", count)
+        })
+
+    private fun device(person: LibraryUser): OwnerGrant {
+        val grant = id()
+        return mockk {
+            every { grantId } returns grant
+            every { profileId } returns person.profileId
+            every { isOwner } returns person.isOwner
+            every { revoked } returns person.revoked
+            every { accessRevision } returns person.accessRevision
+            every { role } returns person.role
+        }
+    }
+
+    @Test fun interruptedChangeAndRevokeKeepTheOriginalIdentityAndReview() {
+        val friend = user("friend")
+        for (target in listOf("guest", "manager", null)) {
+            val change = UserChange(status, friend, target)
+            val checked = Json.decodeFromString<UserChange>(Json.encodeToString(change))
+            assertEquals(change, checked)
+            assertEquals(3L, checked.user.accessRevision)
+            assertTrue(checked.sameLibrary(status.copy(revision = 10)))
+            assertFalse(checked.sameLibrary(status.copy(rootId = "1-3")))
+            assertFalse(checked.sameLibrary(status.copy(profileId = id())))
+            assertFalse(checked.sameLibrary(status.copy(binding = status.binding.copy(port = 23))))
+        }
+        for (invalid in listOf(user("manager", owner = true), user("friend", state = "pending"),
+            user("guest", state = "revoked"))) {
+            assertThrows(IllegalArgumentException::class.java) { UserChange(status, invalid, null) }
+        }
+        for (badRole in listOf("friend", "owner", "admin"))
+            assertThrows(IllegalArgumentException::class.java) { UserChange(status, friend, badRole) }
+    }
+
+    @Test fun noDeviceCountFromAnotherRevisionOrProfile() {
+        val owner = user("manager", owner = true)
+        val here = device(owner)
+        val friend = user("friend", count = 2)
+        val one = device(friend)
+        val two = device(friend)
+        val users = listOf(owner, friend)
+        val grants = listOf(one, two, here)
+        val roster = UserRoster(status, users, grants, here.grantId)
+        assertEquals(2, roster.people.single { !it.isOwner }.deviceCount)
+        assertThrows(IllegalArgumentException::class.java) { roster.copy(devices = listOf(here, one)) }
+        assertThrows(IllegalArgumentException::class.java) { roster.copy(people = listOf(owner)) }
+        assertThrows(IllegalArgumentException::class.java) { roster.copy(status = null, people = emptyList()) }
+        every { two.accessRevision } returns 4L
+        assertThrows(IllegalArgumentException::class.java) { roster.copy() }
+        assertEquals(listOf(here), UserRoster(null, emptyList(), listOf(here), here.grantId).devices)
+    }
+
+    @Test fun recoveringAnExistingUserRestoresOneProfileAndNeverAssignsANewRole() {
+        val pair = KeyPairGenerator.getInstance("EC").apply {
+            initialize(ECGenParameterSpec("secp256r1"))
+        }.generateKeyPair()
+        val request = ReaderRequest(Base64.getEncoder().encodeToString(publicBlob(pair.public)), "New phone")
+        for (role in listOf("friend", "manager", "guest")) {
+            val person = user(role, count = 0)
+            val pending = ReaderApproval(ReaderAssignment.recovery(status, request, person))
+            val saved = Json.decodeFromString<ReaderApproval>(Json.encodeToString(pending))
+            assertEquals(pending, saved)
+            assertEquals(person.profileId, saved.plan.profileId)
+            assertEquals(person.role, saved.plan.role)
+            val result = ReaderDevice(status.binding, person.profileId, status.rootId, pending.plan.grantId,
+                person.role, request.publicData, person.accessRevision)
+            assertEquals(result, saved.copy(result = result).result)
+            assertThrows(IllegalArgumentException::class.java) { saved.copy(result = result.copy(accessRevision = 1L)) }
+        }
+        for (invalid in listOf(user("manager", owner = true), user("guest", state = "revoked")))
+            assertThrows(IllegalArgumentException::class.java) { ReaderAssignment.recovery(status, request, invalid) }
+    }
+}

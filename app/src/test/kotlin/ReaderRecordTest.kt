@@ -50,12 +50,30 @@ class ReaderRecordTest {
         assertThrows(SetupFailure::class.java) { assigned.bind(device.copy(binding = device.binding.copy(port = 2222))) }
     }
 
+    @Test fun livePermissionChangeKeepsTheGrantAndRejectsForeignOrRegressedEvidence() {
+        val input = request()
+        val first = approved(input)
+        val record = ReaderRecord(input, first, verified = true, keyId = id())
+        val new = first.copy(role = "guest", accessRevision = 3)
+        val refreshed = record.refreshed(new)
+        assertTrue(refreshed.verified)
+        assertEquals(record.alias, refreshed.alias)
+        assertEquals(record.device?.linkIdentity(), refreshed.device?.linkIdentity())
+        assertSame(refreshed, refreshed.refreshed(new))
+        for (invalid in listOf(first, new.copy(role = "manager"), new.copy(grantId = id(), accessRevision = 4),
+            new.copy(profileId = id(), accessRevision = 4), new.copy(binding = first.binding.copy(port = 23), accessRevision = 4))) {
+            assertThrows(SetupFailure::class.java) { refreshed.refreshed(invalid) }
+        }
+    }
+
     @Test fun pendingApprovalKeepsBothIdsAndCannotShowADifferentGrantAfterRestart() {
         val req = request()
         val sample = approved(req)
         val owner = OwnerDevice(sample.binding, id(), sample.rootId, id(), request().publicData)
         val status = OwnerStatus(owner.binding, owner.profileId, owner.rootId, 6, true)
-        val plan = ReaderAssignment.create(status, req, "friend")
+        val plan = ReaderAssignment.create(status, req, "friend", "Alice")
+        assertEquals("Tablet", plan.request.label)
+        assertEquals("Alice", plan.displayName)
         val pending = ReaderApproval(plan)
         assertEquals(pending, Json.decodeFromString<ReaderApproval>(Json.encodeToString(pending)))
         assertTrue(pending.belongsTo(owner))

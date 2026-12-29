@@ -17,6 +17,7 @@ import kotlinx.serialization.Serializable
 import androidx.compose.runtime.*
 import io.github.fpqc.doxa.cloudlibrary.*
 import io.github.fpqc.doxa.cloudlibrary.v3.*
+import io.github.fpqc.doxa.cloudlibrary.v4.OwnerDevice
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.PrivateKey
@@ -47,6 +48,13 @@ internal fun cloudSshAlias(binding: Binding, namespace: String): String {
 private const val EC = "ecdsa-sha2-nistp256"
 private const val RSA = "ssh-rsa"
 private const val AUTH = AUTH_BIOMETRIC_STRONG or AUTH_DEVICE_CREDENTIAL
+
+internal fun sshKeySecurity(info: KeyInfo) = when (info.securityLevel) {
+    SECURITY_LEVEL_STRONGBOX -> "StrongBox"
+    SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "Hardware-backed"
+    SECURITY_LEVEL_SOFTWARE -> "Software"
+    else -> "Security level unknown"
+}
 
 internal fun publicBlob(key: PublicKey): ByteArray {
     val data = ByteArrayOutputStream()
@@ -131,8 +139,36 @@ internal data class CloudKey(
     }
 }
 
+/** Pair only the exact restricted grant that authenticated on this installation.
+ * The original linked phone remains independent until a promotion succeeds. */
+@Serializable
+internal data class OwnerKeyPair(
+    val ownerId: String, val ownerFingerprint: String, val companion: OwnerDevice, val verified: Boolean,
+) {
+    fun matches(owner: CloudKey, device: OwnerDevice): Boolean {
+        val endpoint = with(device.binding) { SftpDestination(host, port, account, root, fingerprint) }
+        return owner.full && owner.id == ownerId && owner.fingerprint == ownerFingerprint && companion == device &&
+            owner.binding == endpoint.adminBinding() && owner.publicData != device.publicData &&
+            (owner.requestedBy == null || owner.requestedBy == device.grantId)
+    }
+
+    companion object {
+        fun bind(previous: OwnerKeyPair?, owner: CloudKey, device: OwnerDevice, verified: Boolean): OwnerKeyPair {
+            require(owner.requestedBy == null || verified)
+            val pair = previous ?: OwnerKeyPair(owner.id, owner.fingerprint, device, false)
+            if (!pair.matches(owner, device))
+                throw SetupFailure("The saved Owner key belongs to another device or library. Check Manage access.")
+            return pair.copy(verified = verified || pair.verified)
+        }
+    }
+}
+
+internal const val OWNER_PAIR = "ownerKeyPair"
+internal const val OWNER_FORGET = "forgetOwnerInProgress"
+
 internal class CloudVault(context: Context) {
     private val prefs = context.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
+    private val ownerKeys = AndroidEnrollmentKeys(context.applicationContext)
     private val secureLock by lazy { context.getSystemService(android.app.KeyguardManager::class.java) }
     private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     private fun slot(full: Boolean) = if (full) "sshAdminV1" else "sshDeviceV1"
@@ -156,17 +192,38 @@ internal class CloudVault(context: Context) {
     var verified by mutableStateOf(device != null && prefs.getString("verifiedDevice", null) == device?.id)
         private set
 
-    private var verifiedAdmin by mutableStateOf(prefs.getString("verifiedAdministrator", null))
-    val pendingAdministrator get() = admin?.takeIf { it.requestedBy != null && it.id != verifiedAdmin }
+    var forgettingOwner by mutableStateOf(prefs.getBoolean(OWNER_FORGET, false))
+        private set
+    private fun savedPair() = prefs.getString(OWNER_PAIR, null)?.let { Json.decodeFromString<OwnerKeyPair>(it) }
+    private var pair by mutableStateOf(runCatching { savedPair() }.getOrNull())
+    val pairVerified get() = pair?.let { it.verified && pairedWith(it.companion) } == true
+    val pendingAdministrator get() = admin?.takeIf { it.requestedBy != null && !pairVerified }
+    val pairedGrant get() = pair?.companion?.grantId
+
+    fun pairedWith(device: OwnerDevice?): Boolean =
+        device != null && admin?.let { pair?.matches(it, device) } == true
+
+    fun companionSecurity(device: OwnerDevice) = ownerKeys.security(device)
+
+    /** First setup persists the association before publishing. QR promotion binds only on success. */
+    fun bindCompanion(key: CloudKey, device: OwnerDevice, verified: Boolean) {
+        check(!forgettingOwner && key == admin && restore(true) == key)
+        val local = checkNotNull(ownerKeys.read())
+        check(local.device == device && (!verified || local.verified))
+        val next = OwnerKeyPair.bind(savedPair(), key, device, verified)
+        check(prefs.edit().putString(OWNER_PAIR, Json.encodeToString(next)).commit())
+        pair = next
+    }
 
     suspend fun generate(binding: Binding, purpose: Mode, launcher: String? = null,
                          imported: ImportedIdentity? = null, requestedBy: String? = null): CloudKey = withContext(Dispatchers.IO) {
         val full = purpose == Mode.SHELL
         require(requestedBy == null || (full && imported == null && launcher == null))
         require(imported == null || full)
+        if (forgettingOwner) throw SetupFailure("Finish forgetting the old Owner key before creating a replacement.")
         if (prefs.contains(slot(full))) throw SetupFailure("Forget the previous key before generating a replacement.")
         if (full && !secureLock.isDeviceSecure)
-            throw SetupFailure("Set a secure screen lock before saving a Full-access key.")
+            throw SetupFailure("Set a secure screen lock before saving an Owner key.")
         val id = UUID.randomUUID().toString()
         val name = cloudSshAlias(binding, "$purpose:$id")
         val keys = store()
@@ -193,12 +250,7 @@ internal class CloudVault(context: Context) {
             check(handle.encoded == null)
             val info = KeyFactory.getInstance(handle.algorithm, "AndroidKeyStore").getKeySpec(handle, KeyInfo::class.java)
             check(info.isUserAuthenticationRequired == full)
-            val level = when (info.securityLevel) {
-                SECURITY_LEVEL_STRONGBOX -> "StrongBox"
-                SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "Hardware-backed"
-                SECURITY_LEVEL_SOFTWARE -> "Software"
-                else -> "Security level unknown"
-            }
+            val level = sshKeySecurity(info)
             val blob = publicBlob(keys.getCertificate(name).publicKey)
             val record = CloudKey(binding, id, purpose, Base64.getEncoder().encodeToString(blob), level, launcher, requestedBy,
                 generatedHere = full && imported == null && requestedBy == null)
@@ -232,28 +284,26 @@ internal class CloudVault(context: Context) {
         return login(key) { check(device == key) }
     }
 
-    fun markAdministratorVerified(key: CloudKey) {
-        check(key == pendingAdministrator && restore(true) == key)
-        check(prefs.edit().putString("verifiedAdministrator", key.id).commit())
-        verifiedAdmin = key.id
-    }
-
     suspend fun verificationLogin(key: CloudKey, authorize: () -> Unit): SftpLibrary {
-        check(key == pendingAdministrator && key.full)
+        check(!forgettingOwner && key == pendingAdministrator && key.full)
         authorize()
         return login(key) {
             authorize()
-            check(pendingAdministrator == key)
+            check(!forgettingOwner && pendingAdministrator == key)
         }
     }
 
     suspend fun fullLogin(binding: Binding, authorize: () -> Unit): SftpLibrary {
+        if (forgettingOwner) throw SetupFailure("Finish forgetting this Owner key in Manage access before signing in.")
         if (pendingAdministrator != null)
-            throw SetupFailure("Open Manage access → Add an administrator and verify this phone’s Full-access key first.")
+            throw SetupFailure("Open Manage access → Add an Owner key and verify this phone’s Owner key first.")
         val key = admin?.takeIf { it.full && it.binding == binding }
-            ?: throw SetupFailure("This Full-access key belongs to a different connection. Check the server and folder.")
+            ?: throw SetupFailure("This Owner key belongs to a different connection. Check the server and folder.")
         authorize()
-        return login(key, authorize)
+        return login(key) {
+            authorize()
+            check(!forgettingOwner && admin == key)
+        }
     }
 
     private suspend fun login(key: CloudKey, authorize: () -> Unit) = withContext(Dispatchers.IO) {
@@ -271,16 +321,29 @@ internal class CloudVault(context: Context) {
 
     private fun deleteAlias(alias: String) {
         require(alias.matches(Regex("doxa[.]ssh[.][A-Za-z0-9_-]{43}")))
-        store().deleteEntry(alias)
+        store().apply { if (containsAlias(alias)) deleteEntry(alias) }
+    }
+
+    /** Block both signers before closing sessions. Keep public bindings for exact retries. */
+    fun beginOwnerForget() {
+        check(prefs.edit().putBoolean(OWNER_FORGET, true).commit())
+        forgettingOwner = true
     }
 
     suspend fun clear(full: Boolean = false) = withContext(Dispatchers.IO) {
         val key = if (full) admin else device
+        if (full) {
+            if (!forgettingOwner) beginOwnerForget()
+            savedPair()?.let { saved ->
+                check(key != null && saved.matches(key, saved.companion))
+                ownerKeys.eraseCompanion(saved.companion)
+            }
+        }
         key?.let { deleteAlias(it.alias) }
         val pending = slot(full) + ".creating"
         prefs.getString(pending, null)?.let { deleteAlias(it) }
         val edit = prefs.edit().remove(slot(full)).remove(pending)
-        if (full) edit.remove("verifiedAdministrator")
+        if (full) edit.remove("verifiedAdministrator").remove(OWNER_PAIR).remove(OWNER_FORGET)
         if (!full) {
             prefs.getString("sshAlias", null)?.let { deleteAlias(it) }
             edit.remove("sshAlias").remove("sshNamespace").remove("sshPublic").remove("verifiedDevice")
@@ -288,7 +351,8 @@ internal class CloudVault(context: Context) {
         check(edit.commit())
         if (full) {
             admin = null
-            verifiedAdmin = null
+            pair = null
+            forgettingOwner = false
             hasAdmin = false
         } else {
             device = null

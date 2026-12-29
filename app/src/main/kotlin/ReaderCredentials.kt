@@ -7,9 +7,7 @@ import android.security.keystore.KeyProperties.ORIGIN_GENERATED
 import android.security.keystore.KeyProperties.PURPOSE_SIGN
 import io.github.fpqc.doxa.cloudlibrary.SshSigner
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
-import io.github.fpqc.doxa.cloudlibrary.v4.ReaderDevice
-import io.github.fpqc.doxa.cloudlibrary.v4.ReaderEnrollment
-import io.github.fpqc.doxa.cloudlibrary.v4.ReaderRequest
+import io.github.fpqc.doxa.cloudlibrary.v4.*
 import java.security.KeyFactory
 import java.security.KeyStore
 import java.security.PrivateKey
@@ -41,6 +39,15 @@ internal data class ReaderRecord(
 
     val alias get() = readerAlias(keyId)
 
+    fun refreshed(live: ReaderDevice): ReaderRecord {
+        val old = requireNotNull(device)
+        if (live == old) return this
+        if (live.accessRevision <= old.accessRevision ||
+            old.copy(role = live.role, accessRevision = live.accessRevision) != live)
+            throw SetupFailure("The reader grant or permission history changed unexpectedly. Check the library and device with the owner.")
+        return copy(device = live)
+    }
+
     fun bind(approval: ReaderDevice): ReaderRecord {
         if (request.publicData != approval.publicData || device != null && device != approval)
             throw SetupFailure("This approval does not match the saved request. Scan the approval for this phone.")
@@ -61,7 +68,7 @@ internal class ReaderCredentials(context: Context) {
         return record
     }
 
-    fun create(label: String): ReaderRecord = synchronized(lock) {
+    fun create(label: String, link: OwnerJoin? = null): ReaderRecord = synchronized(lock) {
         if (read() != null) throw SetupFailure("A reader key already exists. Finish linking or forget it before starting again.")
         if (label.isBlank() || label.any(Char::isISOControl) ||
             runCatching { label.encodeToByteArray(throwOnInvalidSequence = true).size }.getOrDefault(65) > 64)
@@ -78,7 +85,18 @@ internal class ReaderCredentials(context: Context) {
         val publicData = Base64.getEncoder().encodeToString(blob(keys, alias))
         val record = ReaderRecord(ReaderRequest(publicData, label), keyId = id)
         privateHandle(keys, alias)
-        persist(record)
+        if (link == null) persist(record)
+        else {
+            check(!link.ownerProfile && link.role in setOf("friend", "manager"))
+            val candidate = OwnerDevice(link.binding, link.profileId, link.rootId, UUID.randomUUID().toString(), publicData)
+            persist(record.bind(link.readerDevice(candidate)))
+        }
+    }
+
+    fun refreshAccess(before: ReaderRecord, live: ReaderDevice): ReaderRecord = synchronized(lock) {
+        val current = requireCurrent(before)
+        val after = current.refreshed(live)
+        if (current == after) current else persist(after)
     }
 
     fun accept(before: ReaderRecord, device: ReaderDevice): ReaderRecord = synchronized(lock) {
@@ -117,7 +135,7 @@ internal class ReaderCredentials(context: Context) {
             checkedBlob(keys, record)
             keys.deleteEntry(record.alias)
         }
-        check(prefs.edit().remove(READER).commit())
+        check(prefs.edit().remove(READER).remove("reader.invite/" + record.device?.grantId).commit())
     }
 
     private fun requireCurrent(before: ReaderRecord): ReaderRecord {
@@ -152,4 +170,34 @@ internal class ReaderCredentials(context: Context) {
         const val CREATING = "reader.creating"
         val lock = Any()
     }
+}
+
+internal fun ReaderDevice.linkIdentity() = OwnerDevice(binding, profileId, rootId, grantId, publicData)
+
+/** Issuance only. Never save a reader device in the owner slot or allow a new key via this adapter. */
+internal class ReaderInvitationKeys(context: Context, private val credentials: ReaderCredentials) : EnrollmentKeys {
+    private val prefs = context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
+
+    override fun read(): EnrollmentRecord? {
+        val current = credentials.read() ?: return null
+        val device = current.device ?: return null
+        if (!current.verified || device.role !in setOf("friend", "manager")) return null
+        return EnrollmentRecord(device.linkIdentity(), verified = true,
+            invitationId = prefs.getString("reader.invite/" + device.grantId, null))
+    }
+
+    override fun owner(device: OwnerDevice): OwnerEnrollment {
+        val current = requireNotNull(credentials.read())
+        check(current.verified && current.device?.linkIdentity() == device && read()?.device == device)
+        return credentials.enrollment(current).links()
+    }
+
+    override fun save(before: EnrollmentRecord, after: EnrollmentRecord) {
+        check(before == read() && before.copy(invitationId = after.invitationId) == after)
+        check(prefs.edit().putString("reader.invite/" + before.device.grantId, after.invitationId).commit())
+    }
+
+    override fun create(binding: io.github.fpqc.doxa.cloudlibrary.v3.Binding, profileId: String, rootId: String,
+                        claimId: String?, claimLabel: String?): Nothing = error("Issue only")
+    override fun forget(record: EnrollmentRecord): Nothing = error("Forget through Reader access")
 }

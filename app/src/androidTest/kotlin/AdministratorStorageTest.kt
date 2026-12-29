@@ -12,7 +12,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AdministratorStorageTest {
-    @Test fun optionalAdministratorNeverReplacesTheOwnerKey() = runBlocking {
+    @Test fun onlyAVerifiedPromotionPairsTheExistingReadingKey() = runBlocking<Unit> {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val prefix = "administrator-test-" + UUID.randomUUID()
         val fixture = object : ContextWrapper(app) {
@@ -38,14 +38,34 @@ class AdministratorStorageTest {
                 assertEquals(admin.publicData, owner.owner(device).requestAdministrator(admin.publicData).publicData)
                 val error = runCatching { restored.fullLogin(binding) {} }.exceptionOrNull()
                 assertTrue(error is SetupFailure && error.reason.contains("verify"))
-                restored.markAdministratorVerified(admin)
-                assertNull(CloudVault(fixture).pendingAdministrator)
+                // Cancelling before verification cannot take away a standalone reading key.
+                restored.clear(full = true)
+                assertEquals(device, owner.owner(device).device)
+                val retry = restored.generate(binding, Mode.SHELL, requestedBy = device.grantId)
+                assertNotEquals(admin.alias, retry.alias)
+                assertThrows(IllegalStateException::class.java) {
+                    restored.bindCompanion(retry, device, verified = true)
+                }
+                val before = requireNotNull(owner.read())
+                owner.save(before, before.copy(verified = true))
+                restored.bindCompanion(retry, device, verified = true)
+                val paired = CloudVault(fixture)
+                assertTrue(paired.pairedWith(device))
+                assertNull(paired.pendingAdministrator)
+                assertThrows(SetupFailure::class.java) { owner.forget(requireNotNull(owner.read())) }
+                // Simulate process death after deleting the reading alias and before clearing the pair.
+                val prefs = fixture.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
+                check(prefs.edit().putBoolean(OWNER_FORGET, true).commit())
+                owner.eraseCompanion(device)
+                val resumed = CloudVault(fixture)
+                assertTrue(resumed.forgettingOwner)
+                resumed.clear(full = true)
+                assertNull(owner.read())
+                assertFalse(CloudVault(fixture).hasAdmin)
+                assertThrows(SetupFailure::class.java) { owner.owner(device) }
             }
-            vault.clear(full = true)
-            assertFalse(CloudVault(fixture).hasAdmin)
-            assertEquals(device, owner.owner(device).device)
         } finally {
-            vault.clear(full = true)
+            CloudVault(fixture).clear(full = true)
             owner.read()?.let { owner.forget(it) }
             listOf("cloud_library_v4", "cloud_owner_v4").forEach { app.deleteSharedPreferences("$prefix-$it") }
         }

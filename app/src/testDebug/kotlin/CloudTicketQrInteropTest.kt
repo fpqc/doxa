@@ -16,7 +16,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CloudTicketQrInteropTest {
-    @Test fun rotatedBinaryInvitationReachesOwnerConsentWithoutConnecting() {
+    @Test fun rotatedBinaryInvitationReachesConsentWithoutConnecting() {
+        checkTicket("manager", true)
+        checkTicket("manager", false)
+        checkTicket("friend", false)
+    }
+
+    private fun checkTicket(role: String, owner: Boolean) {
         fun id() = UUID.randomUUID().toString()
         val binding = Binding("books.example", 2222, "reader", "SHA256:" + "A".repeat(43), "/books", id())
         val profile = id()
@@ -27,16 +33,19 @@ class CloudTicketQrInteropTest {
             val digest = MessageDigest.getInstance("SHA-256").digest(pair.publicKeyBlob)
             // Independent v4 wire fixture, in canonical field order.
             val header = buildJsonObject {
+                put("accessModel", "users-v1")
+                put("accessRevision", 1)
                 put("account", binding.account)
                 put("expiresAtMillis", expiry)
                 put("host", binding.host)
                 put("hostFingerprint", binding.fingerprint)
                 put("invitationId", invitation)
+                put("isOwner", owner)
                 put("issuerId", id())
                 put("libraryId", binding.libraryId)
                 put("port", binding.port)
                 put("profileId", profile)
-                put("role", "owner")
+                put("role", role)
                 put("root", binding.root)
                 put("rootId", "17-31")
                 put("schema", 4)
@@ -69,6 +78,9 @@ class CloudTicketQrInteropTest {
             assertEquals("17-31", it.rootId)
             assertEquals(invitation, it.invitationId)
             assertEquals(expiry, it.expiresAtMillis)
+            assertEquals(role, it.role)
+            assertEquals(owner, it.ownerProfile)
+            assertEquals(1L, it.accessRevision)
         }
     }
 }

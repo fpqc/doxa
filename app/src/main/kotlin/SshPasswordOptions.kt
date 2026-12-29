@@ -27,7 +27,7 @@ internal suspend fun CloudVault.provisionAdministrator(
     val binding = target.adminBinding()
     val key = admin ?: generate(binding, Mode.SHELL)
     if (!key.canInstallFromPassword(target))
-        throw SetupFailure("Use the original SSH account and a Full-access key generated on this phone.")
+        throw SetupFailure("Use the original SSH account and an Owner key generated on this phone.")
     val checked = {
         guard()
         if (admin != key) throw SetupFailure("The saved key changed. Reopen SSH setup before trying again.")
@@ -91,11 +91,11 @@ internal fun SshPasswordOptions(
     Text("For internet-facing servers, we strongly recommend disabling password login in sshd after you verify key access and a backup login.",
         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     if (allowInstall) OutlinedButton({ confirm = true }, enabled = enabled && hasPassword) {
-        Text("Add a Full-access key…")
+        Text("Add an Owner key…")
     }
     if (confirm && allowInstall) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Add a Full-access key?") },
+        title = { Text("Add an Owner key?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${target.user}@${target.host}:${target.port}")

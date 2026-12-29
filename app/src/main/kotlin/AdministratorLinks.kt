@@ -11,12 +11,14 @@ import kotlinx.coroutines.*
 /** Never convert the everyday owner credential into a shell key. */
 internal fun OwnerDevice.matchesOwner(state: ConnectionState?) =
     state?.mode == Mode.RESTRICTED && state.readerRole == null &&
-        binding == state.binding && profileId == state.profileId && rootId == state.rootId
+        binding == state.binding && profileId == state.profileId && rootId == state.rootId &&
+        grantId == state.grantId && fingerprint == state.grantFingerprint
 
 internal fun OwnerDevice.requireLiveAdministrator(status: OwnerStatus, roster: List<OwnerGrant>) {
     val row = roster.singleOrNull { it.grantId == grantId || it.fingerprint == fingerprint }
-    if (!status.gated || status.binding != binding || status.rootId != rootId || status.profileId != profileId ||
-        row == null || row.role != "owner" || row.revoked || row.profileId != profileId ||
+    if (!status.gated || status.revision % 2L != 0L || status.binding != binding ||
+        status.rootId != rootId || status.profileId != profileId ||
+        row == null || !row.isOwner || row.role != "manager" || row.revoked || row.profileId != profileId ||
         row.grantId != grantId || row.fingerprint != fingerprint)
         throw SetupFailure("This phone no longer matches the active owner list. Check the library and link the owner device again.")
 }
@@ -47,12 +49,12 @@ internal class AdministratorLinks(
     private fun active(): OwnerDevice {
         val owner = sftp.enrollment.device
         if (!available || owner == null || sftp.enrollment.invitationId != null)
-            throw SetupFailure("Finish linking the owner devices before adding an administrator.")
-        if (!sftp.connected) throw SetupFailure("Reconnect to this Cloud Library before adding an administrator.")
+            throw SetupFailure("Finish linking the owner devices before adding an Owner key.")
+        if (!sftp.connected) throw SetupFailure("Reconnect to this Cloud Library before adding an Owner key.")
         if (vault.hasAdmin && vault.admin?.binding != owner.destination().adminBinding())
-            throw SetupFailure("The saved Full-access key doesn’t match this account and folder. Check the SSH connection in Manage access.")
+            throw SetupFailure("The saved Owner key doesn’t match this account and folder. Check the SSH connection in Manage access.")
         if (vault.pendingAdministrator?.requestedBy?.let { it != owner.grantId } == true)
-            throw SetupFailure("This request belongs to a different owner link. Verify the original link or forget the pending Full-access key.")
+            throw SetupFailure("This request belongs to a different owner link. Verify the original link or forget the pending Owner key.")
         return owner
     }
 
@@ -62,8 +64,8 @@ internal class AdministratorLinks(
         if (busy || showing || !sftp.accessPanel) return
         if (!keyguard.isDeviceSecure) {
             sftp.message = if (vault.hasAdmin)
-                "Removing the screen lock invalidates this phone’s Full-access key. Keep your owner link. After confirming another administrator can sign in, forget only the Full-access key. Set a screen lock before requesting a new one."
-            else "Set a PIN, pattern or password in Android Settings before requesting administrator access. Reading with the owner key needs no screen lock."
+                "Removing the screen lock invalidates the Owner key. Keep another working login. Forgetting an Owner key also removes its paired reading key."
+            else "Set a PIN, pattern or password in Android Settings before requesting an Owner key. Everyday reading needs no screen lock."
             return
         }
         val owner = try { active() } catch (e: SetupFailure) { sftp.message = e.reason; return }
@@ -76,7 +78,7 @@ internal class AdministratorLinks(
         request = null
         // A lost acknowledgement must never cause generation of a replacement key.
         vault.pendingAdministrator?.let { pending ->
-            perform("Cannot reopen this request. Check the owner link and reopen Add an administrator.") {
+            perform("Cannot reopen this request. Check the owner link and reopen Add an Owner key.") {
                 request = sign(owner, pending)
             }
         }
@@ -106,7 +108,7 @@ internal class AdministratorLinks(
             request = candidate
             message = null
         } catch (e: Exception) {
-            message = (e as? SetupFailure)?.reason ?: "Scan a fresh administrator request from another linked owner phone."
+            message = (e as? SetupFailure)?.reason ?: "Scan a fresh Owner key request from another linked owner phone."
         } finally { frame.fill(0) }
     }
 
@@ -159,7 +161,7 @@ internal class AdministratorLinks(
 
     fun create(activity: Activity) {
         if (approving || request != null) return
-        authenticate(activity, "Check the secure screen lock and reopen Add an administrator to resume.") { owner, target, guard ->
+        authenticate(activity, "Check the secure screen lock and reopen Add an Owner key to resume.") { owner, target, guard ->
             val key = vault.pendingAdministrator ?: vault.generate(target.adminBinding(), Mode.SHELL, requestedBy = owner.grantId)
             guard()
             request = sign(owner, key)
@@ -201,13 +203,17 @@ internal class AdministratorLinks(
 
     fun verify(activity: Activity) {
         if (verified || (approving && request != null)) return
-        authenticate(activity, "This Full-access key couldn’t sign in. Check the connection and confirm approval on the other phone, then retry.") { owner, _, guard ->
+        authenticate(activity, "This Owner key couldn’t sign in. Check the connection and confirm approval on the other phone, then retry.") { owner, _, guard ->
             val key = requireNotNull(vault.admin)
             if (!approving) check(key == vault.pendingAdministrator && request?.publicData == key.publicData)
             session(owner, key, guard) { _, _ -> }
             guard()
             check(active() == owner)
-            if (!approving) withContext(Dispatchers.IO) { vault.markAdministratorVerified(key) }
+            withContext(Dispatchers.IO) {
+                keys.owner(owner).verify()
+                guard()
+                vault.bindCompanion(key, owner, verified = true)
+            }
             verified = true
         }
     }

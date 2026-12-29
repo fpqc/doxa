@@ -63,6 +63,9 @@ internal fun SftpSettings(sftp: LibrarySftp) {
             OutlinedButton(sftp.readers::openReader, Modifier.fillMaxWidth(), enabled = !sftp.busy && !sftp.client.working) {
                 Text(if (sftp.readers.verified) "Reader access" else "Finish joining as a reader")
             }
+            if (sftp.readers.canLink)
+                OutlinedButton(sftp.readers::openLinks, Modifier.fillMaxWidth(),
+                    enabled = !sftp.busy && !sftp.client.working) { Text("Link devices") }
         } else if (remote.state?.mode != Mode.SFTP || sftp.enrollment.device != null) {
             OutlinedButton({ sftp.linking = true }, Modifier.fillMaxWidth(),
                 enabled = !sftp.busy && !sftp.client.working) { Text("Link devices") }
@@ -102,8 +105,10 @@ private fun ManageAccess(sftp: LibrarySftp) {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text("Deleting a key on this device is permanent. Keep another way to sign in. To revoke access, remove the matching authorized_keys line on the server and close existing sessions.")
-                    if (item != "Full-access key") vault.device?.let { PublicLine("Device key", it) }
-                    if (item != "device key") vault.admin?.let { PublicLine("Full-access key", it) }
+                    if (item != "device key" && vault.pairedGrant != null)
+                        Text("This also deletes the paired reading key and ends everyday access on this phone. Revoke its device grant separately. Other phones keep their access.")
+                    if (item != "Owner key") vault.device?.let { PublicLine("Device key", it) }
+                    if (item != "device key") vault.admin?.let { PublicLine("Owner key", it) }
                     Text(if (item == "connection") "All saved keys and the profile will be forgotten. Downloaded books stay."
                         else "Your connection profile and downloaded books stay.")
                 }
@@ -120,6 +125,7 @@ private fun ManageAccess(sftp: LibrarySftp) {
     }
     AlertDialog(onDismissRequest = close, title = { Text("Manage access") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            UserAccessEntry(sftp)
             if (state?.readerRole != null) {
                 Text("Your reader key is saved on this phone. Ask the library owner to change or revoke access.")
                 TextButton({ forget = "connection" }, enabled = ready) { Text("Forget connection and keep files") }
@@ -127,10 +133,10 @@ private fun ManageAccess(sftp: LibrarySftp) {
             }
             if (sftp.administrators.available) {
                 Button(sftp.administrators::open, Modifier.fillMaxWidth(), enabled = ready) {
-                    Text("Add an administrator")
+                    Text("Add an Owner key")
                 }
                 if (vault.pendingAdministrator != null)
-                    Text("Your new Full-access key is waiting for verification. Open Add an administrator to finish.")
+                    Text("Your new Owner key is waiting for verification. Open Add an Owner key to finish.")
             }
             val device = vault.device
             if (vault.legacy) Text("Your old imported key is disabled. Remove the saved copy and link a device key. Your books and pending transfers stay here.")
@@ -153,8 +159,25 @@ private fun ManageAccess(sftp: LibrarySftp) {
                 if (device == null && !vault.legacy) Text("Device key unavailable. Forget this key and enroll again.")
                 TextButton({ forget = "device key" }, enabled = ready) { Text("Forget device key") }
             }
-            vault.admin?.let { PublicLine("Full-access key", it) }
-            if (vault.hasAdmin) TextButton({ forget = "Full-access key" }, enabled = ready) { Text("Forget Full-access key") }
+            vault.admin?.let { PublicLine("Owner key", it) }
+            sftp.enrollment.device?.takeIf(vault::pairedWith)?.let { companion ->
+                val security by produceState("Checking Android Keystore…", companion) {
+                    value = withContext(Dispatchers.IO) {
+                        try {
+                            vault.companionSecurity(companion)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            "Can’t read the security level. Check Android Keystore."
+                        }
+                    }
+                }
+                Text("Paired reading key", style = MaterialTheme.typography.titleMedium)
+                SelectionContainer { Text(security + " · " + companion.fingerprint) }
+                if (!vault.pairVerified)
+                    Text("Setup pending. Verify this phone’s reading key in Link devices.")
+            }
+            if (vault.hasAdmin) TextButton({ forget = "Owner key" }, enabled = ready) { Text("Forget Owner key") }
             TextButton({ close(); sftp.setup = true }, enabled = ready && !sftp.connected) { Text("SSH setup and Cloud Librarian") }
             if (state != null) TextButton({ forget = "connection" }, enabled = ready) { Text("Forget connection and keep files") }
         }
@@ -169,6 +192,10 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
     LaunchedEffect(sftp) { sftp.onLibraryShown() }
     if (sftp.administrators.showing) {
         AdministratorDialog(sftp.administrators)
+        return
+    }
+    if (sftp.users.showing) {
+        UserAccessDialog(sftp.users)
         return
     }
     if (sftp.linking && sftp.message == null) {
@@ -272,11 +299,11 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     if (fingerprint != null) {
                         Text("Full access can change every file the SSH account controls, including other keys. Use a dedicated library account. Setup ends before reading or transfers start.")
                         sftp.vault.admin?.let {
-                            Text("If this key isn’t installed yet, add its public line to ~/.ssh/authorized_keys outside the Doxa section. To retry with a password, uncheck Use saved Full-access key.")
-                            PublicLine("Full-access key", it)
+                            Text("If this key isn’t installed yet, add its public line to ~/.ssh/authorized_keys outside the Doxa section. To retry with a password, uncheck Use saved Owner key.")
+                            PublicLine("Owner key", it)
                             Row {
                                 Checkbox(reuse, { value -> password = ""; reuse = value }, enabled = !sftp.busy)
-                                Text("Use saved Full-access key")
+                                Text("Use saved Owner key")
                             }
                         }
                         if (!reuse) {
@@ -289,7 +316,7 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                                     TextButton({
                                         val target = SftpDestination(host.trim(), port.toInt(), user.trim(), folder.trim(), fingerprint)
                                         sftp.authenticate(activity, target) { sftp.generateAdmin(target) }
-                                    }, enabled = !sftp.busy) { Text("Generate and save Full-access key") }
+                                    }, enabled = !sftp.busy) { Text("Generate an Owner key on this device") }
                                 }
                                 OutlinedButton({ picker.launch(arrayOf("*/*")); paste = false }, enabled = !reading && !sftp.busy) {
                                     Text(if (privateKey == null) "Choose private key" else "Change private key")
@@ -300,7 +327,7 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), maxLines = 3)
                                 if (!hasSavedKey) Row {
                                     Checkbox(save, { save = it })
-                                    Text("Save this Full-access key in Android Keystore")
+                                    Text("Save this Owner key in Android Keystore")
                                 }
                             }
                             OutlinedTextField(password, { password = it }, enabled = !sftp.busy,

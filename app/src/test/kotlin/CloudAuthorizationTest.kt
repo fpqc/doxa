@@ -67,9 +67,12 @@ class CloudAuthorizationTest {
         val binding = endpoint.copy(fingerprint = "SHA256:" + "A".repeat(43)).adminBinding().copy(libraryId = id())
         val owner = io.github.fpqc.doxa.cloudlibrary.v4.OwnerDevice(binding, id(), "1-2", id(),
             Base64.getEncoder().encodeToString(publicBlob(pair.public)))
-        val active = ConnectionState(binding, Mode.RESTRICTED, rootId = owner.rootId, profileId = owner.profileId)
+        val active = ConnectionState(binding, Mode.RESTRICTED, rootId = owner.rootId, profileId = owner.profileId,
+            grantId = owner.grantId, grantFingerprint = owner.fingerprint)
         assertTrue(owner.matchesOwner(active))
         assertFalse(owner.matchesOwner(null))
+        assertFalse(owner.matchesOwner(active.copy(grantId = id())))
+        assertFalse(owner.matchesOwner(active.copy(grantFingerprint = null)))
         for (role in listOf("manager", "guest", "friend"))
             assertFalse(owner.matchesOwner(active.copy(readerRole = role)))
         assertFalse(owner.matchesOwner(active.copy(mode = Mode.SFTP)))

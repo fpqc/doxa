@@ -24,6 +24,8 @@ internal data class EnrollmentOffer(
     val rootId: String,
     val invitationId: String,
     val expiresAtMillis: Long,
+    val role: String,
+    val ownerProfile: Boolean,
 )
 
 /** The library owns the durable grant. The dialog owns only transient QR frames and approvals. */
@@ -53,13 +55,17 @@ internal class CloudEnrollment(
 
     init { reload() }
 
-    private fun reload() {
+    fun reload() {
         saved = try {
             keys.read().also { unreadable = false }
         } catch (_: Exception) {
             unreadable = true
             message = "Cannot read this device’s enrollment. Check local storage before creating another key."
             null
+        }
+        if (saved == null) {
+            invitation = null
+            dismissOffer()
         }
     }
 
@@ -79,8 +85,11 @@ internal class CloudEnrollment(
             throw e
         } catch (_: UntrustedServer) {
             message = "The server key does not match. Check the fingerprint with the server owner before retrying."
+        } catch (_: io.github.fpqc.doxa.cloudlibrary.v4.UserAccessChanged) {
+            message = "Your permission changed. Reconnect in Reader access before linking a device."
         } catch (e: SetupFailure) {
             message = when (e.reason) {
+                "UNSUPPORTED_SCHEMA" -> "This helper or library uses an incompatible access model. Ask the owner to verify the installed version."
                 "LIMIT" -> "Check the device and hourly invitation limits. If both are clear, check that ~/.ssh/authorized_keys has room for a new entry within 64 KiB."
                 "UNSAFE_PATH" -> "Check that the SSH account owns ~/.ssh (0700) and its regular authorized_keys file (0600). Use regular paths without symbolic or hard links."
                 "BUSY" -> "There may be an outstanding invitation. Check or cancel it on the issuing device before trying again."
@@ -191,11 +200,11 @@ internal class CloudEnrollment(
                 return
             }
             offer = EnrollmentOffer(ticket.binding, ticket.profileId, ticket.rootId,
-                ticket.invitationId, ticket.expiresAtMillis)
+                ticket.invitationId, ticket.expiresAtMillis, ticket.role, ticket.ownerProfile)
             message = null
         } catch (_: Exception) {
             dismissOffer()
-            message = "This is not a valid Doxa invitation. Scan a new code from the owner’s device."
+            message = "This is not a valid Doxa invitation. Scan a fresh code from your other device."
         } finally {
             frame.fill(0)
         }
@@ -207,7 +216,10 @@ internal class CloudEnrollment(
         joining = null
     }
 
-    suspend fun redeem(approved: Boolean, label: String) {
+    suspend fun redeem(
+        approved: Boolean, label: String,
+        readerKey: ((OwnerJoin, String) -> OwnerDevice)? = null,
+    ) {
         if (!approved) return dismissOffer()
         if (busy || closed) return
         val ticket = joining ?: return
@@ -225,10 +237,18 @@ internal class CloudEnrollment(
                 val submitted = ticket.redeem(approved, label) { link ->
                     check(link === ticket)
                     // Only reached after pinned authentication. Persist the new identity before submission.
-                    keys.create(link.binding, link.profileId, link.rootId, link.invitationId, label)
+                    if (ticket.ownerProfile) {
+                        keys.create(link.binding, link.profileId, link.rootId, link.invitationId, label)
+                    } else {
+                        requireNotNull(readerKey)(link, label)
+                    }
                 }
-                check(keys.read() == EnrollmentRecord(submitted, claimId = ticket.invitationId, claimLabel = label))
-                // Submission does not confer access. Verify separately after the owner approves.
+                if (ticket.ownerProfile) {
+                    check(keys.read() == EnrollmentRecord(submitted, claimId = ticket.invitationId, claimLabel = label))
+                } else {
+                    check(keys.read() == null)
+                }
+                // Submission does not confer access. Verify separately after the issuing device approves.
                 null
             }
         }

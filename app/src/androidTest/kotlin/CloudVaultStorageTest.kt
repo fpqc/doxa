@@ -34,12 +34,17 @@ class CloudVaultStorageTest {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val fixture = "vault-test-" + UUID.randomUUID()
         val prefs = app.getSharedPreferences(fixture, Context.MODE_PRIVATE)
+        val companionPrefs = app.getSharedPreferences("$fixture-companion", Context.MODE_PRIVATE)
         fun directory(suffix: String) = object : ContextWrapper(app) {
             override fun getApplicationContext(): Context = this
             override fun getNoBackupFilesDir() = File(app.cacheDir, "$fixture-$suffix")
             override fun getSharedPreferences(name: String, mode: Int): SharedPreferences {
-                check(name == "cloud_library_v4")
-                return prefs
+                check(mode == Context.MODE_PRIVATE)
+                return when (name) {
+                    "cloud_library_v4" -> prefs
+                    "cloud_owner_v4" -> companionPrefs
+                    else -> error("Unexpected preferences file: $name")
+                }
             }
         }
         val before = CloudVault(directory("before"))
@@ -91,11 +96,14 @@ class CloudVaultStorageTest {
             } else {
                 check(result.isFailure && !reopened.hasAdmin)
             }
-            println("Full-access lock requirement checked. Secure lock present: $secure")
+            // Standalone SFTP and Owner keys must never claim a companion without enrollment.
+            assertTrue(companionPrefs.all.isEmpty())
+            println("Owner key lock requirement checked. Secure lock present: $secure")
         } finally {
             CloudVault(directory("after")).clear(full = true)
             before.clear()
             app.deleteSharedPreferences(fixture)
+            app.deleteSharedPreferences("$fixture-companion")
         }
     }
 

@@ -70,6 +70,8 @@ class CloudEnrollmentTest {
         every { rootId } returns root
         every { invitationId } returns invite
         every { expiresAtMillis } returns 1000L
+        every { role } returns "manager"
+        every { ownerProfile } returns true
     }
 
     private fun reply(desiredState: LinkState, id: String = invite) = mockk<OwnerInvitation> {
@@ -94,6 +96,34 @@ class CloudEnrollmentTest {
         assertTrue(CloudEnrollment(keys).verified)
         verify(exactly = 1) { signer.verify() }
         verify(exactly = 0) { signer.issue(any(), any(), any()) }
+    }
+
+    @Test fun readerInvitationsCannotCreateAnOwnerEnrollment() = runTest {
+        for (role in listOf("friend", "manager")) {
+            val keys = Keys()
+            val ticket = ticket()
+            every { ticket.role } returns role
+            every { ticket.ownerProfile } returns false
+            every { ticket.redeem(true, "Phone", any()) } answers {
+                thirdArg<(OwnerJoin) -> OwnerDevice>()(ticket)
+            }
+            val flow = CloudEnrollment(keys, { ticket }, { 1L })
+            flow.scan(byteArrayOf(1))
+            assertEquals(role, flow.offer?.role)
+            assertEquals(false, flow.offer?.ownerProfile)
+            var submitted = false
+            flow.redeem(true, "Phone") { offer, name ->
+                assertSame(ticket, offer)
+                assertEquals("Phone", name)
+                submitted = true
+                owner
+            }
+            assertTrue(submitted)
+            assertNull(flow.device)
+            assertNull(flow.message)
+            assertFalse(flow.verified)
+            assertEquals(0, keys.creations)
+        }
     }
 
     @Test fun approvedClaimStillNeedsVerificationAndDoesNotOverwriteTheSavedDevice() = runTest {

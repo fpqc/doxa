@@ -44,10 +44,32 @@ class ReaderCredentialsStorageTest {
             val bound = reader.accept(first, approval)
             assertFalse(bound.verified)
             assertEquals(approval, reader.enrollment(bound).device)
-            val verified = reader.markVerified(bound)
+            var verified = reader.markVerified(bound)
             assertTrue(verified.verified)
             assertEquals(verified, reader.markVerified(bound))
             assertEquals(verified, ReaderCredentials(context).read())
+
+            // Reopening after a permission change keeps the same grant and non-exportable key.
+            val original = verified
+            for ((index, role) in listOf("friend", "manager", "guest", "manager").withIndex()) {
+                val live = approval.copy(role = role, accessRevision = index + 2L)
+                verified = reader.refreshAccess(verified, live)
+                val reopened = ReaderCredentials(context)
+                assertEquals(verified, reopened.read())
+                assertEquals(first.alias, verified.alias)
+                assertEquals(live, reopened.enrollment(verified).device)
+                assertTrue(verified.verified)
+                assertNull(keys.getKey(verified.alias, null).encoded)
+                assertThrows(SetupFailure::class.java) { reopened.enrollment(original) }
+                assertThrows(SetupFailure::class.java) { reopened.refreshAccess(verified, approval) }
+                assertThrows(SetupFailure::class.java) {
+                    reopened.refreshAccess(verified, live.copy(grantId = id(), accessRevision = live.accessRevision + 1))
+                }
+                assertThrows(IllegalArgumentException::class.java) {
+                    reopened.enrollment(verified).links().requestAdministrator(first.request.publicData)
+                }
+                assertEquals(verified, reopened.read())
+            }
 
             // A damaged alias ID must not sign or delete a different Android key.
             val wrong = verified.copy(keyId = id())

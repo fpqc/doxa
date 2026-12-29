@@ -1,0 +1,223 @@
+package io.github.fpqc.doxa
+
+import android.app.Activity
+import android.content.Context
+import androidx.compose.runtime.*
+import io.github.fpqc.doxa.cloudlibrary.UntrustedServer
+import io.github.fpqc.doxa.cloudlibrary.v3.*
+import io.github.fpqc.doxa.cloudlibrary.v4.*
+import java.util.UUID
+import kotlinx.coroutines.*
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+internal fun Binding.destination() = SftpDestination(host, port, account, root, fingerprint)
+
+/** Store only the confirmed public intent. Retrying after a lost reply must use the original IDs. */
+@Serializable
+internal data class UserChange(
+    val expected: OwnerStatus, val user: LibraryUser, val role: String?,
+    val operationId: String = UUID.randomUUID().toString(),
+) {
+    init {
+        require(expected.gated && user.profileId != expected.profileId && !user.isOwner && user.status == "active")
+        require(role == null || role != user.role && ReaderRole.entries.any { it.wire == role })
+        val id = UUID.fromString(operationId)
+        require(id.version() == 4 && id.variant() == 2 && id.toString() == operationId)
+    }
+
+    fun sameLibrary(status: OwnerStatus) = expected.copy(revision = status.revision) == status
+}
+
+internal data class UserRoster(
+    val status: OwnerStatus?, val people: List<LibraryUser>, val devices: List<OwnerGrant>,
+    val here: String, val pending: UserChange? = null,
+) {
+    init {
+        require(devices.single { it.grantId == here }.revoked.not())
+        if (status == null) {
+            require(people.isEmpty() && pending == null)
+            require(devices.map { it.profileId }.distinct().size == 1)
+        } else {
+            val rows = people.associateBy { it.profileId }
+            require(rows.size == people.size && people.single { it.isOwner }.profileId == status.profileId)
+            require(pending == null || pending.sameLibrary(status))
+            // Separate paged reads must agree before displaying confirmation counts.
+            val grouped = devices.groupBy { it.profileId }
+            require(rows.keys.containsAll(grouped.keys))
+            for (user in people) {
+                val grants = grouped[user.profileId].orEmpty()
+                require(grants.all { it.accessRevision == user.accessRevision && it.isOwner == user.isOwner && it.role == user.role })
+                if (user.status == "active") require(grants.count { !it.revoked } == user.deviceCount)
+            }
+        }
+    }
+}
+
+internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: CoroutineScope) {
+    private val prefs by lazy { sftp.client.context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE) }
+    private val owner get() = sftp.enrollment.device?.takeIf { device ->
+        val state = sftp.remote.state
+        state?.mode == Mode.RESTRICTED && state.readerRole == null && sftp.enrollment.verified &&
+            device.binding == state.binding && device.profileId == state.profileId && device.rootId == state.rootId &&
+            state.grantId == device.grantId && state.grantFingerprint == device.fingerprint
+    }
+    private val local get() = if (sftp.readers.canLink) sftp.readers.issuer else sftp.enrollment
+    val canListOwn get() = owner != null || sftp.readers.canLink
+    val canManage get() = owner?.let {
+        sftp.vault.pairedWith(it) && sftp.vault.pairVerified && sftp.vault.pendingAdministrator == null && !sftp.vault.forgettingOwner
+    } == true
+    var showing by mutableStateOf(false)
+        private set
+    var admin by mutableStateOf(false)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var roster by mutableStateOf<UserRoster?>(null)
+        private set
+    var message by mutableStateOf<String?>(null)
+        private set
+
+    fun open(activity: Activity, users: Boolean) {
+        if (showing || sftp.busy || !sftp.accessPanel || !canListOwn || users && !canManage) return
+        admin = users
+        showing = true
+        refresh(activity)
+    }
+
+    fun close() {
+        if (busy) return
+        roster = null
+        message = null
+        showing = false
+        sftp.authorization.lock()
+    }
+
+    fun addReader(recover: LibraryUser? = null) {
+        if (!showing || !admin || !canManage || busy) return
+        if (recover != null && (recover.isOwner || recover.status != "active" || roster?.people?.contains(recover) != true)) return
+        close()
+        sftp.readers.openOwner(recover)
+        if (sftp.readers.showing) sftp.linking = true
+    }
+
+    fun authenticationError(reason: String) { message = reason }
+
+    private fun run(action: suspend () -> UserRoster) {
+        if (busy || !showing) return
+        busy = true
+        message = null
+        roster = null
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                roster = withContext(Dispatchers.IO) { action() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: UntrustedServer) {
+                message = "The SSH host key changed. Check the server fingerprint before retrying."
+            } catch (_: UserAccessChanged) {
+                message = "Your permission changed. Reconnect in Reader access to review it."
+            } catch (e: Exception) {
+                val reason = (e as? SetupFailure)?.reason
+                message = when (reason) {
+                    "BUSY" -> "Another access change is in progress. Wait for it to finish, then refresh."
+                    "DENIED", "ACCESS_DENIED" -> "Access denied. Check your device and permissions with the library owner."
+                    "STALE", "CONFLICT" -> "Access changed on another device. Refresh the list and review the current permissions."
+                    else -> reason?.takeUnless { it.matches(Regex("[A-Z_]+")) }
+                        ?: "Couldn’t confirm the device list or access change. Check the connection and refresh before retrying."
+                }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    private fun slot(device: OwnerDevice) = "user.change/" + device.grantId
+
+    private fun administer(activity: Activity, change: UserChange? = null, remove: OwnerGrant? = null,
+                           discard: UserChange? = null) {
+        val device = owner ?: return authenticationError("Reconnect the linked owner device before managing users.")
+        if (!showing || !admin || busy || !canManage) return
+        val target = device.binding.destination()
+        val before = roster
+        sftp.authenticate(activity, target, forUsers = true) {
+            if (!showing || !admin || roster !== before || owner != device || !canManage) return@authenticate
+            val guard = sftp.authorization.guard(target)
+            run {
+                val login = sftp.vault.fullLogin(target.adminBinding(), guard)
+                guard()
+                login.prepareRemote(HelperBundle { error("No installation during user management") },
+                    TransferQueue(), libraryId = device.binding.libraryId, requireCredential = true).use { setup ->
+                    setup.ownerAdmin(device.binding, fullAccessApproved = true).use { api ->
+                        val status = api.inspect()
+                        val grants = api.roster(status)
+                        device.requireLiveAdministrator(status, grants)
+                        val key = slot(device)
+                        fun pending() = prefs.getString(key, null)?.let { Json.decodeFromString<UserChange>(it) }
+                        fun clear() { check(prefs.edit().remove(key).commit()) }
+                        guard()
+                        if (discard != null) {
+                            check(discard == pending() && discard.sameLibrary(status))
+                            clear()
+                        } else if (change != null) {
+                            require(change.sameLibrary(status))
+                            val saved = pending()
+                            if (saved == null) {
+                                check(change.user in api.users(status))
+                                check(prefs.edit().putString(key, Json.encodeToString(change)).commit())
+                            } else check(saved == change)
+                            guard()
+                            api.changeUser(change.expected, change.user, change.role, change.operationId, confirmed = true)
+                            clear()
+                        } else if (remove != null) {
+                            check(remove.grantId != device.grantId)
+                            if (remove.profileId == device.profileId) {
+                                // Even on the privileged screen, unlink our other phones using the scoped grant.
+                                sftp.enrollment.owner().revoke(remove, confirmed = true)
+                            } else api.revoke(status, remove, confirmed = true)
+                        }
+                        guard()
+                        val current = if (remove == null && change == null) grants else api.roster(status)
+                        val people = api.users(status)
+                        guard()
+                        UserRoster(status, people, current, device.grantId, pending())
+                    }
+                }
+            }
+        }
+    }
+
+    private fun myDevices(remove: OwnerGrant? = null) {
+        if (!showing || admin || !canListOwn) return
+        val link = local
+        link.reload()
+        val device = link.device ?: return authenticationError("Reconnect with your device key, then try again.")
+        run {
+            val api = link.owner()
+            if (remove != null) {
+                require(remove.profileId == device.profileId && remove.grantId != device.grantId)
+                api.revoke(remove, confirmed = true)
+            }
+            UserRoster(null, emptyList(), api.devices(), device.grantId)
+        }
+    }
+
+    fun refresh(activity: Activity) = if (admin) administer(activity) else myDevices()
+
+    fun revoke(activity: Activity, device: OwnerGrant) {
+        val before = roster ?: return
+        if (device !in before.devices || device.grantId == before.here || device.revoked) return
+        if (admin) administer(activity, remove = device) else myDevices(device)
+    }
+
+    fun confirm(activity: Activity, change: UserChange) {
+        val before = roster ?: return
+        if (before.pending?.let { it != change } ?: (before.status != change.expected || change.user !in before.people)) return
+        administer(activity, change = change)
+    }
+
+    fun discard(activity: Activity, change: UserChange) {
+        if (roster?.pending == change) administer(activity, discard = change)
+    }
+}

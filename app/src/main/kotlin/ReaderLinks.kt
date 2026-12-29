@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
 internal data class ReaderApproval(val plan: ReaderAssignment, val result: ReaderDevice? = null) {
     init {
         if (result != null) require(result == ReaderDevice(plan.expected.binding, plan.profileId,
-            plan.expected.rootId, plan.grantId, plan.role, plan.request.publicData))
+            plan.expected.rootId, plan.grantId, plan.role, plan.request.publicData, plan.existing?.accessRevision ?: 1L))
     }
 
     fun belongsTo(owner: OwnerDevice) = plan.expected.run {
@@ -27,6 +27,7 @@ internal data class ReaderApproval(val plan: ReaderAssignment, val result: Reade
 internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, private val scope: CoroutineScope) {
     private val prefs = context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
     private val credentials = ReaderCredentials(context)
+    val issuer = CloudEnrollment(ReaderInvitationKeys(context, credentials))
     private var unreadable by mutableStateOf(false)
     private var local by mutableStateOf<ReaderRecord?>(null)
     init { reload() }
@@ -40,6 +41,37 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
         }
     }
 
+    val canLink get() = sftp.remote.state?.let { state ->
+        resumes(state) && state.readerRole in setOf("friend", "manager") &&
+            state.accessRevision == local?.device?.accessRevision
+    } == true
+
+    fun openLinks() {
+        if (busy || !canLink) return
+        issuer.reload()
+        if (issuer.device == null) {
+            sftp.message = "Reconnect to verify your permission before linking a device."
+            return
+        }
+        showing = false
+        sftp.linking = true
+    }
+
+    // A linked reader must live only in the reader slot, even when assigned Manager.
+    fun claim(ticket: OwnerJoin, label: String): OwnerDevice {
+        if (ticket.ownerProfile || saved || attached || prefs.contains("owner") || prefs.contains("creating") ||
+            sftp.vault.hasAdmin || sftp.vault.saved)
+            throw SetupFailure("Finish or forget the existing connection before linking another reading profile.")
+        return requireNotNull(credentials.create(label, ticket).device).linkIdentity()
+    }
+
+    fun finishClaim() {
+        reload()
+        if (saved) openReader()
+    }
+
+    var recovery by mutableStateOf<LibraryUser?>(null)
+        private set
     private var approval by mutableStateOf<ReaderApproval?>(null)
     private var scanned by mutableStateOf<ReaderRequest?>(null)
     var ownerPanel by mutableStateOf(false)
@@ -47,7 +79,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
     var showing by mutableStateOf(false)
         private set
     private var working by mutableStateOf(false)
-    val busy get() = working || sftp.busy
+    val busy get() = working || issuer.busy || sftp.busy
     var message by mutableStateOf<String?>(null)
         private set
     val saved get() = local != null || unreadable
@@ -87,12 +119,19 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
         return owner
     }
 
-    fun openOwner() {
+    fun openOwner(recover: LibraryUser? = null) {
         if (busy) return
         try {
             val owner = activeOwner()
-            approval = stored(owner)
-            scanned = approval?.plan?.request
+            val previous = stored(owner)
+            if (recover != null) {
+                require(!recover.isOwner && recover.status == "active" && recover.profileId != owner.profileId)
+                if (previous != null && previous.plan.existing?.profileId != recover.profileId)
+                    throw SetupFailure("Open Add a reader to finish or set aside the previous approval before recovering this device.")
+            }
+            recovery = previous?.plan?.existing ?: recover
+            approval = previous
+            scanned = previous?.plan?.request
             ownerPanel = true
             message = null
             showing = true
@@ -111,6 +150,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
             return
         }
         approval = null
+        recovery = null
         ownerPanel = false
         message = null
         showing = true
@@ -122,6 +162,7 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
         showing = false
         sftp.linking = false
         ownerPanel = false
+        recovery = null
         scanned = null
         approval = null
         sftp.authorization.lock()
@@ -138,7 +179,9 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
         } catch (_: UntrustedServer) {
             message = "Server key changed. Check the server fingerprint with the library owner before retrying."
         } catch (e: SetupFailure) {
-            message = if (e.reason.matches(Regex("[A-Z_]+"))) "$failure (${e.reason})" else e.reason
+            message = if (e.reason == "UNSUPPORTED_SCHEMA")
+                "This library or helper uses an incompatible access model. Check the version with the library owner."
+            else if (e.reason.matches(Regex("[A-Z_]+"))) "$failure (${e.reason})" else e.reason
         } catch (_: Exception) {
             message = failure
         } finally {
@@ -163,6 +206,9 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
             stored(owner, held(owner, request))?.let { saved ->
                 if (request != saved.plan.request)
                     throw SetupFailure("The name for this key has changed. Check the original request on the new phone.")
+                if (recovery?.profileId != saved.plan.existing?.profileId)
+                    throw SetupFailure("This request was set aside for a different user. Return to the original approval or scan a fresh request.")
+                recovery = saved.plan.existing
                 save(owner, saved)
             }
             scanned = request
@@ -191,17 +237,18 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
         }
     }
 
-    fun assign(activity: Activity, role: String, compared: Boolean) {
+    fun assign(activity: Activity, role: String, displayName: String, compared: Boolean) {
         val candidate = scanned ?: return
+        val restore = recovery
         if (!showing || !ownerPanel || !compared || busy || device != null) return
         val owner = try { activeOwner() } catch (e: SetupFailure) { message = e.reason; return }
         val target = with(owner.binding) { SftpDestination(host, port, account, root, fingerprint) }
-        if (sftp.vault.admin?.binding != target.adminBinding()) {
-            message = "Use Add a reader on the owner phone that has the Full-access key for this library."
+        if (!sftp.users.canManage || sftp.vault.admin?.binding != target.adminBinding()) {
+            message = "Use Add a reader on the owner phone that has the Owner key for this library."
             return
         }
         sftp.authenticate(activity, target, forReader = true) {
-            if (ownerPanel && showing && candidate == scanned) scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (ownerPanel && showing && candidate == scanned && restore == recovery) scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 perform("Couldn’t confirm access. Check the connection and QR permissions, then retry the same request.") {
                     val guard = sftp.authorization.guard(target)
                     check(owner == activeOwner())
@@ -209,17 +256,27 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
                     withContext(Dispatchers.IO) {
                         guard()
                         login.prepareRemote(HelperBundle { error("No installation during enrollment") },
-                            TransferQueue(), libraryId = owner.binding.libraryId).use { setup ->
+                            TransferQueue(), libraryId = owner.binding.libraryId, requireCredential = true).use { setup ->
                             setup.ownerAdmin(owner.binding, fullAccessApproved = true).use { admin ->
+                                val status = admin.inspect()
+                                owner.requireLiveAdministrator(status, admin.roster(status))
                                 val review = stored(owner) ?: run {
-                                    val status = admin.inspect()
-                                    if (!status.gated || status.revision % 2 != 0L)
+                                    if (!status.gated || status.revision % 2 != 0L ||
+                                        status.profileId != owner.profileId || status.rootId != owner.rootId)
                                         throw SetupFailure("Finish the pending library change, then reopen Add a reader.")
-                                    ReaderApproval(ReaderAssignment.create(status, candidate, role)).also { save(owner, it) }
+                                    val plan = if (restore == null) ReaderAssignment.create(status, candidate, role, displayName)
+                                    else {
+                                        if (restore !in admin.users(status))
+                                            throw SetupFailure("Access changed. Reopen Users and check the current permission before recovering a device.")
+                                        ReaderAssignment.recovery(status, candidate, restore)
+                                    }
+                                    ReaderApproval(plan).also { save(owner, it) }
                                 }
-                                require(review.plan.request == candidate && review.plan.role == role)
+                                require(review.plan.request == candidate && review.plan.role == role && review.plan.displayName == displayName)
                                 guard()
-                                val granted = admin.assignReader(review.plan, candidate.fingerprint, confirmed = true)
+                                check(review.plan.existing == restore)
+                                val granted = if (restore == null) admin.assignReader(review.plan, candidate.fingerprint, confirmed = true)
+                                    else admin.recoverReader(review.plan, candidate.fingerprint, confirmed = true)
                                 save(owner, review.copy(result = granted))
                             }
                         }
@@ -237,10 +294,34 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
     suspend fun login(interactive: Boolean) {
         val before = local ?: throw SetupFailure("This phone has no saved reader key. Request a new reader link.")
         if (!interactive && !verified) throw SetupFailure("Open Reader access to verify the approval before connecting.")
+        val prior = sftp.remote.state
         val access = withContext(Dispatchers.IO) { credentials.enrollment(before) }
-        sftp.remote.connectReader(access)
+        val changing = prior != null && prior.accessRevision != access.device.accessRevision
+        try {
+            // openProvider verifies live authority. A second login is only needed to
+            // recover the new identity after a changed permission fences publication.
+            if (changing && !interactive) throw UserAccessChanged()
+            sftp.client.connectReader(access)
+        } catch (error: SetupFailure) {
+            if (error.reason == "UNSUPPORTED_SCHEMA")
+                throw SetupFailure("This helper or library uses an incompatible access model. Ask the owner to verify the installed version.")
+            throw error
+        } catch (_: UserAccessChanged) {
+            sftp.remote.provider?.let { sftp.lostConnection(it, LibraryAction.OTHER) }
+            val live = withContext(Dispatchers.IO) { access.verify() }
+            if (prior != null && !live.matches(prior))
+                throw SetupFailure("Verify the original reader profile and device before reconnecting.")
+            if (prior != null && live.accessRevision <= (prior.accessRevision ?: Long.MAX_VALUE))
+                throw SetupFailure("The server returned older permissions. Check the library with the owner.")
+            local = withContext(Dispatchers.IO) { credentials.refreshAccess(before, live) }
+            issuer.reload()
+            // Capture fresh approval even if a later promotion restored the former role.
+            throw SetupFailure("Your access changed to " + ReaderRole.from(live.role).title +
+                ". Previous transfers and edits are paused. Review Reader access, then connect to start new transfers.")
+        }
         try {
             local = withContext(Dispatchers.IO) { credentials.markVerified(before) }
+            issuer.reload()
         } catch (e: Exception) {
             sftp.remote.disconnect()
             throw e
@@ -280,5 +361,6 @@ internal class ReaderLinks(context: Context, private val sftp: LibrarySftp, priv
             credentials.forget()
         }
         local = null
+        issuer.reload()
     }
 }

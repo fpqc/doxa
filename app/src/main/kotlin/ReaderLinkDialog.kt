@@ -32,6 +32,7 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
     val title = when {
         forget -> "Forget this reader key?"
         owner && device != null -> "Reader approved"
+        owner && link.recovery != null -> "Recover a device"
         owner -> "Add a reader"
         device != null -> "Reader access"
         else -> "Join a library"
@@ -50,7 +51,7 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
                     link.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     when {
                         forget -> {
-                            Text("This permanently deletes the reader key on this phone. You’ll need a new approval to reconnect. The server owner must revoke the old key separately.")
+                            Text("This permanently deletes the reader key on this phone. You’ll need a new approval to reconnect. To revoke the old key on the server, use My devices on another linked phone or ask the library owner.")
                             Button({
                                 scope.launch { link.clear() }
                             }, enabled = !link.busy, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
@@ -61,19 +62,28 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
                             Text("Have the new phone scan this approval. Compare the server and role on both phones before connecting.")
                             ReaderCode(device, viewport, "Reader approval. Scan on the new phone.", device::render)
                             ReaderDetails(device)
-                            OutlinedButton({ scope.launch { link.clear() } }, enabled = !link.busy) {
-                                Text("Done · Add another reader")
+                            if (link.recovery != null) Text("Verify the new phone, then revoke any lost devices in Users → View devices.")
+                            OutlinedButton({ scope.launch {
+                                link.clear()
+                                if (link.recovery != null && link.message == null) onDismiss()
+                            } }, enabled = !link.busy) {
+                                Text(if (link.recovery == null) "Done · Add another reader" else "Done")
                             }
                         }
                         owner && request == null -> {
-                            Text("On the new phone, open Link devices → Join as a reader → Create reader request. Scan that code here to choose access.")
+                            link.recovery?.let { Text("Restore access to " + it.displayName + " with a new key. Existing permissions and reading history stay in place.") }
+                            Text("On the new phone, open Link devices → Join as a reader → Create reader request. Scan that code here.")
                             Button({ scanning = true }, enabled = !link.busy) { Text("Scan reader request") }
                         }
                         owner -> ApproveReader(link, requireNotNull(request)) { scanning = true }
                         else -> {
                             when {
                                 device != null -> {
-                                    Text("Compare the server key, library and role with the owner’s phone before connecting.")
+                                    if (!link.verified) {
+                                        Text("Compare the server key, library, profile and role with the other phone. Confirm the full device fingerprint there before connecting.")
+                                        ReaderFingerprint("This device · " + request?.label.orEmpty(), device.fingerprint)
+                                    }
+                                    if (device.role != "guest") Text("Your library owner can access personal reading data on the server.")
                                     ReaderDetails(device)
                                     Button({ scope.launch { link.connect() } }, enabled = !link.busy) {
                                         Text(if (link.verified) "Connect to library" else "Verify access and connect")
@@ -129,10 +139,10 @@ private fun CreateReaderRequest(link: ReaderLinks) {
     }
 }
 
-private enum class ReaderRole(val wire: String, val title: String, val detail: String) {
+internal enum class ReaderRole(val wire: String, val title: String, val detail: String) {
     GUEST("guest", "Guest", "Browse and download books. Reading data stays on the reader’s phone."),
-    FRIEND("friend", "Friend", "Browse and download books. Sync progress, annotations, bookmarks and shelves in a separate profile."),
-    MANAGER("manager", "Manager", "All Friend permissions, plus uploading books, editing shared metadata and permanently deleting books for everyone.");
+    FRIEND("friend", "Friend", "Browse and download books. Link your own devices and sync progress, annotations, bookmarks and shelves."),
+    MANAGER("manager", "Manager", "All Friend permissions, plus uploading, verifying and repairing the library, editing shared metadata and permanently deleting books for everyone.");
 
     companion object {
         fun from(wire: String) = entries.single { it.wire == wire }
@@ -143,11 +153,25 @@ private enum class ReaderRole(val wire: String, val title: String, val detail: S
 private fun ApproveReader(link: ReaderLinks, request: ReaderRequest, rescan: () -> Unit) {
     val activity = LocalActivity.current
     val plan = link.assignment
-    var role by remember(request, plan) { mutableStateOf(plan?.let { ReaderRole.from(it.role) } ?: ReaderRole.GUEST) }
-    var compared by remember(request, role, plan) { mutableStateOf(false) }
+    val recovery = link.recovery
+    var role by remember(request, plan, recovery) {
+        mutableStateOf((plan?.role ?: recovery?.role)?.let { ReaderRole.from(it) } ?: ReaderRole.GUEST)
+    }
+    var name by remember(request, plan, recovery) { mutableStateOf(plan?.displayName ?: recovery?.displayName.orEmpty()) }
+    val displayName = name.trim()
+    val invalid = displayName.any(Char::isISOControl) || displayName.encodeToByteArray().size > 64
+    var compared by remember(request, role, plan, name) { mutableStateOf(false) }
     ReaderFingerprint(request.label, request.fingerprint)
-    if (plan == null) {
-        Text("Choose access for a new profile. This phone won’t share your reading history.")
+    if (recovery != null) {
+        Text("Restore " + recovery.displayName + " · " + role.title)
+        Text("User ID\n" + recovery.profileId, style = MaterialTheme.typography.bodySmall)
+        Text("Check this reader’s identity before restoring access. This device will receive the current permission and any shared reading history. Lost devices will keep access until revoked.")
+        if (plan != null) Text("Recovery is pending. Retry the same request to check the server and finish setup.")
+    } else if (plan == null) {
+        Text("Choose a name and permission for this person. All linked devices share this permission and a separate reading profile.")
+        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Reader name") },
+            enabled = !link.busy, singleLine = true, isError = invalid,
+            supportingText = if (invalid) ({ Text("Use a shorter name without control characters.") }) else null)
         Column(Modifier.selectableGroup()) {
             for (option in ReaderRole.entries) {
                 Row(Modifier.fillMaxWidth().selectable(role == option, enabled = !link.busy, role = Role.RadioButton,
@@ -162,7 +186,7 @@ private fun ApproveReader(link: ReaderLinks, request: ReaderRequest, rescan: () 
         }
     } else {
         Text("Approval is pending. Retry the same request to check the server and finish setup.")
-        Text(role.title + " · " + role.detail)
+        Text(plan.displayName + " · " + role.title + " · " + role.detail)
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
         .toggleable(compared, enabled = !link.busy, role = Role.Checkbox, onValueChange = { compared = it }),
@@ -170,12 +194,16 @@ private fun ApproveReader(link: ReaderLinks, request: ReaderRequest, rescan: () 
         Checkbox(compared, onCheckedChange = null, enabled = !link.busy)
         Text("I compared the full device fingerprints and both match.")
     }
-    Text("Approve with your Full-access SSH key.", style = MaterialTheme.typography.bodySmall)
+    Text("Approve with your Owner key.", style = MaterialTheme.typography.bodySmall)
     if (activity == null) Text("Close this dialog and reopen Cloud Library to authorize access.")
     Button({
-        if (activity != null) link.assign(activity, role.wire, compared)
-    }, enabled = activity != null && !link.busy && compared) {
-        Text(if (plan == null) "Grant ${role.title} access" else "Retry ${role.title} approval")
+        if (activity != null) link.assign(activity, role.wire, displayName, compared)
+    }, enabled = activity != null && !link.busy && compared && !invalid && displayName.isNotBlank()) {
+        Text(when {
+            recovery != null -> if (plan == null) "Restore access" else "Retry recovery"
+            plan == null -> "Grant ${role.title} access"
+            else -> "Retry ${role.title} approval"
+        })
     }
     if (plan == null) {
         TextButton(rescan, enabled = !link.busy) { Text("Scan another request") }

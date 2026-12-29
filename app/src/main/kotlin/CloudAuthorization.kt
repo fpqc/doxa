@@ -61,33 +61,38 @@ internal class CloudAuthorization(private val now: () -> Long = SystemClock::ela
         return {
             synchronized(this) {
                 if (expected != epoch || !authorized(endpoint))
-                    throw SetupFailure("Full access expired. Authenticate again in Cloud Library.")
+                    throw SetupFailure("Owner key authorization expired. Authenticate again in Cloud Library.")
             }
         }
     }
 }
 
 internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestination,
-                                      forReader: Boolean = false, forAdministrator: Boolean = false,
+                                      forReader: Boolean = false, forAdministrator: Boolean = false, forUsers: Boolean = false,
                                       proceed: () -> Unit) {
     fun activeScreen() = when {
         forAdministrator -> accessPanel && administrators.showing
+        forUsers -> accessPanel && users.showing
         forReader -> linking && readers.showing && readers.ownerPanel
         else -> setup
     }
     fun failure(reason: String) {
-        if (forAdministrator) administrators.authenticationError(reason) else message = reason
+        when {
+            forAdministrator -> administrators.authenticationError(reason)
+            forUsers -> users.authenticationError(reason)
+            else -> message = reason
+        }
     }
     if (!activeScreen()) return
     if (!forAdministrator && authorization.authorized(endpoint)) return proceed()
     if (!activity.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
-        failure("Full access requires a secure screen lock. Set a PIN, pattern or password in Android Settings, or link an existing library with a device key.")
+        failure("An Owner key requires a secure screen lock. Set a PIN, pattern or password in Android Settings, or link an existing library with a device key.")
         return
     }
     val ticket = authorization.begin()
     val prompt = BiometricPrompt.Builder(activity)
-        .setTitle("Allow full access to this SSH account?")
-        .setSubtitle(if (forAdministrator) "Confirm this administrator action" else "For this library screen only, up to 15 minutes")
+        .setTitle("Use the Owner key for full SSH access?")
+        .setSubtitle(if (forAdministrator) "Confirm this Owner key action" else "For this library screen only, up to 15 minutes")
         .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
         .build()
     prompt.authenticate(CancellationSignal(), activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {

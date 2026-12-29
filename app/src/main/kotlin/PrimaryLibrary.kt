@@ -11,6 +11,9 @@ import android.net.NetworkCapabilities
 import androidx.compose.runtime.*
 import androidx.core.net.toUri
 import io.github.fpqc.doxa.cloudlibrary.v3.*
+import io.github.fpqc.doxa.cloudlibrary.v4.ReaderEnrollment
+import io.github.fpqc.doxa.cloudlibrary.v4.UserAccessChanged
+import io.github.fpqc.doxa.cloudlibrary.v4.checkUserAccess
 import io.github.fpqc.doxa.data.AndroidBookStore
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.BookMetadataEdit
@@ -106,6 +109,17 @@ internal fun libraryPermissions(role: String?, provider: RemoteProvider?): Libra
     )
 }
 
+/** Capture the grant before reading Room or hashing. Never retarget an outstanding request on reconnect. */
+internal class TransferRequestScope(private val manager: RemoteLibrarySetup) {
+    val binding = manager.state
+    private val original = manager.queue
+    fun current() = binding == manager.state && manager.queue === original
+    fun queue(): TransferQueue {
+        if (!current()) throw SetupFailure("Library access changed. Review the current permission and request the transfer again.")
+        return original
+    }
+}
+
 internal class PrimaryLibrary(
     val context:Context, val store:AndroidBookStore, val scope:CoroutineScope,
     val ui:LibrarySftp, val manager:RemoteLibrarySetup, val open:(RecentFileItem)->Unit
@@ -165,13 +179,16 @@ internal class PrimaryLibrary(
         check(prefs.edit().putString(name,original.fields().toString()).commit())
         return original
     }
-    suspend fun edit(row:RecentFileItem, change:BookMetadataEdit, cover:String?)=withContext(Dispatchers.IO) {
-        original(row)
-        val prior=row.editable().fields()
-        val changes=JsonObject(change.fields().filter { prior[it.key]!=it.value })
-        if(changes.isNotEmpty() || cover!=null) {
-            reading.saveMetadata(row,changes,cover)
-            leave(row.bookId)
+    suspend fun edit(row:RecentFileItem, change:BookMetadataEdit, cover:String?) {
+        val expected = manager.state
+        withContext(Dispatchers.IO) {
+            original(row)
+            val prior=row.editable().fields()
+            val changes=JsonObject(change.fields().filter { prior[it.key]!=it.value })
+            if(changes.isNotEmpty() || cover!=null) {
+                reading.saveMetadata(row,changes,cover,expected)
+                if (expected == manager.state) leave(row.bookId)
+            }
         }
     }
 
@@ -429,6 +446,7 @@ internal class PrimaryLibrary(
                 working=true
                 status=TransferStatus(title,"Checking library")
                 try {
+                    if (session?.state?.readerRole != null) session.checkUserAccess()
                     action()
                     publishPending()
                     status=null
@@ -438,6 +456,19 @@ internal class PrimaryLibrary(
                     throw e
                 } catch(e:Exception) {
                     if (e is IOException && e !is SetupFailure && e !is IntegrityFailure) confirmedProvider = null
+                    val changed = e is UserAccessChanged
+                    if (changed || (session?.state?.readerRole != null &&
+                            e is SetupFailure && e.reason in setOf("ACCESS_DENIED", "DENIED"))) {
+                        confirmedProvider = null
+                        ui.lostConnection(session, LibraryAction.OTHER)
+                        val explanation = if (changed)
+                            "Your library permission changed. Transfers and edits are paused. Reconnect in Reader access to review it."
+                        else "Access denied. Check this device with the library owner before reconnecting. Local files and edits are kept."
+                        status = TransferStatus(title, explanation)
+                        transfers.stop(explanation, failed = true)
+                        ui.message = explanation
+                        return@withLock
+                    }
                     if (e is CloudConnectionLost && ui.lostConnection(session, trigger)) {
                         status = null
                         return@withLock
@@ -556,14 +587,28 @@ internal class PrimaryLibrary(
     fun retryTransfer(id: String) {
         if (working) return
         if (manager.provider == null) { ui.requireSignIn(); return }
+        val original = TransferRequestScope(manager)
         scope.launch {
             val row = store.getFileByBookId(id) ?: ui.catalog.value.books[id]?.row(id)
+            if (!original.current() || manager.provider == null) return@launch
             if (row == null) { transfers.rows.remove(id); return@launch }
-            if (row.isAvailable && record(id) != null && remote.state.mode == Mode.SFTP)
+            if (row.isAvailable && record(id) != null && original.binding?.mode == Mode.SFTP)
                 verifyPrompt = row
-            else request(listOf(row))
+            else request(listOf(row), original = original)
         }
     }
+
+    // Match launch() lock order. In particular an offline hash must finish in its original
+    // queue before a new permission can take over, even if the role name has not changed.
+    suspend fun connectReader(login: ReaderEnrollment) = withContext(Dispatchers.IO) {
+        loaded.await()
+        lock.withLock {
+            val prior = manager.state
+            manager.connectReader(login)
+            if (prior != null && prior != manager.state) clearProjection()
+        }
+    }
+
     suspend fun beforeActivation() = withContext(Dispatchers.IO) {
         loaded.await()
         lock.withLock {
@@ -764,11 +809,12 @@ internal class PrimaryLibrary(
             if (manager.state == binding && canManageLibrary) request(rows)
         }
     }
-    fun request(items:List<RecentFileItem>,read:Boolean=false,manual:Boolean=false) {
+    fun request(items:List<RecentFileItem>,read:Boolean=false,manual:Boolean=false,
+                original: TransferRequestScope = TransferRequestScope(manager)) {
         if(items.isEmpty()) return
-        if(library==null) { ui.requireSignIn();return }
-        if (items.any { it.isAvailable } && !allowManagement()) return
-        val id=library!!
+        val connection = original.binding ?: run { ui.requireSignIn(); return }
+        val id = connection.binding.libraryId
+        if (!original.current() || items.any { it.isAvailable } && !allowManagement()) return
         if(read) requestedOpen.addAll(items.map { it.bookId })
         items.forEach(transfers::queue)
         launch(items.first().displayName) {
@@ -779,10 +825,10 @@ internal class PrimaryLibrary(
                 if(record(row.bookId)?.format=="UNKNOWN") throw SetupFailure("Unavailable metadata. Add a matching local copy and rebuild the catalog to identify its format.")
                 val k=record(row.bookId)?.scope
                 if(!row.isAvailable) require(k!=null)
-                if(!manager.queue.snapshot().any { it.libraryId==id && it.localId==row.bookId }) {
+                if(!original.queue().snapshot().any { it.libraryId==id && it.localId==row.bookId }) {
                     val hash=k?.bookHash ?: hash(row).first
-                    manager.queue.enqueue(Pending(id,hash,k?.generationId ?: AnnotationIds.next(),row.bookId,
-                        if(row.isAvailable) Work.UPLOAD else Work.DOWNLOAD))
+                    original.queue().enqueue(Pending(id,hash,k?.generationId ?: AnnotationIds.next(),row.bookId,
+                        if(row.isAvailable) Work.UPLOAD else Work.DOWNLOAD, profileKey = connection.profileKey))
                 }
                 if (manager.provider == null) transfers.stop("Sign in to resume")
                 else transfers.queued(row)
@@ -896,6 +942,8 @@ internal class PrimaryLibrary(
         val provider = remote
         check(provider.state == manager.state)
         val pending = q.snapshot().filter { it.libraryId == id }
+        if (provider.state.mode == Mode.RESTRICTED && pending.any { it.profileKey != provider.state.profileKey })
+            throw SetupFailure("A transfer was queued with different permissions. Reconnect with the original grant before retrying.")
         if (!canManageLibrary && pending.any { it.work != Work.DOWNLOAD })
             throw SetupFailure("A pending transfer needs the original library grant. Reconnect with that device key.")
         val checkSize = provider.state.mode == Mode.SFTP && pending.any { it.work == Work.UPLOAD }

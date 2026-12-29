@@ -76,12 +76,20 @@ class RemoteLibraryRecoveryTest {
 
     private fun readerState(role: String) = profile.copy(
         binding = profile.binding.copy(fingerprint = "SHA256:" + "A".repeat(43)), mode = Mode.RESTRICTED,
-        profileId = id(), profileKey = "b".repeat(64), rootId = "1-2", readerRole = role
+        profileId = id(), profileKey = "b".repeat(64), rootId = "1-2", readerRole = role,
+        grantId = id(), grantFingerprint = "SHA256:" + "B".repeat(43), accessRevision = 1
     )
 
-    private fun readerLogin(approved: ConnectionState, session: RemoteProvider): ReaderEnrollment {
+    private fun readerLogin(
+        approved: ConnectionState, session: RemoteProvider, prior: ConnectionState? = null,
+    ): ReaderEnrollment {
         val device = mockk<ReaderDevice>()
-        every { device.matches(any()) } answers { firstArg<ConnectionState>() == approved }
+        every { device.matches(any()) } answers {
+            val candidate = firstArg<ConnectionState>()
+            candidate == approved || candidate == prior
+        }
+        every { device.accessRevision } returns requireNotNull(approved.accessRevision)
+        every { device.role } returns requireNotNull(approved.readerRole)
         val login = mockk<ReaderEnrollment>()
         every { login.device } returns device
         every { login.openProvider(any()) } returns session
@@ -96,8 +104,9 @@ class RemoteLibraryRecoveryTest {
             val setup = RemoteLibrarySetup(context, this)
             val login = readerLogin(saved, session)
             setup.connectReader(login)
-            val work = if (role == "manager") upload.copy(uncertain = false)
-                else upload.copy(work = Work.DOWNLOAD, uncertain = false)
+            val work = upload.copy(work = if (role == "manager") Work.UPLOAD else Work.DOWNLOAD,
+                uncertain = false, profileKey = saved.profileKey)
+            assertThrows(SetupFailure::class.java) { setup.queue.enqueue(work.copy(profileKey = "c".repeat(64))) }
             if (role != "manager") assertThrows(SetupFailure::class.java) { setup.queue.enqueue(upload) }
             setup.queue.enqueue(work)
             setup.disconnect()
@@ -133,6 +142,45 @@ class RemoteLibraryRecoveryTest {
             assertNull(fresh.restoreError)
             assertNull(fresh.state)
         }
+    }
+
+    @Test fun demotionKeepsTheOldLedgerAndFencesItEvenAfterPromotion() = runBlocking<Unit> {
+        val manager = readerState("manager")
+        val session = mockk<RemoteProvider>(relaxUnitFun = true)
+        every { session.state } returns manager
+        val setup = RemoteLibrarySetup(context, this)
+        setup.connectReader(readerLogin(manager, session))
+        val old = setup.queue
+        // A hash/retry may have captured this intent before Room/IO suspended.
+        val originalRequest = TransferRequestScope(setup)
+        assertSame(old, originalRequest.queue())
+        val uncertain = upload.copy(profileKey = manager.profileKey)
+        old.enqueue(uncertain)
+        setup.disconnect()
+        val original = prefs.getString("readerQueue", null)
+        val guest = manager.copy(profileKey = "d".repeat(64), readerRole = "guest", accessRevision = 2)
+        val guestSession = mockk<RemoteProvider>(relaxUnitFun = true)
+        every { guestSession.state } returns guest
+        val reduced = readerLogin(guest, guestSession, prior = manager)
+        setup.connectReader(reduced)
+        assertFalse(originalRequest.current())
+        assertThrows(SetupFailure::class.java) { originalRequest.queue() }
+        val guestRequest = TransferRequestScope(setup)
+        assertTrue(guestRequest.current())
+        assertEquals(original, prefs.getString("pausedReader/" + manager.profileKey, null))
+        assertTrue(setup.queue.snapshot().isEmpty())
+        assertThrows(IllegalStateException::class.java) { old.reconcile(uncertain.operationId, true) }
+        setup.disconnect()
+        val restored = RemoteLibrarySetup(context, this)
+        val again = manager.copy(profileKey = "e".repeat(64), accessRevision = 3)
+        every { session.state } returns again
+        val promoted = readerLogin(again, session, prior = guest)
+        restored.connectReader(promoted)
+        assertEquals(again, restored.state)
+        assertFalse(originalRequest.current())
+        assertTrue(restored.queue.snapshot().isEmpty())
+        assertEquals(original, prefs.getString("pausedReader/" + manager.profileKey, null))
+        assertThrows(SetupFailure::class.java) { restored.queue.enqueue(uncertain) }
     }
 
     @Test fun readerCannotAdoptAnOwnerOrPersonalQueue() = runBlocking {

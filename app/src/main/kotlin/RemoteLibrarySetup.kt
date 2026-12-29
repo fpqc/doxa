@@ -32,7 +32,8 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
             require(state.activeDigest == null && !state.sftpWarningAccepted && state.installed.isEmpty())
             validateOwnerEndpoint(state.binding, requireNotNull(state.profileId), requireNotNull(state.rootId))
             require(requireNotNull(state.profileKey).matches(Regex("[a-f0-9]{64}")))
-            if (transfers.any { it.libraryId != state.binding.libraryId ||
+            require((state.accessRevision ?: 0L) > 0 && state.grantId != null && state.grantFingerprint != null)
+            if (transfers.any { it.libraryId != state.binding.libraryId || it.profileKey != state.profileKey ||
                     (it.work != Work.DOWNLOAD && (it.work != Work.UPLOAD || state.readerRole != "manager")) })
                 throw SetupFailure("This transfer needs the original library grant. Reconnect with that device key.")
         }
@@ -64,7 +65,20 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
 
     val restoreError: String?
     val usedKey: Boolean
-    val queue: TransferQueue
+    @Volatile var queue: TransferQueue
+        private set
+
+    private fun transferQueue(initial: List<Pending>): TransferQueue {
+        lateinit var source: TransferQueue
+        source = TransferQueue(initial) { pending ->
+            requireReady()
+            check(source === queue) { "This transfer belongs to an earlier permission." }
+            val active = state
+            if (active?.readerRole != null) save("readerQueue", Json.encodeToString(ReaderQueue(active, pending)))
+            else save("queue", Json.encodeToString(pending))
+        }
+        return source
+    }
     private fun requireReady() {
         restoreError?.let { throw SetupFailure(it) }
     }
@@ -100,12 +114,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         else null
         state = saved?.state
         usedKey = saved?.usedKey ?: false
-        queue = TransferQueue(saved?.queue.orEmpty()) { pending ->
-            requireReady()
-            val active = state
-            if (active?.readerRole != null) save("readerQueue", Json.encodeToString(ReaderQueue(active, pending)))
-            else save("queue", Json.encodeToString(pending))
-        }
+        queue = transferQueue(saved?.queue.orEmpty())
         if (saved != null) provider = connected
         scope.coroutineContext[Job]?.invokeOnCompletion {
             session?.close()
@@ -147,7 +156,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
 
     private fun attach(next: RemoteProvider, setupOnly: Boolean = false,
                        upgrade: ((ConnectionState) -> Unit)? = null, reader: ReaderDevice? = null,
-                       prior: ConnectionState? = null) {
+                       prior: ConnectionState? = null, readerQueue: TransferQueue? = null) {
         var close = true
         try {
             val updated = next.state
@@ -157,13 +166,27 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
             val last = synchronized(queue) {
                 val old = state
                 if (reader != null) {
-                    if (prior != old || !reader.matches(updated) || old != null && old != updated)
+                    val changing = old != null && old != updated
+                    if (reader.matches(updated) && (updated.readerRole != reader.role ||
+                            updated.accessRevision != reader.accessRevision)) throw UserAccessChanged()
+                    if (prior != old || !reader.matches(updated) ||
+                        changing && (!reader.matches(requireNotNull(old)) ||
+                            reader.accessRevision <= (old.accessRevision ?: Long.MAX_VALUE)) ||
+                        changing != (readerQueue != null))
                         throw SetupFailure("The connected reader grant does not match the saved approval. Check the library and device in Link devices.")
                     val pending = queue.snapshot()
                     if (old == null && pending.isNotEmpty())
                         throw SetupFailure("Finish pending transfers before connecting as a reader.")
-                    val ledger = ReaderQueue(updated, pending)
-                    check(prefs.edit().putString("binding", Json.encodeToString(updated))
+                    // Keep the old grant ledger, including uncertain operations, separate from all
+                    // fresh requests. A later promotion never re-authorizes a fenced publication.
+                    val edit = prefs.edit()
+                    if (readerQueue != null && pending.isNotEmpty()) {
+                        val priorState = requireNotNull(old)
+                        edit.putString("pausedReader/" + priorState.profileKey,
+                            Json.encodeToString(ReaderQueue(priorState, pending)))
+                    }
+                    val ledger = ReaderQueue(updated, readerQueue?.snapshot() ?: pending)
+                    check(edit.putString("binding", Json.encodeToString(updated))
                         .putString("readerQueue", Json.encodeToString(ledger)).remove("queue").commit())
                 } else {
                     requireOwnerSetup()
@@ -178,6 +201,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
                 }
                 val previous = provider
                 state = updated
+                if (readerQueue != null) queue = readerQueue
                 provider = if (setupOnly) null else next
                 close = setupOnly
                 previous
@@ -196,7 +220,9 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
         if (prior == null && queue.snapshot().isNotEmpty())
             throw SetupFailure("Finish pending transfers before connecting as a reader.")
         cancelProposal()
-        attach(login.openProvider(queue), reader = login.device, prior = prior)
+        val fresh = if (prior != null && login.device.accessRevision != prior.accessRevision)
+            transferQueue(emptyList()) else null
+        attach(login.openProvider(fresh ?: queue), reader = login.device, prior = prior, readerQueue = fresh)
     }
 
     suspend fun connectOwner(owner: OwnerEnrollment, upgrade: (ConnectionState) -> Unit) = withContext(Dispatchers.IO) {
@@ -218,12 +244,15 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     }
 
     suspend fun bootstrap(expected: OwnerPlan, link: CloudEnrollment, enableLinks: Boolean,
-                          authorize: () -> Unit) = withContext(Dispatchers.IO) {
+                          authorize: () -> Unit,
+                          pair: (OwnerDevice) -> Unit) = withContext(Dispatchers.IO) {
         requireOwnerSetup()
         check(expected === proposal && expected.artifact != null)
         val existing = link.device
         if (existing != null && (existing.binding != expected.binding || existing.profileId != expected.profileId))
-            throw SetupFailure("This phone already has an owner key for another library. Check Link devices before changing servers.")
+            throw SetupFailure("This phone already has a device key for another library. Check Link devices before changing servers.")
+        if (link.claimLabel != null || link.invitationId != null || link.offer != null)
+            throw SetupFailure("Finish or cancel the invitation in Link devices before setting up access.")
         authorize()
         checkNotNull(session).administer(expected, approved = true).use { admin ->
             authorize()
@@ -238,19 +267,34 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
             if (existing == null && status.gated)
                 throw SetupFailure("Cloud Librarian is active. Scan an invitation from another owner device in Link devices.")
             if (existing == null) link.prepare(status.binding, status.profileId, status.rootId, approved = true)
-            val device = link.device ?: throw SetupFailure(link.message ?: "Could not create the owner key. Check Android Keystore.")
+            val device = link.device ?: throw SetupFailure(link.message ?: "Could not create the device key. Check Android Keystore.")
+            if (device.rootId != status.rootId)
+                throw SetupFailure("This key belongs to a different library folder. Check the server before resuming setup.")
             authorize()
+            if (!link.verified) pair(device)
             val active = admin.activate(status, device, approved = true, exclusive = true)
-            if (enableLinks) {
-                authorize()
+            if (!link.verified) {
                 try {
+                    admin.installCompanion(active, device, expected.home, true, authorize)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A lost reply can mean the write succeeded. Attempt restricted verification first.
+                    return@withContext (e as? SetupFailure)?.reason
+                        ?: "Could not confirm the device key. Check ~/.ssh/authorized_keys before retrying."
+                }
+            }
+            if (enableLinks) {
+                try {
+                    authorize()
                     admin.enableLinks(active, approved = true, exclusive = true)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    throw SetupFailure("Owner access activated. QR setup was not confirmed. Finish the public key step in Link devices. Check ~/.ssh/authorized_keys (0600, .ssh 0700, 65,536 bytes maximum) for duplicate keys or damaged Doxa markers. Stop other key updates and retry from Manage access.")
+                    return@withContext "QR invitations were not confirmed. Check ~/.ssh/authorized_keys for duplicate keys or damaged Doxa markers, then retry Enable QR invitations in SSH setup."
                 }
             }
+            null
         }
     }
 
@@ -300,8 +344,9 @@ internal fun RemoteApproval(sftp: LibrarySftp, request: OwnerPlan) {
                     Text(it.architecture.target)
                     Text("SHA-256 " + it.digest, style = MaterialTheme.typography.bodySmall)
                 }
-                if (!request.gated)
-                    Text("Create the first owner device key and activate restricted access. This ends direct SFTP access. You’ll add one public key line to the server.")
+                if (!request.gated) Text("Activate restricted access. This ends direct SFTP access.")
+                if (!sftp.enrollment.verified)
+                    Text("Doxa will set up a separate reading key for this phone and add its restricted line to ~/.ssh/authorized_keys outside the managed section. Stop other key editors before continuing.")
                 Text("Full access can change unrelated files on this account. We recommend a separate account in an isolated container or VM.", style = MaterialTheme.typography.bodySmall)
                 Row {
                     Checkbox(acknowledged, { acknowledged = it }, enabled = !sftp.busy)

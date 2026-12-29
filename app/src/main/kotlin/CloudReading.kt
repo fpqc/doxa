@@ -59,8 +59,8 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         return id=="cloud-$key-${r.scope.bookHash}-${r.scope.generationId}" ||
             prefs.getString("reader-owner/$id",null)==prefix(r)
     }
-    private fun prefix(r:EntryRecord)=r.scope.run {
-        val root=access?.let { "profiles/$it/" }.orEmpty()
+    private fun prefix(r:EntryRecord, profileKey:String? = access)=r.scope.run {
+        val root=profileKey?.let { "profiles/$it/" }.orEmpty()
         "$root$libraryId/$bookHash/$generationId/"
     }
     private fun file(r:EntryRecord)=AtomicFile(File(desk.context.noBackupFilesDir,"reading/"+prefix(r)+"events"))
@@ -106,11 +106,12 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         else edit.putBoolean(prefix(r)+"private",true)
         edit.apply()
     }
-    suspend fun saveMetadata(row:RecentFileItem,changes:JsonObject,cover:String?) {
+    suspend fun saveMetadata(row:RecentFileItem,changes:JsonObject,cover:String?,
+                             expected: ConnectionState? = desk.manager.state) {
         val record=desk.record(row.bookId)
         val data=JsonObject(row.editable().fields()+changes)
-        if(record!=null) {
-            val key=prefix(record)
+        if(record!=null && expected == desk.manager.state) {
+            val key=prefix(record, expected?.profileKey)
             val edit=prefs.edit().putString(key+"metadata",data.toString())
             if(desk.canManageLibrary && changes.isNotEmpty()) {
                 val old=Json.parseToJsonElement(prefs.getString(key+"override","{}")!!).jsonObject

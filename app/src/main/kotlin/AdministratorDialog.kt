@@ -41,8 +41,8 @@ internal fun AdministratorDialog(links: AdministratorLinks) {
             links.scan(frame)
         },
         onDismiss = { scanning = false },
-        title = "Scan administrator request",
-        source = "the administrator request on the new phone",
+        title = "Scan Owner key request",
+        source = "the Owner key request on the new phone",
     )
 }
 
@@ -55,8 +55,8 @@ internal fun AdministratorPanel(
 ) {
     val title = when {
         approving && submitted -> "Verify on the new phone"
-        !approving && verified -> "Full access verified"
-        else -> "Add an administrator"
+        !approving && verified -> "Owner key verified"
+        else -> "Add an Owner key"
     }
     val ready = !busy && canAuthenticate
     AlertDialog(
@@ -73,18 +73,18 @@ internal fun AdministratorPanel(
                     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     when {
                         approving && submitted -> {
-                            Text("On the new phone, tap Verify full access. Keep this phone’s screen lock and key until the new phone confirms it can sign in.")
+                            Text("On the new phone, tap Verify Owner key. Keep this phone’s screen lock and key until the new phone confirms it can sign in.")
                             request?.let { AdministratorDestination(it) }
                         }
                         !approving && verified -> {
-                            Text("This phone signed in with its own Full-access key. Everyday reading still uses its device key.")
-                            Text("Keep a secure screen lock on this phone. Removing it invalidates the Full-access key.")
+                            Text("This phone signed in with its own Owner key. Everyday reading still uses its device key.")
+                            Text("Keep a secure screen lock on this phone. Removing it invalidates the Owner key.")
                         }
                         approving && request == null -> {
-                            Text("On the other owner phone, open Manage access → Add an administrator → Generate request. Scan that phone’s code here.")
-                            Button(onScan, enabled = ready) { Text("Scan administrator request") }
-                            if (verified) Text("This phone signed in with its Full-access key.")
-                            TextButton(onVerify, enabled = ready) { Text("Test full access") }
+                            Text("On the other owner phone, open Manage access → Add an Owner key → Generate request. Scan that phone’s code here.")
+                            Button(onScan, enabled = ready) { Text("Scan Owner key request") }
+                            if (verified) Text("This phone signed in with its Owner key.")
+                            TextButton(onVerify, enabled = ready) { Text("Test Owner key") }
                         }
                         approving -> {
                             val candidate = requireNotNull(request)
@@ -97,16 +97,16 @@ internal fun AdministratorPanel(
                             TextButton(onReset, enabled = !busy) { Text("Scan a different request") }
                         }
                         request == null -> {
-                            Text("Make this phone an administrator. You’ll need another phone with Full access to scan the request.")
+                            Text("Give this phone an Owner key. Scan the request with a phone that already has an Owner key.")
                             Text("This phone will get its own key for full SSH access. The private key stays in Android Keystore. Removing the screen lock invalidates this phone’s key.")
                             Button(onGenerate, enabled = ready) { Text("Generate request") }
                         }
                         else -> {
-                            Text("On the administrator’s phone, open Manage access → Add an administrator → Scan administrator request.")
+                            Text("On the phone with an Owner key, open Manage access → Add an Owner key → Scan Owner key request.")
                             AdministratorCode(request, viewport)
                             AdministratorDestination(request)
                             Text("After approval, sign in here to verify the new key. Keep the other phone’s screen lock until verification succeeds.")
-                            Button(onVerify, enabled = ready) { Text("Verify full access") }
+                            Button(onVerify, enabled = ready) { Text("Verify Owner key") }
                         }
                     }
                 }
@@ -146,10 +146,10 @@ private fun ColumnScope.AdministratorCode(request: AdministratorRequest, viewpor
             expired = true
         }
         CloudInviteQr(symbol, Modifier.align(Alignment.CenterHorizontally).widthIn(max = viewport),
-            "Administrator request. Scan on the administrator’s phone.")
-        Text("This code expires in 10 minutes. Reopen Add an administrator for a fresh code using the same key.",
+            "Owner key request. Scan on the phone with an Owner key.")
+        Text("This code expires in 10 minutes. Reopen Add an Owner key for a fresh code using the same key.",
             style = MaterialTheme.typography.bodySmall)
     } else {
-        Text("Code expired. Reopen Add an administrator for a fresh code using the same key. If you already approved it, verify access below.")
+        Text("Code expired. Reopen Add an Owner key for a fresh code using the same key. If you already approved it, verify access below.")
     }
 }

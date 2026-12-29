@@ -64,10 +64,25 @@ internal fun generateEnrollmentKey(store: KeyStore, alias: String): String {
 /** This slot can never import an administrator key or replace the phone's personal SFTP identity. */
 internal class AndroidEnrollmentKeys(context: Context) : EnrollmentKeys {
     private val prefs = context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
+    private val vault = context.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
     private fun keys() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
+    private fun stored() = prefs.getString("owner", null)?.let { Json.decodeFromString<EnrollmentRecord>(it) }
+
     override fun read(): EnrollmentRecord? = synchronized(lock) {
-        prefs.getString("owner", null)?.let { Json.decodeFromString<EnrollmentRecord>(it) }
+        check(!vault.getBoolean(OWNER_FORGET, false))
+        stored()
+    }
+
+    /** Repeated deletion is safe, even after the alias or record was already removed. */
+    fun eraseCompanion(expected: OwnerDevice) = synchronized(lock) {
+        check(vault.getBoolean(OWNER_FORGET, false))
+        val pair = requireNotNull(vault.getString(OWNER_PAIR, null))
+        check(Json.decodeFromString<OwnerKeyPair>(pair).companion == expected)
+        val record = stored()
+        check(record == null || record.device == expected)
+        keys().apply { if (containsAlias(expected.alias)) deleteEntry(expected.alias) }
+        check(prefs.edit().remove("owner").commit())
     }
 
     override fun create(binding: Binding, profileId: String, rootId: String, claimId: String?, claimLabel: String?) =
@@ -100,14 +115,24 @@ internal class AndroidEnrollmentKeys(context: Context) : EnrollmentKeys {
         val store = keys()
         val alias = device.alias
         val key = store.getKey(alias, null) as? PrivateKey
-            ?: throw SetupFailure("Android cannot open this owner key. Link this device again with a new key.")
+            ?: throw SetupFailure("Android cannot open this device key. Link this device again with a new key.")
         val publicKey = publicBlob(store.getCertificate(alias).publicKey)
         check(Base64.getEncoder().encodeToString(publicKey) == device.publicData)
         return OwnerEnrollment(device, SshSigner(key, publicKey) { check(read()?.device == device) })
     }
 
+    fun security(device: OwnerDevice): String {
+        check(read()?.device == device)
+        val key = keys().getKey(device.alias, null) as PrivateKey
+        return sshKeySecurity(KeyFactory.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore")
+            .getKeySpec(key, KeyInfo::class.java))
+    }
+
     override fun forget(record: EnrollmentRecord) = synchronized(lock) {
         check(read() == record)
+        val pair = vault.getString(OWNER_PAIR, null)?.let { Json.decodeFromString<OwnerKeyPair>(it) }
+        if (pair?.companion == record.device)
+            throw SetupFailure("This reading key belongs to the Owner key. Use Forget Owner key in Manage access.")
         keys().deleteEntry(record.device.alias)
         check(prefs.edit().remove("owner").commit())
     }
