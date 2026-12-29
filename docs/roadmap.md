@@ -58,3 +58,27 @@ See [roles](specs/doxa-remote-v4.md#roles-and-storage), [personal files](specs/d
 | 3 | **[Opt-in audiobook storage](specs/doxa-remote-v4.md#optional-audiobooks)** | Start with a single recording and a clear size estimate. Require verified resume after interruption and a separate, default-off choice. Defer multipart transfers until every part can be published and recovered as one recording. |
 
 Systemd-backed grants remain an [open investigation](specs/doxa-remote-v4.md#unresolved--systemd-backed-ssh-grants). Leave new storage providers, a standalone server and experimental renderer changes on separate tracks.
+
+## Deferred Kotlin refactoring
+
+Once Cloud Library is working reliably, revisit these temporary [CI line limits](../build.gradle.kts).
+Each new limit matches the file at `6b1d1526`. Keep the 1,500-line default for new files.
+Move one responsibility at a time, cover it with tests and lower the limit after each extraction.
+Consider the largest reader screens and `MainViewModel` first.
+
+| File | Previous | Temporary | Candidate for extraction |
+| --- | ---: | ---: | --- |
+| `SharedMobileAudiobooksUi.kt` | 2,841 | 2,977 | Sleep timer dialog |
+| `HtmlParser.kt` | 1,881 | 1,977 | Image layout |
+| `Paginator.kt` | 2,399 | 2,440 | Table cell measurements |
+| `FolderSyncWorker.kt` | 1,500 | 1,534 | Sidecar migration and merge rules |
+| `SharedMobileEpubReader.kt` | 4,832 | 4,843 | Reader state snapshots |
+| `AudiobooksUi.kt` | 1,865 | 1,875 | Audiobook list models and filtering |
+| `CloudFolderSyncWorker.kt` | 4,505 | 4,515 | Metadata work scheduling |
+| `TtsPlaybackManager.kt` | 3,272 | 3,281 | Retry and completion rules |
+| `CssParser.kt` | 2,195 | 2,203 | CSS tokenization |
+| `SharedMobilePdfReaderScreen.kt` | 7,097 | 7,104 | PDF reader state and actions |
+| `ReaderExtrasModels.kt` | 1,698 | 1,704 | Auto-scroll settings |
+| `TtsService.kt` | 1,817 | 1,821 | Audio data and errors |
+| `MainViewModel.kt` | 10,608 | 10,611 | Reading position persistence |
+| `PdfVerticalReader.kt` | 3,798 | 3,800 | Page visibility calculations |
