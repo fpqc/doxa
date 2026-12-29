@@ -26,6 +26,10 @@ class AdministratorStorageTest {
         fun id() = UUID.randomUUID().toString()
         val device = owner.create(binding.copy(libraryId = id()), id(), "1-2", null, null)
         try {
+            val protection = owner.security(device)
+            assertTrue(protection.isNotBlank())
+            assertEquals(protection, AndroidEnrollmentKeys(fixture).security(device))
+            assertThrows(IllegalStateException::class.java) { owner.security(device.copy(grantId = id())) }
             if (!app.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
                 val error = runCatching { vault.generate(binding, Mode.SHELL, requestedBy = device.grantId) }.exceptionOrNull()
                 assertTrue(error is SetupFailure && error.reason.contains("screen lock"))
@@ -51,6 +55,7 @@ class AdministratorStorageTest {
                 restored.bindCompanion(retry, device, verified = true)
                 val paired = CloudVault(fixture)
                 assertTrue(paired.pairedWith(device))
+                assertEquals(protection, paired.companionSecurity(device))
                 assertNull(paired.pendingAdministrator)
                 assertThrows(SetupFailure::class.java) { owner.forget(requireNotNull(owner.read())) }
                 // Simulate process death after deleting the reading alias and before clearing the pair.
@@ -61,6 +66,7 @@ class AdministratorStorageTest {
                 assertTrue(resumed.forgettingOwner)
                 resumed.clear(full = true)
                 assertNull(owner.read())
+                assertThrows(IllegalStateException::class.java) { owner.security(device) }
                 assertFalse(CloudVault(fixture).hasAdmin)
                 assertThrows(SetupFailure::class.java) { owner.owner(device) }
             }

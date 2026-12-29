@@ -44,6 +44,11 @@ class ReaderCredentialsStorageTest {
             val bound = reader.accept(first, approval)
             assertFalse(bound.verified)
             assertEquals(approval, reader.enrollment(bound).device)
+            val protection = reader.security(approval.linkIdentity())
+            assertTrue(protection.isNotBlank())
+            assertThrows(IllegalStateException::class.java) {
+                reader.security(approval.copy(grantId = id()).linkIdentity())
+            }
             var verified = reader.markVerified(bound)
             assertTrue(verified.verified)
             assertEquals(verified, reader.markVerified(bound))
@@ -58,6 +63,7 @@ class ReaderCredentialsStorageTest {
                 assertEquals(verified, reopened.read())
                 assertEquals(first.alias, verified.alias)
                 assertEquals(live, reopened.enrollment(verified).device)
+                assertEquals(protection, reopened.security(live.linkIdentity()))
                 assertTrue(verified.verified)
                 assertNull(keys.getKey(verified.alias, null).encoded)
                 assertThrows(SetupFailure::class.java) { reopened.enrollment(original) }
@@ -77,6 +83,7 @@ class ReaderCredentialsStorageTest {
             created.add(wrong.alias)
             check(prefs.edit().putString("reader", Json.encodeToString(wrong)).commit())
             assertThrows(SetupFailure::class.java) { reader.enrollment(wrong) }
+            assertThrows(IllegalStateException::class.java) { reader.security(approval.linkIdentity()) }
             assertThrows(SetupFailure::class.java) { reader.forget() }
             assertTrue(keys.containsAlias(wrong.alias))
             check(prefs.edit().putString("reader", Json.encodeToString(verified)).commit())
@@ -84,6 +91,7 @@ class ReaderCredentialsStorageTest {
             assertFalse(keys.containsAlias(first.alias))
             assertTrue(keys.containsAlias(wrong.alias))
             assertNull(reader.read())
+            assertThrows(IllegalArgumentException::class.java) { reader.security(approval.linkIdentity()) }
             assertThrows(SetupFailure::class.java) { reader.enrollment(verified) }
             assertEquals(mapOf("owner" to "unrelated"), prefs.all)
         } finally {

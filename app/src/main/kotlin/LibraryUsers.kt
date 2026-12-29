@@ -65,6 +65,12 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
     }
     private val local get() = if (sftp.readers.canLink) sftp.readers.issuer else sftp.enrollment
     val canListOwn get() = owner != null || sftp.readers.canLink
+    val standaloneDevice: OwnerDevice? get() {
+        val state = sftp.remote.state ?: return null
+        return if (state.readerRole != null) sftp.readers.device?.takeIf { it.matches(state) }?.linkIdentity()
+            else owner?.takeUnless { sftp.vault.pairedWith(it) }
+    }
+    fun localDevice(row: OwnerGrant) = local.device?.takeIf { row.grantId == roster?.here && row.matchesDeviceKey(it) }
     val canManage get() = owner?.let {
         sftp.vault.pairedWith(it) && sftp.vault.pairVerified && sftp.vault.pendingAdministrator == null && !sftp.vault.forgettingOwner
     } == true

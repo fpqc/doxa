@@ -105,6 +105,12 @@ internal class ReaderCredentials(context: Context) {
         if (current == after) current else persist(after)
     }
 
+    fun security(device: OwnerDevice): String = synchronized(lock) {
+        val record = requireNotNull(read())
+        check(record.device?.linkIdentity() == device)
+        deviceKeySecurity(store(), record.alias, device.publicData)
+    }
+
     fun enrollment(record: ReaderRecord): ReaderEnrollment = synchronized(lock) {
         val device = record.device ?: throw SetupFailure("Scan the owner’s approval before connecting.")
         val keys = store()

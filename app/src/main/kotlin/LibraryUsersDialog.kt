@@ -22,6 +22,13 @@ internal fun UserAccessEntry(sftp: LibrarySftp) {
     val users = sftp.users
     val activity = LocalActivity.current ?: return
     val enabled = !sftp.busy && !sftp.client.working && !users.busy
+    val reader = sftp.remote.readerRole != null
+    users.standaloneDevice?.let {
+        Text(if (reader) sftp.readers.request?.label ?: "Reader key" else "Device key",
+            style = MaterialTheme.typography.titleMedium)
+        Text(it.fingerprint, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+        DeviceKeySecurity(it, ownerProfile = !reader)
+    }
     if (users.canManage) {
         TextButton({ users.open(activity, users = true) }, enabled = enabled) { Text("Users") }
     }
@@ -95,6 +102,7 @@ internal fun UserAccessDialog(panel: LibraryUsers) {
                                 HorizontalDivider()
                                 val thisPhone = grant.grantId == roster.here
                                 DeviceDetails(grant, thisPhone)
+                                if (thisPhone) DeviceKeySecurity(panel.localDevice(grant), ownerProfile = grant.isOwner)
                                 if (!thisPhone && !grant.revoked && (user == null || user.status == "active"))
                                     TextButton({ revoke = grant }) { Text("Revoke device") }
                             }

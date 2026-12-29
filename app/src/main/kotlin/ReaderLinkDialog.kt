@@ -84,7 +84,11 @@ internal fun ReaderLinkDialog(link: ReaderLinks, owner: Boolean, onDismiss: () -
                                         ReaderFingerprint("This device · " + request?.label.orEmpty(), device.fingerprint)
                                     }
                                     if (device.role != "guest") Text("Your library owner can access personal reading data on the server.")
+                                    if (link.verified) request?.let {
+                                        Text("This device · " + it.label, style = MaterialTheme.typography.titleSmall)
+                                    }
                                     ReaderDetails(device)
+                                    DeviceKeySecurity(device.linkIdentity(), ownerProfile = false)
                                     Button({ scope.launch { link.connect() } }, enabled = !link.busy) {
                                         Text(if (link.verified) "Connect to library" else "Verify access and connect")
                                     }

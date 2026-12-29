@@ -82,6 +82,22 @@ class LibraryUsersTest {
         assertEquals(listOf(here), UserRoster(null, emptyList(), listOf(here), here.grantId).devices)
     }
 
+    @Test fun deviceProtectionMatchesOnlyTheExactLocalGrantAndKey() {
+        val person = user("friend")
+        val grant = device(person)
+        val pair = KeyPairGenerator.getInstance("EC").apply {
+            initialize(ECGenParameterSpec("secp256r1"))
+        }.generateKeyPair()
+        val local = OwnerDevice(status.binding, person.profileId, status.rootId, grant.grantId,
+            Base64.getEncoder().encodeToString(publicBlob(pair.public)))
+        every { grant.fingerprint } returns local.fingerprint
+        assertTrue(grant.matchesDeviceKey(local))
+        assertFalse(grant.matchesDeviceKey(local.copy(profileId = id())))
+        assertFalse(grant.matchesDeviceKey(local.copy(grantId = id())))
+        every { grant.fingerprint } returns "SHA256:" + "B".repeat(43)
+        assertFalse(grant.matchesDeviceKey(local))
+    }
+
     @Test fun recoveringAnExistingUserRestoresOneProfileAndNeverAssignsANewRole() {
         val pair = KeyPairGenerator.getInstance("EC").apply {
             initialize(ECGenParameterSpec("secp256r1"))

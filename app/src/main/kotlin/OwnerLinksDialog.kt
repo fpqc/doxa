@@ -235,7 +235,9 @@ private fun ColumnScope.OwnerPanel(
     TextButton({ details = !details }) { Text(if (details) "Hide connection details" else "Connection details") }
     if (details) {
         Endpoint(device.binding, device.profileId, device.rootId)
-        if (link.verified && !pending) DeviceFingerprint("This device", device.fingerprint)
+        Text(permission.title, style = MaterialTheme.typography.titleSmall)
+        if (claim == null) DeviceFingerprint("This device", device.fingerprint)
+        DeviceKeySecurity(device, ownerProfile = readerRole == null)
         Text("Grant ID\n${device.grantId}", style = MaterialTheme.typography.bodySmall)
         if (sftp.vault.pairedWith(device))
             Text("This device key is paired with the Owner key. To remove both, choose Manage access → Forget Owner key.",

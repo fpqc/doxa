@@ -121,11 +121,9 @@ internal class AndroidEnrollmentKeys(context: Context) : EnrollmentKeys {
         return OwnerEnrollment(device, SshSigner(key, publicKey) { check(read()?.device == device) })
     }
 
-    fun security(device: OwnerDevice): String {
+    fun security(device: OwnerDevice): String = synchronized(lock) {
         check(read()?.device == device)
-        val key = keys().getKey(device.alias, null) as PrivateKey
-        return sshKeySecurity(KeyFactory.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore")
-            .getKeySpec(key, KeyInfo::class.java))
+        deviceKeySecurity(keys(), device.alias, device.publicData)
     }
 
     override fun forget(record: EnrollmentRecord) = synchronized(lock) {
