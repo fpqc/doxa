@@ -129,7 +129,7 @@ internal enum class ReaderRole(val wire: String, val title: String, val detail: 
     MANAGER("manager", "Manager", "All Friend permissions, plus uploading, verifying and repairing the library, editing shared metadata and permanently deleting books for everyone.");
 
     companion object {
-        fun from(wire: String) = entries.single { it.wire == wire }
+        fun from(wire: String) = requireNotNull(entries.singleOrNull { it.wire == wire }) { "Invalid reader role" }
     }
 }
 
