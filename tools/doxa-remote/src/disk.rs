@@ -199,9 +199,6 @@ impl Dir {
         point("catalog-replaced")?;
         self.sync()
     }
-    pub fn replace_header(&self, b: &[u8]) -> Result<()> {
-        self.atomic("library.json", b, true)
-    }
     pub fn metadata(&self) -> Result<std::fs::Metadata> {
         Ok(self.0.metadata()?)
     }

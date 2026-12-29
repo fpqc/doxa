@@ -377,6 +377,11 @@ fn activate(root: &Dir, path: &str, id: &str, h: &mut V, a: &V) -> Result<()> {
     let live = grants.iter().filter(|g| g["revoked"] == false).count();
     ensure(live > 0 && (h["access"] == "gated" || live == 1), "DENIED")?;
     if h["access"] == "gated" {
+        // A retry may follow the rename but precede either directory sync.
+        root.sync()?;
+        if root.exists("handoffs")? {
+            root.sub("handoffs")?.sync()?;
+        }
         return Ok(());
     }
     ensure(root.sub("staging")?.entries()?.next().is_none(), "BUSY")?;
@@ -402,8 +407,10 @@ fn activate(root: &Dir, path: &str, id: &str, h: &mut V, a: &V) -> Result<()> {
     h["access"] = json!("gated");
     h["rootId"] = json!(root.identity()?);
     h["gateId"] = json!(gate_id()?);
+    // Even the first access switch must leave the strict fallback root clean.
+    root.dir("handoffs")?;
     ensure(rev == root.revision()?, "STALE")?;
-    root.replace_header(&canonical(h))
+    root.switch_access(&canonical(h))
 }
 
 // Administrative requests never enter the restricted dispatcher.

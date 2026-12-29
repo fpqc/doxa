@@ -117,6 +117,44 @@ def hold_writer(f, args):
                 proc.kill()
 
 
+def interrupted_activation(f):
+    # Keep the fixture gate, but start each run with a new personal root
+    # that has never been activated and has no handoff directory or links.
+    args = dict(profileId=f.profile, exclusive=True, expectedRevision=0,
+                grantId=f.owner["grantId"], fingerprint=f.owner["fingerprint"])
+
+    def start(at=None):
+        f.root = Path(tempfile.mkdtemp(dir=f.base))
+        initial = f.admin("init", profileId=f.profile)
+        f.admin("grant", **f.owner)
+        assert not (f.root / "handoffs").exists()
+        names = {p.name for p in f.root.iterdir()}
+        frame = packet("activate", args, expectedRootId=initial["rootId"], root=str(f.root))
+        f.invoke(["--admin"], frame, stop=at, trace=("write", "position-replace", "synced-dir"))
+        return names
+
+    start()
+    points = f.trace
+    assert points["write"] < points["position-replace"] < points["position-replaced"] < points["synced-dir"]
+    # The final synced-dir includes every preceding fault point, including
+    # creation of handoffs, staging, rename and both directory syncs.
+    count = points["synced-dir"] + 1
+    for index in range(count):
+        names = start(index)
+        committed = index >= points["position-replaced"]
+        assert f.admin("inspect")["access"] == ("gated" if committed else "personal")
+        assert not list(f.root.glob(".pending-*"))
+        if points["write"] <= index <= points["position-replace"]:
+            assert len(list((f.root / "handoffs").glob(".pending-*"))) == 1
+        call(f.gate, f.root, f.owner, "stat", deny=not committed)
+        assert f.admin("activate", **args)["access"] == "gated"
+        call(f.gate, f.root, f.owner, "stat")
+        assert f.admin("withdraw", **plan(f))["access"] == "fallback"
+        assert {p.name for p in f.root.iterdir()} == names | {"handoffs"}
+        call(f.gate, f.root, f.owner, "stat", deny="DENIED")
+    return count
+
+
 def interrupt(f, command, at=None):
     args = plan(f)
     if command == "reactivate":
@@ -144,9 +182,11 @@ if __name__ == "__main__":
             return Fixture(Path(tempfile.mkdtemp(dir=base)), sys.argv[1], keys)
 
         exercise(fresh())
+        activations = interrupted_activation(fresh())
         for cmd in ("withdraw", "reactivate"):
             points = interrupt(fresh(), cmd)
             assert len(points) == (5 if cmd == "withdraw" else 4), points
             for index in points.values():
                 interrupt(fresh(), cmd, index)
-        print("Cloud 3.6 owner fallback, frozen history, in-flight writer and 9 interrupted switches OK")
+        print(f"Cloud 3.6 owner fallback, frozen history, in-flight writer, {activations} interrupted "
+              "activations and 9 interrupted switches OK")
