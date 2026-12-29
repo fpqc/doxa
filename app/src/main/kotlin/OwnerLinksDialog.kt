@@ -250,6 +250,7 @@ private fun FirstOwnerSetup(sftp: LibrarySftp, device: OwnerDevice, ready: Boole
                 context.getSystemService(android.content.ClipboardManager::class.java)
                     .setPrimaryClip(android.content.ClipData.newPlainText("Owner public key", line))
             }, Modifier.fillMaxWidth()) { Text("Copy public key line") }
+            ExportPublicKeyButton(line, Modifier.fillMaxWidth(), enabled = ready)
             DeviceFingerprint("This device", device.fingerprint)
             var showLine by remember(line) { mutableStateOf(false) }
             TextButton({ showLine = !showLine }) { Text(if (showLine) "Hide public key line" else "Show public key line") }

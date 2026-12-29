@@ -87,6 +87,7 @@ private fun PublicLine(title: String, key: CloudKey) {
         context.getSystemService(android.content.ClipboardManager::class.java)
             .setPrimaryClip(android.content.ClipData.newPlainText(title, key.line()))
     }) { Text("Copy public key line") }
+    ExportPublicKeyButton(key.line())
 }
 
 @Composable
