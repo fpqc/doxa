@@ -272,7 +272,12 @@ To retire a phone completely, [revoke its device grant](#manage-users-and-device
 
 ## Add a reader
 
-Use **Enroll new device → For someone else** once per person. Each new approval creates a separate profile and links its first device. If a Friend or Manager already has a phone connected, use [Another phone](#another-phone) on that phone to keep the same history.
+Under **Enroll new device → For someone else**, choose how this phone should join.
+
+- **New user** creates a separate profile. Enter a name and choose a role.
+- **Existing user** adds a phone to the selected profile. Check the name, role and user ID. Friends and Managers share their reading history across devices. Guest history stays on each phone. Existing devices keep working. Change roles separately in **Manage access → Users**.
+
+A Friend or Manager with a working phone can also [link another phone](#another-phone) without involving the owner.
 
 Before you start, the library needs Cloud Librarian with [QR invitations enabled](#enable-qr-invitations-on-the-server). The verified owner phone needs a [saved Owner key](#create-the-owner-key) for the account. Keep the key on that phone. There is no public sign-up.
 
@@ -285,10 +290,10 @@ Before you start, the library needs Cloud Librarian with [QR invitations enabled
 Friends and Managers can link devices to their own profiles. Only an Owner key can add readers or change permissions. A Manager can delete a book for everyone. An administrator with direct access to the server files can read synced data, including notes and shelves.
 
 1. On the new phone open the cloud button and choose **Link devices → Join as a reader**. Enter a **Device name** and select **Create reader request**. This phone creates its own key. Leave its request QR and device fingerprint on screen.
-2. On the owner phone choose **Enroll new device → For someone else**. Enter **Person’s name** and choose Guest, Friend or Manager.
+2. On the owner phone choose **Enroll new device → For someone else**. Complete **New user** or choose a person under **Existing user**. Authenticate if asked to load the user list.
 3. Choose **Scan reader request**. Compare the device name and complete fingerprint on both phones. Confirm only an exact match, tap **Authorize device** and authenticate. Wait for **Reader approved**.
 4. On the new phone choose **Scan approval** and scan the owner phone’s response. Under **Reader access**, compare the role, SSH server, host fingerprint, library, profile and device fingerprint against the owner phone. If everything matches, choose **Verify access and connect**.
-5. Once the new phone opens the intended library, the owner can choose **Done · Add another reader**.
+5. Once the new phone opens the intended library, the owner can close the approval. If the old phone was lost, [revoke that device](#manage-users-and-devices).
 
 Both QR codes carry public data. The request shows the device name and public key. The approval includes the connection details and exact grant for that key. Neither contains a password or private key. Only the phone holding the matching private key can use the grant.
 
@@ -298,7 +303,7 @@ Both QR codes carry public data. The request shows the device name and public ke
 
 - **Manage access → My devices** lists phones on your profile. From another connected phone, the owner, a Friend or a Manager can select **Revoke device** for a lost phone. Check the name and fingerprint first. Other linked phones keep working. Existing downloads remain on the removed phone.
 - **Manage access → Users** requires an Owner key. Choose a person, then **View devices** to review or revoke one phone. **Change permission** affects every linked device for that person. The owner profile always has Manager permissions.
-- To replace a lost phone, choose **Users → existing active reader → Recover a device**. Scan the new phone’s [reader request](#add-a-reader), compare fingerprints and choose **Restore access**. This keeps the profile, permission and history. Verify the new phone, then revoke the lost device under **View devices**.
+- To replace a lost phone, choose **Users → existing active reader → Recover a device**. Scan the new phone’s [reader request](#add-a-reader), compare fingerprints and choose **Authorize device**. This keeps the profile, permission and history. Verify the new phone, then revoke the lost device under **View devices**.
 - **Revoke access** blocks the selected person’s devices and open invitations. Check the device count before confirming. Existing downloads and reading history remain. Adding the person again starts a separate profile.
 - A change to Guest leaves remote history on the server. Guest activity stays on the phone. If a reply gets lost, refresh the list and use **Review pending change** before retrying. **Forget local retry** cannot undo a server change.
 

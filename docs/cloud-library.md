@@ -22,7 +22,7 @@ Friends and Managers can link another phone to their own profile under **Link de
 
 ### Share with another reader
 
-For a separate reading history, use [Add a reader](ssh-access.md#add-a-reader). The library needs Cloud Librarian with linking enabled. The owner needs a saved Owner key. On the new phone, **Link devices → Join as a reader** displays a public request. On the owner phone, choose **Enroll new device → For someone else**, enter a name, choose a role and scan the request. Compare the device fingerprints and tap **Authorize device**. The reader scans the approval and verifies the connection. Neither QR contains a secret.
+For a separate reading history, use [Add a reader](ssh-access.md#add-a-reader). The library needs Cloud Librarian with linking enabled. The owner needs a saved Owner key. On the new phone, **Link devices → Join as a reader** displays a public request. On the owner phone, choose **Enroll new device → For someone else**. For **New user**, enter a name and role. For **Existing user**, select the profile and check its current role. Scan the request. Compare the device fingerprints and tap **Authorize device**. The reader scans the approval and verifies the connection. Neither QR contains a secret.
 
 - **Guest** can browse and download. Reading data stays on the phone.
 - **Friend** also syncs personal reading data and shelves.
