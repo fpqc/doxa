@@ -526,7 +526,7 @@ pub(super) fn destructive(
         if let Some(grant) = grant
             && !ops.exists(op)?
         {
-            grant.bind_operation(root, op)?;
+            grant.bind_delete(root, op, &intent)?;
         }
         let j = ops.dir(op)?;
         j.lock_operation()?;

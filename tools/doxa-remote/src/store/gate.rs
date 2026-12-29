@@ -190,11 +190,27 @@ impl Grant {
         device_summary(root, &header, &actual, &u)
     }
 
-    pub(super) fn bind_operation(&self, root: &Dir, op: &str) -> Result<()> {
+    fn bind_operation(&self, root: &Dir, op: &str) -> Result<()> {
         ensure(self.shared_writer(), "DENIED")?;
         root.sub("operations")?
             .mkdir(op)?
             .put("issuer.json", &canonical(&self.issuer()?))
+    }
+
+    // A delete has no uploaded parts. Publish its issuer and intent together
+    // under the publication lock. A crash before rename leaves only a staged
+    // leftover, never an empty or issuer-only journal that blocks status.
+    pub(super) fn bind_delete(&self, root: &Dir, op: &str, intent: &V) -> Result<()> {
+        ensure(self.shared_writer(), "DENIED")?;
+        let staging = root.sub("staging")?;
+        let mut nonce = [0; 16];
+        File::open("/dev/urandom")?.read_exact(&mut nonce)?;
+        let name = format!(".pending-{:032x}", u128::from_le_bytes(nonce));
+        let staged = staging.mkdir(&name)?;
+        staged.put("issuer.json", &canonical(&self.issuer()?))?;
+        staged.put("intent.json", &canonical(intent))?;
+        point("delete-journal")?;
+        staging.publish(&name, &root.sub("operations")?, op)
     }
 
     // An operation remains bound to its issuing grant even after a lost reply.

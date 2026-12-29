@@ -194,6 +194,23 @@ def interruptions(base, keys):
     run = sp.run([f.gate, *device(f.root, f.writer)], input=frame(f), capture_output=True,
                  timeout=10, check=True, env=dict(os.environ, SSH_ORIGINAL_COMMAND="false", DOXA_TRACE="1"))
     stages = {name: int(i) for i, name in (line.split() for line in run.stderr.decode().splitlines())}
+    # Before the journal rename, no authoritative intent or revision exists.
+    # Even a complete staged copy must not authorize finalization or deletion.
+    issuer, intent = [int(i) for i, name in (line.split() for line in run.stderr.decode().splitlines())
+                      if name == "write" and int(i) < stages["delete-journal"]]
+    for point, at in (("issuer", issuer), ("intent", intent), ("delete-journal", stages["delete-journal"])):
+        f = setup(base / point, keys, "manager")
+        before = snapshot(f.bundle)
+        f.invoke(device(f.root, f.writer), frame(f), stop=at)
+        assert not (f.root / "operations" / f.op).exists()
+        assert call(f.gate, f.root, f.writer, "status", dict(scope=f.scope), operation=f.op)["state"] == "absent"
+        call(f.gate, f.root, f.writer, "commit", dict(scope=f.scope, finalizeOnly=True), operation=f.op, deny=True)
+        delete(f, f.writer, dict(scope=f.scope), deny=True)
+        assert snapshot(f.bundle) == before and call(f.gate, f.root, f.writer, "stat")["revision"] == 2
+        leftover = snapshot(f.root / "staging")
+        assert leftover
+        assert delete(f, f.writer, f.args)["state"] == "tombstoned"
+        assert snapshot(f.root / "staging") == leftover
     for point, state in (("dirty", "aborted"), ("marked-dirty", "aborted"),
                          ("tombstoned", "removalPending"), ("receipt", "tombstoned"),
                          ("receipted", "tombstoned"), ("marked-clean", "tombstoned")):
@@ -212,7 +229,7 @@ def interruptions(base, keys):
         else:
             call(f.gate, f.root, f.other, "read", book.ref, deny=True)
     metadata_after_intent(base, keys, stages["dirty"])
-    print("Cloud 3.5 six deletion boundaries and intervening shared metadata edits OK")
+    print("Cloud 3.5 nine deletion boundaries and intervening shared metadata edits OK")
 
 
 if __name__ == "__main__":
