@@ -1,0 +1,155 @@
+package io.github.fpqc.doxa
+
+import android.content.Context
+import android.security.keystore.KeyInfo
+import android.security.keystore.KeyProperties.KEY_ALGORITHM_EC
+import android.security.keystore.KeyProperties.ORIGIN_GENERATED
+import android.security.keystore.KeyProperties.PURPOSE_SIGN
+import io.github.fpqc.doxa.cloudlibrary.SshSigner
+import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
+import io.github.fpqc.doxa.cloudlibrary.v4.ReaderDevice
+import io.github.fpqc.doxa.cloudlibrary.v4.ReaderEnrollment
+import io.github.fpqc.doxa.cloudlibrary.v4.ReaderRequest
+import java.security.KeyFactory
+import java.security.KeyStore
+import java.security.PrivateKey
+import java.util.Base64
+import java.util.UUID
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+private fun readerAlias(keyId: String): String {
+    val id = UUID.fromString(keyId)
+    require(id.version() == 4 && id.variant() == 2 && id.toString() == keyId)
+    return "doxa.reader.v4.$keyId"
+}
+
+/** Public fields only. The alias is derived locally, never supplied by either QR code. */
+@Serializable
+internal data class ReaderRecord(
+    val request: ReaderRequest,
+    val device: ReaderDevice? = null,
+    val verified: Boolean = false,
+    val keyId: String,
+) {
+    init {
+        readerAlias(keyId)
+        require(device == null || request.publicData == device.publicData)
+        require(!verified || device != null)
+    }
+
+    val alias get() = readerAlias(keyId)
+
+    fun bind(approval: ReaderDevice): ReaderRecord {
+        if (request.publicData != approval.publicData || device != null && device != approval)
+            throw SetupFailure("This approval does not match the saved request. Scan the approval for this phone.")
+        return copy(device = approval)
+    }
+}
+
+internal class ReaderCredentials(context: Context) {
+    private val prefs = context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
+    private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+
+    fun read(): ReaderRecord? = synchronized(lock) {
+        prefs.getString(READER, null)?.let { Json.decodeFromString<ReaderRecord>(it) }
+    }
+
+    private fun persist(record: ReaderRecord): ReaderRecord {
+        check(prefs.edit().putString(READER, Json.encodeToString(record)).remove(CREATING).commit())
+        return record
+    }
+
+    fun create(label: String): ReaderRecord = synchronized(lock) {
+        if (read() != null) throw SetupFailure("A reader key already exists. Finish linking or forget it before starting again.")
+        if (label.isBlank() || label.any(Char::isISOControl) ||
+            runCatching { label.encodeToByteArray(throwOnInvalidSequence = true).size }.getOrDefault(65) > 64)
+            throw SetupFailure("Enter a device name of up to 64 UTF-8 bytes without control characters.")
+        val keys = store()
+        // No request QR is shown until the record is durable. Resume the same
+        // unpublished key after process death without overwriting an existing alias.
+        val id = prefs.getString(CREATING, null) ?: UUID.randomUUID().toString().also {
+            check(!keys.containsAlias(readerAlias(it)))
+            check(prefs.edit().putString(CREATING, it).commit())
+        }
+        val alias = readerAlias(id)
+        if (!keys.containsAlias(alias)) generateEnrollmentKey(keys, alias)
+        val publicData = Base64.getEncoder().encodeToString(blob(keys, alias))
+        val record = ReaderRecord(ReaderRequest(publicData, label), keyId = id)
+        privateHandle(keys, alias)
+        persist(record)
+    }
+
+    fun accept(before: ReaderRecord, device: ReaderDevice): ReaderRecord = synchronized(lock) {
+        val current = requireCurrent(before)
+        val after = current.bind(device)
+        if (current == after) current else persist(after)
+    }
+
+    fun enrollment(record: ReaderRecord): ReaderEnrollment = synchronized(lock) {
+        val device = record.device ?: throw SetupFailure("Scan the owner’s approval before connecting.")
+        val keys = store()
+        requireCurrent(record)
+        val publicKey = checkedBlob(keys, record)
+        val handle = privateHandle(keys, record.alias)
+        ReaderEnrollment(device, SshSigner(handle, publicKey) {
+            synchronized(lock) {
+                // A verified connection may reconnect with this signer. A forgotten
+                // or replaced grant must never sign using a previously opened handle.
+                requireCurrent(record)
+                checkedBlob(store(), record)
+                Unit
+            }
+        })
+    }
+
+    fun markVerified(before: ReaderRecord): ReaderRecord = synchronized(lock) {
+        requireNotNull(before.device)
+        val current = requireCurrent(before)
+        if (current.verified) current else persist(current.copy(verified = true))
+    }
+
+    fun forget() = synchronized(lock) {
+        val record = read() ?: return@synchronized
+        val keys = store()
+        if (keys.containsAlias(record.alias)) {
+            checkedBlob(keys, record)
+            keys.deleteEntry(record.alias)
+        }
+        check(prefs.edit().remove(READER).commit())
+    }
+
+    private fun requireCurrent(before: ReaderRecord): ReaderRecord {
+        val current = read()
+        if (current == null || current != before && !(current.verified && current.copy(verified = false) == before))
+            throw SetupFailure("The saved reader key or approval changed. Reopen Cloud Library before retrying.")
+        return current
+    }
+
+    private fun blob(keys: KeyStore, alias: String): ByteArray {
+        val certificate = keys.getCertificate(alias) ?: throw SetupFailure(
+            "Android cannot find this reader key. Forget it and ask the owner to approve a new request.")
+        return publicBlob(certificate.publicKey)
+    }
+
+    private fun checkedBlob(keys: KeyStore, record: ReaderRecord) = blob(keys, record.alias).also {
+        if (Base64.getEncoder().encodeToString(it) != record.request.publicData)
+            throw SetupFailure("The Android reader key and request do not match. Check the saved device fingerprint.")
+    }
+
+    private fun privateHandle(keys: KeyStore, alias: String): PrivateKey {
+        val key = keys.getKey(alias, null) as? PrivateKey ?: throw SetupFailure(
+            "Android cannot open this reader key. Forget it and ask the owner to approve a new request.")
+        val info = KeyFactory.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore").getKeySpec(key, KeyInfo::class.java)
+        check(key.encoded == null && !info.isUserAuthenticationRequired && info.keystoreAlias == alias &&
+            info.origin == ORIGIN_GENERATED && info.purposes == PURPOSE_SIGN)
+        return key
+    }
+
+    private companion object {
+        const val READER = "reader"
+        const val CREATING = "reader.creating"
+        val lock = Any()
+    }
+}

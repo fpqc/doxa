@@ -46,6 +46,21 @@ internal fun ownerAlias(binding: Binding, profile: String, root: String, grant: 
 
 private val OwnerDevice.alias get() = ownerAlias(binding, profileId, rootId, grantId)
 
+/** Generate a signing handle in Android Keystore and return only the SSH public blob. */
+internal fun generateEnrollmentKey(store: KeyStore, alias: String): String {
+    check(!store.containsAlias(alias))
+    val spec = KeyGenParameterSpec.Builder(alias, PURPOSE_SIGN)
+        .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+        .setDigests(DIGEST_SHA256)
+        .build()
+    val pair = KeyPairGenerator.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore")
+        .apply { initialize(spec) }.generateKeyPair()
+    val info = KeyFactory.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore")
+        .getKeySpec(pair.private, KeyInfo::class.java)
+    check(pair.private.encoded == null && !info.isUserAuthenticationRequired)
+    return Base64.getEncoder().encodeToString(publicBlob(pair.public))
+}
+
 /** This slot can never import an administrator key or replace the phone's personal SFTP identity. */
 internal class AndroidEnrollmentKeys(context: Context) : EnrollmentKeys {
     private val prefs = context.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
@@ -69,16 +84,7 @@ internal class AndroidEnrollmentKeys(context: Context) : EnrollmentKeys {
             }
             check(!store.containsAlias(alias))
             check(prefs.edit().putString("creating", alias).commit())
-            val spec = KeyGenParameterSpec.Builder(alias, PURPOSE_SIGN)
-                .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
-                .setDigests(DIGEST_SHA256)
-                .build()
-            val pair = KeyPairGenerator.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore")
-                .apply { initialize(spec) }.generateKeyPair()
-            val info = KeyFactory.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore")
-                .getKeySpec(pair.private, KeyInfo::class.java)
-            check(pair.private.encoded == null && !info.isUserAuthenticationRequired)
-            val publicData = Base64.getEncoder().encodeToString(publicBlob(pair.public))
+            val publicData = generateEnrollmentKey(store, alias)
             val device = OwnerDevice(binding, profileId, rootId, grantId, publicData)
             val record = EnrollmentRecord(device, claimId = claimId, claimLabel = claimLabel)
             check(prefs.edit().putString("owner", Json.encodeToString(record)).remove("creating").commit())
