@@ -127,6 +127,8 @@ internal class PrimaryLibrary(
     var hidden by mutableStateOf<Set<String>>(emptySet())
     var index by mutableStateOf<Inventory?>(null)
     var working by mutableStateOf(false)
+    var refreshing by mutableStateOf(false)
+        private set
     val library get()=manager.state?.binding?.libraryId
     val remote get()=manager.provider ?: throw SetupFailure("Sign in to resume.")
     private var confirmedProvider by mutableStateOf<RemoteProvider?>(null)
@@ -408,10 +410,15 @@ internal class PrimaryLibrary(
         }
     }
 
-    private fun launch(title:String, trigger: LibraryAction = LibraryAction.OTHER, action:suspend ()->Unit) {
+    private fun launch(
+        title: String,
+        trigger: LibraryAction = LibraryAction.OTHER,
+        onComplete: (() -> Unit)? = null,
+        action: suspend () -> Unit,
+    ) {
         val requestedBinding = manager.state
         val requestedSession = manager.provider
-        scope.launch(Dispatchers.IO) {
+        val job = scope.launch(Dispatchers.IO) {
             loaded.await()
             lock.withLock {
                 val session = manager.provider
@@ -453,6 +460,7 @@ internal class PrimaryLibrary(
                 }
             }
         }
+        if (onComplete != null) job.invokeOnCompletion { onComplete() }
     }
     var hidePrompt by mutableStateOf<List<RecentFileItem>>(emptyList())
     fun hideLocal(rows:List<RecentFileItem>) {
@@ -684,7 +692,13 @@ internal class PrimaryLibrary(
         }
     }
 
-    fun pullInventory()=launch("Refresh library", LibraryAction.REFRESH) { refreshNow() }
+    fun pullInventory() {
+        if (refreshing) return
+        // Include time queued behind a transfer. Session changes and cancellation can
+        // end the job before its action runs, so clear the indicator on completion.
+        refreshing = true
+        launch("Refresh library", LibraryAction.REFRESH, onComplete = { refreshing = false }) { refreshNow() }
+    }
 
     fun audit()=launch("Verify library") {
         if (!allowManagement()) return@launch

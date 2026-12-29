@@ -19,13 +19,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,10 +126,38 @@ fun SharedAndroidUnifiedScaffold(
             label = "UnifiedLibrarySharedAxis",
         ) { displayedSection ->
             if (canPullToSync) {
+                val state = rememberPullToRefreshState()
+                // A cached response can finish before the next frame. Let the pull
+                // settle before retracting, without delaying the refresh itself.
+                var settling by remember { mutableStateOf(false) }
+                LaunchedEffect(settling) {
+                    if (settling) {
+                        delay(350)
+                        settling = false
+                    }
+                }
+                val refreshing = isRefreshing || settling
                 PullToRefreshBox(
-                    isRefreshing = isRefreshing,
-                    onRefresh = onRefresh,
+                    state = state,
+                    isRefreshing = refreshing,
+                    onRefresh = {
+                        if (!refreshing) {
+                            settling = !reduceMotion
+                            onRefresh()
+                        }
+                    },
                     modifier = Modifier.fillMaxSize().testTag("UnifiedLibraryPullToRefresh"),
+                    indicator = {
+                        // Section content owns the insets. The overlay would otherwise
+                        // animate behind the app bar and only peek out on overscroll.
+                        PullToRefreshDefaults.Indicator(
+                            state = state,
+                            isRefreshing = refreshing,
+                            modifier = Modifier.align(Alignment.TopCenter)
+                                .padding(top = padding.calculateTopPadding())
+                                .testTag("UnifiedLibraryRefreshIndicator"),
+                        )
+                    },
                 ) { sectionContent(displayedSection, padding) }
             } else {
                 sectionContent(displayedSection, padding)

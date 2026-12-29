@@ -631,7 +631,7 @@ fun UnifiedLibraryScreen(
                     onAddAudiobook = { showAudiobookAddSheet = true },
                     onNewShelf = viewModel::showCreateShelfDialog,
                     canPullToSync = (canPullToSync || sftp?.remote?.state != null) && !cloudLibraryDemo.enabled,
-                    isRefreshing = uiState.isRefreshing || sftp?.busy == true,
+                    isRefreshing = uiState.isRefreshing || sftp?.client?.refreshing == true,
                     onRefresh = {
                         if (sftp?.connected == true) sftp.client.pullInventory()
                         else if (sftp?.remote?.state != null) sftp.requireSignIn()

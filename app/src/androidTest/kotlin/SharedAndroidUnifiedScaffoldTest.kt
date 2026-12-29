@@ -1,12 +1,25 @@
 package io.github.fpqc.doxa
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection
 import io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedScaffold
@@ -66,6 +79,28 @@ class SharedAndroidUnifiedScaffoldTest {
         composeTestRule.onAllNodesWithTag("UnifiedLibraryPullToRefresh").assertCountEquals(0)
     }
 
+    @Test
+    fun instantRefreshSettlesBelowAppBarThenRetracts() {
+        var requests = 0
+        setScaffold(
+            section = MobileUnifiedLibrarySection.LIBRARY,
+            canPullToSync = true,
+            onRefresh = { requests++ },
+        )
+        val spinner = hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.onNodeWithTag("UnifiedLibraryPullToRefresh").performTouchInput {
+            swipeDown(startY = height * 0.3f, endY = height * 0.95f)
+        }
+        composeTestRule.mainClock.advanceTimeBy(240)
+        composeTestRule.runOnIdle { assertThat(requests).isEqualTo(1) }
+        val bounds = composeTestRule.onNode(spinner, useUnmergedTree = true)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertThat(bounds.top.value).isAtLeast(84f)
+        composeTestRule.mainClock.advanceTimeBy(1200)
+        composeTestRule.onAllNodes(spinner, useUnmergedTree = true).assertCountEquals(0)
+    }
+
     private fun setScaffold(
         section: MobileUnifiedLibrarySection,
         showingShelf: Boolean = false,
@@ -84,9 +119,13 @@ class SharedAndroidUnifiedScaffoldTest {
                     onImport = onImport,
                     onAddAudiobook = {},
                     onNewShelf = {},
-                    topBar = {},
+                    topBar = { Box(Modifier.height(84.dp)) },
                     bottomBar = {},
-                    sectionContent = { _, _ -> },
+                    sectionContent = { _, padding ->
+                        Box(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+                            Box(Modifier.height(2000.dp))
+                        }
+                    },
                     canPullToSync = canPullToSync,
                     onRefresh = onRefresh,
                 )
