@@ -48,6 +48,7 @@ tasks.register<Test>("checkCatalogInterop") {
         includeTestsMatching("*.RemoteSetupTest.sftpOnlyLoopback")
         includeTestsMatching("*.OwnerBootstrapTest")
         includeTestsMatching("*.OwnerEnrollmentTest")
+        includeTestsMatching("*.ReaderEnrollmentTest")
     }
     val assets = rootProject.layout.projectDirectory.dir("app/build/generated/doxaRemote/assets/doxa-remote")
     inputs.dir(assets)

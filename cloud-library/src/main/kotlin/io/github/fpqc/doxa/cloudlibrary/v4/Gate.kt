@@ -17,6 +17,25 @@ internal fun commandPath(path: String): String {
     return path
 }
 
+/** Validate the canonical P-256 SSH wire blob before displaying any device fingerprint. */
+internal fun deviceFingerprint(publicData: String): String {
+    require(publicData.length == 140)
+    val blob = Base64.getDecoder().decode(publicData)
+    require(blob.size == 104 && Base64.getEncoder().encodeToString(blob) == publicData)
+    val stream = DataInputStream(blob.inputStream())
+    fun field(length: Int): ByteArray {
+        require(stream.readInt() == length)
+        return ByteArray(length).also { stream.readFully(it) }
+    }
+    require(field(P256.length).contentEquals(P256.encodeToByteArray()))
+    require(field(8).contentEquals("nistp256".encodeToByteArray()))
+    val point = field(65)
+    require(point[0] == 4.toByte() && stream.read() == -1)
+    SECNamedCurves.getByName("secp256r1").curve.decodePoint(point)
+    val digest = MessageDigest.getInstance("SHA-256").digest(blob)
+    return "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(digest)
+}
+
 /** Only the server owner installs this line. No device-provided labels or options enter it. */
 internal class GateGrant(
     val owner: OwnerIdentity,
@@ -30,21 +49,7 @@ internal class GateGrant(
 
     init {
         commandPath(owner.binding.root)
-        require(publicData.length == 140)
-        val blob = Base64.getDecoder().decode(publicData)
-        require(blob.size == 104 && Base64.getEncoder().encodeToString(blob) == publicData)
-        val stream = DataInputStream(blob.inputStream())
-        fun field(length: Int): ByteArray {
-            require(stream.readInt() == length)
-            return ByteArray(length).also { stream.readFully(it) }
-        }
-        require(field(P256.length).contentEquals(P256.encodeToByteArray()))
-        require(field(8).contentEquals("nistp256".encodeToByteArray()))
-        val point = field(65)
-        require(point[0] == 4.toByte() && stream.read() == -1)
-        SECNamedCurves.getByName("secp256r1").curve.decodePoint(point)
-        val digest = MessageDigest.getInstance("SHA-256").digest(blob)
-        fingerprint = "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(digest)
+        fingerprint = deviceFingerprint(publicData)
     }
 
     fun line(home: String): String {
@@ -295,7 +300,10 @@ internal class GateProvider private constructor(
 ) : BoundProvider(host, state, readOnly = !grant.access.managesLibrary), ProfileStore, StreamingInventory {
     override val access = grant.access
     override val profileReader = ProfileReader(this)
-    init { this.state = state.copy(profileKey = profileReader.accessKey, profileId = profileReader.profileId) }
+    init {
+        this.state = state.copy(profileKey = profileReader.accessKey, profileId = profileReader.profileId,
+            readerRole = access.role.takeUnless { it == "owner" })
+    }
     val links get() = OwnerLinks(access) { command, args ->
         synchronized(this) {
             if (closed || !host.connected) throw CloudConnectionLost()

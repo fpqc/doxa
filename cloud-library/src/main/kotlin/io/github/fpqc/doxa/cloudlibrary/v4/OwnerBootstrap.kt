@@ -124,7 +124,7 @@ class OwnerBootstrap internal constructor(
         return current(active).snapshot()
     }
 
-    /** Separate opt-in for a dedicated account and the exclusively managed Doxa SSH key file. */
+    /** Explicit opt-in for the Doxa section of the account’s SSH key file. */
     @Synchronized fun enableLinks(expected: OwnerStatus, approved: Boolean, exclusive: Boolean): OwnerStatus {
         require(approved && exclusive && expected.gated)
         requireClean(expected)
@@ -144,6 +144,22 @@ class OwnerBootstrap internal constructor(
         val row = RosterEntry(status.owner, status.rootId, device.grantId, device.fingerprint, false)
         require(row in admin.roster())
         return current(recovered.snapshot(), allowNewer = true).snapshot()
+    }
+
+    /** Retry a lost reply with the same saved plan. Only the matching admin receipt can resume it. */
+    @Synchronized fun assignReader(
+        plan: ReaderAssignment, comparedFingerprint: String, confirmed: Boolean,
+    ): ReaderDevice {
+        require(confirmed && comparedFingerprint == plan.request.fingerprint)
+        val status = current(plan.expected, allowNewer = true)
+        requireClean(status.snapshot())
+        val device = plan.device
+        val grant = device.grant
+        val assigned = admin.assign(grant, plan.request.label, createProfile = true, confirmed = true)
+        val row = RosterEntry(grant.owner, grant.rootId, grant.grantId, grant.fingerprint, false, grant.role)
+        require(row in admin.roster())
+        current(assigned.snapshot(), allowNewer = true)
+        return device
     }
 
     /** Retry even if the roster already says revoked. Managed line cleanup may still be pending. */

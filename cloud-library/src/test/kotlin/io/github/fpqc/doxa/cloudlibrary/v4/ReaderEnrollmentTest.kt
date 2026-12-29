@@ -1,0 +1,237 @@
+package io.github.fpqc.doxa.cloudlibrary.v4
+
+import io.github.fpqc.doxa.cloudlibrary.SshSigner
+import io.github.fpqc.doxa.cloudlibrary.UntrustedServer
+import io.github.fpqc.doxa.cloudlibrary.v3.*
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.nio.ByteBuffer
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
+import java.util.Base64
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.uuid.Uuid
+import kotlinx.serialization.json.*
+import org.apache.sshd.common.AttributeRepository.AttributeKey
+import org.apache.sshd.common.config.keys.PublicKeyEntry
+import org.apache.sshd.server.SshServer
+import org.apache.sshd.server.command.AbstractCommandSupport
+import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class ReaderEnrollmentTest {
+    @get:Rule val temp = TemporaryFolder()
+    private fun id() = UUID.randomUUID().toString()
+    private val binding = Binding("127.0.0.1", 22, "reader", "SHA256:" + "A".repeat(43), "/books", id())
+    private val status = OwnerStatus(binding, id(), "1-2", 4L, true)
+
+    private class Phone(label: String) {
+        private val pair = KeyPairGenerator.getInstance("EC").apply {
+            initialize(ECGenParameterSpec("secp256r1"))
+        }.generateKeyPair()
+        val request = ReaderRequest(PublicKeyEntry.toString(pair.public).substringAfter(' '), label)
+        val signer = SshSigner(pair.private, Base64.getDecoder().decode(request.publicData))
+    }
+
+    private fun frame(render: ((ByteArray) -> Unit) -> Unit): ByteArray {
+        lateinit var original: ByteArray
+        lateinit var copy: ByteArray
+        render { original = it; copy = it.copyOf() }
+        assertTrue(original.all { it == 0.toByte() })
+        return copy
+    }
+
+    @Test fun publicCodesBindTheLocalKeyAndNeverRequestOrOfferOwnerPermissions() {
+        val phone = Phone("טלפון")
+        val request = phone.request
+        val raw = frame(request::render)
+        val input = ByteBuffer.wrap(raw)
+        val header = decode(ByteArray(input.int).also { input.get(it) })
+        assertEquals(setOf("schema", "kind", "label"), header.keys)
+        assertArrayEquals(Base64.getDecoder().decode(request.publicData), raw.copyOfRange(input.position(), raw.size))
+        assertEquals(request, ReaderRequest.parse(raw))
+        assertTrue(raw.all { it == 0.toByte() })
+        val plan = ReaderAssignment.create(status, request, "friend")
+        val device = plan.device
+        assertNotEquals(status.profileId, device.profileId)
+        assertEquals(request.fingerprint, device.fingerprint)
+        val approval = frame(device::render)
+        assertEquals(device, ReaderDevice.parse(approval, request))
+        assertTrue(approval.all { it == 0.toByte() })
+        assertThrows(SetupFailure::class.java) { OwnerJoin.parse(frame(device::render)) }
+        assertThrows(SetupFailure::class.java) { ReaderDevice.parse(frame(request::render), request) }
+        assertThrows(SetupFailure::class.java) { ReaderDevice.parse(frame(device::render), Phone("Other").request) }
+        assertThrows(SetupFailure::class.java) { ReaderEnrollment(device, Phone("Other").signer).verify() }
+        assertThrows(IllegalArgumentException::class.java) { request.copy(label = "one\ntwo") }
+        assertThrows(IllegalArgumentException::class.java) { request.copy(label = "א".repeat(33)) }
+        assertThrows(IllegalArgumentException::class.java) { device.copy(role = "owner") }
+        assertThrows(IllegalArgumentException::class.java) { device.copy(grantId = device.profileId) }
+        assertThrows(IllegalArgumentException::class.java) { device.copy(binding = binding.copy(root = "/" + "x".repeat(2048))) }
+        assertThrows(IllegalArgumentException::class.java) { ReaderAssignment.create(status.copy(gated = false), request, "guest") }
+        assertThrows(IllegalArgumentException::class.java) { ReaderAssignment.create(status.copy(revision = 5), request, "friend") }
+        assertThrows(IllegalArgumentException::class.java) { ReaderAssignment.create(status, request, "owner") }
+        val bad = frame(request::render)
+        for (bytes in listOf(frame(device::render), bad + 0.toByte(), bad.dropLast(1).toByteArray(),
+                bad.copyOf().apply { this[lastIndex - 64] = 0 }, ByteArray(4), ByteArray(4096))) {
+            assertThrows(SetupFailure::class.java) { ReaderRequest.parse(bytes) }
+            assertTrue(bytes.all { it == 0.toByte() })
+        }
+    }
+
+    @Test fun offlineReconnectRequiresTheCompletePersistedGrant() {
+        val request = ReaderRequest(newDevicePublicKey(), "Reader")
+        val owner = ConnectionState(binding, Mode.RESTRICTED, rootId = status.rootId, profileId = status.profileId)
+        val legacy = Json.encodeToString(ConnectionState.serializer(), owner)
+        assertFalse("readerRole" in Json.parseToJsonElement(legacy).jsonObject)
+        assertNull(Json.decodeFromString(ConnectionState.serializer(), legacy).readerRole)
+        for (role in listOf("guest", "friend", "manager")) {
+            val device = ReaderAssignment.create(status, request, role).device
+            val state = owner.copy(profileId = device.profileId, readerRole = role,
+                profileKey = ProfileReader.key(device.grant.access))
+            val stored = Json.encodeToString(ConnectionState.serializer(), state)
+            assertTrue(device.matches(Json.decodeFromString(ConnectionState.serializer(), stored)))
+            assertFalse(device.copy(grantId = id()).matches(state))
+            for (other in listOf(
+                owner, state.copy(mode = Mode.SFTP), state.copy(mode = Mode.SHELL),
+                state.copy(binding = binding.copy(port = 2222)), state.copy(binding = binding.copy(libraryId = id())),
+                state.copy(rootId = "1-3"), state.copy(profileId = id()), state.copy(profileKey = null),
+                state.copy(readerRole = null), state.copy(readerRole = "owner"),
+                state.copy(readerRole = if (role == "friend") "guest" else "friend"),
+            )) assertFalse(device.matches(other))
+        }
+    }
+
+    private class DropAssignmentReply(private val host: Host) : Host by host {
+        override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T {
+            val bytes = request.readBytes()
+            val result = host.execute(command, bytes.inputStream(), consume)
+            if (bytes.inputStream().frame().text("command") == "assign") throw IOException("Lost approval")
+            return result
+        }
+    }
+
+    /** Only the public key of an installed managed line can reach that grant's forced command. */
+    private fun GateFixture.restrictedServer(grants: Map<String, GateGrant>) = SshServer.setUpDefaultServer().apply {
+        host = binding.host
+        port = 0
+        keyPairProvider = SimpleGeneratorHostKeyProvider(temp.root.resolve("host").toPath())
+        val selected = AttributeKey<Host>()
+        setPublickeyAuthenticator { user, presented, session ->
+            val grant = grants[PublicKeyEntry.toString(presented).substringAfter(' ')]
+            if (user == binding.account && grant != null && grant.line(account.path) in managed.readLines()) {
+                session.setAttribute(selected, hostFor(grant))
+                true
+            } else false
+        }
+        setCommandFactory { channel, command ->
+            check(command == "false")
+            val route = requireNotNull(channel.session.getAttribute(selected))
+            object : AbstractCommandSupport(command, null) {
+                override fun run() {
+                    try {
+                        route.execute(command, inputStream) { it.copyTo(outputStream) }
+                        outputStream.flush()
+                        onExit(0)
+                    } catch (e: Throwable) {
+                        onExit(1)
+                        throw e
+                    }
+                }
+            }
+        }
+        start()
+    }
+
+    @Test fun eachReaderRoleResumesLostAssignmentAndVerifiesOverFreshPinnedRestrictedSsh() =
+        with(GateFixture(temp, binding)) {
+            install()
+            val grants = ConcurrentHashMap<String, GateGrant>()
+            val server = restrictedServer(grants)
+            try {
+                val probe = Phone("Probe")
+                val target = ReaderDevice(endpoint.copy(port = server.port), id(), "1-2", id(), "guest",
+                    probe.request.publicData)
+                val pin = assertThrows(UntrustedServer::class.java) { ReaderEnrollment(target, probe.signer).verify() }
+                val origin = target.binding.copy(fingerprint = pin.fingerprint)
+                fun admin(drop: Boolean = false): OwnerBootstrap {
+                    val host = hostFor(null)
+                    return OwnerBootstrap(GateAdmin(if (drop) DropAssignmentReply(host) else host, origin), origin)
+                }
+                val active = admin().use { session ->
+                    val fresh = session.initialize(id(), true)
+                    val first = OwnerDevice(origin, fresh.profileId, fresh.rootId, id(), newDevicePublicKey())
+                    val gated = session.activate(fresh, first, true, true)
+                    GateProvider.open(hostFor(first.grant), first.grant).use { assertNull(it.state.readerRole) }
+                    session.enableLinks(gated, true, true)
+                }
+                val bytes = "Shared original".encodeToByteArray()
+                val book = BookGeneration(origin.libraryId, bytes.sha(), Uuid.generateV7().toString())
+                val record = EntryRecord.create(book, bytes.size.toLong(), "book.epub", "EPUB", buildJsonObject {}, 1)
+                val profiles = mutableSetOf(active.profileId)
+                // The manager's upload advances the revision between the original inspect and later grants.
+                for (role in listOf("manager", "friend", "guest")) {
+                    val phone = Phone("$role phone")
+                    val request = ReaderRequest.parse(frame(phone.request::render))
+                    val plan = ReaderAssignment.create(active, request, role)
+                    val saved = Json.encodeToString(ReaderAssignment.serializer(), plan)
+                    val fingerprint = phone.request.fingerprint
+                    admin().use { session ->
+                        assertThrows(IllegalArgumentException::class.java) { session.assignReader(plan, fingerprint, false) }
+                        assertThrows(IllegalArgumentException::class.java) { session.assignReader(plan, "other", true) }
+                        assertFalse(session.roster(active).any { it.grantId == plan.grantId })
+                    }
+                    val lost = assertThrows(IOException::class.java) {
+                        admin(drop = true).use { it.assignReader(plan, fingerprint, true) }
+                    }
+                    assertEquals("Lost approval", lost.message)
+                    val resumed = Json.decodeFromString(ReaderAssignment.serializer(), saved)
+                    val approved = admin().use { it.assignReader(resumed, fingerprint, true) }
+                    assertTrue(profiles.add(approved.profileId))
+                    assertEquals(plan.device, approved)
+                    assertEquals(1, managed.readLines().count { it == approved.grant.line(account.path) })
+                    val device = ReaderDevice.parse(frame(approved::render), phone.request)
+                    grants[device.publicData] = device.grant
+                    val reader = ReaderEnrollment(device, phone.signer)
+                    reader.verify()
+                    val wrong = OwnerDevice(origin, device.profileId, device.rootId, device.grantId, device.publicData)
+                    assertThrows(IllegalArgumentException::class.java) { OwnerEnrollment(wrong, phone.signer).verify() }
+                    reader.openProvider().use { provider ->
+                        assertEquals(Mode.RESTRICTED, provider.state.mode)
+                        assertEquals(device.profileId, provider.state.profileId)
+                        assertEquals(role, provider.state.readerRole)
+                        assertTrue(device.matches(provider.state))
+                        assertEquals(role != "manager", provider.readOnly)
+                        assertEquals(role != "guest", provider.profileReader!!.canWriteReading)
+                        val gate = provider as GateProvider
+                        assertThrows(IllegalArgumentException::class.java) { gate.links }
+                        if (role == "manager") gate.publish(record, id(), null, { bytes.inputStream() }) {}
+                        else assertThrows(IllegalStateException::class.java) { gate.prepareRemoval(record, id(), null, 1L) }
+                        val output = ByteArrayOutputStream()
+                        gate.verify(gate.discover().inventory.books.getValue(book.bookHash), output)
+                        assertArrayEquals(bytes, output.toByteArray())
+                        val shelves = ProfileFile(ProfileKind.BOOKSHELVES)
+                        if (role == "guest") assertThrows(SetupFailure::class.java) { gate.read(shelves) }
+                        else {
+                            assertNull(gate.read(shelves))
+                            val sync = ProfileSync(gate.access) {}
+                            sync.enqueue(shelves, shelfRow(origin.libraryId, role))
+                            assertNull(sync.sync(gate).single().warning)
+                            assertEquals(sync.local(shelves), gate.read(shelves)!!.payload)
+                        }
+                    }
+                    admin().use { session ->
+                        val row = session.roster(active).single { it.grantId == plan.grantId }
+                        assertEquals(role, row.role)
+                        session.revoke(active, row, true)
+                        assertThrows(SetupFailure::class.java) { session.assignReader(resumed, fingerprint, true) }
+                        assertFalse(managed.readLines().contains(approved.grant.line(account.path)))
+                    }
+                }
+            } finally { server.stop(true) }
+        }
+}

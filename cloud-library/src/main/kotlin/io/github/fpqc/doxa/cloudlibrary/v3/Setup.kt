@@ -30,7 +30,9 @@ import java.util.UUID
     val binding:Binding, val mode:Mode, val activeDigest:String?=null,
     val sftpWarningAccepted:Boolean=false, val installed:List<ArtifactRecord> = emptyList(),
     val rootId: String? = null,
-    val profileKey: String? = null, val profileId: String? = null
+    val profileKey: String? = null, val profileId: String? = null,
+    // Cached reader restriction for offline use. Live permissions still come from the gate.
+    val readerRole: String? = null
 )
 @Serializable data class ArtifactRecord(val digest:String,val length:Int) {
     init { require(hashName.matches(digest)&&length in 1..16777216) }
