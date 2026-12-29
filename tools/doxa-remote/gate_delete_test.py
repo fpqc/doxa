@@ -156,6 +156,38 @@ def frame(f):
     return struct.pack(">I", len(body)) + body
 
 
+def metadata_after_intent(base, keys, dirty):
+    for editor in ("manager", "owner"):
+        f = setup(base / ("metadata-" + editor), keys, "manager")
+        f.invoke(device(f.root, f.writer), frame(f), stop=dirty)
+        # The delete has a durable intent but the revision remains clean. Either
+        # writer may now add the first shared title override to this generation.
+        edited = replace(f, f.roles[editor], "metadata")
+        saved = snapshot(f.bundle)
+        delete(f, f.writer, f.args, deny="CONFLICT")
+        abort = dict(scope=f.scope, finalizeOnly=True)
+        # Changes outside metadata still make even the abort indeterminate.
+        content = f.bundle / "content"
+        original = content.read_bytes()
+        content.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+        call(f.gate, f.root, f.writer, "commit", abort, operation=f.op, deny="INDETERMINATE")
+        content.write_bytes(original)
+        receipt = call(f.gate, f.root, f.writer, "commit", abort, operation=f.op)
+        assert receipt == dict(operationId=f.op, state="aborted", beforeDirty=True,
+                               scopeDigest=f.args["confirmation"])
+        assert call(f.gate, f.root, f.writer, "status", dict(scope=f.scope), operation=f.op) == receipt
+        assert call(f.gate, f.root, f.writer, "stat")["revision"] == f.scope["expectedRevision"]
+        assert snapshot(f.bundle) == saved and f.shared.read_bytes() == edited
+        call(f.gate, f.root, f.other, "read", book.ref, raw=book.data)
+
+        # Only a new confirmation covering the edited metadata may retire it.
+        op = uid()
+        scope = dict(f.scope, operationId=op, tombstone=dict(f.scope["tombstone"], operationId=op, eventId=v7()),
+                     files={**f.scope["files"], "sidecars/metadata.json": descriptor(edited)})
+        action = dict(scope=scope, confirmation=sha(encode(scope)))
+        assert call(f.gate, f.root, f.writer, "delete", action, operation=op)["state"] == "tombstoned"
+
+
 def interruptions(base, keys):
     f = setup(base / "reference", keys, "manager")
     run = sp.run([f.gate, *device(f.root, f.writer)], input=frame(f), capture_output=True,
@@ -178,7 +210,8 @@ def interruptions(base, keys):
             call(f.gate, f.root, f.other, "read", book.ref, raw=book.data)
         else:
             call(f.gate, f.root, f.other, "read", book.ref, deny=True)
-    print("Cloud 3.5 six gated deletion interruption and recovery boundaries OK")
+    metadata_after_intent(base, keys, stages["dirty"])
+    print("Cloud 3.5 six deletion boundaries and intervening shared metadata edits OK")
 
 
 if __name__ == "__main__":

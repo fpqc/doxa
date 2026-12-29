@@ -402,9 +402,34 @@ pub(super) fn destructive(
         );
     }
     if finalize {
-        if rev == expected && a["finalizeOnly"] == true && same && !committed {
+        if rev == expected && a["finalizeOnly"] == true && !committed {
             let j = ops.sub(op)?;
             ensure(j.json("intent.json")? == intent, "INDETERMINATE")?;
+            if !same {
+                // Gated metadata can advance independently while the revision is
+                // still clean. Only abort the original intent. Never extend its
+                // confirmation to the new metadata or enter the unlink path.
+                ensure(
+                    grant.is_some()
+                        && deleting
+                        && !retain
+                        && rev % 2 == 0
+                        && retired.is_none()
+                        && files.contains_key(METADATA)
+                        && files
+                            .iter()
+                            .all(|(p, v)| p == METADATA || approved.get(p) == Some(v))
+                        && approved
+                            .keys()
+                            .all(|p| p == METADATA || files.contains_key(p)),
+                    "INDETERMINATE",
+                )?;
+                let record = live(root, id, h, g)?;
+                ensure(
+                    digest(&canonical(&record)) == scope["recordDigest"],
+                    "CONFLICT",
+                )?;
+            }
             let v =
                 json!({"state":"aborted","operationId":op,"scopeDigest":hash,"beforeDirty":true});
             receipt(&j, &v)?;
