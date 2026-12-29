@@ -106,7 +106,8 @@ internal fun LibraryTransferControl(
         TransferBadge(entry, modifier.then(plate)) { sftp?.transfers?.focus = book.bookId }
         return
     }
-    if (shown == LibraryTransfer.UPLOAD && client?.canManageLibrary == false) return
+    if (shown == LibraryTransfer.UPLOAD && (client?.canManageLibrary == false ||
+        sftp?.catalog?.collectAsState()?.value?.separateImport(book) == true)) return
     if (shown == LibraryTransfer.DOWNLOADED) {
         val animate = demo != null && transfer != shown && !reduceMotion
         val scale = remember(book.bookId, animate) { Animatable(if (animate) .55f else 1f) }

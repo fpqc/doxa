@@ -35,6 +35,16 @@ internal data class SftpCatalog(
     val verified: Map<String, String> = emptyMap(),
     val libraryId: String? = null,
 ) {
+    // Only a display hint for the original import. Never use it to grant a check mark,
+    // remove a file or move reading data between Room IDs.
+    private val separateDownloads by lazy {
+        verified.mapNotNull { (key, hash) ->
+            books[key]?.takeIf { key != hash && it.id == hash }?.let { hash to it.size }
+        }.toMap()
+    }
+    fun separateImport(row: RecentFileItem): Boolean =
+        row.isAvailable && row.fileSize > 0 && separateDownloads[row.bookId] == row.fileSize
+
     fun downloadedIds(): Set<String> {
         val revisions = books.values.mapTo(hashSetOf()) { it.id }
         return verified.filterValues { it in revisions }.keys

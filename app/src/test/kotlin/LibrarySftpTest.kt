@@ -52,6 +52,19 @@ class LibrarySftpTest {
         assertEquals(setOf(remote.id), updated.copy(verified = mapOf(remote.id to replacement.id)).downloadedIds())
     }
 
+    @Test fun matchingImportAndDownloadedGenerationKeepIndependentRowsWithoutOfferingAnotherUpload() {
+        val imported = local.copy(bookId = remote.id, fileSize = remote.size)
+        val download = imported.copy(bookId = "cloud-profile-generation", progressPercentage = 0f)
+        val cloud = SftpCatalog(books = mapOf(download.bookId to remote), verified = mapOf(download.bookId to remote.id))
+        assertEquals(listOf(imported, download), cloud.merge(listOf(imported, download)))
+        assertTrue(cloud.separateImport(imported))
+        assertFalse(cloud.separateImport(download))
+        assertFalse(cloud.separateImport(imported.copy(fileSize = 28)))
+        assertFalse(cloud.separateImport(imported.copy(bookId = "b".repeat(64))))
+        assertFalse(cloud.copy(verified = emptyMap()).separateImport(imported))
+        assertEquals(setOf(download.bookId), cloud.downloadedIds())
+    }
+
     @Test fun existingIdsKeepLocalReadingStateAndRequireVerification() {
         val matching = local.copy(bookId = remote.id)
         assertSame(matching, catalog.merge(listOf(matching)).single())

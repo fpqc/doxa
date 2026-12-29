@@ -962,6 +962,13 @@ internal class PrimaryLibrary(
                     val row=requireNotNull(local)
                     val (digest,len)=hash(row)
                     if(digest!=work.bookHash) throw IntegrityFailure("Local file changed")
+                    if (book != null && book.length == len && localId(book) != row.bookId &&
+                        store.getFileByBookId(localId(book))?.isAvailable == true) {
+                        // A matching upload must never divert an existing download’s history to this row.
+                        ui.message = "Already downloaded under this profile. Your separate local copy and reading history are unchanged."
+                        done = true
+                        continue
+                    }
                     if(book==null) {
                         if(provider.readOnly) throw SecurityException()
                         val cover=runCatching {

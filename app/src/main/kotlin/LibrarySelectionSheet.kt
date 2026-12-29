@@ -144,15 +144,19 @@ internal fun LibrarySelectionSheet(
     val downloadedBookIds = LocalDownloadedIds.current
     fun transfer(book: RecentFileItem) = demo?.state(book.bookId, book.libraryTransfer(downloadedBookIds)) ?: book.libraryTransfer(downloadedBookIds)
     var showMore by remember(selected.map { it.bookId }) { mutableStateOf(false) }
+    val catalog = sftp?.catalog?.collectAsState()?.value
+    val eligible = selected.filterNot {
+        demo == null && transfer(it) == LibraryTransfer.UPLOAD && catalog?.separateImport(it) == true
+    }
     val actions = buildList {
         val offline = demo == null && primary?.liveCatalog != true
         if (offline && primary?.library != null) {
             add(LibraryShortcut("Reconnect", Icons.Default.Cloud) { sftp?.requireSignIn() })
-        } else if (!offline) addAll(transferShortcuts(selected.map(::transfer).filter {
+        } else if (!offline) addAll(transferShortcuts(eligible.map(::transfer).filter {
             (it != LibraryTransfer.UPLOAD || !restricted) &&
                 (demo != null || it != LibraryTransfer.DOWNLOADED || onRemoveDownloads != null)
         }) { action ->
-            val group = selected.filter { transfer(it) == action }
+            val group = eligible.filter { transfer(it) == action }
             when {
                 demo != null -> group.forEach { demo.play(it.bookId, action, reduceMotion) }
                 action == LibraryTransfer.DOWNLOADED && onRemoveDownloads != null -> onRemoveDownloads(group)
