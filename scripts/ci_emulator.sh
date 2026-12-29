@@ -52,7 +52,8 @@ run_tests() {
     # am instrument can return zero on failure or a crashed instrumentation process.
     grep -Fxq "OK ($count tests)" "$logs/$name.log"
 }
-run_tests enrollment 7 "$pkg.AdministratorDialogTest,$pkg.AdministratorStorageTest,$pkg.ReaderCredentialsStorageTest,$vault,$pkg.CloudVaultStorageTest#oneTimeKeyLoginDoesNotSaveOrModifyTheSetupKey" false
+# The navigation and transfer check uses a private fixture without a real SSH account.
+run_tests enrollment 8 "$pkg.AdministratorDialogTest,$pkg.AdministratorStorageTest,$pkg.ReaderCredentialsStorageTest,$vault,$pkg.CloudVaultStorageTest#oneTimeKeyLoginDoesNotSaveOrModifyTheSetupKey,$pkg.CloudStageFourTest#transferSheet" false
 # Configure a screen lock only on this throwaway AVD. Never capture its value in reports.
 pin=$(shuf -i 10000000-99999999 -n 1)
 device shell locksettings set-pin --user 0 "$pin" | grep -iq 'set to'
