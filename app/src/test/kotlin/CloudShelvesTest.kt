@@ -30,4 +30,49 @@ class CloudShelvesTest {
         val applied = input.localChanges(mapOf(id to bound), accepts = { false }) { error("Unexpected new ID") }
         assertEquals(bound.copy(name = "Finished", members = emptySet()), applied[id])
     }
+
+    @Test fun onlyOneCleanPriorPersonalReaderCheckpointIsEligible() {
+        val keys = mapOf("friendKey" to "friend", "managerKey" to "manager", "guestKey" to "guest")
+        fun select(role: String?, old: String, pending: Boolean = false) =
+            previousShelfKey(role, keys, { it == old }, { pending })
+        assertEquals("friendKey", select("manager", "friendKey"))
+        assertEquals("managerKey", select("friend", "managerKey"))
+        assertNull(select("manager", "friendKey", pending = true))
+        assertNull(select("guest", "managerKey"))
+        assertNull(select("friend", "guestKey"))
+        assertNull(select(null, "managerKey"))
+        assertNull(select("friend", "another-grant"))
+        assertNull(previousShelfKey("manager", keys, { true }, { false }))
+    }
+
+    @Test fun claimOrGeneratedRoomIdCanFollowTheSameUuidAcrossBothRoleChanges() {
+        val cloudId = Uuid.generateV7().toString()
+        val generated = "profile-friendKey-$cloudId"
+        val applied = AppliedShelf(cloudId, "Reading", 7L, setOf(live))
+        for (room in listOf(id, generated)) {
+            val input = ShelfInput(mapOf(room to shelf.copy(id = room)), mapOf(room to setOf("cloud","private")),
+                mapOf("cloud" to live))
+            val prior = mapOf(room to applied)
+            val first = input.reusableIds(prior, "friendKey", emptySet()) { if (room == id) "friendKey" else null }
+            assertEquals(mapOf(cloudId to room), first)
+            val second = input.reusableIds(prior, "managerKey", emptySet()) { "managerKey" }
+            assertEquals(first, second)
+            assertTrue(input.reusableIds(prior, "friendKey", emptySet()) { "other-grant" }.isEmpty())
+        }
+    }
+
+    @Test fun staleOrLocallyChangedRowsStayIndependentEvenWithMatchingNames() {
+        val applied = AppliedShelf(Uuid.generateV7().toString(), "Reading", 7L, setOf(live))
+        val prior = mapOf(id to applied)
+        val input = ShelfInput(mapOf(id to shelf), mapOf(id to setOf("cloud")), mapOf("cloud" to live))
+        for (changed in listOf(input.copy(rows = emptyMap()), input.copy(members = emptyMap()),
+            input.copy(books = emptyMap()), input.copy(rows = mapOf(id to shelf.copy(name = "Local edit"))),
+            input.copy(rows = mapOf(id to shelf.copy(isDeleted = true))),
+            input.copy(rows = mapOf(id to shelf.copy(isSmart = true))))) {
+            assertTrue(changed.reusableIds(prior, "old", emptySet()) { "old" }.isEmpty())
+        }
+        assertTrue(input.reusableIds(prior, "old", setOf(id)) { "old" }.isEmpty())
+        assertTrue(input.reusableIds(prior + ("duplicate" to applied), "old", emptySet()) { "old" }.isEmpty())
+        assertTrue(input.reusableIds(prior, "old", emptySet()) { null }.isEmpty())
+    }
 }

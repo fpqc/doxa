@@ -39,6 +39,25 @@ internal data class ShelfInput(
     val members: Map<String, Set<String>>,
     val books: Map<String, BookGeneration>
 ) {
+    /** Only reuse a Room identity. No previous profile history or queue crosses this boundary. */
+    fun reusableIds(
+        previous: Map<String, AppliedShelf>, oldKey: String, exclude: Set<String>,
+        claim: (String) -> String?
+    ): Map<String, String> {
+        val counts = previous.values.groupingBy { it.id }.eachCount()
+        return buildMap {
+            for ((id, prior) in previous) {
+                if (id in exclude || counts[prior.id] != 1) continue
+                val owner = claim(id)
+                if (owner != oldKey && !(owner == null && id == "profile-$oldKey-${prior.id}")) continue
+                val row = rows[id] ?: continue
+                if (row.isSmart || row.isDeleted || row.name.trim() != prior.name) continue
+                val known = members[id].orEmpty().mapNotNullTo(mutableSetOf()) { books[it] }
+                if (known == prior.members) put(prior.id, id)
+            }
+        }
+    }
+
     fun localChanges(
         old: Map<String, AppliedShelf>, accepts: (String) -> Boolean,
         newId: () -> String = { AnnotationIds.next() }
@@ -51,6 +70,20 @@ internal data class ShelfInput(
             put(id, AppliedShelf(previous?.id ?: newId(), shelf.name.trim(), previous?.order ?: shelf.createdAt, known))
         }
     }
+}
+
+// Only the immediately preceding, same-grant permission revision is eligible. Never
+// look back through a Guest interval to find an older personal checkpoint.
+internal fun previousShelfKey(
+    currentRole: String?, keys: Map<String, String>, exists: (String) -> Boolean, pending: (String) -> Boolean
+): String? {
+    val previousRole = when (currentRole) {
+        "friend" -> "manager"
+        "manager" -> "friend"
+        else -> return null
+    }
+    val old = keys.keys.filter(exists).singleOrNull() ?: return null
+    return old.takeIf { keys[it] == previousRole && !pending(it) }
 }
 
 /** The PrimaryLibrary mutex serializes snapshots, network operations and local projection. */
@@ -123,8 +156,12 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
         if (!desk.canSyncReading || !reader.canWriteReading) return
         watch()
         val key = reader.accessKey
-        check(desk.manager.state?.profileKey == key && server.state.binding.libraryId == inventory.library)
-        val disk = AtomicFile(File(desk.context.noBackupFilesDir, "reading/profiles/$key/shelves"))
+        val state = server.state
+        check(desk.manager.state?.profileKey == key && state.binding.libraryId == inventory.library)
+        fun checkpoint(access: String) = AtomicFile(File(desk.context.noBackupFilesDir, "reading/profiles/$access/shelves"))
+        fun AtomicFile.hasSnapshot() = baseFile.exists() || File(baseFile.path + ".bak").exists()
+        fun AtomicFile.load() = Json.decodeFromString<ShelfCheckpoint>(readFully().decodeToString())
+        val disk = checkpoint(key)
         fun save(value: ShelfCheckpoint) {
             val output = disk.startWrite()
             try {
@@ -135,8 +172,15 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
                 throw error
             }
         }
-        val saved = if (disk.baseFile.exists() || File(disk.baseFile.path + ".bak").exists())
-            Json.decodeFromString<ShelfCheckpoint>(disk.readFully().decodeToString()) else ShelfCheckpoint()
+        val saved = if (disk.hasSnapshot()) disk.load() else ShelfCheckpoint()
+        val revision = state.accessRevision
+        val previousKey = if (revision != null && revision > 1 && state.grantId != null &&
+            state.profileId == reader.profileId && (saved.profile == null || prefs.getBoolean(desk.pref("shelfPending"), false)))
+            previousShelfKey(state.readerRole, reader.previousBookKeys(revision - 1),
+                exists = { checkpoint(it).hasSnapshot() },
+                pending = { prefs.getBoolean("${inventory.library}/$it/shelfPending", false) })
+        else null
+        val priorBindings = previousKey?.let { checkpoint(it).load().applied }.orEmpty()
         val remote = reader.shelves(saved.profile)
         val books = inventory.books.values.filter { desk.reading.owns(desk.localId(it), it) }
             .associate { desk.localId(it) to it.scope }
@@ -147,7 +191,7 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
             shelf.copy(members = shelf.members.intersect(materialized))
         }
         val edits = local.localChanges(applied, accepts = { id ->
-            if (id.startsWith("profile-") || id in saved.retired) false
+            if (id.startsWith("profile-") || id in saved.retired || id in priorBindings) false
             else prefs.getString(claim(id), null)?.let { it == key }
                 ?: local.members[id].orEmpty().any { it in local.books }
         })
@@ -165,7 +209,12 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
         remote.sync(inventory)
         remote.warning?.let { throw SetupFailure(it) }
         check(server === desk.manager.provider && key == desk.manager.state?.profileKey)
-        val ids = queued.entries.associate { it.value.id to it.key }
+        // Only a live UUID returned by the current reader can adopt an old Room id.
+        // Do this after queueing, so missing or edited old rows cannot generate changes.
+        val aliases = if (previousKey == null) emptyMap() else local.reusableIds(
+            priorBindings, previousKey, queued.keys + saved.retired
+        ) { prefs.getString(claim(it), null) }
+        val ids = aliases + queued.entries.associate { it.value.id to it.key }
         val present = local.books.entries.associate { it.value to it.key }
         val incoming = remote.view(live).associate { shelf ->
             val id = ids[shelf.id] ?: "profile-$key-${shelf.id}"
@@ -194,6 +243,8 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
             }
         }
         save(ShelfCheckpoint(remote.checkpoint(), incoming, saved.retired + removed))
-        check(prefs.edit().remove(desk.pref("shelfPending")).commit())
+        val finish = prefs.edit().remove(desk.pref("shelfPending"))
+        for (id in aliases.values) if (id in incoming) finish.putString(claim(id), key)
+        check(finish.commit())
     }
 }
