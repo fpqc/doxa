@@ -14,6 +14,17 @@ import java.util.concurrent.atomic.AtomicInteger
 class SftpLibraryTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun regenerateSetupIdentityFromPrivateKeyWithoutALabelOrPublicFile() {
+        for (algorithm in listOf("RSA", "EC")) {
+            val generator = java.security.KeyPairGenerator.getInstance(algorithm)
+            if (algorithm == "RSA") generator.initialize(2048)
+            else generator.initialize(java.security.spec.ECGenParameterSpec("secp256r1"))
+            val pair = generator.generateKeyPair()
+            val reference = org.apache.sshd.common.config.keys.PublicKeyEntry.toString(pair.public)
+            assertArrayEquals(java.util.Base64.getDecoder().decode(reference.substringAfter(' ')), setupPublicBlob(pair.private))
+        }
+    }
+
     @Test fun importP256ForSshSigning() {
         val key = com.jcraft.jsch.KeyPair.genKeyPair(com.jcraft.jsch.JSch(), com.jcraft.jsch.KeyPair.ECDSA, 256)
         val pem = java.io.ByteArrayOutputStream().also { key.writePrivateKey(it, "test".encodeToByteArray()) }
