@@ -481,6 +481,9 @@ pub fn admin(q: &V) -> Result<V> {
             | "enable links"
             | "recover"
             | "assign"
+            | "invite reader"
+            | "reader invitation"
+            | "cancel reader"
             | "withdraw"
             | "reactivate"
     ) {
@@ -526,7 +529,8 @@ pub fn admin(q: &V) -> Result<V> {
             "CONFLICT",
         )?,
         "inspect" => fields(a, &[])?,
-        "enable links" | "recover" | "assign" => return enroll::admin(&root, path, id, &h, cmd, a),
+        "enable links" | "recover" | "assign" | "invite reader" | "reader invitation"
+        | "cancel reader" => return enroll::admin(&root, path, id, &h, cmd, a),
         "roster" => return page(&root, path, id, &h, a),
         "users" => return roster_page(&root, path, id, &h, a, true, None),
         "change permission" | "revoke user" => return users::change(&root, path, id, &h, cmd, a),

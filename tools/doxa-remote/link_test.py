@@ -259,6 +259,114 @@ class Fixture:
         assert self.managed.read_text().count(self.keys[0]) == 1
 
 
+def invite_flags(f, receipt):
+    temporary = dict(profileId=receipt["profileId"], grantId=receipt["invitationId"],
+                     fingerprint=receipt["temporaryFingerprint"])
+    return ["--invite" if flag == "--grant" else flag for flag in device(f.root, temporary)]
+
+
+def reader_args(f, role="friend"):
+    return dict(f.approve, createProfile=True, profileId=uid(), displayName="Alice", role=role)
+
+
+def unclaimed(f, expire):
+    args = reader_args(f)
+    # Keep a second legitimate invitation and the handler's unrelated text byte-for-byte.
+    f.invoke(f.issuer, packet("invite", dict(f.approve, invitationId=uid(), publicKey=f.keys[3])))
+    before = f.managed.read_bytes()
+    issued = f.admin("invite reader", **args)
+    assert f.managed.read_text().count(f.keys[0]) == 1
+    if expire:
+        path = f.root / "links" / (f.token + ".json")
+        r = json.loads(path.read_bytes())
+        assert r["expiresAtMillis"] - r["createdAtMillis"] == 600_000
+        # Advance only this synthetic ticket past its deadline.
+        for field in ("createdAtMillis", "updatedAtMillis", "expiresAtMillis"):
+            r[field] -= 610_000
+        path.write_text(json.dumps(r, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
+        f.invoke(invite_flags(f, issued), packet("enroll", f.claim), deny=True)
+    else:
+        assert f.admin("cancel reader", invitationId=f.token)["state"] == "cancelled"
+    assert f.managed.read_bytes() == before
+    assert f.admin("reader invitation", invitationId=f.token)["state"] == ("expired" if expire else "cancelled")
+    f.invoke(invite_flags(f, issued), packet("enroll", f.claim), deny=True)
+    assert not (f.root / "users" / (args["profileId"] + ".json")).exists()
+    assert not (f.root / "profiles" / args["profileId"]).exists()
+    assert len(f.admin("roster")["entries"]) == len(f.admin("users")["entries"]) == 1
+
+
+def single_scan(f, role="manager", stop=None):
+    args = reader_args(f, role)
+    issued = f.admin("invite reader", **args)
+    assert issued["autoConfirm"] and issued["issuerId"] == "admin" and not issued["isOwner"]
+    assert issued["state"] == "issued" and issued["accessRevision"] == 1
+    assert issued == f.admin("invite reader", **args)
+    assert len(f.admin("users")["entries"]) == 1
+    flags = invite_flags(f, issued)
+    out = f.invoke(flags, packet("enroll", f.claim), stop=stop)
+    points = f.trace if stop is None else {}
+    status = f.admin("reader invitation", invitationId=f.token)
+    assert status["state"] == "confirmed" and status["autoConfirm"] and status["role"] == role
+    assert status["grantId"] == f.candidate and status["profileId"] == args["profileId"]
+    assert status == f.admin("reader invitation", invitationId=f.token)
+    if stop is None:
+        assert out == status
+    f.invoke(flags, packet("enroll", f.claim), deny=True)
+    lines = f.managed.read_text()
+    assert f.keys[0] not in lines and lines.count(f.keys[1]) == 1 and lines.endswith(f.foreign.decode())
+    reader = {k: status[k] for k in ("profileId", "grantId", "fingerprint")}
+    caps = call(f.gate, f.root, reader, "capabilities")
+    assert caps["role"] == role and not caps["isOwner"] and caps["active"]
+    assert (f.root / "profiles" / reader["profileId"] / "books").is_dir() == (role != "guest")
+    if stop is not None:
+        return
+    # Existing users are pinned to the approved role, name and revision.
+    more = dict(args, createProfile=False, invitationId=uid(), expectedAccessRevision=1, publicKey=f.keys[2])
+    stat = f.root.stat()
+    for changed in (dict(profileId=f.profile), dict(displayName="Other"), dict(expectedAccessRevision=2),
+                    dict(role="guest" if role != "guest" else "manager"), dict(approved=False)):
+        call(f.gate, f.root, None, "invite reader", {**more, **changed}, deny=True,
+             expectedRootId=f"{stat.st_dev}-{stat.st_ino}")
+    call(f.gate, f.root, reader, "invite reader", more, deny=True)
+    second = f.admin("invite reader", **more)
+    claim = dict(f.claim, invitationId=second["invitationId"], grantId=uid(), publicKey=f.keys[3])
+    assert f.invoke(invite_flags(f, second), packet("enroll", claim))["state"] == "confirmed"
+    existing_boundary = f.trace["link-key"]
+    assert len(f.admin("users")["entries"]) == 2
+    # Restricted self-linking cannot grant a role or select another user.
+    same = dict(f.approve, autoConfirm=True, invitationId=uid(), publicKey=f.keys[4])
+    call(f.gate, f.root, reader, "invite", dict(same, profileId=f.profile), deny=True)
+    receipt = call(f.gate, f.root, reader, "invite", same, deny=role == "guest")
+    if role != "guest":
+        assert receipt["autoConfirm"] and receipt["issuerId"] == reader["grantId"]
+        claim = dict(f.claim, invitationId=same["invitationId"], grantId=uid(), publicKey=f.keys[5])
+        reply = f.invoke(invite_flags(f, receipt), packet("enroll", claim))
+        assert reply["state"] == "confirmed" and reply["profileId"] == reader["profileId"]
+        assert reply["role"] == role and not reply["isOwner"]
+    return points, existing_boundary
+
+
+def superseded(f, stop):
+    # An approved enrollment interrupted just before grant publication must
+    # still honor a subsequent user permission change.
+    args = reader_args(f, "manager")
+    issued = f.admin("invite reader", **args)
+    f.invoke(invite_flags(f, issued), packet("enroll", f.claim))
+    more = dict(args, createProfile=False, invitationId=uid(), expectedAccessRevision=1, publicKey=f.keys[2])
+    second = f.admin("invite reader", **more)
+    flags = invite_flags(f, second)
+    claim = dict(f.claim, invitationId=more["invitationId"], grantId=uid(), publicKey=f.keys[3])
+    if stop is not None:
+        f.invoke(flags, packet("enroll", claim), stop=stop)
+        assert f.keys[3] in f.managed.read_text()
+    f.admin("change permission", operationId=uid(), profileId=args["profileId"],
+            expectedAccessRevision=1, confirmed=True, role="friend")
+    assert f.admin("reader invitation", invitationId=more["invitationId"])["state"] == "cancelled"
+    f.invoke(flags, packet("enroll", claim), deny=True)
+    assert all(blob not in f.managed.read_text() for blob in f.keys[2:])
+    assert len(f.admin("roster")["entries"]) == 2
+
+
 if __name__ == "__main__":
     assert len(sys.argv) == 2 and __debug__
     with tempfile.TemporaryDirectory() as tmp:
@@ -268,6 +376,19 @@ if __name__ == "__main__":
         def fresh():
             return Fixture(Path(tempfile.mkdtemp(dir=base)), sys.argv[1], keys)
 
+        unclaimed(fresh(), expire=True)
+        unclaimed(fresh(), expire=False)
+        single_scan(fresh(), role="guest")
+        single_scan(fresh(), role="friend")
+        # An existing-user invite has no assign-user boundary.
+        superseded(fresh(), None)
+        claims, existing_key = single_scan(fresh())
+        superseded(fresh(), existing_key)
+        assert set(claims) == {"link-consumed", "link-cleaned", "assign-user", "link-approved",
+                               "link-key", "link-grant", "assign-active", "link-final"}
+        for stop in claims.values():
+            single_scan(fresh(), stop=stop)
+        print("Single-scan roles, expiry, cancellation and eight interrupted claim boundaries OK")
         trial = fresh()
         trial.framing()
         boundaries = trial.run()
