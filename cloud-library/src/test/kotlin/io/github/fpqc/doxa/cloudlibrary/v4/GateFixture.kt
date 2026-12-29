@@ -26,7 +26,7 @@ internal class GateFixture(temp: TemporaryFolder, binding: Binding) {
     val folder = account.resolve("books").also { check(it.mkdir()) }
     val endpoint = binding.copy(root = folder.path, fingerprint = "SHA256:" + "A".repeat(43))
     val ssh = account.resolve(".ssh").also { check(it.mkdir()) }
-    val managed = ssh.resolve("doxa_authorized_keys").also { check(it.createNewFile()) }
+    val managed = ssh.resolve("authorized_keys").also { check(it.createNewFile()) }
     init {
         for (directory in listOf(account, ssh, managed)) {
             java.nio.file.Files.setPosixFilePermissions(directory.toPath(),
