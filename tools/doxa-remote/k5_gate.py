@@ -48,6 +48,8 @@ class Helper:
             caps = self.call("capabilities")
             assert caps["schema"] == 4 and caps["active"] and caps["rootId"] == initial["rootId"]
             assert all(caps[k] == value for k, value in key.items())
+            self.owner = dict(accessModel="users-v1", isOwner=True, role="manager", accessRevision=1)
+            assert all(caps[k] == value for k, value in self.owner.items())
         assert initial["libraryId"] == library and initial["revision"] == 0
         self.root_id = initial["rootId"]
 
@@ -58,6 +60,8 @@ class Helper:
             request["root"] = str(self.root)
         if operation:
             request["operationId"] = operation
+        if self.schema == 4 and command in ("stage", "commit"):
+            request["expectedAccessRevision"] = self.owner["accessRevision"]
         header = encode(request)
         packet = struct.pack(">I", len(header)) + header + body
         reply = subprocess.run(self.argv, input=packet, env=self.env, capture_output=True, timeout=120)
@@ -86,7 +90,10 @@ class Helper:
         return result
 
     def stat(self, revision):
-        assert self.call("stat") == dict(libraryId=library, rootId=self.root_id, revision=revision)
+        expected = dict(libraryId=library, rootId=self.root_id, revision=revision)
+        if self.schema == 4:
+            expected.update(self.owner)
+        assert self.call("stat") == expected
 
     def scan(self, expected, revision):
         self.stat(revision)
