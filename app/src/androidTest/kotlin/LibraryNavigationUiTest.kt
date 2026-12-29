@@ -74,7 +74,7 @@ class LibraryNavigationUiTest {
         compose.onNodeWithContentDescription("Cloud Library, disconnected").performClick()
         compose.onNodeWithText("Connect cloud provider").assertIsDisplayed()
         compose.onNodeWithText("SSH").assertIsEnabled()
-        compose.onNodeWithText("Calibre · Coming soon").performScrollTo().assertIsNotEnabled()
+        compose.onAllNodesWithText("Calibre", substring = true).assertCountEquals(0)
         check(player.bottom <= compose.onNodeWithText("Home").getUnclippedBoundsInRoot().top)
     }
 

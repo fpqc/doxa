@@ -23,9 +23,6 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun CloudProviderOptions(onSftp: () -> Unit) {
     Button(onClick = onSftp, modifier = Modifier.fillMaxWidth()) { Text("SSH") }
-    OutlinedButton(onClick = {}, modifier = Modifier.fillMaxWidth(), enabled = false) {
-        Text("Calibre · Coming soon")
-    }
 }
 
 @Composable

@@ -115,7 +115,7 @@ The selected absolute folder must exist. This prototype created [v2] libraries(#
 
 ### Android SFTP checkpoint
 
-With no saved connection, the cloud opens **Connect cloud provider** with **SFTP** and disabled **Calibre · Coming soon**. A saved connection opens its settings, including reconnect after session expiry. When multi-cloud support lands, replace the direct settings shortcut with a switcher listing saved libraries first and **Add new** last. That final action reopens the provider picker.
+With no saved connection, the cloud opens **Connect cloud provider** with **SFTP**. A saved connection opens its settings, including reconnect after session expiry. When multi-cloud support lands, replace the direct settings shortcut with a switcher listing saved libraries first and **Add new** last. That final action reopens the provider picker.
 
 Tap the cloud in any library section or open **More → Library settings → Cloud Library** or tap a local book’s upload arrow. Enter a host, port, username and absolute server directory path. The default is `/` in the SFTP account’s namespace. Connecting reads the catalog. The first upload to an empty directory creates `doxa-v2/library.json`, with `catalog/` and `objects/` alongside that descriptor. Check the displayed SHA-256 server key fingerprint against an independent copy before using a password or selecting an SSH private key with an optional passphrase. The app stores the verified server identity, catalog and file bindings locally. Credentials last for the current session. Key authentication never falls back to a password. A key change blocks authentication. Use **Forget server** to remove the binding and cached catalog while keeping local books.
 
