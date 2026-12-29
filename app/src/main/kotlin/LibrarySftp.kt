@@ -111,6 +111,7 @@ internal class LibrarySftp(
     val authorization = CloudAuthorization()
     val enrollment = CloudEnrollment(context)
     val readers = ReaderLinks(context, this, scope)
+    val administrators = AdministratorLinks(context, this, scope)
     var linking by mutableStateOf(false)
     init { scope.coroutineContext[Job]?.invokeOnCompletion { enrollment.close() } }
     private var guard: (() -> Unit)? = null
@@ -159,7 +160,7 @@ internal class LibrarySftp(
 
     private fun runTask(quiet: Boolean = false, block: suspend () -> Unit) {
         // Also guard forget and clearSignIn before either can touch the vault.
-        if (busy || enrollment.busy || readers.busy || recoveryRequired()) return
+        if (busy || enrollment.busy || readers.busy || administrators.showing || recoveryRequired()) return
         busy = true
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {

@@ -89,6 +89,8 @@ private fun validateCommandPath(value: String) {
 internal data class CloudKey(
     val binding: Binding, val id: String, val purpose: Mode, val publicData: String,
     val hardware: String, val launcher: String? = null,
+    // Only the second-phone flow uses this tag. Existing manual keys keep their original line.
+    val requestedBy: String? = null,
 ) {
     // SHELL is for administration only. Never use its identity in a provider.
     val full get() = purpose == Mode.SHELL
@@ -114,7 +116,15 @@ internal data class CloudKey(
                 ",command=\"$path --root ${binding.root}\""
             }
         }
-        val line = "restrict$suffix $algo $publicData doxa-${if (full) "full" else "device"}-$id"
+        val label = when {
+            requestedBy != null -> {
+                require(full && algo == EC && UUID.fromString(requestedBy).toString() == requestedBy)
+                "admin-$requestedBy"
+            }
+            full -> "full-$id"
+            else -> "device-$id"
+        }
+        val line = "restrict$suffix $algo $publicData doxa-$label"
         if (line.length >= 8192) throw SetupFailure("SSH entry too long. Use a shorter library path.")
         return line
     }
@@ -145,9 +155,13 @@ internal class CloudVault(context: Context) {
     var verified by mutableStateOf(device != null && prefs.getString("verifiedDevice", null) == device?.id)
         private set
 
+    private var verifiedAdmin by mutableStateOf(prefs.getString("verifiedAdministrator", null))
+    val pendingAdministrator get() = admin?.takeIf { it.requestedBy != null && it.id != verifiedAdmin }
+
     suspend fun generate(binding: Binding, purpose: Mode, launcher: String? = null,
-                         imported: ImportedIdentity? = null): CloudKey = withContext(Dispatchers.IO) {
+                         imported: ImportedIdentity? = null, requestedBy: String? = null): CloudKey = withContext(Dispatchers.IO) {
         val full = purpose == Mode.SHELL
+        require(requestedBy == null || (full && imported == null && launcher == null))
         require(imported == null || full)
         if (prefs.contains(slot(full))) throw SetupFailure("Forget the previous key before generating a replacement.")
         if (full && !secureLock.isDeviceSecure)
@@ -185,7 +199,7 @@ internal class CloudVault(context: Context) {
                 else -> "Security level unknown"
             }
             val blob = publicBlob(keys.getCertificate(name).publicKey)
-            val record = CloudKey(binding, id, purpose, Base64.getEncoder().encodeToString(blob), level, launcher)
+            val record = CloudKey(binding, id, purpose, Base64.getEncoder().encodeToString(blob), level, launcher, requestedBy)
             record.line()
             check(prefs.edit().remove(pending).putString(slot(full), Json.encodeToString(record)).commit())
             if (full) {
@@ -216,7 +230,24 @@ internal class CloudVault(context: Context) {
         return login(key) { check(device == key) }
     }
 
+    fun markAdministratorVerified(key: CloudKey) {
+        check(key == pendingAdministrator && restore(true) == key)
+        check(prefs.edit().putString("verifiedAdministrator", key.id).commit())
+        verifiedAdmin = key.id
+    }
+
+    suspend fun verificationLogin(key: CloudKey, authorize: () -> Unit): SftpLibrary {
+        check(key == pendingAdministrator && key.full)
+        authorize()
+        return login(key) {
+            authorize()
+            check(pendingAdministrator == key)
+        }
+    }
+
     suspend fun fullLogin(binding: Binding, authorize: () -> Unit): SftpLibrary {
+        if (pendingAdministrator != null)
+            throw SetupFailure("Open Manage access → Add an administrator and verify this phone’s Full-access key first.")
         val key = admin?.takeIf { it.full && it.binding == binding }
             ?: throw SetupFailure("This Full-access key belongs to a different connection. Check the server and folder.")
         authorize()
@@ -247,6 +278,7 @@ internal class CloudVault(context: Context) {
         val pending = slot(full) + ".creating"
         prefs.getString(pending, null)?.let { deleteAlias(it) }
         val edit = prefs.edit().remove(slot(full)).remove(pending)
+        if (full) edit.remove("verifiedAdministrator")
         if (!full) {
             prefs.getString("sshAlias", null)?.let { deleteAlias(it) }
             edit.remove("sshAlias").remove("sshNamespace").remove("sshPublic").remove("verifiedDevice")
@@ -254,6 +286,7 @@ internal class CloudVault(context: Context) {
         check(edit.commit())
         if (full) {
             admin = null
+            verifiedAdmin = null
             hasAdmin = false
         } else {
             device = null

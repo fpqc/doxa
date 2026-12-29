@@ -124,6 +124,13 @@ private fun ManageAccess(sftp: LibrarySftp) {
                 TextButton({ forget = "connection" }, enabled = ready) { Text("Forget connection and keep files") }
                 return@Column
             }
+            if (sftp.administrators.available) {
+                Button(sftp.administrators::open, Modifier.fillMaxWidth(), enabled = ready) {
+                    Text("Add an administrator")
+                }
+                if (vault.pendingAdministrator != null)
+                    Text("Your new Full-access key is waiting for verification. Open Add an administrator to finish.")
+            }
             val device = vault.device
             if (vault.legacy) Text("Your old imported key is disabled. Remove the saved copy and link a device key. Your books and pending transfers stay here.")
             if (device != null) {
@@ -159,6 +166,10 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
     val activity = LocalActivity.current ?: return
     CloudAuthorizationLifecycle(sftp)
     LaunchedEffect(sftp) { sftp.onLibraryShown() }
+    if (sftp.administrators.showing) {
+        AdministratorDialog(sftp.administrators)
+        return
+    }
     if (sftp.linking && sftp.message == null) {
         val readers = sftp.readers
         if (readers.showing) ReaderLinkDialog(readers, readers.ownerPanel, readers::dismiss)

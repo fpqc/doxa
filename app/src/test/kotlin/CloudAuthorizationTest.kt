@@ -61,6 +61,37 @@ class CloudAuthorizationTest {
         assertFalse(window.grant(window.begin(), endpoint.copy(fingerprint = null)))
     }
 
+    @Test fun onlyTheLinkedOwnerOfTheCurrentLibraryCanRequestShellAccess() {
+        val pair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+        fun id() = UUID.randomUUID().toString()
+        val binding = endpoint.copy(fingerprint = "SHA256:" + "A".repeat(43)).adminBinding().copy(libraryId = id())
+        val owner = io.github.fpqc.doxa.cloudlibrary.v4.OwnerDevice(binding, id(), "1-2", id(),
+            Base64.getEncoder().encodeToString(publicBlob(pair.public)))
+        val active = ConnectionState(binding, Mode.RESTRICTED, rootId = owner.rootId, profileId = owner.profileId)
+        assertTrue(owner.matchesOwner(active))
+        assertFalse(owner.matchesOwner(null))
+        for (role in listOf("manager", "guest", "friend"))
+            assertFalse(owner.matchesOwner(active.copy(readerRole = role)))
+        assertFalse(owner.matchesOwner(active.copy(mode = Mode.SFTP)))
+        assertFalse(owner.matchesOwner(active.copy(rootId = "2-3")))
+        assertFalse(owner.matchesOwner(active.copy(profileId = id())))
+        assertFalse(owner.matchesOwner(active.copy(binding = binding.copy(libraryId = id()))))
+    }
+
+    @Test fun administratorTagCannotTurnADeviceKeyIntoAShellLogin() {
+        val pair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+        val data = Base64.getEncoder().encodeToString(publicBlob(pair.public))
+        val id = UUID.randomUUID().toString()
+        val grant = UUID.randomUUID().toString()
+        val manual = CloudKey(endpoint.adminBinding(), id, Mode.SHELL, data, "fixture")
+        val key = manual.copy(requestedBy = grant)
+        assertEquals("restrict ecdsa-sha2-nistp256 $data doxa-full-$id", manual.line())
+        assertEquals("restrict ecdsa-sha2-nistp256 $data doxa-admin-$grant", key.line())
+        assertEquals(key.alias, manual.alias)
+        assertThrows(IllegalArgumentException::class.java) { key.copy(purpose = Mode.SFTP).line() }
+        assertThrows(IllegalArgumentException::class.java) { key.copy(requestedBy = "$grant\nother").line() }
+    }
+
     @Test fun forcedCommandAcceptsOnlyValidatedPathsAndGeneratedPublicMaterial() {
         val gen = KeyPairGenerator.getInstance("EC").apply { initialize(256) }
         val blob = publicBlob(gen.generateKeyPair().public)

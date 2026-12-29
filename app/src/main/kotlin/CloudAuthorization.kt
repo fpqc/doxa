@@ -68,18 +68,26 @@ internal class CloudAuthorization(private val now: () -> Long = SystemClock::ela
 }
 
 internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestination,
-                                      forReader: Boolean = false, proceed: () -> Unit) {
-    fun activeScreen() = if (forReader) linking && readers.showing && readers.ownerPanel else setup
+                                      forReader: Boolean = false, forAdministrator: Boolean = false,
+                                      proceed: () -> Unit) {
+    fun activeScreen() = when {
+        forAdministrator -> accessPanel && administrators.showing
+        forReader -> linking && readers.showing && readers.ownerPanel
+        else -> setup
+    }
+    fun failure(reason: String) {
+        if (forAdministrator) administrators.authenticationError(reason) else message = reason
+    }
     if (!activeScreen()) return
-    if (authorization.authorized(endpoint)) return proceed()
+    if (!forAdministrator && authorization.authorized(endpoint)) return proceed()
     if (!activity.getSystemService(KeyguardManager::class.java).isDeviceSecure) {
-        message = "Full access requires a secure screen lock. Set a PIN, pattern or password in Android Settings, or link an existing library with a device key."
+        failure("Full access requires a secure screen lock. Set a PIN, pattern or password in Android Settings, or link an existing library with a device key.")
         return
     }
     val ticket = authorization.begin()
     val prompt = BiometricPrompt.Builder(activity)
         .setTitle("Allow full access to this SSH account?")
-        .setSubtitle("For this library screen only, up to 15 minutes")
+        .setSubtitle(if (forAdministrator) "Confirm this administrator action" else "For this library screen only, up to 15 minutes")
         .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
         .build()
     prompt.authenticate(CancellationSignal(), activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
@@ -89,7 +97,7 @@ internal fun LibrarySftp.authenticate(activity: Activity, endpoint: SftpDestinat
         }
         override fun onAuthenticationError(code: Int, text: CharSequence) {
             if (activeScreen() && code !in listOf(BiometricPrompt.BIOMETRIC_ERROR_CANCELED, BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED))
-                message = "Android couldn’t confirm your identity. Check the screen lock and try again."
+                failure("Android couldn’t confirm your identity. Check the screen lock and try again.")
         }
     })
 }
