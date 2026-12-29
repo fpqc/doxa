@@ -726,7 +726,7 @@ internal class PrimaryLibrary(
                 val outcome = try {
                     remote.reconcileRemoval(scope)
                 } catch (failure: SetupFailure) {
-                    // A crash while reserving the issuer can leave no inspectable intent.
+                    // An older helper may have left a partial deletion journal.
                     // Keep ambiguous evidence. A clean revision permits browsing only.
                     if (failure.reason != "CONFLICT") throw failure
                     remote.cleanRevision()
