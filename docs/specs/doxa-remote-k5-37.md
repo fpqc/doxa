@@ -2,7 +2,7 @@
 
 **Historical baseline.** See the [follow-up measurements](doxa-remote-k5-pre-freeze.md) for the record snapshot, bounded scan and notes changes before schema acceptance.
 
-This checkpoint compares the [cloud module](../../cloud-library) and the [Cloud Librarian](../../tools/doxa-remote) before the [4.0 decision](doxa-remote-v4.md#from-v3-to-v4). The Android app still uses v3. All stores, device identities, credentials and book contents were disposable. No phone, production library or WAN was involved.
+This checkpoint compares the [cloud module](../../cloud-library) and the [Cloud Librarian](../../tools/doxa-remote) before the [4.0 decision](doxa-remote-v4.md#from-v3-to-v4). At measurement time the Android app used v3. All stores, device identities, credentials and book contents were disposable. No phone, production library or WAN was involved.
 
 ## Shell
 

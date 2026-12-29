@@ -1,6 +1,6 @@
 # Before the schema 4 freeze
 
-Follow-up to the [3.7 baseline](doxa-remote-k5-37.md). The Android UI still uses v3. These measurements cover the internal cloud module and the Linux x86-64 helper. They do not measure phone performance.
+Follow-up to the [3.7 baseline](doxa-remote-k5-37.md). At measurement time the Android UI used v3. These measurements cover the internal cloud module and the Linux x86-64 helper. They do not measure phone performance.
 
 ## Cold SFTP
 
