@@ -23,7 +23,10 @@ class CloudNavigationTest {
         assertEquals(CloudPage.SERVER, owner.parent(CloudPage.HEALTH))
         assertEquals(CloudPage.HEALTH, owner.parent(CloudPage.VERIFY))
         assertEquals(CloudPage.ACTIVITY, reader.copy(manage = true).parent(CloudPage.HEALTH))
-        assertEquals(CloudPage.ACTIVITY, reader.parent(CloudPage.CONNECTION))
+        assertEquals(CloudPage.PEOPLE, reader.parent(CloudPage.CONNECTION))
+        assertEquals(CloudPage.PEOPLE, reader.parent(CloudPage.KEYS))
+        assertEquals(CloudPage.SERVER, owner.parent(CloudPage.KEYS))
+        assertEquals(CloudPage.ACTIVITY, reader.copy(people = false).parent(CloudPage.KEYS))
     }
 
     @Test fun eachVisibleRouteReturnsToAReachableTabWithoutCycles() {

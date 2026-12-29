@@ -31,8 +31,8 @@ internal data class CloudNavigation(
     fun parent(page: CloudPage): CloudPage? = when (page) {
         CloudPage.ACTIVITY, CloudPage.PEOPLE, CloudPage.SERVER -> null
         CloudPage.VERIFY, CloudPage.ISSUES -> visible(CloudPage.HEALTH)
-        CloudPage.HEALTH, CloudPage.STATUS, CloudPage.SHARING, CloudPage.CONNECTION, CloudPage.KEYS ->
-            visible(CloudPage.SERVER)
+        CloudPage.CONNECTION, CloudPage.KEYS -> if (server) CloudPage.SERVER else visible(CloudPage.PEOPLE)
+        CloudPage.HEALTH, CloudPage.STATUS, CloudPage.SHARING -> visible(CloudPage.SERVER)
         CloudPage.PREFERENCES, CloudPage.TRANSFER -> CloudPage.ACTIVITY
     }
 }

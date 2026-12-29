@@ -89,7 +89,7 @@ class CloudStageFourTest {
             compose.setContent {
                 MaterialTheme {
                     CompositionLocalProvider(LocalSftp provides ui) {
-                        if (ui.setup) SftpDialogs(ui)
+                        SftpDialogs(ui)
                         Column {
                             CloudLibraryButton()
                             LibraryTransferControl(item, false)
@@ -102,27 +102,38 @@ class CloudStageFourTest {
             compose.onNodeWithTag("Transfer_upload").assertDoesNotExist()
             compose.onNodeWithContentDescription("Downloaded").assertDoesNotExist()
             compose.onNodeWithTag("Transfer_remote").assertExists()
-            compose.runOnIdle {
-                ui.setup = true
-            }
+            fun back() = compose.onNodeWithContentDescription(app.getString(R.string.action_back)).performClick()
+            compose.onNodeWithContentDescription(app.getString(R.string.cloud_library_disconnected)).performClick()
+            compose.onNodeWithText("Scan invitation").assertExists()
+            compose.onNodeWithText("Disconnect").assertDoesNotExist()
+            compose.onNodeWithText("Forget connection…").assertDoesNotExist()
+            compose.onNodeWithText("Set up with SSH").performScrollTo().performClick()
             compose.onNodeWithText("SSH key").performScrollTo().performClick()
             compose.onNodeWithText("Host").assertExists()
             compose.onNodeWithText("Passphrase (optional)").assertExists()
             compose.onNodeWithText("Choose private key").assertExists()
             compose.onNodeWithText("Check server").assertExists()
-            compose.onNodeWithText("Cancel").performClick()
+            back()
+            compose.onNodeWithText("Scan invitation").assertExists()
+            back()
             compose.runOnIdle {
+                check(!ui.setup && !ui.accessPanel)
                 transfers.start("upload", "Novel", Work.UPLOAD)
                 transfers.report(TransferStatus("Novel", "Uploading", 51, 100))
                 transfers.rows["queued"] = TransferView("queued", "Waiting book", false)
             }
             compose.onNodeWithTag("TransferRing_upload", useUnmergedTree = true).assertExists()
             compose.onNodeWithTag("Transfer_upload").performClick()
-            compose.onNodeWithText("Transfers").assertIsDisplayed()
-            compose.onNodeWithText("Waiting to download").assertIsDisplayed()
-            compose.onNodeWithContentDescription("Cancel transfer").assertExists()
-            compose.onNodeWithText("Cloud Library settings").performClick()
-            compose.onNodeWithText("SSH").assertExists()
+            compose.onNodeWithText("Transfer details").assertExists()
+            compose.onNodeWithText("Cancel upload").assertExists()
+            compose.runOnIdle { check(transfers.focus == "upload") }
+            compose.runOnIdle { transfers.complete("upload") }
+            compose.onNodeWithText("Upload complete").assertExists()
+            compose.onNodeWithText("Cancel upload").assertDoesNotExist()
+            back()
+            compose.runOnIdle { check(transfers.focus == null && ui.accessPanel) }
+            back()
+            compose.runOnIdle { check(!ui.accessPanel) }
         } finally {
             scope.cancel()
             db.close()
@@ -178,11 +189,14 @@ class CloudStageFourTest {
             val selection=mutableStateOf<RecentFileItem?>(null)
             val removing=mutableStateOf<RecentFileItem?>(null)
             val closed=mutableListOf<String>()
+            val health=mutableStateOf(CloudPage.HEALTH)
             compose.setContent {
                 MaterialTheme {
                     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomCenter) {
                         val row=selection.value
-                        if(row==null) Column(Modifier.verticalScroll(rememberScrollState())) { CloudOptions(client) }
+                        if(row==null) Column(Modifier.verticalScroll(rememberScrollState())) {
+                            CloudHealthContent(client, health.value) { health.value = it }
+                        }
                         else CompositionLocalProvider(LocalSftp provides ui) {
                             LibrarySelectionSheet(
                                 selected=listOf(row), shelves=emptyList(), marks=emptyMap(),
@@ -215,7 +229,7 @@ class CloudStageFourTest {
                 val revision=client.remote.cleanRevision()
                 click("Verify library")
                 compose.onNodeWithText("Data charges may apply",substring=true).assertExists()
-                compose.onNodeWithText("Verify").performClick()
+                click("Start verification")
                 compose.waitUntil(45_000) { client.status?.phase=="Verifying" }
                 compose.onNodeWithText("Cancel").performClick()
                 completed("Verification cancelled. Checked 0 of 1")
@@ -239,6 +253,7 @@ class CloudStageFourTest {
                 check(client.index==null)
                 val damaged=requireNotNull(client.diagnostics).recoverable.getValue(h)
                 val before=client.remote.cleanRevision()
+                click("Review issues")
                 repeat(2) { attempt ->
                     click("Recover as a new book")
                     compose.waitUntil(45_000) { client.recovery!=null && !client.working }
@@ -283,7 +298,7 @@ class CloudStageFourTest {
             if (writable) {
                 click("Verify library")
                 if(sftp) compose.onNodeWithText("Data charges may apply",substring=true).assertExists()
-                compose.onNodeWithText("Verify").performClick()
+                click("Start verification")
                 completed("Verified 1 book. 0 issues.")
             }
             fun awaitAction(done: () -> Boolean) {

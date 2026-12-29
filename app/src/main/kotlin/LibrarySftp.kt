@@ -138,7 +138,7 @@ internal class LibrarySftp(
         private set
 
     private var attemptedResume = false
-    private fun canResume(): Boolean {
+    internal fun canResume(): Boolean {
         val profile = remote.state ?: return false
         if (profile.isOwnerFallback) return false
         if (profile.readerRole != null) return readers.resumes(profile)
@@ -251,7 +251,7 @@ internal class LibrarySftp(
                     }
                     linking = true
                     message = listOfNotNull(warning, enrollment.message,
-                        "Setup is pending. Check the reading key in Link devices. If missing, install its exact public line, then verify again.").joinToString(" ")
+                        "Setup is pending. Check the reading key in Finish linking. If missing, install its exact public line, then verify again.").joinToString(" ")
                     return
                 }
                 if (signer != null) withContext(Dispatchers.IO) {
@@ -259,7 +259,7 @@ internal class LibrarySftp(
                 }
                 connectOwner()
                 if (recoveryLabel != null)
-                    message = "Owner profile recovered. Revoke lost devices in Manage access and remove any lost Owner keys from authorized_keys."
+                    message = "Owner profile recovered. Revoke lost devices in People → My devices and remove any lost Owner keys from authorized_keys."
                 else if (warning != null) message = warning
                 return
             }
@@ -268,7 +268,6 @@ internal class LibrarySftp(
             reconnectError = null
             if (deviceLogin) {
                 if (!vault.verified) vault.markVerified(requireNotNull(vault.device))
-                accessPanel = false
                 client.refresh(afterLogin = true)
             } else {
                 lastKey = keyLogin
@@ -283,7 +282,7 @@ internal class LibrarySftp(
     fun useOwner(quiet: Boolean = false) = runTask(quiet) { connectOwner() }
 
     internal suspend fun connectOwner() {
-        if (!enrollment.verified) throw SetupFailure("Verify the reading key in Link devices before reconnecting.")
+        if (!enrollment.verified) throw SetupFailure("Verify the reading key in Finish linking before reconnecting.")
         // Completing a manual first-device install may finish only the already paired grant.
         if (vault.pairedWith(enrollment.device) && !vault.pairVerified) withContext(Dispatchers.IO) {
             vault.bindCompanion(requireNotNull(vault.admin), requireNotNull(enrollment.device), verified = true)
@@ -298,7 +297,6 @@ internal class LibrarySftp(
             connected = true
             reconnectError = null
             linking = false
-            accessPanel = false
             client.refresh(afterLogin = true)
         } finally { deviceLogin = false }
     }
@@ -311,7 +309,6 @@ internal class LibrarySftp(
             val changed = readers.login(interactive = linking && readers.showing && !readers.ownerPanel)
             connected = true
             reconnectError = null
-            accessPanel = false
             client.refresh(afterLogin = true)
             if (changed != null) android.widget.Toast.makeText(appContext,
                 "Access updated · " + changed.title + ". Previous transfers and edits remain paused.",

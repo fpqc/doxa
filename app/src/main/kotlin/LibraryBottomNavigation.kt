@@ -75,16 +75,13 @@ internal fun CloudLibraryButton() {
     val transfers = service?.transfers
     val demo = LocalCloudLibraryDemo.current?.enabled == true
     val pending = !demo && transfers != null && transfers.rows.isNotEmpty()
-    var showTransfers by remember { mutableStateOf(false) }
     fun dismiss() {
         transfers?.focus = null
-        showTransfers = false
         show = false
     }
     IconButton(onClick = {
         focus.clearFocus()
-        showTransfers = pending
-        show = true
+        if (service != null && !demo) service.openCloudLibrary() else show = true
     }) {
         if (pending && transfers?.active != null) {
             if (io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy().reduceMotion)
@@ -98,17 +95,11 @@ internal fun CloudLibraryButton() {
         else Icon(painterResource(R.drawable.cloud_off), stringResource(R.string.cloud_library_disconnected),
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .72f))
     }
-    if (show || transfers?.focus != null) ModalBottomSheet(
+    if (show) ModalBottomSheet(
         onDismissRequest = ::dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        if (service != null && (showTransfers || transfers?.focus != null)) {
-            TransferSheet(service, settings = {
-                transfers?.focus = null
-                showTransfers = false
-                show = true
-            }, dismiss = ::dismiss)
-        } else Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             val configured = service?.catalog?.collectAsState()?.value?.destination?.fingerprint != null
             Text(stringResource(if (configured) R.string.cloud_library_title else R.string.cloud_provider_connect),
                 Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
@@ -166,6 +157,8 @@ internal fun LibraryNavigationContent(
             if (destination == null) panel = Panel.MORE else onSelect(destination.section)
         }
     }
+    val service = LocalSftp.current
+    val demo = LocalCloudLibraryDemo.current?.enabled == true
     val current = panel ?: return
     ModalBottomSheet(
         onDismissRequest = { panel = null },
@@ -223,7 +216,11 @@ internal fun LibraryNavigationContent(
                             panel = Panel.EDITOR
                         }
                         MenuRow(R.string.cloud_library_title, { Icon(Icons.Default.Cloud, null) }) {
-                            panel = Panel.CLOUD_LIBRARY
+                            if (service == null || demo) panel = Panel.CLOUD_LIBRARY
+                            else {
+                                panel = null
+                                service.openCloudLibrary()
+                            }
                         }
                     }
                 }

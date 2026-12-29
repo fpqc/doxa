@@ -204,11 +204,6 @@ internal fun StoragePreview() {
 
 @Composable
 internal fun CloudLibrarySettings() {
-    val sftp = LocalSftp.current
-    if (sftp != null && LocalCloudLibraryDemo.current?.enabled != true) {
-        SftpSettings(sftp)
-        return
-    }
     val notice = rememberCloudLibraryNotice()
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.cloud_library_pending), color = MaterialTheme.colorScheme.primary)

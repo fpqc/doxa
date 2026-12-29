@@ -287,6 +287,7 @@ internal class PrimaryLibrary(
         if (retired.any { prefs.contains(pref("dirty/" + localId(it))) })
             ui.message = "Deleted on another device. Unsent edits remain here for review."
         check(prefs.edit().putString(pref("index"),Json.encodeToString(data)).commit())
+        retired.forEach { transfers.forget(localId(it)) }
         display(data)
         confirmedProvider = remote
         toPublish = data.takeIf { publish && !remote.readOnly && remote.profileReader == null }
@@ -566,11 +567,6 @@ internal class PrimaryLibrary(
         ui.message="Checked "+extracted.keys.joinToString()+". User edits take priority. The original record and cover are unchanged."
     }
 
-    fun resetChoice() {
-        prefs.edit().remove(pref("import")).apply()
-        ui.message="Doxa will ask next time you add books."
-    }
-
     fun downloadSource(source:OpdsCatalog,entry:OpdsEntry,link:OpdsAcquisition)=launch(entry.title) {
         acquire(AdditionalSource(source),entry,link)
     }
@@ -670,8 +666,7 @@ internal class PrimaryLibrary(
     fun clearProjection() {
         confirmedProvider = null
         requestedOpen.clear()
-        transfers.rows.clear()
-        transfers.focus = null
+        transfers.clear()
         extractionPrompt = null
         verifyPrompt = null
         hidePrompt = emptyList()
@@ -1270,7 +1265,7 @@ internal class PrimaryLibrary(
                 throw SetupFailure("Doxa couldn’t delete the file or restore its library entry. Reopen the local file.")
             throw SetupFailure("Android couldn’t delete the file. Download kept. Close other apps using it and try again.")
         }
-        transfers.rows.remove(row.bookId)
+        transfers.forget(row.bookId)
         record(row.bookId)?.let {
             validLocal.remove(verifiedKey(it))
             prefs.edit().remove(verifiedKey(it)).apply()
