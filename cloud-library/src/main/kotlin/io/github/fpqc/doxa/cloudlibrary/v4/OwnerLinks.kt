@@ -17,15 +17,19 @@ internal fun checkDeviceLabel(label: String) {
         label.encodeToByteArray(throwOnInvalidSequence = true).size <= 64)
 }
 
+internal fun Binding.checkLinkEndpoint() {
+    require(host.none { it.isWhitespace() || it.isISOControl() || it in "/@" })
+    require(account.none(Char::isISOControl))
+    require(sshFingerprint.matches(fingerprint))
+}
+
 internal data class LinkIdentity(
     val owner: OwnerIdentity, val rootId: String, val issuerId: String, val invitationId: String,
     val expiresAtMillis: Long, val temporaryFingerprint: String
 ) {
     init {
-        val binding = owner.binding
-        require(binding.host.none { it.isWhitespace() || it.isISOControl() || it in "/@" })
-        require(binding.account.none(Char::isISOControl))
-        require(sshFingerprint.matches(binding.fingerprint) && sshFingerprint.matches(temporaryFingerprint))
+        owner.binding.checkLinkEndpoint()
+        require(sshFingerprint.matches(temporaryFingerprint))
         requireV4(issuerId)
         requireV4(invitationId)
         require(rootId.matches(Regex("[0-9]+-[0-9]+")) && expiresAtMillis > 0)
@@ -36,7 +40,7 @@ internal data class LinkIdentity(
     }
 }
 
-internal data class LinkCandidate(val grantId: String, val fingerprint: String, val label: String) {
+data class LinkCandidate(val grantId: String, val fingerprint: String, val label: String) {
     init {
         requireV4(grantId)
         require(sshFingerprint.matches(fingerprint))
@@ -44,7 +48,7 @@ internal data class LinkCandidate(val grantId: String, val fingerprint: String, 
     }
 }
 
-internal enum class LinkState { ISSUED, PENDING, CONFIRMED, CANCELLED, EXPIRED, DISPUTED }
+enum class LinkState { ISSUED, PENDING, CONFIRMED, CANCELLED, EXPIRED, DISPUTED }
 
 internal data class LinkReceipt(val link: LinkIdentity, val state: LinkState, val candidate: LinkCandidate?) {
     companion object {

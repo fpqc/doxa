@@ -12,7 +12,7 @@ private val rootIdentity = Regex("[0-9]+-[0-9]+")
 internal val sshFingerprint = Regex("SHA256:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]")
 private const val P256 = "ecdsa-sha2-nistp256"
 
-private fun commandPath(path: String): String {
+internal fun commandPath(path: String): String {
     require(safePath(path).matches(Regex("[a-zA-Z0-9._/-]+")))
     return path
 }
