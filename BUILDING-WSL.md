@@ -1,6 +1,6 @@
 # Shared Doxa development checkout
 
-Use **one persistent ext4 checkout** in the Y-drive `Ubuntu-Calibre` WSL 2 instance. All agents edit, test and commit in `~/src/doxa` on the existing `Doxa` branch. The sibling renderer is `~/src/compose-content`. Windows follows completed commits. There is no per-agent clone, per-build copy or automatic GitHub push.
+Use **one persistent ext4 checkout** in the Y-drive `Ubuntu-Calibre` WSL 2 instance. All agents edit, test and commit in `~/src/doxa` on the existing `Doxa` branch. The sibling renderer is `~/src/compose-content`. Windows follows completed commits. Agents share the same checkout and build caches.
 
 ## Start a session
 
@@ -48,4 +48,12 @@ After committing in WSL, run the following from the Windows Doxa checkout. Use t
 ./tools/wsl/Update-Windows.ps1 -Project compose-content
 ```
 
-The script checks ancestry, exports only missing commits via a temporary Git bundle, fetches into Windows and fast-forwards the existing branch. It leaves uncommitted Linux edits there. The Windows workspace instructions and handoff are outside either repository. Preserve unrelated Windows edits. If Git reports divergence, an overlapping edit or a branch mismatch, stop and coordinate. Never force a reset or automatically stash. Report both HEADs and any remaining changes. Push to GitHub only on explicit request.
+The script checks ancestry, exports only missing commits via a temporary Git bundle, fetches into Windows and fast-forwards the existing branch. It leaves uncommitted Linux edits there. The Windows workspace instructions and handoff are outside either repository. Preserve unrelated Windows edits. If Git reports divergence, an overlapping edit or a branch mismatch, stop and coordinate. Never force a reset or automatically stash. Report both HEADs and any remaining changes. The coordinating agent pushes the reviewed Doxa commits at the end of the turn unless the user asks to hold them. Check the outgoing range, push any required renderer revision first and verify the remote SHA. Record the matching Doxa checks link and artifact status in the local handoff. A running build is pending.
+
+## CI artifacts
+
+Each push to `Doxa` builds Libre debug and instrumentation APKs and an unsigned, optimized Libre APK. The emulator downloads the debug pair. The optimized job downloads its own upload and checks the bytes and revisions. Pull requests skip the optimized job. Manual runs can opt out.
+
+For a requested optimized build, first check for a verified local signed APK at that exact revision. Otherwise open **Actions → Doxa checks** on `fpqc/doxa`, select the trusted push run for the full commit SHA and download `libre-unsigned-<sha>` from the run's artifacts while signed in. With an authenticated GitHub CLI use `gh run download <run-id> -R fpqc/doxa -n libre-unsigned-<sha> -D <empty-directory>`. Optimized artifacts expire after seven days. Debug artifacts expire after three days.
+
+Before signing, check the job result and source revision, extract to an empty directory, run `sha256sum -c SHA256SUMS` there and match `REVISION` and `RENDERER` to the requested Doxa commit and pinned renderer. Check the actual APK package, version, Libre release variant and `output-metadata.json`. A missing, expired or mismatched artifact requires a fresh verified build. Sign locally only when requested, verify the official certificate and keep the signed APK, hash and revision metadata in the workspace releases folder. Never upload signing credentials or publish a release automatically.
