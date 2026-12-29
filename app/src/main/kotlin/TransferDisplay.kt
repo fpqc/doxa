@@ -47,6 +47,23 @@ internal data class TransferView(
 // Visual lifetime only. The durable queue never waits for a ring or a sheet.
 internal class TransferDisplay(private val scope: CoroutineScope) {
     val rows = mutableStateMapOf<String, TransferView>()
+    // Badge animation and recent activity have independent lifetimes. No persisted titles.
+    var recent by mutableStateOf<List<TransferView>>(emptyList())
+        private set
+
+    fun clear() {
+        rows.clear()
+        recent = emptyList()
+        active = null
+        focus = null
+    }
+
+    fun find(id: String?) = id?.let { rows[it] ?: recent.firstOrNull { row -> row.id == it } }
+
+    fun forget(id: String) {
+        rows.remove(id)
+        recent = recent.filterNot { it.id == id }
+    }
     var focus by mutableStateOf<String?>(null)
     var active by mutableStateOf<String?>(null)
         private set
@@ -80,6 +97,7 @@ internal class TransferDisplay(private val scope: CoroutineScope) {
         val row = rows[id] ?: return
         val completed = row.copy(step = TransferStep.COMPLETE, phase = "Verified", fraction = 1f)
         rows[id] = completed
+        recent = listOf(completed) + recent.filterNot { it.id == id }.take(19)
         scope.launch {
             delay(TRANSFER_SWEEP_MS + 600L)
             if (rows[id] === completed) rows.remove(id)
