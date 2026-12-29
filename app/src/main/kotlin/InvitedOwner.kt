@@ -213,7 +213,7 @@ internal fun InvitedOwnerPanel(sftp: LibrarySftp, maxHeight: Dp) {
     (problem ?: flow.message)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     if (cancelling) {
         Text("Cancel setup on this phone?", style = MaterialTheme.typography.titleMedium)
-        Text("Any saved keys and server access will stay in place. To delete the local Owner key, choose Forget Owner key in Manage access. To revoke SSH access, remove its public line on the server.")
+        Text("Canceling leaves any saved keys and server access in place. To remove this phone’s Owner key from the server and phone, choose Forget Owner key in Manage access.")
         Button(flow::cancel, enabled = ready) { Text("Cancel setup") }
         TextButton({ cancelling = false }, enabled = ready) { Text("Keep setting up") }
         return
@@ -235,7 +235,7 @@ internal fun InvitedOwnerPanel(sftp: LibrarySftp, maxHeight: Dp) {
         if (activity == null) Text("Reopen Cloud Library to authenticate on this phone.")
         if (flow.savedName == null) {
             Text("Compare the account and server fingerprint with the inviting phone. Only continue for an account you control. Full access lets this phone run commands and change SSH keys.")
-            Text("Android keeps a separate Owner key on this phone. Removing the screen lock invalidates it.")
+            Text("Android keeps a separate hardware-backed Owner key on this phone. Removing the screen lock invalidates it.")
             OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), enabled = ready, singleLine = true,
                 label = { Text("Device name") }, isError = name.isNotEmpty() && !valid,
                 supportingText = { if (name.isNotEmpty() && !valid) Text("Use 1–64 UTF-8 bytes without control characters.") })

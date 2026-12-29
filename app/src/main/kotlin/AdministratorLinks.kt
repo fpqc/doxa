@@ -156,6 +156,7 @@ internal class AdministratorLinks(
 
     private suspend fun sign(owner: OwnerDevice, key: CloudKey) = withContext(Dispatchers.IO) {
         check(key.requestedBy == owner.grantId && key.binding == owner.destination().adminBinding())
+        vault.checkOwnerHardware(key)
         keys.owner(owner).requestAdministrator(key.publicData)
     }
 
@@ -214,6 +215,7 @@ internal class AdministratorLinks(
         authenticate(activity, "This Owner key couldn’t sign in. Check the connection and confirm approval on the other phone, then retry.") { owner, _, guard ->
             val key = requireNotNull(vault.admin)
             if (!approving) check(key == vault.pendingAdministrator && request?.publicData == key.publicData)
+            vault.checkOwnerHardware(key)
             session(owner, key, guard) { _, _ -> }
             guard()
             check(active() == owner)

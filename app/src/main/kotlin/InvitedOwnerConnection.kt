@@ -17,6 +17,7 @@ internal suspend fun LibrarySftp.completeInvitedOwner(
         vault.forgettingOwner || readers.saved || remote.restoreError != null || remote.proposal != null ||
         remote.state != null || remote.provider != null || remote.queue.snapshot().isNotEmpty() || client.working)
         throw SetupFailure("Check the saved Owner key and finish any previous connection before joining this library.")
+    vault.checkOwnerHardware(key)
     var authenticated = false
     try {
         val login = vault.fullLogin(key.binding, guard)

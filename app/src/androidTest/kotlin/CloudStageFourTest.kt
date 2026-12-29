@@ -169,9 +169,7 @@ class CloudStageFourTest {
                 // The fixture key is setup-only. Real generated-device reconnect is tested
                 // separately with an explicit server grant in CloudVaultStorageTest.
                 val vault = CloudVault(context)
-                val imported = requireNotNull(io.github.fpqc.doxa.cloudlibrary.importSshIdentity(credentials, ""))
-                check(runCatching { vault.generate(binding, mode, imported = imported) }.isFailure)
-                check(!vault.saved)
+                check(!vault.hasAdmin && !vault.saved)
                 check(runCatching { vault.read(binding) }.isFailure)
                 fixture
             }

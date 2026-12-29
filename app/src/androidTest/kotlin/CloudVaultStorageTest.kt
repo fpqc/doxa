@@ -77,7 +77,16 @@ class CloudVaultStorageTest {
                 assertEquals("Unexpected screen-lock state", it.toBooleanStrict(), secure)
             }
             val result = runCatching { reopened.generate(binding, Mode.SHELL) }
-            if (secure) {
+            val failure = result.exceptionOrNull()
+            if (secure && failure is SetupFailure && failure.reason.contains("hardware protection")) {
+                // A software-only Keystore must leave no Owner key behind, even with a PIN.
+                check(!reopened.hasAdmin && prefs.all.isEmpty())
+                val invitation = runCatching {
+                    reopened.generate(binding, Mode.SHELL, invitedKeyId = UUID.randomUUID().toString())
+                }.exceptionOrNull()
+                check(invitation is SetupFailure && invitation.reason.contains("hardware protection"))
+                check(!CloudVault(directory("after")).hasAdmin && prefs.all.isEmpty())
+            } else if (secure) {
                 val admin = result.getOrThrow()
                 check(reopened.hasAdmin && !reopened.saved)
                 check(runCatching { reopened.read(binding) }.isFailure)
@@ -92,9 +101,8 @@ class CloudVaultStorageTest {
                     (KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL))
                 val hardware = info.securityLevel == KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT ||
                     info.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX
-                val protection = runCatching { reopened.checkOwnerHardware(admin) }
-                if (hardware) protection.getOrThrow()
-                else assertTrue(protection.exceptionOrNull() is SetupFailure)
+                check(hardware)
+                reopened.checkOwnerHardware(admin)
                 // Simulate a missing alias without touching the device lock or any real account.
                 keys.deleteEntry(admin.alias)
                 assertTrue(runCatching { reopened.checkOwnerHardware(admin) }.exceptionOrNull() is SetupFailure)
@@ -175,7 +183,11 @@ class CloudVaultStorageTest {
             try {
                 check(runCatching { importSshIdentity(bytes, "wrong") }.exceptionOrNull() is SetupFailure)
                 val identity = checkNotNull(importSshIdentity(bytes, pass))
-                val key = vault.generate(target.adminBinding(), Mode.SHELL, imported = identity)
+                target.setupKeyLogin(bytes, pass) {}
+                check(prefs.all.isEmpty())
+                val key = vault.generate(target.adminBinding(), Mode.SHELL)
+                vault.checkOwnerHardware(key)
+                check(key.publicData != java.util.Base64.getEncoder().encodeToString(identity.blob))
                 val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
                 check(store.getKey(key.alias, null).encoded == null)
                 check(prefs.all.keys == setOf("sshAdminV1"))

@@ -12,7 +12,7 @@ class PasswordKeyPolicyTest {
     private val generated = CloudKey(target.adminBinding(), UUID.randomUUID().toString(), Mode.SHELL,
         "fixture", "fixture", generatedHere = true)
 
-    @Test fun setupKeyProvisioningRequiresConfirmedHardwareProtection() {
+    @Test fun ownerProvisioningRequiresConfirmedHardwareProtection() {
         requireOwnerHardware(KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT)
         requireOwnerHardware(KeyProperties.SECURITY_LEVEL_STRONGBOX)
         for (level in listOf(KeyProperties.SECURITY_LEVEL_SOFTWARE, KeyProperties.SECURITY_LEVEL_UNKNOWN, 99)) {

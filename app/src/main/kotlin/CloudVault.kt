@@ -2,7 +2,6 @@ package io.github.fpqc.doxa
 
 import android.content.Context
 import android.security.keystore.KeyProperties.*
-import android.security.keystore.KeyProtection
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import java.security.KeyFactory
@@ -58,7 +57,7 @@ internal fun sshKeySecurity(info: KeyInfo) = when (info.securityLevel) {
     else -> "Security level unknown"
 }
 
-/** Unknown protection is insufficient when replacing a setup credential with a phone key. */
+/** Every new Owner key must be generated and protected by Android hardware. */
 internal fun requireOwnerHardware(level: Int) {
     if (level != SECURITY_LEVEL_STRONGBOX && level != SECURITY_LEVEL_TRUSTED_ENVIRONMENT)
         throw SetupFailure("Android couldn’t confirm hardware protection for this Owner key. Use your SSH key to connect once, or set up an Owner key on a device with hardware-backed Android Keystore.")
@@ -224,16 +223,13 @@ internal class CloudVault(context: Context) {
     }
 
     suspend fun generate(binding: Binding, purpose: Mode, launcher: String? = null,
-                         imported: ImportedIdentity? = null, requestedBy: String? = null,
-                         invitedKeyId: String? = null, requireHardware: Boolean = false): CloudKey = withContext(Dispatchers.IO) {
+                         requestedBy: String? = null, invitedKeyId: String? = null): CloudKey = withContext(Dispatchers.IO) {
         val full = purpose == Mode.SHELL
-        if (requireHardware) require(full && imported == null && invitedKeyId == null && requestedBy == null)
         if (invitedKeyId != null) {
-            require(full && imported == null && launcher == null && requestedBy == null)
+            require(full && launcher == null && requestedBy == null)
             require(UUID.fromString(invitedKeyId).run { version() == 4 && toString() == invitedKeyId })
         }
-        require(requestedBy == null || (full && imported == null && launcher == null))
-        require(imported == null || full)
+        require(requestedBy == null || (full && launcher == null))
         if (forgettingOwner) throw SetupFailure("Finish forgetting the old Owner key before creating a replacement.")
         if (prefs.contains(slot(full))) throw SetupFailure("Forget the previous key before generating a replacement.")
         if (full && !secureLock.isDeviceSecure)
@@ -251,7 +247,7 @@ internal class CloudVault(context: Context) {
             check(prefs.edit().putString(pending, name).commit())
         }
         try {
-            if (!resume && imported == null) {
+            if (!resume) {
                 val spec = KeyGenParameterSpec.Builder(name, PURPOSE_SIGN)
                     .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
                     .setDigests(DIGEST_SHA256)
@@ -259,21 +255,19 @@ internal class CloudVault(context: Context) {
                 KeyPairGenerator.getInstance(KEY_ALGORITHM_EC, "AndroidKeyStore").apply {
                     initialize(spec.build())
                 }.generateKeyPair()
-            } else if (imported != null) {
-                val spec = KeyProtection.Builder(PURPOSE_SIGN).setDigests(DIGEST_SHA256, DIGEST_SHA512)
-                    .setUserAuthenticationRequired(true).setUserAuthenticationParameters(900, AUTH)
-                if (imported.key.algorithm == "RSA") spec.setSignaturePaddings(SIGNATURE_PADDING_RSA_PKCS1)
-                keys.setEntry(name, KeyStore.PrivateKeyEntry(imported.key, arrayOf(imported.certificate)), spec.build())
             }
             val handle = keys.getKey(name, null) as PrivateKey
             check(handle.encoded == null)
             val info = KeyFactory.getInstance(handle.algorithm, "AndroidKeyStore").getKeySpec(handle, KeyInfo::class.java)
             check(info.isUserAuthenticationRequired == full)
-            if (requireHardware) requireOwnerHardware(info.securityLevel)
+            if (full) {
+                check(info.origin == ORIGIN_GENERATED && info.keystoreAlias == name)
+                requireOwnerHardware(info.securityLevel)
+            }
             val level = sshKeySecurity(info)
             val blob = publicBlob(keys.getCertificate(name).publicKey)
             val record = CloudKey(binding, id, purpose, Base64.getEncoder().encodeToString(blob), level, launcher, requestedBy,
-                generatedHere = full && imported == null && requestedBy == null)
+                generatedHere = full && requestedBy == null)
             record.line()
             check(prefs.edit().remove(pending).putString(slot(full), Json.encodeToString(record)).commit())
             if (full) {
@@ -331,7 +325,8 @@ internal class CloudVault(context: Context) {
 
     /** Check the actual handle on first use and retry. The stored hardware label is for display. */
     suspend fun checkOwnerHardware(key: CloudKey) = withContext(Dispatchers.IO) {
-        check(!forgettingOwner && key == admin && key == restore(true) && key.full && key.generatedHere && key.requestedBy == null)
+        check(!forgettingOwner && key == admin && key == restore(true) && key.full &&
+            (key.generatedHere || key.requestedBy != null))
         val info = try {
             val keys = store()
             val handle = keys.getKey(key.alias, null) as PrivateKey
@@ -355,6 +350,7 @@ internal class CloudVault(context: Context) {
                 key.generatedHere && key.requestedBy == null && key.binding == invitation.issuer.binding.destination().adminBinding())
         }
         current()
+        checkOwnerHardware(key)
         invitation.checkFresh()
         invitation.request(signer(key, ::current), key.id, label).also {
             current()
