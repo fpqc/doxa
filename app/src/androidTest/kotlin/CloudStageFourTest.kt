@@ -149,18 +149,23 @@ class CloudStageFourTest {
         val writable = args.getString("writable") == "true"
         val store = RecentFilesRepository(context, db)
         val ui = LibrarySftp(context, store, scope) {}
-        val client = ui.client
         try {
             val target = SftpDestination("127.0.0.1", args.getString("fixturePort")!!.toInt(),
                 args.getString("account")!!, "/fixture", args.getString("pin")!!)
-            runBlocking {
+            // ssh_fixture.py seeds a disposable Stage 4 v3 store and a forced key, not a
+            // v4 owner grant. Exercise its transport directly, outside v4 onboarding.
+            val manager = runBlocking(Dispatchers.IO) {
                 val mode = if (sftp) Mode.SFTP else Mode.RESTRICTED
                 val id = args.getString("library")!!
-                ui.remote.prepare(target.client("", credentials), mode, id, null)
-                val proposal = requireNotNull(ui.remote.proposal)
-                check(proposal.warning == sftp)
-                ui.remote.approve(proposal, sftp)
-                val binding = proposal.binding
+                val bundle = HelperBundle { context.assets.open("doxa-remote/$it") }
+                val connected = target.client("", credentials).prepareRemote(bundle, TransferQueue(), libraryId = id).use { session ->
+                    val proposal = session.propose(mode)
+                    check(proposal.binding.libraryId == id && !proposal.createsLibrary)
+                    check(proposal.warning == sftp)
+                    session.accept(proposal, acknowledged = sftp)
+                }
+                val fixture = RemoteLibrarySetup(context, scope, connected)
+                val binding = connected.state.binding
                 // The fixture key is setup-only. Real generated-device reconnect is tested
                 // separately with an explicit server grant in CloudVaultStorageTest.
                 val vault = CloudVault(context)
@@ -168,8 +173,10 @@ class CloudStageFourTest {
                 check(runCatching { vault.generate(binding, mode, imported = imported) }.isFailure)
                 check(!vault.saved)
                 check(runCatching { vault.read(binding) }.isFailure)
+                fixture
             }
-            check(client.remote.readOnly != writable && ui.remote.proposal == null)
+            val client = PrimaryLibrary(context, store, scope, ui, manager) {}
+            check(client.remote.readOnly != writable && manager.proposal == null)
             val selection=mutableStateOf<RecentFileItem?>(null)
             val removing=mutableStateOf<RecentFileItem?>(null)
             val closed=mutableListOf<String>()
@@ -215,7 +222,7 @@ class CloudStageFourTest {
                 compose.onNodeWithText("Cancel").performClick()
                 completed("Verification cancelled. Checked 0 of 1")
                 check(client.remote.cleanRevision()==revision)
-                runBlocking { ui.remote.forget() }
+                runBlocking { manager.forget() }
                 return
             }
             if (args.getString("damage")=="true") {
@@ -253,12 +260,19 @@ class CloudStageFourTest {
                 check("Leftover files" in after.problems.values && client.remote.pull(fresh.scope).segments.isEmpty())
                 check(client.remote.positions(fresh.scope).isEmpty() && src.readText()=="synthetic".repeat(103))
                 check(ui.catalog.value.downloadedIds().isEmpty())
-                runBlocking { ui.remote.forget() }
+                runBlocking { manager.forget() }
                 return
             }
             repeat(2) {
-                click("Rebuild catalog")
-                completed("Catalog rebuilt on this device")
+                if (writable) {
+                    click("Rebuild catalog")
+                    completed("Catalog rebuilt on this device")
+                } else {
+                    compose.onNodeWithText("Rebuild catalog").assertDoesNotExist()
+                    compose.onNodeWithText("Verify library").assertDoesNotExist()
+                    compose.runOnIdle { client.refresh() }
+                    compose.waitUntil(60_000) { !client.working && client.liveCatalog }
+                }
                 val book = requireNotNull(client.index).books.values.single()
                 check(book.name == "fixture.epub")
                 val temp = File.createTempFile("test", ".part", context.cacheDir)
@@ -268,10 +282,12 @@ class CloudStageFourTest {
                     check(digest.joinToString("") { "%02x".format(it) } == book.scope.bookHash)
                 } finally { temp.delete() }
             }
-            click("Verify library")
-            if(sftp) compose.onNodeWithText("Data charges may apply",substring=true).assertExists()
-            compose.onNodeWithText("Verify").performClick()
-            completed("Verified 1 book. 0 issues.")
+            if (writable) {
+                click("Verify library")
+                if(sftp) compose.onNodeWithText("Data charges may apply",substring=true).assertExists()
+                compose.onNodeWithText("Verify").performClick()
+                completed("Verified 1 book. 0 issues.")
+            }
             fun awaitAction(done: () -> Boolean) {
                 compose.waitUntil(45_000) { !client.working && (ui.message != null || done()) }
                 check(ui.message == null) { ui.message.orEmpty() }
@@ -330,12 +346,12 @@ class CloudStageFourTest {
                     completed("Uploaded · verification pending")
                     check(id !in ui.catalog.value.downloadedIds())
                     if(lostWifi) {
-                        check(context.networkChecksLeft<0 && ui.remote.queue.snapshot().single().localId==id)
+                        check(context.networkChecksLeft<0 && manager.queue.snapshot().single().localId==id)
                         context.networkChecksLeft=Int.MAX_VALUE
                     }
                     client.request(listOf(local),manual=!lostWifi)
                     compose.waitUntil(45_000) { !client.working && id in ui.catalog.value.downloadedIds() }
-                    check(ui.remote.queue.snapshot().isEmpty())
+                    check(manager.queue.snapshot().isEmpty())
                     ui.message=null
                 }
                 awaitAction { id in ui.catalog.value.downloadedIds() }
@@ -371,8 +387,7 @@ class CloudStageFourTest {
                     }
                 }
             } else {
-                swipeToAction("Delete on this device and hide")
-                compose.runOnIdle { selection.value=null }
+                compose.runOnIdle { client.hidePrompt = listOf(second) }
                 compose.onNodeWithText("Delete on this device and hide").performClick()
                 awaitAction { digest in client.hidden }
                 check(digest !in ui.catalog.value.downloadedIds())
@@ -380,7 +395,7 @@ class CloudStageFourTest {
             val previous = requireNotNull(client.library)
             check(client.prefs.contains("$previous/index"))
             runBlocking { client.forget() }
-            check(ui.remote.provider == null && ui.remote.state == null)
+            check(manager.provider == null && manager.state == null)
             check(!client.liveCatalog && client.index == null && ui.catalog.value.books.isEmpty())
             check(client.prefs.all.keys.none { it == "$previous/index" || it.startsWith("$previous/verified/") || it.startsWith("$previous/cover/") })
         } finally {

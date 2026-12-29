@@ -180,7 +180,8 @@ class CloudVaultStorageTest {
                 withContext(Dispatchers.Main) { ui.clearSignIn() }
                 settled()
                 check(!ui.vault.saved && !ui.vault.verified && ui.remote.state?.binding == binding)
-                withContext(Dispatchers.Main) { ui.createDevice(binding, mode, old.launcher) }
+                check(mode == Mode.SFTP && old.purpose == Mode.SFTP)
+                withContext(Dispatchers.Main) { ui.createDevice(binding) }
                 settled()
                 val replacement = requireNotNull(ui.vault.device) { ui.message ?: "Missing replacement" }
                 check(!ui.vault.verified && replacement.publicData != old.publicData)
@@ -222,13 +223,33 @@ class CloudVaultStorageTest {
                     settled()
                     val proposal = requireNotNull(ui.remote.proposal) { ui.message ?: "No setup proposal" }
                     check(proposal.warning && !proposal.createsLibrary)
-                    withContext(Dispatchers.Main) { ui.approveRemote(proposal, true) }
+                    withContext(Dispatchers.Main) { ui.approveRemote(proposal, acknowledged = true, links = false) }
                     settled()
                     check(ui.remote.state?.binding == binding) { ui.message ?: "Wrong library" }
                     check(!ui.connected && ui.remote.provider == null && !ui.vault.saved)
                     check(runCatching { access() }.exceptionOrNull() is SetupFailure)
                 }
                 return@runBlocking
+            }
+            if (phase == "deny" && mode == Mode.SFTP && ui.remote.state == null) {
+                // Without a saved profile, reconnect would fail locally before testing the grant.
+                withContext(Dispatchers.Main) { ui.onLibraryShown() }
+                check(!ui.busy && !ui.connected && ui.message == null)
+                val login = vault.read(binding)
+                check(runCatching { ui.remote.prepare(login, offerHelper = false) }.isFailure)
+                check(ui.remote.provider == null && ui.remote.proposal == null && !ui.vault.verified)
+                return@runBlocking
+            }
+            if (phase == "link" && mode == Mode.SFTP && ui.remote.state == null) {
+                // A v4 personal key reconnects only to a previously reviewed owner profile.
+                // The disposable fixture grants this key directly, so perform that review
+                // before exercising the same reconnect path as a saved device.
+                ui.remote.prepare(vault.read(binding), offerHelper = false)
+                val prompt = requireNotNull(ui.remote.proposal)
+                check(prompt.binding == binding && prompt.warning && !prompt.createsLibrary && !ui.connected)
+                ui.remote.approvePersonal(prompt, acknowledged = true, setupOnly = true, recovery = emptyMap())
+                ui.remote.cancelProposal()
+                check(ui.remote.state?.profileId == prompt.profileId && ui.remote.provider == null)
             }
             withContext(Dispatchers.Main) {
                 if (phase == "deny") {
@@ -238,12 +259,6 @@ class CloudVaultStorageTest {
                 if (phase == "link" || phase == "deny" || phase == "relink") ui.reconnect() else ui.onLibraryShown()
             }
             settled()
-            if (phase == "link" && mode == Mode.SFTP && ui.remote.state == null) {
-                val prompt = requireNotNull(ui.remote.proposal) { ui.message ?: "Expected single-writer consent" }
-                check(prompt.warning && !prompt.createsLibrary && !ui.connected)
-                withContext(Dispatchers.Main) { ui.approveRemote(prompt, true) }
-                settled()
-            }
             if (phase == "revoke" || phase == "deny") {
                 check(!ui.connected && ui.remote.provider == null)
                 check((ui.reconnectError ?: ui.message) != null)
