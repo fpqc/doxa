@@ -1385,12 +1385,7 @@ class BookPaginator(
         }
         val starts = chapterStartSnapshot
         if (starts.isNotEmpty()) {
-            val exactOrInsertionPoint = starts.binarySearch(pageIndex)
-            val index = if (exactOrInsertionPoint >= 0) {
-                exactOrInsertionPoint
-            } else {
-                -exactOrInsertionPoint - 2
-            }
+            val index = starts.spineAtPage(pageIndex)
             if (index in chapters.indices) {
                 return index
             }

@@ -1,6 +1,9 @@
 package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -78,5 +81,115 @@ class ReadingSpreadsTest {
             val pages = (0 until view.spreadCount(count, true)).flatMap { view.visibleBookPages(it, count, true) }
             assertEquals((0 until count).toList(), pages)
         }
+    }
+
+    private val textPage = Page(listOf(ParagraphBlock(AnnotatedString("abc"), blockIndex = 2)))
+
+    @Test fun previousAndTargetMustBothBeReadyInEitherOrder() = runTest {
+        for (targetFirst in listOf(false, true)) {
+            val previous = CompletableDeferred<List<Page>?>()
+            val complete = CompletableDeferred<List<Page>?>()
+            val opening = OpeningPages(Locator(3, 2, 1))
+            val view = ReadingSpreads()
+            val ready = async {
+                view.awaitOpening(3, 10, false, opening, complete, { 49 }, { error("No full layout") }) {
+                    assertEquals(2, it)
+                    previous.await()
+                }
+            }
+            if (targetFirst) opening.append(textPage) else previous.complete(listOf(textPage))
+            testScheduler.runCurrent()
+            assertFalse(ready.isCompleted)
+            if (targetFirst) previous.complete(listOf(textPage)) else opening.append(textPage)
+            assertEquals(0, ready.await())
+            assertFalse(complete.isCompleted)
+            assertFalse(opening.following.isCompleted)
+        }
+    }
+
+    @Test fun emptyFilesCannotStandInForThePreviousFacingPage() = runTest {
+        val previous = CompletableDeferred<List<Page>?>()
+        val complete = CompletableDeferred<List<Page>?>()
+        val opening = OpeningPages(Locator(3, 2, 1))
+        val view = ReadingSpreads()
+        val ready = async {
+            view.awaitOpening(3, 6, true, opening, complete, { 7 }, { error("Keep the exact match") }) {
+                when (it) {
+                    2 -> emptyList()
+                    1 -> previous.await()
+                    else -> error("Unexpected file $it")
+                }
+            }
+        }
+        opening.append(textPage)
+        testScheduler.runCurrent()
+        assertFalse(ready.isCompleted)
+        complete.complete(listOf(textPage))
+        opening.clear()
+        testScheduler.runCurrent()
+        assertFalse(ready.isCompleted)
+        previous.complete(listOf(textPage))
+        assertEquals(0, ready.await())
+    }
+
+    @Test fun pairedOpeningWaitsAcrossEmptyFilesAndKeepsParityWhenEarlierCountsChange() = runTest {
+        val next = CompletableDeferred<List<Page>?>()
+        val complete = CompletableDeferred<List<Page>?>()
+        val view = ReadingSpreads()
+        val ready = async {
+            view.awaitOpening(2, 5, true, null, complete, { 8 }, { 0 }) {
+                when (it) {
+                    1 -> listOf(textPage)
+                    3 -> emptyList()
+                    4 -> next.await()
+                    else -> error("Unexpected file $it")
+                }
+            }
+        }
+        complete.complete(listOf(textPage))
+        testScheduler.runCurrent()
+        assertFalse(ready.isCompleted)
+        view.correct(0, 3)
+        next.complete(listOf(textPage))
+        assertEquals(0, ready.await())
+        assertEquals(listOf(11, 12), view.visibleBookPages(4, 13, true))
+    }
+
+    @Test fun streamedSpreadsDoNotAdvertiseAnUncommittedHalf() = runTest {
+        val opening = OpeningPages(Locator(0, 2, 0))
+        val complete = CompletableDeferred<List<Page>?>()
+        val view = ReadingSpreads()
+        val ready = async {
+            view.awaitOpening(0, 1, true, opening, complete, { 0 }, { error("No full layout") }) {
+                error("Only one file")
+            }
+        }
+        opening.append(textPage)
+        testScheduler.runCurrent()
+        assertFalse(ready.isCompleted)
+        opening.append(textPage)
+        assertEquals(0, ready.await())
+        assertFalse(complete.isCompleted)
+        view.published(0, 0, 3)
+        assertEquals(1, view.spreadCount(50, true))
+        assertEquals(3, view.spreadCount(50, false))
+        view.finished(0)
+        assertEquals(2, view.spreadCount(3, true))
+    }
+
+    @Test fun missingLayoutCannotProveEndOfBook() = runTest {
+        suspend fun ready(file: Int, count: Int, pages: List<Page>?) = ReadingSpreads().awaitOpening(
+            file, count, true, null, CompletableDeferred(pages), { 0 }, { 0 }, { null },
+        )
+        assertNull(ready(0, 1, null))
+        assertNull(ready(0, 2, listOf(textPage)))
+        assertNull(ready(1, 2, listOf(textPage)))
+        assertEquals(0, ready(0, 1, listOf(textPage)))
+    }
+
+    @Test fun pageAtRepeatedStartBelongsToTheFirstNonEmptyFile() {
+        val starts = intArrayOf(0, 0, 2, 5, 5, 5, 8)
+        val expected = listOf(1, 1, 2, 2, 2, 5, 5, 5, 6)
+        assertEquals(expected, expected.indices.map { starts.spineAtPage(it) })
     }
 }
