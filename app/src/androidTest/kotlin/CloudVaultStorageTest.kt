@@ -90,8 +90,14 @@ class CloudVaultStorageTest {
                 check(info.userAuthenticationValidityDurationSeconds == 900)
                 check(info.userAuthenticationType ==
                     (KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL))
+                val hardware = info.securityLevel == KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT ||
+                    info.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX
+                val protection = runCatching { reopened.checkOwnerHardware(admin) }
+                if (hardware) protection.getOrThrow()
+                else assertTrue(protection.exceptionOrNull() is SetupFailure)
                 // Simulate a missing alias without touching the device lock or any real account.
                 keys.deleteEntry(admin.alias)
+                assertTrue(runCatching { reopened.checkOwnerHardware(admin) }.exceptionOrNull() is SetupFailure)
                 val unavailable = runCatching { reopened.fullLogin(binding) {} }.exceptionOrNull()
                 check(unavailable is SetupFailure && unavailable.message.orEmpty().contains("Forget"))
                 reopened.clear(full = true)
@@ -107,6 +113,31 @@ class CloudVaultStorageTest {
             before.clear()
             app.deleteSharedPreferences(fixture)
             app.deleteSharedPreferences("$fixture-companion")
+        }
+    }
+
+    @Test fun oneTimeKeyLoginDoesNotSaveOrModifyTheSetupKey() = runBlocking {
+        val target = SftpDestination("fixture.invalid", 22, "tester", "/books", "SHA256:" + "A".repeat(43))
+        val passphrase = UUID.randomUUID().toString()
+        val pair = KeyPair.genKeyPair(JSch(), KeyPair.RSA, 2048)
+        val source = try {
+            ByteArrayOutputStream().also { pair.writePrivateKey(it, passphrase.encodeToByteArray()) }.toByteArray()
+        } finally { pair.dispose() }
+        val expected = source.copyOf()
+        try {
+            var checks = 0
+            // Construct only the session credential. No connection or Android Keystore import.
+            target.setupKeyLogin(source, passphrase) { checks++ }
+            assertTrue(checks > 0)
+            assertArrayEquals(expected, source)
+            assertTrue(runCatching { target.setupKeyLogin(source, "wrong") {} }.exceptionOrNull() is SetupFailure)
+            assertTrue(runCatching {
+                target.copy(fingerprint = null).setupKeyLogin(source, passphrase) {}
+            }.isFailure)
+            assertArrayEquals(expected, source)
+        } finally {
+            source.fill(0)
+            expected.fill(0)
         }
     }
 

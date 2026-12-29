@@ -65,7 +65,7 @@ class PasswordProvisioningTest {
                        guard: () -> Unit = {}) =
         login.removeGeneratedOwnerKey(id, requestedBy, publicData, approved, confirmed, exclusive, guard)
 
-    private fun fixture(noCredentials: Boolean = false, body: () -> Unit) {
+    private fun fixture(noCredentials: Boolean = false, allowSetupLogin: Boolean = false, body: () -> Unit) {
         assumeTrue(System.getProperty("os.name") == "Linux" && File("/usr/bin/python3").canExecute())
         owner = temp.newFolder("owner").canonicalFile
         other = temp.newFolder("other").canonicalFile
@@ -85,7 +85,8 @@ class PasswordProvisioningTest {
             val file = homes.getValue(name).resolve(".ssh/authorized_keys")
             val prefix = "restrict " + PublicKeyEntry.toString(publicKey)
             file.exists() && file.readLines().any {
-                it == "$prefix doxa-full-$id" || it == "$prefix doxa-admin-$grantId"
+                it == "$prefix doxa-full-$id" || it == "$prefix doxa-admin-$grantId" ||
+                    (allowSetupLogin && it == "$prefix manual-setup")
             }
         }
         server.setCommandFactory { channel, command ->
@@ -165,6 +166,25 @@ class PasswordProvisioningTest {
         assertThrows(SetupFailure::class.java) { retire() }
         assertEquals(0, commands.get())
         assertFalse(ssh.exists())
+    }
+
+    @Test(timeout = 60_000) fun setupSignerAddsIndependentOwnerKeyAndPreservesOriginalLogin() = fixture(allowSetupLogin = true) {
+        val setupPair = KeyPairGenerator.getInstance("EC").apply {
+            initialize(ECGenParameterSpec("secp256r1"))
+        }.generateKeyPair()
+        val setupKey = PublicKeyEntry.toString(setupPair.public)
+        val setupSigner = SshSigner(setupPair.private, Base64.getDecoder().decode(setupKey.substringAfter(' ')))
+        val original = "restrict $setupKey manual-setup\n"
+        Files.createDirectory(ssh.toPath(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")))
+        keys.writeText(original)
+        Files.setPosixFilePermissions(keys.toPath(), PosixFilePermissions.fromString("rw-------"))
+        fun login() = SftpLibrary("127.0.0.1", server.port, "owner", "/books", pin, "", signer = setupSigner)
+        val before = passwords.get()
+        assertThrows(IllegalArgumentException::class.java) { add(ownerLogin()) }
+        repeat(2) { add(login()) }
+        assertEquals(line + original, keys.readText())
+        verify()
+        assertEquals(before, passwords.get())
     }
 
     @Test(timeout = 60_000) fun retiresExactExportedAndPromotedLinesWithoutChangingOtherBytes() = fixture {

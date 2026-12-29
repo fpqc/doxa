@@ -58,6 +58,12 @@ internal fun sshKeySecurity(info: KeyInfo) = when (info.securityLevel) {
     else -> "Security level unknown"
 }
 
+/** Unknown protection is insufficient when replacing a setup credential with a phone key. */
+internal fun requireOwnerHardware(level: Int) {
+    if (level != SECURITY_LEVEL_STRONGBOX && level != SECURITY_LEVEL_TRUSTED_ENVIRONMENT)
+        throw SetupFailure("Android couldn’t confirm hardware protection for this Owner key. Use your SSH key to connect once, or set up an Owner key on a device with hardware-backed Android Keystore.")
+}
+
 internal fun publicBlob(key: PublicKey): ByteArray {
     val data = ByteArrayOutputStream()
     DataOutputStream(data).use { out ->
@@ -219,8 +225,9 @@ internal class CloudVault(context: Context) {
 
     suspend fun generate(binding: Binding, purpose: Mode, launcher: String? = null,
                          imported: ImportedIdentity? = null, requestedBy: String? = null,
-                         invitedKeyId: String? = null): CloudKey = withContext(Dispatchers.IO) {
+                         invitedKeyId: String? = null, requireHardware: Boolean = false): CloudKey = withContext(Dispatchers.IO) {
         val full = purpose == Mode.SHELL
+        if (requireHardware) require(full && imported == null && invitedKeyId == null && requestedBy == null)
         if (invitedKeyId != null) {
             require(full && imported == null && launcher == null && requestedBy == null)
             require(UUID.fromString(invitedKeyId).run { version() == 4 && toString() == invitedKeyId })
@@ -262,6 +269,7 @@ internal class CloudVault(context: Context) {
             check(handle.encoded == null)
             val info = KeyFactory.getInstance(handle.algorithm, "AndroidKeyStore").getKeySpec(handle, KeyInfo::class.java)
             check(info.isUserAuthenticationRequired == full)
+            if (requireHardware) requireOwnerHardware(info.securityLevel)
             val level = sshKeySecurity(info)
             val blob = publicBlob(keys.getCertificate(name).publicKey)
             val record = CloudKey(binding, id, purpose, Base64.getEncoder().encodeToString(blob), level, launcher, requestedBy,
@@ -278,7 +286,10 @@ internal class CloudVault(context: Context) {
             }
             record
         } catch (error: Exception) {
-            if (!resume) keys.deleteEntry(name)
+            if (!resume) {
+                keys.deleteEntry(name)
+                if (prefs.getString(pending, null) == name) prefs.edit().remove(pending).commit()
+            }
             if (error is SetupFailure || error is CancellationException) throw error
             throw SetupFailure("Android couldn’t save the key. Check your screen lock and try generating a new key.")
         }
@@ -316,6 +327,23 @@ internal class CloudVault(context: Context) {
             authorize()
             check(!forgettingOwner && admin == key)
         }
+    }
+
+    /** Check the actual handle on first use and retry. The stored hardware label is for display. */
+    suspend fun checkOwnerHardware(key: CloudKey) = withContext(Dispatchers.IO) {
+        check(!forgettingOwner && key == admin && key == restore(true) && key.full && key.generatedHere && key.requestedBy == null)
+        val info = try {
+            val keys = store()
+            val handle = keys.getKey(key.alias, null) as PrivateKey
+            check(handle.encoded == null)
+            check(Base64.getEncoder().encodeToString(publicBlob(keys.getCertificate(key.alias).publicKey)) == key.publicData)
+            KeyFactory.getInstance(handle.algorithm, "AndroidKeyStore").getKeySpec(handle, KeyInfo::class.java).also {
+                check(it.keystoreAlias == key.alias && it.origin == ORIGIN_GENERATED && it.isUserAuthenticationRequired)
+            }
+        } catch (_: Exception) {
+            throw SetupFailure("Android couldn’t verify the saved Owner key. Check your screen lock or use the setup key for a one-time connection.")
+        }
+        requireOwnerHardware(info.securityLevel)
     }
 
     /** Sign only the typed invitation response. The private handle stays in the vault. */

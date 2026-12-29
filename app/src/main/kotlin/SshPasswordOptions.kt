@@ -12,36 +12,53 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import io.github.fpqc.doxa.cloudlibrary.SftpLibrary
+import io.github.fpqc.doxa.cloudlibrary.SshSigner
+import io.github.fpqc.doxa.cloudlibrary.importSshIdentity
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import kotlinx.coroutines.*
 
-internal fun CloudKey.canInstallFromPassword(target: SftpDestination) =
+internal fun CloudKey.canInstallFromSetup(target: SftpDestination) =
     full && generatedHere && requestedBy == null && target.fingerprint != null && binding == target.adminBinding()
 
-/** Use a password once. Do not promote an imported key or a QR candidate through this path. */
-internal suspend fun CloudVault.provisionAdministrator(
-    target: SftpDestination, password: String, guard: () -> Unit,
-) {
-    require(password.isNotEmpty() && target.fingerprint != null)
+/** A selected or pasted key authorizes this session only. Never put it in Android Keystore. */
+internal suspend fun SftpDestination.setupKeyLogin(
+    bytes: ByteArray, passphrase: String, guard: () -> Unit,
+): SftpLibrary = withContext(Dispatchers.IO) {
+    require(fingerprint != null)
+    if (bytes.size !in 1..128 * 1024) throw SetupFailure("Choose a readable SSH private key up to 128 KiB.")
     guard()
+    val identity = importSshIdentity(bytes, passphrase) ?: throw SetupFailure("Choose an RSA or P-256 setup key.")
+    guard()
+    SftpLibrary(host, port, user, folder, fingerprint, "", signer = SshSigner(identity.key, identity.blob, guard))
+}
+
+/** Install a distinct phone-generated key with one temporary password or key login. */
+internal suspend fun CloudVault.provisionAdministrator(
+    target: SftpDestination, secret: String, guard: () -> Unit, setupKey: ByteArray? = null,
+) {
+    require((setupKey != null || secret.isNotEmpty()) && target.fingerprint != null)
+    guard()
+    val bootstrap = if (setupKey == null) target.client(secret, null) else target.setupKeyLogin(setupKey, secret, guard)
     val binding = target.adminBinding()
-    val key = admin ?: generate(binding, Mode.SHELL)
-    if (!key.canInstallFromPassword(target))
+    val key = admin ?: generate(binding, Mode.SHELL, requireHardware = setupKey != null)
+    if (!key.canInstallFromSetup(target))
         throw SetupFailure("Use the original SSH account and an Owner key generated on this phone.")
+    if (setupKey != null) checkOwnerHardware(key)
     val checked = {
         guard()
         if (admin != key) throw SetupFailure("The saved key changed. Reopen SSH setup before trying again.")
     }
     withContext(Dispatchers.IO) {
         checked()
-        target.client(password, null).installFullAccessKey(key.id, key.publicData, key.fingerprint, true, true, checked)
+        bootstrap.installFullAccessKey(key.id, key.publicData, key.fingerprint, true, true, checked)
         try {
             checked()
             fullLogin(binding, checked).verifyFullAccessKey()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            throw SetupFailure("The public line was added, but this key couldn’t sign in and run a command. Keep password access and check authorized_keys. Retry with the same key.")
+            throw SetupFailure("The public line was added, but this key couldn’t sign in and run a command. Keep the original login and check authorized_keys. Retry with the same key.")
         }
     }
 }
@@ -64,7 +81,6 @@ internal fun SshPasswordOptions(
 ) {
     val scope = rememberCoroutineScope()
     var reading by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val enabled = ready && !reading
     Text("Your Android password manager can save this login. Doxa doesn’t store the password.",
@@ -90,20 +106,28 @@ internal fun SshPasswordOptions(
     }
     Text("For internet-facing servers, we strongly recommend disabling password login in sshd after you verify key access and a backup login.",
         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-    if (allowInstall) OutlinedButton({ confirm = true }, enabled = enabled && hasPassword) {
+    if (allowInstall) AddOwnerKey(target, enabled && hasPassword, usingKey = false, onInstall = onInstall)
+}
+
+@Composable
+internal fun AddOwnerKey(target: SftpDestination, enabled: Boolean, usingKey: Boolean, onInstall: () -> Unit) {
+    var confirm by remember(target, usingKey) { mutableStateOf(false) }
+    OutlinedButton({ confirm = true }, enabled = enabled) {
         Text("Add an Owner key…")
     }
-    if (confirm && allowInstall) AlertDialog(
+    if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Add an Owner key?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${target.user}@${target.host}:${target.port}")
-                Text("Use this password to add this phone’s public key to ~/.ssh/authorized_keys. Doxa can create the folder and file if missing. It will test a new key-only login. Password login stays enabled.")
+                if (usingKey) Text("Use this SSH key once to add a separate hardware-backed Owner key for this phone. Your original key file and its authorized_keys entry stay unchanged.")
+                else Text("Use this password once to add this phone’s Owner key. Password login stays enabled.")
+                Text("Doxa will add the public key to ~/.ssh/authorized_keys, creating the folder and file if needed, then test a separate login with the new key.")
                 Text("This grants shell access to private data and other keys. Only continue if you control this account, it uses this file and nobody else is editing SSH keys.")
             }
         },
-        confirmButton = { TextButton({ confirm = false; onInstall() }, enabled = enabled && hasPassword) { Text("Add and verify") } },
+        confirmButton = { TextButton({ confirm = false; onInstall() }, enabled = enabled) { Text("Add and verify") } },
         dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
     )
 }

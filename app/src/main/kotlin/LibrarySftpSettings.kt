@@ -288,7 +288,6 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
             sftp.upgradeRequested -> Mode.SHELL
             else -> remote.state?.mode ?: Mode.SHELL
         }
-        var save by remember { mutableStateOf(false) }
         var pasted by remember { mutableStateOf("") }
         var paste by remember { mutableStateOf(false) }
         val editable = saved.fingerprint == null
@@ -302,14 +301,27 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
         var useKey by remember { mutableStateOf(sftp.lastKey) }
         var privateKey by remember { mutableStateOf<ByteArray?>(null) }
         var reading by remember { mutableStateOf(false) }
+        fun clearCredentials() {
+            privateKey?.fill(0)
+            privateKey = null
+            password = ""
+            pasted = ""
+        }
+        fun useSetupKey(action: (ByteArray) -> Unit) {
+            val bytes = if (paste) pasted.encodeToByteArray() else privateKey ?: return
+            try {
+                action(bytes)
+            } finally {
+                bytes.fill(0)
+                clearCredentials()
+            }
+        }
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) scope.launch {
                 reading = true
-                privateKey?.fill(0)
-                privateKey = null
-                password = ""
+                clearCredentials()
                 try {
                     privateKey = withContext(Dispatchers.IO) {
                         require(uri.scheme == "content")
@@ -360,7 +372,7 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     if (fingerprint != null) {
                         if (editable) {
                             Text("Verify this fingerprint before connecting.")
-                            TextButton({ password = ""; fingerprint = null }, enabled = !sftp.busy) { Text("Edit server") }
+                            TextButton({ clearCredentials(); fingerprint = null }, enabled = !sftp.busy && !reading) { Text("Edit server") }
                         }
                         Text(fingerprint.orEmpty(), style = MaterialTheme.typography.bodySmall)
                     }
@@ -370,17 +382,17 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     if (fingerprint != null) {
                         Text("Full access can change every file the SSH account controls, including other keys. Use a dedicated library account. Setup ends before reading or transfers start.")
                         sftp.vault.admin?.let {
-                            Text("If this key isn’t installed yet, add its public line to ~/.ssh/authorized_keys outside the Doxa section. To retry with a password, uncheck Use saved Owner key.")
+                            Text("If this key isn’t installed yet, add its public line to ~/.ssh/authorized_keys outside the Doxa section. To use your original login, uncheck Use saved Owner key.")
                             PublicLine("Owner key", it)
                             Row {
-                                Checkbox(reuse, { value -> password = ""; reuse = value }, enabled = !sftp.busy)
+                                Checkbox(reuse, { value -> clearCredentials(); reuse = value }, enabled = !sftp.busy && !reading)
                                 Text("Use saved Owner key")
                             }
                         }
                         if (!reuse) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(!useKey, { useKey = false; password = "" }, { Text("Password") })
-                                FilterChip(useKey, { useKey = true; password = "" }, { Text("SSH key") })
+                                FilterChip(!useKey, { clearCredentials(); useKey = false }, { Text("Password") }, enabled = !sftp.busy && !reading)
+                                FilterChip(useKey, { clearCredentials(); useKey = true }, { Text("SSH key") }, enabled = !sftp.busy && !reading)
                             }
                             if (useKey) {
                                 if (!hasSavedKey) {
@@ -389,42 +401,47 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                                         sftp.authenticate(activity, target) { sftp.generateAdmin(target) }
                                     }, enabled = !sftp.busy) { Text("Generate an Owner key on this device") }
                                 }
-                                OutlinedButton({ picker.launch(arrayOf("*/*")); paste = false }, enabled = !reading && !sftp.busy) {
+                                OutlinedButton({ clearCredentials(); picker.launch(arrayOf("*/*")); paste = false }, enabled = !reading && !sftp.busy) {
                                     Text(if (privateKey == null) "Choose private key" else "Change private key")
                                 }
-                                TextButton({ paste = !paste; pasted = "" }) { Text(if (paste) "Use file" else "Paste private key") }
-                                if (paste) OutlinedTextField(pasted, { if (it.length <= 131072) pasted = it },
+                                TextButton({ clearCredentials(); paste = !paste }, enabled = !sftp.busy && !reading) { Text(if (paste) "Use file" else "Paste private key") }
+                                if (paste) OutlinedTextField(pasted, { if (it.length <= 131072) pasted = it }, enabled = !sftp.busy,
                                     visualTransformation = PasswordVisualTransformation(), label = { Text("RSA or P-256 key") },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), maxLines = 3)
-                                if (!hasSavedKey) Row {
-                                    Checkbox(save, { save = it })
-                                    Text("Save this Owner key in Android Keystore")
-                                }
                             }
                             OutlinedTextField(password, { password = it }, enabled = !sftp.busy,
                                 label = { Text(if (useKey) "Passphrase (optional)" else "Setup password") }, singleLine = true,
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                            if (useKey) Text("Doxa doesn’t save the passphrase.")
-                            else {
-                                val target = SftpDestination(host.trim(), port.toInt(), user.trim(), folder.trim(), fingerprint)
-                                val vault = sftp.vault
-                                key(target) {
-                                    SshPasswordOptions(activity, target, !sftp.busy, password.isNotEmpty(),
-                                        allowInstall = mode == Mode.SHELL && !sftp.connected &&
-                                            (!vault.hasAdmin || vault.admin?.canInstallFromPassword(target) == true),
-                                        save = savePassword, setSave = { savePassword = it },
-                                        fill = { if (!sftp.busy && !useKey && !reuse && fingerprint == target.fingerprint) password = it },
-                                        onInstall = {
-                                            sftp.authorization.lock()
-                                            sftp.authenticate(activity, target) {
-                                                if (!useKey && !reuse && fingerprint == target.fingerprint) {
-                                                    sftp.installPasswordKey(target, password, passwordSaver(target))
-                                                    password = ""
-                                                }
-                                            }
-                                        })
+                            val target = SftpDestination(host.trim(), port.toInt(), user.trim(), folder.trim(), fingerprint)
+                            val vault = sftp.vault
+                            val allowInstall = mode == Mode.SHELL && !sftp.connected && !sftp.invitedOwner.pending &&
+                                (!vault.hasAdmin || vault.admin?.canInstallFromSetup(target) == true)
+                            if (useKey) {
+                                Text("Use this key once to connect. Doxa doesn’t save the private key or passphrase.")
+                                val ready = !sftp.busy && !reading && (if (paste) pasted.isNotBlank() else privateKey != null)
+                                if (allowInstall) AddOwnerKey(target, ready, usingKey = true) {
+                                    sftp.authorization.lock()
+                                    sftp.authenticate(activity, target) {
+                                        if (useKey && !reuse && fingerprint == target.fingerprint) {
+                                            useSetupKey { sftp.installOwnerKey(target, password, setupKey = it) }
+                                        }
+                                    }
                                 }
+                            } else key(target) {
+                                SshPasswordOptions(activity, target, !sftp.busy, password.isNotEmpty(),
+                                    allowInstall = allowInstall,
+                                    save = savePassword, setSave = { savePassword = it },
+                                    fill = { if (!sftp.busy && !useKey && !reuse && fingerprint == target.fingerprint) password = it },
+                                    onInstall = {
+                                        sftp.authorization.lock()
+                                        sftp.authenticate(activity, target) {
+                                            if (!useKey && !reuse && fingerprint == target.fingerprint) {
+                                                sftp.installOwnerKey(target, password, onSaved = passwordSaver(target))
+                                                password = ""
+                                            }
+                                        }
+                                    })
                             }
                         }
                     }
@@ -438,14 +455,13 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                     when {
                         fingerprint == null -> sftp.connect(target, "", mode = mode) { fingerprint = it }
                         else -> sftp.authenticate(activity, target) {
-                            val bytes = if (!useKey || reuse) null else if (paste) pasted.encodeToByteArray() else privateKey
-                            sftp.connect(target, if (reuse) "" else password, bytes, mode, reuse,
-                                save && useKey && !reuse && !hasSavedKey, passwordSaver(target)) {}
-                            bytes?.fill(0)
-                            privateKey?.fill(0)
-                            privateKey = null
-                            password = ""
-                            pasted = ""
+                            if (useKey && !reuse) {
+                                useSetupKey { sftp.connect(target, password, it, mode) {} }
+                            } else {
+                                sftp.connect(target, if (reuse) "" else password, mode = mode, reuse = reuse,
+                                    onPasswordAccepted = passwordSaver(target)) {}
+                                clearCredentials()
+                            }
                         }
                     }
                 }, enabled = !sftp.busy && host.isNotBlank() && user.isNotBlank() && folder.startsWith("/") &&

@@ -43,12 +43,13 @@ class SftpLibrary(
     }
 
     /**
-     * Authorize a new public line for this account only after a fresh password login.
+     * Authorize a public line only after a fresh login with the password or a different setup key.
      * This session never inspects a library, runs a gate command or returns to a provider.
      */
     fun installFullAccessKey(id: String, publicData: String, approvedFingerprint: String,
                              confirmed: Boolean, exclusive: Boolean, guard: () -> Unit) {
-        require(confirmed && exclusive && pin != null && signer == null && privateKey == null && password.isNotEmpty())
+        require(confirmed && exclusive && pin != null && privateKey == null && ((signer != null) xor password.isNotEmpty()))
+        if (signer != null) require(!signer.identity().publicKeyBlob.contentEquals(Base64.getDecoder().decode(publicData)))
         require(uuidName.matches(id) && id[14] == '4' && deviceFingerprint(publicData) == approvedFingerprint)
         guard()
         JschHost(authenticate(requireCredential = true)).use { session ->

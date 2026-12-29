@@ -483,31 +483,36 @@ internal class LibrarySftp(
         generation++
     }
 
-    fun installPasswordKey(target: SftpDestination, password: String, onSaved: (suspend (String) -> Unit)?) = runTask {
-        if (!setup || connected || readers.saved || remote.readerRole != null || remote.proposal != null)
+    fun installOwnerKey(target: SftpDestination, secret: String, setupKey: ByteArray? = null,
+                        onSaved: (suspend (String) -> Unit)? = null) = runTask {
+        if (!setup || connected || readers.saved || invitedOwner.pending || remote.readerRole != null || remote.proposal != null)
             throw SetupFailure("Open SSH setup for this account and finish any pending connection before adding a key.")
+        // runTask starts undispatched. Take ownership of a copy before the picker clears its buffer.
+        val bytes = setupKey?.copyOf()
         val checkAccess = authorization.guard(target)
-        keyLogin = false
+        keyLogin = bytes != null
         try {
-            vault.provisionAdministrator(target, password, checkAccess)
+            vault.provisionAdministrator(target, secret, checkAccess, bytes)
             checkAccess()
-            onSaved?.invoke(password)
+            if (bytes == null) onSaved?.invoke(secret)
             lastKey = true
             generation++
-            message = "Owner key verified. Use the saved key to connect. Password login is still enabled on the server."
-        } finally { authorization.lock() }
+            message = if (bytes == null)
+                "Owner key verified. Use the saved key to connect. Password login is still enabled on the server."
+            else "Owner key verified. Use the saved key to connect. Your original SSH key was left unchanged."
+        } finally {
+            bytes?.fill(0)
+            authorization.lock()
+        }
     }
 
     fun connect(target: SftpDestination, secret: String, key: ByteArray? = null,
-                mode: Mode = Mode.SFTP,
-                reuse: Boolean = false, save: Boolean = false,
+                mode: Mode = Mode.SFTP, reuse: Boolean = false,
                 onPasswordAccepted: (suspend (String) -> Unit)? = null, challenge: (String) -> Unit) {
-        // Copy before returning to the UI so it can erase the picker buffer immediately.
-        if (busy || enrollment.busy || recoveryRequired()) return
-        val bytes = key?.copyOf()
-        deviceLogin = false
-        keyLogin = reuse || bytes != null
         runTask {
+            val bytes = key?.copyOf()
+            deviceLogin = false
+            keyLogin = reuse || bytes != null
             try {
                 if (target.fingerprint == null) {
                     remote.prepare(target.client("", null), offerHelper = false)
@@ -519,21 +524,10 @@ internal class LibrarySftp(
                 val login = when {
                     reuse -> vault.fullLogin(target.adminBinding(), checkAccess)
                     bytes == null -> target.client(secret, null)
-                    else -> {
-                        val identity = withContext(Dispatchers.IO) { importSshIdentity(bytes, secret) }
-                            ?: throw SetupFailure("Use an RSA or P-256 Owner key.")
-                        checkAccess()
-                        if (save) {
-                            vault.generate(target.adminBinding(), Mode.SHELL, imported = identity)
-                            vault.fullLogin(target.adminBinding(), checkAccess)
-                        } else with(target) {
-                            SftpLibrary(host, port, user, folder, fingerprint, "",
-                                signer = SshSigner(identity.key, identity.blob, checkAccess))
-                        }
-                    }
+                    else -> target.setupKeyLogin(bytes, secret, checkAccess)
                 }
                 checkAccess()
-                signedOwner = if (reuse || (bytes != null && save)) requireNotNull(vault.admin) else null
+                signedOwner = if (reuse) requireNotNull(vault.admin) else null
                 if (!keyLogin && secret.isEmpty()) throw SetupFailure("Enter the SSH password or choose an Owner key.")
                 remote.prepare(login, offerHelper = mode == Mode.SHELL, requireCredential = true)
                 if (!keyLogin && onPasswordAccepted != null) {
