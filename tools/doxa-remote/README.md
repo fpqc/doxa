@@ -4,9 +4,11 @@ The [Stage 3a review](STAGE-3A.md) covers Libre packaging, SSH setup and the pro
 
 Linux core only. This checkpoint includes destructive operations. No Android integration or production deployment. Never run the fixtures against an existing library. Linux must provide openat2, renameat2 with no replacement, directory fsync, advisory locks and /proc/self/fd. An unsupported primitive fails closed.
 
-## Libre packaging during schema 4 development
+## Libre packaging for schema 4
 
-Android still needs the schema 3 helper. When compiler inputs differ, `reproduce.py --package` exports the pinned sources from local Git history into a temporary directory. Use a full checkout with Git and tar available. Packaging builds all three targets offline and checks the pinned input digest and each binary hash. Ordinary reproduction and helper tests continue to use the working tree.
+Libre packages the schema 4 gate from the checked-out compiler inputs. `reproduce.py --package` checks the pinned source digest before building all three targets offline, then checks each binary against its independently reproduced hash. A source archive without Git history works. Changed inputs fail the packaging check until the pins are refreshed from a clean `python3 reproduce.py` run. Keep the source revision at the last commit that changed these compiler inputs.
+
+Run `:cloud-library:checkCatalogInterop` on x86-64 Linux to exercise the packaged executable with a disposable v4 gate, enrollment and the existing catalog fixture.
 
 ## Reproduce the checkpoint
 

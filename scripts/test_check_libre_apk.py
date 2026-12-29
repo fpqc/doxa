@@ -20,7 +20,7 @@ class LibreApkTest(unittest.TestCase):
             for lib in check.ANDROID_LIBRARIES
         }
         self.files[check.HELPER_DIR + "NOTICES"] = b"licenses"
-        self.manifest = dict(schema=3, protocol="1.0", minProtocol="1.0", maxProtocol="1.0",
+        self.manifest = dict(schema=4, protocol="1.0", minProtocol="1.0", maxProtocol="1.0",
                              sourceRevision="a" * 40, sourceDigest="b" * 64, version="0.1.0", targets={})
         for name, arch in check.HELPERS.items():
             data = header(arch)
@@ -78,6 +78,13 @@ class LibreApkTest(unittest.TestCase):
         self.manifest["targets"]["aarch64-unknown-linux-musl"]["architecture"] = "x86_64"
         with self.assertRaisesRegex(ValueError, "Wrong helper architecture"):
             self.inspect()
+
+    def test_rejects_legacy_and_unknown_helper_schemas(self):
+        for schema in (3, 5):
+            with self.subTest(schema=schema):
+                self.manifest["schema"] = schema
+                with self.assertRaisesRegex(ValueError, "Unsupported helper"):
+                    self.inspect()
 
     def test_unsupported_protocol(self):
         self.manifest["minProtocol"] = "2.0"

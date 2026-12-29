@@ -56,7 +56,7 @@ class HelperBundle(private val open:(String)->InputStream) {
     private val entries:Map<Architecture,Artifact> by lazy {
         val manifest=Json.parseToJsonElement(open("manifest.json").use { it.bounded(16384) }
             .decodeToString(throwOnInvalidSequence=true)).jsonObject
-        require(manifest.long("schema")==3L && manifest.text("minProtocol")=="1.0" &&
+        require(manifest.long("schema")==4L && manifest.text("minProtocol")=="1.0" &&
             manifest.text("maxProtocol")=="1.0" && manifest.text("protocol")=="1.0")
         val version=manifest.text("version")
         val buildId=manifest.text("sourceDigest")

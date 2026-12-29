@@ -56,7 +56,7 @@ def check_helpers(apk):
     require(apk.getinfo(prefix + "manifest.json").file_size <= 16384, "Oversized helper manifest")
     manifest = json.loads(apk.read(prefix + "manifest.json"))
     protocols = [manifest[k] for k in ("protocol", "minProtocol", "maxProtocol")]
-    require(type(manifest["schema"]) is int and manifest["schema"] == 3 and protocols == ["1.0"] * 3,
+    require(type(manifest["schema"]) is int and manifest["schema"] == 4 and protocols == ["1.0"] * 3,
             "Unsupported helper schema or protocol")
     require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", manifest["version"]) and
             re.fullmatch(r"[a-f0-9]{64}", manifest["sourceDigest"]) and

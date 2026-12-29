@@ -19,9 +19,9 @@ class RemoteSetupTest {
     @get:Rule val temp = TemporaryFolder()
     private fun id() = UUID.randomUUID().toString()
     private val binding = Binding("test", 22, "reader", "SHA256:pin", "/books", id())
-    private fun bundle(salt: String = "", corrupt: Boolean = false, wrong: Boolean = false): HelperBundle {
+    private fun bundle(salt: String = "", corrupt: Boolean = false, wrong: Boolean = false, schema: Int = 4): HelperBundle {
         val manifest = buildJsonObject {
-            put("schema", 3)
+            put("schema", schema)
             put("version", "0.1.0")
             for (name in listOf("minProtocol", "maxProtocol", "protocol")) put(name, "1.0")
             put("sourceDigest", "a".repeat(64))
@@ -60,6 +60,9 @@ class RemoteSetupTest {
             assertThrows(SetupFailure::class.java) { corrupt.bytes(corrupt.artifact(arch)) }
         }
         assertThrows(IllegalArgumentException::class.java) { bundle(wrong = true).artifact(Architecture.X64) }
+        for (schema in listOf(3, 5)) {
+            assertThrows(IllegalArgumentException::class.java) { bundle(schema = schema).artifact(Architecture.X64) }
+        }
         for (bad in listOf("", "x86_64\nx86_64", "armv7l ", "a".repeat(66), "x86_64\u0000")) {
             assertThrows(SetupFailure::class.java) { Architecture.detect(bad.toByteArray()) }
         }

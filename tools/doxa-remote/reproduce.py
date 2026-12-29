@@ -23,9 +23,9 @@ source = Path.cwd()
 cache = Path(os.environ.get("CARGO_HOME", Path.home()/".cargo"))
 rust = sp.check_output(["rustc","-Vv"], text=True)
 assert "4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25" in rust
-# The Libre client still speaks schema 3 while the working tree develops schema 4.
-package_revision = "8b520cf39e2ab3efe65573ce0c08d3a5b3f2324d"
-package_digest = "ca847d9700d6ec50761ddf1af1c6b76a3a625d7387d791c61e397dd54c00c895"
+# Pin compiler inputs and reproduced binaries. Distribution builds need no Git history.
+package_revision = "32ce0bd62d1df99e36d9c76ace32204f2435dc9c"
+package_digest = "fc24b3dfb8ca897789b57e704cac4d3ca49987537fc7ad198dc1eaa0e9c21f2a"
 manifests = ("Cargo.lock", "Cargo.toml", ".cargo/config.toml", "canonical-vectors.json")
 
 
@@ -112,30 +112,16 @@ with tempfile.TemporaryDirectory() as tmp:
     base=Path(tmp)
     space(base)
     inputs = compiler_inputs()
-    if sys.argv[1:] == ["--package"] and build_id() != package_digest:
-        print(f"Libre schema 3 uses pinned helper sources at {package_revision}", flush=True)
-        pinned = base/"pinned"
-        pinned.mkdir()
-        try:
-            archive = sp.check_output(
-                ["git", "--no-replace-objects", "archive", package_revision, "src", *manifests],
-                env=dict(os.environ, GIT_ALLOW_PROTOCOL="", GIT_NO_LAZY_FETCH="1"),
-            )
-        except (OSError, sp.CalledProcessError) as error:
-            raise SystemExit(f"Libre packaging needs the local Git commit {package_revision}. Use a full checkout.") from error
-        sp.run(["tar", "-x", "-C", pinned], input=archive, check=True)
-        os.chdir(pinned)
-        inputs = compiler_inputs()
     identity=build_id()
     if sys.argv[1:] == ["--package"] and identity != package_digest:
-        raise SystemExit("The pinned Libre helper source digest does not match")
+        raise SystemExit("Libre helper sources have changed. Reproduce and review all three targets before updating the pins.")
     audit(base)
     if sys.argv[1:] == ["--package"]:
         # Only the compiler inputs and exact release binaries accepted in A4.
         expected = {
-            "x86_64-unknown-linux-musl":"7787e0b0b99cac10d1e61bf785f0666a9e19433e0e71c31a7b652848bde86c11",
-            "aarch64-unknown-linux-musl":"157d4e165f40cbe035dd18fabbd8a8ec1fc1b621195f0bc1196701ebf0a01566",
-            "armv7-unknown-linux-musleabihf":"e5b920a516b96bcfb32b9694fe12ccb95b6fb40313f917b0b9dd674ad6fa0afa",
+            "x86_64-unknown-linux-musl":"78ee87679d10227662f3d37034e5c77ed34dec22d5bf55503f687ba8c9a8ce68",
+            "aarch64-unknown-linux-musl":"4fefd2fe1fb071d86124ff419787f34a5da5a4014b269592c7a56f998424cba2",
+            "armv7-unknown-linux-musleabihf":"0e9713f0b6fcad4357db22678d891094c41e9875720bad070e1d15455c7bb2d2",
         }
         build(base,identity,test=False)
         assert identity == build_id()
@@ -143,12 +129,12 @@ with tempfile.TemporaryDirectory() as tmp:
         out.mkdir(parents=True,exist_ok=True)
         manifest=json.loads((base/"manifest.json").read_text())
         for target,meta in manifest["targets"].items():
-            assert meta["sha256"] == expected[target]
+            assert meta["sha256"] == expected[target], f"Unexpected binary digest for {target}"
             meta.update(architecture=target.split("-")[0],target=target)
             shutil.copyfile(base/"target"/target/"release/doxa-remote",out/target)
             assert digest(out/target)==expected[target]
         manifest.update(sourceRevision=package_revision,
-                        minProtocol="1.0",maxProtocol="1.0",schema=3)
+                        minProtocol="1.0",maxProtocol="1.0",schema=4)
         shutil.copyfile(base/"NOTICES",out/"NOTICES")
         (out/"manifest.json").write_text(json.dumps(manifest,sort_keys=True,indent=2)+"\n")
         sys.exit(0)

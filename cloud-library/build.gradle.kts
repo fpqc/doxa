@@ -40,14 +40,19 @@ tasks.register<JavaExec>("measureV3") {
 
 // Run explicitly on x86-64 Linux. Ordinary JVM tests need neither Android assets nor Rust.
 tasks.register<Test>("checkCatalogInterop") {
-    description = "Round-trip a disposable shared catalog between SSHD and the packaged helper"
+    description = "Exercise catalog, v4 owner setup and enrollment with the packaged helper"
     dependsOn(":app:stageLibreRemote")
     testClassesDirs = sourceSets["test"].output.classesDirs
     classpath = sourceSets["test"].runtimeClasspath
-    filter { includeTestsMatching("*.RemoteSetupTest.sftpOnlyLoopback") }
+    filter {
+        includeTestsMatching("*.RemoteSetupTest.sftpOnlyLoopback")
+        includeTestsMatching("*.OwnerBootstrapTest")
+        includeTestsMatching("*.OwnerEnrollmentTest")
+    }
     val assets = rootProject.layout.projectDirectory.dir("app/build/generated/doxaRemote/assets/doxa-remote")
     inputs.dir(assets)
     systemProperty("doxa.catalog.fixture.assets", assets.asFile.absolutePath)
+    environment("DOXA_GATE_BINARY", assets.file("x86_64-unknown-linux-musl").asFile.absolutePath)
 }
 
 // Uses temporary server keys, an isolated helper home and synthetic large books on Linux.

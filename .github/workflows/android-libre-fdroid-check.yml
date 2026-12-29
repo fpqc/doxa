@@ -15,6 +15,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test Libre APK and helper manifest checks
+        run: python3 -B -m unittest discover -s scripts -p test_check_libre_apk.py
+
       - name: Check out Compose Content
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
