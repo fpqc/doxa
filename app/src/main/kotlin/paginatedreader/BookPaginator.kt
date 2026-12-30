@@ -82,7 +82,6 @@ import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.encodeToByteArray
 import kotlinx.serialization.protobuf.ProtoBuf
 import io.github.fpqc.doxa.paginatedreader.serialization.withBookFonts
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.PriorityBlockingQueue
@@ -1061,7 +1060,7 @@ class BookPaginator(
                     "plainChars=${chapter.plainTextCharacterCount()} containsPreWrap=$txtTraceContainsPreWrap " +
                     "containsAlbumMarker=$txtTraceContainsAlbumMarker preview=${htmlToParse.txtFormatTracePreview()}"
             )
-            val document = Jsoup.parse(htmlToParse, chapter.absPath)
+            val document = parseBookHtml(htmlToParse, chapter.absPath)
             document.outputSettings().prettyPrint(false)
             val htmlInputHasProductEzoic = htmlToParse.contains("productEzoicAds", ignoreCase = true)
             val parsedBlockedNodeCount = document.select("script, style, noscript, template").size
@@ -1622,7 +1621,7 @@ class BookPaginator(
             }
         }
         if (htmlToParse.isBlank()) return null
-        return Jsoup.parse(htmlToParse).body().text()
+        return parseBookHtml(htmlToParse).body().text()
     }
 
     suspend fun findStablePageForAnchor(chapterIndex: Int, anchor: String?): Int? = withContext(Dispatchers.IO) {

@@ -8,6 +8,20 @@ import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class CssParserThemeModeTest {
+    @Test
+    fun emptyXhtmlChapterTargetDoesNotTurnProseIntoLinks() {
+        val html = """<h2><a id="chapter"/>Chapter IX</h2>
+            <p>First paragraph.</p><p>Second <a href="#chapter">return</a>.</p>"""
+        val document = parseBookHtml(html)
+        for (book in listOf(document, parseBookHtml(document.outerHtml()))) {
+            assertEquals("", book.select("#chapter").single().text())
+            assertEquals("Chapter IX", book.select("h2").text())
+            assertEquals("return", book.select("a[href]").single().text())
+            assertEquals(0, book.select("a p").size)
+            assertEquals(2, book.select("a").size)
+        }
+    }
+
 
     @Test
     fun parseCanPreserveRawPaintColorsForLayoutCaches() {
@@ -108,7 +122,8 @@ class CssParserThemeModeTest {
         val result = CssParser.parse(
             cssContent = """
                 :root { --accent: #123456; }
-                a:hover { color: #112233; }
+                a:link { color: #112233; }
+                a:visited, a:hover, a:active, a:focus { color: red; }
                 p::selection { background-color: #445566; }
                 p::after { content: "*"; color: #778899; }
             """.trimIndent(),
@@ -121,7 +136,9 @@ class CssParserThemeModeTest {
         )
 
         assertEquals("#123456", result.rules.byTag.getValue("html").single().style.customProperties["--accent"])
-        assertEquals(Color(0xFF112233), result.rules.byTag.getValue("a").single().style.spanStyle.color)
+        assertFalse("a" in result.rules.byTag)
+        val link = result.rules.otherComplex.single { it.selector.selector == "a[href]" }
+        assertEquals(Color(0xFF112233), link.style.spanStyle.color)
         assertEquals(Color(0xFF445566), result.rules.byTag.getValue("p").single().style.blockStyle.backgroundColor)
         assertEquals("\"*\"", result.rules.otherComplex.single { it.pseudoElement == "after" }.style.content)
     }

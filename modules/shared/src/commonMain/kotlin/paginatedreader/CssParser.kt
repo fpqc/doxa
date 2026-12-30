@@ -83,7 +83,7 @@ object CssParser {
     private val ID_SELECTOR_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""#[^\s,]+""") }
     private val CLASS_ATTRIBUTE_SELECTOR_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""\.[^\s,]+|\[[^]]+]|:(?!:)[^\s,]+""") }
     private val TYPE_PSEUDO_ELEMENT_SELECTOR_REGEX by lazy(LazyThreadSafetyMode.PUBLICATION) { Regex("""(?<![.#\[])\b[a-zA-Z-]+|::[a-zA-Z-]+""") }
-    private val TRANSIENT_PSEUDO_CLASSES = setOf("link", "visited", "hover", "active", "focus")
+    private val INACTIVE_LINK_STATES = setOf("visited", "hover", "active", "focus", "focus-visible", "focus-within")
     private val UNSUPPORTED_PSEUDO_ELEMENTS = setOf("first-line", "marker", "selection")
     private data class FontSource(val url: String, val format: String?)
 
@@ -584,7 +584,7 @@ object CssParser {
         return result
     }
 
-    private fun parseSelector(selector: String): ParsedSelector {
+    private fun parseSelector(selector: String): ParsedSelector? {
         var pseudoElement: String? = null
         val sanitized = buildString(selector.length) {
             var index = 0
@@ -617,7 +617,13 @@ object CssParser {
                         if (pseudoElement == null) pseudoElement = name
                         index = nameEnd
                     }
-                    !hasDoubleColon && name in TRANSIENT_PSEUDO_CLASSES -> index = nameEnd
+                    // Static pages have no interaction state or visited-link history.
+                    // Dropping just the suffix would activate the rule unconditionally.
+                    !hasDoubleColon && name in INACTIVE_LINK_STATES -> return null
+                    !hasDoubleColon && name == "link" -> {
+                        append("[href]")
+                        index = nameEnd
+                    }
                     name in UNSUPPORTED_PSEUDO_ELEMENTS -> index = nameEnd
                     !hasDoubleColon && name == "root" -> {
                         append("html")
@@ -689,7 +695,7 @@ object CssParser {
                 if (originalSelector.isBlank()) {
                     continue
                 }
-                val parsedSelector = parseSelector(originalSelector)
+                val parsedSelector = parseSelector(originalSelector) ?: continue
                 val sanitizedSelector = parsedSelector.selector
                 if (sanitizedSelector.isBlank()) {
                     continue

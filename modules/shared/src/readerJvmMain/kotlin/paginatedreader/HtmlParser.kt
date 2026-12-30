@@ -257,7 +257,7 @@ internal class SemanticHtmlParser(
     private var nextBlockIndex = 0
 
     fun parse(html: String, media: SourceMedia? = null, dark: Boolean = false): List<SemanticBlock> {
-        val document = Jsoup.parse(html, chapterAbsPath)
+        val document = parseBookHtml(html, chapterAbsPath)
         val inlineCssContent = document.head().getElementsByTag("style").joinToString(separator = "\n") { it.data() }
 
         if (inlineCssContent.isNotBlank()) {

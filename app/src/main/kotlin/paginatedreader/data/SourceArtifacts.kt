@@ -26,7 +26,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.jsoup.Jsoup
+import io.github.fpqc.doxa.paginatedreader.parseBookHtml
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
@@ -197,7 +197,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
     ) {
         val id = sourceKey(identity, file.index.toString(), file.path, html)
         val compiled by lazy(LazyThreadSafetyMode.NONE) {
-            val document = Jsoup.parse(html, file.path)
+            val document = parseBookHtml(html, file.path)
             document.outputSettings().prettyPrint(false)
             document.select("math").forEach { math ->
                 val placeholder = org.jsoup.nodes.Element("math-placeholder")

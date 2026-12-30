@@ -162,10 +162,10 @@ class CssParserTest {
     }
 
     @Test
-    fun parse_sanitizesPseudoClassesFromSelectors() {
+    fun parse_skipsInactiveSelectorsWithoutDroppingOtherListEntries() {
         val css = "a:hover, p::first-line, button:focus { color: red; }"
         val result = CssParser.parse(css, null, baseFontSize, density, dummyConstraints, isDarkTheme = false)
-        assertThat(result.rules.byTag.keys).containsExactly("a", "p", "button")
+        assertThat(result.rules.byTag.keys).containsExactly("p")
     }
 
     @Test

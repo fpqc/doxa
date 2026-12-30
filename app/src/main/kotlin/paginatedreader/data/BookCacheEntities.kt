@@ -33,7 +33,8 @@ import androidx.room.PrimaryKey
 // 53 retains measured descent below baseline-aligned inline chapter art.
 // 54 rebuilds logical sentence IDs and dependent page bindings for English cross-references.
 // 55 resolves em indents at the declaring element's font size before inheritance.
-const val LATEST_PROCESSING_VERSION = 55
+// 56 drops reconstructed XHTML anchors and link states painted over chapter text.
+const val LATEST_PROCESSING_VERSION = 56
 // 21 retains book-local font family names on measured pages.
 const val LATEST_PAGE_CACHE_VERSION = 21
 

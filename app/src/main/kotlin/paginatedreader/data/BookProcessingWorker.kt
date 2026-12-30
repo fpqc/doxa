@@ -65,6 +65,7 @@ import kotlinx.serialization.encodeToByteArray
 import kotlinx.serialization.protobuf.ProtoBuf
 import io.github.fpqc.doxa.paginatedreader.serialization.withBookFonts
 import kotlinx.serialization.protobuf.ProtoNumber
+import io.github.fpqc.doxa.paginatedreader.parseBookHtml
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import java.io.File
@@ -172,7 +173,7 @@ class BookProcessingWorker(
         val dimensionsCache = mutableMapOf<String, Pair<Float, Float>>()
         Timber.i("Starting pre-scan to calculate image dimensions...")
         for (chapter in chapters) {
-            val document = Jsoup.parse(chapter.htmlContent)
+            val document = parseBookHtml(chapter.htmlContent)
 
             // Find all image tags (both <img> and <svg><image>)
             document.select("img, image").forEach { element ->
@@ -300,7 +301,7 @@ class BookProcessingWorker(
                                 return@async null
                             }
 
-                            val document = Jsoup.parse(htmlToParse, chapter.absPath)
+                            val document = parseBookHtml(htmlToParse, chapter.absPath)
                             document.outputSettings().prettyPrint(false)
                             val mathElements = document.select("math")
                             val svgResults = mutableMapOf<String, String>()

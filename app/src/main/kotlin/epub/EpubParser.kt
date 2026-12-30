@@ -30,7 +30,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToStream
-import org.jsoup.Jsoup
+import io.github.fpqc.doxa.paginatedreader.parseBookHtml
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 import java.io.File
@@ -714,7 +714,7 @@ class EpubParser(private val context: Context) {
                     when (mobileEpubSpineResourceKind(mediaType, absPath)) {
                         MobileEpubSpineResourceKind.HTML -> {
                             val rawHtml = String(fileBytes, Charsets.UTF_8)
-                            val document = Jsoup.parse(rawHtml)
+                            val document = parseBookHtml(rawHtml)
                             val plainText = document.text()
 
                             val parser = EpubXMLFileParser(

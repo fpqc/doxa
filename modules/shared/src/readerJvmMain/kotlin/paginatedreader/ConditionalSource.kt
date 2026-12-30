@@ -4,7 +4,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 
 /** Full authored coordinates are indexed once. Only responsive documents need
@@ -77,7 +76,7 @@ class ConditionalSource private constructor(
         fun compile(html: String, sheets: List<String>, language: String = "", work: HtmlWork? = null,
                     resources: HtmlResourceResolver = NoOpHtmlResourceResolver,
                     path: String = "", root: String = ""): ConditionalSource {
-            val document = Jsoup.parse(html)
+            val document = parseBookHtml(html)
             val embedded = document.head().getElementsByTag("style").joinToString("\n") { it.data() }
             document.select("script, style, noscript, template").remove()
             val map = HtmlSourceMap()

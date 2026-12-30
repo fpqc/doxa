@@ -20,7 +20,7 @@
 package io.github.fpqc.doxa.epub
 
 import io.github.fpqc.doxa.shared.reader.mobileEpubUnlistedChapterClasses
-import org.jsoup.Jsoup
+import io.github.fpqc.doxa.paginatedreader.parseBookHtml
 import org.jsoup.nodes.Document
 
 /**
@@ -56,7 +56,7 @@ class EpubXMLFileParser(
      * @return [Output] The title and effective HTML path.
      */
     fun parseForTitleAndPath(): Output {
-        val document = Jsoup.parse(data.inputStream(), "UTF-8", "")
+        val document = parseBookHtml(data.toString(Charsets.UTF_8))
         return parseForTitleAndPath(document)
     }
 
