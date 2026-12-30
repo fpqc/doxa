@@ -1,6 +1,6 @@
 # Cloud Library v4 — Final
 
-This is the storage and access contract implemented by [Doxa 1.0.0-rc1](https://github.com/fpqc/doxa/tree/f061ada7d99792b6a89892cf78525ee6a48dea1f). **Final** identifies the implemented design. Release validation is tracked [separately](../roadmap.md#cloud-library-checkpoints). For setup, start with the [Android guide](../guides/cloud-library.md).
+This is the storage and access contract for Doxa 1.0, starting from [Doxa 1.0.0-rc1](https://github.com/fpqc/doxa/tree/f061ada7d99792b6a89892cf78525ee6a48dea1f). **Final** identifies the implemented design. Release validation is tracked [separately](../roadmap.md#cloud-library-checkpoints). For setup, start with the [Android guide](../guides/cloud-library.md).
 
 | Identifier | Value | Meaning |
 | --- | --- | --- |
@@ -72,6 +72,12 @@ All paths below are relative to the bound root. Derive paths only from validated
 | `catalog/` | Disposable personal-mode record snapshots |
 
 The SHA-256 digest identifies the original bytes. The UUIDv7 generation identifies one lifetime of those bytes in this library. Re-uploading an already active file must not create a second membership or merge by title. Adding a retired file again requires a fresh generation linked to the predecessor tombstone. Old notes, positions and shelf references cannot attach themselves to the new generation.
+
+**Add again.** An upload of retired bytes requires a fresh confirmation, including after automatic import. Cancel keeps the local copy. Approval applies to this connection, profile, file digest and deletion only. A retry of the retired operation cannot serve as approval. A fresh upload uses new operation and generation IDs. Keep prior reading history separate, even when recovering a lost commit response.
+
+For a writer, each validated `scan` lifecycle row carries `sha256`, the deletion record’s `digest` and an optional boolean `head`. Cloud Librarian and personal SFTP mark exactly the terminal record in each nonempty chain with `head: true`. This is derived from predecessor links. Order, timestamps and filenames cannot establish the head. An older helper that omits the flag is usable for a single deletion only. A missing or ambiguous head, a conflicting or live membership, or a revision change during the scan stops the operation. Refresh and update the helper if necessary.
+
+Recheck the approved digest before upload. Set `predecessorTombstoneDigest` on the fresh record and its publication scope. The writer still validates the current chain and revision at commit. The scan hint grants no authority and changes no stored file.
 
 The immutable schema 3 record binds the library, generation, digest, length, format, original name, import time, provenance, metadata, extraction status, predecessor and optional cover information. The importing client extracts metadata. The helper verifies bytes without parsing the book. Editing metadata changes overrides. Exporting the original preserves its bytes. No metadata embedding or replay transform runs in this release.
 
