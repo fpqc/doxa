@@ -25,10 +25,14 @@ internal fun LibrarySftp.openCloudLibrary() {
     accessPanel = true
 }
 
+internal val LocalCloudQrCount = staticCompositionLocalOf<MutableIntState> { error("QR requires a CloudWindow") }
+
 @Composable
 internal fun CloudWindow(title: String, back: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val codes = remember { mutableIntStateOf(0) }
     Dialog(onDismissRequest = back, properties = DialogProperties(
-        usePlatformDefaultWidth = false, decorFitsSystemWindows = false, securePolicy = SecureFlagPolicy.SecureOn,
+        usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+        securePolicy = if (codes.intValue > 0) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit,
     )) {
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
@@ -40,7 +44,7 @@ internal fun CloudWindow(title: String, back: () -> Unit, content: @Composable C
                         }
                         Text(title, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
                     }
-                    content()
+                    CompositionLocalProvider(LocalCloudQrCount provides codes) { content() }
                 }
             }
         }

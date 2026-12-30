@@ -12,8 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.SecureFlagPolicy
 import io.github.fpqc.doxa.cloudlibrary.v3.HelperBundle
 import io.github.fpqc.doxa.cloudlibrary.v4.SetupKeyReview
 import java.security.MessageDigest
@@ -91,7 +89,6 @@ internal fun SetupKeyDialog(sftp: LibrarySftp, activity: Activity, expected: Set
     val keep = { sftp.keepSetupKey(expected) }
     AlertDialog(
         onDismissRequest = keep,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         title = { Text(safeStringResource(R.string.cl_setup_verified)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
