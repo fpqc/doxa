@@ -70,6 +70,9 @@ class EpubHighlightOverlapPaintInstrumentedTest {
         runBlocking {
             AppDatabase.getDatabase(targetContext).recentFileDao().deleteFilePermanently(listOf(bookId))
         }
+        // The expected RGB values below are for yellow over white. The reader defaults
+        // to the device theme, which can instead give us yellow over black.
+        saveLocalThemeId(targetContext, bookId, "light")
         seed()
     }
 
@@ -116,8 +119,23 @@ class EpubHighlightOverlapPaintInstrumentedTest {
         composeTestRule.waitUntil(timeoutMillis = 60_000) {
             composeTestRule.onAllNodesWithTag("ReaderContainer").fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.waitUntil(timeoutMillis = 120_000) { persisted().size >= 4 }
-        Thread.sleep(4_000)
+        // Room may contain all four legacy rows before either yellow range is repaired.
+        // Check the repaired ranges overlap so a single surviving mark cannot pass this test.
+        composeTestRule.waitUntil(timeoutMillis = 120_000) {
+            val marks = persisted()
+            marks.size >= 4 && listOf("overlap_a", "overlap_b").all { id ->
+                marks.any { it.id == id && it.locator.sourceAddress }
+            }
+        }
+        val marks = persisted()
+        val heading = marks.single { it.id == "overlap_a" }.locator
+        val suffix = marks.single { it.id == "overlap_b" }.locator
+        assertThat(heading.chapterIndex).isEqualTo(0)
+        assertThat(suffix.chapterIndex).isEqualTo(0)
+        assertThat(requireNotNull(suffix.startOffset)).isGreaterThan(requireNotNull(heading.startOffset))
+        assertThat(requireNotNull(suffix.startOffset)).isLessThan(requireNotNull(heading.endOffset))
+        assertThat(suffix.endOffset).isEqualTo(heading.endOffset)
+        composeTestRule.waitForIdle()
 
         val shot: Bitmap = InstrumentationRegistry.getInstrumentation()
             .uiAutomation.takeScreenshot()
@@ -140,7 +158,7 @@ class EpubHighlightOverlapPaintInstrumentedTest {
             if (near(p, double, 4)) nearDouble++
         }
         println("PIXELS single=$nearSingle double=$nearDouble expectedDouble=$double")
-        println("RESOLVED " + persisted().joinToString { "${it.id}@block${it.locator.blockIndex}" })
+        println("RESOLVED " + marks.joinToString { "${it.id}@${it.locator.startOffset}..${it.locator.endOffset}" })
 
         assertThat(nearSingle).isGreaterThan(0)
         assertThat(nearDouble).isEqualTo(0)
