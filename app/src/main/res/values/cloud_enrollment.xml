@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">Check the connection and retry Verify access and connect on this phone.</string>
     <string name="cl_enroll_verify_owner_failed">Couldn’t verify the new Owner key. Confirm approval on the other phone, then try again.</string>
     <string name="cl_enroll_reading_incomplete">Full SSH access granted. Reading setup is incomplete. %1$s</string>
+    <string name="cl_history">Invitations</string>
+    <string name="cl_history_empty">No recent invitations</string>
+    <string name="cl_history_accepted">Accepted</string>
+    <string name="cl_history_expired">Expired</string>
+    <string name="cl_history_cancelled">Cancelled</string>
+    <string name="cl_history_failed">Could not load invitations. Check your connection and make sure Cloud Librarian is up to date.</string>
 </resources>

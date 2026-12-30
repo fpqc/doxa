@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">Перевірте з’ єднання і спробуйте ще раз Перевірити доступ і з’ єднатися за допомогою цього телефону.</string>
     <string name="cl_enroll_verify_owner_failed">Не вдалося перевірити новий ключ власника. Підтвердіть схвалення на іншому телефоні, а потім спробуйте знову.</string>
     <string name="cl_enroll_reading_incomplete">Полний доступ SSH. Налаштування читання не завершено. %1$s</string>
+    <string name="cl_history">Запрошення</string>
+    <string name="cl_history_empty">Немає нещодавніх запрошень</string>
+    <string name="cl_history_accepted">Прийнято</string>
+    <string name="cl_history_expired">Термін минув</string>
+    <string name="cl_history_cancelled">Скасовано</string>
+    <string name="cl_history_failed">Не вдалося завантажити запрошення. Перевірте з’єднання й оновіть Cloud Librarian.</string>
 </resources>

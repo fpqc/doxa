@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">בדוק את החיבור ונסי שוב. תאשר גישה ותחבר בטלפון הזה.</string>
     <string name="cl_enroll_verify_owner_failed">לא ניתן לאמת את מפתח הבעלים החדש. אישר את ההסכמה בטלפון השני, ואז נסה שוב.</string>
     <string name="cl_enroll_reading_incomplete">גישה מלאה ל-SSH מאפשרת. הגדרת הקריאה לא הושלמה. %1$s</string>
+    <string name="cl_history">הזמנות</string>
+    <string name="cl_history_empty">אין הזמנות אחרונות</string>
+    <string name="cl_history_accepted">התקבלה</string>
+    <string name="cl_history_expired">פג התוקף</string>
+    <string name="cl_history_cancelled">בוטלה</string>
+    <string name="cl_history_failed">טעינת ההזמנות נכשלה. יש לבדוק את החיבור ולעדכן את Cloud Librarian.</string>
 </resources>

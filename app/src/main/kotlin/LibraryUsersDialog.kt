@@ -7,7 +7,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -39,7 +39,6 @@ internal fun CloudPeopleContent(sftp: LibrarySftp) {
     val panel = sftp.users
     val reader = sftp.remote.readerRole?.let { ReaderRole.from(it) }
     val ready = !sftp.busy && !sftp.client.working && !panel.busy && !sftp.readers.busy
-    val link = if (reader == null) sftp.enrollment else sftp.readers.issuer
     CloudSection(safeStringResource(R.string.cl_enroll_my_profile))
     val access = when {
         panel.canManage -> safeStringResource(R.string.cl_enroll_owner_full)
@@ -50,9 +49,9 @@ internal fun CloudPeopleContent(sftp: LibrarySftp) {
         CloudRow(safeStringResource(R.string.cl_enroll_my_devices), access, Icons.Default.PhoneAndroid, enabled = ready) {
             panel.open(activity, users = false)
         }
-        val outstanding = link.invitationId != null
-        CloudRow(if (outstanding) safeStringResource(R.string.cl_enroll_check_invite) else safeStringResource(R.string.cl_enroll_invite_device),
-            if (outstanding) safeStringResource(R.string.cl_enroll_check_hint) else safeStringResource(R.string.cl_enroll_share_profile),
+        CloudRow(safeStringResource(R.string.cl_history), safeStringResource(R.string.cl_enroll_my_profile),
+            Icons.Default.PhoneAndroid, enabled = ready) { panel.open(activity, users = false, history = true) }
+        CloudRow(safeStringResource(R.string.cl_enroll_invite_device), safeStringResource(R.string.cl_enroll_share_profile),
             Icons.Default.Add, enabled = ready) {
             if (reader == null) sftp.linking = true else sftp.readers.openLinks()
         }
@@ -63,12 +62,10 @@ internal fun CloudPeopleContent(sftp: LibrarySftp) {
         CloudSection(safeStringResource(R.string.cl_enroll_other_people))
         CloudRow(safeStringResource(R.string.cl_enroll_view_people), safeStringResource(R.string.cl_enroll_manage_people),
             Icons.Outlined.AccountCircle, enabled = ready) { panel.open(activity, users = true) }
-        val saved = sftp.readers.hasSavedInvitation
-        val blocked = link.invitationId != null
-        if (blocked) CloudHint(safeStringResource(R.string.cl_enroll_finish_invite))
-        CloudRow(if (saved) safeStringResource(R.string.cl_enroll_check_invite) else safeStringResource(R.string.cl_enroll_invite_person),
-            if (saved) safeStringResource(R.string.cl_enroll_check_hint) else safeStringResource(R.string.cl_enroll_person_hint),
-            Icons.Default.Add, enabled = ready && !blocked) {
+        CloudRow(safeStringResource(R.string.cl_history), safeStringResource(R.string.cl_enroll_other_people),
+            Icons.Outlined.AccountCircle, enabled = ready) { panel.open(activity, users = true, history = true) }
+        CloudRow(safeStringResource(R.string.cl_enroll_invite_person), safeStringResource(R.string.cl_enroll_person_hint),
+            Icons.Default.Add, enabled = ready) {
             sftp.readers.openOwner()
             if (sftp.readers.showing) sftp.linking = true
         }
@@ -90,14 +87,18 @@ internal fun UserAccessContent(panel: LibraryUsers) {
     val roster = panel.roster
     if (roster == null) {
         if (panel.message == null) CloudHint(if (panel.admin) safeStringResource(R.string.cl_enroll_auth_hint) else safeStringResource(R.string.cl_enroll_load_devices))
-        CloudRow(safeStringResource(R.string.cl_enroll_retry), icon = Icons.Default.Refresh) { panel.refresh(activity) }
+        if (panel.page == CloudPeoplePage.Invitations && panel.tracked)
+            CloudRow(safeStringResource(R.string.cl_enroll_check_invite)) { panel.reviewSaved() }
         return
     }
     when (val page = panel.page) {
         CloudPeoplePage.List -> {
             if (panel.admin) PeopleList(panel, roster)
             else LinkedDevices(panel, roster, null)
-            CloudRow(safeStringResource(R.string.cl_enroll_refresh), icon = Icons.Default.Refresh) { panel.refresh(activity) }
+            if (!panel.admin) InvitationEntry(panel)
+        }
+        CloudPeoplePage.Invitations -> {
+            InvitationRows(panel, roster)
         }
         is CloudPeoplePage.Profile -> {
             val user = page.user
@@ -166,8 +167,8 @@ private fun PeopleList(panel: LibraryUsers, roster: UserRoster) {
                 panel.show(CloudPeoplePage.Profile(user))
             }
         }
+        if (rows.first().isOwner) InvitationEntry(panel)
     }
-    Button({ panel.addReader() }, Modifier.fillMaxWidth(), enabled = roster.pending == null) { Text(safeStringResource(R.string.cl_enroll_invite_person)) }
 }
 
 @Composable
@@ -274,4 +275,48 @@ private fun DeviceDetails(device: OwnerGrant, here: Boolean) {
 private fun DangerButton(label: String, action: () -> Unit) {
     Button(action, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error,
         contentColor = MaterialTheme.colorScheme.onError)) { Text(label) }
+}
+
+@Composable
+private fun InvitationEntry(panel: LibraryUsers) {
+    val activity = LocalActivity.current ?: return
+    CloudRow(safeStringResource(R.string.cl_history), icon = Icons.Default.Email) { panel.invitations(activity) }
+}
+
+@Composable
+private fun InvitationRows(panel: LibraryUsers, roster: UserRoster) {
+    val activity = LocalActivity.current ?: return
+    val rows = roster.invitations
+    if (rows == null) {
+        CloudHint(safeStringResource(R.string.cl_enroll_auth_hint))
+        return
+    }
+    val date = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
+    var selected by remember(roster) { mutableStateOf<String?>(null) }
+    if (rows.isEmpty()) CloudHint(safeStringResource(R.string.cl_history_empty))
+    for (row in rows) {
+        val status = safeStringResource(when (row.state) {
+            "confirmed" -> R.string.cl_history_accepted
+            "expired" -> R.string.cl_history_expired
+            "cancelled" -> R.string.cl_history_cancelled
+            "disputed" -> R.string.cl_enroll_disputed
+            else -> R.string.cl_enroll_awaiting
+        })
+        val name = row.displayName ?: safeStringResource(R.string.cl_enroll_my_profile)
+        val grant = roster.devices.singleOrNull { it.grantId == row.grantId && it.profileId == row.profileId }
+        val action: (() -> Unit)? = when {
+            row.open -> ({ selected = if (selected == row.invitationId) null else row.invitationId })
+            grant != null -> ({ panel.show(CloudPeoplePage.Device(roster.people.singleOrNull { it.profileId == row.profileId }, grant)) })
+            else -> null
+        }
+        CloudRow(name + " · " + status, ReaderRole.from(row.role).title + " · " + date.format(Date(row.createdAtMillis)), onClick = action)
+        if (selected == row.invitationId) {
+            CloudRow(safeStringResource(R.string.cl_enroll_check_invite)) { panel.reviewInvitation(activity, row, false) }
+            if (row.state != "approved") CloudRow(safeStringResource(R.string.cl_enroll_cancel_invite), danger = true) {
+                panel.reviewInvitation(activity, row, true)
+            }
+        }
+    }
+    if (panel.tracked && rows.none { panel.tracks(it.invitationId) })
+        CloudRow(safeStringResource(R.string.cl_enroll_check_invite)) { panel.reviewSaved() }
 }

@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">تحقق من الاتصال وحاول مرة أخرى التحقق من الوصول والاتصال على هذا الهاتف.</string>
     <string name="cl_enroll_verify_owner_failed">لم يكن من الممكن التحقق من مفتاح المالك الجديد. أكد الموافقة على الهاتف الآخر ثم حاول مرة أخرى</string>
     <string name="cl_enroll_reading_incomplete">منح الوصول الكامل إلى SSH. لم يكتمل إعداد القراءة. %1$s</string>
+    <string name="cl_history">الدعوات</string>
+    <string name="cl_history_empty">لا توجد دعوات حديثة</string>
+    <string name="cl_history_accepted">مقبولة</string>
+    <string name="cl_history_expired">منتهية الصلاحية</string>
+    <string name="cl_history_cancelled">ملغاة</string>
+    <string name="cl_history_failed">تعذر تحميل الدعوات. تحقق من الاتصال وتأكد من تحديث Cloud Librarian.</string>
 </resources>

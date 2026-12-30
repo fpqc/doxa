@@ -26,7 +26,8 @@ internal fun LibrarySftp.openCloudLibrary() {
 }
 
 @Composable
-internal fun CloudWindow(title: String, back: () -> Unit, fullOwnerLink: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+internal fun CloudWindow(title: String, back: () -> Unit, fullOwnerLink: Boolean = false,
+    refresh: (() -> Unit)? = null, refreshEnabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = back, properties = DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false, securePolicy = if (fullOwnerLink) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit,
     )) {
@@ -38,7 +39,10 @@ internal fun CloudWindow(title: String, back: () -> Unit, fullOwnerLink: Boolean
                         IconButton(back) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
                         }
-                        Text(title, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
+                        Text(title, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
+                        if (refresh != null) IconButton(refresh, enabled = refreshEnabled) {
+                            Icon(Icons.Default.Refresh, stringResource(R.string.cl_enroll_refresh))
+                        }
                     }
                     content()
                 }
@@ -109,7 +113,16 @@ internal fun CloudAdmin(sftp: LibrarySftp, requested: CloudPage, navigate: (Clou
         root -> stringResource(R.string.cloud_library_title)
         else -> page.title
     }
-    CloudWindow(title, ::back) {
+    val activity = androidx.activity.compose.LocalActivity.current
+    val reload: (() -> Unit)? = when {
+        roster -> if (activity != null && (users.page == CloudPeoplePage.List ||
+            users.page == CloudPeoplePage.Invitations || users.page is CloudPeoplePage.Profile ||
+            users.page is CloudPeoplePage.Device)) ({ users.refresh(activity) }) else null
+        sftp.connected && (root || page == CloudPage.STATUS) -> ({ sftp.client.pullInventory() })
+        else -> null
+    }
+    CloudWindow(title, ::back, refresh = reload,
+        refreshEnabled = !sftp.busy && !users.busy && !sftp.client.working && !sftp.client.refreshing) {
         val refresh = page == CloudPage.ACTIVITY && !roster && sftp.connected
         val pinHeader = root && androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 500
         if (pinHeader) CloudHeader(sftp)
@@ -145,6 +158,12 @@ internal fun CloudAdmin(sftp: LibrarySftp, requested: CloudPage, navigate: (Clou
                         else -> CloudActivityContent(sftp, page, ::go, closed)
                     }
                 }
+            }
+        }
+        if (roster && users.admin && users.page == CloudPeoplePage.List && users.roster != null) {
+            Button({ users.addReader() }, Modifier.fillMaxWidth().padding(16.dp),
+                enabled = !users.busy && users.roster?.pending == null) {
+                Text(stringResource(R.string.cl_enroll_invite_person))
             }
         }
     }

@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">Periksa koneksi dan coba lagi Verifikasi akses dan koneksi pada telepon ini.</string>
     <string name="cl_enroll_verify_owner_failed">Tak dapat memverifikasi kunci pemilik baru. Konfirmasi persetujuan di telepon lain, lalu coba lagi.</string>
     <string name="cl_enroll_reading_incomplete">Akses SSH penuh disetujui. Penyiapan untuk membaca belum selesai. %1$s</string>
+    <string name="cl_history">Undangan</string>
+    <string name="cl_history_empty">Tidak ada undangan terbaru</string>
+    <string name="cl_history_accepted">Diterima</string>
+    <string name="cl_history_expired">Kedaluwarsa</string>
+    <string name="cl_history_cancelled">Dibatalkan</string>
+    <string name="cl_history_failed">Gagal memuat undangan. Periksa koneksi dan perbarui Cloud Librarian.</string>
 </resources>

@@ -44,10 +44,28 @@ internal class OwnerInvite(private val sftp: LibrarySftp, private val scope: Cor
     fun start() {
         if (busy) return
         clear()
+        if (sftp.enrollment.invitationId != null) {
+            val device = sftp.enrollment.device
+            busy = true
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    sftp.enrollment.refresh()
+                } finally {
+                    busy = false
+                }
+                if (sftp.enrollment.device == device && ready()) createOffer()
+                else if (sftp.enrollment.message == null) message = cloudText(R.string.cl_enroll_open_invite)
+            }
+            return
+        }
         if (!ready()) {
             message = cloudText(R.string.cl_enroll_reconnect_inviting)
             return
         }
+        createOffer()
+    }
+
+    private fun createOffer() {
         try {
             offer = OwnerKeyInvitation.create(requireNotNull(sftp.enrollment.device))
         } catch (_: Exception) {

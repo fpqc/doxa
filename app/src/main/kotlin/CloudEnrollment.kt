@@ -65,6 +65,7 @@ internal class CloudEnrollment(
     private var unreadable = false
     val device get() = saved?.device
     val verified get() = saved?.verified == true
+    var reviewSaved = false
     val invitationId get() = saved?.invitationId
     val claimLabel get() = saved?.claimLabel
     val recoveryLabel get() = saved?.recoveryLabel
@@ -91,6 +92,15 @@ internal class CloudEnrollment(
             invitation = null
             dismissOffer()
         }
+    }
+
+    fun reconcileHistory(grantId: String, rows: List<io.github.fpqc.doxa.cloudlibrary.v4.InvitationSummary>) {
+        val before = saved ?: return
+        if (busy || before.device.grantId != grantId || before.invitationId == null) return
+        if (rows.none { it.invitationId == before.invitationId && !it.open }) return
+        keys.save(before, before.copy(invitationId = null))
+        invitation = null
+        reload()
     }
 
     fun owner() = keys.owner(requireNotNull(device))
@@ -183,13 +193,19 @@ internal class CloudEnrollment(
     /** Draw immediately on the IO worker. The frame is destroyed when the callback returns. */
     suspend fun issue(approved: Boolean, draw: (ByteArray) -> Unit) {
         val before = saved ?: return
-        if (!approved || !before.verified || before.invitationId != null) return
+        if (!approved || !before.verified) return
         perform(cloudText(R.string.cl_enroll_issue_failed),
             InvitationAction.LINK_DEVICE) {
             val id = UUID.randomUUID().toString()
             val recorded = before.copy(invitationId = id)
             val owner = keys.owner(before.device)
             // A lost issue reply can leave a real invitation on the server.
+            val prior = before.invitationId
+            if (prior != null) {
+                val result = owner.status(prior)
+                if (result.state == LinkState.ISSUED || result.state == LinkState.PENDING)
+                    throw SetupFailure("BUSY")
+            }
             keys.save(before, recorded)
             remember(recorded, owner.issue(id, approved, singleScan = true, draw = draw))
         }

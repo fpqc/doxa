@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">Kontrollige ühendust ja proovige uuesti. Kontrollige selle telefoni juurdepääsu ja ühendust.</string>
     <string name="cl_enroll_verify_owner_failed">Uue omanikuvõtme kinnitamist ei õnnestunud. Kinnitage kinnitamine teises telefonis ja proovige uuesti.</string>
     <string name="cl_enroll_reading_incomplete">Täielik SSH juurdepääs lubatud. Lugemise seadistamine on pooleli. %1$s</string>
+    <string name="cl_history">Kutsed</string>
+    <string name="cl_history_empty">Hiljutisi kutseid pole</string>
+    <string name="cl_history_accepted">Vastu võetud</string>
+    <string name="cl_history_expired">Aegunud</string>
+    <string name="cl_history_cancelled">Tühistatud</string>
+    <string name="cl_history_failed">Kutseid ei saanud laadida. Kontrolli ühendust ja uuenda Cloud Librarianit.</string>
 </resources>

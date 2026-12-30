@@ -131,6 +131,41 @@ class ReaderLinksTest : CloudTextFixture() {
         assertEquals(LinkState.CONFIRMED, flow.invitation?.state)
     }
 
+    @Test fun issuingAgainChecksTheSavedDeviceTicketBeforeWritingAnotherId() = runBlocking {
+        val binding = Binding("books.example", 22, "reader", "SHA256:" + "A".repeat(43), "/books", id())
+        val owner = OwnerDevice(binding, id(), "1-2", id(), key())
+        val old = id()
+        var record = EnrollmentRecord(owner, verified = true, invitationId = old)
+        val keys = mockk<EnrollmentKeys>()
+        val signer = mockk<OwnerEnrollment>()
+        every { keys.read() } answers { record }
+        every { keys.owner(owner) } returns signer
+        every { keys.save(any(), any()) } answers {
+            assertEquals(record, firstArg<EnrollmentRecord>())
+            record = secondArg()
+        }
+        val previous = mockk<OwnerInvitation>()
+        every { signer.status(old) } returns previous
+        every { previous.state } returns LinkState.ISSUED
+        val flow = CloudEnrollment(keys)
+        flow.issue(true) {}
+        assertEquals(old, flow.invitationId)
+        verify(exactly = 0) { keys.save(any(), any()) }
+        every { previous.state } returns LinkState.CONFIRMED
+        every { signer.issue(any(), true, true, any()) } answers {
+            val next = firstArg<String>()
+            assertEquals(next, record.invitationId)
+            mockk<OwnerInvitation> {
+                every { invitationId } returns next
+                every { state } returns LinkState.ISSUED
+            }
+        }
+        flow.issue(true) {}
+        assertNull(flow.message)
+        assertNotNull(flow.invitationId)
+        assertNotEquals(old, flow.invitationId)
+    }
+
     @Test fun newReaderNeedsAValidPersonNameAndDefaultsToGuest() {
         assertEquals(ReaderRole.GUEST, ReaderDraft().role)
         assertFalse(ReaderDraft("   ").ready)
@@ -212,6 +247,11 @@ class ReaderLinksTest : CloudTextFixture() {
         check(prefs.edit().putString(slot, Json.encodeToString(plan)).commit())
         val reopened = ReaderLinks(context, ui, this)
         reopened.openOwner()
+        assertNull(reopened.pending)
+        assertEquals(ReaderDraft(), reopened.review)
+        assertTrue(reopened.hasSavedInvitation)
+        assertTrue(reopened.tracks(plan.invitationId))
+        reopened.openOwner(resume = true)
         reopened.changeRecipient()
         assertEquals(plan, reopened.pending)
         val original = ReaderDraft("Rosa", ReaderRole.FRIEND)

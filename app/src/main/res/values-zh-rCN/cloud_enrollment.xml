@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">检查连接并重试 验证此手机的访问和连接。</string>
     <string name="cl_enroll_verify_owner_failed">无法验证新的所有者密钥。 在另一部手机上确认批准,然后再试一次。</string>
     <string name="cl_enroll_reading_incomplete">授予完全的 SSH 访问权限。 阅读设置尚未完成。%1$s</string>
+    <string name="cl_history">邀请</string>
+    <string name="cl_history_empty">暂无最近的邀请</string>
+    <string name="cl_history_accepted">已接受</string>
+    <string name="cl_history_expired">已过期</string>
+    <string name="cl_history_cancelled">已取消</string>
+    <string name="cl_history_failed">无法加载邀请。请检查连接并更新 Cloud Librarian。</string>
 </resources>

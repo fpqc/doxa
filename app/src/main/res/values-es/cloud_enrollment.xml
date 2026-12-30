@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">Comprueba la conexión e intenta de nuevo Verificar acceso y conectar en este teléfono.</string>
     <string name="cl_enroll_verify_owner_failed">No se pudo verificar la nueva clave de propietario. Confirma la aprobación en el otro teléfono e inténtalo de nuevo.</string>
     <string name="cl_enroll_reading_incomplete">Acceso SSH completo concedido. La configuración de lectura está incompleta. %1$s</string>
+    <string name="cl_history">Invitaciones</string>
+    <string name="cl_history_empty">No hay invitaciones recientes</string>
+    <string name="cl_history_accepted">Aceptada</string>
+    <string name="cl_history_expired">Caducada</string>
+    <string name="cl_history_cancelled">Cancelada</string>
+    <string name="cl_history_failed">No se pudieron cargar las invitaciones. Comprueba la conexión y actualiza Cloud Librarian.</string>
 </resources>

@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">कनेक्शन जाँचें और फिर कोशिश करें इस फोन पर पहुँच और कनेक्शन सत्यापित करें.</string>
     <string name="cl_enroll_verify_owner_failed">नई मालिक कुंजी सत्यापित नहीं कर सका. अन्य फोन पर स्वीकृति की पुष्टि करें, फिर फिर से कोशिश करें.</string>
     <string name="cl_enroll_reading_incomplete">पूर्ण SSH पहुँच प्रदान किया गया. पढ़ने का सेटअप अधूरा है। %1$s</string>
+    <string name="cl_history">निमंत्रण</string>
+    <string name="cl_history_empty">हाल का कोई निमंत्रण नहीं</string>
+    <string name="cl_history_accepted">स्वीकृत</string>
+    <string name="cl_history_expired">समय समाप्त</string>
+    <string name="cl_history_cancelled">रद्द</string>
+    <string name="cl_history_failed">निमंत्रण लोड नहीं हुए। कनेक्शन जाँचें और Cloud Librarian अपडेट करें।</string>
 </resources>

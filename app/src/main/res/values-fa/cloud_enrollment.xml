@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">اتصال را بررسی کنید و دوباره سعی کنید دسترسی را تأیید کنید و در این تلفن اتصال برقرار کنید.</string>
     <string name="cl_enroll_verify_owner_failed">نمی‌توان کلید مالک جدید را تأیید کرد. تأييد رو روي اون تلفن ديگه تأييد کنيد و بعد دوباره سعي کنيد</string>
     <string name="cl_enroll_reading_incomplete">دسترسی کامل SSH مجاز است. راه‌اندازی خواندن کامل نشده است. %1$s</string>
+    <string name="cl_history">دعوت‌ها</string>
+    <string name="cl_history_empty">دعوت تازه‌ای نیست</string>
+    <string name="cl_history_accepted">پذیرفته شد</string>
+    <string name="cl_history_expired">منقضی شد</string>
+    <string name="cl_history_cancelled">لغو شد</string>
+    <string name="cl_history_failed">دعوت‌ها بارگیری نشدند. اتصال را بررسی و Cloud Librarian را به‌روز کنید.</string>
 </resources>

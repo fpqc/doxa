@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">Controleer de verbinding en probeer het opnieuw Toegang verifiëren en verbinding maken op deze telefoon.</string>
     <string name="cl_enroll_verify_owner_failed">De nieuwe eigenaarssleutel kan niet worden geverifieerd. Bevestig de goedkeuring op de andere telefoon en probeer het opnieuw.</string>
     <string name="cl_enroll_reading_incomplete">Volledige SSH-toegang verleend. Het instellen van de leestoegang is niet voltooid. %1$s</string>
+    <string name="cl_history">Uitnodigingen</string>
+    <string name="cl_history_empty">Geen recente uitnodigingen</string>
+    <string name="cl_history_accepted">Geaccepteerd</string>
+    <string name="cl_history_expired">Verlopen</string>
+    <string name="cl_history_cancelled">Geannuleerd</string>
+    <string name="cl_history_failed">Kan uitnodigingen niet laden. Controleer de verbinding en werk Cloud Librarian bij.</string>
 </resources>

@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">Überprüfen Sie die Verbindung und versuchen Sie es erneut Zugriff bestätigen und auf diesem Telefon verbinden.</string>
     <string name="cl_enroll_verify_owner_failed">Der neue Besitzerschlüssel konnte nicht überprüft werden. Bestätigen Sie die Genehmigung auf dem anderen Telefon und versuchen Sie es erneut.</string>
     <string name="cl_enroll_reading_incomplete">Voller SSH-Zugriff gewährt. Die Einrichtung zum Lesen ist unvollständig. %1$s</string>
+    <string name="cl_history">Einladungen</string>
+    <string name="cl_history_empty">Keine neuen Einladungen</string>
+    <string name="cl_history_accepted">Angenommen</string>
+    <string name="cl_history_expired">Abgelaufen</string>
+    <string name="cl_history_cancelled">Abgebrochen</string>
+    <string name="cl_history_failed">Einladungen konnten nicht geladen werden. Prüfe die Verbindung und aktualisiere Cloud Librarian.</string>
 </resources>

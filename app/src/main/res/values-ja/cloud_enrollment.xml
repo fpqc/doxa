@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">接続を確認して、もう一度試してください。 この電話でアクセスを確認し、接続します。</string>
     <string name="cl_enroll_verify_owner_failed">新しいオーナキーを検証できませんでした。 もう一方の電話で認証を確認し、もう一度試してください。</string>
     <string name="cl_enroll_reading_incomplete">完全なSSHアクセスを許可しました。 閲覧設定が完了していません。%1$s</string>
+    <string name="cl_history">招待</string>
+    <string name="cl_history_empty">最近の招待はありません</string>
+    <string name="cl_history_accepted">承諾済み</string>
+    <string name="cl_history_expired">期限切れ</string>
+    <string name="cl_history_cancelled">キャンセル済み</string>
+    <string name="cl_history_failed">招待を読み込めません。接続を確認し、Cloud Librarian を更新してください。</string>
 </resources>

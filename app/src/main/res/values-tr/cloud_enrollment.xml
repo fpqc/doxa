@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">Bağlantı doğrulanıyor mu? Bu telefonda erişimi onayla ve bağlantı kur.</string>
     <string name="cl_enroll_verify_owner_failed">Yeni sahibin anahtarı doğrulanamadı. Diğer telefonda onayı doğrulayın ve tekrar deneyin.</string>
     <string name="cl_enroll_reading_incomplete">Tam SSH erişimi onaylandı. Okuma kurulumu tamamlanmadı. %1$s</string>
+    <string name="cl_history">Davetler</string>
+    <string name="cl_history_empty">Son davet yok</string>
+    <string name="cl_history_accepted">Kabul edildi</string>
+    <string name="cl_history_expired">Süresi doldu</string>
+    <string name="cl_history_cancelled">İptal edildi</string>
+    <string name="cl_history_failed">Davetler yüklenemedi. Bağlantınızı kontrol edin ve Cloud Librarian uygulamasını güncelleyin.</string>
 </resources>

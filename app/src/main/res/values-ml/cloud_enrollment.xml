@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">കണക്ഷൻ പരിശോധിച്ച് ഈ ഫോണിൽ ‘പ്രവേശനം പരിശോധിച്ച് കണക്റ്റ് ചെയ്യുക’ വീണ്ടും തിരഞ്ഞെടുക്കുക.</string>
     <string name="cl_enroll_verify_owner_failed">ഉടമയുടെ പുതിയ കീ പരിശോധിച്ച് ഉറപ്പാക്കാനായില്ല. മറ്റൊരു ഫോണില്‍ അനുമതി ഉറപ്പുവരുത്തി വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="cl_enroll_reading_incomplete">പൂർണ്ണ SSH പ്രവേശനം അനുവദിച്ചു. വായനയ്ക്കുള്ള സജ്ജീകരണം പൂർത്തിയായിട്ടില്ല. %1$s</string>
+    <string name="cl_history">ക്ഷണങ്ങൾ</string>
+    <string name="cl_history_empty">സമീപകാല ക്ഷണങ്ങളില്ല</string>
+    <string name="cl_history_accepted">സ്വീകരിച്ചു</string>
+    <string name="cl_history_expired">കാലാവധി കഴിഞ്ഞു</string>
+    <string name="cl_history_cancelled">റദ്ദാക്കി</string>
+    <string name="cl_history_failed">ക്ഷണങ്ങൾ ലോഡ് ചെയ്യാനായില്ല. കണക്ഷൻ പരിശോധിച്ച് Cloud Librarian അപ്ഡേറ്റ് ചെയ്യുക.</string>
 </resources>

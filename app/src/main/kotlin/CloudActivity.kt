@@ -60,10 +60,7 @@ private fun ActivityRows(sftp: LibrarySftp, go: (CloudPage) -> Unit) {
     val inventory = client.index
     val title = inventory?.books?.size?.let { if (it == 1) cloudText(R.string.cl_lib_1_book) else cloudText(R.string.cl_lib_books, it) } ?: cloudText(R.string.cl_lib_refresh_library)
     val updated = inventory?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it.checked)) }
-    val ready = sftp.connected && !sftp.busy && !client.refreshing
-    CloudRow(title, updated?.let { cloudText(R.string.cl_lib_last_updated, it) }, Icons.Default.Refresh, enabled = ready) {
-        client.pullInventory()
-    }
+    CloudRow(title, updated?.let { cloudText(R.string.cl_lib_last_updated, it) }, Icons.Default.Cloud)
     client.catalogMessage?.let { CloudHint(it) }
     if (active == null && !client.refreshing) LibraryProgress(client)
     if (client.canManageLibrary) {

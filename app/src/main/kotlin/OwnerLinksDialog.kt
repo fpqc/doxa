@@ -170,7 +170,9 @@ private fun ColumnScope.OwnerPanel(
     sftp: LibrarySftp, onForget: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val pending = link.invitationId != null
+    var reviewing by remember(link) { mutableStateOf(link.reviewSaved) }
+    DisposableEffect(link) { onDispose { link.reviewSaved = false } }
+    val pending = reviewing && link.invitationId != null
     val invitation = link.invitation
     val claim = link.claimLabel
     val readerRole = sftp.remote.readerRole
@@ -201,12 +203,12 @@ private fun ColumnScope.OwnerPanel(
             InvitationResult(invitation?.state)
             when {
                 readerRole == null && sftp.users.canManage ->
-                    OwnerEnrollmentForm(sftp, maxHeight, ready) { scope.launch { display.issue(link) } }
+                    OwnerEnrollmentForm(sftp, maxHeight, ready) { scope.launch { reviewing = true; display.issue(link) } }
                 else -> {
                     Text(safeStringResource(R.string.cl_enroll_invite_device), style = MaterialTheme.typography.titleMedium)
                     Text(safeStringResource(R.string.cl_enroll_share_permission, permissionTitle))
                     Text(permission.detail, style = MaterialTheme.typography.bodySmall)
-                    Button({ scope.launch { display.issue(link) } }, Modifier.fillMaxWidth(), enabled = ready) {
+                    Button({ scope.launch { reviewing = true; display.issue(link) } }, Modifier.fillMaxWidth(), enabled = ready) {
                         Text(safeStringResource(R.string.cl_enroll_show_invite))
                     }
                 }

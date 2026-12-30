@@ -58,6 +58,8 @@ class LibraryUsersTest : CloudTextFixture() {
         assertEquals("My devices", CloudPeoplePage.List.title(admin = false))
         assertEquals("Revoke device access?", CloudPeoplePage.RemoveDevice(detail).title(admin = true))
         assertEquals("Revoke person’s access?", CloudPeoplePage.RemoveReader(UserChange(status, friend, null)).title(admin = true))
+        assertEquals(CloudPeoplePage.List, CloudPeoplePage.Invitations.parent())
+        assertEquals("Invitations", CloudPeoplePage.Invitations.title(admin = true))
         assertNull(CloudPeoplePage.List.parent())
         assertThrows(IllegalArgumentException::class.java) { CloudPeoplePage.Device(user("manager"), phone) }
     }
@@ -75,6 +77,9 @@ class LibraryUsersTest : CloudTextFixture() {
         assertFalse(roster.canRevoke(CloudPeoplePage.Device(owner, here)))
         assertFalse(roster.canRevoke(CloudPeoplePage.Device(null, two)))
         val other = CloudPeoplePage.Device(second, two)
+        assertEquals(other, roster.refreshedDevice(other))
+        assertEquals(CloudPeoplePage.Profile(second),
+            roster.refreshedDevice(CloudPeoplePage.Device(second, device(second))))
         assertTrue(roster.canRevoke(other))
         assertFalse(roster.copy(pending = UserChange(status, second, "guest")).canRevoke(other))
         val own = UserRoster(null, emptyList(), listOf(one, device(first)), one.grantId)

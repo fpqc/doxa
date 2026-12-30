@@ -33,6 +33,7 @@ internal data class UserChange(
 internal data class UserRoster(
     val status: OwnerStatus?, val people: List<LibraryUser>, val devices: List<OwnerGrant>,
     val here: String, val pending: UserChange? = null,
+    val invitations: List<InvitationSummary>? = null,
 ) {
     init {
         require(devices.single { it.grantId == here }.revoked.not())
@@ -91,20 +92,58 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
     val pageTitle get() = page.title(admin)
 
     fun show(next: CloudPeoplePage) {
-        if (showing && !busy && roster != null) page = next
+        if (!showing || busy || roster == null) return
+        if (next is CloudPeoplePage.Device) deviceFromHistory = page == CloudPeoplePage.Invitations
+        page = next
     }
+
+    private var directHistory = false
+    private var deviceFromHistory = false
 
     fun back() {
         if (busy) return
+        if (page is CloudPeoplePage.Device && deviceFromHistory && roster?.invitations != null) {
+            page = CloudPeoplePage.Invitations
+            return
+        }
+        if (page == CloudPeoplePage.Invitations && directHistory) return close()
         val parent = page.parent()
         if (parent == null) close() else page = parent
     }
 
-    fun open(activity: Activity, users: Boolean) {
+    fun open(activity: Activity, users: Boolean, history: Boolean = false) {
         if (showing || sftp.busy || !sftp.accessPanel || !canListOwn || users && !canManage) return
+        directHistory = history
         admin = users
+        page = if (history) CloudPeoplePage.Invitations else CloudPeoplePage.List
         showing = true
         refresh(activity)
+    }
+
+    fun invitations(activity: Activity) {
+        if (!showing || busy || roster == null) return
+        page = CloudPeoplePage.Invitations
+        refresh(activity)
+    }
+
+    fun reviewInvitation(activity: Activity, row: InvitationSummary, cancel: Boolean) {
+        if (busy || page != CloudPeoplePage.Invitations || roster?.invitations?.contains(row) != true || !row.open) return
+        if (admin) administer(activity, ticket = row, cancel = cancel) else myDevices(ticket = row, cancel = cancel)
+    }
+
+    fun tracks(id: String) = if (admin) sftp.readers.tracks(id) else local.invitationId == id
+    val tracked get() = if (admin) sftp.readers.hasSavedInvitation else local.invitationId != null
+
+    fun reviewSaved() {
+        if (!showing || busy || !tracked) return
+        close()
+        if (admin) {
+            sftp.readers.openOwner(resume = true)
+            if (sftp.readers.showing) sftp.linking = true
+        } else {
+            local.reviewSaved = true
+            if (sftp.remote.readerRole != null) sftp.readers.openLinks() else sftp.linking = true
+        }
     }
 
     fun close() {
@@ -136,13 +175,23 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
         if (busy || !showing) return
         busy = true
         message = null
+        val screen = page
         roster = null
-        page = CloudPeoplePage.List
+        if (screen !is CloudPeoplePage.Profile && screen !is CloudPeoplePage.Device &&
+            screen != CloudPeoplePage.Invitations) page = CloudPeoplePage.List
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val updated = withContext(Dispatchers.IO) { action() }
+                if (screen == CloudPeoplePage.Invitations && !admin) {
+                    local.reconcileHistory(updated.here, updated.invitations.orEmpty())
+                }
                 roster = updated
-                page = updated.afterChange(returnTo)
+                page = when {
+                    screen == CloudPeoplePage.Invitations -> screen
+                    screen is CloudPeoplePage.Profile -> updated.afterChange(screen.user.profileId)
+                    screen is CloudPeoplePage.Device -> updated.refreshedDevice(screen)
+                    else -> updated.afterChange(returnTo)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: UntrustedServer) {
@@ -156,7 +205,7 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
                     "DENIED", "ACCESS_DENIED" -> cloudText(R.string.cl_enroll_management_denied)
                     "STALE", "CONFLICT" -> cloudText(R.string.cl_enroll_change_stale)
                     else -> reason?.takeUnless { it.matches(Regex("[A-Z_]+")) }?.let(::cloudDiagnostic)
-                        ?: cloudText(R.string.cl_enroll_unknown_change)
+                        ?: cloudText(if (screen == CloudPeoplePage.Invitations) R.string.cl_history_failed else R.string.cl_enroll_unknown_change)
                 }
             } finally {
                 busy = false
@@ -167,7 +216,7 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
     private fun slot(device: OwnerDevice) = "user.change/" + device.grantId
 
     private fun administer(activity: Activity, change: UserChange? = null, remove: OwnerGrant? = null,
-                           discard: UserChange? = null) {
+                           discard: UserChange? = null, ticket: InvitationSummary? = null, cancel: Boolean = false) {
         val device = owner ?: return authenticationError(cloudText(R.string.cl_enroll_reconnect_owner))
         if (!showing || !admin || busy || !canManage) return
         val target = device.binding.destination()
@@ -210,28 +259,42 @@ internal class LibraryUsers(private val sftp: LibrarySftp, private val scope: Co
                             } else api.revoke(status, remove, confirmed = true)
                         }
                         guard()
-                        val current = if (remove == null && change == null) grants else api.roster(status)
+                        val history = if (review == CloudPeoplePage.Invitations) {
+                            guard()
+                            if (ticket != null) {
+                                if (cancel) api.cancelReaderInvitation(status, ticket.invitationId)
+                                else api.readerInvitation(status, ticket.invitationId)
+                                guard()
+                            }
+                            api.readerInvitations(status)
+                        } else null
+                        val current = if (remove == null && change == null && history == null) grants else api.roster(status)
                         val people = api.users(status)
                         guard()
-                        UserRoster(status, people, current, device.grantId, pending())
+                        UserRoster(status, people, current, device.grantId, pending(), history)
                     }
                 }
             }
         }
     }
 
-    private fun myDevices(remove: OwnerGrant? = null) {
+    private fun myDevices(remove: OwnerGrant? = null, ticket: InvitationSummary? = null, cancel: Boolean = false) {
         if (!showing || admin || !canListOwn) return
         val link = local
         link.reload()
         val device = link.device ?: return authenticationError(cloudText(R.string.cl_enroll_reconnect_reading))
+        val history = page == CloudPeoplePage.Invitations
         run {
             val api = link.owner()
             if (remove != null) {
                 require(remove.profileId == device.profileId && remove.grantId != device.grantId)
                 api.revoke(remove, confirmed = true)
             }
-            UserRoster(null, emptyList(), api.devices(), device.grantId)
+            if (history && ticket != null) {
+                if (cancel) api.cancel(ticket.invitationId) else api.status(ticket.invitationId)
+            }
+            val entries = if (history) api.invitations() else null
+            UserRoster(null, emptyList(), api.devices(), device.grantId, invitations = entries)
         }
     }
 

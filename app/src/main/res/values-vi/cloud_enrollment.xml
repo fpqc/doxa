@@ -320,4 +320,10 @@
     <string name="cl_enroll_check_verify">Kiểm tra kết nối và thử lại Kiểm tra truy cập và kết nối trên điện thoại này.</string>
     <string name="cl_enroll_verify_owner_failed">Không thể xác thực khóa chủ mới. Kiểm tra lại điện thoại khác, rồi thử lại.</string>
     <string name="cl_enroll_reading_incomplete">Truy cập SSH đầy đủ được chấp nhận. Chưa thiết lập xong tính năng đọc. %1$s</string>
+    <string name="cl_history">Lời mời</string>
+    <string name="cl_history_empty">Không có lời mời gần đây</string>
+    <string name="cl_history_accepted">Đã chấp nhận</string>
+    <string name="cl_history_expired">Đã hết hạn</string>
+    <string name="cl_history_cancelled">Đã hủy</string>
+    <string name="cl_history_failed">Không thể tải lời mời. Hãy kiểm tra kết nối và cập nhật Cloud Librarian.</string>
 </resources>

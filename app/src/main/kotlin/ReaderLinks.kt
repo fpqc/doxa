@@ -205,6 +205,10 @@ internal class ReaderLinks(
         Json.decodeFromString<ReaderInvitation>(it).also { saved -> require(saved.owner == owner) }
     }
 
+    fun tracks(id: String) = sftp.enrollment.device?.let { owner ->
+        runCatching { stored(owner)?.invitationId == id }.getOrDefault(false)
+    } == true
+
     fun forgetApproval(id: String) {
         prefs.edit().remove(slot(id)).apply()
         pending = null
@@ -215,23 +219,19 @@ internal class ReaderLinks(
         val link = sftp.enrollment
         val owner = link.device
         val state = sftp.remote.state
-        if (owner == null || !link.verified || link.invitationId != null || state?.mode != Mode.RESTRICTED ||
+        if (owner == null || !link.verified || state?.mode != Mode.RESTRICTED ||
             state.readerRole != null || owner.binding != state.binding || owner.rootId != state.rootId ||
             owner.profileId != state.profileId || saved)
             throw SetupFailure(cloudText(R.string.cl_enroll_connect_owner))
         return owner
     }
 
-    fun openOwner(recover: LibraryUser? = null) {
+    fun openOwner(recover: LibraryUser? = null, resume: Boolean = false) {
         if (busy) return
         try {
             val owner = activeOwner()
-            val previous = stored(owner)
-            if (recover != null) {
-                require(!recover.isOwner && recover.status == "active" && recover.profileId != owner.profileId)
-                if (previous != null && previous.existing?.profileId != recover.profileId)
-                    throw SetupFailure(cloudText(R.string.cl_enroll_previous))
-            }
+            val previous = if (resume) stored(owner) else null
+            if (recover != null) require(!recover.isOwner && recover.status == "active" && recover.profileId != owner.profileId)
             resetRecipient(previous?.existing ?: recover)
             pending = previous
             receipt = null
@@ -318,7 +318,7 @@ internal class ReaderLinks(
                     // An interrupted refresh or cancellation must not leave an old ISSUED receipt on screen.
                     receipt = null
                     try {
-                        check(stored(owner) == expected)
+                        if (expected != null) check(stored(owner) == expected)
                         action(owner, target)
                     } finally {
                         // A lost reply may leave an active code. Resume by ID, never replay the grant.
@@ -344,7 +344,19 @@ internal class ReaderLinks(
                     if (selected != null && selected !in admin.users(status))
                         throw SetupFailure(cloudText(R.string.cl_enroll_changed))
                     guard()
-                    check(stored(owner) == null)
+                    val prior = stored(owner)
+                    if (prior != null) {
+                        // Keep a lost response recoverable. A known active ticket for another
+                        // recipient remains independently manageable in server history.
+                        val old = admin.readerInvitation(status, prior.invitationId)
+                        if (old.state == LinkState.ISSUED || old.state == LinkState.PENDING) {
+                            if (prior.displayName == invitation.displayName &&
+                                prior.existing?.profileId == selected?.profileId) throw SetupFailure("BUSY")
+                            check(admin.readerInvitations(status).any { it.invitationId == prior.invitationId })
+                        }
+                        guard()
+                        check(stored(owner) == prior)
+                    }
                     check(prefs.edit().putString(slot(owner.grantId), Json.encodeToString(invitation)).commit())
                     guard()
                     admin.inviteReader(status, invitation.invitationId, invitation.displayName, invitation.role,
