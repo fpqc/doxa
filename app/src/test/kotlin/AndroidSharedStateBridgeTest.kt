@@ -94,23 +94,35 @@ class AndroidLibraryProjectionAdapterTest {
 
     @Test
     fun `setTabsEnabled disables shared tabs but preserves Android active reader session`() {
-        val result = setTabsEnabled(
-            current = ReaderScreenState(
-                tabState = AppTabState.ofFixedLayout(true, listOf("one", "two"), "two")
+        val reading = startReaderSession(
+            ReaderScreenState(
+                tabState = AppTabState.ofFixedLayout(true, listOf("one", "two"), "two"),
+                initialPageInBook = 37,
             ),
-            enabled = false
+            "two",
+            FileType.PDF,
         )
+        val result = setTabsEnabled(reading, enabled = false)
 
-        assertEquals(false, result.isTabsEnabled)
-        assertEquals(listOf("two"), result.openTabIds)
-        assertEquals("two", result.activeTabBookId)
+        assertEquals(AppTabState(isEnabled = false), result.tabState)
+        assertEquals(reading.readerSession, result.readerSession)
+        assertEquals("two", result.selectedBookId)
+        assertEquals(reading.initialPageInBook, result.initialPageInBook)
+    }
+
+    @Test
+    fun `an open request while disabled cannot re-enable tabs`() {
+        val disabled = ReaderScreenState(tabState = AppTabState(isEnabled = false))
+        for (kind in ReaderTabKind.entries) {
+            assertEquals(disabled, openBookTab(disabled, setOf("book"), kind, "book"))
+        }
     }
 
     @Test
     fun `openBookTab delegates tab ordering and activation to shared reducer`() {
         val result = openBookTab(
             current = ReaderScreenState(
-                tabState = AppTabState.ofFixedLayout(false, listOf("old"), "old")
+                tabState = AppTabState.ofFixedLayout(true, listOf("old"), "old")
             ),
             availableBookIds = setOf("old", "new"),
             kind = ReaderTabKind.FIXED_LAYOUT,
@@ -187,7 +199,7 @@ class AndroidLibraryProjectionAdapterTest {
     }
 
     @Test
-    fun `disabling tabs parks both sets on their active tab`() {
+    fun `disabling tabs forgets both groups even after enabling again`() {
         val result = setTabsEnabled(
             current = ReaderScreenState(
                 tabState = AppTabState(
@@ -199,9 +211,26 @@ class AndroidLibraryProjectionAdapterTest {
             enabled = false
         )
 
-        assertEquals(false, result.isTabsEnabled)
-        assertEquals(listOf("pdf2"), result.openTabIds)
-        assertEquals(listOf("epub"), result.textOpenTabIds)
+        assertEquals(AppTabState(isEnabled = false), result.tabState)
+        assertEquals(AppTabState(isEnabled = true), setTabsEnabled(result, enabled = true).tabState)
+    }
+
+    @Test
+    fun `library projection honors the toggle even when both tab groups stay empty`() {
+        val projector = LibraryStateProjector()
+        fun project(enabled: Boolean) = projector.project(
+            LibraryProjectionInput(
+                state = ReaderScreenState(tabState = AppTabState(isEnabled = enabled)),
+                recentFilesFromDb = emptyList(),
+                dbShelves = emptyList(),
+                shelfRefs = emptyList(),
+                dbTags = emptyList(),
+                tagRefs = emptyList(),
+            ),
+        )
+        assertEquals(false, project(false).isTabsEnabled)
+        assertEquals(true, project(true).isTabsEnabled)
+        assertEquals(false, project(false).isTabsEnabled)
     }
 
     @Test

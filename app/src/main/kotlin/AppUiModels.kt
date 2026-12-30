@@ -155,7 +155,8 @@ data class ReaderScreenState(
 }
 
 internal fun setTabsEnabled(current: ReaderScreenState, enabled: Boolean): ReaderScreenState =
-    current.copy(tabState = current.tabState.reduce(SharedAppAction.TabsEnabledChanged(enabled)))
+    if (enabled && current.isTabsEnabled) current
+    else current.copy(tabState = AppTabState(isEnabled = enabled), openTabs = emptyList(), textOpenTabs = emptyList())
 
 internal fun openBookTab(
     current: ReaderScreenState,
@@ -163,6 +164,7 @@ internal fun openBookTab(
     kind: ReaderTabKind,
     bookId: String,
 ): ReaderScreenState {
+    if (!current.isTabsEnabled) return current
     val reconciled = reconcileTabState(current, availableBookIds)
     return current.copy(tabState = reconciled.tabState.reduce(SharedAppAction.BookTabOpened(kind, bookId)))
 }
