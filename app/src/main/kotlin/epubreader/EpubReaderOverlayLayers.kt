@@ -70,6 +70,7 @@ import io.github.fpqc.doxa.epub.EpubChapter
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.IPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.PaginationProgress
 import io.github.fpqc.doxa.paginatedreader.nativeVerticalProgressForCompatPage
 import io.github.fpqc.doxa.ReaderSliderChromeColors
 import io.github.fpqc.doxa.shared.PageInfoPosition
@@ -266,7 +267,7 @@ internal fun EpubReaderPageSliderLayer(
     onOpenChapters: () -> Unit,
     overviewOpen: Boolean,
     slider: EpubSliderState,
-    progress: (() -> Float)? = null,
+    progress: PaginationProgress? = null,
     scope: CoroutineScope,
     isVisible: Boolean,
     totalPages: Int,

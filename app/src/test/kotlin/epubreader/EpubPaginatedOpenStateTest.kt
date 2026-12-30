@@ -13,10 +13,11 @@ class EpubPaginatedOpenStateTest {
         org.junit.Assert.assertEquals(PageWait.COUNTING, pageWait(true, false, counting = true))
     }
 
-    @Test fun onlyOneStatusWhileRebuilding() {
-        assertFalse(PageWait.RESTORING.showFooter())
-        assertTrue(PageWait.COUNTING.showFooter())
-        assertTrue(PageWait.NONE.showFooter())
+    @Test fun footerRequiresBothRestoredPositionAndFinalCounts() {
+        for (wait in PageWait.entries) assertFalse(wait.showFooter(finalCounts = false))
+        assertFalse(PageWait.RESTORING.showFooter(finalCounts = true))
+        assertFalse(PageWait.COUNTING.showFooter(finalCounts = true))
+        assertTrue(PageWait.NONE.showFooter(finalCounts = true))
     }
 
     @Test

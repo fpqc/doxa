@@ -4,7 +4,7 @@ internal const val TAG_EPUB_PAGINATED_OPEN_DIAG = "EpubPaginatedOpenDiag"
 
 internal enum class PageWait { RESTORING, COUNTING, NONE }
 
-// Block turns until the anchor is readable. Remaining page counts only gate the slider.
+// Block turns until the anchor is readable. Counting can continue without a footer or seeking.
 internal fun canTurnPaginatedPage(initialized: Boolean, restoring: Boolean) = initialized && !restoring
 
 internal fun pageWait(initialized: Boolean, restoring: Boolean, counting: Boolean) = when {
@@ -13,8 +13,8 @@ internal fun pageWait(initialized: Boolean, restoring: Boolean, counting: Boolea
     else -> PageWait.NONE
 }
 
-/** The restoring surface already owns the centered status until reading is possible. */
-internal fun PageWait.showFooter() = this != PageWait.RESTORING
+// A drained queue can also mean a file failed. Never display provisional page counts.
+internal fun PageWait.showFooter(finalCounts: Boolean) = this == PageWait.NONE && finalCounts
 
 internal fun shouldSavePaginatedOpenPosition(
     isPaginatedMode: Boolean,

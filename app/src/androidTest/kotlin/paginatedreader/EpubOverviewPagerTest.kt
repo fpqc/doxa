@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import io.github.fpqc.doxa.epubreader.EpubReaderPageSlider
 import io.github.fpqc.doxa.epubreader.SpreadDisplay
 import io.github.fpqc.doxa.epubreader.cycleSpreadDisplay
 import kotlinx.coroutines.runBlocking
@@ -85,7 +86,37 @@ class EpubOverviewPagerTest {
     }
 
     @Test
+    fun countingUsesOnlyTheSliderMarkerSpace() {
+        val progress = PaginationProgress(listOf(3, 1))
+        var counting by mutableStateOf(true)
+        compose.setContent {
+            EpubReaderPageSlider(
+                progress = if (counting) progress else null, returnPage = 6,
+                overviewOpen = true, showBookPageCount = true, onOpenChapters = {}, isVisible = true,
+                totalPages = 100, sliderCurrentPage = 51f, isTwoPageSpread = false,
+                totalBookPageCount = 100, onScrub = {}, onJumpToPage = {}, onScrubFinished = {},
+                modifier = Modifier.testTag("navigation"),
+            )
+        }
+        val title = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .targetContext.getString(io.github.fpqc.doxa.R.string.paginating_stream)
+        fun bounds() = compose.onNodeWithTag("navigation").fetchSemanticsNode().boundsInRoot
+        val before = bounds()
+        val label = compose.onNodeWithText("$title (0%)")
+        assertTrue(label.fetchSemanticsNode().boundsInRoot.bottom < before.center.y)
+        compose.runOnIdle { progress.finalized(0) }
+        label.assertDoesNotExist()
+        val next = compose.onNodeWithText("$title (75%)")
+        next.assertExists()
+        assertEquals(before, bounds())
+        compose.runOnIdle { counting = false }
+        next.assertDoesNotExist()
+        assertEquals(before, bounds())
+    }
+
+    @Test
     fun readoutSharesThePageTransform() {
+        var counting by mutableStateOf(true)
         var overview by mutableStateOf(false)
         compose.setContent {
             val pager = rememberPagerState(initialPage = 1) { 3 }
@@ -98,7 +129,7 @@ class EpubOverviewPagerTest {
                     onSelect = if (overview) ({ _: Int -> overview = false }) else null,
                     animationMillis = 0,
                 ) { spread, _ ->
-                    val readout = SpreadReadout(32.dp) { index, margin ->
+                    val readout = if (counting) SpreadReadout(32.dp) else SpreadReadout(32.dp) { index, margin ->
                         assertEquals(32.dp, margin)
                         Box(Modifier.fillMaxWidth().height(32.dp).testTag("label-$index"))
                     }
@@ -110,6 +141,10 @@ class EpubOverviewPagerTest {
         }
         fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("label-1").assertDoesNotExist()
+        val during = bounds("body-1")
+        compose.runOnIdle { counting = false }
+        assertEquals(during, bounds("body-1"))
         val full = bounds("label-1")
         assertEquals(bounds("body-1").bottom, full.top, 1f)
         compose.runOnIdle { overview = true }

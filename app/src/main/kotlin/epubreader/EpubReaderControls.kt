@@ -152,10 +152,12 @@ import io.github.fpqc.doxa.shared.ui.SharedReaderToolbarPlacement
 import io.github.fpqc.doxa.shared.ui.sharedEpubToolbarTools
 import io.github.fpqc.doxa.loadNativeVoice
 import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
+import io.github.fpqc.doxa.paginatedreader.PaginationProgress
 import io.github.fpqc.doxa.shared.ui.SharedMobileAutoScrollControls
 import io.github.fpqc.doxa.shared.ui.SharedMobileAutoScrollHelpLabels
 import io.github.fpqc.doxa.shared.ui.SharedMobileAutoScrollLabels
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubScrubBubble
+import io.github.fpqc.doxa.shared.ui.SharedEpubSliderMarkerHeight
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubSlider
 import io.github.fpqc.doxa.tts.GEMINI_TTS_SPEAKERS
 import io.github.fpqc.doxa.tts.isFishReferenceId
@@ -626,7 +628,7 @@ private data class EpubSliderFrame(
  * cannot fight (see the caller's `scrubStep`).
  */
 @Composable
-fun EpubReaderPageSlider(
+internal fun EpubReaderPageSlider(
     returnPage: Int? = null,
     returnImage: androidx.compose.ui.graphics.ImageBitmap? = null,
     onOverviewBookmark: ((Int) -> Unit)? = null,
@@ -637,7 +639,7 @@ fun EpubReaderPageSlider(
     isVisible: Boolean,
     totalPages: Int,
     sliderCurrentPage: Float,
-    progress: (() -> Float)? = null,
+    progress: PaginationProgress? = null,
     isTwoPageSpread: Boolean,
     totalBookPageCount: Int,
     onScrub: (Float) -> Unit,
@@ -683,8 +685,15 @@ fun EpubReaderPageSlider(
         var lastVisible by remember { mutableStateOf(live) }
         if (isVisible) SideEffect { lastVisible = live }
         val frame = if (isVisible) live else lastVisible
+        // While counting, the track hides its markers. Reuse that fixed space
+        // once per viewport, outside the pages and their measurement path.
+        if (progress != null) {
+            Box(Modifier.fillMaxWidth().height(SharedEpubSliderMarkerHeight), contentAlignment = Alignment.Center) {
+                Text(paginationLabel(progress), style = MaterialTheme.typography.labelMedium, color = contentColor)
+            }
+        }
         SharedMobileEpubSlider(
-            progress = progress,
+            progress = progress?.let { { it.fraction } },
             useTouchSlop = frame.overview,
             overview = frame.overview,
             returnPage = frame.returnPage,

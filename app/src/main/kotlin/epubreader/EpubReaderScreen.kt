@@ -3048,13 +3048,14 @@ internal fun EpubReaderHost(
     var showingBookPages by rememberSaveable(bookId) { mutableStateOf(false) }
     var spreadDisplay by rememberSaveable(bookId, prefs.pageInfoMode) { mutableStateOf(SpreadDisplay.CHAPTER) }
     val floatingPageInfo = currentRenderMode == RenderMode.VERTICAL_SCROLL && isPageInfoVisible
+    val footerReady = pageWaitState.showFooter((paginator as? BookPaginator)?.hasFinalPageCounts == true)
     val spreadLabel: @Composable (Int, androidx.compose.ui.unit.Dp) -> Unit = { spread, textMargin ->
         val book = paginator as? BookPaginator
-        if (isPageInfoVisible && book != null && pageWaitState.showFooter()) {
+        if (book != null) {
             Box(
                 modifier = Modifier.fillMaxWidth().height(pageInfoBarHeight)
                     .background(effectiveBg).then(activeTextureModifier)
-                    .then(if (pageWaitState == PageWait.NONE && !showBars) {
+                    .then(if (!showBars) {
                         Modifier.cycleSpreadDisplay(spreadDisplay) { spreadDisplay = spreadDisplay.next() }
                     } else Modifier)
                     .padding(
@@ -3065,9 +3066,7 @@ internal fun EpubReaderHost(
                     Alignment.TopCenter else Alignment.BottomCenter,
             ) {
                 val ink = effectiveText.copy(alpha = 0.8f)
-                if (pageWaitState == PageWait.COUNTING) {
-                    Text(paginationLabel(countingProgress), style = MaterialTheme.typography.labelMedium, color = ink)
-                } else if (spreadDisplay != SpreadDisplay.HIDDEN) {
+                if (spreadDisplay != SpreadDisplay.HIDDEN) {
                     EpubSpreadReadout(
                         book, spread, isTwoPageSpread, activeSection, bookProgress,
                         landing, paginatedPagerState.settledPage == spread, ink, spreadDisplay,
@@ -3084,7 +3083,7 @@ internal fun EpubReaderHost(
     val hiddenReadout = spreadDisplay == SpreadDisplay.HIDDEN ||
         !shouldShowEpubPageInfoBar(prefs.pageInfoMode, true)
     val overviewCaption: @Composable (Int) -> String? = { spread ->
-        if (pageWaitState != PageWait.NONE) null else spreadCaption(
+        if (!footerReady) null else spreadCaption(
             paginator as? BookPaginator, spread, isTwoPageSpread, activeSection, chapters, searchPreview
         )
     }
@@ -3153,7 +3152,7 @@ internal fun EpubReaderHost(
                 }
                 androidx.compose.runtime.key(page) { page?.capture() ?: Modifier }
             },
-            spreadLabel = spreadLabel,
+            spreadLabel = spreadLabel.takeIf { isPageInfoVisible && footerReady },
             bookmarkCorner = { spread ->
                 if (pageWaitState == PageWait.NONE) EpubBookmarkRibbon(bookmarkOnSpread(spread) != null, motionPolicy.reduceMotion) {
                     toggleSpreadBookmark(spread)
@@ -3627,7 +3626,7 @@ internal fun EpubReaderHost(
 
             EpubReaderPageSliderLayer(
                 rsvpPages = rsvpPages,
-                progress = countingProgress?.let { { it.fraction } },
+                progress = countingProgress,
                 returnPage = sliderOrigin,
                 returnImage = if (historyReturn != null) historyVisit.preview(historyReturn)?.thumbnail
                     else overviewReturn?.thumbnail.takeIf { pageOverviewOpen },

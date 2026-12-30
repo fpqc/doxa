@@ -139,7 +139,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     paginatedJump: PaginatedJump,
     verticalPreview: EpubOverviewReturn? = null,
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
-    spreadLabel: @Composable (Int, Dp) -> Unit,
+    spreadLabel: (@Composable (Int, Dp) -> Unit)?,
     bookmarkCorner: @Composable (Int) -> Unit = {},
     onOverviewPageSelected: ((Int) -> Unit)?,
     turnReaderPage: suspend (Int) -> Unit,
