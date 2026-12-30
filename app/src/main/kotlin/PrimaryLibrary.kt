@@ -285,7 +285,7 @@ internal class PrimaryLibrary(
         val restored = restoreReaderBooks(data, edit) { hash(it) }
         check(remote.cleanRevision() == data.revision)
         val retired = index?.books.orEmpty().values.filter { old ->
-            old.scope.bookHash in data.retired && old.scope.generationId != data.books[old.scope.bookHash]?.scope?.generationId
+            data.retires(old.scope)
         }
         if (retired.any { prefs.contains(pref("dirty/" + localId(it))) })
             ui.message = cloudText(R.string.cl_lib_deleted_on_another_device_unsent_edits_remain_here)

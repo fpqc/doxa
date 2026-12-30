@@ -76,12 +76,14 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         val name="reader-owner/$id"
         if(!prefs.contains(name)) check(prefs.edit().putString(name,prefix(r)).commit())
     }
-    internal fun owns(id:String,r:EntryRecord):Boolean {
+    internal fun owns(id:String,r:EntryRecord):Boolean = owns(id,r.scope)
+    internal fun owns(id:String,scope:BookGeneration):Boolean {
         val key=access ?: return true
-        return id=="cloud-$key-${r.scope.bookHash}-${r.scope.generationId}" ||
-            prefs.getString("reader-owner/$id",null)==prefix(r)
+        return id=="cloud-$key-${scope.bookHash}-${scope.generationId}" ||
+            prefs.getString("reader-owner/$id",null)==prefix(scope,key)
     }
-    private fun prefix(r:EntryRecord, profileKey:String? = access)=r.scope.run {
+    private fun prefix(r:EntryRecord, profileKey:String? = access)=prefix(r.scope,profileKey)
+    private fun prefix(scope:BookGeneration,profileKey:String?)=scope.run {
         val root=profileKey?.let { "profiles/$it/" }.orEmpty()
         "$root$libraryId/$bookHash/$generationId/"
     }

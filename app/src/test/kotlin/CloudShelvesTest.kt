@@ -1,6 +1,9 @@
 package io.github.fpqc.doxa
 
 import io.github.fpqc.doxa.cloudlibrary.v3.BookGeneration
+import io.github.fpqc.doxa.cloudlibrary.v3.EntryRecord
+import io.github.fpqc.doxa.cloudlibrary.v3.Inventory
+import kotlinx.serialization.json.JsonObject
 import io.github.fpqc.doxa.data.ShelfEntity
 import org.junit.Assert.*
 import org.junit.Test
@@ -11,6 +14,26 @@ class CloudShelvesTest {
     private val live = BookGeneration(UUID.randomUUID().toString(), "1".repeat(64), Uuid.generateV7().toString())
     private val id = UUID.randomUUID().toString()
     private val shelf = ShelfEntity(id, "Reading", createdAt = 50L, updatedAt = 60L)
+
+    @Test fun reconnectAfterForgettingOnlyPrunesConfirmedRetiredGenerations() {
+        val old = AppliedShelf(Uuid.generateV7().toString(), "Reading", 7L, setOf(live))
+        val saved = listOf(old, old.copy(id = Uuid.generateV7().toString()))
+        val hash = live.bookHash
+        val gone = Inventory(live.libraryId, 4, emptyMap(), emptyMap(), setOf(hash), 10, projected = true)
+        fun ids(data: Inventory, active: Set<String> = emptySet(), owner: String? = "local") =
+            data.retiredShelfIds(saved, active) { assertEquals(live, it); owner }
+        fun current(scope: BookGeneration) = gone.copy(books = mapOf(hash to
+            EntryRecord.create(scope, 10, "book.epub", "EPUB", JsonObject(emptyMap()), 0, predecessor = "2".repeat(64))))
+        assertEquals(listOf("local"), ids(gone))
+        assertEquals(listOf("local"), ids(current(live.copy(generationId = Uuid.generateV7().toString()))))
+        assertTrue(ids(current(live)).isEmpty())
+        assertTrue(ids(gone.copy(retired = emptySet())).isEmpty())
+        assertTrue(ids(gone.copy(problems = mapOf(hash to "damaged"))).isEmpty())
+        assertTrue(ids(gone.copy(library = UUID.randomUUID().toString())).isEmpty())
+        assertTrue(ids(gone.copy(revision = 3)).isEmpty())
+        assertTrue(ids(gone, owner = null).isEmpty())
+        assertTrue(ids(gone, active = setOf("local")).isEmpty())
+    }
 
     @Test fun profileClaimsExcludeSmartAndUnrelatedShelvesAndLocalOnlyMemberships() {
         val sibling = shelf.copy(id = "other", name = "Reading")

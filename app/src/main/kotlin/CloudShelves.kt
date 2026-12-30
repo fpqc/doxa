@@ -4,6 +4,7 @@ import android.util.AtomicFile
 import androidx.room.withTransaction
 import io.github.fpqc.doxa.cloudlibrary.v3.BookGeneration
 import io.github.fpqc.doxa.cloudlibrary.v3.EventClock
+import io.github.fpqc.doxa.cloudlibrary.v3.Inventory
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
 import io.github.fpqc.doxa.cloudlibrary.v4.ProfileShelf
 import io.github.fpqc.doxa.data.AppDatabase
@@ -39,6 +40,23 @@ internal data class AppliedShelf(
     val id: String, val name: String, val order: Long, val members: Set<BookGeneration>
 ) {
     fun row() = ProfileShelf(id, name, order, members)
+}
+
+// A hash can have a historical tombstone even when the current generation is live.
+internal fun Inventory.retires(scope: BookGeneration): Boolean =
+    scope.libraryId == library && scope.bookHash in retired && scope.bookHash !in problems &&
+        scope.bookHash !in recoverable && books[scope.bookHash]?.scope != scope
+
+// Forget connection clears the catalog. The same profile's shelf checkpoint still
+// identifies the old generations. Resolve only IDs still owned by those generations.
+internal fun Inventory.retiredShelfIds(
+    shelves: Collection<AppliedShelf>,
+    liveIds: Set<String>,
+    ownedId: (BookGeneration) -> String?,
+): List<String> {
+    if (retired.isEmpty() || incomplete || !projected || revision < 0 || revision % 2L != 0L) return emptyList()
+    return shelves.asSequence().flatMap { it.members }.distinct().filter { retires(it) }
+        .mapNotNull(ownedId).filterNot { it in liveIds }.distinct().toList()
 }
 
 @Serializable
@@ -207,6 +225,12 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
         val books = inventory.books.values.filter { desk.reading.owns(desk.localId(it), it) }
             .associate { desk.localId(it) to it.scope }
         val live = books.values.toSet()
+        // Retire before intersecting the checkpoint with live books and saving it again.
+        retire(inventory.retiredShelfIds(saved.applied.values, books.keys) { scope ->
+            val path = "${scope.bookHash}/${scope.generationId}"
+            val id = prefs.getString(desk.pref("id/$path"), null) ?: "cloud-$key-${scope.bookHash}-${scope.generationId}"
+            id.takeIf { desk.reading.owns(it, scope) }
+        })
         val local = db.withTransaction { input(books) }
         val materialized = local.books.values.toSet()
         val applied = saved.applied.mapValues { (_, shelf) ->
