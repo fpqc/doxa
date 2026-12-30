@@ -100,7 +100,8 @@ class EpubHighlightOverlapPaintInstrumentedTest {
     private fun seed() {
         val highlights = listOf(
             // Same colour, overlapping: must paint as one uniform band, not darker in the overlap.
-            legacy("overlap_a", "Chapter One: Stable Opening", 0, 28, HighlightColor.YELLOW),
+            // Shift both starts. A correct legacy range needs no repair and stays in display coordinates.
+            legacy("overlap_a", "Chapter One: Stable Opening", 1, 28, HighlightColor.YELLOW),
             legacy("overlap_b", "Stable Opening", 14, 28, HighlightColor.YELLOW),
             // Different colour, overlapping: both must stay visible.
             legacy("cross_green", "POSITION_TARGET_ALPHA", 0, 21, HighlightColor.GREEN),
