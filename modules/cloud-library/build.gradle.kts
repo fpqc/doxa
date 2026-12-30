@@ -14,6 +14,11 @@ dependencies {
     testImplementation(libs.sshd)
 }
 
+// Share the helper's canonical vectors without depending on the test working directory.
+tasks.processTestResources {
+    from(rootProject.file("tools/doxa-remote/canonical-vectors.json"))
+}
+
 tasks.test {
     val k5 = providers.environmentVariable("DOXA_K5_37").orElse("0")
     inputs.property("cloudK5", k5)

@@ -80,8 +80,10 @@ class RemoteSetupTest {
     }
 
     @Test fun canonicalFramesMatchHelperVectors() {
-        val file = File("../tools/doxa-remote/canonical-vectors.json")
-        val rows = Json.parseToJsonElement(file.readText()).jsonArray
+        val vectors = checkNotNull(javaClass.getResource("/canonical-vectors.json")) {
+            "Missing Cloud Librarian canonical vectors on the test classpath"
+        }
+        val rows = Json.parseToJsonElement(vectors.readText()).jsonArray
         for (row in rows) {
             val bytes = row.jsonObject.text("canonical").toByteArray()
             assertEquals(row.jsonObject.text("sha256"), decode(bytes).canonical().sha())
