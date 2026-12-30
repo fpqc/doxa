@@ -410,4 +410,5 @@
     <string name="tts_engine_failed">موتور گفتار با خطا مواجه شد (کد %1$d). دوباره تلاش کنید یا صدای دیگری انتخاب کنید.</string>
 
     <string name="language_hebrew">עברית (عبری)</string>
+    <string name="epub_show_remaining">نمایش تعداد صفحه‌های باقی‌مانده در فصل</string>
 </resources>

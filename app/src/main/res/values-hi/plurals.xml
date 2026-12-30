@@ -151,4 +151,8 @@
         <item quantity="one">चुनी गई %1$d किताब हमेशा के लिए हटाएँ?</item>
         <item quantity="other">चुनी गई %1$d किताबें हमेशा के लिए हटाएँ?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">अध्याय में %1$d पेज बाकी है</item>
+        <item quantity="other">अध्याय में %1$d पेज बाकी हैं</item>
+    </plurals>
 </resources>

@@ -452,6 +452,7 @@
     <string name="label_max">Max</string>
     <string name="content_desc_slower">Langsamer</string>
     <string name="content_desc_faster">Schneller</string>
+    <string name="epub_show_remaining">Verbleibende Seiten im Kapitel anzeigen</string>
     <string name="page_of_pages">Seite %1$d von %2$d</string>
     <string name="tab_chapters">Kapitel</string>
     <string name="tab_bookmarks">Lesezeichen</string>

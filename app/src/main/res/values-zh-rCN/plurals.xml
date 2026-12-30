@@ -149,4 +149,7 @@
     <plurals name="library_delete_selected_books">
         <item quantity="other">要永久删除选中的 %1$d 本书吗？</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="other">本章还剩 %1$d 页</item>
+    </plurals>
 </resources>

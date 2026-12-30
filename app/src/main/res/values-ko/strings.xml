@@ -516,6 +516,7 @@
     <string name="content_desc_faster">빠르게</string>
     <string name="content_desc_decrease">줄이기</string>
     <string name="content_desc_increase">늘리기</string>
+    <string name="epub_show_remaining">이 장의 남은 페이지 수 표시</string>
     <string name="page_of_pages">%2$d페이지 중 %1$d페이지</string>
     <string name="tab_chapters">챕터</string>
     <string name="tab_tabs">탭</string>

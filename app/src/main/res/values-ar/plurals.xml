@@ -303,4 +303,12 @@
         <item quantity="many">هل تريد حذف %1$d كتابًا محددًا نهائيًا؟</item>
         <item quantity="other">هل تريد حذف %1$d كتاب محدد نهائيًا؟</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="zero">الصفحات المتبقية في الفصل: %1$d</item>
+        <item quantity="one">الصفحات المتبقية في الفصل: %1$d</item>
+        <item quantity="two">الصفحات المتبقية في الفصل: %1$d</item>
+        <item quantity="few">تبقّت %1$d صفحات في الفصل</item>
+        <item quantity="many">تبقّت %1$d صفحة في الفصل</item>
+        <item quantity="other">الصفحات المتبقية في الفصل: %1$d</item>
+    </plurals>
 </resources>

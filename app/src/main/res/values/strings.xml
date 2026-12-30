@@ -1085,6 +1085,7 @@
     <string name="content_desc_faster">Faster</string>
     <string name="content_desc_decrease">Decrease</string>
     <string name="content_desc_increase">Increase</string>
+    <string name="epub_show_remaining">Show pages left in chapter</string>
     <!-- Shown in the PDF reader header. %1$d = current page number; %2$d = total page count. Example: "Page 12 of 240". -->
     <string name="page_of_pages">Page %1$d of %2$d</string>
     <!-- Compact PDF reader header label. %1$d = current page (or spread range like "12-13"); %2$d = total page count. Example: "12/240". -->

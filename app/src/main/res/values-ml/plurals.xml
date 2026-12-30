@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">ഈ അധ്യായത്തിൽ ഇനി %1$d പേജ്</item>
+        <item quantity="other">ഈ അധ്യായത്തിൽ ഇനി %1$d പേജുകൾ</item>
+    </plurals>
+</resources>

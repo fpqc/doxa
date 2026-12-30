@@ -516,6 +516,7 @@
     <string name="content_desc_faster">Nhanh hơn</string>
     <string name="content_desc_decrease">Giảm</string>
     <string name="content_desc_increase">Tăng</string>
+    <string name="epub_show_remaining">Hiện số trang còn lại trong chương</string>
     <string name="page_of_pages">Trang %1$d trên %2$d</string>
     <string name="tab_chapters">Chương</string>
     <string name="tab_tabs">Thẻ</string>

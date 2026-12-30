@@ -152,4 +152,9 @@
         <item quantity="one">Excluir permanentemente %1$d livro selecionado?</item>
         <item quantity="other">Excluir permanentemente %1$d livros selecionados?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">Falta %1$d página no capítulo</item>
+        <item quantity="many">Faltam %1$d páginas no capítulo</item>
+        <item quantity="other">Faltam %1$d páginas no capítulo</item>
+    </plurals>
 </resources>

@@ -516,6 +516,7 @@
     <string name="content_desc_faster">Szybciej</string>
     <string name="content_desc_decrease">Zmniejsz</string>
     <string name="content_desc_increase">Zwiększ</string>
+    <string name="epub_show_remaining">Pokaż liczbę stron do końca rozdziału</string>
     <string name="page_of_pages">Strona %1$d z %2$d</string>
     <string name="tab_chapters">Rozdziały</string>
     <string name="tab_tabs">Karty</string>

@@ -230,4 +230,10 @@
         <item quantity="many">Видалити назавжди %1$d вибраних книг?</item>
         <item quantity="other">Видалити назавжди %1$d вибраних книг?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">До кінця розділу %1$d сторінка</item>
+        <item quantity="few">До кінця розділу %1$d сторінки</item>
+        <item quantity="many">До кінця розділу %1$d сторінок</item>
+        <item quantity="other">До кінця розділу %1$d сторінки</item>
+    </plurals>
 </resources>

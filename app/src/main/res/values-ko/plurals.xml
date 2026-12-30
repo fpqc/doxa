@@ -149,4 +149,7 @@
     <plurals name="library_delete_selected_books">
         <item quantity="other">선택한 책 %1$d권을 영구적으로 삭제할까요?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="other">이 장에 %1$d페이지 남음</item>
+    </plurals>
 </resources>

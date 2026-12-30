@@ -230,4 +230,10 @@
         <item quantity="many">Назаўсёды выдаліць %1$d выбраных кніг?</item>
         <item quantity="other">Назаўсёды выдаліць %1$d выбраных кніг?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">У раздзеле засталася %1$d старонка</item>
+        <item quantity="few">У раздзеле засталося %1$d старонкі</item>
+        <item quantity="many">У раздзеле засталося %1$d старонак</item>
+        <item quantity="other">У раздзеле засталося %1$d старонкі</item>
+    </plurals>
 </resources>

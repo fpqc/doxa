@@ -516,6 +516,7 @@
     <string name="content_desc_faster">更快</string>
     <string name="content_desc_decrease">减少</string>
     <string name="content_desc_increase">增加</string>
+    <string name="epub_show_remaining">显示本章剩余页数</string>
     <string name="page_of_pages">第 %1$d 页，共 %2$d 页</string>
     <string name="tab_chapters">章节</string>
     <string name="tab_tabs">标签页</string>

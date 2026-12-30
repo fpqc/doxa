@@ -471,6 +471,7 @@
     <string name="label_max">Azami</string>
     <string name="content_desc_slower">Daha yavaş</string>
     <string name="content_desc_faster">Daha hızlı</string>
+    <string name="epub_show_remaining">Bölümde kalan sayfa sayısını göster</string>
     <string name="page_of_pages">Sayfa %1$d/%2$d</string>
     <string name="tab_chapters">Bölümler</string>
     <string name="tab_bookmarks">Yer işaretleri</string>

@@ -516,6 +516,7 @@
     <string name="content_desc_faster">速く</string>
     <string name="content_desc_decrease">減らす</string>
     <string name="content_desc_increase">増やす</string>
+    <string name="epub_show_remaining">章の残りページ数を表示</string>
     <string name="page_of_pages">全%2$dページ中%1$dページ</string>
     <string name="tab_chapters">章</string>
     <string name="tab_tabs">タブ</string>

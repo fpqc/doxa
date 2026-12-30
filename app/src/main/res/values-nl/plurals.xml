@@ -152,4 +152,8 @@
         <item quantity="one">%1$d geselecteerd boek definitief verwijderen?</item>
         <item quantity="other">%1$d geselecteerde boeken definitief verwijderen?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">Nog %1$d pagina in dit hoofdstuk</item>
+        <item quantity="other">Nog %1$d pagina’s in dit hoofdstuk</item>
+    </plurals>
 </resources>

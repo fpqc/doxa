@@ -516,6 +516,7 @@
     <string name="content_desc_faster">Lebih cepat</string>
     <string name="content_desc_decrease">Mengurangi</string>
     <string name="content_desc_increase">Meningkatkan</string>
+    <string name="epub_show_remaining">Tampilkan jumlah halaman tersisa dalam bab ini</string>
     <string name="page_of_pages">Halaman %1$d dari %2$d</string>
     <string name="tab_chapters">bab</string>
     <string name="tab_tabs">tab</string>

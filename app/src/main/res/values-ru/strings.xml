@@ -453,6 +453,7 @@
     <string name="label_max">Макс</string>
     <string name="content_desc_slower">Медленнее</string>
     <string name="content_desc_faster">Быстрее</string>
+    <string name="epub_show_remaining">Показать, сколько страниц осталось в главе</string>
     <string name="page_of_pages">Стр. %1$d из %2$d</string>
     <string name="tab_chapters">Главы</string>
     <string name="tab_bookmarks">Закладки</string>

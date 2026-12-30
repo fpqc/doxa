@@ -155,4 +155,8 @@
         <item quantity="one">%1$d ausgewähltes Buch endgültig löschen?</item>
         <item quantity="other">%1$d ausgewählte Bücher endgültig löschen?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">Noch %1$d Seite im Kapitel</item>
+        <item quantity="other">Noch %1$d Seiten im Kapitel</item>
+    </plurals>
 </resources>

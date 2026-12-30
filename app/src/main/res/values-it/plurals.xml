@@ -152,4 +152,9 @@
         <item quantity="one">Eliminare definitivamente %1$d libro selezionato?</item>
         <item quantity="other">Eliminare definitivamente %1$d libri selezionati?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">Resta %1$d pagina nel capitolo</item>
+        <item quantity="many">Restano %1$d pagine nel capitolo</item>
+        <item quantity="other">Restano %1$d pagine nel capitolo</item>
+    </plurals>
 </resources>

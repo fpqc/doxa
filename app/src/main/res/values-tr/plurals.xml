@@ -152,4 +152,8 @@
         <item quantity="one">Seçili %1$d kitap kalıcı olarak silinsin mi?</item>
         <item quantity="other">Seçili %1$d kitap kalıcı olarak silinsin mi?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">Bölümde %1$d sayfa kaldı</item>
+        <item quantity="other">Bölümde %1$d sayfa kaldı</item>
+    </plurals>
 </resources>

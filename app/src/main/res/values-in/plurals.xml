@@ -150,4 +150,7 @@
     <plurals name="library_delete_selected_books">
         <item quantity="other">Hapus permanen %1$d buku yang dipilih?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="other">Tersisa %1$d halaman dalam bab ini</item>
+    </plurals>
 </resources>

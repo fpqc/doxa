@@ -230,4 +230,10 @@
         <item quantity="many">Trwale usunąć %1$d wybranych książek?</item>
         <item quantity="other">Trwale usunąć %1$d wybranych książek?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">Do końca rozdziału %1$d strona</item>
+        <item quantity="few">Do końca rozdziału %1$d strony</item>
+        <item quantity="many">Do końca rozdziału %1$d stron</item>
+        <item quantity="other">Do końca rozdziału %1$d stron</item>
+    </plurals>
 </resources>

@@ -516,6 +516,7 @@
     <string name="content_desc_faster">Хутчэй</string>
     <string name="content_desc_decrease">Паменшыць</string>
     <string name="content_desc_increase">Павялічыць</string>
+    <string name="epub_show_remaining">Паказаць, колькі старонак засталося ў раздзеле</string>
     <string name="page_of_pages">Старонка %1$d з %2$d</string>
     <string name="tab_chapters">Раздзелы</string>
     <string name="tab_tabs">Укладкі</string>

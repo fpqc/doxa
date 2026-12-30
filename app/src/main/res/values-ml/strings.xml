@@ -296,4 +296,5 @@
     <string name="tts_engine_failed">സംഭാഷണ എൻജിനിൽ പിശകുണ്ടായി (കോഡ് %1$d). വീണ്ടും ശ്രമിക്കുക അല്ലെങ്കിൽ മറ്റൊരു ശബ്ദം തിരഞ്ഞെടുക്കുക.</string>
 
     <string name="language_hebrew">עברית (ഹീബ്രു)</string>
+    <string name="epub_show_remaining">അധ്യായത്തിൽ ശേഷിക്കുന്ന പേജുകളുടെ എണ്ണം കാണിക്കുക</string>
 </resources>

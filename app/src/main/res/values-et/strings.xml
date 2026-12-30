@@ -542,6 +542,7 @@
     <string name="content_desc_faster">Kiiremini</string>
     <string name="content_desc_decrease">Vähendada</string>
     <string name="content_desc_increase">Suurendada</string>
+    <string name="epub_show_remaining">Näita peatükis allesjäänud lehekülgede arvu</string>
     <string name="page_of_pages">Lehekülg %1$d of %2$d</string>
     <string name="tab_chapters">Peatükid</string>
     <string name="tab_tabs">Vahekaardid</string>

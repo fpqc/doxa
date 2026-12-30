@@ -516,6 +516,7 @@
     <string name="content_desc_faster">तेज़</string>
     <string name="content_desc_decrease">घटाएं</string>
     <string name="content_desc_increase">बढ़ाएं</string>
+    <string name="epub_show_remaining">अध्याय में बचे पेजों की संख्या दिखाएँ</string>
     <string name="page_of_pages">पेज %1$d / %2$d</string>
     <string name="tab_chapters">अध्याय</string>
     <string name="tab_tabs">टैब</string>

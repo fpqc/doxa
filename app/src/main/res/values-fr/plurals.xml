@@ -185,4 +185,9 @@
         <item quantity="one">Supprimer définitivement %1$d livre sélectionné ?</item>
         <item quantity="other">Supprimer définitivement %1$d livres sélectionnés ?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">Encore %1$d page dans ce chapitre</item>
+        <item quantity="many">Encore %1$d pages dans ce chapitre</item>
+        <item quantity="other">Encore %1$d pages dans ce chapitre</item>
+    </plurals>
 </resources>

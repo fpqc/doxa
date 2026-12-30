@@ -149,4 +149,7 @@
     <plurals name="library_delete_selected_books">
         <item quantity="other">Xóa vĩnh viễn %1$d sách đã chọn?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="other">Còn %1$d trang trong chương</item>
+    </plurals>
 </resources>

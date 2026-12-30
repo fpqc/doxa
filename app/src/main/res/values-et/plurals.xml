@@ -155,4 +155,8 @@
         <item quantity="one">Kas kustutada jäädavalt %1$d valitud raamat?</item>
         <item quantity="other">Kas kustutada jäädavalt %1$d valitud raamatut?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">Peatüki lõpuni %1$d lehekülg</item>
+        <item quantity="other">Peatüki lõpuni %1$d lehekülge</item>
+    </plurals>
 </resources>

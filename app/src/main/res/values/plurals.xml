@@ -220,4 +220,8 @@
         <item quantity="one">Permanently delete %1$d selected book?</item>
         <item quantity="other">Permanently delete %1$d selected books?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">%1$d page left in chapter</item>
+        <item quantity="other">%1$d pages left in chapter</item>
+    </plurals>
 </resources>

@@ -223,4 +223,10 @@
         <item quantity="many">Удалить навсегда %1$d выбранных книг?</item>
         <item quantity="other">Удалить навсегда %1$d выбранных книг?</item>
     </plurals>
+    <plurals name="epub_chapter_pages_left">
+        <item quantity="one">До конца главы %1$d страница</item>
+        <item quantity="few">До конца главы %1$d страницы</item>
+        <item quantity="many">До конца главы %1$d страниц</item>
+        <item quantity="other">До конца главы %1$d страницы</item>
+    </plurals>
 </resources>
