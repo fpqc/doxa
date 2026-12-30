@@ -38,6 +38,40 @@ class ReaderMinimalSliderTest {
         assertEquals(listOf(0f, 4f), seen)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun fastDragSamplesLatestWithoutStarvingAndFlushesOnRelease() = runTest {
+        val seen = mutableListOf<Float>()
+        val gesture = OverviewScrubPreview(this) { seen += it }
+        gesture.move(0f, 0, 0f)
+        gesture.move(5f, 10, 5f)
+        repeat(7) {
+            advanceTimeBy(10)
+            gesture.move(6f + it, 20L + 10 * it, 6f + it)
+        }
+        assertEquals(listOf(0f, 5f), seen)
+        advanceTimeBy(10)
+        runCurrent()
+        assertEquals(listOf(0f, 5f, 12f), seen)
+        gesture.move(9f, 100, 9f)
+        gesture.move(7f, 110, 7f)
+        gesture.finish()
+        advanceTimeBy(1200)
+        assertEquals(listOf(0f, 5f, 12f, 7f), seen)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun reversingToDisplayedPageCancelsQueuedPreview() = runTest {
+        val seen = mutableListOf<Float>()
+        val gesture = OverviewScrubPreview(this) { seen += it }
+        gesture.move(0f, 0, 0f)
+        gesture.move(5f, 10, 5f)
+        gesture.move(20f, 20, 20f)
+        gesture.move(5f, 30, 5f)
+        advanceTimeBy(100)
+        gesture.finish()
+        assertEquals(listOf(0f, 5f), seen)
+    }
+
     @Test fun crowdedMarkersShareDisplacementWithoutChangingDestinations() {
         val fractions = listOf(0f, .01f, .5f, .51f, .99f, 1f)
         val pips = SliderPips(fractions, 100f, 5f)
