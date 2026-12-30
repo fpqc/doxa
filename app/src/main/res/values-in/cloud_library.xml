@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">Entri lokal telah berubah atau merupakan bagian dari folder terhubung. Segarkan pustaka dan periksa salinan lokal.</string>
     <string name="cl_lib_reading_data">Membaca data</string>
     <string name="cl_lib_saving_reading_data">Menyimpan data bacaan</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">Melihat satu buku awan pada satu waktu.</string>
+    <string name="cl_lib_delete_batch">Hapus %1$d buku untuk semua orang di %2$s? Salinan, penanda, dan anotasi di perangkat ini akan dihapus. Riwayat profil yang tersimpan tetap ada di server. Jika proses berhenti, penghapusan yang sudah selesai tidak dapat dibatalkan.</string>
+    <string name="cl_lib_delete_progress">Menghapus %1$d dari %2$d · %3$s</string>
+    <string name="cl_lib_delete_stopped">Penghapusan berhenti pada %1$s. Penghapusan yang dikonfirmasi: %2$d dari %3$d. Muat ulang perpustakaan sebelum memilih buku yang tersisa. %4$s</string>
+    <string name="cl_lib_delete_changed">Pilihan atau perpustakaan berubah. Muat ulang perpustakaan dan periksa lagi buku yang dipilih.</string>
+    <string name="cl_lib_delete_done">%1$d buku dihapus permanen.</string>
+    <string name="cl_lib_delete_mixed">Pilih buku di cloud dan buku yang hanya ada di perangkat secara terpisah. Tidak ada buku yang dihapus.</string>
     <string name="cl_lib_prepare_deletion">Siapkan penghapusan</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">Buku ini tidak lagi ada di katalog awan. Segarkan pustaka dan pilih lagi.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">Berkas asli tetap disimpan. Periksa buku yang rusak. Kondisi perpustakaan → Masalah perpustakaan</string>

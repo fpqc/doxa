@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">Локальний запис змінено або він належить до посилання на теку. Оновити бібліотеку і перевірити локальну копію.</string>
     <string name="cl_lib_reading_data">Читання даних</string>
     <string name="cl_lib_saving_reading_data">Збереження даних читання</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">Перегляд книги у хмарі за раз.</string>
+    <string name="cl_lib_delete_batch">Видалити книги (%1$d) для всіх на %2$s? Копії, закладки й анотації на цьому пристрої буде видалено. Збережена історія профілю залишиться на сервері. Якщо процес зупиниться, виконані видалення не можна буде скасувати.</string>
+    <string name="cl_lib_delete_progress">Видалення %1$d з %2$d · %3$s</string>
+    <string name="cl_lib_delete_stopped">Видалення зупинено на книзі «%1$s». Підтверджено видалень: %2$d з %3$d. Оновіть бібліотеку, перш ніж вибирати решту книг. %4$s</string>
+    <string name="cl_lib_delete_changed">Вибір або бібліотека змінилися. Оновіть бібліотеку й перевірте книги ще раз.</string>
+    <string name="cl_lib_delete_done">Кількість назавжди видалених книг: %1$d.</string>
+    <string name="cl_lib_delete_mixed">Вибирайте окремо хмарні й суто локальні книги. Жодної книги не видалено.</string>
     <string name="cl_lib_prepare_deletion">Підготувати до вилучення</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">Цю книгу більше немає в каталогу хмар. Оновити бібліотеку і вибрати її знову.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">Оригінал збережено. Перевірте пошкоджену книгу. Стан бібліотеки → Проблеми бібліотеки</string>

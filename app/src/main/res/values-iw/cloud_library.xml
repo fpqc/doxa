@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">הרשומה המקומית שונה או שייכת לתיקיה מקושרת. רענן את הספרייה ובדוק את העתק הקבצים המקומי.</string>
     <string name="cl_lib_reading_data">קריאת נתונים</string>
     <string name="cl_lib_saving_reading_data">שומר נתוני קריאה</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">קרא ספר ענן אחד בכל פעם.</string>
+    <string name="cl_lib_delete_batch">למחוק %1$d ספרים לכל המשתמשים ב־%2$s? העותקים, הסימניות וההערות במכשיר זה יוסרו. היסטוריית הפרופיל השמורה תישאר בשרת. אם המחיקה תיעצר, לא יהיה אפשר לבטל מחיקות שהושלמו.</string>
+    <string name="cl_lib_delete_progress">מחיקת ספר %1$d מתוך %2$d · %3$s</string>
+    <string name="cl_lib_delete_stopped">המחיקה נעצרה בספר ״%1$s״. מחיקות שאושרו: %2$d מתוך %3$d. יש לרענן את הספרייה לפני בחירת הספרים שנותרו. %4$s</string>
+    <string name="cl_lib_delete_changed">הבחירה או הספרייה השתנו. יש לרענן את הספרייה ולבדוק את הספרים שוב.</string>
+    <string name="cl_lib_delete_done">%1$d ספרים נמחקו לצמיתות.</string>
+    <string name="cl_lib_delete_mixed">יש לבחור בנפרד ספרים בענן וספרים שנמצאים רק במכשיר. לא נמחקו ספרים.</string>
     <string name="cl_lib_prepare_deletion">התכונן למחיקה</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">הספר הזה כבר לא נמצא בקטלוג הענן. רענן את הספרייה ובחר אותה שוב.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">המקור נשמר. יש לבדוק את הספר הפגום. מצב הספרייה → בעיות בספרייה</string>

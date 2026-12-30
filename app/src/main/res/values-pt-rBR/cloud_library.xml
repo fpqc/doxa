@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">A entrada local foi alterada ou pertence a uma pasta vinculada. Atualize a biblioteca e verifique a cópia local.</string>
     <string name="cl_lib_reading_data">Leitura de dados</string>
     <string name="cl_lib_saving_reading_data">Salvar dados de leitura</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">Revise um livro na nuvem de cada vez.</string>
+    <string name="cl_lib_delete_batch">Excluir %1$d livros para todos em %2$s? As cópias, os marcadores e as anotações neste dispositivo serão removidos. O histórico salvo do perfil permanece no servidor. Se o processo parar, não será possível desfazer as exclusões concluídas.</string>
+    <string name="cl_lib_delete_progress">Excluindo %1$d de %2$d · %3$s</string>
+    <string name="cl_lib_delete_stopped">A exclusão parou em %1$s. Exclusões confirmadas: %2$d de %3$d. Atualize a biblioteca antes de selecionar os livros restantes. %4$s</string>
+    <string name="cl_lib_delete_changed">A seleção ou a biblioteca mudou. Atualize a biblioteca e confira os livros novamente.</string>
+    <string name="cl_lib_delete_done">%1$d livros excluídos permanentemente.</string>
+    <string name="cl_lib_delete_mixed">Selecione separadamente os livros na nuvem e os que estão apenas no dispositivo. Nenhum livro foi excluído.</string>
     <string name="cl_lib_prepare_deletion">Prepare a exclusão</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">Este livro não está mais no catálogo da nuvem. Atualize a biblioteca e selecione-a novamente.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">O original foi mantido. Verifique o livro danificado. Estado da biblioteca → Problemas da biblioteca</string>

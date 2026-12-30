@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">Yerel girdi değiştirildi veya bağlantılı bir dizine aittir. Kütüphaneyi yenile ve yerel kopyayı kontrol et.</string>
     <string name="cl_lib_reading_data">Veri okunuyor</string>
     <string name="cl_lib_saving_reading_data">Okuma verileri kaydedilir</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">Bir anda bir bulut kitabı incele.</string>
+    <string name="cl_lib_delete_batch">%2$s üzerindeki %1$d kitap herkes için silinsin mi? Bu cihazdaki kopyalar, yer imleri ve notlar kaldırılır. Kayıtlı profil geçmişi sunucuda kalır. İşlem durursa tamamlanan silme işlemleri geri alınamaz.</string>
+    <string name="cl_lib_delete_progress">Siliniyor: %1$d / %2$d · %3$s</string>
+    <string name="cl_lib_delete_stopped">Silme işlemi %1$s kitabında durdu. Onaylanan silme işlemleri: %2$d / %3$d. Kalan kitapları seçmeden önce kitaplığı yenileyin. %4$s</string>
+    <string name="cl_lib_delete_changed">Seçim veya kitaplık değişti. Kitaplığı yenileyip kitapları yeniden gözden geçirin.</string>
+    <string name="cl_lib_delete_done">%1$d kitap kalıcı olarak silindi.</string>
+    <string name="cl_lib_delete_mixed">Buluttaki kitapları ve yalnızca cihazda bulunan kitapları ayrı ayrı seçin. Hiçbir kitap silinmedi.</string>
     <string name="cl_lib_prepare_deletion">Silmeye Hazırlan</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">Bu kitap artık bulut katalogunda yok. Kütüphaneyi yenile ve tekrar seç.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">Orijinal dosya korundu. Hasarlı kitabı inceleyin. Kitaplık durumu → Kitaplık sorunları</string>

@@ -798,10 +798,16 @@ fun UnifiedLibraryScreen(
                                         ?.let { item -> { showAnnotationExportFormatDialogFor = item } },
                                     // Inside a shelf, "delete" means remove from that shelf; on the
                                     // library surface it stays a destructive permanent delete.
-                                    onDelete = if (isViewingShelf) {
-                                        { showRemoveSelectedFromShelfConfirmation = true }
-                                    } else {
-                                        { showPermanentDeleteConfirmation = true }
+                                    onDelete = {
+                                        when {
+                                            isViewingShelf -> showRemoveSelectedFromShelfConfirmation = true
+                                            cloudActions != null -> removeCloudBooks(selectedItems, true)
+                                            sftp != null && !cloudLibraryDemo.enabled &&
+                                                selectedItems.any { it.bookId in catalog?.books.orEmpty() } &&
+                                                selectedItems.any { it.bookId !in catalog?.books.orEmpty() } ->
+                                                sftp.message = cloudText(R.string.cl_lib_delete_mixed)
+                                            else -> showPermanentDeleteConfirmation = true
+                                        }
                                     },
                                 )
                             }

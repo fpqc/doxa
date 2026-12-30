@@ -71,7 +71,8 @@ internal fun JsonObject.editable()=BookMetadataEdit(
     this["description"]?.jsonPrimitive?.contentOrNull
 )
 
-internal data class RemovalPrompt(val row:RecentFileItem,val plan:Removal)
+internal data class ReviewedRemoval(val row: RecentFileItem, val record: EntryRecord, val plan: Removal)
+internal class RemovalPrompt(val provider: RemoteProvider, val items: List<ReviewedRemoval>)
 internal data class TransferStatus(val title:String,val phase:String,val done:Long=0,val total:Long=0, val payload: Boolean = false)
 
 internal fun libraryFailure(operation: String, error: Exception): String = when (error) {
@@ -1206,29 +1207,44 @@ internal class PrimaryLibrary(
 
     fun remove(rows:List<RecentFileItem>,permanent:Boolean) {
         if (permanent && !allowManagement()) return
-        if(permanent && rows.size!=1) { ui.message=cloudText(R.string.cl_lib_review_one_cloud_book_at_a_time);return }
+        if (rows.isEmpty()) return
+        val selected = rows.toList()
+        val expected = selected.map { record(it.bookId)?.scope }
         launch(if (permanent) cloudText(R.string.cl_lib_prepare_deletion) else cloudText(R.string.cl_lib_remove_download)) {
             refreshNow()
-            for(row in rows) {
-                val record=record(row.bookId)
+            val provider = remote
+            val books = selected.mapIndexed { i, row ->
+                val r = record(row.bookId)
                     ?: throw SetupFailure(cloudText(R.string.cl_lib_this_book_is_no_longer_in_the_cloud))
-                if(record.damage!=null || diagnostics?.problems?.containsKey(record.scope.bookHash)==true)
+                if (r.scope != expected[i]) changedDeletion()
+                if (r.damage != null || diagnostics?.problems?.containsKey(r.scope.bookHash) == true)
                     throw SetupFailure(cloudText(R.string.cl_lib_original_kept_review_the_damaged_book_in_library))
-                if(permanent) {
-                    if(remote.readOnly) throw SecurityException()
-                    removal=RemovalPrompt(row,remote.prepareRemoval(record,AnnotationIds.device,row.bookId,System.currentTimeMillis()))
-                } else {
-                    val file=localCopy(row,record)
-                        ?: throw SetupFailure(cloudText(R.string.cl_lib_this_download_is_already_gone_refresh_the_library))
-                    remote.verify(record,readBack=true)
-                    refreshNow()
-                    if (this@PrimaryLibrary.record(row.bookId)!=record || localCopy(row,record)!=file)
-                        throw SetupFailure(cloudText(R.string.cl_lib_the_book_changed_during_verification_download_kept_refresh))
-                    detach(row,file)
-                }
+                r to row.bookId
+            }
+            if (permanent) {
+                if (provider.readOnly) throw SecurityException()
+                val plans = provider.prepareRemovals(books, AnnotationIds.device, System.currentTimeMillis())
+                if (provider !== manager.provider) changedDeletion()
+                removal = RemovalPrompt(provider, selected.mapIndexed { i, row ->
+                    ReviewedRemoval(row, books[i].first, plans[i])
+                })
+                return@launch
+            }
+            for ((i,row) in selected.withIndex()) {
+                val record = books[i].first
+                val file=localCopy(row,record)
+                    ?: throw SetupFailure(cloudText(R.string.cl_lib_this_download_is_already_gone_refresh_the_library))
+                remote.verify(record,readBack=true)
+                refreshNow()
+                if (this@PrimaryLibrary.record(row.bookId)!=record || localCopy(row,record)!=file)
+                    throw SetupFailure(cloudText(R.string.cl_lib_the_book_changed_during_verification_download_kept_refresh))
+                detach(row,file)
             }
         }
     }
+
+    private fun changedDeletion(): Nothing = throw SetupFailure(cloudText(R.string.cl_lib_delete_changed))
+
     // Membership says nothing about ownership of the source file. Only unlink direct,
     // regular children of the private books directory. Never unlink an external URI.
     private data class LocalCopy(val managed: File?)
@@ -1277,38 +1293,78 @@ internal class PrimaryLibrary(
         }
         display(index!!)
     }
-    fun confirm(prompt:RemovalPrompt) {
-        if(removal!==prompt || !allowManagement()) return
-        removal=null
-        launch(prompt.row.displayName) {
-            val row=prompt.row
-            val r=requireNotNull(record(row.bookId))
-            require(r.scope.generationId==prompt.plan.scope["generationId"]?.jsonPrimitive?.content)
-            val file=localCopy(row,r)
-            if (file != null && file.managed == null)
-                throw SetupFailure(cloudText(R.string.cl_lib_remove_download_first_the_original_outside_doxa_will))
-            val gated = remote.profileReader != null && remote.state.mode == Mode.RESTRICTED
-            if (gated) {
-                if (prefs.contains(pref("approvedDeletion")))
-                    throw SetupFailure(cloudText(R.string.cl_lib_a_previous_deletion_is_awaiting_confirmation_from_the))
-                check(prefs.edit().putString(pref("approvedDeletion"),prompt.plan.scope.toString()).commit())
+    fun confirm(prompt: RemovalPrompt) {
+        if (removal !== prompt || !allowManagement()) return
+        removal = null
+        val items = prompt.items
+        val size = items.size
+        val title = items.singleOrNull()?.row?.displayName ?: cloudText(R.string.cl_lib_books, size)
+        launch(title) {
+            val provider = prompt.provider
+            if (manager.provider !== provider || !canManageLibrary) changedDeletion()
+            var completed = 0
+            for (item in items) {
+                val name = item.row.displayName
+                try {
+                    currentCoroutineContext().ensureActive()
+                    if (size > 1) status = TransferStatus(title, cloudText(R.string.cl_lib_delete_progress,
+                        completed + 1, size, name), completed.toLong(), size.toLong())
+                    if (!deleteReviewed(provider, item)) {
+                        val reason = cloudText(R.string.cl_lib_book_retired_leftover_files_need_review)
+                        ui.message = if (size == 1) reason else cloudText(R.string.cl_lib_delete_stopped,
+                            name, completed, size, reason)
+                        return@launch
+                    }
+                    completed++
+                } catch (e: Exception) {
+                    if (size == 1) throw e
+                    val reason = if (e is CancellationException) cloudText(R.string.cl_lib_cancelled)
+                        else libraryFailure(name, e)
+                    val stopped = cloudText(R.string.cl_lib_delete_stopped, name, completed, size, reason)
+                    if (e is CancellationException || e is UserAccessChanged || e is CloudConnectionLost ||
+                        e is SetupFailure && e.reason in setOf("ACCESS_DENIED", "DENIED")) {
+                        ui.message = stopped
+                        throw e
+                    }
+                    if (e is IOException && e !is SetupFailure && e !is IntegrityFailure) confirmedProvider = null
+                    throw SetupFailure(stopped)
+                }
             }
-            val result=remote.removeConfirmed(prompt.plan,prompt.plan.digest)
-            check(result in setOf("complete","removalPending"))
-            if (gated) check(prefs.edit().remove(pref("approvedDeletion")).commit())
-            if(file!=null) detach(row,file)
-            store.deleteFilePermanently(listOf(row.bookId))
-            reading.erase(r)
-            val before=requireNotNull(index)
-            val hash=r.scope.bookHash
-            val revision=remote.cleanRevision()
-            if(result=="complete" && before.revision+2==revision && before.books[hash]==r)
-                accept(before.copy(books=before.books-hash,views=before.views-hash,
-                    retired=before.retired+hash,withoutSidecars=before.withoutSidecars-hash,
-                    revision=revision,checked=System.currentTimeMillis()),true)
-            else refreshNow(true)
-            ui.message=if(result=="complete") cloudText(R.string.cl_lib_permanently_deleted) else cloudText(R.string.cl_lib_book_retired_leftover_files_need_review)
+            ui.message = if (size == 1) cloudText(R.string.cl_lib_permanently_deleted)
+                else cloudText(R.string.cl_lib_delete_done, size)
         }
+    }
+
+    private suspend fun deleteReviewed(provider: RemoteProvider, item: ReviewedRemoval): Boolean {
+        val (row, r, plan) = item
+        if (provider !== manager.provider || !canManageLibrary || record(row.bookId) != r ||
+            provider.cleanRevision() != plan.scope.getValue("expectedRevision").jsonPrimitive.long) changedDeletion()
+        val file=localCopy(row,r)
+        if (file != null && file.managed == null)
+            throw SetupFailure(cloudText(R.string.cl_lib_remove_download_first_the_original_outside_doxa_will))
+        if (provider !== manager.provider || !canManageLibrary) changedDeletion()
+        val gated = provider.profileReader != null && provider.state.mode == Mode.RESTRICTED
+        if (gated) {
+            if (prefs.contains(pref("approvedDeletion")))
+                throw SetupFailure(cloudText(R.string.cl_lib_a_previous_deletion_is_awaiting_confirmation_from_the))
+            check(prefs.edit().putString(pref("approvedDeletion"),plan.scope.toString()).commit())
+        }
+        val result=provider.removeConfirmed(plan,plan.digest)
+        check(result in setOf("complete","removalPending"))
+        if (provider !== manager.provider) changedDeletion()
+        if (gated) check(prefs.edit().remove(pref("approvedDeletion")).commit())
+        if(file!=null) detach(row,file)
+        store.deleteFilePermanently(listOf(row.bookId))
+        reading.erase(r)
+        val before=requireNotNull(index)
+        val hash=r.scope.bookHash
+        val revision=provider.cleanRevision()
+        if(result=="complete" && before.revision+2==revision && before.books[hash]==r)
+            accept(before.copy(books=before.books-hash,views=before.views-hash,
+                retired=before.retired+hash,withoutSidecars=before.withoutSidecars-hash,
+                revision=revision,checked=System.currentTimeMillis()),true)
+        else refreshNow(true)
+        return result == "complete"
     }
 }
 

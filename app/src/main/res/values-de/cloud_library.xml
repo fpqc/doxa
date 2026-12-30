@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">Der lokale Eintrag wurde geändert oder gehört zu einem verknüpften Ordner. Aktualisieren Sie die Bibliothek und überprüfen Sie die lokale Kopie.</string>
     <string name="cl_lib_reading_data">Lesen von Daten</string>
     <string name="cl_lib_saving_reading_data">Lesedaten speichern</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">Lesen Sie jeweils ein Cloud-Buch.</string>
+    <string name="cl_lib_delete_batch">%1$d Bücher auf %2$s für alle löschen? Kopien, Lesezeichen und Anmerkungen auf diesem Gerät werden entfernt. Der gespeicherte Profilverlauf bleibt auf dem Server. Wenn der Vorgang stoppt, bleiben bereits gelöschte Bücher unwiderruflich gelöscht.</string>
+    <string name="cl_lib_delete_progress">Buch %1$d von %2$d wird gelöscht · %3$s</string>
+    <string name="cl_lib_delete_stopped">Löschen bei %1$s gestoppt. Bestätigte Löschungen: %2$d von %3$d. Aktualisiere die Bibliothek, bevor du die übrigen Bücher auswählst. %4$s</string>
+    <string name="cl_lib_delete_changed">Die Auswahl oder die Bibliothek hat sich geändert. Aktualisiere die Ansicht und prüfe die Bücher erneut.</string>
+    <string name="cl_lib_delete_done">%1$d Bücher endgültig gelöscht.</string>
+    <string name="cl_lib_delete_mixed">Wähle Cloud-Bücher und rein lokale Bücher getrennt aus. Es wurden keine Bücher gelöscht.</string>
     <string name="cl_lib_prepare_deletion">Löschung vorbereiten</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">Dieses Buch ist nicht mehr im Cloud-Katalog. Aktualisieren Sie die Bibliothek und wählen Sie sie erneut aus.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">Das Original bleibt erhalten. Prüfen Sie das beschädigte Buch. Bibliothekszustand → Bibliotheksprobleme</string>

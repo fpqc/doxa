@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">स्थानीय प्रविष्टि बदल गई है या एक लिंक्ड फ़ोल्डर से संबंधित है. लाइब्रेरी ताज़ा करें तथा स्थानीय प्रतिलिपि जाँचें.</string>
     <string name="cl_lib_reading_data">डाटा पढ़ रहा है</string>
     <string name="cl_lib_saving_reading_data">पढ़ने का डाटा सहेज रहा है</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">एक बार में क्लाउड की एक ही किताब की समीक्षा करें।</string>
+    <string name="cl_lib_delete_batch">क्या %2$s पर सभी के लिए %1$d किताबें हटाएँ? इस डिवाइस की प्रतियाँ, बुकमार्क और टिप्पणियाँ हट जाएँगी। प्रोफ़ाइल का सहेजा गया इतिहास सर्वर पर रहेगा। अगर प्रक्रिया रुकती है, तो पहले ही हटाई गई किताबें वापस नहीं लाई जा सकेंगी।</string>
+    <string name="cl_lib_delete_progress">%2$d में से %1$d हटाई जा रही है · %3$s</string>
+    <string name="cl_lib_delete_stopped">%1$s पर प्रक्रिया रुक गई। हटाने की पुष्टि: %3$d में से %2$d। बाकी किताबें चुनने से पहले लाइब्रेरी रीफ़्रेश करें। %4$s</string>
+    <string name="cl_lib_delete_changed">चयन या लाइब्रेरी बदल गई है। लाइब्रेरी रीफ़्रेश करके किताबें फिर से जाँचें।</string>
+    <string name="cl_lib_delete_done">%1$d किताबें हमेशा के लिए हटा दी गईं।</string>
+    <string name="cl_lib_delete_mixed">क्लाउड की और सिर्फ़ इस डिवाइस की किताबें अलग-अलग चुनें। कोई किताब नहीं हटाई गई।</string>
     <string name="cl_lib_prepare_deletion">मिटाने के लिए तैयार करें</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">यह किताब अब क्लाउड कैटलॉग में नहीं है। लाइब्रेरी ताज़ा करें और इसे फिर से चुनें.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">मूल फ़ाइल सुरक्षित है। क्षतिग्रस्त किताब की जाँच करें। लाइब्रेरी की स्थिति → लाइब्रेरी की समस्याएँ</string>

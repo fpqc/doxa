@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">La entrada local ha cambiado o pertenece a una carpeta vinculada. Actualice la biblioteca y compruebe la copia local.</string>
     <string name="cl_lib_reading_data">Lectura de datos</string>
     <string name="cl_lib_saving_reading_data">Guardar datos de lectura</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">Revisa un libro en la nube a la vez.</string>
+    <string name="cl_lib_delete_batch">¿Eliminar %1$d libros de %2$s para todos? Se eliminarán las copias, los marcadores y las anotaciones de este dispositivo. El historial guardado del perfil se conservará en el servidor. Si se detiene el proceso, no podrás recuperar los libros ya eliminados.</string>
+    <string name="cl_lib_delete_progress">Eliminando %1$d de %2$d · %3$s</string>
+    <string name="cl_lib_delete_stopped">La eliminación se detuvo en %1$s. Eliminaciones confirmadas: %2$d de %3$d. Actualiza la biblioteca antes de seleccionar los libros restantes. %4$s</string>
+    <string name="cl_lib_delete_changed">La selección o la biblioteca ha cambiado. Actualiza la biblioteca y vuelve a revisar los libros.</string>
+    <string name="cl_lib_delete_done">Se eliminaron %1$d libros de forma permanente.</string>
+    <string name="cl_lib_delete_mixed">Selecciona por separado los libros de la nube y los que solo están en el dispositivo. No se eliminó ningún libro.</string>
     <string name="cl_lib_prepare_deletion">Preparar la eliminación</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">Este libro ya no está en el catálogo en la nube. Actualice la biblioteca y vuelva a seleccionarla.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">Se conserva el original. Revisa el libro dañado. Estado de la biblioteca → Problemas de la biblioteca</string>

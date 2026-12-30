@@ -134,21 +134,30 @@ internal fun CloudDialogs(client:PrimaryLibrary) {
             confirmButton={ TextButton({ dismiss();client.request(listOf(row),manual=true) }) { Text(cloudText(R.string.cl_lib_verify)) } })
         return
     }
-    client.removal?.takeIf { client.canManageLibrary }?.let { prompt ->
-        var checked by remember(prompt) { mutableStateOf(false) }
-        val dismiss={ client.removal=null }
-        AlertDialog(onDismissRequest=dismiss,title={ Text(cloudText(R.string.cl_lib_permanently_delete)) },
-            text={ Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(cloudText(R.string.cl_lib_on, prompt.row.displayName, client.manager.state?.binding?.host))
-                if (state?.mode == Mode.RESTRICTED && state.profileKey != null)
-                    Text(cloudText(R.string.cl_lib_delete_this_book_for_everyone_and_remove_this))
-                else Text(cloudText(R.string.cl_lib_remove_cloud_files_the_device_copy_and_all, prompt.plan.files))
-                Text(cloudText(R.string.cl_lib_confirmation, prompt.plan.digest.take(16)))
-                if(client.manager.state?.mode==Mode.SFTP) Text(cloudText(R.string.cl_lib_use_only_one_writing_device_sftp_cannot_exclude))
-                CheckLine(cloudText(R.string.cl_lib_i_understand_this_cannot_be_undone),checked) { checked=it }
-            } },
-            dismissButton={ TextButton(dismiss) { Text(cloudText(R.string.cl_lib_cancel)) } },
-            confirmButton={ TextButton({ client.confirm(prompt) },enabled=checked) { Text(cloudText(R.string.cl_lib_permanently_delete_2eea1)) } })
+    client.removal?.takeIf { client.canManageLibrary && it.provider === client.manager.provider }?.let { prompt ->
+        key(prompt) {
+            val single = prompt.items.singleOrNull()
+            val host = prompt.provider.state.binding.host
+            val dismiss = { client.removal = null }
+            val confirm = { client.confirm(prompt) }
+            if (single == null) {
+                BatchDeletionDialog(host, prompt.items.map { it.row.cardTitle() }, dismiss, confirm)
+            } else {
+                var checked by remember { mutableStateOf(false) }
+                AlertDialog(onDismissRequest=dismiss,title={ Text(cloudText(R.string.cl_lib_permanently_delete)) },
+                    text={ Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text(cloudText(R.string.cl_lib_on, single.row.displayName, host))
+                        if (state?.mode == Mode.RESTRICTED && state.profileKey != null)
+                            Text(cloudText(R.string.cl_lib_delete_this_book_for_everyone_and_remove_this))
+                        else Text(cloudText(R.string.cl_lib_remove_cloud_files_the_device_copy_and_all, single.plan.files))
+                        Text(cloudText(R.string.cl_lib_confirmation, single.plan.digest.take(16)))
+                        if(state?.mode==Mode.SFTP) Text(cloudText(R.string.cl_lib_use_only_one_writing_device_sftp_cannot_exclude))
+                        CheckLine(cloudText(R.string.cl_lib_i_understand_this_cannot_be_undone),checked) { checked=it }
+                    } },
+                    dismissButton={ TextButton(dismiss) { Text(cloudText(R.string.cl_lib_cancel)) } },
+                    confirmButton={ TextButton(confirm,enabled=checked) { Text(cloudText(R.string.cl_lib_permanently_delete_2eea1)) } })
+            }
+        }
         return
     }
     if(client.hidePrompt.isNotEmpty()) {
@@ -198,4 +207,29 @@ internal fun ReadingDialogs(client:PrimaryLibrary) {
         },dismissButton={ TextButton(dismiss) { Text(cloudText(R.string.cl_lib_close)) } },
             confirmButton={ TextButton({ reading.resolve(note,edit) },enabled=enabled) { Text(cloudText(R.string.cl_lib_save)) } })
     }
+}
+
+@Composable
+internal fun BatchDeletionDialog(host: String, titles: List<String>, dismiss: () -> Unit, confirm: () -> Unit) {
+    var checked by remember(host, titles) { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(cloudText(R.string.cl_lib_permanently_delete)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(cloudText(R.string.cl_lib_delete_batch, titles.size, host))
+                titles.forEachIndexed { index, title ->
+                    Text("${index + 1}. $title", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+                CheckLine(cloudText(R.string.cl_lib_i_understand_this_cannot_be_undone), checked) { checked = it }
+            }
+        },
+        dismissButton = { TextButton(dismiss) { Text(cloudText(R.string.cl_lib_cancel)) } },
+        confirmButton = {
+            TextButton(confirm, enabled = checked && titles.isNotEmpty()) {
+                Text(cloudText(R.string.cl_lib_permanently_delete_2eea1), color = if (checked)
+                    MaterialTheme.colorScheme.error else Color.Unspecified)
+            }
+        }
+    )
 }

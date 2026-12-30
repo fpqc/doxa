@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">로컬 항목이 변경되었거나 연결된 폴더에 속해 있습니다. 라이브러리를 새로 고치고 로컬 복사본을 확인합니다.</string>
     <string name="cl_lib_reading_data">데이터 읽기</string>
     <string name="cl_lib_saving_reading_data">읽기 데이터 저장</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">한 번에 하나의 클라우드 책을 검토하세요.</string>
+    <string name="cl_lib_delete_batch">%2$s에서 모든 사용자의 책 %1$d권을 삭제할까요? 이 기기의 사본, 북마크, 주석이 삭제됩니다. 저장된 프로필 기록은 서버에 남아 있습니다. 도중에 중단되더라도 이미 삭제한 책은 복원할 수 없습니다.</string>
+    <string name="cl_lib_delete_progress">%2$d권 중 %1$d번째 삭제 중 · %3$s</string>
+    <string name="cl_lib_delete_stopped">‘%1$s’에서 삭제가 중단되었습니다. 삭제 확인: %3$d권 중 %2$d권. 라이브러리를 새로고침한 후 남은 책을 선택하세요. %4$s</string>
+    <string name="cl_lib_delete_changed">선택 항목 또는 라이브러리가 변경되었습니다. 새로고침한 후 책을 다시 검토하세요.</string>
+    <string name="cl_lib_delete_done">책 %1$d권을 영구 삭제했습니다.</string>
+    <string name="cl_lib_delete_mixed">클라우드 책과 이 기기에만 있는 책을 따로 선택하세요. 삭제된 책은 없습니다.</string>
     <string name="cl_lib_prepare_deletion">삭제 준비</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">이 책은 더 이상 클라우드 카탈로그에 없습니다. 라이브러리를 새로 고치고 다시 선택합니다.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">원본을 유지했습니다. 손상된 책을 확인하세요. 라이브러리 상태 → 라이브러리 문제</string>

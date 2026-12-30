@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">L\'entrée locale a été modifiée ou appartient à un dossier lié. Actualisez la bibliothèque et vérifiez la copie locale.</string>
     <string name="cl_lib_reading_data">Lecture des données</string>
     <string name="cl_lib_saving_reading_data">Sauvegarde des données de lecture</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">Passez en revue un livre à la fois.</string>
+    <string name="cl_lib_delete_batch">Supprimer %1$d livres pour tout le monde sur %2$s ? Les copies, les marque-pages et les annotations sur cet appareil seront supprimés. L’historique enregistré du profil reste sur le serveur. En cas d’arrêt, les suppressions déjà effectuées sont irréversibles.</string>
+    <string name="cl_lib_delete_progress">Suppression du livre %1$d sur %2$d · %3$s</string>
+    <string name="cl_lib_delete_stopped">La suppression s’est arrêtée à %1$s. Suppressions confirmées : %2$d sur %3$d. Actualisez la bibliothèque avant de sélectionner les livres restants. %4$s</string>
+    <string name="cl_lib_delete_changed">La sélection ou la bibliothèque a changé. Actualisez la bibliothèque et vérifiez à nouveau les livres.</string>
+    <string name="cl_lib_delete_done">%1$d livres supprimés définitivement.</string>
+    <string name="cl_lib_delete_mixed">Sélectionnez séparément les livres du cloud et les livres uniquement sur cet appareil. Aucun livre n’a été supprimé.</string>
     <string name="cl_lib_prepare_deletion">Préparer la suppression</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">Ce livre n\'est plus dans le catalogue cloud. Actualisez la bibliothèque et sélectionnez-la à nouveau.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">L’original a été conservé. Vérifiez le livre endommagé. État de la bibliothèque → Problèmes de la bibliothèque</string>

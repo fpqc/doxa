@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">De lokale vermelding is gewijzigd of behoort tot een gekoppelde map. Vernieuw de bibliotheek en controleer de lokale kopie.</string>
     <string name="cl_lib_reading_data">Gegevens lezen</string>
     <string name="cl_lib_saving_reading_data">Leesgegevens opslaan</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">Bekijk één cloudboek tegelijk.</string>
+    <string name="cl_lib_delete_batch">%1$d boeken voor iedereen verwijderen op %2$s? De exemplaren, bladwijzers en aantekeningen op dit apparaat worden verwijderd. De opgeslagen profielgeschiedenis blijft op de server. Als het proces stopt, kun je voltooide verwijderingen niet ongedaan maken.</string>
+    <string name="cl_lib_delete_progress">Boek %1$d van %2$d verwijderen · %3$s</string>
+    <string name="cl_lib_delete_stopped">Verwijderen gestopt bij %1$s. Bevestigde verwijderingen: %2$d van %3$d. Vernieuw de bibliotheek voordat je de resterende boeken selecteert. %4$s</string>
+    <string name="cl_lib_delete_changed">De selectie of bibliotheek is gewijzigd. Vernieuw de bibliotheek en controleer de boeken opnieuw.</string>
+    <string name="cl_lib_delete_done">%1$d boeken definitief verwijderd.</string>
+    <string name="cl_lib_delete_mixed">Selecteer cloudboeken en boeken die alleen lokaal staan apart. Er zijn geen boeken verwijderd.</string>
     <string name="cl_lib_prepare_deletion">Verwijdering voorbereiden</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">Dit boek is niet langer in de cloudcatalogus. Vernieuw de bibliotheek en selecteer deze opnieuw.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">Het origineel is behouden. Controleer het beschadigde boek. Bibliotheekstatus → Bibliotheekproblemen</string>

@@ -247,7 +247,12 @@
     <string name="cl_lib_retry_blocked_deletion">Retry blocked deletion</string>
     <string name="cl_lib_review_conflict">Review conflict</string>
     <string name="cl_lib_review_connection">Review connection</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">Review one cloud book at a time.</string>
+    <string name="cl_lib_delete_batch">Delete %1$d books for everyone on %2$s? Copies, bookmarks and annotations on this device will be removed. Saved profile history stays on the server. If deletion stops, completed deletions cannot be undone.</string>
+    <string name="cl_lib_delete_progress">Deleting %1$d of %2$d · %3$s</string>
+    <string name="cl_lib_delete_stopped">Deletion stopped at %1$s. Confirmed deletions: %2$d of %3$d. Refresh the library before selecting the remaining books. %4$s</string>
+    <string name="cl_lib_delete_changed">The selection or library changed. Refresh and review the books again.</string>
+    <string name="cl_lib_delete_done">Permanently deleted %1$d books.</string>
+    <string name="cl_lib_delete_mixed">Select cloud books and local-only books separately. No books were deleted.</string>
     <string name="cl_lib_review_the_reading_key">Review the reading key</string>
     <string name="cl_lib_review_the_writing_device_before_connecting">Review the writing device before connecting</string>
     <string name="cl_lib_review_this_phone_s_library_access">Review this phone’s library access</string>

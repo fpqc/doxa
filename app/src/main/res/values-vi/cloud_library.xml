@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">Mục cục bộ đã thay đổi hoặc thuộc về một thư mục liên kết. Cập nhật thư viện và kiểm tra bản sao cục bộ.</string>
     <string name="cl_lib_reading_data">Đang đọc dữ liệu</string>
     <string name="cl_lib_saving_reading_data">Đang lưu dữ liệu đọc</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">Xem lại một quyển sách mây một lúc.</string>
+    <string name="cl_lib_delete_batch">Xóa %1$d cuốn sách cho mọi người trên %2$s? Các bản sao, dấu trang và chú thích trên thiết bị này sẽ bị xóa. Lịch sử hồ sơ đã lưu vẫn còn trên máy chủ. Nếu quá trình dừng lại, bạn không thể hoàn tác các thao tác xóa đã hoàn tất.</string>
+    <string name="cl_lib_delete_progress">Đang xóa %1$d trên %2$d · %3$s</string>
+    <string name="cl_lib_delete_stopped">Quá trình xóa dừng ở %1$s. Đã xác nhận xóa: %2$d trên %3$d. Hãy làm mới thư viện trước khi chọn các sách còn lại. %4$s</string>
+    <string name="cl_lib_delete_changed">Lựa chọn hoặc thư viện đã thay đổi. Hãy làm mới thư viện và kiểm tra lại sách.</string>
+    <string name="cl_lib_delete_done">Đã xóa vĩnh viễn %1$d cuốn sách.</string>
+    <string name="cl_lib_delete_mixed">Chọn riêng sách trên đám mây và sách chỉ có trên thiết bị. Chưa xóa sách nào.</string>
     <string name="cl_lib_prepare_deletion">Chuẩn bị xóa</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">Cuốn sách này không còn trong danh mục của đám mây. Cập nhật thư viện và chọn nó lại.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">Đã giữ bản gốc. Hãy kiểm tra sách bị hỏng. Tình trạng thư viện → Sự cố thư viện</string>

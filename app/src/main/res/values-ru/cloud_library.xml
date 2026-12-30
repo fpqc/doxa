@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">Локальная запись изменена или принадлежит к связанной папке. Обновить библиотеку и проверить локальную копию.</string>
     <string name="cl_lib_reading_data">Чтение данных</string>
     <string name="cl_lib_saving_reading_data">Сохранение данных чтения</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">Просмотрите одну облачную книгу за раз.</string>
+    <string name="cl_lib_delete_batch">Удалить книги (%1$d) для всех на %2$s? Копии, закладки и аннотации на этом устройстве будут удалены. Сохранённая история профиля останется на сервере. Если процесс остановится, уже выполненные удаления нельзя будет отменить.</string>
+    <string name="cl_lib_delete_progress">Удаление %1$d из %2$d · %3$s</string>
+    <string name="cl_lib_delete_stopped">Удаление остановлено на книге «%1$s». Подтверждено удалений: %2$d из %3$d. Обновите библиотеку перед выбором оставшихся книг. %4$s</string>
+    <string name="cl_lib_delete_changed">Выбор или библиотека изменились. Обновите библиотеку и проверьте книги ещё раз.</string>
+    <string name="cl_lib_delete_done">Удалено навсегда: %1$d книг.</string>
+    <string name="cl_lib_delete_mixed">Выбирайте облачные и локальные книги отдельно. Ни одна книга не удалена.</string>
     <string name="cl_lib_prepare_deletion">Подготовка к удалению</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">Эта книга больше не входит в каталог облака. Обновить библиотеку и снова выбрать ее.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">Оригинал сохранён. Проверьте повреждённую книгу. Состояние библиотеки → Проблемы библиотеки</string>

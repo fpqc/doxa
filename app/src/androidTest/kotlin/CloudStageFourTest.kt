@@ -57,6 +57,29 @@ private class FixtureContext(base:Context) : android.content.ContextWrapper(base
 class CloudStageFourTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun batchDeletionReviewsAllTitlesAndResetsWhenSelectionChanges() {
+        val titles = mutableStateOf(listOf("One", "Two"))
+        var confirmations = 0
+        var dismissed = false
+        compose.setContent {
+            MaterialTheme {
+                BatchDeletionDialog("library.example", titles.value, { dismissed = true }, { confirmations++ })
+            }
+        }
+        val delete = compose.onNodeWithText(cloudText(R.string.cl_lib_permanently_delete_2eea1))
+        delete.assertIsNotEnabled()
+        compose.onNodeWithText("1. One").assertExists()
+        compose.onNodeWithText("2. Two").assertExists()
+        compose.onNode(isToggleable()).performScrollTo().performClick()
+        delete.assertIsEnabled()
+        compose.runOnIdle { titles.value = listOf("Three", "Four") }
+        delete.assertIsNotEnabled()
+        compose.onNodeWithText("2. Four").assertExists()
+        compose.onNode(isToggleable()).performScrollTo().performClick()
+        delete.performClick()
+        compose.runOnIdle { check(confirmations == 1 && !dismissed) }
+    }
+
     @Test fun instantDownloadStillSweepsBeforeTheCheck() {
         val complete = TransferView("fast","Fast",false,TransferStep.COMPLETE,"Verified",1f)
         var reduced = false

@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">Лакальны запіс змяніўся або належыць да звязанай тэчкі. Абнавіце бібліятэку і праверце лакальную копію.</string>
     <string name="cl_lib_reading_data">Даныя пра чытанне</string>
     <string name="cl_lib_saving_reading_data">Захаванне даных пра чытанне</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">Праглядайце па адной кнізе з воблака за раз.</string>
+    <string name="cl_lib_delete_batch">Выдаліць кнігі (%1$d) для ўсіх на %2$s? Копіі, закладкі і анатацыі на гэтай прыладзе будуць выдалены. Захаваная гісторыя профілю застанецца на серверы. Калі працэс спыніцца, ужо выкананыя выдаленні нельга будзе скасаваць.</string>
+    <string name="cl_lib_delete_progress">Выдаленне %1$d з %2$d · %3$s</string>
+    <string name="cl_lib_delete_stopped">Выдаленне спынена на кнізе «%1$s». Пацверджана выдаленняў: %2$d з %3$d. Абнавіце бібліятэку перад выбарам астатніх кніг. %4$s</string>
+    <string name="cl_lib_delete_changed">Выбар або бібліятэка змяніліся. Абнавіце бібліятэку і праверце кнігі яшчэ раз.</string>
+    <string name="cl_lib_delete_done">Колькасць выдаленых назаўсёды кніг: %1$d.</string>
+    <string name="cl_lib_delete_mixed">Выбірайце воблачныя і выключна лакальныя кнігі асобна. Ніводная кніга не выдалена.</string>
     <string name="cl_lib_prepare_deletion">Падрыхтаваць выдаленне</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">Гэтай кнігі больш няма ў воблачным каталогу. Абнавіце бібліятэку і паўтарыце выбар.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">Арыгінал захаваны. Праверце пашкоджаную кнігу. Стан бібліятэкі → Праблемы бібліятэкі</string>

@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">تغير المدخل المحلي أو أنه ينتمي إلى مجلد مرتبط. تحديث المكتبة والتحقق من النسخة المحلية.</string>
     <string name="cl_lib_reading_data">قراءة البيانات</string>
     <string name="cl_lib_saving_reading_data">حفظ بيانات القراءة</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">استعراض كتاب واحد في كل مرة.</string>
+    <string name="cl_lib_delete_batch">هل تريد حذف %1$d من الكتب للجميع على %2$s؟ ستُزال النسخ والإشارات المرجعية والتعليقات التوضيحية على هذا الجهاز. يبقى سجل الملف الشخصي المحفوظ على الخادم. إذا توقف الحذف، فلا يمكن التراجع عن عمليات الحذف المكتملة.</string>
+    <string name="cl_lib_delete_progress">جارٍ حذف %1$d من %2$d · %3$s</string>
+    <string name="cl_lib_delete_stopped">توقف الحذف عند «%1$s». عمليات الحذف المؤكدة: %2$d من %3$d. حدّث المكتبة قبل تحديد الكتب المتبقية. %4$s</string>
+    <string name="cl_lib_delete_changed">تغيّر التحديد أو المكتبة. حدّث المكتبة وراجع الكتب مجددًا.</string>
+    <string name="cl_lib_delete_done">عدد الكتب المحذوفة نهائيًا: %1$d.</string>
+    <string name="cl_lib_delete_mixed">حدّد الكتب السحابية والكتب المحلية فقط كلًا على حدة. لم يُحذف أي كتاب.</string>
     <string name="cl_lib_prepare_deletion">إعداد الحذف</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">هذا الكتاب لم يعد في فهرس السحابة. تحديث المكتبة وانتخبها مرة أخرى.</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">تم الاحتفاظ بالأصل. راجع الكتاب التالف. سلامة المكتبة → مشكلات المكتبة</string>

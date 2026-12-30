@@ -331,7 +331,12 @@
     <string name="cl_lib_the_local_entry_changed_or_belongs_to_a">ローカルエントリが変更されました。 ライブラリを更新し、ローカルコピーをチェックします。</string>
     <string name="cl_lib_reading_data">データを読み込む</string>
     <string name="cl_lib_saving_reading_data">読み込みデータを保存</string>
-    <string name="cl_lib_review_one_cloud_book_at_a_time">クラウド本を一度に一冊読む。</string>
+    <string name="cl_lib_delete_batch">%2$s の %1$d 冊を全員のライブラリから削除しますか？この端末のコピー、しおり、注釈も削除されます。保存済みのプロフィール履歴はサーバーに残ります。途中で停止しても、完了した削除は取り消せません。</string>
+    <string name="cl_lib_delete_progress">%2$d 冊中 %1$d 冊目を削除中 · %3$s</string>
+    <string name="cl_lib_delete_stopped">「%1$s」で削除が停止しました。削除確認済み：%3$d 冊中 %2$d 冊。ライブラリを更新してから残りの本を選択してください。%4$s</string>
+    <string name="cl_lib_delete_changed">選択内容またはライブラリが変更されました。ライブラリを更新して本を再確認してください。</string>
+    <string name="cl_lib_delete_done">%1$d 冊を完全に削除しました。</string>
+    <string name="cl_lib_delete_mixed">クラウドの本と端末上にしかない本は別々に選択してください。本は削除されていません。</string>
     <string name="cl_lib_prepare_deletion">削除の準備</string>
     <string name="cl_lib_this_book_is_no_longer_in_the_cloud">この本はもはやクラウドカタログにはありません。 ライブラリを更新して、もう一度選択してください。</string>
     <string name="cl_lib_original_kept_review_the_damaged_book_in_library">元のファイルを保持しました。破損した本を確認してください。 ライブラリの状態 → ライブラリの問題</string>
