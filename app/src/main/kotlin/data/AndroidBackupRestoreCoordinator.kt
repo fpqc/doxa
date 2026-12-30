@@ -193,6 +193,11 @@ internal object AndroidBackupRestoreCoordinator {
         if (mirrored > 0) {
             Timber.tag(TAG).i("Mirrored $mirrored newer reading-progress row(s) into the library")
         }
+        repairBooks(database, filesDir)
+        restoreTransferredAudiobooks(database, filesDir)
+    }
+
+    private suspend fun repairBooks(database: AppDatabase, filesDir: File) {
         val books = database.recentFileDao()
         val repairs = books.getBooksForRepair().mapNotNull { row ->
             if (row.bookId.endsWith("_reflow")) {
@@ -258,7 +263,7 @@ internal object AndroidBackupRestoreCoordinator {
         }.getOrNull()
     }
 
-    private val androidUserRoot = Regex("/data/(?:user/[0-9]+|data)")
+    internal val androidUserRoot = Regex("/data/(?:user/[0-9]+|data)")
 
     /**
      * Only absence of an app-private original/derived file is definitive.

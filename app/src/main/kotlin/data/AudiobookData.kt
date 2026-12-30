@@ -148,6 +148,21 @@ interface AudiobookDao {
     @Query("SELECT * FROM audiobooks ORDER BY addedAt DESC")
     suspend fun findAllOnce(): List<AudiobookEntity>
 
+    @Query("""
+        SELECT bookId FROM audiobooks WHERE instr(filePath, :prefix) != 1 OR instr(coverPath, :prefix) != 1
+        UNION SELECT bookId FROM audiobook_parts WHERE instr(filePath, :prefix) != 1
+    """)
+    suspend fun possibleTransfers(prefix: String): List<String>
+
+    @Query("UPDATE audiobooks SET filePath = :target WHERE bookId = :id AND filePath = :source")
+    suspend fun restoreAudioPath(id: String, source: String, target: String)
+
+    @Query("UPDATE audiobooks SET coverPath = :target WHERE bookId = :id AND coverPath = :source")
+    suspend fun restoreCoverPath(id: String, source: String, target: String)
+
+    @Query("UPDATE audiobook_parts SET filePath = :target WHERE bookId = :id AND filePath = :source")
+    suspend fun restorePartPath(id: String, source: String, target: String)
+
     // Child keys are global. A conflict must roll back the import, never replace
     // another book's part and cascade-delete its chapters.
     @Insert
