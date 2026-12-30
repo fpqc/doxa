@@ -247,6 +247,7 @@ class BookPaginator(
     private val enqueueDeferredBookProcessing = AtomicBoolean(false)
     @Volatile
     private var chapterStartSnapshot: IntArray = IntArray(0)
+    internal val bookmarkStarts = BookmarkPageStarts()
 
     private val paginationQueue = ChapterQueue(browsing, PRIORITY_LOW)
     private val chapterPaginationLocks = ConcurrentHashMap<Int, Mutex>()
@@ -536,6 +537,7 @@ class BookPaginator(
         chapterStartSnapshot = IntArray(chapters.size) { index ->
             chapterStartPageIndices[index] ?: 0
         }
+        bookmarkStarts.publish(chapterStartSnapshot)
     }
 
     // Decoding and file CRCs must stay off the main dispatcher.

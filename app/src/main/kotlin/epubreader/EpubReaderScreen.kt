@@ -830,13 +830,17 @@ internal fun EpubReaderHost(
     var bookmarkChapterPages by remember(readerCacheBookId, paginator) {
         mutableStateOf<Map<String, Int>>(emptyMap())
     }
-    val bookmarkPageMap = remember(bookmarkChapterPages, bookmarks, paginator, paginator?.totalPageCount) {
-        val starts = (paginator as? BookPaginator)?.chapterStartPageIndices
-        buildMap {
-            for (bookmark in bookmarks) {
-                val offset = bookmarkChapterPages[bookmark.locationKey] ?: continue
-                val start = starts?.get(bookmark.chapterIndex) ?: continue
-                put(bookmark.locationKey, start + offset)
+    // Opposing corrections can move a chapter while leaving the total page count unchanged.
+    val bookmarkStarts = (paginator as? BookPaginator)?.bookmarkStarts
+    val bookmarkPageMap by remember(bookmarks, bookmarkStarts, readerCacheBookId) {
+        derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) {
+            buildMap<String, Int> {
+                for (bookmark in bookmarks) {
+                    val key = bookmark.locationKey
+                    val offset = bookmarkChapterPages[key] ?: continue
+                    val page = bookmarkStarts?.page(bookmark.chapterIndex, offset) ?: continue
+                    put(key, page)
+                }
             }
         }
     }
