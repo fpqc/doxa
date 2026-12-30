@@ -53,10 +53,10 @@ internal fun Inventory.retiredShelfIds(
     shelves: Collection<AppliedShelf>,
     liveIds: Set<String>,
     ownedId: (BookGeneration) -> String?,
-): List<String> {
-    if (retired.isEmpty() || incomplete || !projected || revision < 0 || revision % 2L != 0L) return emptyList()
+): Map<BookGeneration, String> {
+    if (retired.isEmpty() || incomplete || !projected || revision < 0 || revision % 2L != 0L) return emptyMap()
     return shelves.asSequence().flatMap { it.members }.distinct().filter { retires(it) }
-        .mapNotNull(ownedId).filterNot { it in liveIds }.distinct().toList()
+        .mapNotNull { scope -> ownedId(scope)?.takeUnless { it in liveIds }?.let { scope to it } }.toMap()
 }
 
 @Serializable
@@ -73,6 +73,7 @@ internal data class ShelfInput(
     /** Only reuse a Room identity. No previous profile history or queue crosses this boundary. */
     fun reusableIds(
         previous: Map<String, AppliedShelf>, oldKey: String, exclude: Set<String>,
+        retiredMembers: Set<BookGeneration> = emptySet(),
         claim: (String) -> String?
     ): Map<String, String> {
         val counts = previous.values.groupingBy { it.id }.eachCount()
@@ -84,7 +85,7 @@ internal data class ShelfInput(
                 val row = rows[id] ?: continue
                 if (row.isSmart || row.isDeleted || row.name.trim() != prior.name) continue
                 val known = members[id].orEmpty().mapNotNullTo(mutableSetOf()) { books[it] }
-                if (known == prior.members) put(prior.id, id)
+                if (known == prior.members - retiredMembers) put(prior.id, id)
             }
         }
     }
@@ -222,15 +223,26 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
         else null
         val priorBindings = previousKey?.let { checkpoint(it).load().applied }.orEmpty()
         val remote = reader.shelves(saved.profile)
-        val books = inventory.books.values.filter { desk.reading.owns(desk.localId(it), it) }
-            .associate { desk.localId(it) to it.scope }
+        val liveIds = hashSetOf<String>()
+        val books = buildMap {
+            for (book in inventory.books.values) {
+                val id = desk.localId(book)
+                liveIds.add(id)
+                if (desk.reading.owns(id, book)) put(id, book.scope)
+            }
+        }
         val live = books.values.toSet()
-        // Retire before intersecting the checkpoint with live books and saving it again.
-        retire(inventory.retiredShelfIds(saved.applied.values, books.keys) { scope ->
-            val path = "${scope.bookHash}/${scope.generationId}"
-            val id = prefs.getString(desk.pref("id/$path"), null) ?: "cloud-$key-${scope.bookHash}-${scope.generationId}"
-            id.takeIf { desk.reading.owns(it, scope) }
-        })
+        // A book can be deleted while this reader changes roles. The new checkpoint
+        // starts empty, so also check the same clean prior grant used for shelf aliases.
+        fun retiredIds(access: String, shelves: Collection<AppliedShelf>) =
+            inventory.retiredShelfIds(shelves, liveIds) { scope ->
+                val path = "${scope.bookHash}/${scope.generationId}"
+                val id = prefs.getString("${inventory.library}/$access/id/$path", null)
+                    ?: "cloud-$access-${scope.bookHash}-${scope.generationId}"
+                id.takeIf { desk.reading.owns(it, scope, access) }
+            }
+        val priorRetired = previousKey?.let { retiredIds(it, priorBindings.values) }.orEmpty()
+        retire((retiredIds(key, saved.applied.values).values + priorRetired.values).distinct())
         val local = db.withTransaction { input(books) }
         val materialized = local.books.values.toSet()
         val applied = saved.applied.mapValues { (_, shelf) ->
@@ -258,7 +270,7 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
         // Only a live UUID returned by the current reader can adopt an old Room id.
         // Do this after queueing, so missing or edited old rows cannot generate changes.
         val aliases = if (previousKey == null) emptyMap() else local.reusableIds(
-            priorBindings, previousKey, queued.keys + saved.retired
+            priorBindings, previousKey, queued.keys + saved.retired, priorRetired.keys
         ) { prefs.getString(claim(it), null) }
         val ids = aliases + queued.entries.associate { it.value.id to it.key }
         val view = remote.view(live)

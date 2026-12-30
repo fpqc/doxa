@@ -24,8 +24,8 @@ class CloudShelvesTest {
             data.retiredShelfIds(saved, active) { assertEquals(live, it); owner }
         fun current(scope: BookGeneration) = gone.copy(books = mapOf(hash to
             EntryRecord.create(scope, 10, "book.epub", "EPUB", JsonObject(emptyMap()), 0, predecessor = "2".repeat(64))))
-        assertEquals(listOf("local"), ids(gone))
-        assertEquals(listOf("local"), ids(current(live.copy(generationId = Uuid.generateV7().toString()))))
+        assertEquals(mapOf(live to "local"), ids(gone))
+        assertEquals(mapOf(live to "local"), ids(current(live.copy(generationId = Uuid.generateV7().toString()))))
         assertTrue(ids(current(live)).isEmpty())
         assertTrue(ids(gone.copy(retired = emptySet())).isEmpty())
         assertTrue(ids(gone.copy(problems = mapOf(hash to "damaged"))).isEmpty())
@@ -33,6 +33,27 @@ class CloudShelvesTest {
         assertTrue(ids(gone.copy(revision = 3)).isEmpty())
         assertTrue(ids(gone, owner = null).isEmpty())
         assertTrue(ids(gone, active = setOf("local")).isEmpty())
+    }
+
+    @Test fun roleChangeAfterDeletionDoesNotDuplicateShelfOrCarryMembershipToNewGeneration() {
+        val hash = live.bookHash
+        val next = live.copy(generationId = Uuid.generateV7().toString())
+        val book = EntryRecord.create(next, 10, "book.epub", "EPUB", JsonObject(emptyMap()), 0,
+            predecessor = "2".repeat(64))
+        val data = Inventory(live.libraryId, 6, mapOf(hash to book), emptyMap(), setOf(hash), 10, projected = true)
+        val previous = AppliedShelf(Uuid.generateV7().toString(), "Reading", 7L, setOf(live))
+        val prior = mapOf(id to previous)
+        val local = ShelfInput(mapOf(id to shelf), mapOf(id to setOf("private")), mapOf("new" to next))
+        fun aliases(inventory: Inventory, owned: String?): Map<String, String> {
+            val retired = inventory.retiredShelfIds(prior.values, local.books.keys) { owned }
+            return local.reusableIds(prior, "friendKey", emptySet(), retired.keys) { "friendKey" }
+        }
+        assertEquals(mapOf(previous.id to id), aliases(data, "old"))
+        assertTrue(aliases(data, "new").isEmpty())
+        assertTrue(aliases(data, null).isEmpty())
+        assertTrue(aliases(data.copy(retired = emptySet()), "old").isEmpty())
+        assertTrue(aliases(data.copy(projected = false), "old").isEmpty())
+        assertTrue(aliases(data.copy(problems = mapOf("other" to "unknown")), "old").isEmpty())
     }
 
     @Test fun profileClaimsExcludeSmartAndUnrelatedShelvesAndLocalOnlyMemberships() {
