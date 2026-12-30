@@ -459,7 +459,17 @@ class HtmlParserTest {
         val equation = parse(html).single() as SemanticMath
         assertThat(equation.elementId).isEqualTo("inner")
         assertThat(equation.style.spanStyle.color).isEqualTo(Color.Red)
-        assertThat(equation.cfi).isEqualTo("/4" + "/2".repeat(603))
+        // Jsoup may flatten part of a very deep chain. Follow the saved steps
+        // in a fresh DOM, just as a bookmark must survive reopening the book.
+        val body = parseBookHtml("<body>$html</body>").body()
+        val steps = requireNotNull(equation.cfi).removePrefix("/").split("/").map { it.toInt() }
+        assertThat(steps.first()).isEqualTo(4)
+        var node = body
+        for (step in steps.drop(1)) {
+            assertThat(step % 2).isEqualTo(0)
+            node = node.child(step / 2 - 1)
+        }
+        assertThat(node).isSameInstanceAs(body.getElementsByTag("math-placeholder").single())
     }
 
     @Test
