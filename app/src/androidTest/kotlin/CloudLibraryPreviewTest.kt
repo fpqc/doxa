@@ -2,6 +2,7 @@ package io.github.fpqc.doxa
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import io.github.fpqc.doxa.data.RecentFileItem
@@ -17,6 +18,30 @@ class CloudLibraryPreviewTest {
     @get:Rule val compose = createComposeRule()
     private val book = RecentFileItem("one", null, FileType.EPUB, "First", 1L)
     private val remote = book.copy(bookId = "remote", isAvailable = false)
+
+    @Test fun reconnectKeepsCloudActionsInPlace() {
+        var busy by mutableStateOf(false)
+        val label = "Scan invitation"
+        compose.setContent {
+            MaterialTheme {
+                Column {
+                    CloudPageBody(busy, refreshEnabled = true, refreshing = false, onRefresh = {}) {
+                        CloudRow(label, enabled = !busy, onClick = {})
+                    }
+                }
+            }
+        }
+        val row = compose.onNodeWithText(label)
+        val bar = compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate), useUnmergedTree = true)
+        val initial = row.assertIsEnabled().getUnclippedBoundsInRoot()
+        bar.assertDoesNotExist()
+        compose.runOnIdle { busy = true }
+        bar.assertIsDisplayed()
+        assertEquals(initial, row.assertIsNotEnabled().getUnclippedBoundsInRoot())
+        compose.runOnIdle { busy = false }
+        bar.assertDoesNotExist()
+        assertEquals(initial, row.assertIsEnabled().getUnclippedBoundsInRoot())
+    }
 
     @Test fun refreshKeepsOnlyPreviouslyVisibleIcons() {
         val live = mutableStateOf(false)

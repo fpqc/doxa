@@ -119,37 +119,55 @@ internal fun CloudAdmin(sftp: LibrarySftp, requested: CloudPage, navigate: (Clou
                     text = { Text(if (tab == CloudPage.PEOPLE && !users.canManage) cloudText(R.string.cl_lib_my_profile) else tab.title) })
             }
         }
-        if (sftp.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         key(page, if (roster) users.pageKey else null) {
-            PullToRefreshBox(
-                isRefreshing = refresh && sftp.client.refreshing,
+            CloudPageBody(
+                busy = sftp.busy,
+                refreshEnabled = refresh,
+                refreshing = sftp.client.refreshing,
                 onRefresh = { if (refresh && !sftp.busy) sftp.client.pullInventory() },
-                enabled = refresh && !sftp.busy,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    if (root && !pinHeader) CloudHeader(sftp)
-                    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-                        when {
-                            roster -> UserAccessContent(users)
-                            page == CloudPage.ACTIVITY -> {
-                                CloudLanding(sftp, ::go)
-                                if (state != null && !permissions.people && !permissions.server) PhoneLinks(sftp, ::go)
-                                if (state != null) CloudActivityContent(sftp, page, ::go, closed)
-                            }
-                            page == CloudPage.PEOPLE -> {
-                                CloudPeopleContent(sftp)
-                                if (!permissions.server) PhoneLinks(sftp, ::go)
-                            }
-                            page == CloudPage.SERVER || page == CloudPage.STATUS -> CloudServerContent(sftp, page, ::go)
-                            page == CloudPage.KEYS || page == CloudPage.CONNECTION || page == CloudPage.SHARING ->
-                                CloudAccount(sftp, page, ::go)
-                            else -> CloudActivityContent(sftp, page, ::go, closed)
+                if (root && !pinHeader) CloudHeader(sftp)
+                Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+                    when {
+                        roster -> UserAccessContent(users)
+                        page == CloudPage.ACTIVITY -> {
+                            CloudLanding(sftp, ::go)
+                            if (state != null && !permissions.people && !permissions.server) PhoneLinks(sftp, ::go)
+                            if (state != null) CloudActivityContent(sftp, page, ::go, closed)
                         }
+                        page == CloudPage.PEOPLE -> {
+                            CloudPeopleContent(sftp)
+                            if (!permissions.server) PhoneLinks(sftp, ::go)
+                        }
+                        page == CloudPage.SERVER || page == CloudPage.STATUS -> CloudServerContent(sftp, page, ::go)
+                        page == CloudPage.KEYS || page == CloudPage.CONNECTION || page == CloudPage.SHARING ->
+                            CloudAccount(sftp, page, ::go)
+                        else -> CloudActivityContent(sftp, page, ::go, closed)
                     }
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ColumnScope.CloudPageBody(
+    busy: Boolean,
+    refreshEnabled: Boolean,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    PullToRefreshBox(
+        isRefreshing = refreshEnabled && refreshing,
+        onRefresh = onRefresh,
+        enabled = refreshEnabled && !busy,
+        modifier = Modifier.weight(1f).fillMaxWidth(),
+    ) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), content = content)
+        // Reconnecting must not move the page under the user's finger.
+        if (busy) LinearProgressIndicator(Modifier.align(Alignment.TopCenter).fillMaxWidth())
     }
 }
 
