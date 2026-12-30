@@ -98,10 +98,11 @@ class EpubOverviewPagerTest {
                     onSelect = if (overview) ({ _: Int -> overview = false }) else null,
                     animationMillis = 0,
                 ) { spread, _ ->
-                    val readout = SpreadReadout(32.dp) { index ->
+                    val readout = SpreadReadout(32.dp) { index, margin ->
+                        assertEquals(32.dp, margin)
                         Box(Modifier.fillMaxWidth().height(32.dp).testTag("label-$index"))
                     }
-                    readout.Frame(spread) {
+                    readout.Frame(spread, 32.dp) {
                         Box(Modifier.fillMaxSize().testTag("body-$spread"))
                     }
                 }

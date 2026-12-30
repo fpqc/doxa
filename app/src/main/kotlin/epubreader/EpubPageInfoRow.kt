@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,7 +41,9 @@ internal fun EpubPageInfoRow(
         onClick = onToggle,
     )
     Row(
-        Modifier.fillMaxSize(),
+        // A single line sits 15 dp from the page edge. The outer strip keeps
+        // its full hit area and can still accommodate a wrapped translation.
+        if (onToggle == null) Modifier.fillMaxWidth().heightIn(min = 30.dp) else Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

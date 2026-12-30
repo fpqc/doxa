@@ -18,20 +18,20 @@ internal class SpreadReadout(
     val reserve: Dp = 0.dp,
     val top: Boolean = false,
     val overview: OverviewChrome? = null,
-    val label: @Composable (Int) -> Unit = {},
+    val label: @Composable (Int, Dp) -> Unit = { _, _ -> },
 ) {
     fun bodyConstraints(page: Constraints, density: Density): Constraints =
         page.offset(vertical = -with(density) { reserve.roundToPx() })
 
     @Composable
-    fun Frame(index: Int, content: @Composable () -> Unit) {
+    fun Frame(index: Int, textMargin: Dp, content: @Composable () -> Unit) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().padding(
                 top = if (top) reserve else 0.dp,
                 bottom = if (top) 0.dp else reserve,
             )) { content() }
             Box(Modifier.align(if (top) Alignment.TopCenter else Alignment.BottomCenter)) {
-                label(index)
+                label(index, textMargin)
             }
         }
     }

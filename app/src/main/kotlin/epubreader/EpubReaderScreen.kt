@@ -3048,7 +3048,7 @@ internal fun EpubReaderHost(
     var showingBookPages by rememberSaveable(bookId) { mutableStateOf(false) }
     var spreadDisplay by rememberSaveable(bookId, prefs.pageInfoMode) { mutableStateOf(SpreadDisplay.CHAPTER) }
     val floatingPageInfo = currentRenderMode == RenderMode.VERTICAL_SCROLL && isPageInfoVisible
-    val spreadLabel: @Composable (Int) -> Unit = { spread ->
+    val spreadLabel: @Composable (Int, androidx.compose.ui.unit.Dp) -> Unit = { spread, textMargin ->
         val book = paginator as? BookPaginator
         if (isPageInfoVisible && book != null && pageWaitState.showFooter()) {
             Box(
@@ -3057,12 +3057,12 @@ internal fun EpubReaderHost(
                     .then(if (pageWaitState == PageWait.NONE && !showBars) {
                         Modifier.cycleSpreadDisplay(spreadDisplay) { spreadDisplay = spreadDisplay.next() }
                     } else Modifier)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                     .padding(
-                        start = SharedReaderPageInfoBarSidePadding + pageInfoCornerClearance.start,
-                        end = SharedReaderPageInfoBarSidePadding + pageInfoCornerClearance.end,
+                        start = maxOf(textMargin, SharedReaderPageInfoBarSidePadding + pageInfoCornerClearance.start),
+                        end = maxOf(textMargin, SharedReaderPageInfoBarSidePadding + pageInfoCornerClearance.end),
                     ),
-                contentAlignment = Alignment.Center
+                contentAlignment = if (prefs.pageInfoPosition == PageInfoPosition.TOP)
+                    Alignment.TopCenter else Alignment.BottomCenter,
             ) {
                 val ink = effectiveText.copy(alpha = 0.8f)
                 if (pageWaitState == PageWait.COUNTING) {
