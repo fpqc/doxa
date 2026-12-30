@@ -609,7 +609,7 @@ fn inventory(root: &Dir, id: &str, a: &V, request: &V, grant: Option<&gate::Gran
             let hash = digest(&canonical(t));
             add(
                 format!("lifecycle/{h}/{hash}.json"),
-                json!({"kind":"lifecycle","sha256":h,"digest":hash}),
+                json!({"kind":"lifecycle","sha256":h,"digest":hash,"head":chain.head == hash}),
             )?;
             if gated {
                 let name = format!("{h}.{g}.json");

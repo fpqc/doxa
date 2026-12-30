@@ -232,6 +232,8 @@ def deletion(base):
                    generationId=g,predecessorTombstoneDigest=pred)
         invoke(packet("commit",dict(scope=scope),operationId=op),fail)
         return g
+    heads = [e["digest"] for e in call("scan")["entries"] if e["kind"] == "lifecycle" and e["head"]]
+    assert heads == [sha(encode(tomb))]
     add_again(None,True)
     add_again("0"*64,True)
     g=add_again(sha(encode(tomb)),False)
