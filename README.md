@@ -27,7 +27,7 @@ One of our stronger opinions is that the narrator ought to get through “Dr. Wa
 
 | Page overview | Rolling Curl | Quick settings | Edit controls | Cloud transfers |
 | :---: | :---: | :---: | :---: | :---: |
-| ![Fling through page previews and open the selected page](docs/demos/page-overview.png) | ![Drag the page edge to turn two pages](docs/demos/page-turn.png) | ![Open the reader shade and toggle Keep awake](docs/demos/quick-settings.png) | ![Add Replacements to the toolbar and shrink a reading mode tile](docs/demos/control-editor.png) | ![Simulated upload and download in a library of sample books](docs/demos/cloud-transfers.png) |
+| ![Fling through page previews and open the selected page](docs/demos/page-overview.png) | ![Drag the page edge to turn two pages](docs/demos/page-turn.png) | ![Drag the brightness slider and return to System](docs/demos/quick-settings.png) | ![Drag icons into the top bar, Quick settings and bottom bar](docs/demos/control-editor.png) | ![Simulated upload and download in a library of sample books](docs/demos/cloud-transfers.png) |
 
 Recorded on a Pixel 8 Pro. Two quick flicks take us from page 3,346 to 3,370 of *The Long River*, a million-word test book. Tap the middle of a page to try it. The last clip uses Doxa’s transfer demo mode.
 
