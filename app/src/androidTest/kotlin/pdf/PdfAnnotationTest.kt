@@ -63,31 +63,13 @@ class PdfAnnotationTest {
             .edit().clear().commit()
 
         scenario = ActivityScenario.launch<MainActivity>(createPdfViewIntent(context, samplePdfUri))
-        waitForDocumentLoad()
+        composeTestRule.revealPdfToolbar()
     }
 
     @After
     fun tearDown() {
         scenario?.close()
         currentPdfFile?.let { if (it.exists()) it.delete() }
-    }
-
-    /**
-     * Reveals the reader chrome and waits for the document to load.
-     *
-     * The top bar owns the `PageNumberIndicator`, and it is behind `showStandardBars`, which is false
-     * until the reader is tapped — so the contents do not exist in the tree until then.
-     */
-    private fun waitForDocumentLoad() {
-        runCatching {
-            composeTestRule.onNodeWithTag("PdfVerticalScroll").performTouchInput { click(center) }
-        }
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
-            runCatching {
-                composeTestRule.onNodeWithTag("PageNumberIndicator").assertIsDisplayed()
-                true
-            }.getOrDefault(false)
-        }
     }
 
     private fun enterEditMode() {

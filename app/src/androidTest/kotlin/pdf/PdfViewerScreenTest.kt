@@ -14,10 +14,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -78,28 +76,6 @@ class PdfViewerScreenTest {
         }
     }
 
-    /**
-     * Reveals the reader chrome and waits for the document to finish loading.
-     *
-     * The top bar — which owns the `PageNumberIndicator` — is behind `showStandardBars`, false until
-     * the reader is tapped, so it has to be revealed before its contents exist in the tree.
-     *
-     * Waits on the *tag* rather than a page label string: the bar renders `pdfPageRangeLabel`, which
-     * is "1/4" in vertical scroll but a spread range like "1-2/4" in pagination, so no single
-     * literal is correct regardless of the persisted display mode. The tag only appears once
-     * `totalPages > 0`, which is the condition actually worth waiting for.
-     */
-    private fun waitForDocumentLoad() {
-        runCatching {
-            composeTestRule.onNodeWithTag("PdfVerticalScroll").performTouchInput { click(center) }
-        }
-        composeTestRule.waitUntil(timeoutMillis = 15_000) {
-            composeTestRule
-                .onAllNodesWithTag("PageNumberIndicator")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-    }
-
     private fun openMoreOptions() {
         composeTestRule.onNodeWithContentDescription(text(R.string.tooltip_more_options)).performClick()
     }
@@ -144,14 +120,14 @@ class PdfViewerScreenTest {
 
     @Test
     fun documentLoadsAndDisplaysCorrectPageCount() {
-        waitForDocumentLoad()
+        composeTestRule.revealPdfToolbar()
         composeTestRule.onNodeWithTag("PageNumberIndicator")
             .assertIsDisplayed()
     }
 
     @Test
     fun tableOfContentsButton_handlesTabsPaneAndOpensChaptersTab() {
-        waitForDocumentLoad()
+        composeTestRule.revealPdfToolbar()
 
         openNavigationDrawer()
         selectChaptersTabIfTabsPaneIsFirst()
@@ -162,7 +138,7 @@ class PdfViewerScreenTest {
 
     @Test
     fun bookmarkFunctionality_addAndDeleteCurrentPage() {
-        waitForDocumentLoad()
+        composeTestRule.revealPdfToolbar()
 
         openMoreOptions()
         composeTestRule.onNodeWithText(text(R.string.menu_bookmark_this_page)).performClick()
@@ -190,7 +166,7 @@ class PdfViewerScreenTest {
 
     @Test
     fun sliderNavigation_opensAndDisplaysCorrectly() {
-        waitForDocumentLoad()
+        composeTestRule.revealPdfToolbar()
 
         composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_navigate_slider)).performClick()
 
@@ -202,7 +178,7 @@ class PdfViewerScreenTest {
 
     @Test
     fun displayMode_switchesToVerticalScroll() {
-        waitForDocumentLoad()
+        composeTestRule.revealPdfToolbar()
 
         ensurePaginationMode()
 
@@ -219,7 +195,7 @@ class PdfViewerScreenTest {
 
     @Test
     fun displayModeSelectionPersistsReaderPreference() {
-        waitForDocumentLoad()
+        composeTestRule.revealPdfToolbar()
 
         selectReadingMode(text(R.string.menu_reading_mode_paginated))
         waitForDisplayModePreference(DisplayMode.PAGINATION)
@@ -230,7 +206,7 @@ class PdfViewerScreenTest {
 
     @Test
     fun search_uiOpensAndAcceptsQuery() {
-        waitForDocumentLoad()
+        composeTestRule.revealPdfToolbar()
 
         composeTestRule.onNodeWithTag("SearchButton").performClick()
         composeTestRule.waitForIdle()
