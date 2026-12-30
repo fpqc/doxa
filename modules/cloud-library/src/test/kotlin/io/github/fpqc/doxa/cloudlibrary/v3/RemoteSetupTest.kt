@@ -477,6 +477,32 @@ class RemoteSetupTest {
         BookGeneration(binding.libraryId,testBytes.sha(),kotlin.uuid.Uuid.generateV7().toString()),
         testBytes.size.toLong(),"fixture.epub","EPUB",buildJsonObject {},1,predecessor=parent)
 
+    @Test fun addAgainRequiresTheLatestDeletionAndANewGeneration() {
+        val phone = sftp(Fixture())
+        var entry = record()
+        phone.publish(entry,id(),null,testBytes::inputStream) {}
+        val hash = entry.scope.bookHash
+        repeat(3) {
+            assertNull(phone.deletionHead(hash))
+            val plan = phone.prepareRemoval(entry,id(),null,4)
+            assertEquals("complete",phone.removeConfirmed(plan,plan.digest))
+            val head = plan.scope.getValue("tombstone").canonical().sha()
+            assertEquals(head,phone.deletionHead(hash))
+            val next = record(head)
+            assertNotEquals(entry.scope,next.scope)
+            phone.publish(next,id(),null,testBytes::inputStream) {}
+            assertEquals(next,phone.inventory().books[hash])
+            assertTrue(phone.pull(next.scope).streams().isEmpty())
+            assertTrue(runCatching { phone.publish(record(head),id(),null,testBytes::inputStream) {} }.isFailure)
+            entry = next
+        }
+        assertEquals("b",deletionHeadOf(mapOf("b" to null)))
+        assertNull(deletionHeadOf(mapOf("b" to null,"a" to null)))
+        assertNull(deletionHeadOf(mapOf("b" to true,"a" to true)))
+        assertNull(deletionHeadOf(mapOf("b" to true,"a" to null)))
+        assertNull(deletionHeadOf(mapOf("b" to false)))
+    }
+
     private fun publishForRemoval(client: RemoteProvider, name: String): EntryRecord {
         val bytes = name.encodeToByteArray()
         val key = BookGeneration(binding.libraryId, bytes.sha(), kotlin.uuid.Uuid.generateV7().toString())

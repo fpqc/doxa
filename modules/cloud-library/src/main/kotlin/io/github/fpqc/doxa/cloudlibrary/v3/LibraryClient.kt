@@ -175,6 +175,39 @@ internal fun EntryRecord.publication(revision:Long)=buildJsonObject {
     }
 }
 
+/** Only a confirmed new generation may refer to the last deletion. Older helpers
+ * omit head, which is unambiguous only for a single validated tombstone. */
+fun RemoteProvider.deletionHead(hash: String): String? {
+    require(!readOnly && hashName.matches(hash))
+    val revision = cleanRevision()
+    val deleted = linkedMapOf<String, Boolean?>()
+    var occupied = false
+    pages(Command.SCAN, revision, buildJsonObject { put("records", true) }) { row ->
+        if (row["sha256"] != JsonPrimitive(hash)) return@pages
+        when (row.text("kind")) {
+            "leftover" -> Unit
+            "lifecycle" -> {
+                val digest = row.text("digest")
+                require(hashName.matches(digest) && digest !in deleted)
+                deleted[digest] = when (row["head"]) {
+                    null -> null
+                    JsonPrimitive(true) -> true
+                    JsonPrimitive(false) -> false
+                    else -> error("Invalid lifecycle marker")
+                }
+            }
+            else -> occupied = true
+        }
+    }
+    if (occupied || cleanRevision() != revision) return null
+    return deletionHeadOf(deleted)
+}
+
+internal fun deletionHeadOf(deleted: Map<String, Boolean?>): String? {
+    if (null in deleted.values) return deleted.keys.singleOrNull()
+    return deleted.keys.singleOrNull { deleted[it] == true }
+}
+
 fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, input:()->InputStream,
                            previous:Inventory?=null, allowLargeSftp:Boolean=false, beforeCommit:(JsonObject)->Unit):Inventory {
     if (this is io.github.fpqc.doxa.cloudlibrary.v4.OwnerLibrary) {
@@ -185,6 +218,7 @@ fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, inpu
     require(record.damage==null && !readOnly && key.libraryId==state.binding.libraryId)
     val current=discover(previous).inventory
     current.books[key.bookHash]?.let {
+        check(record.data["predecessorTombstoneDigest"] == JsonNull || record == it)
         confirmRecord(it)
         return current
     }

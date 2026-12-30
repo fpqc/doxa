@@ -502,6 +502,7 @@ internal class SftpProvider(
                 if (name.startsWith(".pending-")) continue
                 add("lifecycle/$hash/$name", buildJsonObject {
                     put("kind", "lifecycle"); put("sha256", hash); put("digest", name.removeSuffix(".json"))
+                    put("head", chain.head == JsonPrimitive(name.removeSuffix(".json")))
                 })
             }
             for (g in gens) {
