@@ -81,7 +81,7 @@ class PdfViewerScreenTest {
     }
 
     private fun openNavigationDrawer() {
-        composeTestRule.onNodeWithTag("TocButton").performClick()
+        composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_table_of_contents)).performClick()
         composeTestRule.waitUntil(5_000) {
             composeTestRule.onAllNodesWithText(text(R.string.tab_chapters)).fetchSemanticsNodes().isNotEmpty() &&
                 composeTestRule.onAllNodesWithTag("BookmarksTab").fetchSemanticsNodes().isNotEmpty()
@@ -208,7 +208,7 @@ class PdfViewerScreenTest {
     fun search_uiOpensAndAcceptsQuery() {
         composeTestRule.revealPdfToolbar()
 
-        composeTestRule.onNodeWithTag("SearchButton").performClick()
+        composeTestRule.onNodeWithContentDescription(text(R.string.action_search)).performClick()
         composeTestRule.waitForIdle()
 
         val ocrLanguageText = text(R.string.ocr_language_latin)
