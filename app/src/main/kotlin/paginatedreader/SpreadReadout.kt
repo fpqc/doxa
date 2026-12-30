@@ -1,6 +1,9 @@
 package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -24,14 +27,18 @@ internal class SpreadReadout(
         page.offset(vertical = -with(density) { reserve.roundToPx() })
 
     @Composable
-    fun Frame(index: Int, textMargin: Dp, content: @Composable () -> Unit) {
+    fun Frame(index: Int, textMargin: Dp, paper: Modifier = Modifier, content: @Composable () -> Unit) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().padding(
                 top = if (top) reserve else 0.dp,
                 bottom = if (top) 0.dp else reserve,
             )) { content() }
-            if (label != null) Box(Modifier.align(if (top) Alignment.TopCenter else Alignment.BottomCenter)) {
-                label(index, textMargin)
+            val edge = Modifier.align(if (top) Alignment.TopCenter else Alignment.BottomCenter)
+            if (label != null) {
+                Box(edge) { label(index, textMargin) }
+            } else if (reserve > 0.dp) {
+                // Until counts settle, the reserved strip is still part of the moving paper.
+                Spacer(edge.fillMaxWidth().height(reserve).then(paper))
             }
         }
     }

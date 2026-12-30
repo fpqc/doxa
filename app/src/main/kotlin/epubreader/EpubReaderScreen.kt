@@ -67,6 +67,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -424,7 +425,7 @@ internal fun EpubReaderScreen(
 @SuppressLint("UnusedBoxWithConstraintsScope", "ObsoleteSdkInt", "LocalContextGetResourceValueCall")
 @androidx.annotation.OptIn(UnstableApi::class)
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun EpubReaderHost(
     quoteMigration: EpubQuoteMigration,
@@ -671,7 +672,12 @@ internal fun EpubReaderHost(
     val controlLayout = readerControlsState.layout
     val barSpace = rememberBarSpace()
     val bottomBarTools = controlLayout.forReadingMode(!isNativeVerticalMode).fit(barSpace)[Place.BOTTOM]
-    val bottomChromePadding = bottomPadding + if (bottomBarTools.isEmpty()) 0.dp else SharedReaderEpubBottomBarHeight
+    // In sync mode the system bar animates independently. Keep the overview and
+    // its clipping boundary at their final inset through both zoom directions.
+    val chromeInset = if (prefs.systemUiMode == SystemUiMode.SYNC && !isNativeVerticalMode) {
+        WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
+    } else bottomPadding
+    val bottomChromePadding = chromeInset + if (bottomBarTools.isEmpty()) 0.dp else SharedReaderEpubBottomBarHeight
     val roundedCornerBottomPadding = rememberBottomRoundedCornerPadding(view)
     val pageInfoCornerBottomPadding = roundedCornerBottomPadding.coerceAtMost(8.dp)
 
@@ -4521,7 +4527,7 @@ internal fun EpubReaderHost(
                 EpubReaderBottomBar(
                     isVisible = showBars && !searchState.isSearchActive,
                     panel = controlPanel,
-                    bottomInset = bottomPadding,
+                    bottomInset = chromeInset,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     readerMotionPolicy = motionPolicy
                 )

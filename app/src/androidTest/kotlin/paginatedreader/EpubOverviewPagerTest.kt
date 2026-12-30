@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.paginatedreader
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -16,7 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -26,6 +30,8 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.epubreader.EpubReaderPageSlider
+import io.github.fpqc.doxa.epubreader.EpubTopBarVisibility
+import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import io.github.fpqc.doxa.epubreader.SpreadDisplay
 import io.github.fpqc.doxa.epubreader.cycleSpreadDisplay
 import kotlinx.coroutines.runBlocking
@@ -83,6 +89,64 @@ class EpubOverviewPagerTest {
         compose.runOnIdle { assertEquals(SpreadDisplay.HIDDEN, mode) }
         strip.performTouchInput { click(Offset(2f, center.y)) }
         compose.runOnIdle { assertEquals(SpreadDisplay.CHAPTER, mode) }
+    }
+
+    @Test
+    fun countingKeepsTheReservedEdgeOnThePaper() {
+        var top by mutableStateOf(false)
+        compose.setContent {
+            Box(Modifier.size(140.dp).background(Color.Red).testTag("paper")) {
+                SpreadReadout(32.dp, top).Frame(0, 0.dp, Modifier.background(Color.Blue)) {
+                    Box(Modifier.fillMaxSize().background(Color.Green))
+                }
+            }
+        }
+        for (atTop in listOf(false, true)) {
+            compose.runOnIdle { top = atTop }
+            val image = compose.onNodeWithTag("paper").captureToImage().toPixelMap()
+            assertTrue(image[image.width / 2, if (atTop) 4 else image.height - 5].blue > .95f)
+            assertTrue(image[image.width / 2, image.height / 2].green > .95f)
+        }
+    }
+
+    @Test
+    fun countingSlidesTheTrackAndKeepsTheStatusInsetCovered() {
+        var open by mutableStateOf(true)
+        val progress = PaginationProgress(listOf(3, 1))
+        compose.setContent {
+            Box(Modifier.size(280.dp)) {
+                EpubTopBarVisibility(open, 48.dp, ReaderMotionPolicy(), Modifier) {
+                    Box(Modifier.fillMaxWidth().height(100.dp).testTag("toolbar"))
+                }
+                EpubReaderPageSlider(
+                    progress = if (open) progress else null, overviewOpen = open,
+                    showBookPageCount = true, onOpenChapters = {}, isVisible = open,
+                    totalPages = 100, sliderCurrentPage = 51f, isTwoPageSpread = false,
+                    totalBookPageCount = 100, onScrub = {}, onJumpToPage = {}, onScrubFinished = {},
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+        }
+        val title = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .targetContext.getString(io.github.fpqc.doxa.R.string.paginating_stream)
+        val label = compose.onNodeWithText("$title (0%)")
+        val toolbar = compose.onNodeWithTag("toolbar")
+        val labelY = label.fetchSemanticsNode().boundsInRoot.top
+        val top = toolbar.fetchSemanticsNode().boundsInRoot.top
+        compose.mainClock.autoAdvance = false
+        try {
+            for (enter in listOf(false, true)) {
+                compose.runOnIdle { open = enter }
+                compose.mainClock.advanceTimeBy(if (enter) 96L else 112L)
+                val travel = label.fetchSemanticsNode().boundsInRoot.top - labelY
+                assertTrue(travel > with(compose.density) { 14.dp.toPx() })
+                assertTrue(toolbar.fetchSemanticsNode().boundsInRoot.bottom >= top + with(compose.density) { 47.dp.toPx() })
+                compose.mainClock.advanceTimeBy(240L)
+                if (enter) label.assertExists() else label.assertDoesNotExist()
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
     }
 
     @Test

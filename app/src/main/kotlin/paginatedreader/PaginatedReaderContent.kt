@@ -2074,7 +2074,10 @@ internal fun PaginatedReaderContent(
                                 "spread_slot spread=$spreadIndex books=$spreadBookPages totalBook=$totalBookPageCount twoPage=$isTwoPageSpread"
                             )
                         }
-                        readout.Frame(spreadIndex, horizontalPadding) {
+                        readout.Frame(
+                            spreadIndex, horizontalPadding,
+                            paper = Modifier.background(effectiveBg).then(pageTextureModifier),
+                        ) {
                             // Capture the first book page before any pager zoom or curl, even in RTL.
                             val preview = captureOverviewPage(spreadIndex)
                             if (!isTwoPageSpread) {

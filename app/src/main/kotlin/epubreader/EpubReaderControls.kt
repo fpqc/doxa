@@ -461,14 +461,9 @@ internal fun EpubReaderTopBar(
                 ShadeBrightness(brightness, onBrightnessChange) { showShade = false; onOpenBrightness() }
             })
     }
-    SharedReaderBarVisibility(
-        visible = isVisible,
-        edge = SharedReaderBarEdge.TOP,
-        motionPolicy = readerMotionPolicy,
-        // The host layer insets the chrome so its controls clear the status bar; undoing that
-        // inset here lets the bar's own surface start at the screen edge (topInset then paints
-        // the strip behind the status bar).
-        modifier = modifier.offset(y = -hostTopInset)
+    EpubTopBarVisibility(
+        isVisible, if (paged) topInset else 0.dp, readerMotionPolicy,
+        modifier.offset(y = -hostTopInset),
     ) {
         CompositionLocalProvider(
             LocalSharedStringResolver provides androidSharedStringResolver(context)
@@ -577,6 +572,26 @@ internal fun EpubReaderTopBar(
     return panel
 }
 
+// The overview backdrop starts below the status inset. Slide only the tool rows
+// across that boundary so the toolbar surface covers the inset throughout its fade.
+@Composable
+internal fun EpubTopBarVisibility(
+    visible: Boolean, inset: Dp, policy: ReaderMotionPolicy, modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    val fixed = with(LocalDensity.current) { inset.roundToPx() }
+    val duration = if (fixed > 0) 220 else 200
+    val offset = { height: Int -> (fixed - height).coerceAtMost(0) }
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (policy.animationsEnabled) slideInVertically(tween(duration), offset) + fadeIn(tween(duration))
+            else androidx.compose.animation.EnterTransition.None,
+        exit = if (policy.animationsEnabled) slideOutVertically(tween(duration), offset) + fadeOut(tween(duration))
+            else androidx.compose.animation.ExitTransition.None,
+        modifier = modifier,
+    ) { content() }
+}
+
 @Composable
 internal fun EpubReaderBottomBar(
     isVisible: Boolean,
@@ -661,19 +676,24 @@ internal fun EpubReaderPageSlider(
         epubSliderStepForBookPage(bookPage, isTwoPageSpread, totalBookPageCount)
     }
 
-    // Keep the thumb close to its track throughout the fade.
+    // Freeze the outgoing mode too. Counts can finish during the exit zoom.
+    var lastProgress by remember { mutableStateOf<PaginationProgress?>(null) }
+    if (isVisible) SideEffect { lastProgress = progress }
+    val visibleProgress = if (isVisible) progress else lastProgress
+    // The progress label and track leave as one strip in time with the page zoom.
+    // The interactive slider keeps its short travel so the thumb is never clipped.
     val travel = with(LocalDensity.current) { 12.dp.roundToPx() }
     AnimatedVisibility(
         visible = isVisible,
-        enter = if (readerMotionPolicy.reduceMotion) {
-            androidx.compose.animation.EnterTransition.None
-        } else {
-            slideInVertically(animationSpec = tween(200)) { travel } + fadeIn(animationSpec = tween(200))
+        enter = when {
+            !readerMotionPolicy.animationsEnabled -> androidx.compose.animation.EnterTransition.None
+            visibleProgress != null -> slideInVertically(tween(220)) { it }
+            else -> slideInVertically(tween(200)) { travel } + fadeIn(tween(200))
         },
-        exit = if (readerMotionPolicy.reduceMotion) {
-            androidx.compose.animation.ExitTransition.None
-        } else {
-            slideOutVertically(animationSpec = tween(200)) { travel } + fadeOut(animationSpec = tween(200))
+        exit = when {
+            !readerMotionPolicy.animationsEnabled -> androidx.compose.animation.ExitTransition.None
+            visibleProgress != null -> slideOutVertically(tween(220)) { it }
+            else -> slideOutVertically(tween(200)) { travel } + fadeOut(tween(200))
         },
         // The slide is translated inside the padded slot. Never paint the count over
         // the page-info row or system navigation area during entry or dismissal.
@@ -687,13 +707,13 @@ internal fun EpubReaderPageSlider(
         val frame = if (isVisible) live else lastVisible
         // While counting, the track hides its markers. Reuse that fixed space
         // once per viewport, outside the pages and their measurement path.
-        if (progress != null) {
+        if (visibleProgress != null) {
             Box(Modifier.fillMaxWidth().height(SharedEpubSliderMarkerHeight), contentAlignment = Alignment.Center) {
-                Text(paginationLabel(progress), style = MaterialTheme.typography.labelMedium, color = contentColor)
+                Text(paginationLabel(visibleProgress), style = MaterialTheme.typography.labelMedium, color = contentColor)
             }
         }
         SharedMobileEpubSlider(
-            progress = progress?.let { { it.fraction } },
+            progress = visibleProgress?.let { { it.fraction } },
             useTouchSlop = frame.overview,
             overview = frame.overview,
             returnPage = frame.returnPage,
