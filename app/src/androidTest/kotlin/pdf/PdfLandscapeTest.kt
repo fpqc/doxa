@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.fpqc.doxa.MainViewModel
+import io.github.fpqc.doxa.shared.MobileStartupBehavior
 import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
 import java.io.File
 import org.junit.Assert.assertTrue
@@ -33,6 +34,8 @@ class PdfLandscapeTest {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val prefs = ctx.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
         val before = prefs.all
+        val userPrefs = ctx.getSharedPreferences("reader_user_prefs", Context.MODE_PRIVATE)
+        val startup = userPrefs.getString("startup_behavior", null)
         val file = File.createTempFile("zoom-test", ".pdf", ctx.cacheDir)
         val show = mutableStateOf(true)
         try {
@@ -49,6 +52,9 @@ class PdfLandscapeTest {
                 }
                 file.outputStream().use { pdf.writeTo(it) }
             } finally { pdf.close() }
+            // A restored PDF takes precedence over the URI supplied to the standalone viewer.
+            // Keep the saved session intact, but stop it replacing the grid during this test.
+            userPrefs.edit().putString("startup_behavior", MobileStartupBehavior.HOME.persistedValue).commit()
             savePdfThemeId(ctx, "oled")
             saveDisplayMode(ctx, mode)
             savePdfPageSpreadMode(ctx, spread)
@@ -70,19 +76,28 @@ class PdfLandscapeTest {
                 return bmp
             }
             // Sample the grid away from system UI, zoom labels and page numbers.
-            fun inkWidth(bmp: Bitmap, end: Int = bmp.width): Int {
+            fun inkWidth(bmp: Bitmap, end: Int = bmp.width, requireGrid: Boolean = false): Int {
                 val row = IntArray(end)
                 var widest = 0
                 for (y in bmp.height / 4 until bmp.height * 3 / 4 step 5) {
                     bmp.getPixels(row, 0, end, 0, y, end, 1)
                     var run = 0
                     var marks = 0
+                    var rowMin = Int.MAX_VALUE
                     var rowMax = 0
                     for (pixel in row) {
-                        run = if (android.graphics.Color.red(pixel) > 105) run + 1 else 0
+                        if (android.graphics.Color.red(pixel) > 105) {
+                            run++
+                        } else {
+                            if (run > 0) rowMin = minOf(rowMin, run)
+                            run = 0
+                        }
                         if (run == 1) marks++
                         rowMax = maxOf(rowMax, run)
                     }
+                    // A fitted sheet has ten equal squares per row, a spread has twenty.
+                    // Allow edge antialiasing, but never measure ordinary text as the grid.
+                    if (requireGrid && (run != 0 || (marks != 10 && marks != 20) || rowMax - rowMin > 2)) continue
                     if (marks >= 3 || end < bmp.width) widest = maxOf(widest, rowMax)
                 }
                 return widest
@@ -96,14 +111,17 @@ class PdfLandscapeTest {
                 }
                 assertTrue("OLED margin is not black", android.graphics.Color.BLACK in samples)
             }
+            lateinit var base: Bitmap
+            var originalWidth = 0
             compose.waitUntil(10_000) {
-                val frame = capture("base")
-                inkWidth(frame) in 2..(minOf(frame.width, frame.height) / 20)
+                base = capture("base")
+                originalWidth = inkWidth(base, requireGrid = true)
+                // A square is 1/40 of a sheet's width, at least ~1/80 for two sheets.
+                val shortEdge = minOf(base.width, base.height)
+                originalWidth in (shortEdge / 100)..(shortEdge / 20)
             }
-            val base = capture("base")
             checkBackground(base)
             root.performTouchInput { doubleClick(Offset(width * .34f, height * .47f)) }
-            val originalWidth = inkWidth(base)
             compose.waitUntil(5_000) { inkWidth(capture("zoom")) > originalWidth * 1.7 }
             val zoom = capture("zoom")
             checkBackground(zoom)
@@ -112,6 +130,7 @@ class PdfLandscapeTest {
             }
         } finally {
             show.value = false
+            userPrefs.edit().putString("startup_behavior", startup).commit()
             compose.waitForIdle()
             file.delete()
             val edit = prefs.edit()
