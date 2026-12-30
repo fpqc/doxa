@@ -8,13 +8,10 @@
 package io.github.fpqc.doxa.epubreader
 
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
@@ -39,8 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import io.github.fpqc.doxa.shared.ui.SharedReaderEpubBottomBarHeight
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.R
@@ -49,6 +44,7 @@ import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.EpubChapter
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.IPaginator
+import io.github.fpqc.doxa.paginatedreader.OverviewChrome
 import io.github.fpqc.doxa.paginatedreader.SpreadReadout
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
@@ -139,7 +135,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     currentEpubJumpLocatorFn: () -> SharedReaderLocator?,
     paginatedJumpLocatorForPageFn: (Int, Locator?, Int?, Boolean) -> SharedReaderLocator?,
     recordEpubJumpFn: (SharedReaderLocator?, SharedReaderLocator?) -> Unit,
-    bottomToolbarEmpty: Boolean,
+    overviewChrome: OverviewChrome,
     paginatedJump: PaginatedJump,
     verticalPreview: EpubOverviewReturn? = null,
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
@@ -452,13 +448,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
 
                     RenderMode.PAGINATED -> {
                         val tapHint = if (BuildConfig.BUILD_TYPE == "fastRelease") rememberPageTurnHint() else null
-                        // Center the preview in the reclaimed space without remeasuring the reading page.
-                        val overviewOffset by animateDpAsState(
-                            if (bottomToolbarEmpty && onOverviewPageSelected != null)
-                                SharedReaderEpubBottomBarHeight / 2 else 0.dp,
-                            animationSpec = tween(motionPolicy.durationMillis(220)),
-                            label = "Overview vertical position"
-                        )
                         val pageInfoReserve = if (
                             shouldReserveEpubPageInfoBarSpace(prefs.pageInfoMode, showBars, false)
                         ) pageInfoBarHeight else 0.dp
@@ -466,7 +455,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                         BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .offset { IntOffset(0, overviewOffset.roundToPx()) }
                                 .then(if (tapHint != null && onOverviewPageSelected == null && !showBars &&
                                     !navigation.showFormatAdjustmentBars && prefs.tapToNavigateEnabled
                                 ) tapHint.observeEdges(paginatedPagerState, prefs.rightToLeftPagination) else Modifier)
@@ -477,8 +465,8 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 isPagerInitialized = isPagerInitialized,
                                 paginatedJump = paginatedJump,
                                 captureOverviewPage = captureOverviewPage,
-                                readout = remember(pageInfoReserve, prefs.pageInfoPosition, spreadLabel) {
-                                    SpreadReadout(pageInfoReserve, prefs.pageInfoPosition == PageInfoPosition.TOP, spreadLabel)
+                                readout = remember(pageInfoReserve, prefs.pageInfoPosition, spreadLabel, overviewChrome) {
+                                    SpreadReadout(pageInfoReserve, prefs.pageInfoPosition == PageInfoPosition.TOP, overviewChrome, spreadLabel)
                                 },
                                 bookmarkCorner = bookmarkCorner,
                                 onOverviewPageSelected = onOverviewPageSelected,

@@ -237,6 +237,9 @@ import io.github.fpqc.doxa.shared.ui.SharedEpubSliderMarkerHeight
 import io.github.fpqc.doxa.shared.ui.SharedEpubSliderRowHeight
 import io.github.fpqc.doxa.shared.ui.SharedReaderPageInfoBarSidePadding
 import io.github.fpqc.doxa.shared.ui.SharedReaderEpubBottomBarHeight
+import io.github.fpqc.doxa.shared.ui.SharedReaderEpubTopBarHeight
+import io.github.fpqc.doxa.shared.ui.SharedReaderTabStripHeight
+import io.github.fpqc.doxa.paginatedreader.OverviewChrome
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubMediaOverlayBottomPadding
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubPageInfoBarContentHeight
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubPageInfoCornerClearance
@@ -3074,6 +3077,33 @@ internal fun EpubReaderHost(
         }
     }
 
+    val showTextTabs = !searchState.isSearchActive && uiState.isTabsEnabled &&
+        uiState.textOpenTabs.isNotEmpty() && !reflowSession
+    val searchPreview = searchState.isSearchActive && !searchState.showSearchResultsPanel &&
+        searchState.currentSearchResultIndex in searchState.searchResults.indices
+    val hiddenReadout = spreadDisplay == SpreadDisplay.HIDDEN ||
+        !shouldShowEpubPageInfoBar(prefs.pageInfoMode, true)
+    val overviewCaption: @Composable (Int) -> String? = { spread ->
+        if (pageWaitState != PageWait.NONE) null else spreadCaption(
+            paginator as? BookPaginator, spread, isTwoPageSpread, activeSection, chapters, searchPreview
+        )
+    }
+    val searchStacked = configuration.screenWidthDp < 340 || density.fontScale > 1.25f
+    val abovePaper = SharedReaderEpubTopBarHeight + when {
+        searchPreview -> if (searchStacked) 88.dp else 48.dp
+        showTextTabs -> SharedReaderTabStripHeight
+        else -> 0.dp
+    }
+    val belowPaper = bottomChromePadding + SharedEpubSliderRowHeight + SharedEpubSliderMarkerHeight
+    val captionCenter = when {
+        searchPreview -> 44.dp
+        hiddenReadout && !searchState.isSearchActive -> 24.dp
+        else -> 0.dp
+    }
+    val overviewChrome = remember(abovePaper, belowPaper, captionCenter, overviewCaption) {
+        OverviewChrome(abovePaper, belowPaper, captionCenter, overviewCaption)
+    }
+
     // Keep the render callbacks out of the already large scaffold content method.
     val renderSurfaces: @Composable () -> Unit = {
         renderState.EpubReaderRenderSurfaces(
@@ -3111,7 +3141,7 @@ internal fun EpubReaderHost(
             currentEpubJumpLocatorFn = ::currentEpubJumpLocator,
             paginatedJumpLocatorForPageFn = ::paginatedJumpLocatorForPage,
             recordEpubJumpFn = ::recordEpubJump,
-            bottomToolbarEmpty = bottomBarTools.isEmpty(),
+            overviewChrome = overviewChrome,
             paginatedJump = paginatedJump,
             verticalPreview = verticalPreview,
             captureOverviewPage = { spread ->
@@ -3546,9 +3576,7 @@ internal fun EpubReaderHost(
             overviewJump = ::jumpInOverview,
         )
         // Only the reflow reader's own tab set, and never for a reflow view (see reflowSession).
-        val textTabStrip: (@Composable () -> Unit)? = if (
-            !searchState.isSearchActive && uiState.isTabsEnabled && uiState.textOpenTabs.isNotEmpty() && !reflowSession
-        ) {
+        val textTabStrip: (@Composable () -> Unit)? = if (showTextTabs) {
             {
                 io.github.fpqc.doxa.shared.ui.SharedReaderTabStrip(
                     tabs = remember(uiState.textOpenTabs, uiState.usePdfFileNameAsDisplayName) {

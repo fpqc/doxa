@@ -2030,6 +2030,7 @@ internal fun PaginatedReaderContent(
                             retainedStyle = if (retained == null) null else retainedStyle,
                         )
                     EpubOverviewPager(
+                        chrome = readout.overview,
                         jump = paginatedJump,
                         retainedPageModifier = { index, motion -> Modifier.readerFace(index, motion) },
                         turnAnimation = residentTurnAnimation,

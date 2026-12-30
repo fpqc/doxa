@@ -9,6 +9,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.epub.EpubChapter
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 
 internal enum class SpreadDisplay(val action: Int) {
@@ -71,4 +72,29 @@ internal fun EpubSpreadReadout(
         "%.1f%%".format(value)
     }
     EpubPageInfoRow(label, percent, ink, mode == SpreadDisplay.BOOK, onToggle = null)
+}
+
+/** The fixed overview caption describes the settled spread, including a return
+ * to the search origin or a manual swipe away from the highlighted result. */
+@Composable
+internal fun spreadCaption(
+    book: BookPaginator?,
+    spread: Int,
+    paired: Boolean,
+    section: ReaderSection?,
+    chapters: List<EpubChapter>,
+    search: Boolean,
+): String? {
+    if (book == null) return null
+    val first = book.spreads.visibleBookPages(spread, book.totalPageCount, paired).firstOrNull() ?: return null
+    val chapter = book.findChapterIndexForPage(first) ?: return null
+    if (search) {
+        val title = section?.takeIf { first in it.pages }?.marker?.title?.takeIf { it.isNotBlank() }
+            ?: chapters.getOrNull(chapter)?.title?.takeIf { it.isNotBlank() }
+            ?: stringResource(R.string.chapter_number, chapter + 1)
+        return title + " · " + stringResource(R.string.library_content_search_page, first + 1)
+    }
+    val left = remainingPages(first, section?.pages, book.chapterStartPageIndices[chapter], book.chapterPageCounts[chapter])
+        ?: return null
+    return pluralStringResource(R.plurals.epub_chapter_pages_left, left, left)
 }

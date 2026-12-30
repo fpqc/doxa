@@ -196,17 +196,20 @@ internal fun EpubReaderSearchOverlay(
             Surface(strip().fillMaxWidth()) {
                 Column(Modifier.padding(bottom = bottomInset).semantics { liveRegion = LiveRegionMode.Polite },
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    val location = if (pageWait != PageWait.NONE) {
-                        stringResource(R.string.paginating_stream)
-                    } else if (session.dragged) {
-                        stringResource(R.string.library_content_search_page, visiblePage() + 1)
-                    } else if (session.atOrigin) {
-                        session.origin?.pageIndex?.let { stringResource(R.string.library_content_search_page, it + 1) }
-                            ?: stringResource(R.string.library_content_search_chapter, (session.origin?.chapterIndex ?: 0) + 1)
-                    } else SearchLocation(hit, book, pageWait)
-                    Text(listOf(if (session.atOrigin || session.dragged) "" else hit.locationTitle, location).filter { it.isNotBlank() }
-                        .joinToString("  \u00b7  "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                    // Paginated overview has a fixed caption under the paper.
+                    if (!abovePreview || pageWait != PageWait.NONE) {
+                        val location = if (pageWait != PageWait.NONE) {
+                            stringResource(R.string.paginating_stream)
+                        } else if (session.dragged) {
+                            stringResource(R.string.library_content_search_page, visiblePage() + 1)
+                        } else if (session.atOrigin) {
+                            session.origin?.pageIndex?.let { stringResource(R.string.library_content_search_page, it + 1) }
+                                ?: stringResource(R.string.library_content_search_chapter, (session.origin?.chapterIndex ?: 0) + 1)
+                        } else SearchLocation(hit, book, pageWait)
+                        Text(listOf(if (session.atOrigin || session.dragged) "" else hit.locationTitle, location).filter { it.isNotBlank() }
+                            .joinToString("  \u00b7  "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                    }
                     val ordinal = pluralStringResource(R.plurals.epub_query_ordinal, hits.size, index + 1, hits.size)
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                         val width = maxWidth

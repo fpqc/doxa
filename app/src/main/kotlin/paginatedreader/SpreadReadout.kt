@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.offset
 internal class SpreadReadout(
     val reserve: Dp = 0.dp,
     val top: Boolean = false,
+    val overview: OverviewChrome? = null,
     val label: @Composable (Int) -> Unit = {},
 ) {
     fun bodyConstraints(page: Constraints, density: Density): Constraints =

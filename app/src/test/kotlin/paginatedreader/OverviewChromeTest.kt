@@ -1,0 +1,27 @@
+package io.github.fpqc.doxa.paginatedreader
+
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OverviewChromeTest {
+    @Test fun keepPaperAndCaptionBetweenTheBars() {
+        for ((w, h) in listOf(448 to 946, 998 to 412, 320 to 568, 712 to 320)) {
+            for (toolbar in listOf(0, 45)) for (caption in listOf(24, 44)) {
+                val chrome = OverviewChrome(103.dp, (132 + toolbar).dp, caption.dp) { null }
+                val frame = previewFrame(w.dp, h.dp, chrome)
+                val paperBottom = frame.top + h.dp * frame.scale
+                assertTrue(frame.top >= chrome.toolsAbove)
+                if (h == 320) {
+                    assertEquals(0.dp, frame.captionCenter)
+                    assertTrue(paperBottom <= h.dp - chrome.toolsBelow)
+                    continue
+                }
+                assertTrue(frame.captionCenter >= paperBottom + 23.dp)
+                assertTrue(frame.captionCenter + 16.dp <= h.dp - chrome.toolsBelow)
+                if (h >= 568) assertEquals(caption.toFloat(), (frame.captionCenter - paperBottom).value, .01f)
+            }
+        }
+    }
+}

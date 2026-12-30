@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerSnapDistance
@@ -66,6 +70,7 @@ internal fun EpubOverviewPager(
     jump: PaginatedJump? = null,
     retainedPageModifier: (Int, ResidentMotion) -> Modifier = { _, _ -> Modifier },
     turnAnimation: Boolean = true,
+    chrome: OverviewChrome? = null,
     page: @Composable (index: Int, reading: Boolean) -> Unit,
 ) {
     val progress by animateFloatAsState(
@@ -83,7 +88,9 @@ internal fun EpubOverviewPager(
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val pageWidth = constraints.maxWidth
         val pageHeight = constraints.maxHeight
-        val inset = maxWidth * (0.15f * progress)
+        val preview = previewFrame(maxWidth, maxHeight, chrome)
+        val inset = maxWidth * ((1f - preview.scale) * .5f * progress)
+        val targetTop = with(LocalDensity.current) { preview.top.roundToPx() }
         val previewShape = remember(progress) { RoundedCornerShape(overviewCornerRadius(progress)) }
         val density = LocalDensity.current.density
         val overviewFling = if (onSelect != null && animationMillis != 0) {
@@ -100,6 +107,10 @@ internal fun EpubOverviewPager(
             modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer).then(
                 if (overviewFling != null) Modifier.observeOverviewTouches(overviewFling) else Modifier
             ),
+            verticalAlignment = Alignment.Vertical { size, space ->
+                val center = (space - size) / 2
+                center + ((targetTop - (pageHeight * (1f - preview.scale) / 2f)) * progress).toInt()
+            },
             contentPadding = PaddingValues(horizontal = inset),
             pageSpacing = overviewPreviewGap(maxWidth) * progress,
             beyondViewportPageCount = 1,
@@ -152,6 +163,23 @@ internal fun EpubOverviewPager(
                 if (!reading) {
                     Box(Modifier.align(AbsoluteAlignment.TopRight)) { bookmarkCorner(index) }
                 }
+            }
+        }
+        // A single caption stays still while the strip is dragged. It follows
+        // the new logical page only when snapping finishes.
+        if (progress == 1f && onSelect != null && chrome != null && preview.captionCenter > 0.dp) {
+            val slot = state.settledPage
+            chrome.caption(pageForSlot?.invoke(slot) ?: slot)?.let { text ->
+                Text(
+                    text,
+                    modifier = Modifier.align(Alignment.Center)
+                        .offset(y = preview.captionCenter - maxHeight / 2)
+                        .padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

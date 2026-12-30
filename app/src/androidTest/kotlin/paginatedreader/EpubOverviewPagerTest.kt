@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -34,6 +35,38 @@ import org.junit.Test
 
 class EpubOverviewPagerTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun captionClearsControlsWithAndWithoutBottomToolbar() {
+        var wide by mutableStateOf(false)
+        var toolbar by mutableStateOf(false)
+        var search by mutableStateOf(false)
+        compose.setContent {
+            val pager = rememberPagerState(initialPage = 1) { 3 }
+            val chrome = OverviewChrome(
+                55.dp, if (toolbar) 153.dp else 108.dp, if (search) 44.dp else 24.dp,
+            ) { if (search) "Chapter · Page ${it + 1}" else "Pages left" }
+            Box(Modifier.size(if (wide) 340.dp else 280.dp, if (wide) 320.dp else 480.dp)
+                .testTag("viewport")) {
+                EpubOverviewPager(
+                    state = pager, modifier = Modifier.fillMaxSize(), reverseLayout = false,
+                    bookmarkCorner = {}, onSelect = {}, animationMillis = 0, chrome = chrome,
+                ) { index, _ -> Box(Modifier.fillMaxSize().testTag("paper-$index")) }
+            }
+        }
+        for (horizontal in listOf(false, true)) for (tools in listOf(false, true)) for (finding in listOf(false, true)) {
+            compose.runOnIdle { wide = horizontal; toolbar = tools; search = finding }
+            compose.waitForIdle()
+            val viewport = compose.onNodeWithTag("viewport").fetchSemanticsNode().boundsInRoot
+            val paper = compose.onNodeWithTag("paper-1").fetchSemanticsNode().boundsInRoot
+            val caption = compose.onNodeWithText(if (finding) "Chapter · Page 2" else "Pages left")
+                .fetchSemanticsNode().boundsInRoot
+            val reserved = with(compose.density) { (if (tools) 153.dp else 108.dp).toPx() }
+            assertEquals(viewport.center.x, caption.center.x, 2f)
+            assertTrue("caption $caption under $paper", caption.top > paper.bottom)
+            assertTrue("caption $caption above controls", caption.bottom < viewport.bottom - reserved)
+        }
+    }
 
     @Test
     fun readoutCyclesAcrossTheEntireStripIncludingWhenHidden() {
