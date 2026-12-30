@@ -36,6 +36,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.shared.SearchResult
 import io.github.fpqc.doxa.applyBookReplacementsToHtmlDocument
 import io.github.fpqc.doxa.epub.EpubChapter
@@ -198,6 +199,9 @@ class BookPaginator(
     reflowTarget: Locator? = null,
 ) : IPaginator {
     private val pageProto = proto.withBookFonts(fontFamilyMap)
+    private val stylesheets = PaginationStylesheets(
+        userAgentStylesheet, bookCss, textStyle.fontSize.value, density.density, constraints, sourceSpine != null, isDarkTheme
+    )
     internal val spreads = ReadingSpreads()
     internal val browsing = MutableStateFlow(false)
     internal val opening = reflowTarget?.let { OpeningPages(it) }
@@ -1039,11 +1043,13 @@ class BookPaginator(
                     Timber.tag("ReflowPaginationDiag").d("getSpineBlocks: Lazy loading content from disk for chapter $spineIndex: ${file.name} (${file.length()} bytes)")
                     try {
                         htmlToParse = file.readText()
-                        val lazyHtmlHasProductEzoic = htmlToParse.contains("productEzoicAds", ignoreCase = true)
-                        Timber.tag("HtmlImportDebug").d(
-                            "paginator_lazy_html_loaded bookId=$bookId chapter=$spineIndex file=${file.absolutePath} " +
-                                "fileBytes=${file.length()} htmlChars=${htmlToParse.length} productEzoic=$lazyHtmlHasProductEzoic"
-                        )
+                        if (BuildConfig.DEBUG) {
+                            val lazyHtmlHasProductEzoic = htmlToParse.contains("productEzoicAds", ignoreCase = true)
+                            Timber.tag("HtmlImportDebug").d(
+                                "paginator_lazy_html_loaded bookId=$bookId chapter=$spineIndex file=${file.absolutePath} " +
+                                    "fileBytes=${file.length()} htmlChars=${htmlToParse.length} productEzoic=$lazyHtmlHasProductEzoic"
+                            )
+                        }
                     } catch (e: Exception) {
                         Timber.tag("ReflowPaginationDiag").e(e, "Failed to read lazy HTML file")
                     }
@@ -1052,28 +1058,32 @@ class BookPaginator(
                 }
             }
 
-            val txtTraceContainsPreWrap = htmlToParse.contains("white-space: pre-wrap") || htmlToParse.contains("white-space:pre-wrap")
-            val txtTraceContainsAlbumMarker = htmlToParse.contains("===========CD 1=============")
-            Timber.tag(TxtFormatTraceTag).d(
-                "event=android_paginator_html_input bookId=$bookId chapter=$spineIndex title=${chapter.title.txtFormatTracePreview()} " +
-                    "htmlChars=${htmlToParse.length} newlines=${htmlToParse.count { it == '\n' }} " +
-                    "plainChars=${chapter.plainTextCharacterCount()} containsPreWrap=$txtTraceContainsPreWrap " +
-                    "containsAlbumMarker=$txtTraceContainsAlbumMarker preview=${htmlToParse.txtFormatTracePreview()}"
-            )
+            if (BuildConfig.DEBUG) {
+                val txtTraceContainsPreWrap = htmlToParse.contains("white-space: pre-wrap") || htmlToParse.contains("white-space:pre-wrap")
+                val txtTraceContainsAlbumMarker = htmlToParse.contains("===========CD 1=============")
+                Timber.tag(TxtFormatTraceTag).d(
+                    "event=android_paginator_html_input bookId=$bookId chapter=$spineIndex title=${chapter.title.txtFormatTracePreview()} " +
+                        "htmlChars=${htmlToParse.length} newlines=${htmlToParse.count { it == '\n' }} " +
+                        "plainChars=${chapter.plainTextCharacterCount()} containsPreWrap=$txtTraceContainsPreWrap " +
+                        "containsAlbumMarker=$txtTraceContainsAlbumMarker preview=${htmlToParse.txtFormatTracePreview()}"
+                )
+            }
             val document = parseBookHtml(htmlToParse, chapter.absPath)
             document.outputSettings().prettyPrint(false)
-            val htmlInputHasProductEzoic = htmlToParse.contains("productEzoicAds", ignoreCase = true)
-            val parsedBlockedNodeCount = document.select("script, style, noscript, template").size
-            val parsedBodyTextHasProductEzoic = document.body().text().contains("productEzoicAds", ignoreCase = true)
-            Timber.tag("HtmlImportDebug").d(
-                "paginator_jsoup_parsed bookId=$bookId chapter=$spineIndex htmlChars=${htmlToParse.length} " +
-                    "scriptNodes=$parsedBlockedNodeCount bodyTextHasProductEzoic=$parsedBodyTextHasProductEzoic " +
-                    "htmlHasProductEzoic=$htmlInputHasProductEzoic"
-            )
-            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                "html_parse_input chapter=$spineIndex htmlChars=${htmlToParse.length} " +
-                    document.readerHtmlLinkDiagSummary()
-            )
+            if (BuildConfig.DEBUG) {
+                val htmlInputHasProductEzoic = htmlToParse.contains("productEzoicAds", ignoreCase = true)
+                val parsedBlockedNodeCount = document.select("script, style, noscript, template").size
+                val parsedBodyTextHasProductEzoic = document.body().text().contains("productEzoicAds", ignoreCase = true)
+                Timber.tag("HtmlImportDebug").d(
+                    "paginator_jsoup_parsed bookId=$bookId chapter=$spineIndex htmlChars=${htmlToParse.length} " +
+                        "scriptNodes=$parsedBlockedNodeCount bodyTextHasProductEzoic=$parsedBodyTextHasProductEzoic " +
+                        "htmlHasProductEzoic=$htmlInputHasProductEzoic"
+                )
+                Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
+                    "html_parse_input chapter=$spineIndex htmlChars=${htmlToParse.length} " +
+                        document.readerHtmlLinkDiagSummary()
+                )
+            }
             val mathElements = document.select("math")
             val svgResults = mutableMapOf<String, String>()
 
@@ -1097,28 +1107,19 @@ class BookPaginator(
             )
             val processedHtml = document.outerHtml()
 
-            val media = if (sourceSpine != null) SourceMedia() else null
-            val dark = sourceSpine != null && isDarkTheme
-            var parsingCssRules = OptimizedCssRules()
-            val uaResult = CssParser.parse(cssContent = userAgentStylesheet, cssPath = null, baseFontSizeSp = textStyle.fontSize.value, density = density.density, constraints = constraints, isDarkTheme = dark, adaptThemeColors = false, media = media)
-            parsingCssRules = parsingCssRules.merge(uaResult.rules)
-            bookCss.forEach { (path, content) ->
-                val bookCssResult = CssParser.parse(cssContent = content, cssPath = path, baseFontSizeSp = textStyle.fontSize.value, density = density.density, constraints = constraints, isDarkTheme = dark, adaptThemeColors = false, media = media)
-                parsingCssRules = parsingCssRules.merge(bookCssResult.rules)
+            if (BuildConfig.DEBUG) {
+                val txtTraceProcessedHasInlinePreWrap = processedHtml.contains("white-space: pre-wrap !important")
+                Timber.tag(TxtFormatTraceTag).d(
+                    "event=android_paginator_processed_html bookId=$bookId chapter=$spineIndex " +
+                        "htmlChars=${processedHtml.length} newlines=${processedHtml.count { it == '\n' }} " +
+                        "containsInlinePreWrap=$txtTraceProcessedHasInlinePreWrap " +
+                        "containsAlbumMarker=${processedHtml.contains("===========CD 1=============")} " +
+                        "preview=${processedHtml.txtFormatTracePreview()}"
+                )
             }
-
-            val txtTraceProcessedHasInlinePreWrap = processedHtml.contains("white-space: pre-wrap !important")
-            Timber.tag(TxtFormatTraceTag).d(
-                "event=android_paginator_processed_html bookId=$bookId chapter=$spineIndex " +
-                    "htmlChars=${processedHtml.length} newlines=${processedHtml.count { it == '\n' }} " +
-                    "containsInlinePreWrap=$txtTraceProcessedHasInlinePreWrap " +
-                    "containsAlbumMarker=${processedHtml.contains("===========CD 1=============")} " +
-                    "preview=${processedHtml.txtFormatTracePreview()}"
-            )
-
             val semanticBlocks = androidHtmlToSemanticBlocks(
                 html = processedHtml, bookLanguage = bookLanguage,
-                cssRules = parsingCssRules,
+                cssRules = stylesheets.rules,
                 textStyle = textStyle.copy(color = Color.Black),
                 chapterAbsPath = chapter.absPath,
                 extractionBasePath = extractionBasePath,
@@ -1126,24 +1127,25 @@ class BookPaginator(
                 fontFamilyMap = fontFamilyMap,
                 constraints = constraints,
                 mathSvgCache = svgResults,
-                adaptThemeColors = false, media = media, dark = dark,
+                adaptThemeColors = false, media = stylesheets.chapterMedia(), dark = stylesheets.dark,
                 work = if (sourceSpine != null) HtmlWork(SOURCE_WORK_BUDGET, sourceWorkers()) else null
             )
             Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
                 "semantic_parse_result chapter=$spineIndex " +
                     semanticBlocks.readerSemanticLinkDiagSummary()
             )
-            val firstTxtSemantic = semanticBlocks.filterIsInstance<SemanticTextBlock>()
-                .firstOrNull { it.text.contains("===========CD 1=============") || it.text.contains("[ID]") }
-            Timber.tag(TxtFormatTraceTag).d(
-                "event=android_paginator_semantic_result bookId=$bookId chapter=$spineIndex " +
-                    "textBlocks=${semanticBlocks.filterIsInstance<SemanticTextBlock>().size} " +
-                    "firstTxtChars=${firstTxtSemantic?.text?.length ?: 0} " +
-                    "firstTxtNewlines=${firstTxtSemantic?.text?.count { it == '\n' } ?: 0} " +
-                    "firstTxtHasRepeatedSpaces=${firstTxtSemantic?.text?.let { Regex(" {2,}").containsMatchIn(it) } == true} " +
-                    "preview=${firstTxtSemantic?.text.orEmpty().txtFormatTracePreview()}"
-            )
-
+            if (BuildConfig.DEBUG) {
+                val firstTxtSemantic = semanticBlocks.filterIsInstance<SemanticTextBlock>()
+                    .firstOrNull { it.text.contains("===========CD 1=============") || it.text.contains("[ID]") }
+                Timber.tag(TxtFormatTraceTag).d(
+                    "event=android_paginator_semantic_result bookId=$bookId chapter=$spineIndex " +
+                        "textBlocks=${semanticBlocks.filterIsInstance<SemanticTextBlock>().size} " +
+                        "firstTxtChars=${firstTxtSemantic?.text?.length ?: 0} " +
+                        "firstTxtNewlines=${firstTxtSemantic?.text?.count { it == '\n' } ?: 0} " +
+                        "firstTxtHasRepeatedSpaces=${firstTxtSemantic?.text?.let { Regex(" {2,}").containsMatchIn(it) } == true} " +
+                        "preview=${firstTxtSemantic?.text.orEmpty().txtFormatTracePreview()}"
+                )
+            }
             withContext(NonCancellable + Dispatchers.IO) {
                 try {
                     val protoBytes = proto.encodeToByteArray(semanticBlocks)
