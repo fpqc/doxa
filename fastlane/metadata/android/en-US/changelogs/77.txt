@@ -1,0 +1,1 @@
+Doxa 1.0 RC1 requires Android 15 or newer. Share a Cloud Library with QR invitations while keeping notes, bookmarks and reading positions separate. Customize your reader controls, skim pages in overview and bookmark audiobook chapters. If you used a pre-v4 test library, keep a backup and choose a new, empty server folder.

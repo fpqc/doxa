@@ -17,6 +17,10 @@ Release a dependable reader on Android 15 and later. Local reading must work wit
 | 5 | Finish [F-Droid preparation](#f-droid-preparation) and freeze the candidate. | Retain the exact source revisions, signing choice, APK and helper digests, build log and test record. |
 | 6 | **Last before submission**, run [I7 on a Raspberry Pi 4](specs/doxa-remote.md#one-time-acceptance-before-100) once on each OS width. | Record target detection, install, hash, stage, commit, byte-identical read and kill-during-commit recovery on 64-bit and 32-bit systems. Use disposable libraries. |
 
+### Release order
+
+Use `v1.0.0-rc1` for the GitHub prerelease and Android version code **77**. Give every subsequent candidate a higher code. Publish `v1.0.0` as **Latest** with a code higher than every candidate (**78** if RC1 is the last). Keep the Libre package and signing identity unchanged for in-place upgrades. The `-libre` suffix belongs to the Android build label only.
+
 ### F-Droid preparation
 
 - Use **Libre**, package `io.github.fpqc.doxa.libre`. Check the package, minimum SDK, version and changelog against the built manifest. Replace inherited listing images with current Libre screens using books cleared for redistribution.
