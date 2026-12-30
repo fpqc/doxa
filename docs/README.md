@@ -8,7 +8,10 @@
 | Adjust type, margins or colors, or move a reader control | [Settings and reader controls](settings-guide.md) |
 | Browse pages without moving the narrator | [Read Aloud and Sync](voice-and-speech.md#browsing-while-listening) |
 | Keep books on my own server or remove a download safely | [Cloud Library](cloud-library.md) |
-| Set up my server login or add another phone | [SSH keys and device enrollment](ssh-access.md) |
+| Connect a first phone or invite another device | [Enroll a device](ssh-access.md) |
+| Use my Windows or Linux PC as the server | [How to host on your own PC at home](hosting/home-pc.md) |
+| Set up a server and a first login | [Hosting guides](hosting/README.md) · [Server prerequisites](ssh-server.md) |
+| Restore access, manage keys or revoke a lost device | [Access and recovery](ssh-management.md) |
 | See where my books, voice requests and credentials go | [Privacy and backups](PRIVACY.md) |
 
 A local import works offline. A linked folder can keep reading data beside your files. Cloud Library connects Doxa to a dedicated SSH folder. An OPDS catalog is a separate place to find and download books.

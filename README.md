@@ -1,11 +1,14 @@
 <div align="center">
   <h1><img src="tools/app-icon/png/branding/icon-128.png" width="48" height="48" align="absmiddle" alt=""/> Doxa</h1>
   <p>An opinionated reader.</p>
-  <img src="docs/doxa-concept.png" alt="Doxa concept sheet with the open-book delta emblem and Doxa-tan reading in a library."/>
 </div>
 
 ## Doxa? What's that?
 A configurable Android ebook reader for people who like to keep reading on the treadmill or the can. That's what text-to-speech is for.
+
+<div align="center">
+  <img src="docs/doxa-concept.png" alt="Doxa concept sheet with the open-book delta emblem and Doxa-tan reading in a library."/>
+</div>
 
 Current builds require Android 15 (API 35) or later.
 
@@ -39,11 +42,11 @@ In this [16-second demo with sound](docs/demos/read-aloud-sync.mp4?raw=1), a lon
 
 ## Cloud Library
 
-Read locally without a Doxa account. To use your own SSH server, [set up a personal SFTP library](docs/ssh-access.md#sftp-only) or use Libre to [install Cloud Librarian](docs/ssh-access.md#first-phone). Android uses schema 4. Older test libraries need a separate folder.
+Read locally without a Doxa account. To use your own SSH server, [set up a personal SFTP library](docs/ssh-access.md#use-personal-sftp-instead) or use Libre to [install Cloud Librarian](docs/ssh-access.md#how-to-enroll-the-owners-first-device). Android uses schema 4. Older test libraries need a separate folder.
 
-With Cloud Librarian you can [link your other devices by QR code](docs/ssh-access.md#another-phone). Linked devices share one reading history and follow the permissions of that user. The owner, Friends and Managers can each link more devices to the same profile. To enable QR linking, [allow Doxa to manage a marked section](docs/ssh-access.md#enable-qr-invitations-on-the-server) of `~/.ssh/authorized_keys`. If OpenSSH already reads that file, no root access or sshd changes are needed.
+With Cloud Librarian you can [link your other devices by QR code](docs/ssh-access.md#how-to-enroll-another-device). Linked devices share one reading history and follow the permissions of that user. The owner, Friends and Managers can each link more devices to the same profile. To enable QR linking, [allow Doxa to manage a marked section](docs/ssh-server.md#enable-qr-invitations-on-the-server) of `~/.ssh/authorized_keys`. If OpenSSH already reads that file, no root access or sshd changes are needed.
 
-To give another linked owner phone its own SSH login for server administration, [add an Owner key](docs/ssh-access.md#add-an-administrator). Ordinary reading and syncing use the restricted device key.
+To give another linked owner phone its own SSH login for server administration, [add an Owner key](docs/ssh-management.md#add-an-owner-key). Ordinary reading and syncing use the restricted device key.
 
 ## Core Features from upstream
 

@@ -2,7 +2,7 @@
 
 **Confirmed for 1.0 · [Cloud Library v4](specs/doxa-remote-v4.md).** Share a collection without sharing a reading position. An owner can keep using a personal library. A second reader can open the same book and see a different page, different notes and different shelves.
 
-Android now uses schema 4 for personal SFTP and Cloud Librarian owner connections. [Linking a second phone](ssh-access.md#another-phone) grants access to the same owner profile. Guest, Friend and Manager enrollment and the [three Owner setup paths](ssh-access.md) still need two-phone release validation. Keep v3 as a private test baseline.
+Android now uses schema 4 for personal SFTP and Cloud Librarian owner connections. [Linking a second phone](ssh-access.md#how-to-enroll-another-device) grants access to the same owner profile. Guest, Friend and Manager enrollment and the [three Owner setup paths](ssh-access.md) still need two-phone release validation. Keep v3 as a private test baseline.
 
 ## Before 1.0
 
@@ -35,7 +35,7 @@ Use [these milestones](specs/doxa-remote-v4.md#from-v3-to-v4) for development on
 1. **3.1 · Personal library.** Create and reopen a schema 4 store over SFTP. Verify stable library and owner IDs, immutable transfers and a shared scan independent of other readers.
 2. **3.2 · Cloud Librarian.** Bind the stable gate to a revocable roster. Verify the same store through the helper and reject stale credentials.
 3. **3.3 · Reading data and shelves.** The [internal cloud module](specs/doxa-remote-v4.md#checkpoint-33--reading-data-shelves-and-shared-metadata) separates personal files and queues from shared metadata. Check offline edits, deleted generations and activation across transports.
-4. **3.4 · More owner devices.** [Link a second device](specs/doxa-remote-v4.md#checkpoint-34--owner-linking-and-recovery) without copying a permanent private key. Test the [manual first key and optional OpenSSH configuration](ssh-access.md#first-phone), then test a single scan for restricted access and both scans plus approval for full Owner access on two devices. Rehearse cancellation, expired invitations, reinstall and recovery after losing every device.
+4. **3.4 · More owner devices.** [Link a second device](specs/doxa-remote-v4.md#checkpoint-34--owner-linking-and-recovery) without copying a permanent private key. Test the [manual first key and optional OpenSSH configuration](ssh-management.md#manual-setup), then test a single scan for restricted access and both scans plus approval for full Owner access on two devices. Rehearse cancellation, expired invitations, reinstall and recovery after losing every device.
 5. **3.5 · Sharing.** [Check Guest, Friend and Manager grants](specs/doxa-remote-v4.md#checkpoint-35--sharing) on each operation. Keep Guest data local, scope Friend data to a profile and verify Manager deletion through the last book.
 6. **3.6 · Isolation and recovery.** Run the four-client release test above. [Exercise owner handoff](specs/doxa-remote-v4.md#checkpoint-36--isolation-and-recovery), interrupted publication, concurrent edits and revocation on open sessions.
 7. **3.7 · Performance.** Review [the measured v3 and v4 comparison](specs/doxa-remote-k5-37.md). Owner traffic stayed constant as unrelated profiles grew. Review the [follow-up measurements](specs/doxa-remote-k5-pre-freeze.md) for fresh SFTP connections and annotation uploads before accepting the format.

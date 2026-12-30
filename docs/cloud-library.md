@@ -10,27 +10,17 @@ Owner and reading keys require hardware-backed Android Keystore, including for G
 
 Android uses **v4** for both personal SFTP and Cloud Librarian. Use a new, empty directory or reconnect a compatible v4 library. Gated stores created before user-based permissions need offline recovery. Leave older test stores intact and choose a different folder. Keep an independent backup.
 
-**Cloud Librarian** checks books and maintains your catalog over SSH. Libre bundles the program and offers to install it on Linux. It runs when needed. For a file-only account without Cloud Librarian use [personal SFTP](ssh-access.md#sftp-only). Use one writing device at a time. Separate keys let you revoke access to one phone independently.
+**Cloud Librarian** checks books and maintains your catalog over SSH. Libre bundles the program and offers to install it on Linux. It runs when needed. For a file-only account without Cloud Librarian use [personal SFTP](ssh-access.md#use-personal-sftp-instead). Use one writing device at a time. Separate keys let you revoke access to one phone independently.
 
-1. On the first phone tap the cloud icon and choose **Set up with SSH**. Enter the host, port, SSH username and **Absolute folder path**, for example `/home/reader/Books`. Choose **Check server** and compare the entire fingerprint with a trusted copy.
-2. Follow [How to enroll an owner](ssh-access.md) to set up a hardware-backed Owner key using a keyfile, password or another owner phone. For Cloud Librarian, review the folder and requested installation or activation. Stop other writers before confirming. Check **Enable QR invitations** only if you can [prevent overlapping key updates](ssh-access.md#enable-qr-invitations-on-the-server). Doxa manages a marked section of the existing `~/.ssh/authorized_keys`.
-3. Check that the library opens with its new restricted device key. If automatic installation fails, [install the public line by hand](ssh-access.md#install-a-public-line) and choose **Verify access and connect**. Keep both the Owner key and its companion outside the managed section.
+[Enroll your first phone](ssh-access.md#how-to-enroll-the-owners-first-device) with an SSH key file or password. [Prepare the server](ssh-server.md) first if you need an account or login. For a lost phone or an interrupted setup, see [access and recovery](ssh-management.md).
 
 ### Link another phone
 
-On an owner phone choose **People → Add my device**. Choose [Full access](ssh-access.md#how-to-enroll-an-owner) to give the new phone its own Owner key and control of the SSH account. Choose [Reduced access](ssh-access.md#another-phone) for reading and managing books, including permanent deletion. Both options share the same owner profile.
-
-Friends and Managers can link another phone to their own profile under **My profile → Add my device → Show one-time QR code**. Only link devices you control.
+Choose [Invite device](ssh-access.md#how-to-enroll-another-device) to share your own profile and history. The Owner can give another personal device **Full SSH access** or **Library access only**. Friends and Managers can invite their own devices from **My profile**.
 
 ### Share with another reader
 
-For a separate reading history, use [Add a reader](ssh-access.md#add-a-reader). With Cloud Librarian linking enabled and a saved Owner key, choose **People → Invite**. Enter a name and role for **New user** or choose an **Existing user**. Tap **Show one-time QR code**. Keep this code private. The first phone to claim it joins with the displayed permissions. On the new phone choose **Cloud Library → Scan invitation**, name the phone and tap **Link this device**. Only full Owner access needs a return scan.
-
-- **Guest** can browse and download. Reading data stays on the phone.
-- **Friend** also syncs personal reading data and shelves.
-- **Manager** can also upload, edit shared metadata and permanently delete shared books.
-
-Each new reader starts with a separate profile. Use [Link another phone](#link-another-phone) to share the same profile across your own phones. If a reader loses all devices, the owner can select **People → View people**, open that profile and choose **Add device**.
+Choose [Invite person](ssh-access.md#someone-else) to give someone a separate profile. Use **Existing person** for a replacement phone. A Guest keeps reading data on the device. A Friend can sync it. A Manager can also upload, edit metadata and delete books for everyone.
 
 ### Manage access
 
@@ -42,11 +32,11 @@ On a linked reader phone, **My profile** holds this phone’s connection and key
 
 Under **People → View people**, the owner can review each user, change permissions across all linked phones and revoke access. **My devices** shows only devices on your profile. A revoked device keeps previously downloaded copies.
 
-After a permission change, pull down in the library to check your access. Doxa reconnects automatically with the same reader key and shows your current role. Previous transfers and unsent edits stay paused. Start a new upload once the refreshed library shows the upload arrow.
+After a permission change, pull down in the library to check your access. Doxa reconnects automatically with the same reading key and shows your current role. Previous transfers and unsent edits stay paused. Start a new upload once the refreshed library shows the upload arrow.
 
 Your **owner profile** keeps your reading history together. Personal SFTP uses it by default. Switching to Cloud Librarian or completing an authorized handoff back to SFTP keeps that same profile. If Cloud Librarian stops responding, Doxa pauses the connection until you restore access or complete the handoff.
 
-- A **device key** in Android Keystore signs in for everyday use. The gate limits a linked key to the configured library and profile. A plain SFTP key relies on the server to restrict file access.
+- A **reading key** in Android Keystore signs in for everyday use. The gate limits a linked key to the configured library and profile. A plain SFTP key relies on the server to restrict file access.
 - An **Owner key** can control everything the SSH account can access, including other keys. We recommend a separate account in an isolated container or VM to limit risk to unrelated files. Keep an independent administrator login. Passwords and passphrases are temporary.
 - **Revocation** requires action on the server. For a lost device disable its grant first. Withdraw the corresponding SSH access and close existing sessions. See [credentials and backups](PRIVACY.md#credentials-and-backups-on-android).
 
@@ -79,7 +69,7 @@ Doxa pauses before uploading a batch that would take you over the limit. Duplica
 
 - **Remove download** frees the managed copy on this device. The library keeps its copy. If the book is open, review **Close and remove**. If verification fails, reconnect and try again. Keep the local original until verification succeeds.
 - **Hide** changes visibility. Another phone picks up the change when reading data for that book is refreshed. For permanent cloud deletion use Cloud Librarian. Personal SFTP can remove a verified download or hide a book. To delete a book with Cloud Librarian, long-press it, swipe the action sheet up to **Permanently delete**, then read the scope and confirm. A deletion marker prevents a stale device from bringing the book back. Personal history for the retired copy can remain on the server.
-- **Connection → Disconnect** leaves the connection available for later. **Forget device key** removes Doxa’s saved key on this device. It does not revoke server access or delete the original key file. **Connection → Forget connection** leaves local files intact. When forgetting a Doxa-generated Owner key, [remove its SSH line first](ssh-access.md#forgetting-a-key-and-revoking-access).
+- **Connection → Disconnect** leaves the connection available for later. **Forget device key** removes Doxa’s saved key on this device. It does not revoke server access or delete the original key file. **Connection → Forget connection** leaves local files intact. When forgetting a Doxa-generated Owner key, [remove its SSH line first](ssh-management.md#forgetting-a-key-and-revoking-access).
 
 ## When the listing looks wrong
 
