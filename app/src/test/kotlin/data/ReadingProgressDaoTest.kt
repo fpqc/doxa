@@ -2,11 +2,13 @@ package io.github.fpqc.doxa.data
 
 import android.net.Uri
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
 import io.github.fpqc.doxa.shared.EpubBookmark
 import io.github.fpqc.doxa.FileType
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -102,6 +104,73 @@ class ReadingProgressDaoTest {
                 untouched.forEach { assertEquals(it, books.getFileByBookId(it.bookId)) }
             }
         } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `database restore keeps unmirrored progress and shelf links until private bytes return`() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val root = kotlin.io.path.createTempDirectory("library-restore").toFile()
+        val files = root.resolve("io.example.reader/files")
+        val original = files.resolve("books/One.epub")
+        val snapshot = "${root.name}-source.db"
+        val restored = "${root.name}-restored.db"
+        // Use a closed, self-contained database so copying the fixture needs no live WAL.
+        suspend fun open(name: String, block: suspend (AppDatabase) -> Unit) {
+            val library = AppDatabase.libraryBuilder(context, name)
+                .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+                .allowMainThreadQueries().build()
+            try {
+                block(library)
+            } finally {
+                library.close()
+            }
+        }
+
+        val bytes = "original book bytes".toByteArray()
+        val row = book().copy(
+            uriString = "file:///data/user/11/io.example.reader/files/books/One.epub",
+            fileSize = bytes.size.toLong(), customName = "My title",
+            bookmarks = """[{"cfi":"/2","chapterTitle":"One","snippet":"Harbor"}]""",
+            highlights = """[{"id":"note","cfi":"/2","chapterIndex":0,"note":"Keep this"}]""",
+            lastPositionCfi = "/2", readingPositionModifiedTimestamp = 1_000L,
+        )
+        val pending = progressEntity(4, "/4/2:7", 55f, 5_000L).copy(locatorBlockIndex = 2, locatorCharOffset = 7)
+        val shelf = ShelfEntity("s", "Keep", createdAt = 100L, updatedAt = 101L)
+        val links = listOf(BookShelfCrossRef(row.bookId, shelf.id, 102L))
+        try {
+            open(snapshot) { source ->
+                source.recentFileDao().insertOrUpdateFile(row)
+                source.shelfDao().insertShelf(shelf)
+                source.shelfDao().insertBookShelfCrossRefs(links)
+                // Simulate process exit after a page turn, before the reader closes.
+                source.readingProgressDao().upsert(pending)
+            }
+            context.getDatabasePath(snapshot).copyTo(context.getDatabasePath(restored))
+
+            val expected = row.copy(
+                lastChapterIndex = 4, lastPositionCfi = "/4/2:7", progressPercentage = 55f,
+                locatorBlockIndex = 2, locatorCharOffset = 7, readingPositionModifiedTimestamp = 5_000L,
+            )
+            suspend fun checkLaunch(expectedRow: RecentFileEntity) = open(restored) { library ->
+                AndroidBackupRestoreCoordinator.reconcileDatabase(library, files)
+                assertEquals(listOf(expectedRow), library.recentFileDao().getAllFiles())
+                assertEquals(pending, library.readingProgressDao().getByBookId(row.bookId))
+                assertEquals(shelf, library.shelfDao().getShelfById(shelf.id))
+                assertEquals(links, library.shelfDao().getCrossRefsForShelf(shelf.id))
+            }
+
+            checkLaunch(expected.copy(isAvailable = false))
+            original.parentFile!!.mkdirs()
+            original.writeBytes(bytes)
+            repeat(2) {
+                checkLaunch(expected.copy(uriString = Uri.fromFile(original).toString()))
+                assertArrayEquals(bytes, original.readBytes())
+            }
+        } finally {
+            context.deleteDatabase(snapshot)
+            context.deleteDatabase(restored)
             root.deleteRecursively()
         }
     }
