@@ -117,11 +117,9 @@ class SuspendingAndroidBlockMeasurementProvider(
 ) : BlockMeasurementProvider {
     private val measurementCache = ConcurrentHashMap<Int, Int>()
     private val chantUnitMeasurementCache = ConcurrentHashMap<Int, Pair<Int, Int>>()
-    // Container children are measured at their container's content width, which differs from
-    // [constraints], so they need their own cache. Without it every split re-measured every
-    // remaining child of the container: a chapter held in one tall flex box (The Truth of Fact,
-    // the Truth of Feeling is a single 100k-px column) took seconds per page to paginate.
-    private val containerChildMeasurementCache = ConcurrentHashMap<Long, Int>()
+    // Scoped to one spine item. Nested boxes may give the same block different widths.
+    private data class ChildMeasurement(val child: ContentBlock, val constraints: Constraints)
+    private val containerChildMeasurementCache = ConcurrentHashMap<ChildMeasurement, Int>()
 
     override suspend fun measure(block: ContentBlock): Int {
         coroutineContext.ensureActive()
@@ -145,6 +143,7 @@ class SuspendingAndroidBlockMeasurementProvider(
             headerStyle = textStyle.copy(fontWeight = FontWeight.Bold),
             density = density,
             imageSizeMultiplier = imageSizeMultiplier,
+            measureFlexChild = ::measureChildForSplit,
             hideImages = hideImages
         )
         measurementCache[cacheKey] = measured
@@ -248,19 +247,9 @@ class SuspendingAndroidBlockMeasurementProvider(
         }
     }
 
-    /**
-     * Measures a child at its container's content constraints. Unlike [measure], this cannot
-     * use the provider-wide cache because the width differs per container.
-     *
-     * The centred-text safety line is a page-level reserve, not a per-child one: a container
-     * with twenty centred paragraphs would otherwise reserve twenty extra lines that it then
-     * lays out without, and the split walker stops hundreds of pixels before the page is
-     * actually full (Exhalation's copyright page paid 600px for this). Container children are
-     * laid out at exactly this width, and the fragment is verified against its own measurement.
-     */
+    // Centering safety padding belongs to the page, so exclude it for each child.
     private suspend fun measureChildForSplit(child: ContentBlock, contentConstraints: Constraints): Int {
-        val cacheKey = (child.hashCode().toLong() shl 32) xor
-            (contentConstraints.maxWidth.toLong() and 0xFFFFFFFFL)
+        val cacheKey = ChildMeasurement(child, contentConstraints)
         containerChildMeasurementCache[cacheKey]?.let { return it }
 
         val measured = measureBlockHeight(
@@ -271,6 +260,7 @@ class SuspendingAndroidBlockMeasurementProvider(
             headerStyle = textStyle.copy(fontWeight = FontWeight.Bold),
             density = density,
             imageSizeMultiplier = imageSizeMultiplier,
+            measureFlexChild = ::measureChildForSplit,
             hideImages = hideImages,
             includeCenteredTextSafetyPadding = false
         )
@@ -827,6 +817,7 @@ class SuspendingAndroidBlockMeasurementProvider(
                     headerStyle = textStyle.copy(fontWeight = FontWeight.Bold),
                     density = density,
                     imageSizeMultiplier = imageSizeMultiplier,
+                    measureFlexChild = ::measureChildForSplit,
                     hideImages = hideImages
                 )
             },
@@ -905,7 +896,8 @@ private suspend fun measureBlockHeight(
     density: Density,
     imageSizeMultiplier: Float = 1.0f,
     hideImages: Boolean = false,
-    includeCenteredTextSafetyPadding: Boolean = true
+    includeCenteredTextSafetyPadding: Boolean = true,
+    measureFlexChild: (suspend (ContentBlock, Constraints) -> Int)? = null
 ): Int {
     coroutineContext.ensureActive()
     val boxMetrics = computeBlockBoxMetrics(block, constraints, density)
@@ -1163,17 +1155,20 @@ private suspend fun measureBlockHeight(
             // page (19 centred lines) reserved 550px it never used, so the paginator believed
             // the page was full one third of the way down. The fragment is measured against its
             // rendered layout instead, which is the check that actually needs to hold.
-            suspend fun childHeightPx(child: ContentBlock): Int = measureBlockHeight(
-                child,
-                textMeasurer,
-                adjustedConstraints,
-                defaultStyle,
-                headerStyle,
-                density,
-                imageSizeMultiplier,
-                hideImages,
-                includeCenteredTextSafetyPadding = false
-            )
+            // Both verifiers still measure the complete box. Reuse only child layouts
+            // measured by this chapter's provider under the same content constraints.
+            suspend fun childHeightPx(child: ContentBlock): Int =
+                measureFlexChild?.invoke(child, adjustedConstraints) ?: measureBlockHeight(
+                    child,
+                    textMeasurer,
+                    adjustedConstraints,
+                    defaultStyle,
+                    headerStyle,
+                    density,
+                    imageSizeMultiplier,
+                    hideImages,
+                    includeCenteredTextSafetyPadding = false
+                )
             val height = if (block.style.display == "reader-chant-flow") {
                 var totalHeight = 0
                 var rowWidth = 0
