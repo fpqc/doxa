@@ -77,7 +77,7 @@ class ReaderMinimalSliderTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun configuredIntervalAppliesToEveryRedirect() = runTest {
-        for (interval in listOf(10, 20, 30, 60, 80, 100, 200, 300, 500)) {
+        for (interval in (1..30) + listOf(60, 80, 100, 200, 300, 500)) {
             val seen = mutableListOf<Float>()
             val drag = OverviewScrubPreview(this, interval) { seen += it }
             drag.move(0f, 0, 0f)

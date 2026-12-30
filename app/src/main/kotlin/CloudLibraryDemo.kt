@@ -231,9 +231,9 @@ internal fun ScrubExperiment() {
     Text(stringResource(R.string.trial_scrub_interval, interval), style = MaterialTheme.typography.bodyMedium)
     Slider(
         value = interval.toFloat(),
-        onValueChange = { ReaderExperiments.previewMillis = (it / 10f).roundToInt() * 10 },
-        valueRange = 10f..500f,
-        steps = 48,
+        onValueChange = { ReaderExperiments.previewMillis = it.roundToInt() },
+        valueRange = 1f..30f,
+        steps = 28,
     )
     TextButton(onClick = {
         ReaderExperiments.previewMillis = ReaderExperiments.DEFAULT_PREVIEW_MS

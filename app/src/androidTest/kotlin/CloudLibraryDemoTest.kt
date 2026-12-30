@@ -24,8 +24,11 @@ class CloudLibraryDemoTest {
         val animation = ReaderExperiments.animateScrub
         try {
             compose.setContent { MaterialTheme { Column { ScrubExperiment() } } }
-            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)).performSemanticsAction(SemanticsActions.SetProgress) { it(10f) }
-            compose.onNodeWithText(cloudText(R.string.trial_scrub_interval, 10)).assertIsDisplayed()
+            for (ms in listOf(1, 17, 30)) {
+                compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+                    .performSemanticsAction(SemanticsActions.SetProgress) { it(ms.toFloat()) }
+                compose.onNodeWithText(cloudText(R.string.trial_scrub_interval, ms)).assertIsDisplayed()
+            }
             compose.onNodeWithText(cloudText(R.string.trial_scrub_animate)).performClick()
             compose.runOnIdle { assertEquals(!animation, ReaderExperiments.animateScrub) }
             compose.onNodeWithText(cloudText(R.string.trial_scrub_reset)).performClick()
