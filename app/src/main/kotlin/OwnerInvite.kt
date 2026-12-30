@@ -175,6 +175,7 @@ internal fun ColumnScope.OwnerEnrollmentForm(sftp: LibrarySftp, viewport: Dp, re
         TextButton({ scanning = true }, enabled = enabled) { Text(safeStringResource(R.string.cl_enroll_scan_request)) }
     }
     if (scanning && !expired) CloudJoinScanner(
+        fullOwnerLink = true,
         onScan = { frame -> scanning = false; flow.scan(frame) },
         onDismiss = { scanning = false }, title = safeStringResource(R.string.cl_enroll_scan_request), cameraHint = safeStringResource(R.string.cl_enroll_camera_request),
     )

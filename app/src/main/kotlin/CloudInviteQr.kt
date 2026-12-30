@@ -94,6 +94,7 @@ internal fun CloudJoinScanner(
     onScan: (ByteArray) -> Unit,
     onDismiss: () -> Unit,
     title: String = safeStringResource(R.string.cl_enroll_scan_invite),
+    fullOwnerLink: Boolean = false,
     cameraHint: String = safeStringResource(R.string.cl_enroll_camera_invite),
 ) {
     val context = LocalContext.current
@@ -109,7 +110,7 @@ internal fun CloudJoinScanner(
     val deliver by rememberUpdatedState(onScan)
     AlertDialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
+        properties = DialogProperties(securePolicy = if (fullOwnerLink) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit),
         title = { Text(title) },
         text = {
             BoxWithConstraints {

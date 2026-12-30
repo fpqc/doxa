@@ -28,7 +28,7 @@ internal fun LibrarySftp.openCloudLibrary() {
 internal val LocalCloudQrCount = staticCompositionLocalOf<MutableIntState> { error("QR requires a CloudWindow") }
 
 @Composable
-internal fun CloudWindow(title: String, back: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun CloudWindow(title: String, back: () -> Unit, fullOwnerLink: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val codes = remember { mutableIntStateOf(0) }
     Dialog(onDismissRequest = back, properties = DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false,

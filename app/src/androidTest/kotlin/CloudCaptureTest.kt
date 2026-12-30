@@ -12,15 +12,15 @@ import org.junit.Test
 class CloudCaptureTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun onlyTheCodeNeedsExtraProtection() {
+    @Test fun onlyFullOwnerLinkingNeedsExtraProtection() {
         val showing = mutableStateOf(false)
         lateinit var window: Window
         fun secure() = window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
         CloudInviteCode.encode(byteArrayOf(0, 0, 0, 1, 65, 66)).use { code ->
             compose.setContent {
-                CloudWindow("Test", {}) {
+                CloudWindow("Test", {}, fullOwnerLink = showing.value) {
                     window = (LocalView.current.parent as DialogWindowProvider).window
-                    if (showing.value) CloudInviteQr(code, description = "Test code")
+                    CloudInviteQr(code, description = "Test code")
                 }
             }
             compose.runOnIdle { check(!secure()); showing.value = true }

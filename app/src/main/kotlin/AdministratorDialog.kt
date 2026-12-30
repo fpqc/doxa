@@ -34,6 +34,7 @@ internal fun AdministratorDialog(links: AdministratorLinks) {
         onDismiss = links::dismiss, invitation = links.invitation, pending = links.pending,
     )
     if (scanning && links.request == null) CloudJoinScanner(
+        fullOwnerLink = true,
         onScan = { frame ->
             scanning = false
             links.scan(frame)
@@ -59,7 +60,7 @@ internal fun AdministratorPanel(
         else -> safeStringResource(R.string.cl_enroll_request_ssh)
     }
     val ready = !busy && canAuthenticate
-    CloudWindow(title, { if (!busy) onDismiss() }) {
+    CloudWindow(title, { if (!busy) onDismiss() }, fullOwnerLink = true) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             val viewport = maxHeight
             val scroll = rememberScrollState()

@@ -271,6 +271,7 @@ internal fun InvitedOwnerPanel(sftp: LibrarySftp, maxHeight: Dp) {
     if (problem == null) TextButton({ scanning = true }, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_scan_invite)) }
     TextButton({ if (flow.pending) cancelling = true else flow.cancel() }, enabled = ready) { Text(safeStringResource(R.string.cl_enroll_cancel_setup)) }
     if (scanning) CloudJoinScanner(
+        fullOwnerLink = true,
         onScan = { scanning = false; flow.scan(it) }, onDismiss = { scanning = false },
         title = safeStringResource(R.string.cl_enroll_scan_invite), cameraHint = safeStringResource(R.string.cl_enroll_camera_invite),
     )

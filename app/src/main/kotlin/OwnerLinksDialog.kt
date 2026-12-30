@@ -65,7 +65,8 @@ internal fun OwnerLinksDialog(sftp: LibrarySftp) {
         device == null -> safeStringResource(R.string.cl_enroll_join)
         else -> safeStringResource(R.string.cl_enroll_invite_device)
     }
-    CloudWindow(title, { if (forget) forget = false else dismiss() }) {
+    CloudWindow(title, { if (forget) forget = false else dismiss() },
+        fullOwnerLink = joiningOwner || sftp.ownerInvite.offer != null) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             val viewport = maxHeight
             val scroll = rememberScrollState()
