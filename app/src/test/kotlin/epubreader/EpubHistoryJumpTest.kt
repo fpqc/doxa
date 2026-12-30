@@ -17,6 +17,23 @@ import org.junit.Test
 class EpubHistoryJumpTest {
     private val location = Locator(2, 4, 9)
 
+    @Test fun rotationKeepsTheVisitedTextAndNeverReusesAnOldPageOffset() = runTest {
+        val portrait = Any()
+        val landscape = Any()
+        val marker = EpubOverviewReturn(OverviewPagePosition(2, 15))
+        val origin = EpubOverviewOrigin(marker, portrait, location)
+        val book = mockk<BookPaginator>()
+        assertEquals(false, origin.needsResolution(portrait))
+        assertEquals(true, origin.needsResolution(landscape))
+        assertNull(origin.resolve(null))
+        coEvery { book.findStablePageForLocator(location) } returns 2052
+        assertEquals(2052, origin.resolve(book))
+        assertEquals(marker, origin.marker)
+        val unanchored = EpubOverviewOrigin(marker, portrait, null)
+        assertEquals(true, unanchored.needsResolution(landscape))
+        assertNull(unanchored.resolve(book))
+    }
+
     @Test fun markerUsesItsOwnThumbnailAndStaysDismissedAcrossLaterTurns() {
         val origin = location.toEpubJumpLocator(6)
         val target = Locator(3, 1, 0).toEpubJumpLocator(50)

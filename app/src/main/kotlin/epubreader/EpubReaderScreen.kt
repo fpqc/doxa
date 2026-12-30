@@ -957,16 +957,16 @@ internal fun EpubReaderHost(
         isPagerInitialized, navigation.isPaginatedReconfigurationRestoring,
         (paginator as? BookPaginator)?.preparingPageCounts == true
     ) else PageWait.NONE
+    val footerReady = pageWaitState.showFooter((paginator as? BookPaginator)?.hasFinalPageCounts == true)
     val isEpubSliderReady = when {
         isNativeVerticalMode -> nativeVerticalTotalPages > 0
         else -> pageWaitState == PageWait.NONE && paginatedPagerState.pageCount > 0
     }
     // The modal formatting drawer covers the overview without changing its geometry.
     val pageOverviewOpen = currentRenderMode == RenderMode.PAGINATED && showBars
-    var searchReturn by remember(readerCacheBookId) { mutableStateOf<EpubOverviewReturn?>(null) }
-    var overviewReturn by remember(readerCacheBookId, paginator, isTwoPageSpread) {
-        mutableStateOf(searchReturn)
-    }
+    val overviewLayout = remember(paginator, isTwoPageSpread) { Any() }
+    var visitOrigin by remember(readerCacheBookId) { mutableStateOf<EpubOverviewOrigin?>(null) }
+    val overviewReturn = visitOrigin?.marker
     fun overviewPosition(spread: Int): OverviewPagePosition? {
         val book = paginator as? BookPaginator ?: return null
         val page = spreadToBookPage(spread)
@@ -982,8 +982,7 @@ internal fun EpubReaderHost(
     } else null
     fun setSliderJumpOrigin(origin: EpubOverviewReturn) {
         historyVisit.dismiss()
-        searchReturn = origin.takeIf { it.anchor != null }
-        overviewReturn = origin
+        visitOrigin = EpubOverviewOrigin(origin, overviewLayout, origin.anchor)
     }
     val useSliderReturn = currentRenderMode == RenderMode.PAGINATED
     // A touch interrupting a fling updates settledPage. Only thumbnail and jump
@@ -996,31 +995,33 @@ internal fun EpubReaderHost(
         }
         derivedStateOf { position.value?.let(::EpubOverviewReturn) }
     }
-    LaunchedEffect(pageOverviewOpen, overviewReturn, searchState.isSearchActive, paginator, isPagerInitialized, readerCacheBookId, isTwoPageSpread) {
+    LaunchedEffect(pageOverviewOpen, visitOrigin, searchState.isSearchActive, overviewLayout, paginatedPagerState, footerReady) {
         if (searchState.isSearchActive) return@LaunchedEffect
         if (!pageOverviewOpen) {
             // Accepting a page ends this visit. Full-screen search previews retain
             // their own origin in EpubSearchSession until the reader turns a page.
-            overviewReturn = null
-            searchReturn = null
-        } else if (isPagerInitialized && overviewReturn == null) {
-            overviewPosition(paginatedPagerState.currentPage)?.let { position ->
-                overviewReturn = visiblePageReturn?.takeIf { it.position == position } ?: EpubOverviewReturn(position)
+            visitOrigin = null
+        } else if (footerReady && visitOrigin == null) {
+            val origin = snapshotFlow {
+                visiblePageReturn?.takeIf {
+                    !paginatedPagerState.isScrollInProgress && paginatedPagerState.currentPage == paginatedPagerState.settledPage
+                }
+            }.first { it != null } ?: return@LaunchedEffect
+            val page = spreadToBookPage(paginatedPagerState.settledPage)
+            visitOrigin = EpubOverviewOrigin(origin, overviewLayout, (paginator as? BookPaginator)?.getLocatorForPage(page))
+        }
+    }
+    val returnBookPage = visitOrigin?.takeIf { footerReady }?.let { origin ->
+        if (origin.needsResolution(overviewLayout)) {
+            androidx.compose.runtime.key(origin, overviewLayout) {
+                produceState<Int?>(null) {
+                    value = origin.resolve(paginator as? BookPaginator)
+                }.value
             }
+        } else {
+            val position = origin.marker.position
+            (paginator as? BookPaginator)?.chapterStartPageIndices?.get(position.chapter)?.plus(position.offset)
         }
-    }
-    // Keep a search anchor across repagination within the same overview visit.
-    val marker = overviewReturn
-    val returnAnchor = marker?.anchor
-    val resolvedReturnPage by produceState<Int?>(null, marker, paginator, returnAnchor, isTwoPageSpread,
-        navigation.isPaginatedReconfigurationRestoring) {
-        value = null
-        if (returnAnchor != null && !navigation.isPaginatedReconfigurationRestoring) {
-            value = (paginator as? BookPaginator)?.findStablePageForLocator(returnAnchor)
-        }
-    }
-    val returnBookPage = resolvedReturnPage ?: overviewReturn?.position?.let { position ->
-        (paginator as? BookPaginator)?.chapterStartPageIndices?.get(position.chapter)?.plus(position.offset)
     }
     val countingProgress = (paginator as? BookPaginator)?.paginationProgress.takeIf { pageWaitState == PageWait.COUNTING }
     val rsvpSession = remember(readerCacheBookId) {
@@ -3048,7 +3049,6 @@ internal fun EpubReaderHost(
     var showingBookPages by rememberSaveable(bookId) { mutableStateOf(false) }
     var spreadDisplay by rememberSaveable(bookId, prefs.pageInfoMode) { mutableStateOf(SpreadDisplay.CHAPTER) }
     val floatingPageInfo = currentRenderMode == RenderMode.VERTICAL_SCROLL && isPageInfoVisible
-    val footerReady = pageWaitState.showFooter((paginator as? BookPaginator)?.hasFinalPageCounts == true)
     val spreadLabel: @Composable (Int, androidx.compose.ui.unit.Dp) -> Unit = { spread, textMargin ->
         val book = paginator as? BookPaginator
         if (book != null) {

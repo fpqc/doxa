@@ -14,14 +14,29 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.Locator
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.math.roundToInt
 
 /** The chapter-relative page survives corrections to earlier chapter lengths. */
 internal data class OverviewPagePosition(val chapter: Int, val offset: Int)
 
+/** A visit survives rotation. Only the originating layout can interpret a page offset. */
+internal class EpubOverviewOrigin(
+    val marker: EpubOverviewReturn,
+    private val layout: Any,
+    private val locator: Locator?,
+) {
+    // Search can supply a more precise origin, even within the current layout.
+    private val fromSearch = marker.anchor != null
+    fun needsResolution(currentLayout: Any) = layout !== currentLayout || fromSearch
+
+    suspend fun resolve(book: BookPaginator?): Int? = locator?.let { book?.findStablePageForLocator(it) }
+}
+
 internal class EpubOverviewReturn(val position: OverviewPagePosition) {
-    var anchor: io.github.fpqc.doxa.paginatedreader.Locator? = null
+    var anchor: Locator? = null
     var thumbnail by mutableStateOf<ImageBitmap?>(null)
         private set
 
