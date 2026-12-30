@@ -69,7 +69,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -77,7 +76,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.yield
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.encodeToByteArray
@@ -85,9 +83,7 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import io.github.fpqc.doxa.paginatedreader.serialization.withBookFonts
 import org.jsoup.nodes.Element
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.PriorityBlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
 private const val PRIORITY_HIGHEST = 0
@@ -111,17 +107,6 @@ data class TtsChunk(
     val masks: Set<SpeechMask> = emptySet()
 ) {
     val sourceIndex: Int? get() = sentenceId?.ushr(32)?.toInt()
-}
-
-private data class PaginationRequest(val spineIndex: Int, val priority: Int) : Comparable<PaginationRequest> {
-    override fun compareTo(other: PaginationRequest): Int {
-        val priorityCompare = this.priority.compareTo(other.priority)
-        return if (priorityCompare == 0) {
-            this.spineIndex.compareTo(other.spineIndex)
-        } else {
-            priorityCompare
-        }
-    }
 }
 
 private const val PAGE_INDEX_ANCHOR_SEPARATOR = "\u001F"
@@ -250,12 +235,9 @@ class BookPaginator(
     @Volatile
     private var chapterStartSnapshot: IntArray = IntArray(0)
 
-    private val paginationQueue = PriorityBlockingQueue<PaginationRequest>()
-    private val chaptersBeingProcessed = ConcurrentHashMap.newKeySet<Int>()
+    private val paginationQueue = ChapterQueue(browsing, PRIORITY_LOW)
     private val chapterPaginationLocks = ConcurrentHashMap<Int, Mutex>()
     private val chapterBlockLocks = ConcurrentHashMap<Int, Mutex>()
-    private val navigationCallbacks = ConcurrentHashMap<Int, MutableList<(List<Page>) -> Unit>>()
-    private var paginationWorker: Job? = null
     private val paginatorJob = SupervisorJob(coroutineScope.coroutineContext[Job])
     private val paginatorScope = CoroutineScope(coroutineScope.coroutineContext + paginatorJob)
     @Volatile
@@ -273,12 +255,10 @@ class BookPaginator(
     private val countWrites = PageCountWrites(DurablePaginationCacheWriteScope) { updateAndSaveConfigurationCache() }
     private val measurement = PaginationMeasurement()
     internal fun measurementIdle(): Boolean =
-        !isDisposed() && initialWorkScheduled && paginationQueue.isEmpty() &&
-            chaptersBeingProcessed.isEmpty() && finalizedChapterCounts.size == chapters.size
+        !isDisposed() && initialWorkScheduled && paginationQueue.idle() && finalizedChapterCounts.size == chapters.size
 
     private fun reportFinalCounts() {
-        if (isDisposed() || !initialWorkScheduled || paginationQueue.isNotEmpty() ||
-            chaptersBeingProcessed.isNotEmpty()) return
+        if (isDisposed() || !initialWorkScheduled || !paginationQueue.idle()) return
         if (finalizedChapterCounts.size == chapters.size) {
             preparingPageCounts = false
             measurement.ready()
@@ -290,10 +270,6 @@ class BookPaginator(
         disposed = true
         measurement.close()
         countWrites.flush()
-        paginationQueue.clear()
-        navigationCallbacks.clear()
-        chaptersBeingProcessed.clear()
-        paginationWorker?.cancel()
         paginatorJob.cancel(CancellationException("BookPaginator disposed"))
         isLoading = false
         Timber.i("BookPaginator disposed for book=$bookId configHash=$currentConfigHash")
@@ -367,7 +343,13 @@ class BookPaginator(
                 }
 
                 // 4. Start the on-demand paginator after the target cache has already been applied.
-                paginationWorker = startPaginationWorker()
+                // Share the CPU with foreground gestures and the background parser.
+                val runtime = Runtime.getRuntime()
+                val workers = when {
+                    chapterMeasurer == null || runtime.maxMemory() < 192L * 1024 * 1024 -> 1
+                    else -> (runtime.availableProcessors() / 2).coerceIn(1, 3)
+                }
+                repeat(minOf(workers, chapters.size)) { startPaginationWorker() }
 
                 if (cachedStartPages == null) {
                     triggerPagination(startChapter, PRIORITY_HIGHEST)
@@ -1197,60 +1179,21 @@ class BookPaginator(
     }
 
     private fun startPaginationWorker(): Job = paginatorScope.launch(Dispatchers.IO) {
-        Timber.i("Pagination worker started.")
         while (isActive) {
-            var request: PaginationRequest? = null
+            val file = paginationQueue.take()
             try {
-                request = paginationQueue.poll(250, TimeUnit.MILLISECONDS) ?: continue
-                if (request.priority >= PRIORITY_LOW && browsing.value) {
-                    paginationQueue.offer(request)
-                    request = null
-                    kotlinx.coroutines.withTimeoutOrNull(120L) { browsing.first { !it } }
-                    continue
-                }
-                val spineIndex = request.spineIndex
-                Timber.d("Worker: Took chapter $spineIndex from queue with priority ${request.priority}.")
-
-                if (pageCache[spineIndex] != null) {
-                    Timber.d("Worker: Chapter $spineIndex is already in cache, skipping.")
-                    continue
-                }
-
-                if (!chaptersBeingProcessed.add(spineIndex)) {
-                    Timber.w("Worker: Chapter $spineIndex is already being processed, skipping.")
-                    continue
-                }
-
-                Timber.i("Worker: Starting pagination for chapter $spineIndex.")
-                val pages = ensureSpineItemPaginated(spineIndex)
-
-                if (pages != null) {
-                    Timber.i("Worker: Successfully finished pagination for chapter $spineIndex.")
-                    navigationCallbacks.remove(spineIndex)?.forEach { callback ->
-                        Timber.d("Worker: Fulfilling navigation callback for chapter $spineIndex.")
-                        callback(pages)
-                    }
-                } else {
-                    Timber.e("Worker: Pagination for chapter $spineIndex resulted in null.")
-                }
+                if (pageCache[file] == null) ensureSpineItemPaginated(file)
             } catch (e: CancellationException) {
-                Timber.i("Pagination worker cancelled. Shutting down.")
                 throw e
-            } catch (_: InterruptedException) {
-                Timber.i("Pagination worker interrupted. Shutting down.")
-                Thread.currentThread().interrupt()
-                break
             } catch (e: Exception) {
-                Timber.e(e, "Error in pagination worker for chapter ${request?.spineIndex}")
+                Timber.e(e, "Error in pagination worker for chapter $file")
             } finally {
-                request?.let {
-                    chaptersBeingProcessed.remove(it.spineIndex)
+                paginationQueue.finish(file)
+                if (initialWorkScheduled && paginationQueue.idle() && !isDisposed()) {
                     // A failed file must not strand the user behind a loading indicator.
-                    if (initialWorkScheduled && paginationQueue.isEmpty()) preparingPageCounts = false
+                    preparingPageCounts = false
                     reportFinalCounts()
-                    Timber.d("Worker: Chapter ${it.spineIndex} removed from processing set.")
                 }
-                yield()
             }
         }
         Timber.i("Pagination worker stopped.")
@@ -1584,16 +1527,8 @@ class BookPaginator(
     }
 
     private fun triggerPagination(spineIndex: Int, priority: Int) {
-        if (isDisposed() || spineIndex !in chapters.indices || pageCache[spineIndex] != null ||
-            chaptersBeingProcessed.contains(spineIndex)) return
-
-        synchronized(paginationQueue) {
-            val existingRequest = paginationQueue.find { it.spineIndex == spineIndex }
-
-            if (existingRequest != null && priority >= existingRequest.priority) return
-            if (existingRequest != null) paginationQueue.remove(existingRequest)
-            paginationQueue.offer(PaginationRequest(spineIndex, priority))
-        }
+        if (isDisposed() || spineIndex !in chapters.indices || pageCache[spineIndex] != null) return
+        paginationQueue.offer(spineIndex, priority)
     }
 
     private fun prefetchChapters(currentChapterIndex: Int) {
