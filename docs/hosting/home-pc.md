@@ -7,7 +7,7 @@ Your PC can hold the books and your phone can fetch them over home Wi-Fi. The PC
 ## 1. What you need
 
 - A PC with space for your books, a separate backup and a phone on the same trusted home network. Avoid guest Wi-Fi that blocks connections between devices.
-- Doxa Libre with a secure screen lock and hardware-backed Android Keystore for the first Owner key.
+- Doxa on an Android phone with a secure screen lock and hardware-backed Android Keystore. The [Libre build](../../README.md#installing-doxa-on-android) includes the Cloud Librarian installer.
 - An administrator login on the PC that works without the phone. Keep it separate from the account you give Doxa.
 
 Cloud Librarian runs on Linux. SSH lets the phone run commands as the library account. SFTP carries files over that same connection. This walkthrough uses Ubuntu, either directly or inside Windows. If you prefer a separate [Linux virtual machine](local-vm.md), follow that guide instead.

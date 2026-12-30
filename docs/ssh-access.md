@@ -15,7 +15,7 @@
 
 **Keep independent access to your server.** Before setup, test that you can open a shell from a local terminal or your hosting provider’s console even if you lose your phone and SSH stops working. Doxa cannot recover lost private keys or restore access to your server.
 
-Use Doxa Libre. **Cloud Librarian** lets you share the library and add devices by QR code. Every phone using Cloud Librarian needs hardware-backed Android Keystore. An Owner key also needs a secure screen lock. **Personal SFTP** works without those requirements for a private library with one writing device at a time.
+**Cloud Librarian** lets you share the library and add devices by QR code. To install it from Doxa, choose the [Libre build](../README.md#installing-doxa-on-android). Every phone using Cloud Librarian needs hardware-backed Android Keystore. An Owner key also needs a secure screen lock. **Personal SFTP** works without those requirements for a private library with one writing device at a time.
 
 ### Check the server
 

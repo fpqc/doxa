@@ -36,7 +36,7 @@ See the [Pixel 8 Pro benchmarks](docs/benchmarks.md) for opening large books, Re
 
 ## Cloud Library
 
-**Cloud Librarian** comes with Doxa Libre. It runs on your own Linux machine over SSH, checks uploads and keeps the catalog up to date. It only runs when Doxa needs it. Upload a book once and download the original file on demand.
+**Cloud Librarian** checks uploads and keeps your catalog up to date. Doxa starts it over SSH on your Linux machine when needed. Upload a book once and download the original file on demand.
 
 [Watch how Cloud Librarian works (19 seconds)](https://fpqc.github.io/Doxa-Cloud-Librarian.mp4) · [Host on your home PC](docs/hosting/home-pc.md) · [Choose another host](docs/hosting/README.md)
 
@@ -63,7 +63,7 @@ See [published releases](https://github.com/fpqc/doxa/releases) for downloads. S
 
 | Edition | Android package | Use |
 | --- | --- | --- |
-| Libre | `io.github.fpqc.doxa.libre` | F-Droid candidate with the optional Cloud Library helper |
+| Libre | `io.github.fpqc.doxa.libre` | F-Droid build flavor. Includes the Cloud Librarian installer. |
 | OSS | `io.github.fpqc.doxa` | Existing Doxa package without the bundled installer |
 
 Android keeps the two libraries separate. Back up your book files and reading data before removing an installation. Uninstalling erases private app data.

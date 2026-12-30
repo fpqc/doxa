@@ -6,7 +6,7 @@ For a folder of existing books, import them or link the folder locally. Add book
 
 ## Connect a library
 
-**Cloud Librarian** checks books and maintains your catalog over SSH. Libre bundles the program and offers to install it on Linux. It runs when needed. [Watch how Cloud Librarian works (19 seconds)](https://fpqc.github.io/Doxa-Cloud-Librarian.mp4)
+**Cloud Librarian** checks books and maintains your catalog over SSH. The [Libre build](../README.md#installing-doxa-on-android) of Doxa includes the Linux installer. It runs when needed. [Watch how Cloud Librarian works (19 seconds)](https://fpqc.github.io/Doxa-Cloud-Librarian.mp4)
 
 Owner and reading keys require hardware-backed Android Keystore, including for Guest access. Only the Owner key also requires a secure screen lock.
 
