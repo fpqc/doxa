@@ -26,13 +26,8 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * A highlight created in the WebView carries only its text — no offsets, no block — and has to be
- * anchored before any other reading mode can place it.
- *
- * The captured logs show `indexed=false` for a chapter whose highlight was made in the WebView, and
- * with no chapter index there is nothing to resolve the quote against, so the highlight silently fails
- * to paint in pagination. This reproduces that exact shape — a locator with no offsets at all — to find
- * out whether the index is ever built for such a chapter.
+ * A WebView highlight can arrive with only a quote and a DOM CFI. Verify that opening
+ * the book in pagination writes the exact authored range back to the database.
  */
 @RunWith(AndroidJUnit4::class)
 class EpubQuoteOnlyHighlightPlacementTest {
@@ -96,18 +91,8 @@ class EpubQuoteOnlyHighlightPlacementTest {
         composeTestRule.waitUntil(timeoutMillis = 60_000) {
             composeTestRule.onAllNodesWithTag("ReaderContainer").fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.waitUntil(timeoutMillis = 90_000) { persisted().isNotEmpty() }
-        Thread.sleep(8_000)
-
-        val after = persisted().first()
-        println(
-            "QUOTE_ONLY_RESULT block=${after.locator.blockIndex} " +
-                "offsets=${after.locator.startOffset}..${after.locator.endOffset} " +
-                "charOffset=${after.locator.charOffset} cfi=${after.locator.cfi}"
-        )
-        // The captured logs said indexed=false, which is a placement failure, not a slow one.
-        assert(after.locator.blockIndex != null) {
-            "quote-only highlight was never anchored; pagination has no index to place it with"
+        composeTestRule.assertRepairedFixtureHighlight(requireNotNull(currentEpubFile), "quote_only", quote) {
+            persisted().singleOrNull { it.id == "quote_only" }
         }
     }
 

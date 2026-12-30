@@ -28,14 +28,8 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * Verifies that a highlight stored before the reader had a usable coordinate space is repaired and
- * written back while the book is open.
- *
- * The seed is deliberately shaped like real old data: offsets present, but computed in the space
- * where every block claimed to start at zero, so the stored range points at the top of the chapter
- * instead of at the selected text, and a WebView DOM position as its CFI, which no paginated page
- * can resolve. Asserting only that the offsets became non-null would pass for a repair that wrote
- * plausible numbers to the wrong place, which is the failure being fixed, so the block is checked too.
+ * A legacy DOM locator and a chapter-relative range at zero must relocate to the original words.
+ * Include the paragraph number in the quote because the rest repeats in eight paragraphs.
  */
 @RunWith(AndroidJUnit4::class)
 class EpubHighlightRepairInstrumentedTest {
@@ -51,7 +45,7 @@ class EpubHighlightRepairInstrumentedTest {
     private var currentEpubFile: File? = null
     private var bookId: String = ""
 
-    private val quote = "keeps the document tall enough for scroll and pagination tests"
+    private val quote = "01 keeps the document tall enough for scroll and pagination tests"
     private val legacyId = "legacy_broken_offsets"
 
     @Before
@@ -92,23 +86,9 @@ class EpubHighlightRepairInstrumentedTest {
         composeTestRule.waitUntil(timeoutMillis = 60_000) {
             composeTestRule.onAllNodesWithTag("ReaderContainer").fetchSemanticsNodes().isNotEmpty()
         }
-        // Asserted against the database, not the shared preferences the seed went into: on open the
-        // reader moves highlights into the database and clears the preference copy, so the preference
-        // would read empty and the assertion could never pass.
-        composeTestRule.waitUntil(timeoutMillis = 120_000) { persistedHighlight() != null }
-
-        val repaired = requireNotNull(persistedHighlight())
-        assertThat(repaired.id).isEqualTo(legacyId)
-        assertThat(repaired.text).isEqualTo(quote)
-        // Exactly the selected text, not a wider or narrower range.
-        assertThat((repaired.locator.endOffset ?: 0) - (repaired.locator.startOffset ?: 0))
-            .isEqualTo(quote.length)
-        // The block holding the text, not the block the broken offsets happened to point at. The seed
-        // pointed at offset 0, which is the chapter's first block, so this also proves the repair
-        // relocated rather than merely filled in.
-        assertThat(repaired.locator.blockIndex).isNotEqualTo(0)
-        // A CFI a paginated page can resolve, replacing the WebView DOM path.
-        assertThat(repaired.locator.cfi).startsWith("/4/")
+        composeTestRule.assertRepairedFixtureHighlight(requireNotNull(currentEpubFile), legacyId, quote) {
+            persistedHighlight()
+        }
     }
 
     private fun persistedHighlight(): UserHighlight? = runBlocking {
