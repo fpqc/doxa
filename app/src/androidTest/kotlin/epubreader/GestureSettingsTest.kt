@@ -19,13 +19,16 @@ import org.junit.Test
 class GestureSettingsTest {
     @get:Rule val ui = createComposeRule()
 
-    @Test fun settingsUpdateActiveReaderAndKeepTimingWhenDisabled() {
+    @Test fun settingsUpdateActiveReaderAndKeepTimingWhenDisabled() = checkGestures(true)
+    @Test fun quickMenuExpandsAndSavesSliderSettings() = checkGestures(false)
+
+    private fun checkGestures(inline: Boolean) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = context.getSharedPreferences(SETTINGS_PREFS_NAME, 0)
-        val keys = listOf("epub_double_tap_zoom", "epub_overview_delay_twelfths")
+        val keys = listOf("epub_double_tap_zoom", "epub_overview_delay_twelfths", "epub_slider_preview_ms", "epub_animate_slider_jumps")
         val saved = keys.associateWith { store.all[it] }
         try {
-            check(store.edit().remove(keys.first()).remove(keys.last()).commit())
+            check(store.edit().apply { keys.forEach { remove(it) } }.commit())
             lateinit var taps: EbookTaps
             ui.setContent {
                 taps = rememberEbookTaps {}
@@ -33,12 +36,17 @@ class GestureSettingsTest {
                 val config = object : ViewConfiguration by platform {
                     override val doubleTapTimeoutMillis = 300L
                 }
-                CompositionLocalProvider(LocalSettingsPage provides true, LocalViewConfiguration provides config) {
+                CompositionLocalProvider(LocalSettingsPage provides inline, LocalViewConfiguration provides config) {
                     ReaderGestures(true, true, false, {}, {}, {})
                 }
             }
             val toggle = ui.onNodeWithText(context.getString(R.string.epub_double_tap_zoom))
             val slider = ui.onNodeWithContentDescription(context.getString(R.string.epub_overview_timeout))
+            val advanced = ui.onNodeWithText(context.getString(R.string.epub_advanced_gestures))
+            if (!inline) {
+                slider.assertDoesNotExist()
+                advanced.performClick()
+            }
             toggle.assertIsOn()
             val originalHandler = taps
             ui.onNodeWithText(context.getString(R.string.epub_timeout_ms, 200)).assertIsDisplayed()
@@ -51,7 +59,26 @@ class GestureSettingsTest {
             toggle.performClick()
             slider.assertIsEnabled()
             ui.runOnIdle { assertEquals(EbookGestureSettings(true, 12), taps.settings) }
-            ui.onNodeWithText(context.getString(R.string.action_reset)).performClick()
+            ui.onNode(hasText(context.getString(R.string.action_reset)) and isEnabled()).performClick()
+            ui.waitUntil(3000) { taps.settings == EbookGestureSettings() }
+            val animate = ui.onNodeWithText(context.getString(R.string.trial_scrub_animate))
+            animate.assertIsOn().performClick()
+            fun preview(ms: Int) = ui.onNodeWithContentDescription(context.getString(R.string.trial_scrub_interval, ms))
+            var previous = 13
+            for (ms in listOf(1, 30, 17)) {
+                preview(previous).performSemanticsAction(SemanticsActions.SetProgress) { it(ms.toFloat()) }
+                ui.waitUntil(3000) { taps.settings.previewMillis == ms }
+                previous = ms
+            }
+            advanced.performClick()
+            preview(17).assertDoesNotExist()
+            advanced.performClick()
+            preview(17).assertExists()
+            animate.assertIsOff()
+            assertEquals(EbookGestureSettings(previewMillis = 17, animateScrub = false), store.gestureSettings())
+            ui.onNode(hasText(context.getString(R.string.action_reset)) and isEnabled()).performClick()
+            preview(13).assertExists()
+            animate.assertIsOff().performClick()
             ui.waitUntil(3000) { taps.settings == EbookGestureSettings() }
             ui.runOnIdle { assertSame(originalHandler, taps) }
         } finally {

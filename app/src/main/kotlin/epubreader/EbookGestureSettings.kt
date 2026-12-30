@@ -20,18 +20,29 @@ import kotlin.math.roundToInt
 
 private const val DOUBLE_TAP = "epub_double_tap_zoom"
 private const val OVERVIEW_DELAY = "epub_overview_delay_twelfths"
+private const val PREVIEW_INTERVAL = "epub_slider_preview_ms"
+private const val ANIMATE_SCRUB = "epub_animate_slider_jumps"
+private const val defaultPreviewMillis = 13
+private val previewRange = 1..30
 private val delayRange = 4..16
 private const val defaultDelay = 8
 
 /** One step is 1/12 of the platform timeout. Eight steps preserves the two-thirds default. */
-internal data class EbookGestureSettings(val doubleTap: Boolean = true, val delaySteps: Int = defaultDelay) {
+internal data class EbookGestureSettings(
+    val doubleTap: Boolean = true,
+    val delaySteps: Int = defaultDelay,
+    val previewMillis: Int = defaultPreviewMillis,
+    val animateScrub: Boolean = true,
+) {
     fun timeout(config: ViewConfiguration): Long =
         (config.doubleTapTimeoutMillis * delaySteps.coerceIn(delayRange) / 12)
             .coerceAtLeast(config.doubleTapMinTimeMillis)
 }
 
-private fun SharedPreferences.gestureSettings() = EbookGestureSettings(
-    getBoolean(DOUBLE_TAP, true), getInt(OVERVIEW_DELAY, defaultDelay).coerceIn(delayRange)
+internal fun SharedPreferences.gestureSettings() = EbookGestureSettings(
+    getBoolean(DOUBLE_TAP, true), getInt(OVERVIEW_DELAY, defaultDelay).coerceIn(delayRange),
+    getInt(PREVIEW_INTERVAL, defaultPreviewMillis).coerceIn(previewRange),
+    getBoolean(ANIMATE_SCRUB, true),
 )
 
 @Composable
@@ -47,7 +58,7 @@ internal fun rememberEbookGestureSettings(): State<EbookGestureSettings> {
     val settings = remember(store) { mutableStateOf(store.gestureSettings()) }
     DisposableEffect(store) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-            if (key == null || key == DOUBLE_TAP || key == OVERVIEW_DELAY) settings.value = prefs.gestureSettings()
+            if (key == null || key == DOUBLE_TAP || key == OVERVIEW_DELAY || key == PREVIEW_INTERVAL || key == ANIMATE_SCRUB) settings.value = prefs.gestureSettings()
         }
         store.registerOnSharedPreferenceChangeListener(listener)
         settings.value = store.gestureSettings()
@@ -64,9 +75,7 @@ internal fun AdvancedEbookGestures() {
     var steps by remember(settings.delaySteps) { mutableIntStateOf(settings.delaySteps) }
     val label = stringResource(R.string.epub_overview_timeout)
     val duration = stringResource(R.string.epub_timeout_ms, settings.copy(delaySteps = steps).timeout(config))
-    HorizontalDivider(Modifier.padding(vertical = 12.dp))
-    Text(stringResource(R.string.epub_advanced_gestures), style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary)
+
     ReaderPreferenceSwitch(R.string.epub_double_tap_zoom, settings.doubleTap) {
         store.edit().putBoolean(DOUBLE_TAP, it).apply()
     }
@@ -93,5 +102,28 @@ internal fun AdvancedEbookGestures() {
             contentDescription = label
             if (settings.doubleTap) stateDescription = duration
         },
+    )
+
+    ReaderPreferenceSwitch(R.string.trial_scrub_animate, settings.animateScrub) {
+        store.edit().putBoolean(ANIMATE_SCRUB, it).apply()
+    }
+    var interval by remember(settings.previewMillis) { mutableIntStateOf(settings.previewMillis) }
+    val preview = stringResource(R.string.trial_scrub_interval, interval)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(preview, Modifier.weight(1f))
+        TextButton(onClick = {
+            interval = defaultPreviewMillis
+            store.edit().remove(PREVIEW_INTERVAL).apply()
+        }, enabled = interval != defaultPreviewMillis) {
+            Text(stringResource(R.string.action_reset))
+        }
+    }
+    Slider(
+        value = interval.toFloat(),
+        onValueChange = { interval = it.roundToInt() },
+        onValueChangeFinished = { store.edit().putInt(PREVIEW_INTERVAL, interval).apply() },
+        valueRange = previewRange.first.toFloat()..previewRange.last.toFloat(),
+        steps = previewRange.last - previewRange.first - 1,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = preview },
     )
 }

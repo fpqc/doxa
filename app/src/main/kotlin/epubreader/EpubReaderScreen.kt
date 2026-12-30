@@ -484,6 +484,7 @@ internal fun EpubReaderHost(
     val containerFocusRequester = remember { FocusRequester() }
     val navigation = rememberEpubReaderNavigationState()
     val slider = remember { EpubSliderState() }
+    val sliderGestures = rememberEbookGestureSettings()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -3694,7 +3695,7 @@ internal fun EpubReaderHost(
                     if (pageOverviewOpen) {
                         val hint = slider.nextPreviewHint(page, paginatedPagerState.pageCount)
                         (paginator as? BookPaginator)?.prepareOverview(page, isTwoPageSpread, hint)
-                        if (ReaderExperiments.animateScrub) {
+                        if (sliderGestures.value.animateScrub) {
                             scope.launch(start = CoroutineStart.UNDISPATCHED) { paginatedJump.redirectOverview(page) }
                         } else paginatedPagerState.requestScrollToPage(page)
                     } else scope.launch { paginatedPagerState.scrollToPage(page) }

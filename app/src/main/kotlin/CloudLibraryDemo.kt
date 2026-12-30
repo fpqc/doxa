@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 internal val LocalCloudLibraryDemo = staticCompositionLocalOf<CloudLibraryDemo?> { null }
 
@@ -167,7 +166,6 @@ internal fun rememberHomeLogoClick(demo: CloudLibraryDemo, openAccount: () -> Un
                         style = MaterialTheme.typography.headlineSmall)
                     DemoAnimationSettings(demo)
                     DoxaTanPreviews()
-                    ScrubExperiment()
                     val enabled = ReaderExperiments.composeContent
                     Row(
                         Modifier.fillMaxWidth().toggleable(enabled, enabled = android.os.Build.VERSION.SDK_INT >= 35, role = Role.Switch) {
@@ -212,31 +210,4 @@ internal fun rememberHomeLogoClick(demo: CloudLibraryDemo, openAccount: () -> Un
             showAgent = true
         }
     }
-}
-
-@Composable
-internal fun ScrubExperiment() {
-    val animated = ReaderExperiments.animateScrub
-    val interval = ReaderExperiments.previewMillis
-    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-    Row(
-        Modifier.fillMaxWidth().toggleable(animated, role = Role.Switch) {
-            ReaderExperiments.animateScrub = it
-        },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.trial_scrub_animate), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-        Switch(animated, null)
-    }
-    Text(stringResource(R.string.trial_scrub_interval, interval), style = MaterialTheme.typography.bodyMedium)
-    Slider(
-        value = interval.toFloat(),
-        onValueChange = { ReaderExperiments.previewMillis = it.roundToInt() },
-        valueRange = 1f..30f,
-        steps = 28,
-    )
-    TextButton(onClick = {
-        ReaderExperiments.previewMillis = ReaderExperiments.DEFAULT_PREVIEW_MS
-        ReaderExperiments.animateScrub = true
-    }) { Text(stringResource(R.string.trial_scrub_reset)) }
 }

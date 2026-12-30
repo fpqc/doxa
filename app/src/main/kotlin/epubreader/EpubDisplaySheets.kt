@@ -1,6 +1,12 @@
 package io.github.fpqc.doxa.epubreader
 
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
@@ -82,13 +88,19 @@ internal fun ReaderGestures(
             if (paged || inline) ReaderPreferenceSwitch(R.string.menu_tap_to_turn_pages, tap, setTap)
             ReaderPreferenceSwitch(if (paged) R.string.menu_volume_button_page_turn else R.string.menu_volume_button_scrolling,
                 volume, setVolume)
-            if (inline) AdvancedEbookGestures()
+            var expanded by rememberSaveable { mutableStateOf(inline) }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.epub_advanced_gestures), Modifier.weight(1f))
+                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.rotate(if (expanded) 180f else 0f))
+            }
+            if (expanded) AdvancedEbookGestures()
         }
     }
     if (inline) switches()
     else AlertDialog(onDismissRequest = close,
         title = { Text(stringResource(R.string.reader_gestures)) },
-        text = switches,
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { switches() } },
         confirmButton = { TextButton(close) { Text(stringResource(R.string.action_close)) } })
 }
 

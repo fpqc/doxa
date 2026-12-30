@@ -5,8 +5,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import io.github.fpqc.doxa.data.RecentFileItem
-import io.github.fpqc.doxa.epubreader.ReaderExperiments
-import androidx.compose.ui.semantics.SemanticsActions
 import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
 import org.junit.Assert.*
 import org.junit.Rule
@@ -18,31 +16,6 @@ import androidx.compose.ui.Modifier
 class CloudLibraryDemoTest {
     @get:Rule val compose = createComposeRule()
     private val book = RecentFileItem("demo", null, FileType.EPUB, "Sample", 0L)
-
-    @Test fun tuneScrubbingAndRestoreSessionDefaults() {
-        val before = ReaderExperiments.previewMillis
-        val animation = ReaderExperiments.animateScrub
-        try {
-            compose.setContent { MaterialTheme { Column { ScrubExperiment() } } }
-            for (ms in listOf(1, 17, 30)) {
-                compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
-                    .performSemanticsAction(SemanticsActions.SetProgress) { it(ms.toFloat()) }
-                compose.onNodeWithText(cloudText(R.string.trial_scrub_interval, ms)).assertIsDisplayed()
-            }
-            compose.onNodeWithText(cloudText(R.string.trial_scrub_animate)).performClick()
-            compose.runOnIdle { assertEquals(!animation, ReaderExperiments.animateScrub) }
-            compose.onNodeWithText(cloudText(R.string.trial_scrub_reset)).performClick()
-            compose.runOnIdle {
-                assertTrue(ReaderExperiments.animateScrub)
-                assertEquals(20, ReaderExperiments.previewMillis)
-            }
-        } finally {
-            compose.runOnIdle {
-                ReaderExperiments.previewMillis = before
-                ReaderExperiments.animateScrub = animation
-            }
-        }
-    }
 
     @Test fun playbackDoesNotCallTheNormalActionAndResetCancelsPendingSuccess() {
         lateinit var demo: CloudLibraryDemo
