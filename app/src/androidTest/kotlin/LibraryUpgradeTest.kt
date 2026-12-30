@@ -32,8 +32,12 @@ class LibraryUpgradeTest {
     private val isolated = object : ContextWrapper(app) {
         override fun getApplicationContext(): Context = this
         override fun getSharedPreferences(key: String, mode: Int): SharedPreferences {
-            check(key == "cloud_library_v4")
-            return preferences
+            check(mode == Context.MODE_PRIVATE)
+            return when (key) {
+                "cloud_library_v4" -> preferences
+                "cloud_owner_v4" -> app.getSharedPreferences("$name-owner", mode)
+                else -> error("Unexpected preferences file: $key")
+            }
         }
     }
     private val profile = ConnectionState(Binding("test.invalid", 22, "fixture", "SHA256:pin", "/books", id), Mode.SFTP)
@@ -144,6 +148,7 @@ class LibraryUpgradeTest {
         } finally {
             if (!keep) {
                 CloudVault(isolated).clear()
+                app.deleteSharedPreferences("$name-owner")
                 for (v in versions) app.deleteDatabase("$name-$v.db")
                 app.deleteSharedPreferences(name)
             }
