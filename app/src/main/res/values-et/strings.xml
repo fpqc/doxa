@@ -2634,4 +2634,8 @@
     <string name="library_no_tags">Silte pole</string>
     <string name="library_clear_all">Tühjenda kõik</string>
     <string name="library_apply_count">Rakenda (%1$d)</string>
+    <string name="reader_switch_mode_title">Kas muuta lugemisrežiimi?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Automaatne kerimine nõuab vertikaalset kerimist. Kas lülituda vertikaalsele kerimisele?</string>
+    <string name="reader_switch_mode_for_page_spread">Leheküljevaade nõuab lehekaupa lugemist. Kas lülituda sellele režiimile?</string>
+    <string name="reader_switch_mode_action">Muuda režiimi</string>
 </resources>

@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.epubreader
 
+import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
 import org.junit.Assert.*
 import org.junit.Test
@@ -136,18 +137,20 @@ class EpubControlLayoutTest {
         assertEquals(1f, system.atPercent(100).safeCustomBrightness)
     }
 
-    @Test fun modeFilteringPreservesEditingAndSavedPlacements() {
+    @Test fun modeSpecificActionsKeepTheirSlotsAndOfferOnlyTheOppositeMode() {
         val base = ControlLayout.recommended()
         assertEquals(ReaderPageSpreadMode.AUTO, spreadChoices.first())
         assertEquals(ReaderPageSpreadMode.entries.toSet(), spreadChoices.toSet())
         val auto = ReaderTool.AUTO_SCROLL.control
-        assertEquals(base[Place.SHADE] - auto, base.forReadingMode(true)[Place.SHADE])
-        assertEquals(base[Place.SHADE] - spreadControl, base.forReadingMode(false)[Place.SHADE])
-        assertTrue(rsvpControl in base.forReadingMode(true)[Place.SHADE])
-        assertTrue(rsvpControl in base.forReadingMode(false)[Place.SHADE])
-        val saved = base.move(spreadControl, Place.BOTTOM, 0, space)
-        assertTrue(saved.forReadingMode(false)[Place.BOTTOM].isEmpty())
-        assertEquals(listOf(spreadControl), saved.forReadingMode(true)[Place.BOTTOM])
+        val saved = base.move(spreadControl, Place.BOTTOM, 0, space).move(auto, Place.TOP, 0, space)
+        for (paged in listOf(true, false)) {
+            val live = saved.fit(space)
+            assertEquals(auto, live[Place.TOP].first())
+            assertEquals(spreadControl, live[Place.BOTTOM].first())
+            assertEquals(if (paged) RenderMode.VERTICAL_SCROLL else null, auto.switchTarget(paged))
+            assertEquals(if (paged) null else RenderMode.PAGINATED, spreadControl.switchTarget(paged))
+            assertEquals(null, rsvpControl.switchTarget(paged))
+        }
         val old = requireNotNull(ControlLayout.decode("search||visual_options,brightness|auto_scroll|visual_options"))
         assertEquals(Place.AVAILABLE, old.home(spreadControl))
         assertEquals(listOf(ReaderTool.VISUAL_OPTIONS.control, ReaderTool.BRIGHTNESS.control), old[Place.SHADE])

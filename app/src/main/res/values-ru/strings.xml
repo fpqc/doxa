@@ -3012,4 +3012,8 @@
     <string name="library_no_tags">Нет тегов</string>
     <string name="library_clear_all">Сбросить всё</string>
     <string name="library_apply_count">Применить (%1$d)</string>
+    <string name="reader_switch_mode_title">Сменить режим чтения?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Для автопрокрутки нужна вертикальная прокрутка. Переключиться на неё?</string>
+    <string name="reader_switch_mode_for_page_spread">Для разворота страниц нужен постраничный режим. Переключиться на него?</string>
+    <string name="reader_switch_mode_action">Сменить режим</string>
 </resources>

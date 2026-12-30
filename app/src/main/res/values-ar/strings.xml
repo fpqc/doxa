@@ -2635,4 +2635,8 @@
     <string name="library_no_tags">لا توجد وسوم</string>
     <string name="library_clear_all">محو الكل</string>
     <string name="library_apply_count">تطبيق (%1$d)</string>
+    <string name="reader_switch_mode_title">تغيير وضع القراءة؟</string>
+    <string name="reader_switch_mode_for_auto_scroll">يتطلب التمرير التلقائي التمرير العمودي. هل تريد التبديل إلى التمرير العمودي؟</string>
+    <string name="reader_switch_mode_for_page_spread">يتطلب عرض صفحتين متجاورتين وضع الصفحات. هل تريد التبديل إليه؟</string>
+    <string name="reader_switch_mode_action">تغيير الوضع</string>
 </resources>

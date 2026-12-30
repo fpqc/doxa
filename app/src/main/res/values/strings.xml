@@ -3381,4 +3381,8 @@
     <string name="library_no_tags">No tags</string>
     <string name="library_clear_all">Clear all</string>
     <string name="library_apply_count">Apply (%1$d)</string>
+    <string name="reader_switch_mode_title">Switch reading mode?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Auto scroll needs vertical scrolling. Switch to vertical scrolling?</string>
+    <string name="reader_switch_mode_for_page_spread">Page spread needs paginated reading. Switch to pages?</string>
+    <string name="reader_switch_mode_action">Switch mode</string>
 </resources>

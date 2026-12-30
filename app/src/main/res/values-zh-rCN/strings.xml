@@ -2629,4 +2629,8 @@
     <string name="library_no_tags">无标签</string>
     <string name="library_clear_all">全部清除</string>
     <string name="library_apply_count">应用（%1$d）</string>
+    <string name="reader_switch_mode_title">切换阅读模式？</string>
+    <string name="reader_switch_mode_for_auto_scroll">自动滚动需要使用垂直滚动模式。切换到垂直滚动模式？</string>
+    <string name="reader_switch_mode_for_page_spread">跨页显示需要使用分页模式。切换到分页模式？</string>
+    <string name="reader_switch_mode_action">切换模式</string>
 </resources>

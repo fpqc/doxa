@@ -2629,4 +2629,8 @@
     <string name="library_no_tags">Sin etiquetas</string>
     <string name="library_clear_all">Borrar todo</string>
     <string name="library_apply_count">Aplicar (%1$d)</string>
+    <string name="reader_switch_mode_title">¿Cambiar el modo de lectura?</string>
+    <string name="reader_switch_mode_for_auto_scroll">El desplazamiento automático requiere desplazamiento vertical. ¿Cambiar a desplazamiento vertical?</string>
+    <string name="reader_switch_mode_for_page_spread">La doble página requiere el modo paginado. ¿Cambiar al modo paginado?</string>
+    <string name="reader_switch_mode_action">Cambiar modo</string>
 </resources>

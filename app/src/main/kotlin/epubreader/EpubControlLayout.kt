@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
+import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
 
 internal data class Control(val id: String) {
@@ -12,6 +13,13 @@ internal val spreadControl = Control("page_spread")
 internal val gesturesControl = Control("gestures")
 internal val rsvpControl = Control("rsvp")
 internal enum class Place { TOP, BOTTOM, SHADE, AVAILABLE }
+
+// Mode changes affect the action, never its saved slot or the space available to other controls.
+internal fun Control.switchTarget(paged: Boolean): RenderMode? = when {
+    paged && id == ReaderTool.AUTO_SCROLL.id -> RenderMode.VERTICAL_SCROLL
+    !paged && this == spreadControl -> RenderMode.PAGINATED
+    else -> null
+}
 
 internal data class BarSpace(val top: Int, val bottom: Int) {
     fun capacity(place: Place) = when (place) {
@@ -56,12 +64,6 @@ internal data class ControlLayout(
 
     // Keep temporarily unavailable actions in storage, outside the live capacity calculation.
     fun available(keys: Set<Control>) = copy(groups = groups.mapValues { (_, row) -> row.filter { it in keys } })
-
-    // Keep both tools in the editor and in storage across mode changes.
-    fun forReadingMode(paginated: Boolean): ControlLayout {
-        val hidden = if (paginated) ReaderTool.AUTO_SCROLL.control else spreadControl
-        return copy(groups = groups.mapValues { (_, row) -> row - hidden })
-    }
 
     fun withEdits(draft: ControlLayout): ControlLayout {
         val visible = draft.groups.values.flatten().toSet()

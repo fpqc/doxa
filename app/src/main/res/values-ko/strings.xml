@@ -2630,4 +2630,8 @@
     <string name="library_no_tags">태그 없음</string>
     <string name="library_clear_all">모두 지우기</string>
     <string name="library_apply_count">적용 (%1$d개)</string>
+    <string name="reader_switch_mode_title">읽기 모드를 변경할까요?</string>
+    <string name="reader_switch_mode_for_auto_scroll">자동 스크롤에는 세로 스크롤이 필요합니다. 세로 스크롤로 전환할까요?</string>
+    <string name="reader_switch_mode_for_page_spread">두 페이지를 나란히 보려면 페이지 모드가 필요합니다. 페이지 모드로 전환할까요?</string>
+    <string name="reader_switch_mode_action">모드 변경</string>
 </resources>

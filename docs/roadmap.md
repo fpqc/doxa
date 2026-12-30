@@ -46,6 +46,8 @@ Use the [Cloud Library v4 contract](specs/doxa-remote-v4.md) for scope and recov
 
 Leave new storage providers, a standalone server and experimental renderer changes on separate tracks.
 
+**Open reader decision.** Should portrait phones always show one page? For now Auto shows one page in portrait and two in landscape. A manual Two pages choice still works in portrait. Continuous scrolling is a separate reading mode.
+
 ### PageLab · between 1.0 and 1.1
 
 Build a small benchmark around Doxa’s production parser and paginator so we can try layout changes without rebuilding the whole app. Start with the Chapter V footnote in *War and Peace*. Foreground and background parsing must produce the same page break at 1.1× text size.

@@ -2631,4 +2631,8 @@
     <string name="library_no_tags">Geen labels</string>
     <string name="library_clear_all">Alles wissen</string>
     <string name="library_apply_count">Toepassen (%1$d)</string>
+    <string name="reader_switch_mode_title">Leesmodus wijzigen?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Automatisch scrollen vereist verticaal scrollen. Overschakelen naar verticaal scrollen?</string>
+    <string name="reader_switch_mode_for_page_spread">Voor dubbele pagina’s is de gepagineerde leesmodus nodig. Overschakelen naar deze modus?</string>
+    <string name="reader_switch_mode_action">Modus wijzigen</string>
 </resources>

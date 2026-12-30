@@ -2630,4 +2630,8 @@
     <string name="library_no_tags">タグなし</string>
     <string name="library_clear_all">すべて解除</string>
     <string name="library_apply_count">適用（%1$d）</string>
+    <string name="reader_switch_mode_title">読書モードを切り替えますか？</string>
+    <string name="reader_switch_mode_for_auto_scroll">自動スクロールには縦スクロールが必要です。縦スクロールに切り替えますか？</string>
+    <string name="reader_switch_mode_for_page_spread">見開きにはページ送りが必要です。ページ送りに切り替えますか？</string>
+    <string name="reader_switch_mode_action">モードを切り替える</string>
 </resources>

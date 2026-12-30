@@ -411,4 +411,8 @@
 
     <string name="language_hebrew">עברית (عبری)</string>
     <string name="epub_show_remaining">نمایش تعداد صفحه‌های باقی‌مانده در فصل</string>
+    <string name="reader_switch_mode_title">حالت مطالعه تغییر کند؟</string>
+    <string name="reader_switch_mode_for_auto_scroll">پیمایش خودکار به پیمایش عمودی نیاز دارد. به پیمایش عمودی تغییر دهید؟</string>
+    <string name="reader_switch_mode_for_page_spread">نمای دوصفحه‌ای به حالت صفحه‌به‌صفحه نیاز دارد. به این حالت بروید؟</string>
+    <string name="reader_switch_mode_action">تغییر حالت</string>
 </resources>

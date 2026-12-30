@@ -2625,4 +2625,8 @@
     <string name="library_no_tags">Aucune étiquette</string>
     <string name="library_clear_all">Tout effacer</string>
     <string name="library_apply_count">Appliquer (%1$d)</string>
+    <string name="reader_switch_mode_title">Changer de mode de lecture ?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Le déroulement automatique nécessite un défilement vertical. Passer au défilement vertical ?</string>
+    <string name="reader_switch_mode_for_page_spread">La double page nécessite la lecture par page. Passer à ce mode ?</string>
+    <string name="reader_switch_mode_action">Changer de mode</string>
 </resources>

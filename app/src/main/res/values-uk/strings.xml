@@ -2632,4 +2632,8 @@
     <string name="library_no_tags">Немає тегів</string>
     <string name="library_clear_all">Скинути все</string>
     <string name="library_apply_count">Застосувати (%1$d)</string>
+    <string name="reader_switch_mode_title">Змінити режим читання?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Для автогортання потрібна вертикальна прокрутка. Перейти до неї?</string>
+    <string name="reader_switch_mode_for_page_spread">Для розвороту потрібне читання сторінками. Перейти до цього режиму?</string>
+    <string name="reader_switch_mode_action">Змінити режим</string>
 </resources>

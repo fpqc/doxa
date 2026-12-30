@@ -297,4 +297,8 @@
 
     <string name="language_hebrew">עברית (ഹീബ്രു)</string>
     <string name="epub_show_remaining">അധ്യായത്തിൽ ശേഷിക്കുന്ന പേജുകളുടെ എണ്ണം കാണിക്കുക</string>
+    <string name="reader_switch_mode_title">വായനാ മോഡ് മാറ്റണോ?</string>
+    <string name="reader_switch_mode_for_auto_scroll">സ്വയമേവ സ്ക്രോൾ ചെയ്യാൻ ലംബ സ്ക്രോളിങ് ആവശ്യമാണ്. ലംബ സ്ക്രോളിങ്ങിലേക്ക് മാറണോ?</string>
+    <string name="reader_switch_mode_for_page_spread">രണ്ട് പേജുകൾ ഒരുമിച്ച് കാണാൻ പേജ് മോഡ് ആവശ്യമാണ്. പേജ് മോഡിലേക്ക് മാറണോ?</string>
+    <string name="reader_switch_mode_action">മോഡ് മാറ്റുക</string>
 </resources>

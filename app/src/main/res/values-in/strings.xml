@@ -2631,4 +2631,8 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="library_no_tags">Tidak ada tag</string>
     <string name="library_clear_all">Hapus semua</string>
     <string name="library_apply_count">Terapkan (%1$d)</string>
+    <string name="reader_switch_mode_title">Ubah mode membaca?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Gulir otomatis memerlukan gulir vertikal. Beralih ke gulir vertikal?</string>
+    <string name="reader_switch_mode_for_page_spread">Halaman berdampingan memerlukan mode paginasi. Beralih ke mode paginasi?</string>
+    <string name="reader_switch_mode_action">Ubah mode</string>
 </resources>

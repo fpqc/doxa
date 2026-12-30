@@ -2632,4 +2632,8 @@
     <string name="library_no_tags">Etiket yok</string>
     <string name="library_clear_all">Tümünü temizle</string>
     <string name="library_apply_count">Uygula (%1$d)</string>
+    <string name="reader_switch_mode_title">Okuma modu değiştirilsin mi?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Otomatik kaydırma için dikey kaydırma gerekir. Dikey kaydırmaya geçilsin mi?</string>
+    <string name="reader_switch_mode_for_page_spread">Çift sayfa için sayfalı okuma modu gerekir. Sayfalı moda geçilsin mi?</string>
+    <string name="reader_switch_mode_action">Modu değiştir</string>
 </resources>

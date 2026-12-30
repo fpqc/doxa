@@ -2630,4 +2630,8 @@
     <string name="library_no_tags">Không có thẻ</string>
     <string name="library_clear_all">Xóa tất cả</string>
     <string name="library_apply_count">Áp dụng (%1$d)</string>
+    <string name="reader_switch_mode_title">Đổi chế độ đọc?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Tự động cuộn cần chế độ cuộn dọc. Chuyển sang cuộn dọc?</string>
+    <string name="reader_switch_mode_for_page_spread">Trải trang cần chế độ phân trang. Chuyển sang chế độ phân trang?</string>
+    <string name="reader_switch_mode_action">Đổi chế độ</string>
 </resources>

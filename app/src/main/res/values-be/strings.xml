@@ -2632,4 +2632,8 @@
     <string name="library_no_tags">Няма цэтлікаў</string>
     <string name="library_clear_all">Скінуць усё</string>
     <string name="library_apply_count">Ужыць (%1$d)</string>
+    <string name="reader_switch_mode_title">Змяніць рэжым чытання?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Для аўтапракруткі патрэбна вертыкальная пракрутка. Пераключыцца на яе?</string>
+    <string name="reader_switch_mode_for_page_spread">Для развароту патрэбны пастаронкавы рэжым. Пераключыцца на яго?</string>
+    <string name="reader_switch_mode_action">Змяніць рэжым</string>
 </resources>

@@ -2630,4 +2630,8 @@
     <string name="library_no_tags">Nessun tag</string>
     <string name="library_clear_all">Cancella tutto</string>
     <string name="library_apply_count">Applica (%1$d)</string>
+    <string name="reader_switch_mode_title">Cambiare modalità di lettura?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Lo scorrimento automatico richiede lo scorrimento verticale. Passare allo scorrimento verticale?</string>
+    <string name="reader_switch_mode_for_page_spread">La doppia pagina richiede la lettura a pagine. Passare a questa modalità?</string>
+    <string name="reader_switch_mode_action">Cambia modalità</string>
 </resources>

@@ -27,6 +27,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.*
 import org.junit.Rule
 import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.RenderMode
 import org.junit.Test
 import io.github.fpqc.doxa.shared.SharedSettingsDestination
 import org.junit.runner.RunWith
@@ -688,8 +689,40 @@ class ReaderControlTest {
             Icons.Default.Info, value = "Reader value", checked = if (it == controls[0]) true else null) {}
     })
 
+    @Test fun wrongModeToolsConfirmBeforeSwitchingAndRespectSpeech() {
+        var paged by mutableStateOf(true)
+        var speaking by mutableStateOf(false)
+        val changes = mutableListOf<RenderMode>()
+        ui.setContent {
+            val entries = modeAwareActions(listOf(
+                ReaderAction(ReaderTool.AUTO_SCROLL.control, "Scroll", Icons.Default.Info) { fail() },
+                ReaderAction(spreadControl, "Spread", Icons.Default.Info, hold = { fail() }) { fail() },
+            ), paged, speaking) { changes.add(it) }
+            Row { BarActions(entries.values.toList()) }
+        }
+        val scroll = ui.onNodeWithContentDescription("Scroll")
+        val spread = ui.onNodeWithContentDescription("Spread")
+        scroll.performClick()
+        ui.onNodeWithText(context.getString(R.string.reader_switch_mode_for_auto_scroll)).assertIsDisplayed()
+        ui.onNodeWithText(context.getString(R.string.action_cancel)).performClick()
+        ui.runOnIdle { assertTrue(changes.isEmpty()) }
+        scroll.performClick()
+        ui.onNodeWithText(context.getString(R.string.reader_switch_mode_action)).performClick()
+        ui.runOnIdle {
+            assertEquals(listOf(RenderMode.VERTICAL_SCROLL), changes)
+            paged = false
+            speaking = true
+        }
+        spread.assertIsNotEnabled()
+        ui.runOnIdle { speaking = false }
+        spread.performClick()
+        ui.onNodeWithText(context.getString(R.string.reader_switch_mode_for_page_spread)).assertIsDisplayed()
+        ui.onNodeWithText(context.getString(R.string.reader_switch_mode_action)).performClick()
+        ui.runOnIdle { assertEquals(listOf(RenderMode.VERTICAL_SCROLL, RenderMode.PAGINATED), changes) }
+    }
+
     @Test fun shortWideShadeFitsTheDefaultPagedControlsWithoutScrolling() {
-        val defaults = ControlLayout.recommended().forReadingMode(true)
+        val defaults = ControlLayout.recommended()
         val panel = settingsPanel(defaults, true, context::getString)
         ui.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f)) {

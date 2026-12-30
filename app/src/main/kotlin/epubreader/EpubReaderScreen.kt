@@ -671,7 +671,7 @@ internal fun EpubReaderHost(
     val readerControlsState = rememberReaderControls(context)
     val controlLayout = readerControlsState.layout
     val barSpace = rememberBarSpace()
-    val bottomBarTools = controlLayout.forReadingMode(!isNativeVerticalMode).fit(barSpace)[Place.BOTTOM]
+    val bottomBarTools = controlLayout.fit(barSpace)[Place.BOTTOM]
     // In sync mode the system bar animates independently. Keep the overview and
     // its clipping boundary at their final inset through both zoom directions.
     val chromeInset = if (prefs.systemUiMode == SystemUiMode.SYNC && !isNativeVerticalMode) {

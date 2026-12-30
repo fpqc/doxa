@@ -2631,4 +2631,8 @@
     <string name="library_no_tags">Brak tagów</string>
     <string name="library_clear_all">Wyczyść wszystko</string>
     <string name="library_apply_count">Zastosuj (%1$d)</string>
+    <string name="reader_switch_mode_title">Zmienić tryb czytania?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Automatyczne przewijanie wymaga przewijania pionowego. Przełączyć na przewijanie pionowe?</string>
+    <string name="reader_switch_mode_for_page_spread">Rozkładówka wymaga trybu stronicowanego. Przełączyć na ten tryb?</string>
+    <string name="reader_switch_mode_action">Zmień tryb</string>
 </resources>

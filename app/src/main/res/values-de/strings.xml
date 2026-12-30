@@ -2633,4 +2633,8 @@
     <string name="library_no_tags">Keine Tags</string>
     <string name="library_clear_all">Alle löschen</string>
     <string name="library_apply_count">Anwenden (%1$d)</string>
+    <string name="reader_switch_mode_title">Lesemodus wechseln?</string>
+    <string name="reader_switch_mode_for_auto_scroll">Automatisches Scrollen erfordert vertikales Scrollen. Zum vertikalen Scrollen wechseln?</string>
+    <string name="reader_switch_mode_for_page_spread">Doppelseiten sind nur im Seitenmodus verfügbar. Zum Seitenmodus wechseln?</string>
+    <string name="reader_switch_mode_action">Modus wechseln</string>
 </resources>

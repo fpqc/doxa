@@ -2616,4 +2616,8 @@
     <string name="library_no_tags">אין תגיות</string>
     <string name="library_clear_all">ניקוי הכול</string>
     <string name="library_apply_count">החלה (%1$d)</string>
+    <string name="reader_switch_mode_title">לשנות את מצב הקריאה?</string>
+    <string name="reader_switch_mode_for_auto_scroll">גלילה אוטומטית דורשת גלילה אנכית. לעבור לגלילה אנכית?</string>
+    <string name="reader_switch_mode_for_page_spread">פריסת עמודים דורשת מצב דפדוף. לעבור למצב דפדוף?</string>
+    <string name="reader_switch_mode_action">שינוי מצב</string>
 </resources>

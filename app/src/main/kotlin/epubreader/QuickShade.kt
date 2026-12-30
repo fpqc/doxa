@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.RenderMode
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
@@ -38,8 +39,54 @@ internal data class ReaderAction(
     val active: Boolean = checked == true,
     val hold: (() -> Unit)? = null,
     val holdLabel: Int = R.string.menu_tts_settings,
+    val needsModeSwitch: Boolean = false,
     val click: () -> Unit,
-)
+) {
+    val contentAlpha get() = when {
+        !enabled -> .38f
+        needsModeSwitch -> .66f
+        else -> 1f
+    }
+}
+
+@Composable
+internal fun modeAwareActions(
+    actions: List<ReaderAction>,
+    paged: Boolean,
+    isTtsActive: Boolean,
+    onChangeRenderMode: (RenderMode) -> Unit,
+): Map<Control, ReaderAction> {
+    var switchTarget by remember(paged, isTtsActive) { mutableStateOf<RenderMode?>(null) }
+    switchTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { switchTarget = null },
+            title = { Text(stringResource(R.string.reader_switch_mode_title)) },
+            text = {
+                Text(stringResource(if (target == RenderMode.VERTICAL_SCROLL)
+                    R.string.reader_switch_mode_for_auto_scroll else R.string.reader_switch_mode_for_page_spread))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    switchTarget = null
+                    // Restore the reading position before allowing a new tool to move it.
+                    onChangeRenderMode(target)
+                }) { Text(stringResource(R.string.reader_switch_mode_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { switchTarget = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+    return actions.associateBy({ it.key }) { action ->
+        val target = action.key.switchTarget(paged)
+        if (target == null) action else action.copy(
+            enabled = action.enabled && !isTtsActive,
+            needsModeSwitch = true,
+            hold = null,
+            click = { switchTarget = target },
+        )
+    }
+}
 
 internal data class ControlPanel(
     val layout: ControlLayout,
@@ -92,7 +139,7 @@ internal fun BarActions(actions: List<ReaderAction>) {
                         onLongClick = a.hold, onClick = a.click),
                     contentAlignment = Alignment.Center) {
                     ControlIcon(a, a.label, tint = when {
-                        !a.enabled -> colors.onSurface.copy(alpha = .38f)
+                        !a.enabled || a.needsModeSwitch -> colors.onSurface.copy(alpha = a.contentAlpha)
                         a.active -> colors.primary
                         else -> colors.onSurface
                     })
@@ -112,7 +159,7 @@ internal fun BarActions(actions: List<ReaderAction>) {
                 }
             ) {
                 ControlIcon(a, tint = when {
-                    !a.enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = .38f)
+                    !a.enabled || a.needsModeSwitch -> MaterialTheme.colorScheme.onSurface.copy(alpha = a.contentAlpha)
                     a.active -> MaterialTheme.colorScheme.primary
                     else -> MaterialTheme.colorScheme.onSurface
                 })
@@ -197,7 +244,6 @@ private fun QuickTile(a: ReaderAction, wide: Boolean, labels: Boolean, duration:
         tween(duration), label = "Tile background")
     val ink by animateColorAsState(if (on) colors.onPrimary else colors.onSurface,
         tween(duration), label = "Tile foreground")
-    val disabled = if (a.enabled) 1f else .38f
     val interaction = if (a.checked != null && a.hold == null) {
         Modifier.toggleable(a.checked, enabled = a.enabled, role = Role.Switch) { a.click() }
     } else if (a.hold != null) {
@@ -216,7 +262,7 @@ private fun QuickTile(a: ReaderAction, wide: Boolean, labels: Boolean, duration:
         state = rememberTooltipState()
     ) {
         Column(interaction.semantics { if (!wide) a.value?.let { stateDescription = it } }) {
-            Surface(shape = RoundedCornerShape(radius), color = fill, contentColor = ink.copy(alpha = disabled)) {
+            Surface(shape = RoundedCornerShape(radius), color = fill, contentColor = ink.copy(alpha = a.contentAlpha)) {
                 if (wide) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp)
                         .padding(horizontal = 10.dp, vertical = 10.dp),

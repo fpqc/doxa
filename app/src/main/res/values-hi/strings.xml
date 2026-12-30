@@ -2629,4 +2629,8 @@
     <string name="library_no_tags">कोई टैग नहीं</string>
     <string name="library_clear_all">सभी हटाएँ</string>
     <string name="library_apply_count">लागू करें (%1$d)</string>
+    <string name="reader_switch_mode_title">रीडिंग मोड बदलें?</string>
+    <string name="reader_switch_mode_for_auto_scroll">ऑटो स्क्रॉल के लिए वर्टिकल स्क्रॉलिंग ज़रूरी है। वर्टिकल स्क्रॉलिंग पर जाएँ?</string>
+    <string name="reader_switch_mode_for_page_spread">पेज स्प्रेड के लिए पेजिनेटेड मोड ज़रूरी है। इस मोड पर जाएँ?</string>
+    <string name="reader_switch_mode_action">मोड बदलें</string>
 </resources>
