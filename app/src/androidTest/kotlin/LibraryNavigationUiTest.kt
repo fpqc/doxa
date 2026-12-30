@@ -8,9 +8,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -21,10 +23,11 @@ class LibraryNavigationUiTest {
     private val section = mutableStateOf(UnifiedLibrarySection.HOME)
     private val saved = mutableStateOf<String?>(null)
 
-    private fun start(scale: Float = 1f) {
+    private fun start(scale: Float = 1f, direction: LayoutDirection = LayoutDirection.Ltr) {
         compose.setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale),
+                    LocalLayoutDirection provides direction) {
                     LibraryNavigationContent(section.value, saved.value, { section.value = it }, {}) { updated ->
                         saved.value = updated.joinToString(",") { it.name }
                     }
@@ -85,6 +88,16 @@ class LibraryNavigationUiTest {
         compose.onNodeWithText("Tags").performClick()
         compose.onNodeWithText("More").assertIsSelected().performClick()
         compose.onNodeWithText("Tags").assertIsSelected()
+    }
+
+    @Test fun rtlFirstSlotCanMoveLeftButNotRight() {
+        start(direction = LayoutDirection.Rtl)
+        compose.onNodeWithText("More").performClick()
+        compose.onNodeWithText("Library settings").performClick()
+        compose.onNodeWithText("Bottom navigation").performClick()
+        compose.onAllNodesWithContentDescription("Move right")[0].assertIsNotEnabled()
+        compose.onAllNodesWithContentDescription("Move left")[0].assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals("LIBRARY,HOME,SHELVES,AUDIOBOOKS", saved.value) }
     }
 
     @Test fun overflowRestoresHiddenDestinationAndEditorUpdatesOrder() {

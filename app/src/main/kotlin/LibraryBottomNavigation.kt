@@ -23,10 +23,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance as Appearance
@@ -288,6 +290,8 @@ private fun ShortcutEditor(
     available: List<Destination>,
     onChange: (List<Destination>) -> Unit,
 ) {
+    // Slot zero is on the right in RTL. Keep the physical direction in the spoken label too.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     shortcuts.forEachIndexed { index, item ->
         key(item) {
             var expanded by remember { mutableStateOf(false) }
@@ -340,13 +344,15 @@ private fun ShortcutEditor(
                     }
                 }
                 IconButton(enabled = index > 0, onClick = { onChange(shortcuts.moveShortcut(index, index - 1)) }) {
-                    Icon(Icons.Default.KeyboardArrowLeft, stringResource(R.string.library_nav_left))
+                    Icon(if (rtl) Icons.Default.KeyboardArrowRight else Icons.Default.KeyboardArrowLeft,
+                        stringResource(if (rtl) R.string.library_nav_right else R.string.library_nav_left))
                 }
                 IconButton(
                     enabled = index < shortcuts.lastIndex,
                     onClick = { onChange(shortcuts.moveShortcut(index, index + 1)) },
                 ) {
-                    Icon(Icons.Default.KeyboardArrowRight, stringResource(R.string.library_nav_right))
+                    Icon(if (rtl) Icons.Default.KeyboardArrowLeft else Icons.Default.KeyboardArrowRight,
+                        stringResource(if (rtl) R.string.library_nav_left else R.string.library_nav_right))
                 }
             }
         }
