@@ -232,8 +232,8 @@ internal fun ScrubExperiment() {
     Slider(
         value = interval.toFloat(),
         onValueChange = { ReaderExperiments.previewMillis = (it / 10f).roundToInt() * 10 },
-        valueRange = 20f..500f,
-        steps = 47,
+        valueRange = 10f..500f,
+        steps = 48,
     )
     TextButton(onClick = {
         ReaderExperiments.previewMillis = ReaderExperiments.DEFAULT_PREVIEW_MS
