@@ -36,12 +36,15 @@ See the [Pixel 8 Pro benchmarks](docs/benchmarks.md) for opening large books, Re
 
 ## Cloud Library
 
-Start with a [PC at home](docs/hosting/home-pc.md) or [another host](docs/hosting/README.md). Upload a book once and download it on demand. Doxa keeps the original file unchanged.
+**Cloud Librarian** comes with Doxa Libre. It runs on your own Linux machine over SSH, checks uploads and keeps the catalog up to date. It only runs when Doxa needs it. Upload a book once and download the original file on demand.
 
-- **[Personal SFTP](docs/ssh-access.md#use-personal-sftp-instead)** works with a file-transfer account. Use one writing device at a time.
-- **[Cloud Librarian](docs/ssh-access.md#how-to-enroll-the-owners-first-device)** comes with Doxa Libre. The helper runs on demand over SSH. [Link your own devices](docs/ssh-access.md#how-to-enroll-another-device) to pick up where you left off, or [invite someone else](docs/ssh-access.md#someone-else) with a separate profile.
+[Watch how Cloud Librarian works (19 seconds)](https://fpqc.github.io/Doxa-Cloud-Librarian.mp4) · [Host on your home PC](docs/hosting/home-pc.md) · [Choose another host](docs/hosting/README.md)
+
+[Set up your first phone](docs/ssh-access.md#how-to-enroll-the-owners-first-device), then [link another device](docs/ssh-access.md#how-to-enroll-another-device) by QR code to pick up where you left off. [Invite another reader](docs/ssh-access.md#someone-else) to share your books while keeping separate bookmarks, notes and reading positions.
 
 QR invitations use a [marked section of the account’s SSH key file](docs/ssh-server.md#enable-qr-invitations-on-the-server). Everyday reading uses a restricted key. Only [give a device an Owner key](docs/ssh-management.md#add-an-owner-key) if you trust it with full access to the server account.
+
+If your host only allows file transfers, [personal SFTP](docs/ssh-access.md#use-personal-sftp-instead) is the fallback. Use one writing device at a time. QR invitations require Cloud Librarian.
 
 If you used an older test library, start with a separate folder for schema 4.
 

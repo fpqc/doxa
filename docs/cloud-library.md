@@ -6,13 +6,15 @@ For a folder of existing books, import them or link the folder locally. Add book
 
 ## Connect a library
 
-Owner and reading keys require hardware-backed Android Keystore, including for Guest access. Personal SFTP keys are exempt. Only the Owner key also requires a secure screen lock.
+**Cloud Librarian** checks books and maintains your catalog over SSH. Libre bundles the program and offers to install it on Linux. It runs when needed. [Watch how Cloud Librarian works (19 seconds)](https://fpqc.github.io/Doxa-Cloud-Librarian.mp4)
 
-Android uses **v4** for both personal SFTP and Cloud Librarian. Use a new, empty directory or reconnect a compatible v4 library. Gated stores created before user-based permissions need offline recovery. Leave older test stores intact and choose a different folder. Keep an independent backup.
-
-**Cloud Librarian** checks books and maintains your catalog over SSH. Libre bundles the program and offers to install it on Linux. It runs when needed. For a file-only account without Cloud Librarian use [personal SFTP](ssh-access.md#use-personal-sftp-instead). Use one writing device at a time. Separate keys let you revoke access to one phone independently.
+Owner and reading keys require hardware-backed Android Keystore, including for Guest access. Only the Owner key also requires a secure screen lock.
 
 [Enroll your first phone](ssh-access.md#how-to-enroll-the-owners-first-device) with an SSH key file or password. [Prepare the server](ssh-server.md) first if you need an account or login. For a lost phone or an interrupted setup, see [access and recovery](ssh-management.md).
+
+**Fallback.** For a file-only account without Cloud Librarian use [personal SFTP](ssh-access.md#use-personal-sftp-instead). Use one writing device at a time. Separate keys let you revoke access to one phone independently. Personal SFTP keys are exempt from the hardware requirement.
+
+Android uses **v4** for both Cloud Librarian and personal SFTP. Use a new, empty directory or reconnect a compatible v4 library. Gated stores created before user-based permissions need offline recovery. Leave older test stores intact and choose a different folder. Keep an independent backup.
 
 ### Link another phone
 
