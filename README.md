@@ -25,12 +25,11 @@ One of our stronger opinions is that the narrator ought to get through “Dr. Wa
 
 ## Doxa in motion
 
-Both demos were recorded on a Pixel 8 Pro running [Doxa 0.9.1 Alpha](https://github.com/fpqc/doxa/releases/tag/v0.9.1-alpha) with *Notes from the Bindery*, a short EPUB written for the recordings.
+| Page overview | Rolling Curl | Quick settings | Edit controls | Cloud transfers |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Fling through page previews and open the selected page](docs/demos/page-overview.png) | ![Drag the page edge to turn two pages](docs/demos/page-turn.png) | ![Open the reader shade and toggle Keep awake](docs/demos/quick-settings.png) | ![Add Replacements to the toolbar and shrink a reading mode tile](docs/demos/control-editor.png) | ![Simulated upload and download in a library of sample books](docs/demos/cloud-transfers.png) |
 
-| Paginated EPUB overview | Rolling Curl page turn |
-| --- | --- |
-| ![Page overview with neighboring previews](docs/demos/page-overview.webp) | ![A page curling under the reader’s finger](docs/demos/play-books-page-turn.webp) |
-| Tap the middle of the page, swipe through the previews, then tap a preview to read there. | Choose **Rolling Curl** in **Visual Options → Page turn style**, then drag from the side to roll the page over. |
+Recorded on a Pixel 8 Pro. Two quick flicks take us from page 3,346 to 3,370 of *The Long River*, a million-word test book. Tap the middle of a page to try it. The last clip uses Doxa’s transfer demo mode.
 
 See the [Pixel 8 Pro benchmarks](docs/benchmarks.md) for opening large books, Read Aloud startup, page turns, scrolling and overview flings.
 
