@@ -31,9 +31,13 @@ internal fun EpubPageInfoRow(
     progressText: String?,
     color: Color,
     showingBookPages: Boolean,
-    onToggle: () -> Unit,
+    onToggle: (() -> Unit)?,
 ) {
-    val action = stringResource(if (showingBookPages) R.string.show_chapter_pages else R.string.show_book_pages)
+    val toggle = if (onToggle == null) Modifier else Modifier.clickable(
+        role = Role.Button,
+        onClickLabel = stringResource(if (showingBookPages) R.string.show_chapter_pages else R.string.show_book_pages),
+        onClick = onToggle,
+    )
     Row(
         Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -41,8 +45,7 @@ internal fun EpubPageInfoRow(
     ) {
         Text(
             pageText,
-            modifier = Modifier.weight(1f, fill = false)
-                .clickable(role = Role.Button, onClickLabel = action, onClick = onToggle),
+            modifier = Modifier.weight(1f, fill = false).then(toggle),
             color = color,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 2,

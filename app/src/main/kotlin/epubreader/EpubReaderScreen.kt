@@ -3043,6 +3043,7 @@ internal fun EpubReaderHost(
     )
 
     var showingBookPages by rememberSaveable(bookId) { mutableStateOf(false) }
+    var spreadDisplay by rememberSaveable(bookId, prefs.pageInfoMode) { mutableStateOf(SpreadDisplay.CHAPTER) }
     val floatingPageInfo = currentRenderMode == RenderMode.VERTICAL_SCROLL && isPageInfoVisible
     val spreadLabel: @Composable (Int) -> Unit = { spread ->
         val book = paginator as? BookPaginator
@@ -3050,6 +3051,9 @@ internal fun EpubReaderHost(
             Box(
                 modifier = Modifier.fillMaxWidth().height(pageInfoBarHeight)
                     .background(effectiveBg).then(activeTextureModifier)
+                    .then(if (pageWaitState == PageWait.NONE && !showBars) {
+                        Modifier.cycleSpreadDisplay(spreadDisplay) { spreadDisplay = spreadDisplay.next() }
+                    } else Modifier)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                     .padding(
                         start = SharedReaderPageInfoBarSidePadding + pageInfoCornerClearance.start,
@@ -3060,11 +3064,11 @@ internal fun EpubReaderHost(
                 val ink = effectiveText.copy(alpha = 0.8f)
                 if (pageWaitState == PageWait.COUNTING) {
                     Text(paginationLabel(countingProgress), style = MaterialTheme.typography.labelMedium, color = ink)
-                } else {
+                } else if (spreadDisplay != SpreadDisplay.HIDDEN) {
                     EpubSpreadReadout(
-                        book, spread, isTwoPageSpread, chapters, activeSection, bookProgress,
-                        landing, paginatedPagerState.settledPage == spread, ink, showingBookPages,
-                    ) { showingBookPages = !showingBookPages }
+                        book, spread, isTwoPageSpread, activeSection, bookProgress,
+                        landing, paginatedPagerState.settledPage == spread, ink, spreadDisplay,
+                    )
                 }
             }
         }

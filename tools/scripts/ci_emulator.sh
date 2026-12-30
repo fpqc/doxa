@@ -54,7 +54,7 @@ run_tests() {
 }
 # The navigation and transfer check uses a private fixture without a real SSH account.
 run_tests enrollment 10 "$pkg.AdministratorDialogTest,$pkg.AdministratorStorageTest,$pkg.ReaderCredentialsStorageTest,$vault,$pkg.CloudVaultStorageTest#oneTimeKeyLoginDoesNotSaveOrModifyTheSetupKey,$pkg.CloudStageFourTest#transferSheet,$pkg.CloudLibraryPreviewTest#refreshKeepsOnlyPreviouslyVisibleIcons,$pkg.CloudLibraryPreviewTest#reconnectKeepsCloudActionsInPlace" false
-run_tests reader 2 "$pkg.paginatedreader.EpubOverviewPagerTest#readoutSharesThePageTransform,$pkg.paginatedreader.EpubOverviewPagerTest#gutterOnlyHandlesStationaryReadingTaps" false
+run_tests reader 3 "$pkg.paginatedreader.EpubOverviewPagerTest#readoutCyclesAcrossTheEntireStripIncludingWhenHidden,$pkg.paginatedreader.EpubOverviewPagerTest#readoutSharesThePageTransform,$pkg.paginatedreader.EpubOverviewPagerTest#gutterOnlyHandlesStationaryReadingTaps" false
 # Configure a screen lock only on this throwaway AVD. Never capture its value in reports.
 pin=$(shuf -i 10000000-99999999 -n 1)
 device shell locksettings set-pin --user 0 "$pin" | grep -iq 'set to'

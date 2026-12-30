@@ -24,6 +24,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import io.github.fpqc.doxa.epubreader.SpreadDisplay
+import io.github.fpqc.doxa.epubreader.cycleSpreadDisplay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,6 +34,22 @@ import org.junit.Test
 
 class EpubOverviewPagerTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun readoutCyclesAcrossTheEntireStripIncludingWhenHidden() {
+        var mode by mutableStateOf(SpreadDisplay.CHAPTER)
+        compose.setContent {
+            Box(Modifier.fillMaxWidth().height(36.dp).testTag("strip")
+                .cycleSpreadDisplay(mode) { mode = mode.next() })
+        }
+        val strip = compose.onNodeWithTag("strip")
+        strip.performTouchInput { click(center) }
+        compose.runOnIdle { assertEquals(SpreadDisplay.BOOK, mode) }
+        strip.performTouchInput { click(Offset(width - 2f, center.y)) }
+        compose.runOnIdle { assertEquals(SpreadDisplay.HIDDEN, mode) }
+        strip.performTouchInput { click(Offset(2f, center.y)) }
+        compose.runOnIdle { assertEquals(SpreadDisplay.CHAPTER, mode) }
+    }
 
     @Test
     fun readoutSharesThePageTransform() {

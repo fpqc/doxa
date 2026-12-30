@@ -12,12 +12,18 @@ class EpubSpreadReadoutTest {
     @Test fun labelsFollowLogicalPagesAndStopAtChapterBoundaries() {
         val spreads = ReadingSpreads()
         val visible = spreads.visibleBookPages(1, 5, true)
-        assertEquals("3–4", readoutRange(visible))
-        assertEquals("3", readoutRange(visible, start = 0, count = 3))
-        assertEquals("1", readoutRange(visible, start = 3, count = 2))
-        assertEquals("5", readoutRange(spreads.visibleBookPages(2, 5, true)))
-        assertEquals("2", readoutRange(spreads.visibleBookPages(1, 5, false)))
-        assertEquals("", readoutRange(emptyList()))
+        assertEquals(1, remainingPages(visible.first(), null, start = 0, count = 3))
+        assertEquals(6, remainingPages(54, 30..59, start = 0, count = 420))
+        assertEquals(1, remainingPages(59, 30..59, start = 0, count = 420))
+        assertEquals(60, remainingPages(60, 30..59, start = 60, count = 60))
+        assertEquals(null, remainingPages(60, null, start = 0, count = 60))
+    }
+
+    @Test fun hiddenReadoutCyclesBackToChapter() {
+        val chapter = SpreadDisplay.CHAPTER
+        assertEquals(SpreadDisplay.BOOK, chapter.next())
+        assertEquals(SpreadDisplay.HIDDEN, chapter.next().next())
+        assertEquals(chapter, chapter.next().next().next())
     }
 
     @Test fun permanentReadoutReservesExactlyOneBandAndChromeOnlyNeverRepaginates() {

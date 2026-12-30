@@ -1,20 +1,34 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import io.github.fpqc.doxa.R
-import io.github.fpqc.doxa.epub.EpubChapter
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 
-/** Logical order even when a spread is painted right to left. */
-internal fun readoutRange(pages: List<Int>, start: Int = 0, count: Int = Int.MAX_VALUE): String {
-    val visible = pages.filter { it - start in 0 until count }
-    val first = visible.firstOrNull() ?: return ""
-    val last = visible.last()
-    val label = (first - start + 1).toString()
-    return if (last == first) label else "$label–${last - start + 1}"
+internal enum class SpreadDisplay(val action: Int) {
+    CHAPTER(R.string.show_book_pages),
+    BOOK(R.string.visual_options_hide_page_number_overlay),
+    HIDDEN(R.string.epub_show_remaining);
+
+    fun next(): SpreadDisplay = entries[(ordinal + 1) % entries.size]
+}
+
+// Keep the same tap target when the text is hidden. Overview owns its thumbnail taps.
+@Composable
+internal fun Modifier.cycleSpreadDisplay(mode: SpreadDisplay, advance: () -> Unit): Modifier =
+    clickable(role = Role.Button, onClickLabel = stringResource(mode.action), onClick = advance)
+
+/** Start at the first visible logical page, including that page in the count. */
+internal fun remainingPages(first: Int, section: IntRange?, start: Int?, count: Int?): Int? {
+    if (section != null && first in section) return section.last - first + 1
+    if (start == null || count == null || first - start !in 0 until count) return null
+    return count - (first - start)
 }
 
 @Composable
@@ -22,14 +36,12 @@ internal fun EpubSpreadReadout(
     book: BookPaginator,
     spread: Int,
     paired: Boolean,
-    chapters: List<EpubChapter>,
     section: ReaderSection?,
     progress: EpubBookProgress,
     landing: SourceLanding,
     settled: Boolean,
     ink: Color,
-    bookPages: Boolean,
-    onToggle: () -> Unit,
+    mode: SpreadDisplay,
 ) {
     val total = book.totalPageCount
     val pages = book.spreads.visibleBookPages(spread, total, paired)
@@ -37,16 +49,12 @@ internal fun EpubSpreadReadout(
     val last = pages.last() == total - 1
     val chapter = book.findChapterIndexForPage(first)
     val start = chapter?.let { book.chapterStartPageIndices[it] }
+    val left = remainingPages(first, section?.pages, start, chapter?.let { book.chapterPageCounts[it] })
     val label = when {
-        bookPages -> stringResource(R.string.epub_book_pages, readoutRange(pages), total)
-        section != null && first in section.pages -> section.label(pages)
-        chapter != null -> {
-            val title = footerChapterTitle(chapters.getOrNull(chapter)?.title, chapter)
-            val count = book.chapterPageCounts[chapter] ?: 0
-            val range = if (start == null) "" else readoutRange(pages, start, count)
-            if (range.isEmpty()) title else "$title ($range/$count)"
-        }
-        else -> stringResource(R.string.epub_book_pages, readoutRange(pages), total)
+        mode == SpreadDisplay.CHAPTER && left != null ->
+            pluralStringResource(R.plurals.epub_chapter_pages_left, left, left)
+        pages.size == 1 -> stringResource(R.string.page_of_pages, first + 1, total)
+        else -> stringResource(R.string.desktop_pdf_page_of_count, "${first + 1}–${pages.last() + 1}", total)
     }
     // Source capture can open a document. Keep that work on the settled page.
     // Neighbours use only the paginator's in-memory offsets, never the viewport cursor.
@@ -62,5 +70,5 @@ internal fun EpubSpreadReadout(
         }
         "%.1f%%".format(value)
     }
-    EpubPageInfoRow(label, percent, ink, bookPages, onToggle)
+    EpubPageInfoRow(label, percent, ink, mode == SpreadDisplay.BOOK, onToggle = null)
 }
