@@ -28,6 +28,9 @@ interface ShelfDao {
     @Query("DELETE FROM book_shelf_cross_ref WHERE shelfId = :shelfId AND bookId IN (:bookIds)")
     suspend fun removeBooksFromShelf(shelfId: String, bookIds: List<String>)
 
+    @Query("DELETE FROM book_shelf_cross_ref WHERE bookId IN (:bookIds)")
+    suspend fun removeBooksFromAllShelves(bookIds: List<String>)
+
     @Query("UPDATE shelves SET updatedAt = :timestamp WHERE id = :shelfId")
     suspend fun touchShelf(shelfId: String, timestamp: Long)
 

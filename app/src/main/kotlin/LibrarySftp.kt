@@ -52,10 +52,12 @@ internal data class SftpCatalog(
         return verified.filterValues { it in revisions }.keys
     }
     fun merge(local: List<RecentFileItem>): List<RecentFileItem> {
-        if (books.isEmpty()) return local
+        if (books.isEmpty()) return local.filterNot { it.isDetachedCloudBook() }
         val known = local.mapTo(mutableSetOf()) { it.bookId }
         val mapped = verified.filterKeys { it in known }.values.toSet()
-        val visible = local.filterNot { it.bookId in hidden }.map { row ->
+        val visible = local.filterNot { row ->
+            row.bookId in hidden || (row.bookId !in books && row.isDetachedCloudBook())
+        }.map { row ->
             val book = books[row.bookId]
             if (row.isAvailable || book == null) row
             else row.copy(title = book.title, author = book.author, coverImagePath = covers[row.bookId] ?: row.coverImagePath)
@@ -65,6 +67,11 @@ internal data class SftpCatalog(
         }
     }
 }
+
+// A shelf parent and a removed download both lack bytes on this device. Missing
+// originals retain a URI and old metadata-only rows have no recorded byte length.
+private fun RecentFileItem.isDetachedCloudBook() =
+    !isAvailable && uriString == null && sourceFolderUri == null && fileSize > 0L
 
 internal fun RemoteBook.row(key: String): RecentFileItem? {
     val type = if (format=="UNKNOWN") FileType.UNKNOWN else ANDROID_READABLE_FILE_TYPES.find { it.name == format } ?: return null
@@ -97,11 +104,11 @@ internal class LibrarySftp(
     context: Context,
     store: AndroidBookStore,
     private val scope: CoroutineScope,
+    val catalog: MutableStateFlow<SftpCatalog> = MutableStateFlow(SftpCatalog()),
     open: (RecentFileItem) -> Unit,
 ) {
     private val appContext = context.applicationContext
     val remote = RemoteLibrarySetup(context, scope)
-    val catalog = MutableStateFlow(SftpCatalog())
     var connected by mutableStateOf(false)
         private set
     var setup by mutableStateOf(false)

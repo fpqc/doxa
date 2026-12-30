@@ -25,6 +25,7 @@ import io.github.fpqc.doxa.pdf.data.PdfHighlightRepository
 import io.github.fpqc.doxa.pdf.data.PdfTextBoxRepository
 import io.github.fpqc.doxa.pdf.data.PdfTextRepository
 import io.github.fpqc.doxa.shared.LibraryMutationController
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.UUID
 
 /** Android composition root. Feature bindings move here as their shared controllers become production-owned. */
@@ -35,7 +36,8 @@ internal class AndroidAppGraph(context: Context) {
     val folderMirrorStore: AndroidFolderMirrorStore = recentFilesRepository
     val bookArtifactStore: AndroidBookArtifactStore = recentFilesRepository
     val legacyMigrationStore: AndroidLegacyMigrationStore = recentFilesRepository
-    val libraryStore = AndroidLibraryMutationStore(context)
+    val cloudCatalog = MutableStateFlow(SftpCatalog())
+    val libraryStore = AndroidLibraryMutationStore(context, cloudCatalog)
     val pdfTextRepository by lazy { PdfTextRepository(context) }
     val bookCacheDao by lazy { BookCacheDatabase.getDatabase(context).bookCacheDao() }
     val epubParser by lazy { EpubParser(context) }

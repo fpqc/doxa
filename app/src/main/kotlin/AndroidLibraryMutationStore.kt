@@ -12,12 +12,14 @@ import io.github.fpqc.doxa.shared.LibraryMutationStore
 import io.github.fpqc.doxa.shared.ShelfRecord
 import io.github.fpqc.doxa.shared.Tag
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /** Room-backed execution adapter; mutation policy and sequencing live in shared. */
 internal class AndroidLibraryMutationStore(
     private val context: Context,
+    private val cloudCatalog: StateFlow<SftpCatalog>? = null,
 ) : LibraryMutationStore {
     private val database = AppDatabase.getDatabase(context)
     private val shelfDao = database.shelfDao()
@@ -41,7 +43,7 @@ internal class AndroidLibraryMutationStore(
             // `assignTagToBooks`.
             database.withTransaction {
                 val timestamp = System.currentTimeMillis()
-                val crossRefs = bookShelfCrossRefsForExistingBooks(shelfId, bookIds, timestamp)
+                val crossRefs = bookShelfCrossRefsForExistingBooks(shelfId, bookIds, timestamp, cloudCatalog?.value)
                 if (crossRefs.isNotEmpty()) {
                     shelfDao.insertBookShelfCrossRefs(crossRefs)
                 }
@@ -162,11 +164,14 @@ internal class AndroidLibraryMutationStore(
         shelfId: String,
         bookIds: Collection<String>,
         timestamp: Long,
+        catalog: SftpCatalog? = null,
     ): List<BookShelfCrossRef> {
         if (bookIds.isEmpty()) return emptyList()
         if (shelfDao.getShelfById(shelfId) == null) return emptyList()
         val existingBookIds = existingLibraryBookIds()
-        return bookIds.filter { it in existingBookIds }.map { BookShelfCrossRef(it, shelfId, timestamp) }
+        val added = if (catalog == null) emptySet() else
+            database.materializeShelfBooks(bookIds.filterNot { it in existingBookIds }, catalog)
+        return bookIds.filter { it in existingBookIds || it in added }.map { BookShelfCrossRef(it, shelfId, timestamp) }
     }
 
     /**

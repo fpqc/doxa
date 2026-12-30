@@ -314,6 +314,17 @@ interface RecentFileDao {
     suspend fun restoreDownload(id: String, uri: String): Int
 
     @Query("""
+        UPDATE recent_files SET isAvailable = 1, uriString = :uri,
+            dateAddedTimestamp = CASE WHEN dateAddedTimestamp = 0 THEN :added ELSE dateAddedTimestamp END,
+            fileContentModifiedTimestamp = :modified, coverImagePath = COALESCE(:cover, coverImagePath)
+        WHERE bookId = :id AND type = :type AND fileSize = :size AND uriString IS NULL
+          AND isAvailable = 0 AND isDeleted = 0 AND sourceFolderUri IS NULL
+    """)
+    suspend fun attachCloudDownload(
+        id: String, uri: String, type: FileType, size: Long, added: Long, modified: Long, cover: String?,
+    ): Int
+
+    @Query("""
         UPDATE recent_files SET isAvailable = 1, uriString = :uri
         WHERE bookId = :id AND uriString = :missingUri AND type = :type
           AND lastModifiedTimestamp = :modified AND isAvailable = :available

@@ -3,11 +3,13 @@ package io.github.fpqc.doxa
 import androidx.room.Room
 import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.RecentFileEntity
+import io.github.fpqc.doxa.data.RecentFilesRepository
 import io.github.fpqc.doxa.data.ShelfDao
 import io.github.fpqc.doxa.data.ShelfEntity
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -56,6 +58,47 @@ class AndroidLibraryMutationStoreShelfTest {
     fun tearDown() {
         unmockkObject(AppDatabase.Companion)
         db.close()
+    }
+
+    @Test
+    fun cloudOnlyBooksKeepTheSameShelfParentThroughDownloadAndReconnect() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val files = RecentFilesRepository(context, db)
+        val catalog = MutableStateFlow(SftpCatalog())
+        val mutations = AndroidLibraryMutationStore(context, catalog)
+        val remote = RemoteBook("a".repeat(64), "book.epub", "Remote", null, "EPUB", 42)
+        val id = "cloud-reader-hash-generation"
+        val live = SftpCatalog(books = mapOf(id to remote, "unused" to remote.copy(id = "b".repeat(64))))
+        catalog.value = live
+        shelfDao.insertShelf(ShelfEntity("s", "Books", createdAt = 1, updatedAt = 1))
+        mutations.addBooksToShelf("missing", setOf("unused"))
+        mutations.addBooksToShelf("s", setOf(id, "ghost"))
+        val parent = requireNotNull(files.getFileByBookId(id))
+        assertEquals(listOf(id), db.recentFileDao().getAllBookIds())
+        assertFalse(parent.isAvailable)
+        assertFalse(parent.isRecent)
+        assertTrue(parent.uriString == null)
+        val link = shelfDao.getCrossRefsForShelf("s").single()
+        assertEquals(id, link.bookId)
+        val download = parent.copy(uriString = "file:///private/book.epub", isAvailable = true,
+            dateAddedTimestamp = 17L, fileContentModifiedTimestamp = 23L, coverImagePath = "cover.jpg")
+        assertTrue(files.attachCloudDownload(download))
+        assertFalse(files.attachCloudDownload(download.copy(uriString = "file:///second.epub")))
+        val current = requireNotNull(files.getFileByBookId(id))
+        assertTrue(current.isAvailable)
+        assertEquals("cover.jpg", current.coverImagePath)
+        assertEquals(17L, current.dateAddedTimestamp)
+        assertTrue(files.detachDownload(id, requireNotNull(download.uriString)))
+        val detached = requireNotNull(files.getFileByBookId(id))
+        catalog.value = SftpCatalog()
+        assertTrue(catalog.value.merge(listOf(detached)).isEmpty())
+        val other = SftpCatalog(books = mapOf("cloud-other" to remote))
+        assertEquals("cloud-other", other.merge(listOf(detached)).single().bookId)
+        catalog.value = live
+        assertEquals(id, catalog.value.merge(listOf(detached)).single { it.bookId == id }.bookId)
+        assertEquals(listOf(link), shelfDao.getCrossRefsForShelf("s"))
+        db.recentFileDao().deleteFilePermanently(listOf(id))
+        assertTrue(shelfDao.getCrossRefsForShelf("s").isEmpty())
     }
 
     @Test

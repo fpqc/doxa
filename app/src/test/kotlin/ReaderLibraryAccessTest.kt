@@ -6,11 +6,15 @@ import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.cloudlibrary.v3.*
 import io.github.fpqc.doxa.cloudlibrary.v4.ProfileBook
 import io.github.fpqc.doxa.cloudlibrary.v4.ProfileReader
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileShelf
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileShelves
 import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.RecentFilesRepository
 import io.github.fpqc.doxa.shared.AnnotationIds
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.*
@@ -136,7 +140,8 @@ class ReaderLibraryAccessTest : CloudTextFixture() {
                 .putString("reader-owner/$rowId", "profiles/$old/$lib/$path/")
             check(edit.commit())
             client.display(peer.catalog)
-            assertEquals(2, ui.catalog.value.merge(listOf(row)).size)
+            // Detached rows from an earlier grant are invisible until a matching generation rebinds.
+            assertEquals(if (detached) 1 else 2, ui.catalog.value.merge(listOf(row)).size)
             client.accept(peer.catalog, false)
             assertTrue(client.prefs.getBoolean("$marker/detached", false))
             assertEquals(4L, client.prefs.getLong(marker, 0))
@@ -277,6 +282,72 @@ class ReaderLibraryAccessTest : CloudTextFixture() {
             assertTrue(ui.catalog.value.downloadedIds().isEmpty())
         } finally {
             scope.cancel()
+            db.close()
+        }
+    }
+
+    @Test fun peerMembershipNeedsNoDownloadAndRetirementClearsEveryShelf() = runBlocking<Unit> {
+        val context = RuntimeEnvironment.getApplication()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        val store = RecentFilesRepository(context, db)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        mockkObject(AppDatabase.Companion)
+        try {
+            every { AppDatabase.getDatabase(any()) } returns db
+            val friend = ReadOnlyLibrary()
+            val setup = mockk<RemoteLibrarySetup>()
+            val queue = TransferQueue()
+            every { setup.state } returns null
+            every { setup.queue } returns queue
+            every { setup.readerRole } returns "friend"
+            every { setup.provider } returns friend
+            val ui = LibrarySftp(context, store, scope) {}
+            val client = PrimaryLibrary(context, store, scope, ui, setup) {}
+            withTimeout(10000) { scope.coroutineContext.job.children.toList().joinAll() }
+            // Drive sync explicitly, without also starting the debounced Room watcher.
+            scope.cancel()
+            every { setup.state } returns friend.state
+            val key = requireNotNull(friend.state.profileKey)
+            val books = setOf(friend.book.scope)
+            val incoming = listOf("Stories", "Next").mapIndexed { n, name ->
+                ProfileShelf(AnnotationIds.next(), name, n.toLong(), books)
+            }
+            val remote = mockk<ProfileShelves>(relaxUnitFun = true)
+            every { friend.profileReader.canWriteReading } returns true
+            every { friend.profileReader.accessKey } returns key
+            every { friend.profileReader.shelves(null) } returns remote
+            every { friend.profileReader.shelves("{}") } returns remote
+            every { remote.checkpoint() } returns "{}"
+            every { remote.warning } returns null
+            every { remote.view(books) } returns incoming
+            client.display(friend.catalog)
+            val id = client.localId(friend.book)
+            client.reading.syncShelves()
+            assertFalse(requireNotNull(store.getFileByBookId(id)).isAvailable)
+            val dao = db.shelfDao()
+            val shelves = incoming.map { "profile-$key-${it.id}" }
+            for (shelf in shelves) assertEquals(id, dao.getCrossRefsForShelf(shelf).single().bookId)
+            client.reading.syncShelves()
+            verify(exactly = 1) {
+                remote.queue(any(), any(), books, match { it.toSet() == incoming.toSet() },
+                    match { it.toSet() == incoming.toSet() }, emptySet())
+            }
+            assertEquals(0, friend.calls)
+
+            client.accept(friend.catalog.copy(books = emptyMap(), retired = setOf(friend.book.scope.bookHash),
+                withoutSidecars = emptySet()), false)
+            for (shelf in shelves) assertTrue(dao.getCrossRefsForShelf(shelf).isEmpty())
+            val replacement = EntryRecord.create(friend.book.scope.copy(generationId = AnnotationIds.next()),
+                friend.book.length, friend.book.name, friend.book.format, friend.book.metadata, 2,
+                predecessor = "d".repeat(64))
+            val hash = replacement.scope.bookHash
+            client.display(friend.catalog.copy(books = mapOf(hash to replacement), retired = setOf(hash)))
+            val newId = client.localId(replacement)
+            assertNotEquals(id, newId)
+            assertEquals(newId, ui.catalog.value.merge(listOf(requireNotNull(store.getFileByBookId(id)))).single().bookId)
+        } finally {
+            scope.cancel()
+            unmockkObject(AppDatabase.Companion)
             db.close()
         }
     }

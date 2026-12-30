@@ -971,7 +971,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         )
     }
 
-    internal val sftp = if (BuildConfig.IS_OFFLINE) null else LibrarySftp(appContext, bookStore, viewModelScope, ::onRecentFileClicked)
+    internal val sftp = if (BuildConfig.IS_OFFLINE) null else LibrarySftp(appContext, bookStore, viewModelScope, appGraph.cloudCatalog, ::onRecentFileClicked)
     val libraryFlow = combine(
         bookStore.libraryBooks(sftp),
         libraryStore.activeShelvesFlow,

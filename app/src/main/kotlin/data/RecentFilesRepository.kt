@@ -973,6 +973,12 @@ class RecentFilesRepository(
     override suspend fun detachDownload(id: String, uri: String) = recentFileDao.detachDownload(id, uri) == 1
     override suspend fun restoreDownload(id: String, uri: String) = recentFileDao.restoreDownload(id, uri) == 1
 
+    override suspend fun attachCloudDownload(item: RecentFileItem): Boolean =
+        recentFileDao.attachCloudDownload(
+            item.bookId, requireNotNull(item.uriString), item.type, item.fileSize, item.dateAddedTimestamp,
+            item.fileContentModifiedTimestamp, item.coverImagePath
+        ) == 1
+
     override suspend fun restoreMissingOriginal(observed: RecentFileItem, replacement: Uri): Boolean = withContext(Dispatchers.IO) {
         val previous = observed.uriString ?: return@withContext false
         if (observed.isDeleted || observed.sourceFolderUri != null ||

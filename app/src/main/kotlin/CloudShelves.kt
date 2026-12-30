@@ -9,6 +9,7 @@ import io.github.fpqc.doxa.cloudlibrary.v4.ProfileShelf
 import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.BookShelfCrossRef
 import io.github.fpqc.doxa.data.ShelfEntity
+import io.github.fpqc.doxa.data.toRecentFileEntity
 import io.github.fpqc.doxa.shared.AnnotationIds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -19,6 +20,18 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+
+/**
+ * Inside the shelf write transaction, give just the requested, live catalog books a
+ * foreign-key parent. Reuse the detached download representation so a later download
+ * restores the same row. IGNORE preserves any existing local copy and reading state.
+ */
+internal suspend fun AppDatabase.materializeShelfBooks(ids: Collection<String>, catalog: SftpCatalog): Set<String> {
+    val rows = ids.mapNotNull { id -> catalog.books[id]?.row(id)?.toRecentFileEntity() }
+    if (rows.isEmpty()) return emptySet()
+    val inserted = recentFileDao().insertDownloads(rows)
+    return rows.indices.filter { inserted[it] != -1L }.mapTo(hashSetOf()) { rows[it].bookId }
+}
 
 /** The Room id and the protocol UUID are independent. Only materialized memberships can be edited here. */
 @Serializable
@@ -92,6 +105,15 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
     private val dao get() = db.shelfDao()
     private val prefs get() = desk.prefs
     private fun claim(id: String) = "shelf-owner/$id"
+
+    // A confirmed tombstone ends membership even if this device keeps an independent
+    // local copy. Losing connectivity or merely dropping the catalog never comes here.
+    suspend fun retire(ids: List<String>) {
+        if (ids.isEmpty()) return
+        db.withTransaction {
+            for (batch in ids.chunked(400)) dao.removeBooksFromAllShelves(batch)
+        }
+    }
 
     private var observation: Job? = null
 
@@ -215,14 +237,21 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
             priorBindings, previousKey, queued.keys + saved.retired
         ) { prefs.getString(claim(it), null) }
         val ids = aliases + queued.entries.associate { it.value.id to it.key }
-        val present = local.books.entries.associate { it.value to it.key }
-        val incoming = remote.view(live).associate { shelf ->
-            val id = ids[shelf.id] ?: "profile-$key-${shelf.id}"
-            id to AppliedShelf(shelf.id, shelf.name, shelf.order, shelf.members.intersect(present.keys))
-        }
-        val removed = queued.keys - incoming.keys
-        db.withTransaction {
+        val view = remote.view(live)
+        val bindings = books.entries.associate { it.value to it.key }
+        val missing = view.flatMapTo(hashSetOf()) { it.members }
+            .mapNotNull { bindings[it] }.filterNot { it in local.books }
+        val (projected, retired) = db.withTransaction {
             if (input(books) != local) throw SetupFailure(cloudText(R.string.cl_lib_shelves_changed_during_refresh_refresh_again_to_merge))
+            val catalog = desk.ui.catalog.value
+            check(catalog.libraryId == inventory.library && key == desk.manager.state?.profileKey)
+            val added = db.materializeShelfBooks(missing, catalog)
+            val present = bindings.filterValues { it in local.books || it in added }
+            val incoming = view.associate { shelf ->
+                val id = ids[shelf.id] ?: "profile-$key-${shelf.id}"
+                id to AppliedShelf(shelf.id, shelf.name, shelf.order, shelf.members.intersect(present.keys))
+            }
+            val removed = queued.keys - incoming.keys
             val now = System.currentTimeMillis()
             for ((id, shelf) in incoming) {
                 val row = local.rows[id]
@@ -241,10 +270,11 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
                 // A local shelf containing independent books survives a remote deletion.
                 if (existing == tracked) dao.markShelfAsDeleted(id, now)
             }
+            incoming to removed
         }
-        save(ShelfCheckpoint(remote.checkpoint(), incoming, saved.retired + removed))
+        save(ShelfCheckpoint(remote.checkpoint(), projected, saved.retired + retired))
         val finish = prefs.edit().remove(desk.pref("shelfPending"))
-        for (id in aliases.values) if (id in incoming) finish.putString(claim(id), key)
+        for (id in aliases.values) if (id in projected) finish.putString(claim(id), key)
         check(finish.commit())
     }
 }

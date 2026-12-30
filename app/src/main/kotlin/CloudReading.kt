@@ -66,6 +66,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
     fun watchShelves() = shelves.watch()
     fun rebindShelves(from: String, to: String) = shelves.rebind(from, to)
     suspend fun syncShelves() = shelves.sync()
+    suspend fun retireShelfBooks(ids: List<String>) = shelves.retire(ids)
     private val mayWriteReading get() = desk.canSyncReading
 
     // A duplicate hash is insufficient to assign the local file's annotations to a profile.

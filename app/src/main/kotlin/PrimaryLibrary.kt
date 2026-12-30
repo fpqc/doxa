@@ -289,6 +289,7 @@ internal class PrimaryLibrary(
         }
         if (retired.any { prefs.contains(pref("dirty/" + localId(it))) })
             ui.message = cloudText(R.string.cl_lib_deleted_on_another_device_unsent_edits_remain_here)
+        reading.retireShelfBooks(retired.map { localId(it) })
         check(edit.putString(pref("index"),Json.encodeToString(data)).commit())
         restored.forEach { validLocal.add(verifiedKey(it)) }
         retired.forEach { transfers.forget(localId(it)) }
@@ -1128,12 +1129,12 @@ internal class PrimaryLibrary(
                         val newRow=saved.copy(coverImagePath=image,
                             dateAddedTimestamp=System.currentTimeMillis(),fileContentModifiedTimestamp=file.lastModified())
                         withContext(NonCancellable) {
-                            // Backup keeps a missing original's URI. Only an explicit removal
-                            // leaves a null URI, which has its own rollback and restore path.
+                            // Shelf sync can insert a detached parent while the file is in flight.
+                            // A missing original still has a URI and needs its own guarded repair.
                             installed = when {
-                                local == null -> id in store.insertDownloads(listOf(newRow))
+                                local == null && id in store.insertDownloads(listOf(newRow)) -> true
+                                local?.uriString == null -> store.attachCloudDownload(newRow)
                                 local.type != row.type -> false
-                                local.uriString == null -> store.restoreDownload(id, requireNotNull(newRow.uriString))
                                 else -> store.restoreMissingOriginal(local, file.toUri())
                             }
                             if (!installed) throw SetupFailure(cloudText(R.string.cl_lib_the_local_entry_changed_or_belongs_to_a))

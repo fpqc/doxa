@@ -44,6 +44,13 @@ class LibrarySftpTest : CloudTextFixture() {
         progressPercentage = 0.7f)
     private val catalog = SftpCatalog(books = mapOf(remote.id to remote))
 
+    @Test fun missingOriginalsAndLegacyMetadataAreStillVisibleWithoutACatalog() {
+        val missing = local.copy(isAvailable = false, fileSize = 10)
+        val legacy = local.copy(bookId = "legacy", isAvailable = false, uriString = null)
+        val rows = listOf(missing, legacy)
+        assertEquals(rows, SftpCatalog().merge(rows))
+    }
+
     @Test fun remoteCatalogIsBrowsableBeforeDownloading() {
         val book = catalog.merge(emptyList()).single()
         assertFalse(book.isAvailable)
