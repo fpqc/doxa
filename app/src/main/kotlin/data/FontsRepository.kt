@@ -32,7 +32,8 @@ import io.github.fpqc.doxa.readerFontDiagnosticSummary
 import io.github.fpqc.doxa.shared.SharedFontFiles
 import timber.log.Timber
 import java.io.File
-import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.util.UUID
 
 private const val MAX_IMPORTED_FONT_BASENAME_LENGTH = 120
@@ -96,14 +97,10 @@ class FontsRepository(private val context: Context) {
             }
 
             val fontId = UUID.randomUUID().toString()
-            val destinationFile = uniqueImportedFontFile(displayName, extension, fontId)
+            val destinationFile = copyImportedFont(
+                fontsDir, displayName, extension, fontId, contentResolver.openInputStream(uri)
+            )
             val internalFileName = destinationFile.name
-
-            contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(destinationFile).use { output ->
-                    input.copyTo(output)
-                }
-            }
 
             val entity = CustomFontEntity(
                 id = fontId,
@@ -151,18 +148,6 @@ class FontsRepository(private val context: Context) {
         fontDao.deletePermanently(fontId)
     }
 
-    private fun uniqueImportedFontFile(displayName: String, extension: String, fontId: String): File {
-        val preferredFileName = importedFontFileName(displayName, extension)
-        val preferredFile = File(fontsDir, preferredFileName)
-        if (!preferredFile.exists()) return preferredFile
-
-        val fallbackFileName = importedFontFileName(
-            displayName = "${displayName}_${fontId.take(8)}",
-            extension = extension
-        )
-        return File(fontsDir, fallbackFileName)
-    }
-
     private fun getFileName(uri: Uri): String? {
         var result: String? = null
         if (uri.scheme == "content") {
@@ -199,4 +184,35 @@ internal fun importedFontFileName(displayName: String, extension: String): Strin
         .replace(Regex("""[^a-z0-9]"""), "")
         .ifBlank { "ttf" }
     return "$safeBaseName.$safeExtension"
+}
+
+internal fun copyImportedFont(
+    fontsDir: File,
+    displayName: String,
+    extension: String,
+    fontId: String,
+    source: InputStream?,
+): File {
+    if (source == null) throw IOException("Could not open the selected font.")
+    var created: File? = null
+    try {
+        return source.use { input ->
+            val preferred = File(fontsDir, importedFontFileName(displayName, extension))
+            val destination = if (preferred.createNewFile()) preferred else {
+                // Reserve space before truncation so long names cannot lose the suffix.
+                val suffix = "_${fontId.take(8)}"
+                val base = preferred.nameWithoutExtension.take(MAX_IMPORTED_FONT_BASENAME_LENGTH - suffix.length)
+                val alternate = File(fontsDir, "$base$suffix.${preferred.extension}")
+                if (!alternate.createNewFile()) throw IOException("A font with this name already exists.")
+                alternate
+            }
+            created = destination
+            val bytes = destination.outputStream().use { output -> input.copyTo(output) }
+            if (bytes == 0L) throw IOException("The selected font is empty.")
+            destination
+        }
+    } catch (error: Exception) {
+        created?.delete()
+        throw error
+    }
 }
