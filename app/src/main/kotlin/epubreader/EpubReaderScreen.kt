@@ -3075,7 +3075,7 @@ internal fun EpubReaderHost(
                 if (spreadDisplay != SpreadDisplay.HIDDEN) {
                     EpubSpreadReadout(
                         book, spread, isTwoPageSpread, activeSection, bookProgress,
-                        landing, paginatedPagerState.settledPage == spread, ink, spreadDisplay,
+                        landing, !slider.followingPreview && paginatedPagerState.settledPage == spread, ink, spreadDisplay,
                     )
                 }
             }
@@ -3156,7 +3156,10 @@ internal fun EpubReaderHost(
             captureOverviewPage = { spread ->
                 val page = when {
                     pageWaitState != PageWait.NONE -> null
-                    !paginatedPagerState.isScrollInProgress && spread == paginatedPagerState.settledPage && visiblePageReturn != null -> visiblePageReturn
+                    // A slider seek reports a settled page even while the finger is moving.
+                    // Capture only the landing and keep the original return marker below.
+                    !slider.followingPreview && !paginatedPagerState.isScrollInProgress &&
+                        spread == paginatedPagerState.settledPage && visiblePageReturn != null -> visiblePageReturn
                     pageOverviewOpen && returnBookPage != null && spread == bookPageToSpread(returnBookPage) -> overviewReturn
                     else -> null
                 }
