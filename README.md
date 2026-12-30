@@ -2,21 +2,26 @@
   <h1><img src="tools/app-icon/png/branding/icon-128.png" width="48" height="48" align="absmiddle" alt=""/> Doxa</h1>
   <p>An opinionated reader.</p>
 </div>
-  [Doxa website](https://fpqc.github.io/) · [Reader guides](docs/README.md) · [Cloud Library](docs/cloud-library.md) · [Roadmap to 1.0 and 1.1](docs/roadmap.md) · [Privacy policy](docs/PRIVACY.md)
+
+[Doxa website](https://fpqc.github.io/) · [Reader guides](docs/README.md) · [Cloud Library](docs/cloud-library.md) · [Roadmap to 1.0 and 1.1](docs/roadmap.md) · [Privacy policy](docs/PRIVACY.md)
 
 ## Doxa? What's that?
-A configurable Android ebook reader and daemonless cloud library manager. 
 
-Plato loved to talk up what the ancient Greeks called **Epistēmē**, justified true belief, that is to say knowledge, while doing down what the ancients called **Doxa**, conventional wisdom and popular belief, in other words, the opinions of the ordinary people.  Frankly though, we think Plato was useless and don't care about his terrible ideas, whence came the name of our humble software. Current builds require Android 15 (API 35) or later.
+Doxa is a configurable ebook reader for **Android 15 and up**. Read offline, listen with Read Aloud, or keep your books on your own server. Cloud Library works over SSH without a Doxa account or a Doxa daemon.
+
+Plato had a much higher opinion of **epistēmē** (knowledge) than of **doxa** (what ordinary people think). Frankly, we have a pretty low opinion of Plato. So we called our reader Doxa.
 
 <div align="center">
   <img src="docs/doxa-concept.png" alt="Doxa concept sheet with the open-book delta emblem and Doxa-tan reading in a library."/>
 </div>
 
-## A Fork? How bold.
-We forked [Episteme Reader](https://github.com/Aryan-Raj3112/episteme) because we thought there was a really good app hidden in there, but it was hidden beneath a bunch of disorganization and clutter. 
+## A fork? How bold.
 
-Doxa takes its own approach to navigation, page turns, read aloud, and library management. We have also introduced a new ultra-fast fully deterministic splitter based on ICU but trained to avoid stops mid-sentence, which can utterly ruin listening to a book live on TTS. 
+We liked the reader we found under all the clutter in [Episteme Reader](https://github.com/Aryan-Raj3112/episteme). We wanted to put the controls we actually use within thumb’s reach and get everything else out of the way.
+
+In Doxa you can [arrange the reader controls](docs/settings-guide.md), skim a chapter in page overview without losing your place, and switch between reading and listening. We also built [Cloud Library](#cloud-library) so you can share a collection without sharing a reading history.
+
+One of our stronger opinions is that the narrator ought to get through “Dr. Watson” without taking a dramatic pause after “Dr.” We built [HeuriSplit](https://github.com/fpqc/heurisplit) to catch awkward sentence breaks like that before the text reaches your speech engine.
 
 ## Doxa in motion
 
@@ -31,20 +36,23 @@ See the [Pixel 8 Pro benchmarks](docs/benchmarks.md) for opening large books, Re
 
 ## Cloud Library
 
-Read locally without a Doxa account. To use your own SSH server, [set up a personal SFTP library](docs/ssh-access.md#use-personal-sftp-instead) or use Libre to [install Cloud Librarian](docs/ssh-access.md#how-to-enroll-the-owners-first-device). Android uses schema 4. Older test libraries need a separate folder.
+Start with a [PC at home](docs/hosting/home-pc.md) or [another host](docs/hosting/README.md). Upload a book once and download it on demand. Doxa keeps the original file unchanged.
 
-With Cloud Librarian you can [link your other devices by QR code](docs/ssh-access.md#how-to-enroll-another-device). Linked devices share one reading history and follow the permissions of that user. The owner, Friends and Managers can each link more devices to the same profile. To enable QR linking, [allow Doxa to manage a marked section](docs/ssh-server.md#enable-qr-invitations-on-the-server) of `~/.ssh/authorized_keys`. If OpenSSH already reads that file, no root access or sshd changes are needed.
+- **[Personal SFTP](docs/ssh-access.md#use-personal-sftp-instead)** works with a file-transfer account. Use one writing device at a time.
+- **[Cloud Librarian](docs/ssh-access.md#how-to-enroll-the-owners-first-device)** comes with Doxa Libre. The helper runs on demand over SSH. [Link your own devices](docs/ssh-access.md#how-to-enroll-another-device) to pick up where you left off, or [invite someone else](docs/ssh-access.md#someone-else) with a separate profile.
 
-To give another linked owner phone its own SSH login for server administration, [add an Owner key](docs/ssh-management.md#add-an-owner-key). Ordinary reading and syncing use the restricted device key.
+QR invitations use a [marked section of the account’s SSH key file](docs/ssh-server.md#enable-qr-invitations-on-the-server). Everyday reading uses a restricted key. Only [give a device an Owner key](docs/ssh-management.md#add-an-owner-key) if you trust it with full access to the server account.
 
-## Core Features from upstream
+If you used an older test library, start with a separate folder for schema 4.
 
-* **Formats:** PDF, EPUB, MOBI/AZW3, FB2, DOCX, ODT/FODT, TXT, Markdown, HTML, and comic archives.
-* **Reading modes:** Paginated reading, vertical scroll, PDF multi-tab reading, PDF reflow, auto-scroll, and musician mode.
-* **PDF tools:** Ink annotations, highlighting, erasing, text annotations, and reading-focused PDF controls.
-* **Customization:** App themes, reader themes, custom local fonts, typography controls, spacing, margins, and layout tuning.
-* **Library tools:** Local folder sync, library organization, bookmarks, progress tracking, and file management.
-* **Accessibility:** System text-to-speech, app language selection, and reader settings that adapt to different reading preferences.
+## Reader features
+
+* **Formats** include EPUB, PDF, MOBI/AZW3, FB2, DOCX, ODT/FODT, TXT, Markdown, HTML and comic archives.
+* **Reading modes** include paginated reading, vertical scrolling, auto-scroll and musician mode.
+* **PDF tools** let you open several tabs, reflow text, highlight passages and add ink or text annotations.
+* **Appearance** settings cover themes, local fonts, spacing, margins and page layout.
+* **Library tools** include shelves, linked local folders, bookmarks and reading progress.
+* **Read Aloud** uses [Android speech engines](docs/voice-and-speech.md).
 
 ## Installing Doxa on Android
 
@@ -62,7 +70,7 @@ The official signing certificate's SHA-256 fingerprint is
 
 ## Building from Source
 
-The fork now lives at [fpqc/doxa](https://github.com/fpqc/doxa). Cloning it checks out `Doxa`, the default branch.
+Clone [fpqc/doxa](https://github.com/fpqc/doxa) to check out the default branch, `Doxa`.
 
 ```bash
 git clone https://github.com/fpqc/doxa.git
