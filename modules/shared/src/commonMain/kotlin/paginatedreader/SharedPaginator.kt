@@ -10,8 +10,8 @@ suspend fun paginateReaderBlocks(
     pageHeight: Int,
     measurementProvider: BlockMeasurementProvider,
     density: Density,
-    onCutoffDiagnostic: (String) -> Unit = {},
-    onPageGapDiagnostic: (String) -> Unit = {}
+    onCutoffDiagnostic: ((String) -> Unit)? = null,
+    onPageGapDiagnostic: ((String) -> Unit)? = null
 ): List<Page> {
     if (blocks.isEmpty()) return emptyList()
     var pending: List<ContentBlock>? = blocks
@@ -27,8 +27,8 @@ suspend fun paginateReaderPartitions(
     pageHeight: Int,
     measurementProvider: BlockMeasurementProvider,
     density: Density,
-    onCutoffDiagnostic: (String) -> Unit = {},
-    onPageGapDiagnostic: (String) -> Unit = {},
+    onCutoffDiagnostic: ((String) -> Unit)? = null,
+    onPageGapDiagnostic: ((String) -> Unit)? = null,
     onPageCommitted: (Page) -> Unit = {},
     next: suspend () -> List<ContentBlock>?
 ): List<Page> {
@@ -81,7 +81,7 @@ suspend fun paginateReaderPartitions(
     ): ContentBlock? {
         val prepared = preparedSplitPart(block, spaceBetweenBlocks)
         if (prepared.expectedHeight <= remainingHeight) return prepared
-        onCutoffDiagnostic(
+        onCutoffDiagnostic?.invoke(
             "cutoff_probe layer=android_paginator_split_fragment_rejected page=${pageIndex + 1} " +
                 "block=${block.blockIndex} kind=${block::class.simpleName ?: "Block"} " +
                 "fragmentExpectedPx=${prepared.expectedHeight} remainingPx=$remainingHeight " +
@@ -91,7 +91,7 @@ suspend fun paginateReaderPartitions(
     }
 
     fun commitPage(reason: String) {
-        onPageGapDiagnostic(
+        onPageGapDiagnostic?.invoke(
             "decision=commit_page reason=$reason page=${pageIndex + 1} remainingPx=$remainingHeight " +
                 "blockCount=${currentPageContent.size} blocks=${blockList()}"
         )
@@ -150,7 +150,7 @@ suspend fun paginateReaderPartitions(
 
         val blockHeight = measurementProvider.measure(block)
         if ((previousBottomMargin != null && previousBottomMargin < 0f) || effectiveTopMargin < 0f) {
-            onCutoffDiagnostic(
+            onCutoffDiagnostic?.invoke(
                 "cutoff_probe layer=android_paginator_margin_clamp page=${pageIndex + 1} " +
                     "block=${block.blockIndex} kind=${block::class.simpleName ?: "Block"} " +
                     "prevBottomMarginPx=${previousBottomMargin ?: "none"} currentTopMarginPx=$effectiveTopMargin " +
@@ -158,7 +158,7 @@ suspend fun paginateReaderPartitions(
             )
         }
         val spaceRequired = blockHeight + spaceBetweenBlocks
-        onPageGapDiagnostic(
+        onPageGapDiagnostic?.invoke(
             "decision=consider page=${pageIndex + 1} block=${block.blockIndex} " +
                 "remainingBeforePx=$remainingHeight blockHeightPx=$blockHeight collapsedMarginPx=$spaceBetweenBlocks " +
                 "spaceRequiredPx=$spaceRequired fits=${spaceRequired <= remainingHeight}"
@@ -171,7 +171,7 @@ suspend fun paginateReaderPartitions(
             val blockToAdd = block.withReaderBlockStyle(style).withReaderExpectedHeight(spaceRequired)
             currentPageContent += blockToAdd
             remainingHeight -= spaceRequired
-            onPageGapDiagnostic(
+            onPageGapDiagnostic?.invoke(
                 "decision=place_fit page=${pageIndex + 1} block=${block.blockIndex} " +
                     "spaceRequiredPx=$spaceRequired remainingAfterPx=$remainingHeight"
             )
@@ -189,7 +189,7 @@ suspend fun paginateReaderPartitions(
             val avoidsPageBreak = block.style.avoidsReaderPageBreakInside()
             val maySplitInPlace = !avoidsPageBreak || blockHeight > pageHeight
             if (avoidsPageBreak && maySplitInPlace) {
-                onCutoffDiagnostic(
+                onCutoffDiagnostic?.invoke(
                     "cutoff_probe layer=android_paginator_break_avoid_relaxed page=${pageIndex + 1} " +
                         "block=${block.blockIndex} kind=${block::class.simpleName ?: "Block"} " +
                         "blockHeightPx=$blockHeight pageHeightPx=$pageHeight"
@@ -249,7 +249,7 @@ suspend fun paginateReaderPartitions(
                         remainingBlocks.addFirst(part2)
                         wasSplit = true
                     } else {
-                        onCutoffDiagnostic(
+                        onCutoffDiagnostic?.invoke(
                             "cutoff_probe layer=android_paginator_split_fragment_rejected page=${pageIndex + 1} " +
                                 "block=${block.blockIndex} kind=ChantScoreBlock " +
                                 "fragmentExpectedPx=${measured.expectedHeight} remainingPx=$remainingHeight " +
@@ -264,7 +264,7 @@ suspend fun paginateReaderPartitions(
         if (!wasSplit) {
             if (currentPageContent.isEmpty()) {
                 val forcedHeight = blockHeight + spaceBetweenBlocks
-                onCutoffDiagnostic(
+                onCutoffDiagnostic?.invoke(
                     "cutoff_probe layer=android_paginator_forced_oversize_block page=${pageIndex + 1} " +
                         "block=${block.blockIndex} kind=${block::class.simpleName ?: "Block"} pageHeightPx=$pageHeight " +
                         "remainingHeightPx=$remainingHeight spaceRequiredPx=$spaceRequired forcedHeightPx=$forcedHeight " +
@@ -272,7 +272,7 @@ suspend fun paginateReaderPartitions(
                 )
                 currentPageContent += block.withReaderExpectedHeight(forcedHeight)
             } else {
-                onCutoffDiagnostic(
+                onCutoffDiagnostic?.invoke(
                     "cutoff_probe layer=android_paginator_page_gap page=${pageIndex + 1} " +
                         "nextPageBlock=${block.blockIndex} remainingHeightPx=$remainingHeight " +
                         "heightForSplittingPx=$heightForSplitting spaceRequiredPx=$spaceRequired"

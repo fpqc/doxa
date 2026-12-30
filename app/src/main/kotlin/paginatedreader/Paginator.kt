@@ -884,8 +884,8 @@ suspend fun paginate(
     pageHeight = pageHeight,
     measurementProvider = measurementProvider,
     density = density,
-    onCutoffDiagnostic = ::logAndroidEpubCutoff,
-    onPageGapDiagnostic = ::logAndroidEpubPageGapDiag
+    onCutoffDiagnostic = if (BuildConfig.DEBUG) ::logAndroidEpubCutoff else null,
+    onPageGapDiagnostic = if (BuildConfig.DEBUG) ::logAndroidEpubPageGapDiag else null
 )
 private suspend fun measureBlockHeight(
     block: ContentBlock,
