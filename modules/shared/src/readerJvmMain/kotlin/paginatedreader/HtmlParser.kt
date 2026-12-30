@@ -211,7 +211,7 @@ internal class SemanticHtmlParser(
     private val matchedRulesCache = IdentityHashMap<Element, MutableMap<String, List<CssRule>>>()
     private val unsupportedSelectorCache = HashMap<String, Boolean>()
     private val compiledSelectorCache = HashMap<String, Evaluator>()
-    private val cfiMeaningfulChildrenCache = IdentityHashMap<Node, List<Node>>()
+    private val cfiPaths = HtmlCfiPaths()
     private var combinedRules: OptimizedCssRules = cssRules
     private var sortedRuleBuckets: SortedCssRuleBuckets = cssRules.sortedForMatching()
     private val currentFontFamilyMap: MutableMap<String, FontFamily> = fontFamilyMap.toMutableMap()
@@ -304,38 +304,7 @@ internal class SemanticHtmlParser(
     private fun lineHeightAnnotated(style: CssStyle): CssStyle =
         style.withPublicationLineHeight(textStyle.lineHeight, textStyle.fontSize)
 
-    /**
-     * Computes a structural CFI-style path from this element up to (excluding) the body element.
-     *
-     * Android benchmark parity (app/src/main/assets/epub_reader.js
-     * getCfiPathForElement): siblings are ELEMENT nodes only, text nodes are
-     * folded into the trailing `:charOffset`. Including non-blank TextNodes
-     * here shifted every `/4/...` step vs the legacy WebView and broke
-     * cross-mode CFI resolution, so this stays element-only.
-     *
-     * The per-parent element-children lookup is cached: every element in a
-     * chapter walks the same ancestor chain, and re-filtering each ancestor's
-     * children made parsing quadratic on large documents (ANR traces).
-     */
-    private fun Element.getCfiPath(): String {
-        val path = mutableListOf<Int>()
-        var currentNode: Node? = this
-        while (currentNode != null && (currentNode !is Element || currentNode.tagName() != "body")) {
-            val parent = currentNode.parent() ?: break
-            val children = cfiMeaningfulChildrenCache.getOrPut(parent) {
-                parent.childNodes().filter { node -> node is Element }
-            }
-            val nodeIndex = children.indexOf(currentNode)
-            if (nodeIndex == -1) {
-                currentNode = parent
-                continue
-            }
-            path.add(0, (nodeIndex * 2) + 2)
-            currentNode = parent
-        }
-        path.add(0, 4)
-        return "/" + path.joinToString("/")
-    }
+    private fun Element.getCfiPath(): String = cfiPaths.path(this)
 
     private inline fun Element.anyChildElement(predicate: (Element) -> Boolean): Boolean {
         childNodes().forEach { child ->
@@ -423,20 +392,44 @@ internal class SemanticHtmlParser(
         return tagName().lowercase() == "span" && "math-inline" in classNames()
     }
 
-    private fun parseNodeToSemanticBlocks(
+    private tailrec fun parseNodeToSemanticBlocks(
         element: Element,
         inheritedStyle: CssStyle,
-        inheritedLinkHref: String? = null
+        inheritedLinkHref: String? = null,
+        wrapperId: String? = null
     ): List<SemanticBlock> {
-        val finalStyle = childStyle(element, inheritedStyle)
-        if (finalStyle.display == "none") return emptyList()
+        val style = childStyle(element, inheritedStyle)
+        if (style.display == "none") return emptyList()
 
         val linkHref = element.linkHrefOrNull() ?: inheritedLinkHref
-        val blocks = elementToSemanticBlocks(element, finalStyle.withResolvedBlockResources(), linkHref)
+        val resolved = style.withResolvedBlockResources()
+        // A chain of inline wrappers around a standalone object can be hundreds of
+        // levels deep. Resolve each style and link, but skip the otherwise empty
+        // container frame. Leave the DOM intact for selectors and source paths.
+        if (!element.isBlock && element.normalName() !in forcedStandaloneSemanticTags &&
+            element.childNodeSize() == 1 && resolved.blockStyle.display != "flex" &&
+            !element.hasClass("hymn-score-canvas") && element.hasSemanticBlockDescendant()
+        ) {
+            val child = element.childNode(0) as? Element
+            if (child != null && child.isEffectivelySemanticBlock() &&
+                getPseudoElementStyle(element, "before", resolved).content == null &&
+                getPseudoElementStyle(element, "after", resolved).content == null
+            ) {
+                val nearestId = element.id().takeIf { it.isNotBlank() } ?: wrapperId
+                return parseNodeToSemanticBlocks(child, resolved, linkHref, nearestId)
+            }
+        }
+
+        val blocks = elementToSemanticBlocks(element, resolved, linkHref)
         if (sourceMap != null && element.normalName() in setOf("img", "math-placeholder", "svg")) {
             blocks.singleOrNull()?.let { sourceMap.bindObject(element, it) }
         }
-        return blocks
+        return blocks.inheritElementId(wrapperId)
+    }
+
+    private fun List<SemanticBlock>.inheritElementId(id: String?): List<SemanticBlock> {
+        if (id == null || isEmpty() || first().elementId != null) return this
+        return listOf(first().withElementId(id)) + drop(1)
     }
 
     private fun childStyle(element: Element, inheritedStyle: CssStyle): CssStyle {
@@ -820,12 +813,7 @@ internal class SemanticHtmlParser(
             }
         }
 
-        return if (elementId != null && result.isNotEmpty()) {
-            val first = result.first()
-            if (first.elementId == null) {
-                listOf(first.withElementId(elementId)) + result.drop(1)
-            } else result
-        } else result
+        return result.inheritElementId(elementId)
     }
 
     private fun parseChantScore(

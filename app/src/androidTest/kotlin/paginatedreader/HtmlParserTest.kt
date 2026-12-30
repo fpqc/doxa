@@ -447,6 +447,22 @@ class HtmlParserTest {
     }
 
     @Test
+    fun deepInlineChainPreservesTheNearestAnchorStyleAndObjectPath() {
+        val html = buildString {
+            append("""<span id="outer" style="color: #ff0000">""")
+            repeat(300) { append("<span>") }
+            append("""<span id="inner">""")
+            repeat(300) { append("<span>") }
+            append("""<math-placeholder alttext="Equation"></math-placeholder>""")
+            repeat(602) { append("</span>") }
+        }
+        val equation = parse(html).single() as SemanticMath
+        assertThat(equation.elementId).isEqualTo("inner")
+        assertThat(equation.style.spanStyle.color).isEqualTo(Color.Red)
+        assertThat(equation.cfi).isEqualTo("/4" + "/2".repeat(603))
+    }
+
+    @Test
     fun htmlToSemanticBlocks_imageWithRootRelativePath_resolvesCorrectly() {
         // SETUP
         val imageRootRelativeSrc = "images/test.jpg"
