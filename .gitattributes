@@ -16,3 +16,6 @@ gradlew text eol=lf
 tools/scripts/ci_android.sh text eol=lf
 tools/scripts/enroll_ssh_key.sh text eol=lf
 tools/scripts/test_enroll_ssh_key.sh text eol=lf
+
+# Preserve PDF cross-reference offsets on Windows.
+*.pdf binary
