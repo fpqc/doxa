@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.Flow
 interface AndroidBookStore {
     fun getRecentFilesFlow(): Flow<List<RecentFileItem>>
     suspend fun getFileByBookId(bookId: String): RecentFileItem?
+    /** Reader snapshot, including newer position saves still awaiting the startup mirror. */
+    suspend fun getFileForReading(bookId: String): RecentFileItem?
     suspend fun getFileByUri(uriString: String): RecentFileItem?
     /** Resolves only the primary key, without loading the 33-column library row. */
     suspend fun getBookIdByUri(uriString: String): String?

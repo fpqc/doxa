@@ -4,6 +4,9 @@ import android.net.Uri
 import androidx.room.Room
 import io.github.fpqc.doxa.pdf.pdfPositionRow
 import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.SourceResume
+import io.github.fpqc.doxa.epub.SourcePoint
+import io.github.fpqc.doxa.tts.TaskRemovalResume
 import io.github.fpqc.doxa.paginatedreader.Locator
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -91,6 +94,7 @@ class RecentFilesRepositoryReadingPositionWriteTest {
                 )
                 files.insertOrUpdateFile(restored)
                 files.updatePdfReadingPosition(pdf.bookId, 50, 74f, 5000L)
+                assertEquals(restored.toRecentFileItem(), store.getFileForReading(epub.bookId))
                 assertFalse(store.mirrorReadingProgressToRecentFiles(epub.bookId))
                 assertFalse(store.mirrorReadingProgressToRecentFiles(pdf.bookId))
                 assertEquals(restored, files.getFileByBookId(epub.bookId))
@@ -125,6 +129,34 @@ class RecentFilesRepositoryReadingPositionWriteTest {
         assertEquals(20f, saved.progressPercentage)
         assertEquals("New name", saved.customName)
         assertEquals(25_000L, saved.lastModifiedTimestamp)
+    }
+
+    @Test
+    fun dirtyExitOpensAtTheSamePointBeforeAndAfterStartupMirrorsProgress() = runTest {
+        val stale = book().copy(
+            lastChapterIndex = 1, lastPositionCfi = "doxa:source-text:1:1:2",
+            locatorBlockIndex = 0, locatorCharOffset = 2, progressPercentage = 3f,
+            readingPositionModifiedTimestamp = 1000L
+        )
+        books.insertOrUpdateFile(stale)
+        progress.upsert(ReadingProgressEntity(
+            stale.bookId, lastChapterIndex = 3, lastPositionCfi = "doxa:source-text:1:3:412",
+            locatorBlockIndex = 0, locatorCharOffset = 412, progressPercentage = 50f,
+            readingPositionModifiedTimestamp = 3000L
+        ))
+
+        // The process died after a page save but before the close-time mirror.
+        // A speech checkpoint between these saves should no longer win.
+        val before = requireNotNull(repository.getFileForReading(stale.bookId))
+        assertEquals(SourceResume.authored(SourcePoint(3, 412)), SourceResume.read(before))
+        assertNull(TaskRemovalResume.decode("2000:1:11", before.readingPositionModifiedTimestamp))
+        assertEquals(SourceResume.authored(SourcePoint(1, 11)),
+            TaskRemovalResume.decode("4000:1:11", before.readingPositionModifiedTimestamp))
+        assertEquals(stale, books.getFileByBookId(stale.bookId))
+
+        assertEquals(1, books.mirrorNewerReadingProgress())
+        assertEquals(before, books.getFileByBookId(stale.bookId)?.toRecentFileItem())
+        assertEquals(before, repository.getFileForReading(stale.bookId))
     }
 
     @Test

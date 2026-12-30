@@ -2439,7 +2439,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         val restoreBookId = prefs.getString(KEY_LAST_OPEN_BOOK_ID, null) ?: return
 
         viewModelScope.launch {
-            val item = bookStore.getFileByBookId(restoreBookId)
+            val item = bookStore.getFileForReading(restoreBookId)
             val restoreUri = item?.getUri()
             val restoreAction = androidReaderSessionRestoreAction(
                 restoreBookId,
@@ -8117,7 +8117,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             } else if (type in EPUB_READER_FILE_TYPES) {
                 viewModelScope.launch {
-                    val recentItem = bookStore.getFileByBookId(bookId)
+                    val recentItem = bookStore.getFileForReading(bookId)
                     Timber.tag("FileOpenPerf")
                         .d("[$bookId] Branch: ${type.name} | elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
                     val fromSpeech = io.github.fpqc.doxa.tts.TaskRemovalResume.take(appContext, recentItem)
@@ -8979,7 +8979,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         hit: SharedGlobalSearchHit,
         query: String,
     ) {
-        val recent = withContext(Dispatchers.IO) { bookStore.getFileByBookId(item.bookId) }
+        val recent = withContext(Dispatchers.IO) { bookStore.getFileForReading(item.bookId) }
         if (item.type in PDF_VIEWER_FILE_TYPES) {
             // PPTX indexes slides on the chapter axis; PDF pages follow slide order.
             val targetPage = libraryHitPdfTargetPage(hit, recent?.lastPage)

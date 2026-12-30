@@ -25,6 +25,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.net.toUri
+import io.github.fpqc.doxa.EPUB_READER_FILE_TYPES
 import io.github.fpqc.doxa.FileType
 import io.github.fpqc.doxa.ReaderPerfLog
 import io.github.fpqc.doxa.SyncedFolderPrefs
@@ -148,6 +149,22 @@ class RecentFilesRepository(
 
     override suspend fun getFileByBookId(bookId: String): RecentFileItem? = withContext(Dispatchers.IO) {
         return@withContext recentFileDao.getFileByBookId(bookId)?.toRecentFileItem()
+    }
+
+    override suspend fun getFileForReading(bookId: String): RecentFileItem? = database.withTransaction {
+        val item = recentFileDao.getFileByBookId(bookId)?.toRecentFileItem() ?: return@withTransaction null
+        if (item.isDeleted || item.type !in EPUB_READER_FILE_TYPES) return@withTransaction item
+        val progress = readingProgressDao.getByBookId(bookId) ?: return@withTransaction item
+        // Match mirrorNewerReadingProgress even if the reader opens before startup reconciliation.
+        if (progress.readingPositionModifiedTimestamp <= item.readingPositionModifiedTimestamp) return@withTransaction item
+        item.copy(
+            lastChapterIndex = progress.lastChapterIndex,
+            lastPositionCfi = progress.lastPositionCfi,
+            locatorBlockIndex = progress.locatorBlockIndex,
+            locatorCharOffset = progress.locatorCharOffset,
+            progressPercentage = progress.progressPercentage,
+            readingPositionModifiedTimestamp = progress.readingPositionModifiedTimestamp,
+        )
     }
 
     override suspend fun getFileByUri(uriString: String): RecentFileItem? = withContext(Dispatchers.IO) {
