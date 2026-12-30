@@ -19,7 +19,7 @@ Release a dependable reader on Android 15 and later. Local reading must work wit
 
 ### Release order
 
-RC1 uses version code **77**. RC2 (`v1.0.0-rc2`) uses **78**. Give every subsequent candidate a higher code. Publish `v1.0.0` as **Latest** with a code higher than every candidate (**79** if RC2 is the last). Keep the Libre package and signing identity unchanged for in-place upgrades. The `-libre` suffix belongs to the Android build label only.
+RC1 uses version code **77**. RC2 (`v1.0.0-rc2`) uses **78**. RC3 uses **79**. Give every subsequent candidate a higher code. Publish `v1.0.0` as **Latest** with a code higher than every candidate (**80** if RC3 is the last). Keep the Libre package and signing identity unchanged for in-place upgrades. The `-libre` suffix belongs to the Android build label only.
 
 ### F-Droid preparation
 
@@ -34,9 +34,7 @@ RC1 uses version code **77**. RC2 (`v1.0.0-rc2`) uses **78**. Give every subsequ
 
 Use the [Cloud Library v4 contract](specs/doxa-remote-v4.md) for scope and recovery rules. Test ordinary invitations with one scan, full Owner enrollment with both scans, access changes on a connected phone and recovery from interrupted publication. Compare cold catalog reads and annotation uploads with a realistic personal library. Rehearse a handoff back to personal SFTP on a disposable library.
 
-### Decisions still open
-
-- When someone adds a previously deleted book again, should Doxa offer to restore surviving shelf memberships? Old notes and positions must stay retired.
+**Shelf check.** File a cloud-only book on two shelves. Remove its download and reconnect to the same library and profile. Both memberships should survive. Permanently delete it and add the same bytes again. The new book must start without old shelf links, notes or positions.
 
 ## 1.1 candidates
 

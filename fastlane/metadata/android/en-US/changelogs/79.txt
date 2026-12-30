@@ -1,0 +1,1 @@
+Doxa 1.0 RC3 brings page numbers and reading progress onto the pages as you turn them or browse in overview. Add cloud books to shelves before downloading. Removing a download or reconnecting keeps your shelf choices. Cloud Library controls stay in place during reconnects. Install over RC2 to keep your library. Requires Android 15 or newer.
