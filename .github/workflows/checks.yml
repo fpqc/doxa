@@ -101,10 +101,20 @@ jobs:
     steps:
       - *checkout
       - name: Download this run's APKs
+        id: fetch_apk
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
+        with: &debug_download
           name: libre-debug-${{ github.sha }}
           path: build/libre-debug
+      # A finalized artifact may take a moment to appear in this run's listing.
+      - name: Wait for artifact visibility
+        if: steps.fetch_apk.outcome == 'failure'
+        run: sleep 10
+      - name: Retry the same artifact once
+        if: steps.fetch_apk.outcome == 'failure'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: *debug_download
       - name: Exercise enrollment with and without a screen lock
         run: bash tools/scripts/ci_emulator.sh
       - *reports
@@ -143,10 +153,20 @@ jobs:
           compression-level: 0
           retention-days: 7
       - name: Retrieve uploaded APK in a clean directory
+        id: fetch_apk
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
+        with: &release_download
           name: libre-unsigned-${{ github.sha }}
           path: build/downloaded-libre
+      # A finalized artifact may take a moment to appear in this run's listing.
+      - name: Wait for artifact visibility
+        if: steps.fetch_apk.outcome == 'failure'
+        run: sleep 10
+      - name: Retry the same artifact once
+        if: steps.fetch_apk.outcome == 'failure'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: *release_download
       - name: Verify the download for local signing
         run: |
           cd build/downloaded-libre
