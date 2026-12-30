@@ -168,12 +168,18 @@ class PdfViewerScreenTest {
     fun sliderNavigation_opensAndDisplaysCorrectly() {
         composeTestRule.revealPdfToolbar()
 
-        composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_navigate_slider)).performClick()
-
-        composeTestRule.waitUntil(5_000) {
-            composeTestRule.onAllNodesWithTag("PdfPageSlider").fetchSemanticsNodes().isNotEmpty()
+        // This preference is shared by the readers and defaults to visible.
+        val toggle = composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_navigate_slider))
+        fun visible() = composeTestRule.onAllNodesWithTag("PdfPageSlider", useUnmergedTree = true)
+            .fetchSemanticsNodes().isNotEmpty()
+        val wasVisible = visible()
+        fun toggleTo(expected: Boolean) {
+            toggle.performClick()
+            composeTestRule.waitUntil(5_000) { visible() == expected }
+            if (expected) composeTestRule.onNodeWithTag("PdfPageSlider", useUnmergedTree = true).assertIsDisplayed()
         }
-        composeTestRule.onNodeWithTag("PdfPageSlider").assertIsDisplayed()
+        toggleTo(!wasVisible)
+        toggleTo(wasVisible)
     }
 
     @Test
