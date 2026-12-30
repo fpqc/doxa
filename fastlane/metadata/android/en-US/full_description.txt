@@ -7,6 +7,6 @@ Read offline without an account. Open an EPUB, PDF, comic archive or text docume
 • Play audiobooks with chapter controls, bookmarks and a sleep timer.
 • Find more books through OPDS catalogs.
 
-Cloud Library is optional. Connect to your own SSH server to upload original files, download books on demand and share reading progress between your devices. With your approval, Doxa can install Cloud Librarian on that account to verify books and maintain the catalog. You can also use SFTP with one writing device at a time.
+Cloud Library is optional. Doxa can install Cloud Librarian on a Linux server you control. Upload an original file once and download it on demand. Invite a reader by QR code to share books while keeping separate notes, bookmarks and shelves. A file-only SFTP account also works for personal use with one writing device at a time.
 
 Network features contact the services you choose. For offline speech, use an offline voice.
