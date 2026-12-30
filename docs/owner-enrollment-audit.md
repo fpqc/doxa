@@ -139,7 +139,7 @@ OpenSSH runs the forced command in the reading line. A normal shell running `fal
 
 ### Manual setup
 
-Installing a public line by hand skips the corresponding key transaction. A first phone still needs two lines, the Owner login and the forced reading login. Manual installation does not replace activation or verification.
+The manual first-Owner fallback supplies the account login. Doxa still registers and verifies a separate, forced-command reading key. The Android first-device recovery screen can display a complete generated line for an unverified grant (see [OwnerLinksDialog](../app/src/main/kotlin/OwnerLinksDialog.kt)). This recovery UI is separate from ordinary enrollment. Never authorize a bare reading key.
 
 ---
 

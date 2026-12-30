@@ -13,7 +13,7 @@ Choose the computer that will store your books. Each guide ends at the same [fir
 SSH lets the phone sign in to your server. SFTP moves files over that connection. You need the server address, its SSH port, your Linux username and a folder for the books.
 
 - Run the commands one at a time in the terminal named in the guide. When a command asks for a password, typing can be invisible. Press Enter when finished.
-- Check the **server fingerprint** in a trusted console before signing in. This tells you which computer answered. Later you check a different fingerprint to confirm which **phone key** you authorized.
+- Check the **server fingerprint** in a trusted console before signing in. This tells you which computer answered.
 - Keep the administrator terminal open until the library works. Stop if a command fails or a fingerprint differs.
 
 ## Cloud servers
@@ -33,7 +33,7 @@ SSH lets the phone sign in to your server. SFTP moves files over that connection
 
 **Which key goes where?** If the provider asks for an SSH key, paste your **public** key. If the provider generates a pair, keep the downloaded **private** file safe. Check the Linux username that received the key. The login that creates the server often has administrator privileges. Use a separate account such as `reader` for your library.
 
-When that account accepts a [setup credential](../ssh-server.md#2-choose-a-setup-credential), Doxa can sign in once and install the phone’s own keys. A fully [manual installation](../ssh-management.md#manual-setup) needs two complete public lines. Use the account’s key file for those lines because a provider’s import form may discard command restrictions.
+Each guide covers two tasks. Make the account reachable, then [connect in Doxa](../ssh-access.md#check-the-server). If your provider already installed a working login for the library account, skip the optional key editor. Doxa handles the device keys once you approve Cloud Librarian.
 
 ## At home
 

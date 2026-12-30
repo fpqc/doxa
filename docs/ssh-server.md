@@ -73,7 +73,7 @@ ssh-keygen -t rsa -b 4096 -m PEM -f doxa-setup
 
 **Check the username.** A key installed for `ubuntu` or `root` does not authorize `reader`. If the provider only provisions an administrator account, keep that login for administration. Use the terminal to authorize a separate setup public key for `reader`. Adding a key to a provider account alone does not necessarily change an existing server.
 
-On an ordinary OpenSSH server, sign in as `reader` and [open its authorized keys file](ssh-management.md#editor-alternative). Append the entire public line from `doxa-setup.pub` on its own line. Verify the fingerprint against the original public file using `ssh-keygen -E sha256 -lf doxa-setup.pub` on your computer and `ssh-keygen -E sha256 -lf "$HOME/.ssh/authorized_keys"` on the server. Keep existing lines intact. If the provider manages the file centrally, follow its key-management instructions instead.
+On an ordinary OpenSSH server, sign in as `reader` and [open its authorized keys file](ssh-management.md#editor-alternative). Append the entire public line from `doxa-setup.pub` on its own line. Keep existing lines intact. If the provider manages the file centrally, follow its key-management instructions instead.
 
 ### Use a provider-generated key pair
 
@@ -83,13 +83,13 @@ If the provider offers key generation, choose a compatible key such as RSA in PE
 
 If the account already accepts password sign-in over SSH, use that password. The password for the hosting website is separate. You do not need to enable password sign-in to use Doxa. **Fill with Android** and **Offer to save with Android after sign-in** use Android’s password manager. Doxa does not store the password. A different host name, port, account or server key needs a separate entry.
 
-**No suitable setup credential?** If you have a trusted server terminal, you can [install the phone’s public lines by hand](ssh-management.md#manual-setup).
+**No suitable setup credential?** If you have a trusted server terminal, you can [authorize the first Owner login by hand](ssh-management.md#manual-setup).
 
 [Return to the first device](ssh-access.md#check-the-server)
 
 ## What Doxa installs
 
-With your approval Doxa uses the verified SSH key utility to add the Owner public line. It can reuse a matching Cloud Librarian. Otherwise it transfers a verified copy over SFTP to `~/.local/lib/doxa-key-setup/` and leaves it there for reuse. This step does not enable sharing or replace an existing Cloud Librarian. Unsupported processors or blocked execution require manual key installation. Cloud Librarian itself still needs a supported Linux server that can run the program.
+With your approval Doxa uses the verified SSH key utility to add the Owner public line. It can reuse a matching Cloud Librarian. Otherwise it transfers a verified copy over SFTP to `~/.local/lib/doxa-key-setup/` and leaves it there for reuse. This step does not enable sharing or replace an existing Cloud Librarian. If the server cannot run Cloud Librarian, use personal SFTP where available.
 
 Cloud Librarian runs from `~/.local/lib/doxa-remote/gate`. The first phone’s everyday reading key uses a restricted command. Doxa tries to register it even with invitations off. Automatic setup requires the usual OpenSSH key file and two simultaneous SSH command channels.
 
@@ -104,7 +104,7 @@ Cloud Librarian runs from `~/.local/lib/doxa-remote/gate`. The first phone’s e
 
 **Optional.** For one phone you can skip this step. If OpenSSH already accepts keys from the account’s [usual key file](https://man.openbsd.org/sshd_config#AuthorizedKeysFile), you can enable invitations without root access, a second key file or an sshd configuration change.
 
-1. As the library account, check that you own your home and no other account can write there. Use a real `~/.ssh` directory (mode `0700`) and an existing regular `~/.ssh/authorized_keys` file (mode `0600`), both owned by the account. The file must have exactly one hard link. Do not use symlinks. If the file is absent, [prepare it](ssh-management.md#install-a-public-line) before enabling invitations. Leave room for new keys. The **entire file**, including existing entries and the Doxa section, must fit in 65,536 bytes.
+1. As the library account, check that you own your home and no other account can write there. Use a real `~/.ssh` directory (mode `0700`) and an existing regular `~/.ssh/authorized_keys` file (mode `0600`), both owned by the account. The file must have exactly one hard link. Do not use symlinks. If the file is absent, [prepare the directory and empty file](ssh-management.md#editor-alternative) before enabling invitations. Skip the editor and leave device enrollment to Cloud Librarian. Leave room for new keys. The **entire file**, including existing entries and the Doxa section, must fit in 65,536 bytes.
 2. Keep an independent sign-in open. Stop other writers before setup. Keep editors, key managers and provisioning jobs from changing the file during any Doxa key update. Doxa cannot lock out external tools. If you cannot prevent overlapping writes, leave QR invitations off.
 3. On the first phone, check **Enable QR invitations** during [activation](ssh-access.md#set-up-cloud-librarian). Cloud Librarian adds a section at the top of the file between `# BEGIN DOXA MANAGED KEYS v1 …` and `# END DOXA MANAGED KEYS v1 …`. It preserves every byte outside that section. Leave the markers and their contents to Doxa.
 

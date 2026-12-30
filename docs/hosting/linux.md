@@ -2,19 +2,21 @@
 
 [Hosting guides](README.md) · [First device](../ssh-access.md#how-to-enroll-the-owners-first-device)
 
-## 1. What you need
+**Already have a dedicated login?** If the phone can reach this account over SSH and you have its key file or password, [connect in Doxa](#2-connect-in-doxa).
+
+## 1. Make the library account reachable
 
 An existing Linux host and permission to use a dedicated account. This example uses Ubuntu with OpenSSH. On a different distribution, have the administrator install the equivalent SSH server, SFTP subsystem, OpenSSH client utilities and a text editor. Cloud Librarian must be able to run from the account’s home directory.
 
 Use a dedicated account with a normal Linux shell, SSH command access and SFTP. Keep a way to open a shell if SSH or the phone fails. If the account only supports file transfer, see [personal SFTP](../ssh-management.md#sftp-only).
 
-## 2. Open a terminal
+### Open a terminal
 
 Open the computer’s local terminal or your host’s recovery console. Check that you can administer the machine from there. For a rented account, ask the administrator which username, home directory, SSH port and recovery route apply. If another person controls the shell account, that person can also access your library.
 
-## 3. Create the library account and folder
+### Create the library account and folder
 
-Check the network limits in step 4 before starting SSH. If the host already supplied a regular login, use that account in place of `reader`. Sign in at its terminal and skip the administrator commands. Otherwise an Ubuntu administrator can create the account as follows. Set a local password when prompted. Leave the account out of the sudo group.
+Restrict [network access](#network-access) before starting SSH. If the host already supplied a regular login, use that account in place of `reader`. Sign in at its terminal and skip the administrator commands. Otherwise an Ubuntu administrator can create the account as follows. Set a local password when prompted. Leave the account out of the sudo group.
 
 ```sh
 sudo apt update
@@ -33,34 +35,22 @@ mkdir -m 700 "$HOME/Books"
 
 Use the printed home directory followed by `/Books` in Doxa, usually `/home/reader/Books`. Keep this terminal open.
 
-## 4. Connect from the phone
+### Network access
 
 Ask for the private hostname or IP reachable from the phone and the SSH port. On a LAN, compare `hostname -I` on the server with the address in the router’s device list. Use the server’s configured port, usually `22`. With forwarding, use the externally assigned port. A login portal in a browser is a separate service.
 
 Use a trusted LAN or VPN. Ask the administrator to allow TCP on the SSH port only from that network. If your account is limited to SFTP, check its folder restrictions before [using personal SFTP](../ssh-access.md#use-personal-sftp-instead).
 
-## 5. Check the server fingerprint
+### Who manages the keys
 
-In the trusted server console, run this before signing in from the phone.
+Ask the administrator to confirm which key file OpenSSH reads and whether a directory service, cloud-init or a hosting panel replaces that file. A customized `AuthorizedKeysFile` or centralized key lookup may prevent Cloud Librarian from managing keys. Do not enable QR invitations if any job can overwrite Doxa’s managed section. Keep access to the host independent of Doxa.
 
-```sh
-for key in /etc/ssh/ssh_host_*_key.pub
-do
-    ssh-keygen -E sha256 -lf "$key"
-done
-```
+<details>
+<summary>No working login for the library account? Add a setup key</summary>
 
-Tap **Cloud Library → Set up with SSH**. Enter the server address, the port from step 4 (usually `22`), username `reader` and the full folder path. Tap **Check server**. Stop unless the entire SHA-256 fingerprint matches one from the console. If the server uses custom host keys, ask its administrator for the active fingerprint.
+[Make a setup key pair](../ssh-server.md#add-your-own-public-key) and use the editor below for the public line from `doxa-setup.pub`. Transfer the private file securely to the phone.
 
-## 6. Authorize the phone
-
-**Automatic setup.** If `reader` already accepts an [SSH key file or password](../ssh-server.md#2-choose-a-setup-credential), use it once and [let Doxa install the phone’s keys](../ssh-access.md#set-up-cloud-librarian). Skip the manual steps. If the account accepts only keys, [add a public setup key](../ssh-server.md#add-your-own-public-key) or use the manual option below.
-
-If you need a first login, [make a setup key pair](../ssh-server.md#add-your-own-public-key) and use the editor below for the public line from `doxa-setup.pub`. Transfer the private file securely to the phone.
-
-**Manual setup.** To skip the setup credential, [generate the Owner key](../ssh-management.md#create-the-owner-key) and [verify its exported public line](../ssh-management.md#install-a-public-line) before adding it. A fully manual setup needs a second line for the reading key.
-
-Pause other key edits. Use the `reader` shell from step 3. To return to it from the administrator terminal, run `sudo -iu reader`. Stop if the home or key files belong to someone else, use symlinks or are centrally managed.
+Pause other key edits. Use the `reader` shell from [Create the library account and folder](#create-the-library-account-and-folder). To return to it from the administrator terminal, run `sudo -iu reader`. Stop if the home or key files belong to someone else, use symlinks or are centrally managed.
 
 ```sh
 id -un
@@ -77,25 +67,35 @@ chmod 600 "$HOME/.ssh/authorized_keys"
 nano "$HOME/.ssh/authorized_keys"
 ```
 
-Append the whole public line on a new line **in the editor**, outside any Doxa section. Preserve existing entries and all options such as `restrict`. Save with Ctrl+O, Enter, then Ctrl+X.
-
-## 7. Verify the key
+Append the whole public line on a new line **in the editor**, outside any Doxa section. Preserve existing entries. Save with Ctrl+O, Enter, then Ctrl+X.
 
 ```sh
 ls -ld "$HOME/.ssh" "$HOME/.ssh/authorized_keys"
-ssh-keygen -E sha256 -lf "$HOME/.ssh/authorized_keys"
 ```
 
 Check that `reader` owns both entries. Expect `drwx------` and `-rw-------`. Stop on any mismatch.
 
-- **Setup key** — Compare with `ssh-keygen -E sha256 -lf doxa-setup.pub` on your computer. [Finish automatic setup](../ssh-access.md#set-up-cloud-librarian), then [retire the setup credential](../ssh-server.md#after-verification).
-- **Phone key** — Compare with **Owner key** on the phone. [Connect and verify the reading key](../ssh-management.md#install-the-reading-key). If Doxa asks for the second public line, repeat the manual steps with that exact line, including its command, and compare against **Reading key**. Verify access before closing the console.
+</details>
 
-## 8. Who manages the keys
+## 2. Connect in Doxa
 
-Ask the administrator to confirm which key file OpenSSH reads and whether a directory service, cloud-init or a hosting panel replaces that file. A customized `AuthorizedKeysFile` or centralized key lookup may require manual enrollment. Do not enable QR invitations if any job can overwrite Doxa’s managed section. Keep access to the host independent of Doxa.
+In the trusted server console, run this before signing in from the phone.
 
-## 9. Sources
+```sh
+for key in /etc/ssh/ssh_host_*_key.pub
+do
+    ssh-keygen -E sha256 -lf "$key"
+done
+```
+
+Tap **Cloud Library → Set up with SSH**. Enter the server address, the SSH port (usually `22`), username `reader` and the full folder path. Tap **Check server**. Stop unless the entire SHA-256 fingerprint matches one from the console. If the server uses custom host keys, ask its administrator for the active fingerprint.
+
+Choose **SSH key file** or **SSH password** for the library account. Finish on the phone.
+
+- **[Cloud Librarian](../ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
+- **[Personal SFTP](../ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
+
+## Sources
 
 Checked 2026-12-29. [OpenSSH key lookup and ports](https://man.openbsd.org/sshd_config) · [Ubuntu firewalls](https://ubuntu.com/os/docs/latest/how-to/security/firewalls/) · [Cloud-init modules](https://docs.cloud-init.io/en/latest/reference/modules.html)
 

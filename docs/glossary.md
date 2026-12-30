@@ -98,7 +98,7 @@ The last column gives the proposed user-facing label. Slash-separated concepts i
 - `Connect` can sign in for one session. Only key setup creates durable Owner access. A password may also be saved by Android at the user’s request. A private file in Downloads remains the user’s responsibility.
 - `KeyTool.kt` checks the bundled architecture and digest. A matching installed Cloud Librarian is reused. Otherwise an approved SSH key utility is installed under `~/.local/lib/doxa-key-setup/` and left there for reuse. That utility does not activate sharing. Manual installation of the public lines skips that utility. Cloud Librarian still has its own platform requirements.
 - A rejected claim consumes the invitation. A scan error before submission or a lost response requires different advice. Verify a saved key first if the result is unknown.
-- The hand-setup walkthrough calls the exported Owner public line a setup key. This is a permanent phone key. Fully manual setup requires both public lines. Automatic installation can supply the second line.
+- A manually authorized first Owner key remains on the phone. Cloud Librarian handles the restricted reading key.
 - A person administering the Linux host is distinct from the library Owner. `Administrator` also occurs in class names and persistence keys. Those identifiers do not create a permission. The existing guide uses “administrator” in prose.
 
 ## Source inventory
