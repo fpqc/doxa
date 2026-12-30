@@ -10,7 +10,7 @@
   </p>
 </div>
 
-Doxa is an ebook reader for **Android 15 and up**. Read offline, listen aloud, or keep your library on your own server. No Doxa account required.
+Doxa is an open-source reader for **Android 15 and up**. Read ebooks, PDFs and comics offline, listen to audiobooks, or let [Read Aloud](docs/guides/voice-and-speech.md) narrate a book. Keep your library on your phone or host it on your own server. Doxa has no accounts or hosted service.
 
 <div align="center">
   <a href="docs/art/doxa-concept.png"><img src="docs/art/doxa-concept.png" width="480" alt="Doxa-tan and the open-book emblem. Open the full character sheet."/></a>
@@ -24,18 +24,18 @@ Doxa is an ebook reader for **Android 15 and up**. Read offline, listen aloud, o
 
 Tap the middle of a page to open overview. In the first clip, two flicks take us from page 3,346 to 3,370 of *The Long River*, a million-word test book. The last clip uses transfer demo mode. [Pixel 8 Pro performance results](docs/guides/reader-performance.md)
 
-## A fork? How bold.
+## Make the reader yours
 
-We liked the reader we found under all the clutter in [Episteme Reader](https://github.com/Aryan-Raj3112/episteme). We wanted the controls we actually use within thumb’s reach and everything else out of the way.
+Put the controls you use within thumb’s reach. Drag the rest out of the way.
 
 * [Arrange your controls](docs/guides/settings-guide.md), load your own fonts and choose how pages turn or scroll.
 * [Organize books on shelves](docs/guides/library.md#using-the-library), link a folder or browse an OPDS catalog.
 * Open PDFs in tabs, reflow text and annotate with ink or text.
 * Play local audiobooks with chapter controls, bookmarks and a sleep timer.
 
-**Formats** include EPUB, PDF, MOBI/AZW3, FB2, DOCX, ODT/FODT, plain text, Markdown, HTML and comic archives.
+**EPUB and PDF** get the most testing. Doxa also opens DRM-free MOBI and AZW3 books, FB2, DOCX, ODT/FODT, plain text, Markdown, HTML and comic archives. If a MOBI or AZW3 book looks wrong, try the original EPUB if you have it.
 
-We also think [Read Aloud](docs/guides/voice-and-speech.md) ought to get through “Dr. Watson” without taking a dramatic pause after “Dr.” We built [HeuriSplit](https://github.com/fpqc/heurisplit) for that.
+We also think Read Aloud ought to get through “Dr. Watson” without taking a dramatic pause after “Dr.” We built [HeuriSplit](https://github.com/fpqc/heurisplit) for that.
 
 ## Cloud Library
 
@@ -47,17 +47,17 @@ Upload a book once and download the original file on demand. **Cloud Librarian**
 
 ## Installing Doxa on Android
 
-**Doxa Libre** (`doxa-libre`) is the current edition, built for F-Droid. It includes Cloud Librarian and a [personal SFTP fallback](docs/guides/ssh-access.md#use-personal-sftp-instead) for file-only servers.
+Download the **Libre** APK from [GitHub Releases](https://github.com/fpqc/doxa/releases). Libre is the edition we’re preparing for F-Droid. It includes Cloud Librarian and a [personal SFTP fallback](docs/guides/ssh-access.md#use-personal-sftp-instead) for file-only servers.
 
 **Doxa OSS** (`doxa-oss`) is not available yet. It will be Libre plus Google Drive support.
 
-Check [GitHub Releases](https://github.com/fpqc/doxa/releases) for published APKs. The demos show the development branch, which may be ahead of the latest download. To update in place, use the same package and signing key. Back up your books and reading data before uninstalling.
+To update Libre, install the newer APK over your existing copy. Uninstalling first can erase your reading data.
 
 [Verify a download](docs/BUILDING.md#verify-a-project-download) · [Build Doxa from source](docs/BUILDING.md) · [Contribute](.github/CONTRIBUTING.md)
 
 ## Why Doxa?
 
-Plato had a much higher opinion of **epistēmē** (knowledge) than of **doxa** (what ordinary people think). Frankly, we have a pretty low opinion of Plato. So we called our reader Doxa.
+Doxa began as a fork of [Episteme Reader](https://github.com/Aryan-Raj3112/episteme). Plato had a much higher opinion of **epistēmē** (knowledge) than of **doxa** (what ordinary people think). Frankly, we have a pretty low opinion of Plato. So we called our reader Doxa.
 
 ---
 
