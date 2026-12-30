@@ -49,6 +49,7 @@ import io.github.fpqc.doxa.withTtsReplacements
 import java.io.File
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -404,6 +405,12 @@ internal fun shouldRestartListenForVoiceChange(
     activeBookId == requestedBookId &&
     !sessionFinished
 
+/** A delayed callback belongs only to its original Listen book and chapter (page for PDF). */
+internal fun BookTtsListeningProgressEntity.acceptsCheckpoint(
+    state: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState,
+): Boolean = !completed && state.playbackSource == "AUDIOBOOK_TTS" &&
+    state.bookId == bookId && state.chapterIndex == chapterIndex
+
 class BookTtsSessionCoordinator(
     context: Context,
     private val scope: CoroutineScope,
@@ -464,10 +471,12 @@ class BookTtsSessionCoordinator(
                     savedChapterIndex = saved.chapterIndex,
                     savedChunkIndex = saved.chunkIndex
                 )
+                cancelPendingCheckpoint()
                 activeBook = book
                 activeProgress = saved.copy(chapterIndex = chapter, chunkIndex = chunk, completed = false)
                 playChapter(chapter, chunk, continueSession = false)
             }.onFailure { error ->
+                if (error is CancellationException) throw error
                 Timber.tag(TAG).e(error, "Unable to start headless book TTS for $bookId")
                 playbackManager.stopBookListeningSession()
             }
@@ -543,6 +552,7 @@ class BookTtsSessionCoordinator(
             completed = false,
             updatedAt = System.currentTimeMillis()
         )
+        cancelPendingCheckpoint()
         activeProgress = progress
         repository.saveProgress(progress)
         playbackManager.startBookListeningChapter(
@@ -563,15 +573,18 @@ class BookTtsSessionCoordinator(
 
     @UnstableApi
     private fun onPlaybackState(state: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState) {
-        if (state.playbackSource != "AUDIOBOOK_TTS") return
+        val progress = activeProgress ?: return
+        if (!progress.acceptsCheckpoint(state)) return
         val book = activeBook ?: return
-        val chapterIndex = state.chapterIndex ?: activeProgress?.chapterIndex ?: 0
+        val chapterIndex = progress.chapterIndex
         if (state.sessionFinished) {
             if (transitionJob?.isActive == true) return
+            cancelPendingCheckpoint()
             if (chapterIndex < book.chapters.lastIndex) {
                 transitionJob = scope.launch {
                     runCatching { playChapter(chapterIndex + 1, 0, continueSession = true) }
                         .onFailure { error ->
+                            if (error is CancellationException) throw error
                             Timber.tag(TAG).w(error, "No further readable audiobook chapter for book=${book.bookId}")
                             persist(completed = true, state = state)
                             playbackManager.stopBookListeningSession()
@@ -590,9 +603,15 @@ class BookTtsSessionCoordinator(
             persistJob?.cancel()
             persistJob = scope.launch {
                 delay(350)
-                persist(completed = false, state = state)
+                persistNow(completed = false, state = state)
             }
         }
+    }
+
+    private fun cancelPendingCheckpoint() {
+        persistJob?.cancel()
+        persistJob = null
+        lastPersistedPosition = null
     }
 
     @androidx.annotation.OptIn(UnstableApi::class)
@@ -602,9 +621,9 @@ class BookTtsSessionCoordinator(
     ): BookTtsListeningProgressEntity? {
         val book = activeBook ?: return null
         val old = activeProgress ?: return null
+        if (!old.acceptsCheckpoint(state) || old.bookId != book.bookId) return null
 
-        val chapter = (state.chapterIndex ?: old.chapterIndex)
-            .coerceIn(book.chapters.indices)
+        val chapter = old.chapterIndex
 
         val chunkFraction = if (state.totalChunks > 0) {
             (state.currentChunkIndex.coerceAtLeast(0) + 1f) /
