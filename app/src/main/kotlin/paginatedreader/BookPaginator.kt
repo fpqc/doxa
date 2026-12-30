@@ -1103,7 +1103,7 @@ class BookPaginator(
             val semanticBlocks = androidHtmlToSemanticBlocks(
                 html = processedHtml, bookLanguage = bookLanguage,
                 cssRules = stylesheets.rules,
-                textStyle = textStyle.copy(color = Color.Black),
+                textStyle = stylesheets.parseStyle,
                 chapterAbsPath = chapter.absPath,
                 extractionBasePath = extractionBasePath,
                 density = density,

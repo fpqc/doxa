@@ -34,7 +34,8 @@ import androidx.room.PrimaryKey
 // 54 rebuilds logical sentence IDs and dependent page bindings for English cross-references.
 // 55 resolves em indents at the declaring element's font size before inheritance.
 // 56 drops reconstructed XHTML anchors and link states painted over chapter text.
-const val LATEST_PROCESSING_VERSION = 56
+// 57 removes reader leading recorded as publication CSS during foreground parsing.
+const val LATEST_PROCESSING_VERSION = 57
 // 21 retains book-local font family names on measured pages.
 // 22 discards pages and counts that could place a whole chapter tail below the paper.
 const val LATEST_PAGE_CACHE_VERSION = 22

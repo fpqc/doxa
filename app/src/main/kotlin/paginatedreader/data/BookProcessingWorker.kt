@@ -24,11 +24,8 @@ import android.graphics.BitmapFactory
 import android.os.Build
 import timber.log.Timber
 import androidx.annotation.RequiresApi
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.sp
 import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.Data
@@ -38,13 +35,12 @@ import androidx.work.WorkerParameters
 import io.github.fpqc.doxa.SafeWorkManager
 import io.github.fpqc.doxa.applyBookReplacementsToHtmlDocument
 import io.github.fpqc.doxa.epub.epubContentFilePath
-import io.github.fpqc.doxa.paginatedreader.CssParser
+import io.github.fpqc.doxa.paginatedreader.PaginationStylesheets
 import io.github.fpqc.doxa.paginatedreader.AndroidHtmlResourceResolver
 import io.github.fpqc.doxa.paginatedreader.FontFaceInfo
 import io.github.fpqc.doxa.paginatedreader.MathMLRenderer
 import io.github.fpqc.doxa.paginatedreader.Page
 import io.github.fpqc.doxa.paginatedreader.sharedPaginationChapterContentVersion
-import io.github.fpqc.doxa.paginatedreader.OptimizedCssRules
 import io.github.fpqc.doxa.paginatedreader.RenderResult
 import io.github.fpqc.doxa.paginatedreader.androidHtmlToSemanticBlocks
 import io.github.fpqc.doxa.paginatedreader.loadFontFamilies
@@ -242,35 +238,10 @@ class BookProcessingWorker(
             // Worker now reconstructs everything it needs for a pure light-theme processing run.
             val density = Density(input.density)
             val constraints = Constraints(maxWidth = input.constraintsMaxWidth, maxHeight = input.constraintsMaxHeight)
-            val textStyle = TextStyle(color = Color.Black, fontSize = input.baseFontSizeSp.sp) // Hardcode light theme values
-
-            val dark = input.sourceSpine != null && input.dark
-            val sheetMedia = input.sourceSpine?.let { io.github.fpqc.doxa.paginatedreader.SourceMedia() }
-            var parsingCssRules = OptimizedCssRules()
-            val uaResult = CssParser.parse(
-                cssContent = input.userAgentStylesheet,
-                cssPath = null,
-                baseFontSizeSp = textStyle.fontSize.value,
-                density = density.density,
-                constraints = constraints,
-                isDarkTheme = dark,
-                adaptThemeColors = false, media = sheetMedia
+            val stylesheets = PaginationStylesheets(
+                input.userAgentStylesheet, input.bookCss, input.baseFontSizeSp, density.density,
+                constraints, input.sourceSpine != null, input.dark,
             )
-            parsingCssRules = parsingCssRules.merge(uaResult.rules)
-
-            input.bookCss.forEach { (path, content) ->
-                val bookCssResult = CssParser.parse(
-                    cssContent = content,
-                    cssPath = path,
-                    baseFontSizeSp = textStyle.fontSize.value,
-                    density = density.density,
-                    constraints = constraints,
-                    isDarkTheme = dark,
-                    adaptThemeColors = false, media = sheetMedia
-                )
-                parsingCssRules = parsingCssRules.merge(bookCssResult.rules)
-            }
-
             val imageDimensionsCache = precalculateImageDimensions(input.chapters, extractionBasePath)
             val fontFamilyMap = loadFontFamilies(input.fontFaces, extractionBasePath)
             val pageProto = proto.withBookFonts(fontFamilyMap)
@@ -385,8 +356,8 @@ class BookProcessingWorker(
 
                             val semanticBlocks = androidHtmlToSemanticBlocks(
                                 html = processedHtml, bookLanguage = input.bookLanguage,
-                                cssRules = parsingCssRules,
-                                textStyle = textStyle,
+                                cssRules = stylesheets.rules,
+                                textStyle = stylesheets.parseStyle,
                                 chapterAbsPath = chapter.absPath,
                                 extractionBasePath = extractionBasePath,
                                 density = density,
@@ -394,9 +365,9 @@ class BookProcessingWorker(
                                 constraints = constraints,
                                 imageDimensionsCache = imageDimensionsCache,
                                 mathSvgCache = svgResults,
-                                adaptThemeColors = false, dark = dark,
+                                adaptThemeColors = false, dark = stylesheets.dark,
                                 // Inline rules collect their own mutable condition stack per task.
-                                media = input.sourceSpine?.let { io.github.fpqc.doxa.paginatedreader.SourceMedia() }
+                                media = stylesheets.chapterMedia()
                             )
                             coroutineContext.ensureActive()
                             val protoBytes = proto.encodeToByteArray(semanticBlocks)

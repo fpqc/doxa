@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.paginatedreader
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Constraints
 
 /** One cascade per paginator. A warm page or semantic cache hit never needs to compile it. */
@@ -12,6 +15,8 @@ internal class PaginationStylesheets(
     source: Boolean,
     darkTheme: Boolean,
 ) {
+    // Reader leading belongs to ContentStyler. Treating it as CSS scales small print twice.
+    val parseStyle = TextStyle(color = Color.Black, fontSize = fontSizeSp.sp)
     val dark = source && darkTheme
 
     // A jump or a concurrent source binding can request a different chapter during startup.

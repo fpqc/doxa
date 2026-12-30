@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -15,6 +17,13 @@ class PaginationStylesheetsTest {
         "a.css" to "p { margin: 0 }",
         "b.css" to "@media (max-width:400px) { @media (prefers-color-scheme:dark) { p { color: red } } }"
     )
+
+    @Test
+    fun parseStyleDoesNotSupplyPublicationLeading() {
+        val styles = PaginationStylesheets(ua, book, 17.6f, 1f, bounds, source = true, darkTheme = false)
+        assertEquals(17.6f.sp, styles.parseStyle.fontSize)
+        assertEquals(TextUnit.Unspecified, styles.parseStyle.lineHeight)
+    }
 
     @Test
     fun compilesOnlyOnDemandAndPreservesPublicationOrder() {
