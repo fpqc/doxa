@@ -82,13 +82,14 @@ class AdministratorDialogTest {
         tap("Scan key request")
         compose.onNodeWithText("reader@books.example:2222").assertExists()
         compose.onNodeWithText(candidate.device.grantId, substring = true).assertExists()
-        compose.onNodeWithText("full SSH access", substring = true, ignoreCase = true).assertExists()
+        compose.onNodeWithText(cloudText(R.string.cl_enroll_full_warning)).assertExists()
         compose.onNodeWithText("does not remove SSH access", substring = true).assertExists()
         compose.onNodeWithText("nobody else is editing", substring = true).assertExists()
         compose.runOnIdle { assertNull(approved); busy = true }
-        compose.onNodeWithText("Authorize full SSH access").assertIsNotEnabled()
+        val authorize = compose.onNode(hasText("Authorize full SSH access") and hasClickAction())
+        authorize.assertIsNotEnabled()
         compose.runOnIdle { busy = false }
-        tap("Authorize full SSH access")
+        authorize.performScrollTo().performClick()
         compose.onNodeWithText("Verify on the new phone").assertIsDisplayed()
         compose.onNodeWithText("Owner key verified").assertDoesNotExist()
         compose.onNodeWithText("Authorize full SSH access").assertDoesNotExist()

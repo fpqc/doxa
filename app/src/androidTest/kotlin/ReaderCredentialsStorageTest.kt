@@ -31,7 +31,17 @@ class ReaderCredentialsStorageTest {
         val created = mutableSetOf<String>()
         try {
             check(prefs.edit().putString("owner", "unrelated").commit())
-            val first = ReaderCredentials(context).create("Reader")
+            val first = try {
+                ReaderCredentials(context).create("Reader")
+            } catch (failure: SetupFailure) {
+                assertEquals(cloudText(R.string.cl_setup_hardware_required), failure.reason)
+                val id = requireNotNull(prefs.getString("reader.creating", null))
+                assertFalse(keys.containsAlias("doxa.reader.v4.$id"))
+                assertNull(ReaderCredentials(context).read())
+                assertEquals("unrelated", prefs.getString("owner", null))
+                assertSoftwareEnrollmentStore(keys)
+                return
+            }
             created.add(first.alias)
             assertNull(keys.getKey(first.alias, null).encoded)
             val reader = ReaderCredentials(context)

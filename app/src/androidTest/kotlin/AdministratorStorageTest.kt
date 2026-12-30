@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.fpqc.doxa.cloudlibrary.v3.Mode
 import io.github.fpqc.doxa.cloudlibrary.v3.SetupFailure
+import java.security.KeyStore
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -24,8 +25,20 @@ class AdministratorStorageTest {
         val vault = CloudVault(fixture)
         val binding = SftpDestination("books.example", 22, "reader", "/books", "SHA256:" + "A".repeat(43)).adminBinding()
         fun id() = UUID.randomUUID().toString()
-        val device = owner.create(binding.copy(libraryId = id()), id(), "1-2", null, null)
         try {
+            val device = try {
+                owner.create(binding.copy(libraryId = id()), id(), "1-2", null, null)
+            } catch (failure: SetupFailure) {
+                assertEquals(cloudText(R.string.cl_setup_hardware_required), failure.reason)
+                val prefs = fixture.getSharedPreferences("cloud_owner_v4", Context.MODE_PRIVATE)
+                val alias = requireNotNull(prefs.getString("creating", null))
+                val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+                assertFalse(store.containsAlias(alias))
+                assertNull(owner.read())
+                assertFalse(vault.hasAdmin)
+                assertSoftwareEnrollmentStore(store)
+                return@runBlocking
+            }
             val protection = owner.security(device)
             assertTrue(protection in setOf("Hardware-backed", "StrongBox"))
             assertEquals(protection, AndroidEnrollmentKeys(fixture).security(device))
