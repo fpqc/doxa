@@ -15,43 +15,60 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test Libre APK and helper manifest checks
-        run: python3 -B -m unittest discover -s tools/scripts -p test_check_libre_apk.py
+      - name: Prepare fdroiddata and the pinned app and renderer recipes
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s tools/scripts -p test_check_libre_apk.py
+          python3 -B tools/scripts/fdroid_recipe.py
+          mkdir -p out
+          cp -R "build/fdroid-draft/$GITHUB_SHA/"{metadata,srclibs} out/
+          git clone --depth 1 --filter=blob:none --sparse https://gitlab.com/fdroid/fdroiddata.git fdroiddata
+          git -C fdroiddata sparse-checkout set config
+          git -C fdroiddata rev-parse HEAD > out/FDROIDDATA
+          echo "$GITHUB_SHA" > out/REVISION
 
-      - name: Check out Compose Content
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: fpqc/compose-content
-          ref: cd50619026384d8d6e4ebfec99c9af2ba04354bc
-          path: third_party/compose-content
-          persist-credentials: false
-
-      # Rehearsal only. The fdroiddata recipe, scanner and reproducibility check are separate.
-      - name: Assemble and inspect unsigned Libre in the F-Droid build environment
+      - name: Build the metadata with fdroidserver and scan the source and APK
         shell: bash
         run: |
           set -euo pipefail
           image=registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie
           docker pull "$image"
           digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")
-          echo "Buildserver $digest"
+          echo "$digest" | tee out/IMAGE
           docker run --rm -i --user 0:0 --env HOME=/root \
-            --volume "$GITHUB_WORKSPACE:/checkout:ro" "$digest" bash -se <<'BUILD'
+            --volume "$GITHUB_WORKSPACE/fdroiddata:/data:ro" \
+            --volume "$GITHUB_WORKSPACE/out:/out" "$digest" bash -se <<'BUILD'
           source /etc/profile.d/bsenv.sh
           set -euo pipefail
           df -h /home/vagrant /tmp
           free -h
           export DEBIAN_FRONTEND=noninteractive
+          # Local fdroid build skips the recipe's sudo block. Provision its packages here.
           apt-get update
           apt-get install -y --no-install-recommends gcc libc6-dev binutils python3 rustup openjdk-21-jdk-headless
-          root=/home/vagrant/build/io.github.fpqc.doxa.libre
-          install -d -o vagrant -g vagrant "$root"
-          # Rehearse with a disposable unprivileged tree, including only the renderer srclib inputs.
-          cd "$root"
-          tar -C /checkout --exclude=.git --exclude=./third_party/compose-content \
-            --exclude=./docs/examples/Leviathan/Leviathan-provenance.zip --exclude=gradlew --exclude=gradlew.bat \
-            -cf - . | sudo -Hu vagrant tar -xf -
-          sudo -Hu vagrant mkdir -p third_party/compose-content
-          sudo -Hu vagrant cp -R /checkout/third_party/compose-content/{renderer,LICENSE} third_party/compose-content/
-          sudo -Hu vagrant bash -ec 'source /etc/profile.d/bsenv.sh; bash tools/scripts/build_fdroid.sh'
+          apt-get -y install --no-install-recommends python3-venv
+          python3 -m venv /opt/check
+          /opt/check/bin/pip install -q fdroidserver==2.4.6 yamllint
+          cd /home/vagrant
+          cp -R /data/.git /data/config /out/metadata /out/srclibs .
+          chown -R vagrant:vagrant .git config metadata srclibs
+          sudo -Hu vagrant bash -se <<'CHECK'
+          source /etc/profile.d/bsenv.sh
+          set -euo pipefail
+          ndk=$(awk '/^    ndk: / {print $2}' metadata/io.github.fpqc.doxa.libre.yml)
+          sdkmanager "ndk;$ndk"
+          export PATH="$PATH:/opt/check/bin"
+          /opt/check/bin/fdroid lint -f --force-yamllint io.github.fpqc.doxa.libre
+          /opt/check/bin/fdroid build --test --stop --scan-binary io.github.fpqc.doxa.libre
+          CHECK
+          cp tmp/io.github.fpqc.doxa.libre_*.apk /out/
+          cd /out
+          sha256sum *.apk | tee SHA256SUMS
           BUILD
+
+      - name: Retain the independent artifact for offline comparison
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: fdroid-unsigned-${{ github.sha }}
+          path: out/
+          if-no-files-found: error

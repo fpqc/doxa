@@ -27,7 +27,7 @@ def main():
     version = field(app, r'^ +versionName = "([\w.-]+)"$') + "-libre"
     code = field(app, r'^ +versionCode = ([0-9]+)$')
     ndk = field(app, r'^val androidNdkVersion = "([0-9.]+)"$')
-    renderer = field(workflow, r'^ +repository: fpqc/compose-content\n +ref: ([0-9a-f]{40})$')
+    renderer = field(read(".github/workflows/checks.yml"), r'^ +repository: fpqc/compose-content\n +ref: ([0-9a-f]{40})$')
     packages = field(workflow, r'^ +apt-get install -y --no-install-recommends ([a-z0-9 -]+)$')
     install = textwrap.fill("apt-get install -y --no-install-recommends " + packages,
                             width=81, initial_indent="      - ", subsequent_indent="        ",
