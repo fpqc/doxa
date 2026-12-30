@@ -1924,7 +1924,10 @@ private suspend fun measureRenderedSplitCandidate(
     textMeasurer: TextMeasurer,
     paragraphStyle: TextStyle,
     paragraphConstraints: Constraints,
-    splitOffset: Int
+    splitOffset: Int,
+    availableTextHeight: Int,
+    orphanLines: Int,
+    widowLines: Int
 ): RenderedSplitCandidate? {
     val prefixEnd = text.text.trimTrailingWhitespaceBefore(splitOffset)
     if (prefixEnd <= 0 || prefixEnd >= text.length) return null
@@ -1932,22 +1935,26 @@ private suspend fun measureRenderedSplitCandidate(
     val remainingStart = text.text.skipWhitespaceFrom(prefixEnd)
     if (remainingStart >= text.length) return null
 
-    val prefixLayout = withContext(Dispatchers.Main) {
-        textMeasurer.measure(
+    // Keep the two dependent layouts on one Main dispatch. Only score the last
+    // line (including glyph bounds) when both halves can actually be used.
+    val (prefixLayout, remainingLineCount) = withContext(Dispatchers.Main) {
+        val prefix = textMeasurer.measure(
             text = text.subSequence(0, prefixEnd).withoutForegroundColorSpans(),
             style = paragraphStyle,
             constraints = paragraphConstraints
         )
-    }
-    coroutineContext.ensureActive()
-
-    val remainingLayout = withContext(Dispatchers.Main) {
-        textMeasurer.measure(
+        coroutineContext.ensureActive()
+        if (prefix.lineCount < orphanLines || prefix.paginationMeasuredHeightPx() > availableTextHeight) {
+            return@withContext null
+        }
+        val remaining = textMeasurer.measure(
             text = text.subSequence(remainingStart, text.length).withoutForegroundColorSpans(),
             style = paragraphStyle,
             constraints = paragraphConstraints
         )
-    }
+        if (remaining.lineCount < widowLines) return@withContext null
+        prefix to remaining.lineCount
+    } ?: return null
     coroutineContext.ensureActive()
 
     val lastLine = prefixLayout.lineCount - 1
@@ -1955,13 +1962,12 @@ private suspend fun measureRenderedSplitCandidate(
     val lineStart = prefixLayout.getLineStart(lastLine)
     val lineEnd = prefixLayout.getLineEnd(lastLine, visibleEnd = true)
     if (lineStart >= lineEnd || lineEnd > prefixEnd) return null
-    val prefixText = text.text.substring(0, prefixEnd)
-    val lastLineText = prefixText.substring(lineStart, lineEnd).trim()
+    val lastLineText = text.text.substring(lineStart, lineEnd).trim()
     val lastLineWords = lastLineText.split(Regex("\\s+")).count { it.isNotBlank() }
     val contentWidthPx = paragraphConstraints.maxWidth.takeIf { it > 0 } ?: return null
     val visibleRightPx = (lineStart until lineEnd)
         .asSequence()
-        .filter { !prefixText[it].isWhitespace() }
+        .filter { !text.text[it].isWhitespace() }
         .mapNotNull { index ->
             runCatching { prefixLayout.getBoundingBox(index).right }.getOrNull()
         }
@@ -1972,7 +1978,7 @@ private suspend fun measureRenderedSplitCandidate(
         splitOffset = prefixEnd,
         prefixHeightPx = prefixLayout.paginationMeasuredHeightPx(),
         prefixLineCount = prefixLayout.lineCount,
-        remainingLineCount = remainingLayout.lineCount,
+        remainingLineCount = remainingLineCount,
         lastLineChars = lastLineText.length,
         lastLineWords = lastLineWords,
         lastLineVisualGapPx = lastLineVisualGapPx,
@@ -2008,13 +2014,12 @@ private suspend fun adjustJustifiedSplitOffsetForRenderedPrefix(
             textMeasurer = textMeasurer,
             paragraphStyle = paragraphStyle,
             paragraphConstraints = paragraphConstraints,
-            splitOffset = candidateOffset
+            splitOffset = candidateOffset,
+            availableTextHeight = availableTextHeight,
+            orphanLines = orphanLines,
+            widowLines = widowLines
         )
-        if (candidate != null &&
-            candidate.prefixHeightPx <= availableTextHeight &&
-            candidate.prefixLineCount >= orphanLines &&
-            candidate.remainingLineCount >= widowLines
-        ) {
+        if (candidate != null) {
             bestCandidate = candidate
             break
         }
@@ -2043,15 +2048,12 @@ private suspend fun adjustJustifiedSplitOffsetForRenderedPrefix(
             textMeasurer = textMeasurer,
             paragraphStyle = paragraphStyle,
             paragraphConstraints = paragraphConstraints,
-            splitOffset = nextOffset
+            splitOffset = nextOffset,
+            availableTextHeight = availableTextHeight,
+            orphanLines = orphanLines,
+            widowLines = widowLines
         ) ?: break
 
-        if (nextCandidate.prefixHeightPx > availableTextHeight ||
-            nextCandidate.prefixLineCount < orphanLines ||
-            nextCandidate.remainingLineCount < widowLines
-        ) {
-            break
-        }
         furthestFittingCandidate = nextCandidate
         if (isBetterRenderedJustifySplitCandidate(nextCandidate, acceptedCandidate)) {
             acceptedCandidate = nextCandidate
