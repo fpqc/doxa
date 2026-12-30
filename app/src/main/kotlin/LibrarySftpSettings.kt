@@ -5,6 +5,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextDirection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -19,6 +21,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun CloudHostFields(host: String, setHost: (String) -> Unit, port: String, setPort: (String) -> Unit) {
+    // Keep all five port digits visible. Wrap the fields together with their labels
+    // instead of squeezing the host or recreating a focused input when the IME opens.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val portWidth = 32.dp + 60.dp * scale
+        val gap = 8.dp
+        val available = maxWidth
+        val stack = maxWidth < portWidth + gap + 156.dp * scale
+        val address = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
+            OutlinedTextField(host, setHost, Modifier.width(if (stack) available else available - portWidth - gap),
+                textStyle = address, label = { Text(safeStringResource(R.string.cl_setup_host)) }, singleLine = true)
+            OutlinedTextField(port, setPort, Modifier.width(if (stack) available else portWidth),
+                textStyle = address, label = { Text(safeStringResource(R.string.cl_setup_port)) }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        }
+    }
+}
+
+@Composable
+internal fun CloudLoginMethods(useKey: Boolean, enabled: Boolean, select: (Boolean) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!useKey, { select(false) }, { Text(safeStringResource(R.string.cl_setup_password)) }, enabled = enabled)
+        FilterChip(useKey, { select(true) }, { Text(safeStringResource(R.string.cl_setup_key_file)) }, enabled = enabled)
+    }
+}
 
 @Composable
 internal fun CloudProviderOptions(onSftp: () -> Unit) {
@@ -137,15 +168,11 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (canEdit) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(host, { host = it }, Modifier.weight(1f), label = { Text(safeStringResource(R.string.cl_setup_host)) }, singleLine = true)
-                        OutlinedTextField(port, { port = it }, Modifier.width(92.dp), label = { Text(safeStringResource(R.string.cl_setup_port)) }, singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    }
+                    CloudHostFields(host, { host = it }, port, { port = it })
                     OutlinedTextField(user, { user = it }, label = { Text(safeStringResource(R.string.cl_setup_username)) }, singleLine = true)
                     OutlinedTextField(folder, { folder = it }, label = { Text(safeStringResource(R.string.cl_setup_absolute_path)) }, singleLine = true,
                         supportingText = { Text(safeStringResource(R.string.cl_setup_dedicated)) })
-                } else Text("$user@$host:$port$folder")
+                } else Text("$user@$host:$port$folder", style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
                 if (fingerprint != null) {
                     if (editable) {
                         Text(safeStringResource(R.string.cl_setup_verify_fingerprint))
@@ -167,11 +194,9 @@ internal fun SftpDialogs(sftp: LibrarySftp) {
                         }
                     }
                     if (!reuse) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(!useKey, { clearCredentials(); useKey = false },
-                                { Text(safeStringResource(R.string.cl_setup_password)) }, enabled = !sftp.busy && !reading)
-                            FilterChip(useKey, { clearCredentials(); useKey = true },
-                                { Text(safeStringResource(R.string.cl_setup_key_file)) }, enabled = !sftp.busy && !reading)
+                        CloudLoginMethods(useKey, enabled = !sftp.busy && !reading) {
+                            clearCredentials()
+                            useKey = it
                         }
                         if (useKey) {
                             if (!hasSavedKey) {

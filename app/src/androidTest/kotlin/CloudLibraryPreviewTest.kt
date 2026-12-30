@@ -10,6 +10,12 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -18,6 +24,33 @@ class CloudLibraryPreviewTest {
     @get:Rule val compose = createComposeRule()
     private val book = RecentFileItem("one", null, FileType.EPUB, "First", 1L)
     private val remote = book.copy(bookId = "remote", isAvailable = false)
+
+    @Test fun largeRtlSetupWrapsBothFieldsAndKeepsBothLoginMethodsReachable() {
+        var useKey by mutableStateOf(false)
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(1f, 2f),
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+            ) {
+                MaterialTheme {
+                    Column(Modifier.width(264.dp)) {
+                        CloudHostFields("library.example", {}, "65535", {})
+                        CloudLoginMethods(useKey, enabled = true) { useKey = it }
+                    }
+                }
+            }
+        }
+        val host = compose.onNodeWithText("library.example").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val port = compose.onNodeWithText("65535").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(port.top >= host.bottom)
+        val password = compose.onNodeWithText(cloudText(R.string.cl_setup_password))
+        val keyFile = compose.onNodeWithText(cloudText(R.string.cl_setup_key_file))
+        assertTrue(keyFile.getUnclippedBoundsInRoot().top >= password.getUnclippedBoundsInRoot().bottom)
+        keyFile.assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(useKey) }
+        password.assertIsDisplayed().performClick()
+        compose.runOnIdle { assertFalse(useKey) }
+    }
 
     @Test fun reconnectKeepsCloudActionsInPlace() {
         var busy by mutableStateOf(false)
