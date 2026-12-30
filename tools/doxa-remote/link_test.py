@@ -24,7 +24,7 @@ def public(base, name):
 
 
 def packet(command, args, **extra):
-    if command in ("stage", "commit", "delete", "replace", "invite", "invitation", "confirm", "cancel", "revoke device"):
+    if command in ("stage", "commit", "delete", "replace", "invite", "invitation", "invitations", "confirm", "cancel", "revoke device"):
         extra.setdefault("expectedAccessRevision", 1)
     data = json.dumps(dict(protocol="1.0", libraryId=library, requestId=uid(), command=command, args=args, **extra),
                       ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
@@ -278,6 +278,14 @@ def unclaimed(f, expire):
     before = f.managed.read_bytes()
     issued = f.admin("invite reader", **args)
     assert f.managed.read_text().count(f.keys[0]) == 1
+    own = f.invoke(f.issuer, packet("invitations", {}))
+    assert own["issuerId"] == f.owner["grantId"] and len(own["entries"]) == 1
+    assert own["entries"][0]["profileId"] == f.profile
+    f.invoke(invite_flags(f, issued), packet("invitations", {}), deny=True)
+    rows = f.admin("reader invitations")["entries"]
+    assert len(rows) == 1 and rows[0]["displayName"] == "Alice"
+    assert rows[0]["invitationId"] == f.token and rows[0]["state"] == "issued"
+    assert set(rows[0]) == {"invitationId","profileId","createdAtMillis","expiresAtMillis","state","role","displayName"}
     if expire:
         path = f.root / "links" / (f.token + ".json")
         r = json.loads(path.read_bytes())
@@ -289,6 +297,7 @@ def unclaimed(f, expire):
         f.invoke(invite_flags(f, issued), packet("enroll", f.claim), deny=True)
     else:
         assert f.admin("cancel reader", invitationId=f.token)["state"] == "cancelled"
+    assert f.admin("reader invitations")["entries"][0]["state"] == ("expired" if expire else "cancelled")
     assert f.managed.read_bytes() == before
     assert f.admin("reader invitation", invitationId=f.token)["state"] == ("expired" if expire else "cancelled")
     f.invoke(invite_flags(f, issued), packet("enroll", f.claim), deny=True)
@@ -308,6 +317,8 @@ def single_scan(f, role="manager", stop=None):
     out = f.invoke(flags, packet("enroll", f.claim), stop=stop)
     points = f.trace if stop is None else {}
     status = f.admin("reader invitation", invitationId=f.token)
+    accepted = f.admin("reader invitations")["entries"][0]
+    assert accepted["state"] == "confirmed" and accepted["grantId"] == f.candidate
     assert status["state"] == "confirmed" and status["autoConfirm"] and status["role"] == role
     assert status["grantId"] == f.candidate and status["profileId"] == args["profileId"]
     assert status == f.admin("reader invitation", invitationId=f.token)

@@ -737,6 +737,10 @@ pub(super) fn run(g: &Grant, q: &V) -> Result<V> {
         g.authorize(&root, id)?;
         ensure(g.personal(), "DENIED")?;
     }
+    if cmd == "invitations" {
+        ensure(!g.invitation, "DENIED")?;
+        return recent(&root, g.path(), id, &h, &g.key, a);
+    }
     let invitation = &a["invitationId"];
     v4(invitation)?;
     ensure(!g.invitation || g.key["grantId"] == *invitation, "DENIED")?;
@@ -749,6 +753,45 @@ pub(super) fn run(g: &Grant, q: &V) -> Result<V> {
         return links.invite(&g.key, a);
     }
     review(&links, &g.key, cmd, a)
+}
+
+// Use normal link maintenance, but never resume publication just to display history.
+fn recent(root: &Dir, path: &str, id: &str, h: &V, issuer: &V, a: &V) -> Result<V> {
+    fields(a, &[])?;
+    let mut rows = Vec::new();
+    if root.exists("links")? {
+        let links = Links::open(root, path, id, h, false)?;
+        for r in &links.receipts {
+            if !ticket(r) || r["issuer"] != *issuer {
+                continue;
+            }
+            let mut row = json!({
+                "invitationId": r["invitationId"], "profileId": r["profileId"],
+                "createdAtMillis": r["createdAtMillis"], "expiresAtMillis": r["expiresAtMillis"],
+                "state": r["state"], "role": r["role"]
+            });
+            if issuer == "admin" {
+                row["displayName"] = r["displayName"].clone();
+            }
+            if r["state"] == "confirmed" {
+                row["grantId"] = r["candidate"]["key"]["grantId"].clone();
+            }
+            rows.push(row);
+        }
+    }
+    rows.sort_unstable_by(|a, b| {
+        b["createdAtMillis"]
+            .as_u64()
+            .cmp(&a["createdAtMillis"].as_u64())
+            .then_with(|| b["invitationId"].as_str().cmp(&a["invitationId"].as_str()))
+    });
+    rows.truncate(50);
+    let issuer_id = if issuer == "admin" {
+        issuer
+    } else {
+        &issuer["grantId"]
+    };
+    Ok(json!({"libraryId":id,"rootId":h["rootId"],"issuerId":issuer_id,"entries":rows}))
 }
 
 fn review(links: &Links, issuer: &V, cmd: &str, a: &V) -> Result<V> {
@@ -809,6 +852,9 @@ pub(super) fn admin(root: &Dir, path: &str, id: &str, h: &V, cmd: &str, a: &V) -
         ensure(a["exclusive"] == true, "DENIED")?;
         Links::open(root, path, id, h, true)?;
         return summary(root, h, None);
+    }
+    if cmd == "reader invitations" {
+        return recent(root, path, id, h, &json!("admin"), a);
     }
     let links = Links::open(root, path, id, h, false)?;
     match cmd {

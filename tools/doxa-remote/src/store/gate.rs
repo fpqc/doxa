@@ -127,6 +127,7 @@ impl Grant {
                 | "commit"
                 | "delete"
                 | "invite"
+                | "invitations"
                 | "invitation"
                 | "confirm"
                 | "cancel"
@@ -151,7 +152,10 @@ impl Grant {
             ensure(cmd == "enroll", "DENIED")?;
         } else if matches!(cmd, "devices" | "revoke device") {
             return users::devices(self, q).map(Some);
-        } else if !matches!(cmd, "invite" | "invitation" | "confirm" | "cancel") {
+        } else if !matches!(
+            cmd,
+            "invite" | "invitations" | "invitation" | "confirm" | "cancel"
+        ) {
             return Ok(None);
         }
 
@@ -499,6 +503,7 @@ pub fn admin(q: &V) -> Result<V> {
             | "recover"
             | "assign"
             | "invite reader"
+            | "reader invitations"
             | "reader invitation"
             | "cancel reader"
             | "withdraw"
@@ -546,8 +551,10 @@ pub fn admin(q: &V) -> Result<V> {
             "CONFLICT",
         )?,
         "inspect" => fields(a, &[])?,
-        "enable links" | "recover" | "assign" | "invite reader" | "reader invitation"
-        | "cancel reader" => return enroll::admin(&root, path, id, &h, cmd, a),
+        "enable links" | "recover" | "assign" | "invite reader" | "reader invitations"
+        | "reader invitation" | "cancel reader" => {
+            return enroll::admin(&root, path, id, &h, cmd, a);
+        }
         "roster" => return page(&root, path, id, &h, a),
         "users" => return roster_page(&root, path, id, &h, a, true, None),
         "change permission" | "revoke user" => return users::change(&root, path, id, &h, cmd, a),
