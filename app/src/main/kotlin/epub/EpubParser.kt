@@ -629,7 +629,8 @@ class EpubParser(private val context: Context) {
             ?: throw EpubParserException("META-INF/container.xml file missing")
 
         val rawOpfPath = listOf(
-            parseXMLFile(containerFile.data)?.selectFirstTag("rootfile")
+            parseXMLFile(containerFile.data)?.getElementsByTagName("*")?.elements
+                ?.firstOrNull { it.tagName.substringAfter(':') == "rootfile" }
                 ?.getAttributeValue("full-path")?.let { resolveMobileEpubPackagePath("", it.trimStart('/'), files.keys) }
         )
         val opfFilePath = resolveMobileEpubOpfPath(rawOpfPath)
@@ -640,14 +641,11 @@ class EpubParser(private val context: Context) {
 
         val document = parseXMLFile(opfFile.data)
             ?: throw EpubParserException(".opf file failed to parse data from '$opfFilePath'")
-        val metadata = document.selectFirstTag("metadata")
-            ?: document.selectFirstTag("opf:metadata")
+        val metadata = document.documentElement.selectChildTagsByLocalName("metadata").firstOrNull()
             ?: throw EpubParserException(".opf file metadata section missing in '$opfFilePath'")
-        val manifest = document.selectFirstTag("manifest")
-            ?: document.selectFirstTag("opf:manifest")
+        val manifest = document.documentElement.selectChildTagsByLocalName("manifest").firstOrNull()
             ?: throw EpubParserException(".opf file manifest section missing in '$opfFilePath'")
-        val spine = document.selectFirstTag("spine")
-            ?: document.selectFirstTag("opf:spine")
+        val spine = document.documentElement.selectChildTagsByLocalName("spine").firstOrNull()
             ?: throw EpubParserException(".opf file spine section missing in '$opfFilePath'")
 
         return EpubDocument(metadata, manifest, spine, opfFilePath)

@@ -20,7 +20,8 @@ internal data class SharedXmlDocumentNode(
     val children: MutableList<SharedXmlDocumentNode> = mutableListOf(),
     val content: MutableList<SharedXmlDocumentContent> = mutableListOf()
 ) {
-    val localName: String get() = name.substringAfter(':').lowercase()
+    val exactLocalName: String get() = name.substringAfter(':')
+    val localName: String get() = exactLocalName.lowercase()
 
     fun attribute(name: String): String? = attributes[name]
 
@@ -44,18 +45,7 @@ internal data class SharedXmlDocumentNode(
 
     fun descendantsNamed(name: String): Sequence<SharedXmlDocumentNode> = descendants().filter { it.name == name }
 
-    fun firstDescendantNamed(primaryName: String, fallbackName: String): SharedXmlDocumentNode? =
-        descendantsNamed(primaryName).firstOrNull() ?: descendantsNamed(fallbackName).firstOrNull()
-
     fun firstChildNamed(name: String): SharedXmlDocumentNode? = children.firstOrNull { it.name == name }
-
-    /**
-     * Direct children matching any of [names], in document order. Calibre EPUB 3
-     * packages mix unprefixed and `opf:`-prefixed metas in one block, so both
-     * spellings must be collected instead of falling back when one form exists.
-     */
-    fun androidMetadataChildren(vararg names: String): List<SharedXmlDocumentNode> =
-        children.filter { node -> names.any { node.name == it } }
 
     fun toMobileEpubMetaElement(): MobileEpubMetaElement = MobileEpubMetaElement(
         id = attribute("id")?.decodeEpubEntities(),

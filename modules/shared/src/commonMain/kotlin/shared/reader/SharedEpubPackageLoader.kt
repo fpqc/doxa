@@ -44,21 +44,20 @@ private fun parseMobileEpubPackage(archive: SharedEpubArchive): ParsedMobileEpub
 
     val container = text("META-INF/container.xml") ?: error("META-INF/container.xml file missing")
     val containerRoot = parseSharedXmlDocument(container)
-    val rootfiles = containerRoot?.descendantsNamed("rootfile")?.toList().orEmpty()
+    val rootfiles = containerRoot?.descendants()?.filter { it.exactLocalName == "rootfile" }?.toList().orEmpty()
     val opfPath = resolveMobileEpubOpfPath(
         rootfiles.map { it.attribute("full-path")?.let { path -> resolveMobileEpubPackagePath("", path.trimStart('/'), entryPathSet) } }
     )?.let(::safeEpubPathOrNull)
         ?: error("Invalid container.xml: Could not find rootfile full-path")
     val opf = text(opfPath) ?: error("EPUB package document is missing: $opfPath")
     val packageRoot = parseSharedXmlDocument(opf) ?: error("EPUB package document is malformed: $opfPath")
-    val metadata = packageRoot.firstDescendantNamed("metadata", "opf:metadata")
+    val metadata = packageRoot.children.firstOrNull { it.exactLocalName == "metadata" }
         ?: error("EPUB package metadata section is missing: $opfPath")
-    val manifestNode = packageRoot.firstDescendantNamed("manifest", "opf:manifest")
+    val manifestNode = packageRoot.children.firstOrNull { it.exactLocalName == "manifest" }
         ?: error("EPUB package manifest section is missing: $opfPath")
-    val spineNode = packageRoot.firstDescendantNamed("spine", "opf:spine")
+    val spineNode = packageRoot.children.firstOrNull { it.exactLocalName == "spine" }
         ?: error("EPUB package spine section is missing: $opfPath")
-    val manifest = manifestNode.children.filter { it.name == "item" }
-        .ifEmpty { manifestNode.children.filter { it.name == "opf:item" } }
+    val manifest = manifestNode.children.filter { it.exactLocalName == "item" }
         .mapNotNull { item ->
             val href = item.attribute("href") ?: return@mapNotNull null
             val id = item.attribute("id").orEmpty()
@@ -73,8 +72,7 @@ private fun parseMobileEpubPackage(archive: SharedEpubArchive): ParsedMobileEpub
         }
         .toMap()
     val spineIds = mobileEpubSpineItemIds(
-        spineNode.children.filter { it.name == "itemref" }
-            .ifEmpty { spineNode.children.filter { it.name == "opf:itemref" } }
+        spineNode.children.filter { it.exactLocalName == "itemref" }
             .map { it.attribute("idref") }
     )
     return ParsedMobileEpubPackage(
@@ -165,16 +163,17 @@ object SharedEpubPackageLoader {
             ?.textContent()
             ?.trim()
             .orEmpty()
+        val metadataNodes = metadata.children.filter { it.exactLocalName == "meta" }
+        val metaElements = metadataNodes.map(SharedXmlDocumentNode::toMobileEpubMetaElement)
         val resolvedMetadata = resolveMobileEpubMetadata(
             sourceFileName = fileName,
             title = metadata.firstChildNamed("dc:title")?.textContent()?.decodeEpubEntities(),
             author = metadata.firstChildNamed("dc:creator")?.textContent()?.decodeEpubEntities(),
             language = metadata.firstChildNamed("dc:language")?.textContent()?.decodeEpubEntities(),
             description = metadata.firstChildNamed("dc:description")?.textContent()?.decodeEpubEntities(),
-            metaElements = metadata.androidMetadataChildren("meta", "opf:meta")
-                .map(SharedXmlDocumentNode::toMobileEpubMetaElement)
+            metaElements = metaElements
         )
-        val metadataCoverId = metadata.androidMetadataChildren("meta", "opf:meta")
+        val metadataCoverId = metadataNodes
             .firstOrNull { it.attribute("name") == "cover" }
             ?.attribute("content")
         val images = mobileEpubImages(manifest.values.toList(), normalizedEntries)
@@ -481,8 +480,7 @@ object SharedEpubPackageLoader {
         val mediaOverlayIndex = sharedMediaOverlayIndex(
             manifest = manifest,
             spineIds = spineIds,
-            metaElements = metadata.androidMetadataChildren("meta", "opf:meta")
-                .map(SharedXmlDocumentNode::toMobileEpubMetaElement)
+            metaElements = metaElements
         )
 
         return SharedEpubBook(
@@ -1172,7 +1170,7 @@ data class SharedEpubTtsChapter(
  */
 fun loadSharedEpubMediaOverlayIndex(archive: SharedEpubArchive): SharedMediaOverlayIndex {
     val parsedPackage = parseMobileEpubPackage(archive)
-    val metaElements = parsedPackage.metadata.androidMetadataChildren("meta", "opf:meta")
+    val metaElements = parsedPackage.metadata.children.filter { it.exactLocalName == "meta" }
         .map(SharedXmlDocumentNode::toMobileEpubMetaElement)
     return sharedMediaOverlayIndex(
         manifest = parsedPackage.manifest,

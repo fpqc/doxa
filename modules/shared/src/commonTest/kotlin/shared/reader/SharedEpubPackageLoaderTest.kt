@@ -13,6 +13,36 @@ import kotlin.test.assertTrue
 
 class SharedEpubPackageLoaderTest {
     @Test
+    fun `arbitrary package prefixes preserve metadata and mixed spine order`() {
+        val entries = mapOf(
+            "META-INF/container.xml" to """
+                <c:container xmlns:c="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <c:rootfiles><c:rootfile full-path="book.opf"/></c:rootfiles>
+                </c:container>
+            """.trimIndent(),
+            "book.opf" to """
+                <ns0:package xmlns:ns0="http://www.idpf.org/2007/opf" xmlns="http://www.idpf.org/2007/opf"
+                    xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0">
+                  <ns0:metadata><dc:title>Mixed</dc:title><ns0:meta name="calibre:series" content="Series"/></ns0:metadata>
+                  <ns0:manifest>
+                    <item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>
+                    <ns0:item id="b" href="b.xhtml" media-type="application/xhtml+xml"/>
+                  </ns0:manifest>
+                  <ns0:spine><ns0:itemref idref="b"/><itemref idref="a"/></ns0:spine>
+                </ns0:package>
+            """.trimIndent(),
+            "a.xhtml" to "<html><body><p>Second</p></body></html>",
+            "b.xhtml" to "<html><body><p>First</p></body></html>"
+        )
+        val book = SharedEpubPackageLoader.load(
+            MapEpubArchive(entries.mapValues { it.value.encodeToByteArray() }), "prefix", "prefix.epub"
+        )
+        assertEquals("Mixed", book.title)
+        assertEquals("Series", book.seriesName)
+        assertEquals(listOf("First", "Second"), book.chapters.map { it.plainText.trim() })
+    }
+
+    @Test
     fun `secure package and present malformed ncx failures match Android`() {
         // Benign DOCTYPEs (no entity references) load like Android: its parser
         // tolerates the declaration and never fetches the external DTD.

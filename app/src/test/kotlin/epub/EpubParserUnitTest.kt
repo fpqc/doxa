@@ -25,6 +25,36 @@ class EpubParserUnitTest {
     val temp = TemporaryFolder()
 
     @Test
+    fun `arbitrary package prefixes preserve metadata and mixed spine order`() = runTest {
+        val entries = mapOf(
+            "META-INF/container.xml" to """
+                <c:container xmlns:c="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <c:rootfiles><c:rootfile full-path="book.opf"/></c:rootfiles>
+                </c:container>
+            """.trimIndent(),
+            "book.opf" to """
+                <ns0:package xmlns:ns0="http://www.idpf.org/2007/opf" xmlns="http://www.idpf.org/2007/opf"
+                    xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0">
+                  <ns0:metadata><dc:title>Mixed</dc:title><ns0:meta name="calibre:series" content="Series"/></ns0:metadata>
+                  <ns0:manifest>
+                    <item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>
+                    <ns0:item id="b" href="b.xhtml" media-type="application/xhtml+xml"/>
+                  </ns0:manifest>
+                  <ns0:spine><ns0:itemref idref="b"/><itemref idref="a"/></ns0:spine>
+                </ns0:package>
+            """.trimIndent(),
+            "a.xhtml" to "<html><body><p>Second</p></body></html>",
+            "b.xhtml" to "<html><body><p>First</p></body></html>"
+        )
+        val book = EpubParser(contextWithCache(temp.newFolder())).createEpubBook(
+            zipBytes(*entries.toList().toTypedArray()).inputStream(), "prefix", extractionDirOverride = temp.newFolder()
+        )
+        assertEquals("Mixed", book.title)
+        assertEquals("Series", book.seriesName)
+        assertEquals(listOf("b.xhtml", "a.xhtml"), book.chapters.map { it.absPath })
+    }
+
+    @Test
     fun `epub3 preserves literal plus in paths and fragments and strips query before ZIP lookup`() = runTest {
         val epub = zipBytes(
             "META-INF/container.xml" to """<container><rootfile full-path="A+B/book.opf"/></container>""",
