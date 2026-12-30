@@ -62,7 +62,7 @@ class OverviewTextLayoutTest {
         compose.setContent {
             val pages = spreads.visibleBookPages(10, 50, true).map { number ->
                 androidx.compose.runtime.key(number) {
-                    rememberPaginatedPage(number, 1, spreads, lookup, lookup)
+                    rememberPaginatedPage(number, 1, spreads, lookup, true) { page, _ -> lookup(page) }
                 }
             }
             SideEffect { frames.add(pages) }
@@ -92,7 +92,7 @@ class OverviewTextLayoutTest {
         val spreads = ReadingSpreads()
         var fetches = 0
         compose.setContent {
-            val displayed = rememberPaginatedPage(3, generation, spreads, lookup) {
+            val displayed = rememberPaginatedPage(3, generation, spreads, lookup, true) { _, _ ->
                 fetches++
                 fresh
             }
@@ -114,6 +114,38 @@ class OverviewTextLayoutTest {
             assertEquals(updated, frames.last())
             assertTrue(frames.none { it == null || it == original })
             assertEquals(3, fetches)
+        }
+    }
+
+    @Test
+    fun heldPreviewRequestsTheVisibleMissAndRestartsPrefetchWithoutReplacingThePage() {
+        val spreads = ReadingSpreads()
+        val ready = Page(listOf(ParagraphBlock(AnnotatedString("Ready"), blockIndex = 0)))
+        val lookup: (Int) -> Page? = { null }
+        var generation by mutableStateOf(1)
+        var following by mutableStateOf(true)
+        val fetches = mutableListOf<Pair<Int, Boolean>>()
+        val frames = mutableListOf<Page?>()
+        compose.setContent {
+            val revision = generation
+            val displayed = rememberPaginatedPage(7, revision, spreads, lookup, !following) { page, adjacent ->
+                fetches.add(page to adjacent)
+                if (revision == 1) null else ready
+            }
+            SideEffect { frames.add(displayed) }
+        }
+        compose.runOnIdle {
+            assertEquals(listOf(7 to false), fetches)
+            generation++
+        }
+        compose.runOnIdle {
+            assertEquals(ready, frames.last())
+            frames.clear()
+            following = false
+        }
+        compose.runOnIdle {
+            assertEquals(listOf(7 to false, 7 to false, 7 to true), fetches)
+            assertTrue(frames.isNotEmpty() && frames.all { it === ready })
         }
     }
 

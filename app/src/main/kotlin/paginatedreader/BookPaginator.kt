@@ -92,6 +92,19 @@ private const val PRIORITY_MEDIUM = 2
 private const val PRIORITY_LOW = 3
 private const val TAG_STABLE_PAGE_NAV = "StablePageNav"
 
+// A live slider preview still needs every visible chapter, including the peeking pages.
+// Only promote speculative neighbours once the drag finishes.
+internal inline fun requestPageChapters(
+    chapter: Int, count: Int, missing: Boolean, prefetchAdjacent: Boolean, request: (Int, Int) -> Unit
+) {
+    if (missing) request(chapter, PRIORITY_HIGH)
+    if (!prefetchAdjacent) return
+    for (offset in 1..2) {
+        if (chapter + offset < count) request(chapter + offset, PRIORITY_MEDIUM)
+        if (chapter - offset >= 0) request(chapter - offset, PRIORITY_MEDIUM)
+    }
+}
+
 data class TimedWord(val word: String, val startTime: Double, val startOffset: Int)
 
 data class TtsChunk(
@@ -1289,7 +1302,9 @@ class BookPaginator(
         return pageCache[chapter]?.getOrNull(pageIndex - start) ?: opening?.takeIf { it.target.chapterIndex == chapter }?.page(pageIndex - start)
     }
 
-    override fun getPageContent(pageIndex: Int): Page? {
+    override fun getPageContent(pageIndex: Int): Page? = getPageContent(pageIndex, prefetchAdjacent = true)
+
+    internal fun getPageContent(pageIndex: Int, prefetchAdjacent: Boolean): Page? {
         if (isDisposed()) return null
         val chapterIndex = findChapterIndexForPage(pageIndex)
         if (chapterIndex == null) {
@@ -1299,16 +1314,9 @@ class BookPaginator(
 
         val chapterPages = pageCache[chapterIndex]
         if (chapterPages == null) cachedPage(pageIndex)?.let { return it }
-        if (chapterPages != null) {
-            val pageInChapterIndex = pageIndex - (chapterStartPageIndices[chapterIndex] ?: 0)
-            prefetchChapters(chapterIndex)
-            return chapterPages.getOrNull(pageInChapterIndex)
-        } else {
-            Timber.i("getPageContent: Cache MISS for page $pageIndex (Chapter $chapterIndex).")
-            triggerPagination(chapterIndex, PRIORITY_HIGH)
-            prefetchChapters(chapterIndex)
-            return null
-        }
+        if (chapterPages == null) Timber.i("getPageContent: Cache MISS for page $pageIndex (Chapter $chapterIndex).")
+        requestPageChapters(chapterIndex, chapters.size, chapterPages == null, prefetchAdjacent, ::triggerPagination)
+        return chapterPages?.getOrNull(pageIndex - (chapterStartPageIndices[chapterIndex] ?: 0))
     }
 
     override suspend fun getChapterTextBlocks(chapterIndex: Int): List<TextContentBlock>? {
@@ -1529,21 +1537,6 @@ class BookPaginator(
     private fun triggerPagination(spineIndex: Int, priority: Int) {
         if (isDisposed() || spineIndex !in chapters.indices || pageCache[spineIndex] != null) return
         paginationQueue.offer(spineIndex, priority)
-    }
-
-    private fun prefetchChapters(currentChapterIndex: Int) {
-        if (isDisposed()) return
-        for (offset in 1..2) {
-            val nextChapterIndex = currentChapterIndex + offset
-            if (nextChapterIndex < chapters.size) {
-                triggerPagination(nextChapterIndex, PRIORITY_MEDIUM)
-            }
-
-            val prevChapterIndex = currentChapterIndex - offset
-            if (prevChapterIndex >= 0) {
-                triggerPagination(prevChapterIndex, PRIORITY_MEDIUM)
-            }
-        }
     }
 
     override fun getChapterPathForPage(pageIndex: Int): String? {

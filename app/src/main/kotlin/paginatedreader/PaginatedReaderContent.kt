@@ -168,7 +168,8 @@ internal fun rememberPaginatedPage(
     generation: Int,
     spreads: ReadingSpreads,
     onGetCachedPage: (Int) -> Page?,
-    onGetPage: (Int) -> Page?
+    prefetchAdjacent: Boolean,
+    onGetPage: (Int, Boolean) -> Page?
 ): Page? {
     // A cache hit lets lazy precomposition measure real text. Keep the normal
     // request after composition for misses, revalidation and chapter prefetch.
@@ -178,7 +179,8 @@ internal fun rememberPaginatedPage(
     var pageContent by remember(onGetCachedPage, bookPageIndex, origin) {
         mutableStateOf(onGetCachedPage(bookPageIndex))
     }
-    LaunchedEffect(onGetCachedPage, bookPageIndex, generation, origin) {
+    // Reissue on release even when the last preview is already in the correct slot.
+    LaunchedEffect(onGetCachedPage, bookPageIndex, generation, origin, prefetchAdjacent) {
         if (origin != spreads.origin) return@LaunchedEffect
         if (DEBUG_PAGE_TURN_DIAG) {
             Timber.tag("PageTurnDiag").d("Page $bookPageIndex: Starting content fetch")
@@ -186,7 +188,7 @@ internal fun rememberPaginatedPage(
         val fetchStartTime = if (DEBUG_PAGE_TURN_DIAG) System.currentTimeMillis() else 0L
 
         val fetchBlinkStart = System.currentTimeMillis()
-        val freshPage = onGetPage(bookPageIndex)
+        val freshPage = onGetPage(bookPageIndex, prefetchAdjacent)
         Timber.tag(EpubSpreadBlinkTag).d(
             "page_fetch book=$bookPageIndex gen=$generation " +
                 "null=${freshPage == null} blocks=${freshPage?.content?.size ?: -1} " +
@@ -235,7 +237,7 @@ internal fun PaginatedReaderContent(
     horizontalPadding: Dp,
     verticalPadding: Dp,
     onGetCachedPage: (Int) -> Page?,
-    onGetPage: (Int) -> Page?,
+    onGetPage: (Int, Boolean) -> Page?,
     onGetChapterIndex: (Int) -> Int?,
     onGetChapterPath: (Int) -> String?,
     onLinkClick: (currentChapterPath: String, href: String, onNavComplete: (Int) -> Unit) -> Unit,
@@ -431,7 +433,9 @@ internal fun PaginatedReaderContent(
         readingBookmarkSpread: Int?
     ) {
         val pageContent = rememberPaginatedPage(
-            bookPageIndex, uiState.generation, spreads, onGetCachedPage, onGetPage
+            bookPageIndex, uiState.generation, spreads, onGetCachedPage,
+            prefetchAdjacent = onOverviewPageSelected == null || !paginatedJump.followingPreview(),
+            onGetPage = onGetPage
         )
         val pageChapterIndex = onGetChapterIndex(bookPageIndex)
         val currentChapterPath = remember(onGetCachedPage, pageChapterIndex) {

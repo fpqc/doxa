@@ -841,9 +841,9 @@ internal fun PaginatedReaderScreen(
             horizontalPadding = horizontalPadding,
             verticalPadding = verticalPadding,
             onGetCachedPage = remember(paginator) { paginator::cachedPage },
-            onGetPage = { pageIndex ->
+            onGetPage = { pageIndex, prefetchAdjacent ->
                 val startTime = System.currentTimeMillis()
-                val result = paginator.getPageContent(pageIndex)
+                val result = paginator.getPageContent(pageIndex, prefetchAdjacent)
                 val duration = System.currentTimeMillis() - startTime
                 if (DEBUG_PAGE_TURN_DIAG && duration > 16) {
                     Timber.tag("PageTurnDiag")

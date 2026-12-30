@@ -52,6 +52,23 @@ class ChapterQueueTest {
     }
 
     @Test
+    fun previewLeavesUnseenChaptersInBackgroundUntilRelease() = runBlocking {
+        browsing.value = true
+        repeat(5) { queue.offer(it, 3) }
+        requestPageChapters(2, 5, missing = true, prefetchAdjacent = false, request = queue::offer)
+        assertEquals(2, withTimeout(3000) { queue.take() })
+        queue.finish(2)
+        requestPageChapters(2, 5, missing = false, prefetchAdjacent = false, request = queue::offer)
+        val waiting = async(start = CoroutineStart.UNDISPATCHED) { queue.take() }
+        assertFalse(waiting.isCompleted)
+        requestPageChapters(2, 5, missing = false, prefetchAdjacent = true, request = queue::offer)
+        val released = withTimeout(3000) { listOf(waiting.await(), queue.take(), queue.take(), queue.take()) }
+        assertEquals(listOf(0, 1, 3, 4), released.sorted())
+        released.forEach(queue::finish)
+        assertTrue(queue.idle())
+    }
+
+    @Test
     fun cancelledWaiterDoesNotConsumeNextRequest() = runBlocking {
         async(start = CoroutineStart.UNDISPATCHED) { queue.take() }.cancelAndJoin()
         queue.offer(5, 1)
