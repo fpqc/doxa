@@ -243,6 +243,22 @@ class PdfAnnotationTest {
     }
 
     @Test
+    fun testMovingStrokeReleasesInteraction() {
+        enterEditMode()
+        val undo = composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_undo))
+        undo.assertIsNotEnabled()
+        composeTestRule.onNodeWithTag("PdfVerticalScroll").performTouchInput {
+            down(center)
+            moveBy(Offset(width / 12f, 0f))
+            moveBy(Offset(width / 12f, 0f))
+            up()
+        }
+        composeTestRule.waitForIdle()
+        undo.assertIsEnabled().performClick()
+        undo.assertIsNotEnabled()
+    }
+
+    @Test
     fun testUndoRedoLogic() {
         enterEditMode()
 

@@ -2147,25 +2147,21 @@ internal fun PdfVerticalReader(
                                 (!isStylusOnlyMode || down.type != PointerType.Touch)
 
                         if (isDrawingGesture && down.pressed) {
-                            val event = awaitPointerEvent()
-                            Timber.tag("PdfTouchDebug").v(
-                                "VerticalReader: EditMode check. Event changes: ${event.changes.size}"
-                            )
-                            if (event.changes.size == 1) {
-                                Timber.tag("PdfTouchDebug").v(
-                                    "VerticalReader: Ignoring single touch in Edit Mode, waiting for gesture end..."
-                                )
-                                val originalPointerId = down.id
-                                do {
-                                    val followUp = awaitPointerEvent()
-                                    val originalPointer = followUp.changes.firstOrNull {
-                                        it.id == originalPointerId
+                            // The ink detector owns single-pointer input. A dot can go straight
+                            // from DOWN to UP, so inspect that first event before waiting again.
+                            // This branch skips the camera cleanup below, including on cancellation.
+                            var handedToCamera = false
+                            try {
+                                var event = awaitPointerEvent()
+                                if (event.changes.size == 1) {
+                                    while (event.changes.any { it.id == down.id && it.pressed }) {
+                                        event = awaitPointerEvent()
                                     }
-                                } while (originalPointer != null && originalPointer.pressed)
-                                Timber.tag("PdfTouchDebug").v(
-                                    "VerticalReader: Single touch gesture ended, loop will restart."
-                                )
-                                return@awaitEachGesture
+                                    return@awaitEachGesture
+                                }
+                                handedToCamera = true
+                            } finally {
+                                if (!handedToCamera) isInteracting = false
                             }
                         }
 
