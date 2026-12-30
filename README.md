@@ -31,7 +31,7 @@ One of our stronger opinions is that the narrator ought to get through “Dr. Wa
 
 Recorded on a Pixel 8 Pro. Two quick flicks take us from page 3,346 to 3,370 of *The Long River*, a million-word test book. Tap the middle of a page to try it. The last clip uses Doxa’s transfer demo mode.
 
-See the [Pixel 8 Pro benchmarks](docs/benchmarks.md) for opening large books, Read Aloud startup, page turns, scrolling and overview flings.
+[How fast is Doxa?](docs/reader-performance.md) See what we measured on a Pixel 8 Pro when opening books, turning pages and skimming a 1,586-page EPUB.
 
 ## Cloud Library
 

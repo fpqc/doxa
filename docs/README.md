@@ -24,7 +24,7 @@ A local import works offline. A linked folder can keep reading data beside your 
 
 - [Android builds and signing](BUILDING.md) · [Shared WSL build guide](BUILDING-WSL.md) · [Contributing](../.github/CONTRIBUTING.md)
 - [Reader host and validation record](epub-reader-refactor.md) · [Compose Content integration](compose-content.md) · [In-book search specification](in-book-search.md)
-- [Pixel measurements](benchmarks.md) · [Performance investigations](performance-wins.md) · [Native dependencies](native-dependency-audit.md) · [Android minimum SDK audit](android-min-sdk-audit.md)
+- [Pixel 8 Pro results](reader-performance.md) · [Reader experiment log](benchmarks.md) · [Performance investigations](performance-wins.md) · [Native dependencies](native-dependency-audit.md) · [Android minimum SDK audit](android-min-sdk-audit.md)
 - [Cloud Library v3 contract](specs/doxa-remote.md) · [Catalog measurements and adopted layout](specs/doxa-remote-flat-k5.md#adopted-k5-implementation) · [Helper build](../tools/doxa-remote/README.md) · [Recovery tests](../tools/doxa-remote/STAGE-4.md)
 - [Leviathan sample book and sources](examples/Leviathan/README.md) · [TurnLab experiments](../tools/turnlab/)
 
