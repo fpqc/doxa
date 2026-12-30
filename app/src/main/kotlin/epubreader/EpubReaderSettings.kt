@@ -483,7 +483,7 @@ fun loadFormatSettings(context: Context, bookId: String, isLocal: Boolean): Form
     }
 
     val (font, customPath) = if (savedFontVal.startsWith("custom|")) {
-        Pair(ReaderFont.ORIGINAL, context.filesDir.transferredTypeface(savedFontVal).substringAfter("custom|"))
+        Pair(ReaderFont.ORIGINAL, context.transferredTypeface(savedFontVal).substringAfter("custom|"))
     } else {
         Pair(ReaderFont.entries.find { it.id == savedFontVal } ?: ReaderFont.ORIGINAL, null)
     }

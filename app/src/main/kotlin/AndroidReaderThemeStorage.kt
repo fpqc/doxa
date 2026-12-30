@@ -125,7 +125,7 @@ fun loadCustomThemes(context: Context): List<ReaderTheme> {
                     backgroundColor = Color(obj.getInt("bgColor")),
                     textColor = Color(obj.getInt("textColor")),
                     isDark = obj.getBoolean("isDark"),
-                    textureId = if (obj.has("textureId")) context.filesDir.transferredTexture(obj.getString("textureId")) else null,
+                    textureId = if (obj.has("textureId")) context.transferredTexture(obj.getString("textureId")) else null,
                     isCustom = true
                 )
             )

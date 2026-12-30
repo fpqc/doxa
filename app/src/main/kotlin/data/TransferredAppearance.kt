@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.data
 
+import android.content.Context
 import io.github.fpqc.doxa.READER_TEXTURE_DIR
 import io.github.fpqc.doxa.shared.ReaderTextureFilePrefix
 import java.io.File
@@ -43,3 +44,11 @@ internal fun File.transferredTexture(value: String): String =
     if (value.startsWith(ReaderTextureFilePrefix)) ReaderTextureFilePrefix +
         transferredAsset(value.removePrefix(ReaderTextureFilePrefix), READER_TEXTURE_DIR)
     else value
+
+// Resolving filesDir can create a directory. External paths and built-in styles
+// should round-trip as ordinary preference values without touching storage.
+internal fun Context.transferredTypeface(value: String): String =
+    if (value.startsWith("custom|/data/")) filesDir.transferredTypeface(value) else value
+
+internal fun Context.transferredTexture(value: String): String =
+    if (value.startsWith("${ReaderTextureFilePrefix}/data/")) filesDir.transferredTexture(value) else value

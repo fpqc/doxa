@@ -155,7 +155,7 @@ internal class BookStyles(private val context: Context) {
         val values = prefs.all
         return StyleField.entries.filterNot { it.tab == FormatTab.Themes }.mapNotNull { field ->
             val value = values[field.overrideKey] ?: return@mapNotNull null
-            field to if (field == StyleField.Typeface && value is String) context.filesDir.transferredTypeface(value) else value
+            field to if (field == StyleField.Typeface && value is String) context.transferredTypeface(value) else value
         }.toMap()
     }
 
