@@ -2381,6 +2381,7 @@
     <string name="settings_hub_sync_account_summary">云端同步、文件夹备份和账号管理</string>
     <string name="settings_hub_sync_account_title">同步与账号</string>
     <string name="settings_hub_tabs_summary">在多个标签页中同时打开书籍，保留当前阅读页面</string>
+    <string name="settings_hub_android_tabs_summary">同时打开多本书。关闭此选项会清除已保存的标签页。</string>
     <string name="settings_hub_tts_replacements_title">语音替换</string>
     <string name="settings_hub_tts_title">语音与朗读</string>
     <string name="settings_hub_unknown_summary"></string>

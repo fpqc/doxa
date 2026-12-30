@@ -2382,6 +2382,7 @@
     <string name="settings_hub_sync_account_summary">Sincronizzazione cloud, backup delle cartelle e gestione dell’account</string>
     <string name="settings_hub_sync_account_title">Sincronizzazione e account</string>
     <string name="settings_hub_tabs_summary">Tieni aperti più libri in schede senza sostituire quello corrente</string>
+    <string name="settings_hub_android_tabs_summary">Tieni aperti più libri. Se disattivi questa opzione, le schede salvate verranno eliminate.</string>
     <string name="settings_hub_tts_replacements_title">Sostituzioni vocali</string>
     <string name="settings_hub_tts_title">Voce e sintesi vocale</string>
     <string name="settings_hub_unknown_summary"></string>

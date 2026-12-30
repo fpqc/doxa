@@ -2449,6 +2449,7 @@
     <string name="settings_hub_sync_account_summary">المزامنة السحابية والنسخ الاحتياطي للمجلدات وإدارة الحساب</string>
     <string name="settings_hub_sync_account_title">المزامنة والحساب</string>
     <string name="settings_hub_tabs_summary">فتح عدة كتب في علامات تبويب دون إغلاق الكتاب الحالي</string>
+    <string name="settings_hub_android_tabs_summary">أبقِ عدة كتب مفتوحة. يؤدي إيقاف هذا الخيار إلى مسح علامات التبويب المحفوظة.</string>
     <string name="settings_hub_tts_replacements_title">استبدالات النطق</string>
     <string name="settings_hub_tts_title">الصوت والنطق</string>
     <string name="settings_hub_unknown_summary"></string>

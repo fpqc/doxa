@@ -2382,6 +2382,7 @@
     <string name="settings_hub_sync_account_summary">クラウド同期、フォルダのバックアップ、アカウント管理</string>
     <string name="settings_hub_sync_account_title">同期とアカウント</string>
     <string name="settings_hub_tabs_summary">読書画面を置き換えず、複数の本をタブで開いたままにする</string>
+    <string name="settings_hub_android_tabs_summary">複数の本を開いたままにします。オフにすると保存したタブが消去されます。</string>
     <string name="settings_hub_tts_replacements_title">読み上げ用の置換</string>
     <string name="settings_hub_tts_title">音声と読み上げ</string>
     <string name="settings_hub_unknown_summary"></string>

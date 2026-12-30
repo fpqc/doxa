@@ -1564,6 +1564,7 @@
     <string name="settings_hub_sync_account_summary">Cloud sync, folder backup, and account management</string>
     <string name="settings_hub_sync_account_title">Sync &amp; Account</string>
     <string name="settings_hub_tabs_summary">Keep multiple books open in tabs instead of replacing the reader</string>
+    <string name="settings_hub_android_tabs_summary">Keep multiple books open. Turning this off clears saved tabs.</string>
     <string name="settings_hub_tabs_title">Reader tabs</string>
     <string name="settings_hub_test_panel_summary">Run the local panel-detection diagnostic</string>
     <string name="settings_hub_test_panel_title">Test panel detection</string>

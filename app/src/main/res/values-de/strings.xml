@@ -2385,6 +2385,7 @@
     <string name="settings_hub_sync_account_summary">Cloud-Synchronisierung, Ordnersicherung und Kontoverwaltung</string>
     <string name="settings_hub_sync_account_title">Synchronisierung und Konto</string>
     <string name="settings_hub_tabs_summary">Mehrere Bücher in Tabs geöffnet lassen, statt das aktuelle Buch zu ersetzen</string>
+    <string name="settings_hub_android_tabs_summary">Mehrere Bücher geöffnet lassen. Beim Ausschalten werden gespeicherte Tabs gelöscht.</string>
     <string name="settings_hub_tts_replacements_title">Ersetzungen beim Vorlesen</string>
     <string name="settings_hub_tts_title">Stimme und Sprachausgabe</string>
     <string name="settings_hub_unknown_summary"></string>

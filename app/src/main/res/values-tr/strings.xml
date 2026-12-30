@@ -2384,6 +2384,7 @@
     <string name="settings_hub_sync_account_summary">Bulut eşitlemesi, klasör yedekleme ve hesap yönetimi</string>
     <string name="settings_hub_sync_account_title">Eşitleme ve hesap</string>
     <string name="settings_hub_tabs_summary">Açık kitabı değiştirmek yerine sekmelerde birden çok kitabı açık tut</string>
+    <string name="settings_hub_android_tabs_summary">Birden çok kitabı açık tutun. Bu ayarı kapattığınızda kayıtlı sekmeler silinir.</string>
     <string name="settings_hub_tts_replacements_title">Sesli okuma değiştirmeleri</string>
     <string name="settings_hub_tts_title">Ses ve konuşma</string>
     <string name="settings_hub_unknown_summary"></string>

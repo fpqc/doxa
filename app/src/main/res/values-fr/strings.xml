@@ -2377,6 +2377,7 @@
     <string name="settings_hub_sync_account_summary">Synchronisation en ligne, sauvegarde des dossiers et gestion du compte</string>
     <string name="settings_hub_sync_account_title">Synchronisation et compte</string>
     <string name="settings_hub_tabs_summary">Garder plusieurs livres ouverts dans des onglets au lieu de remplacer le livre en cours</string>
+    <string name="settings_hub_android_tabs_summary">Gardez plusieurs livres ouverts. La désactivation de cette option efface les onglets enregistrés.</string>
     <string name="settings_hub_tts_replacements_title">Remplacements à la lecture</string>
     <string name="settings_hub_tts_title">Voix et synthèse vocale</string>
     <string name="settings_hub_unknown_summary"></string>

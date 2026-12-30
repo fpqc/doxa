@@ -2384,6 +2384,7 @@
     <string name="settings_hub_sync_account_summary">Сінхранізацыя з воблакам, рэзервовае капіяванне папак і кіраванне ўліковым запісам</string>
     <string name="settings_hub_sync_account_title">Сінхранізацыя і ўліковы запіс</string>
     <string name="settings_hub_tabs_summary">Адкрываць некалькі кніг ва ўкладках, не закрываючы бягучую кнігу</string>
+    <string name="settings_hub_android_tabs_summary">Трымайце некалькі кніг адкрытымі. Пры выключэнні гэтай налады захаваныя ўкладкі выдаляюцца.</string>
     <string name="settings_hub_tts_replacements_title">Замены пры агучванні</string>
     <string name="settings_hub_tts_title">Голас і агучванне</string>
     <string name="settings_hub_unknown_summary"></string>

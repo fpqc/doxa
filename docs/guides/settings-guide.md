@@ -41,6 +41,12 @@ Only current, direct members that use the text reader are eligible. Doxa skips t
 | **Help & About** | Feedback, project support where available and version details. Debug builds can show the FPS overlay, diagnostic tools and the marketing theme here. |
 | **Cloud Library** | Use the cloud icon in the library to manage the SSH connection, verification and transfers. Read Aloud Sync is a separate playback control. |
 
+### Reader tabs
+
+Under **App & Library → Reader tabs**, choose whether to keep several books open. By default, tabs are off on phones and on for tablets. Doxa remembers your choice.
+
+Turning tabs off clears the saved tabs for both ebooks and PDFs. Your current book stays open and each book keeps its reading position. **On startup** still controls whether Doxa reopens your last book.
+
 ### Read Aloud by paragraph
 
 Search Settings for **paragraph** and select **Read and highlight by paragraph**. The switch is at the top of **Speech & AI → Voice and speech**. In the reader, hold **Read Aloud** and expand **Advanced** to reach the same switch. It starts off and applies across text books in paginated and scrolling modes.

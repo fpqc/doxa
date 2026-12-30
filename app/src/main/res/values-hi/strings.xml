@@ -2381,6 +2381,7 @@
     <string name="settings_hub_sync_account_summary">क्लाउड सिंक, फ़ोल्डर का बैकअप और खाते का प्रबंधन</string>
     <string name="settings_hub_sync_account_title">सिंक और खाता</string>
     <string name="settings_hub_tabs_summary">मौजूदा किताब को हटाए बिना टैब में कई किताबें खुली रखें</string>
+    <string name="settings_hub_android_tabs_summary">एक साथ कई किताबें खुली रखें। इसे बंद करने पर सहेजे गए टैब हट जाते हैं।</string>
     <string name="settings_hub_tts_replacements_title">वाचन के दौरान शब्द बदलना</string>
     <string name="settings_hub_tts_title">आवाज़ और वाचन</string>
     <string name="settings_hub_unknown_summary"></string>

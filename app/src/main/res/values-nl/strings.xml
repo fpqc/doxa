@@ -2383,6 +2383,7 @@
     <string name="settings_hub_sync_account_summary">Cloudsynchronisatie, mapback-ups en accountbeheer</string>
     <string name="settings_hub_sync_account_title">Synchronisatie en account</string>
     <string name="settings_hub_tabs_summary">Meerdere boeken in tabbladen openhouden zonder het huidige boek te vervangen</string>
+    <string name="settings_hub_android_tabs_summary">Houd meerdere boeken open. Als je dit uitschakelt, worden opgeslagen tabbladen gewist.</string>
     <string name="settings_hub_tts_replacements_title">Vervangingen bij voorlezen</string>
     <string name="settings_hub_tts_title">Stem en spraak</string>
     <string name="settings_hub_unknown_summary"></string>

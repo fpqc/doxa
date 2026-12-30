@@ -2381,6 +2381,7 @@
     <string name="settings_hub_sync_account_summary">Sincronización en la nube, copia de seguridad de carpetas y gestión de la cuenta</string>
     <string name="settings_hub_sync_account_title">Sincronización y cuenta</string>
     <string name="settings_hub_tabs_summary">Mantener varios libros abiertos en pestañas en lugar de sustituir el libro actual</string>
+    <string name="settings_hub_android_tabs_summary">Mantén varios libros abiertos. Al desactivar esta opción se borran las pestañas guardadas.</string>
     <string name="settings_hub_tts_replacements_title">Sustituciones de voz</string>
     <string name="settings_hub_tts_title">Voz y síntesis de voz</string>
     <string name="settings_hub_unknown_summary"></string>

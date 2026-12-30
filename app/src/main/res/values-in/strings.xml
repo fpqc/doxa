@@ -2383,6 +2383,7 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="settings_hub_sync_account_summary">Sinkronisasi awan, pencadangan folder, dan pengelolaan akun</string>
     <string name="settings_hub_sync_account_title">Sinkronisasi dan akun</string>
     <string name="settings_hub_tabs_summary">Buka beberapa buku di tab tanpa mengganti buku yang sedang dibaca</string>
+    <string name="settings_hub_android_tabs_summary">Biarkan beberapa buku tetap terbuka. Menonaktifkan opsi ini akan menghapus tab tersimpan.</string>
     <string name="settings_hub_tts_replacements_title">Penggantian ucapan</string>
     <string name="settings_hub_tts_title">Suara dan ucapan</string>
     <string name="settings_hub_unknown_summary"></string>

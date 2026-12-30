@@ -2384,6 +2384,7 @@
     <string name="settings_hub_sync_account_summary">Синхронізація з хмарою, резервне копіювання папок і керування обліковим записом</string>
     <string name="settings_hub_sync_account_title">Синхронізація й обліковий запис</string>
     <string name="settings_hub_tabs_summary">Відкривати кілька книжок у вкладках, не закриваючи поточну</string>
+    <string name="settings_hub_android_tabs_summary">Тримайте кілька книжок відкритими. Якщо вимкнути цю опцію, збережені вкладки буде видалено.</string>
     <string name="settings_hub_tts_replacements_title">Заміни під час озвучення</string>
     <string name="settings_hub_tts_title">Голос і озвучення</string>
     <string name="settings_hub_unknown_summary"></string>

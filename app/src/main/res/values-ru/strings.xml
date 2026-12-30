@@ -2764,6 +2764,7 @@
     <string name="settings_hub_sync_account_summary">Облачная синхронизация, резервное копирование папок и управление аккаунтом</string>
     <string name="settings_hub_sync_account_title">Синхронизация и аккаунт</string>
     <string name="settings_hub_tabs_summary">Открывать несколько книг во вкладках, не закрывая текущую книгу</string>
+    <string name="settings_hub_android_tabs_summary">Держите несколько книг открытыми. При отключении этой настройки сохранённые вкладки удаляются.</string>
     <string name="settings_hub_tts_replacements_title">Замены при озвучивании</string>
     <string name="settings_hub_tts_title">Голос и озвучивание</string>
     <string name="settings_hub_unknown_summary"></string>

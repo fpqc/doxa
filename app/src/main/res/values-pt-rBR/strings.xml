@@ -2381,6 +2381,7 @@
     <string name="settings_hub_sync_account_summary">Sincronização na nuvem, backup de pastas e gerenciamento de conta</string>
     <string name="settings_hub_sync_account_title">Sincronização e conta</string>
     <string name="settings_hub_tabs_summary">Manter vários livros abertos em abas em vez de substituir o livro atual</string>
+    <string name="settings_hub_android_tabs_summary">Mantenha vários livros abertos. Desativar esta opção apaga as abas salvas.</string>
     <string name="settings_hub_tts_replacements_title">Substituições de fala</string>
     <string name="settings_hub_tts_title">Voz e síntese de fala</string>
     <string name="settings_hub_unknown_summary"></string>

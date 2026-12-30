@@ -2382,6 +2382,7 @@
     <string name="settings_hub_sync_account_summary">Đồng bộ đám mây, sao lưu thư mục và quản lý tài khoản</string>
     <string name="settings_hub_sync_account_title">Đồng bộ và tài khoản</string>
     <string name="settings_hub_tabs_summary">Mở nhiều sách trong các thẻ thay vì thay thế sách đang đọc</string>
+    <string name="settings_hub_android_tabs_summary">Mở nhiều sách cùng lúc. Khi tắt tùy chọn này, các thẻ đã lưu sẽ bị xóa.</string>
     <string name="settings_hub_tts_replacements_title">Thay thế khi đọc thành tiếng</string>
     <string name="settings_hub_tts_title">Giọng và cách đọc</string>
     <string name="settings_hub_unknown_summary"></string>

@@ -2386,6 +2386,7 @@
     <string name="settings_hub_sync_account_summary">Pilvesünkroonimine, kaustade varundamine ja konto haldus</string>
     <string name="settings_hub_sync_account_title">Sünkroonimine ja konto</string>
     <string name="settings_hub_tabs_summary">Ava mitu raamatut vahekaartidel ilma praegust raamatut sulgemata</string>
+    <string name="settings_hub_android_tabs_summary">Hoia korraga lahti mitu raamatut. Selle valiku väljalülitamisel kustutatakse salvestatud vahelehed.</string>
     <string name="settings_hub_tts_replacements_title">Asendused ettelugemisel</string>
     <string name="settings_hub_tts_title">Hääl ja kõne</string>
     <string name="settings_hub_unknown_summary"></string>

@@ -1149,6 +1149,7 @@
     <string name="settings_hub_sync_account_summary">סנכרון בענן, גיבוי תיקיות וניהול חשבון</string>
     <string name="settings_hub_sync_account_title">סנכרון וחשבון</string>
     <string name="settings_hub_tabs_summary">פתיחת כמה ספרים בכרטיסיות במקום החלפת הספר הנוכחי</string>
+    <string name="settings_hub_android_tabs_summary">אפשר להשאיר כמה ספרים פתוחים. כיבוי האפשרות מוחק את הכרטיסיות השמורות.</string>
     <string name="settings_hub_tabs_title">כרטיסיות קריאה</string>
     <string name="settings_hub_test_panel_summary">הפעלת אבחון מקומי לזיהוי מסגרות קומיקס</string>
     <string name="settings_hub_test_panel_title">בדיקת זיהוי מסגרות קומיקס</string>
