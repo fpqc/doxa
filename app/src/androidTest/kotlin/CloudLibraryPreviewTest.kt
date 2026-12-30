@@ -22,7 +22,7 @@ import androidx.compose.ui.platform.testTag
 
 class CloudLibraryPreviewTest {
     @get:Rule val compose = createComposeRule()
-    private val book = RecentFileItem("one", null, FileType.EPUB, "First", 1L)
+    private val book = RecentFileItem("preview-one", null, FileType.EPUB, "First", 1L)
     private val remote = book.copy(bookId = "remote", isAvailable = false)
 
     @Test fun largeRtlSetupWrapsBothFieldsAndKeepsBothLoginMethodsReachable() {
@@ -138,7 +138,7 @@ class CloudLibraryPreviewTest {
         }
         for (small in listOf(true, false)) {
             compose.runOnIdle { compact = small }
-            compose.onNodeWithTag("Transfer_one").assertIsDisplayed().performTouchInput { click() }
+            compose.onNodeWithTag("Transfer_preview-one").assertIsDisplayed().performTouchInput { click() }
             compose.onNodeWithText("Cloud Library is under construction").assertIsDisplayed()
             compose.onNodeWithText("OK").performClick()
             compose.runOnIdle { assertEquals(0, opened + selected) }
@@ -150,12 +150,15 @@ class CloudLibraryPreviewTest {
         compose.setContent {
             MaterialTheme {
                 Column {
+                    // An ordinary local book has no actionable upload or check while offline.
+                    LibraryTransferControl(book.copy(bookId = "offline"), false, onRequest = { requests++ })
                     LibraryTransferControl(book, false, onRequest = { requests++ })
                     LibraryTransferControl(remote, false, onRequest = { requests++ })
                     LibraryTransferControl(book, false, Modifier.testTag("passive"), LibraryTransfer.DOWNLOADED)
                 }
             }
         }
+        compose.onNodeWithTag("Transfer_offline").assertDoesNotExist()
         compose.onNodeWithContentDescription("Upload to cloud, First").performClick()
         compose.onNodeWithContentDescription("Download, First").performClick()
         compose.onNodeWithTag("passive").assertHasNoClickAction()
@@ -181,6 +184,8 @@ class CloudLibraryPreviewTest {
             compose.runOnIdle { assertEquals(0, calls) }
         }
         compose.runOnIdle { selection = listOf(book) }
+        compose.onNodeWithText("Permanently delete").assertIsNotEnabled()
+        compose.onNode(isToggleable()).assertIsOff().performClick()
         compose.onNodeWithText("Permanently delete").performClick()
         compose.runOnIdle { assertEquals(1, calls) }
     }
