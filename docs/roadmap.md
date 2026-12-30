@@ -46,6 +46,16 @@ Use the [Cloud Library v4 contract](specs/doxa-remote-v4.md) for scope and recov
 
 Leave new storage providers, a standalone server and experimental renderer changes on separate tracks.
 
+### PageLab · between 1.0 and 1.1
+
+Build a small benchmark around Doxa’s production parser and paginator so we can try layout changes without rebuilding the whole app. Start with the Chapter V footnote in *War and Peace*. Foreground and background parsing must produce the same page break at 1.1× text size.
+
+- Run focused Kotlin tests for parsing, styling and split decisions. Use Android for exact font measurements and page breaks.
+- Replay a full book and time parsing, layout and cache writes separately. Measure time to a readable viewport independently of time to the final count. Keep the previous spine item and the current reading location first.
+- Compare text coverage, page boundaries and overflow before accepting a speedup. Confirm it in a [signed reader benchmark](guides/reader-performance.md).
+
+The Pixel 8 Pro reference at `7f25d63f` was **9.848 seconds** for cold pagination of 2,210 pages at the original font size (median of three runs, excluding import). Warm reopen took 162 ms.
+
 ## Deferred Kotlin refactoring
 
 Once Cloud Library is working reliably, revisit these temporary [CI line limits](../gradle/root.gradle.kts).
