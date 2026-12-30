@@ -118,14 +118,14 @@ add_library(md4c STATIC
 target_include_directories(md4c PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/md4c)
 
 # ===================================================================
-# OFFICE_OXIDE_BRIDGE (Rust cdylib, see rust/office-oxide-bridge)
+# OFFICE_OXIDE_BRIDGE (Rust cdylib, see modules/office-oxide-bridge)
 # ===================================================================
 # Path to the Rust crate. Overridable with -DOFFICE_OXIDE_BRIDGE_ROOT=...;
-# defaults to this repo's rust/office-oxide-bridge next to the app module.
+# defaults to the same crate directory used by the Gradle Cargo tasks.
 if(NOT DEFINED OFFICE_OXIDE_BRIDGE_ROOT)
     get_filename_component(
             OFFICE_OXIDE_BRIDGE_ROOT
-            "${CMAKE_CURRENT_SOURCE_DIR}/../../../../rust/office-oxide-bridge"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../../../../modules/office-oxide-bridge"
             ABSOLUTE)
 endif()
 

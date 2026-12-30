@@ -3,7 +3,7 @@
  *
  * Kotlin side: io.github.fpqc.doxa.shared.office.SharedOfficeOxideJni in
  * shared/src/androidMain. The native implementation of the bridge itself lives
- * in rust/office-oxide-bridge and is linked here as a shared library.
+ * in modules/office-oxide-bridge and is linked here as a shared library.
  *
  * Keep the function names below in sync with that class, and keep the ProGuard
  * rule in app/proguard-rules.pro up to date: R8 obfuscation would otherwise
