@@ -222,7 +222,7 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            version = androidCmakeVersion
+            version = providers.gradleProperty("doxa.fdroidCmakeVersion").getOrElse(androidCmakeVersion)
         }
     }
     testOptions {

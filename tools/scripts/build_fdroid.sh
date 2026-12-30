@@ -22,10 +22,14 @@ export CARGO_NET_OFFLINE=true
 source tools/scripts/android_tool_versions.sh
 minor=$(sed -n 's/^composeSdkMinor=\([0-9]\+\)$/\1/p' gradle.properties)
 [[ $minor =~ ^[0-9]+$ ]]
-sdkmanager 'platforms;android-36' "platforms;android-37.$minor" "${native_packages[@]}"
+# The F-Droid SDK manager has a different CMake catalog from Google's SDK.
+# Install and select the same pinned package without changing the standard build.
+fdroid_cmake=4.1.2
+sdkmanager 'platforms;android-36' "platforms;android-37.$minor" \
+  "ndk;$ndk_version" "cmake;$fdroid_cmake" "build-tools;$build_tools_version"
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ndk_version"
 
 # fdroidserver removes project wrapper launchers. The image ships gradlew-fdroid as gradle.
 gradle :app:assembleLibreRelease --no-build-cache --no-daemon --max-workers=1 \
-  -Pkotlin.compiler.execution.strategy=in-process
+  "-Pdoxa.fdroidCmakeVersion=$fdroid_cmake" -Pkotlin.compiler.execution.strategy=in-process
 python3 -B tools/scripts/check_libre_apk.py "$ANDROID_HOME/build-tools/$build_tools_version"
