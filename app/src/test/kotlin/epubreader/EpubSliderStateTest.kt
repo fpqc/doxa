@@ -21,6 +21,21 @@ class EpubSliderStateTest {
     private val start = ReaderLocator(pageIndex = 3)
 
     @Test
+    fun onlyHeldOverviewMovesSuspendOffscreenWorkUntilRelease() {
+        val slider = EpubSliderState()
+        slider.beginPreview()
+        assertFalse(slider.followingPreview)
+        slider.beginPreview(moved = true)
+        assertTrue(slider.followingPreview)
+        slider.beginPreview(moved = false) // still holding at the same rounded spread
+        assertTrue(slider.followingPreview)
+        slider.finishScrub()
+        assertFalse(slider.followingPreview)
+        slider.beginPreview()
+        assertFalse(slider.followingPreview)
+    }
+
+    @Test
     fun replacementKeepsFirstOriginAndOnlyLastTargetCommits() = runTest {
         val slider = EpubSliderState()
         val events = mutableListOf<Pair<Int, ReaderLocator?>>()

@@ -30,6 +30,8 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.epubreader.EpubReaderPageSlider
+import io.github.fpqc.doxa.epubreader.EpubSliderState
+import io.github.fpqc.doxa.epubreader.PaginatedJump
 import io.github.fpqc.doxa.epubreader.EpubTopBarVisibility
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import io.github.fpqc.doxa.epubreader.SpreadDisplay
@@ -42,6 +44,43 @@ import org.junit.Test
 
 class EpubOverviewPagerTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun heldSliderKeepsVisibleNeighboursAndRestoresOffscreenPagesOnRelease() {
+        val slider = EpubSliderState()
+        lateinit var pager: PagerState
+        compose.setContent {
+            pager = rememberPagerState(initialPage = 50) { 2500 }
+            val jump = remember(pager) { PaginatedJump(pager, true) { slider.followingPreview } }
+            Box(Modifier.size(280.dp)) {
+                EpubOverviewPager(
+                    state = pager, modifier = Modifier.fillMaxSize(), reverseLayout = false,
+                    bookmarkCorner = {}, onSelect = {}, animationMillis = 0, jump = jump,
+                ) { index, _ -> Box(Modifier.fillMaxSize().testTag("card-$index")) }
+            }
+        }
+        compose.runOnIdle { slider.beginPreview() }
+        compose.runOnIdle { assertEquals(1, pager.layoutInfo.beyondViewportPageCount) }
+        for (page in listOf(1800, 320, 1920)) {
+            compose.runOnIdle {
+                slider.beginPreview(moved = true)
+                pager.requestScrollToPage(page)
+            }
+            compose.runOnIdle {
+                assertEquals(page, pager.currentPage)
+                assertEquals(0, pager.layoutInfo.beyondViewportPageCount)
+            }
+            for (visible in page - 1..page + 1) {
+                val bounds = compose.onNodeWithTag("card-$visible").fetchSemanticsNode().boundsInRoot
+                assertTrue("missing card $visible at $page", bounds.width > 0f)
+            }
+        }
+        compose.runOnIdle { slider.finishScrub() }
+        compose.runOnIdle {
+            assertEquals(1, pager.layoutInfo.beyondViewportPageCount)
+            assertEquals(1920, pager.currentPage)
+        }
+    }
 
     @Test
     fun captionClearsControlsWithAndWithoutBottomToolbar() {

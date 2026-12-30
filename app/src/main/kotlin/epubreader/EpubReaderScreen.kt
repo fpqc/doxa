@@ -801,7 +801,7 @@ internal fun EpubReaderHost(
         (paginator as? BookPaginator)?.let { it.spreads.spreadCount(it.totalPageCount, currentSpread.value) } ?: 0
     })
     val paginatedJump = remember(paginatedPagerState, readerCacheBookId, isTwoPageSpread, motionPolicy.animationsEnabled) {
-        PaginatedJump(paginatedPagerState, motionPolicy.animationsEnabled)
+        PaginatedJump(paginatedPagerState, motionPolicy.animationsEnabled) { slider.followingPreview }
     }
     val canonicalSpreads = remember { io.github.fpqc.doxa.paginatedreader.ReadingSpreads() }
     fun spreads() = (paginator as? BookPaginator)?.spreads ?: canonicalSpreads

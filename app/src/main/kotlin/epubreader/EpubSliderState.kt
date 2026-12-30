@@ -24,12 +24,18 @@ internal class EpubSliderState {
         currentPage = (jumpTargetSpread?.plus(1) ?: currentStep).toFloat()
     }
 
-    fun beginPreview() {
+    var followingPreview by mutableStateOf(false)
+        private set
+
+    // Down alone can be a tap. Keep the animated route's neighbours until a distinct step arrives.
+    fun beginPreview(moved: Boolean = false) {
+        if (moved) followingPreview = true
         isScrubbing = true
     }
 
     // Lifting a finger hides the preview. Only a new destination supersedes a delayed jump.
     fun finishScrub() {
+        followingPreview = false
         isScrubbing = false
     }
 

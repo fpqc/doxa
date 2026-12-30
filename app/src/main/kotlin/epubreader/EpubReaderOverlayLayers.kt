@@ -343,9 +343,10 @@ internal fun EpubReaderPageSliderLayer(
             if (overviewOpen) {
                 // The track reports a value on down, even for a tap. Follow only real drags.
                 val step = newValue.roundToInt()
-                if (slider.isScrubbing && step != scrubStep) scrollToPaginatedPage(step - 1)
+                val moved = slider.isScrubbing && step != scrubStep
+                slider.beginPreview(moved)
+                if (moved) scrollToPaginatedPage(step - 1)
                 scrubStep = step
-                slider.beginPreview()
                 return@EpubReaderPageSlider
             }
             val step = newValue.roundToInt()

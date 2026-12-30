@@ -70,6 +70,7 @@ internal class PendingSpread {
 class PaginatedJump internal constructor(
     private val pager: PagerState,
     private val animationsEnabled: Boolean,
+    internal val followingPreview: () -> Boolean,
 ) {
     internal val contentDrags = androidx.compose.foundation.interaction.MutableInteractionSource()
     internal var motion: io.github.fpqc.composecontent.ResidentMotion? = null

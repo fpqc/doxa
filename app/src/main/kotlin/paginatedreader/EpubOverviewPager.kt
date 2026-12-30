@@ -117,7 +117,9 @@ internal fun EpubOverviewPager(
             },
             contentPadding = PaddingValues(horizontal = inset),
             pageSpacing = overviewPreviewGap(maxWidth) * progress,
-            beyondViewportPageCount = 1,
+            // The slider seeks directly across many spreads. Compose still measures every
+            // visible card (including slivers), without two extra offscreen spreads per seek.
+            beyondViewportPageCount = if (onSelect != null && jump?.followingPreview?.invoke() == true) 0 else 1,
             reverseLayout = reverseLayout,
             flingBehavior = when {
                 overviewFling != null -> overviewFling
