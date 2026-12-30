@@ -8,8 +8,7 @@ The fixture deliberately mixes two leading regimes on the same page:
 
 The tight block is the regression case for the highlight stroke: the old line merge accepted any
 positive vertical overlap above 10% of the shorter box, which merged adjacent tight lines into a
-single rect and left the first line with no underline at all. See
-`docs/pdf-vertical-scroll-and-highlight-audit.md` §3 H3.
+single rect and left the first line with no underline at all.
 
 Run from the repo root:  python3 tools/scripts/make_scroll_fixture.py
 """
