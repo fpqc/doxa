@@ -81,7 +81,11 @@ If you lost your last Owner phone, you need an active Cloud Librarian and indepe
 
 Only show the code directly to the intended recipient. Never send a screenshot. For a one-scan invitation the code holds a setup credential that expires after ten minutes. The receiving phone makes its own reading key. Only full SSH access needs a return scan. [Choose the right invitation](ssh-access.md#how-to-enroll-another-device).
 
-- A failed claim consumes the invitation. Make a new one. If the reply was lost, keep the saved key and try **Verify access and connect**. On the issuing phone use **Check invitation**. Look in **People → View people** before creating another person. Choose **Existing person** if the profile exists.
+Open **Invitations** under **My profile** for codes issued by this phone. Full Owners can also open **Invitations** under **Other people** for codes issued by any Owner phone. Each list shows the 50 most recent invitations. Use the refresh icon at the top to update it. Full SSH access uses a separate two-way exchange.
+
+Tap a pending invitation to check it or cancel an unused code. Tap an accepted invitation to see the linked device if it still appears in the roster. The permission shown in history is the one offered at the time. Check the current profile for access today.
+
+- A failed claim consumes the invitation. Make a new one. If the reply was lost, keep the saved key and try **Verify access and connect**. On the issuing phone open **Invitations** and choose **Check invitation** for the pending request. Look in **People → View people** before creating another person. Choose **Existing person** if the profile exists.
 - If the wrong phone joins, [revoke device access](#manage-users-and-devices). Use **Cancel invitation** for an unused code. Closing the screen or choosing **Remove invitation from this phone** leaves the code valid until use, cancellation or expiry. Late claims fail even if the entry remains in the SSH file. Cloud Librarian removes expired entries during later enrollment. An accepted claim may finish after disconnection.
 - For a second device on the same profile, each issuing device can have one open invitation. A profile allows five starts in a rolling hour and up to five active devices.
 

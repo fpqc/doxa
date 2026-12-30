@@ -201,6 +201,8 @@ The client checks the gated library and root, profile, grant, fingerprint, activ
 | Permission changed or issuer revoked | Recheck the actual user and grant. Maintenance cancels ineligible open links. A prior confirmed receipt is historical evidence only. |
 | Unclaimed code expired | The next link operation processes expired receipts and removes stale temporary lines. No polling job is required. |
 
+**Recent invitations** uses empty `args` with the same envelope fields as the individual calls below. The Owner command `reader invitations` lists Owner-sponsored tickets across full Owner phones. The restricted command `invitations` lists only tickets issued by the authenticated reading grant. Both return up to 50 [receipt summaries](../specs/doxa-remote-v4.md#recent-invitations). A missing row cannot establish the outcome of a lost reply.
+
 **Issuer status and cancellation** use the original `invitationId` inside `args`. A closed QR screen alone changes nothing on the server.
 
 | Issuer | Status | Cancellation | Additional envelope fields |

@@ -41,6 +41,21 @@ The invitation lifetime is ten minutes. Expiry and cancellation prevent a new cl
 
 [Owner message trace](../reference/owner-enrollment-audit.md) · [Reader message trace](../reference/reader-enrollment-audit.md) · [Enrollment implementation](../../tools/doxa-remote/src/store/gate/enroll.rs)
 
+### Recent invitations
+
+**Invite device** and **Invite person** always open a new form. **Invitations** shows recent one-scan receipts on demand. The helper uses the existing library lock, receipt checks and enrollment maintenance, including expiry and exact temporary-line cleanup. Listing never issues a credential or retries an approved publication. Full Owner challenges stay on the phones. Direct assignment, manual recovery and full SSH authorization have no one-scan ticket to list.
+
+| Command with empty `args` | Caller and scope |
+|---|---|
+| `invitations` | Active non-Guest reading grant with `expectedAccessRevision`. Only the exact issuing grant’s same-profile tickets. |
+| `reader invitations` | Owner administration with `expectedRootId`. All Owner-sponsored invitations for other people in this library, shared across full Owner phones. The issuer is `admin`. |
+
+Both require gated access. An invitation credential cannot list history. Return `libraryId`, `rootId`, `issuerId` and `entries`. Sort by descending `createdAtMillis`, then descending `invitationId`, and return at most 50 rows per scope. The bound limits the response only. Preserve older receipts. Each row carries `invitationId`, `profileId`, `createdAtMillis`, `expiresAtMillis`, the original `role` and `state`. Include `displayName` only for Owner-sponsored tickets and `grantId` only for confirmed tickets. Never return QR payloads, public key blobs or fingerprints in this list.
+
+Show `issued`, `pending` and `approved` as pending. Only `confirmed` means accepted. A later revocation does not erase acceptance. Match the profile and grant against the current roster before opening device details. Show `expired`, `cancelled` and `disputed` separately. Check and cancel operations still use the exact invitation ID and original authority. An approved publication can be checked for completion but cannot be cancelled.
+
+Retain the local recovery ID across a lost response. Absence from a bounded list proves nothing. Check the saved receipt before replacing its ID. A different recipient’s outstanding ticket may remain active if the server can list it. The limits of one active same-profile invitation per issuing grant and one Owner-sponsored invitation per recipient profile still apply. If listing is unavailable, keep individual recovery available and never substitute an empty history.
+
 ## Transport states
 
 The authoritative `library.json` contains `schema`, `layout`, `encoding`, `libraryId`, `ownerProfileId`, `createdAtMillis` and `access`. Gated and withdrawn stores also bind `accessModel`, `gateId` and `rootId`. A handoff can add `authorityId` and `lastHandoffId`. Validate the exact header and binding before exposing files or writing anything.

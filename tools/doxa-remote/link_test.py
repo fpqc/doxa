@@ -271,6 +271,22 @@ def reader_args(f, role="friend"):
     return dict(f.approve, createProfile=True, profileId=uid(), displayName="Alice", role=role)
 
 
+def recent_invitations(f):
+    assert f.admin("reader invitations")["entries"] == []
+    ids = []
+    for i in range(52):
+        args = dict(reader_args(f), invitationId=uid(), publicKey=public(f.base, "recent-" + str(i)))
+        f.admin("invite reader", **args)
+        f.admin("cancel reader", invitationId=args["invitationId"])
+        ids.append(args["invitationId"])
+    rows = f.admin("reader invitations")["entries"]
+    assert len(rows) == 50 and all(row["state"] == "cancelled" for row in rows)
+    assert rows == sorted(rows, key=lambda r: (r["createdAtMillis"], r["invitationId"]), reverse=True)
+    assert ids[0] not in {row["invitationId"] for row in rows}
+    assert f.admin("reader invitation", invitationId=ids[0])["state"] == "cancelled"
+    assert f.invoke(f.issuer, packet("invitations", {}))["entries"] == []
+
+
 def unclaimed(f, expire):
     args = reader_args(f)
     # Keep a second legitimate invitation and the handler's unrelated text byte-for-byte.
@@ -478,6 +494,7 @@ if __name__ == "__main__":
         def fresh():
             return Fixture(Path(tempfile.mkdtemp(dir=base)), sys.argv[1], keys)
 
+        recent_invitations(fresh())
         account_transactions(fresh())
         print("Standalone owner transactions, approval, setup review and exact-line removal OK")
         unclaimed(fresh(), expire=True)
