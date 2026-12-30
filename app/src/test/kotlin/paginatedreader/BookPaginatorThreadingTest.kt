@@ -28,7 +28,7 @@ class BookPaginatorThreadingTest {
         assertTrue(
             "the jsoup parse must run inside the default-dispatcher block",
             getBlocksBody.indexOf("withContext(Dispatchers.Default)") <
-                getBlocksBody.indexOf("Jsoup.parse(htmlToParse, chapter.absPath)")
+                getBlocksBody.indexOf("parseBookHtml(htmlToParse, chapter.absPath)")
         )
     }
 

@@ -161,7 +161,7 @@ class CssParserThemeModeTest {
     fun `font face extraction avoids eager Regex compilation`() {
         val source = readCssParserSource()
         val parserHeader = source.substringAfter("object CssParser {")
-            .substringBefore("private val TRANSIENT_PSEUDO_CLASSES")
+            .substringBefore("private fun parseFontSources")
         val fontFaceBody = source.substringAfter("private fun parseFontFace")
             .substringBefore("internal fun parseProperties")
 
