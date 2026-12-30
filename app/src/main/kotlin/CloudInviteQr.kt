@@ -3,12 +3,6 @@ package io.github.fpqc.doxa
 import android.Manifest
 import android.content.pm.PackageManager
 import android.view.TextureView
-import android.view.WindowManager
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -50,25 +44,9 @@ internal fun CloudInviteQr(
     modifier: Modifier = Modifier,
     description: String = safeStringResource(R.string.cl_enroll_invitation_desc),
 ) {
-    // All invite and reply codes share this renderer. Reserve the layout immediately,
-    // but never paint a code during the transition to a secure dialog window.
-    val codes = LocalCloudQrCount.current
-    val window = (LocalView.current.parent as DialogWindowProvider).window
-    DisposableEffect(codes) {
-        codes.intValue++
-        onDispose { codes.intValue-- }
-    }
-    var readyToDraw by remember(window) { mutableStateOf(false) }
-    LaunchedEffect(window) {
-        while (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE == 0) {
-            withFrameNanos { }
-        }
-        readyToDraw = true
-    }
     Canvas(modifier.fillMaxWidth().aspectRatio(1f).semantics {
         contentDescription = description
     }) {
-        if (!readyToDraw) return@Canvas
         drawRect(Color.White)
         val pitch = (size.minDimension / code.size).toInt().coerceAtLeast(1)
         val offset = (size.minDimension.toInt() - code.size * pitch) / 2
