@@ -255,6 +255,16 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
         if (!isPlaying) scope.launch { persistPosition() }
     }
 
+    override fun onPositionDiscontinuity(
+        oldPosition: Player.PositionInfo,
+        newPosition: Player.PositionInfo,
+        reason: Int,
+    ) {
+        // A bookmark or chapter jump while paused does not change isPlaying.
+        // Save the resolved part immediately instead of waiting for the next periodic tick.
+        if (reason == Player.DISCONTINUITY_REASON_SEEK) scope.launch { persistPosition() }
+    }
+
     override fun onPlaybackStateChanged(playbackState: Int) {
         if (playbackState == Player.STATE_ENDED) scope.launch { persistPosition(completed = true) }
     }
@@ -291,7 +301,10 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
     }
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
-        if (!player.playWhenReady) stopSelf()
+        if (!player.playWhenReady) scope.launch {
+            persistPosition()
+            if (!player.playWhenReady) stopSelf()
+        }
     }
 
     override fun onDestroy() {
@@ -453,7 +466,11 @@ class AudiobookController(context: Context) : Player.Listener {
         val local = (positionMs - parts[index].startOffsetMs).coerceAtLeast(0L)
         controller.seekTo(index, local)
     }
-    fun seekBy(deltaMs: Long) { controller?.let { seekTo(it.currentPosition + deltaMs) } }
+    fun seekBy(deltaMs: Long) {
+        val player = controller ?: return
+        val start = player.currentMediaItem?.mediaMetadata?.extras?.getLong(EXTRA_AUDIOBOOK_PART_START_MS) ?: 0L
+        seekTo(start + player.currentPosition + deltaMs)
+    }
     fun setSpeed(speed: Float) { controller?.setPlaybackSpeed(speed) }
     fun stop() {
         sleepCountdownJob?.cancel()

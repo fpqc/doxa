@@ -8,12 +8,15 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.fpqc.doxa.data.AppDatabase
+import io.github.fpqc.doxa.data.AudiobookEntity
 import io.github.fpqc.doxa.shared.SharedAudiobookChapter
 import io.github.fpqc.doxa.shared.SharedAudiobookPart
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.UUID
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 
@@ -51,6 +54,7 @@ class AudiobookNotificationTest {
                 SharedAudiobookChapter("chapter-$it", "Chapter $it", it)
             },
         )
+        val dao = AppDatabase.getDatabase(context).audiobookDao()
         val listen = AudiobookController(context)
         fun waitFor(condition: () -> Boolean) = compose.waitUntil(12_000) {
             val error = listen.state.value.error
@@ -63,6 +67,13 @@ class AudiobookNotificationTest {
                 (actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L) == next
         }
         try {
+            runBlocking {
+                dao.insert(AudiobookEntity(
+                    bookId = id, importKey = null, filePath = request.filePath, format = "WAV",
+                    title = request.title, author = null, album = null, narrator = null,
+                    durationMs = request.durationMs, coverPath = null, addedAt = System.currentTimeMillis(),
+                ))
+            }
             main { listen.connect(request) }
             waitFor { listen.state.value.bookId == id && !listen.state.value.isLoading }
             main { listen.togglePlay() }
@@ -72,6 +83,13 @@ class AudiobookNotificationTest {
             waitFor { !listen.state.value.isPlaying }
             controls.skipToNext()
             waitFor { listen.state.value.positionMs == 4000L && available(true, true) }
+            // Paused chapter and bookmark seeks must survive leaving before the five-second tick.
+            fun waitForCheckpoint(position: Long) = compose.waitUntil(3_000) {
+                runBlocking { dao.findById(id)?.audiobook?.positionMs == position }
+            }
+            waitForCheckpoint(4000L)
+            main { listen.seekTo(5500L) }
+            waitForCheckpoint(5500L)
             // Even well past ExoPlayer's restart threshold, Previous means the previous chapter.
             controls.seekTo(7500L)
             waitFor { listen.state.value.positionMs == 7500L }
@@ -103,6 +121,8 @@ class AudiobookNotificationTest {
             waitFor { listen.state.value.durationMs == 24_000L && available(true, true) }
             controls.skipToNext()
             waitFor { listen.state.value.positionMs == 13500L && available(true, false) }
+            main { listen.seekBy(500L) }
+            waitFor { listen.state.value.positionMs == 14000L }
             controls.skipToPrevious()
             waitFor { listen.state.value.positionMs == 8000L && available(true, true) }
             main { listen.connect(request.copy(chapters = emptyList())) }
@@ -115,6 +135,7 @@ class AudiobookNotificationTest {
                 compose.waitUntil(8000) { notificationController() == null }
             } finally {
                 main { listen.release() }
+                runBlocking { dao.deleteById(id) }
                 tracks.forEach { it.delete() }
                 routing.edit().putString("last_playback_service", previous).commit()
             }
