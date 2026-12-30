@@ -19,6 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
@@ -47,6 +50,7 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 // Play Books leaves 24 dp between previews at 448 dp. On narrow screens shrink the
 // gap with the page so a similar fraction of each neighbour stays visible and tappable.
@@ -55,6 +59,11 @@ internal fun overviewPreviewGap(width: Dp): Dp = minOf(24.dp, width * (24f / 448
 // The Play Books card measures 14 px at 360 dpi. Layer outlines are scaled
 // with the page, so 9 dp at reading size becomes 6.3 dp in the overview.
 internal fun overviewCornerRadius(progress: Float): Dp = 9.dp * progress.coerceIn(0f, 1f)
+
+// The page starts behind the status strip. Move its top edge and scale its full
+// height on the same timeline, so the first line never jumps between two insets.
+internal fun overviewPaperTop(inset: Int, target: Int, progress: Float): Int =
+    (target * progress - inset * (1f - progress)).roundToInt()
 
 @Composable
 internal fun EpubOverviewPager(
@@ -90,7 +99,9 @@ internal fun EpubOverviewPager(
         val pageHeight = constraints.maxHeight
         val preview = previewFrame(maxWidth, maxHeight, chrome)
         val inset = maxWidth * ((1f - preview.scale) * .5f * progress)
-        val targetTop = with(LocalDensity.current) { preview.top.roundToPx() }
+        val paperInset = chrome?.paperInset ?: 0.dp
+        val insetPx = with(LocalDensity.current) { paperInset.roundToPx() }
+        val paperTop = overviewPaperTop(insetPx, with(LocalDensity.current) { preview.top.roundToPx() }, progress)
         val previewShape = remember(progress) { RoundedCornerShape(overviewCornerRadius(progress)) }
         val density = LocalDensity.current.density
         val overviewFling = if (onSelect != null && animationMillis != 0) {
@@ -111,10 +122,7 @@ internal fun EpubOverviewPager(
             ).then(
                 if (overviewFling != null) Modifier.observeOverviewTouches(overviewFling) else Modifier
             ),
-            verticalAlignment = Alignment.Vertical { size, space ->
-                val center = (space - size) / 2
-                center + ((targetTop - (pageHeight * (1f - preview.scale) / 2f)) * progress).toInt()
-            },
+            verticalAlignment = Alignment.Top,
             contentPadding = PaddingValues(horizontal = inset),
             pageSpacing = overviewPreviewGap(maxWidth) * progress,
             // The slider seeks directly across many spreads. Compose still measures every
@@ -139,10 +147,12 @@ internal fun EpubOverviewPager(
             } else {
                 // Measure at reading size so the thumbnail keeps the same lines and page breaks.
                 Modifier.layout { measurable, slot ->
-                    val child = measurable.measure(Constraints.fixed(pageWidth, pageHeight))
+                    val child = measurable.measure(Constraints.fixed(pageWidth, pageHeight + insetPx))
                     val scale = slot.maxWidth.toFloat() / pageWidth.coerceAtLeast(1)
-                    layout(slot.maxWidth, (pageHeight * scale).toInt()) {
-                        child.placeWithLayer(0, 0) {
+                    // Keep the slot bounded even on the first frame, when the strip
+                    // starts above it. The transformed card owns its own tap target.
+                    layout(slot.maxWidth, pageHeight) {
+                        child.placeWithLayer(0, paperTop) {
                             transformOrigin = TransformOrigin(0f, 0f)
                             scaleX = scale
                             scaleY = scale
@@ -162,7 +172,11 @@ internal fun EpubOverviewPager(
                 }
             }
             Box(zoomFrame) {
-                page(index, reading)
+                val strip = if (reading) 0.dp else paperInset
+                if (strip > 0.dp) {
+                    Spacer(Modifier.fillMaxWidth().height(strip).then(requireNotNull(chrome).paper))
+                }
+                Box(Modifier.fillMaxSize().padding(top = strip)) { page(index, reading) }
                 if (onSelect != null) {
                     Box(Modifier.matchParentSize().clickable { onSelect(index) })
                 }

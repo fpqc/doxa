@@ -3109,12 +3109,14 @@ internal fun EpubReaderHost(
         hiddenReadout && !searchState.isSearchActive -> 24.dp
         else -> 0.dp
     }
-    val overviewChrome = remember(abovePaper, belowPaper, captionCenter, overviewCaption) {
-        OverviewChrome(abovePaper, belowPaper, captionCenter, overviewCaption)
-    }
 
     // Keep the render callbacks out of the already large scaffold content method.
-    val renderSurfaces: @Composable () -> Unit = {
+    val renderSurfaces: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { paperInset ->
+        val overviewChrome = remember(abovePaper, belowPaper, captionCenter, paperInset, effectiveBg,
+            activeTextureBitmap, activeTextureAlpha, overviewCaption) {
+            OverviewChrome(abovePaper, belowPaper, captionCenter, paperInset,
+                Modifier.background(effectiveBg).then(activeTextureModifier), overviewCaption)
+        }
         renderState.EpubReaderRenderSurfaces(
             landing = landing,
             activeTextureAlpha = activeTextureAlpha,
@@ -3805,7 +3807,7 @@ internal fun EpubReaderHost(
                     .then(readerPageNavigationModifier())
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalRsvpPages provides rsvpPages) {
-                    renderSurfaces()
+                    renderSurfaces(effectiveTopPadding)
                 }
 
                 SharedPerceptionLinesOverlay(

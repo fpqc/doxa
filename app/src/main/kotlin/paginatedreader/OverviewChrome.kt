@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -9,6 +10,9 @@ internal class OverviewChrome(
     val toolsAbove: Dp,
     val toolsBelow: Dp,
     val captionCenter: Dp,
+    // The host already excluded this strip from the reader's measured viewport.
+    val paperInset: Dp = 0.dp,
+    val paper: Modifier = Modifier,
     val caption: @Composable (Int) -> String?,
 )
 
@@ -31,8 +35,9 @@ internal fun previewFrame(width: Dp, height: Dp, chrome: OverviewChrome?): Previ
     }
     val band = if (gap > 0.dp) gap + 16.dp else 0.dp
     val limit = if (landscape) .40f else .70f
-    val scale = ((room - band) / height).coerceIn(.05f, limit)
-    val paper = height * scale
+    val fullHeight = height + chrome.paperInset
+    val scale = ((room - band) / fullHeight).coerceIn(.05f, limit)
+    val paper = fullHeight * scale
     val start = top + ((room - band - paper) / 2).coerceAtLeast(0.dp)
     return PreviewFrame(scale, start, if (gap > 0.dp) start + paper + gap else 0.dp)
 }

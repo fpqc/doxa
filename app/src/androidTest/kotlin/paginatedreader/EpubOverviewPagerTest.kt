@@ -83,6 +83,41 @@ class EpubOverviewPagerTest {
     }
 
     @Test
+    fun previewIncludesPaperAboveBodyWithoutReducingMeasuredBodyOrClippingFooter() {
+        var inset by mutableStateOf(40.dp)
+        compose.setContent {
+            val pager = rememberPagerState { 1 }
+            val chrome = OverviewChrome(28.dp, 30.dp, 0.dp, paperInset = inset,
+                paper = Modifier.background(Color.White).testTag("strip")) { null }
+            Box(Modifier.size(240.dp, 300.dp).testTag("viewport")) {
+                EpubOverviewPager(
+                    state = pager, modifier = Modifier.fillMaxSize(), reverseLayout = false,
+                    bookmarkCorner = { Box(Modifier.size(20.dp).testTag("ribbon")) },
+                    onSelect = {}, animationMillis = 0, chrome = chrome,
+                ) { _, _ ->
+                    Box(Modifier.fillMaxSize().testTag("body")) {
+                        Box(Modifier.align(Alignment.BottomCenter).height(16.dp).fillMaxWidth().testTag("footer"))
+                    }
+                }
+            }
+        }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        for (status in listOf(40.dp, 0.dp)) {
+            compose.runOnIdle { inset = status }
+            val viewport = bounds("viewport")
+            val body = bounds("body")
+            val scale = body.width / viewport.width
+            assertEquals(viewport.height * scale, body.height, 2f)
+            assertEquals(body.bottom, bounds("footer").bottom, 1f)
+            assertEquals(with(compose.density) { status.toPx() } * scale,
+                body.top - bounds("ribbon").top, 2f)
+            if (status > 0.dp) assertEquals(body.top, bounds("strip").bottom, 1f)
+            else compose.onNodeWithTag("strip", useUnmergedTree = true).assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun captionClearsControlsWithAndWithoutBottomToolbar() {
         var wide by mutableStateOf(false)
         var toolbar by mutableStateOf(false)
