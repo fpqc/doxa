@@ -254,6 +254,8 @@ internal fun PaginatedReaderScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(effectiveBg)) {
         val textMeasurer = rememberTextMeasurer()
+        val resolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
+        val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
         val baseTextStyle = MaterialTheme.typography.bodyLarge
 
         var debouncedFontSizeMult by remember { mutableFloatStateOf(fontSizeMultiplier) }
@@ -502,6 +504,7 @@ internal fun PaginatedReaderScreen(
         }
 
         val paginator = remember(
+            resolver, layoutDirection, density,
             book,
             bookId,
             textConstraints,
@@ -563,6 +566,7 @@ internal fun PaginatedReaderScreen(
                 coroutineScope = coroutineScope,
                 chapters = book.chaptersForPagination, sourceSpine = book.sourceSpine,
                 textMeasurer = textMeasurer,
+                chapterMeasurer = { androidx.compose.ui.text.TextMeasurer(resolver, density, layoutDirection) },
                 constraints = textConstraints,
                 textStyle = layoutTextStyle,
                 extractionBasePath = book.extractionBasePath,

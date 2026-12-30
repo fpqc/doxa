@@ -197,6 +197,7 @@ class BookPaginator(
     private val sourceSpine: io.github.fpqc.doxa.epub.SourceSpine? = null,
     private val bookLanguage: String = "",
     reflowTarget: Locator? = null,
+    private val chapterMeasurer: (() -> TextMeasurer)? = null,
 ) : IPaginator {
     private val pageProto = proto.withBookFonts(fontFamilyMap)
     private val stylesheets = PaginationStylesheets(
@@ -947,8 +948,8 @@ class BookPaginator(
         )
     }
 
-    private fun measurementProvider() = SuspendingAndroidBlockMeasurementProvider(
-            textMeasurer = textMeasurer,
+    private fun measurementProvider(measurer: TextMeasurer) = SuspendingAndroidBlockMeasurementProvider(
+            textMeasurer = measurer,
             constraints = constraints,
             textStyle = textStyle,
             density = density,
@@ -1457,9 +1458,13 @@ class BookPaginator(
 
         Timber.d("paginateSpineItem: Chapter $spineIndex retrieved/parsed into ${blocks.size} content blocks.")
 
-        val measurementProvider = measurementProvider()
         paginationProgress.begin()
-        val pages = paginateSpineBlocks(blocks, spineIndex, measurementProvider)
+        val local = chapterMeasurer?.invoke()
+        val pages = if (local == null) {
+            paginateSpineBlocks(blocks, spineIndex, measurementProvider(textMeasurer))
+        } else withContext(Dispatchers.Default + ChapterTextLayout(local)) {
+            paginateSpineBlocks(blocks, spineIndex, measurementProvider(local))
+        }
         coroutineContext.ensureActive()
         if (isDisposed()) return null
         Timber.d("paginateSpineItem: PaginatorLogic returned ${pages.size} pages for chapter $spineIndex.")

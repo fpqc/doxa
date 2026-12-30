@@ -39,9 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import io.github.fpqc.doxa.shared.reader.withoutForegroundColorSpans
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import kotlin.coroutines.coroutineContext
@@ -408,7 +406,7 @@ class SuspendingAndroidBlockMeasurementProvider(
                 ?.let { textStyle.copy(fontFamily = it) }
                 ?: textStyle
 
-            val layoutResult = withContext(Dispatchers.Main) {
+            val layoutResult = textMeasurer.layoutText {
                 textMeasurer.measure(
                     remainingText.withoutForegroundColorSpans(),
                     style = styleForMeasure,
@@ -908,7 +906,7 @@ private suspend fun measureBlockHeight(
     val contentHeight = when (block) {
         is ParagraphBlock -> {
             val paragraphStyle = defaultStyle.copy(textAlign = block.textAlign ?: defaultStyle.textAlign)
-            val height = withContext(Dispatchers.Main) {
+            val height = textMeasurer.layoutText {
                 textMeasurer.measure(
                     text = block.content.withoutForegroundColorSpans(),
                     style = paragraphStyle,
@@ -921,7 +919,7 @@ private suspend fun measureBlockHeight(
             val style = headerStyle.copy(
                 textAlign = block.textAlign ?: headerStyle.textAlign
             )
-            val height = withContext(Dispatchers.Main) {
+            val height = textMeasurer.layoutText {
                 textMeasurer.measure(
                     text = block.content.withoutForegroundColorSpans(),
                     style = style,
@@ -960,7 +958,7 @@ private suspend fun measureBlockHeight(
         }
         is QuoteBlock -> {
             val quoteStyle = defaultStyle.copy(textAlign = block.textAlign ?: defaultStyle.textAlign)
-            val height = withContext(Dispatchers.Main) {
+            val height = textMeasurer.layoutText {
                 textMeasurer.measure(
                     text = block.content.withoutForegroundColorSpans(),
                     style = quoteStyle,
@@ -974,7 +972,7 @@ private suspend fun measureBlockHeight(
             val textConstraints = adjustedConstraints.copy(
                 maxWidth = (adjustedConstraints.maxWidth - markerWidthPx).coerceAtLeast(0)
             )
-            val textContentHeight = withContext(Dispatchers.Main) {
+            val textContentHeight = textMeasurer.layoutText {
                 textMeasurer.measure(
                     text = block.content.withoutForegroundColorSpans(),
                     style = defaultStyle,
@@ -1081,7 +1079,7 @@ private suspend fun measureBlockHeight(
                     ?.let { defaultStyle.copy(fontFamily = it) }
                     ?: defaultStyle
 
-                val layoutResult = withContext(Dispatchers.Main) {
+                val layoutResult = textMeasurer.layoutText {
                     textMeasurer.measure(
                         remainingText.withoutForegroundColorSpans(),
                         style = styleForMeasure,
@@ -1309,8 +1307,8 @@ private suspend fun measureChantRows(
     textStyle: TextStyle,
     density: Density,
     unitCache: MutableMap<Int, Pair<Int, Int>>? = null
-): List<MeasuredChantRow> = withContext(Dispatchers.Main) {
-    if (units.isEmpty()) return@withContext emptyList()
+): List<MeasuredChantRow> = textMeasurer.layoutText {
+    if (units.isEmpty()) return@layoutText emptyList()
     val gap = with(density) { 4.dp.toPx() }.roundToInt()
     val maxTextWidth = maxWidth.coerceAtLeast(1)
     val measured = units.map { unit ->
@@ -1528,7 +1526,7 @@ private suspend fun measureStackedTableCellTextHeight(
     constraints: Constraints,
     style: TextStyle
 ): Int {
-    return withContext(Dispatchers.Main) {
+    return textMeasurer.layoutText {
         textMeasurer.measure(
             text = text.withStackedPaginationTextStartAlignment().withoutForegroundColorSpans(),
             style = style.copy(textAlign = TextAlign.Left),
@@ -1746,7 +1744,7 @@ private suspend fun logJustifiedSplitGapIfSuspicious(
     if (nextWord.isBlank()) return
 
     val lineText = text.text.substring(lineStart, lineEnd).trimEnd()
-    val candidateLineCount = withContext(Dispatchers.Main) {
+    val candidateLineCount = textMeasurer.layoutText {
         textMeasurer.measure(
             text = "$lineText $nextWord",
             style = paragraphStyle,
@@ -1784,7 +1782,7 @@ private suspend fun logRenderedJustifiedSplitGapIfSuspicious(
         part1Text.paragraphStyles.any { it.item.textAlign == TextAlign.Justify }
     if (!isJustified || part1Text.isEmpty()) return
 
-    val renderedPart1Layout = withContext(Dispatchers.Main) {
+    val renderedPart1Layout = textMeasurer.layoutText {
         textMeasurer.measure(
             text = part1Text.withoutForegroundColorSpans(),
             style = paragraphStyle,
@@ -1819,7 +1817,7 @@ private suspend fun logRenderedJustifiedSplitGapIfSuspicious(
     val nextWord = part2Text.text.firstWordOrEmpty().take(48)
     if (nextWord.isBlank()) return
 
-    val visualCandidateLineCount = withContext(Dispatchers.Main) {
+    val visualCandidateLineCount = textMeasurer.layoutText {
         textMeasurer.measure(
             text = "$renderedLineText $nextWord",
             style = paragraphStyle,
@@ -1827,7 +1825,7 @@ private suspend fun logRenderedJustifiedSplitGapIfSuspicious(
         ).lineCount
     }
 
-    val part2LineCount = withContext(Dispatchers.Main) {
+    val part2LineCount = textMeasurer.layoutText {
         textMeasurer.measure(
             text = part2Text.withoutForegroundColorSpans(),
             style = paragraphStyle,
@@ -1837,7 +1835,7 @@ private suspend fun logRenderedJustifiedSplitGapIfSuspicious(
     val nextWordEnd = part2Text.text.nextWordEndAfter(0)
     val remainingAfterNextWordStart = part2Text.text.skipWhitespaceFrom(nextWordEnd)
     val remainingAfterNextWordLineCount = if (remainingAfterNextWordStart < part2Text.length) {
-        withContext(Dispatchers.Main) {
+        textMeasurer.layoutText {
             textMeasurer.measure(
                 text = part2Text.subSequence(remainingAfterNextWordStart, part2Text.length)
                     .withoutForegroundColorSpans(),
@@ -1893,9 +1891,9 @@ private suspend fun measureRenderedSplitCandidate(
     val remainingStart = text.text.skipWhitespaceFrom(prefixEnd)
     if (remainingStart >= text.length) return null
 
-    // Keep the two dependent layouts on one Main dispatch. Only score the last
+    // Keep the two dependent layouts in one layout pass. Only score the last
     // line (including glyph bounds) when both halves can actually be used.
-    val (prefixLayout, remainingLineCount) = withContext(Dispatchers.Main) {
+    val (prefixLayout, remainingLineCount) = textMeasurer.layoutText {
         val prefix = textMeasurer.measure(
             text = text.subSequence(0, prefixEnd).withoutForegroundColorSpans(),
             style = paragraphStyle,
@@ -1903,14 +1901,14 @@ private suspend fun measureRenderedSplitCandidate(
         )
         coroutineContext.ensureActive()
         if (prefix.lineCount < orphanLines || prefix.paginationMeasuredHeightPx() > availableTextHeight) {
-            return@withContext null
+            return@layoutText null
         }
         val remaining = textMeasurer.measure(
             text = text.subSequence(remainingStart, text.length).withoutForegroundColorSpans(),
             style = paragraphStyle,
             constraints = paragraphConstraints
         )
-        if (remaining.lineCount < widowLines) return@withContext null
+        if (remaining.lineCount < widowLines) return@layoutText null
         prefix to remaining.lineCount
     } ?: return null
     coroutineContext.ensureActive()
@@ -2088,7 +2086,7 @@ private suspend fun splitParagraphBlock(
         return null
     }
 
-    val layoutResult = withContext(Dispatchers.Main) {
+    val layoutResult = textMeasurer.layoutText {
         textMeasurer.measure(
             text = text.withoutForegroundColorSpans(),
             style = paragraphStyle,
@@ -2129,7 +2127,7 @@ private suspend fun splitParagraphBlock(
 
     val part2CheckText = text.subSequence(splitOffset, text.length)
     if (part2CheckText.isNotBlank()) {
-        val part2Layout = withContext(Dispatchers.Main) {
+        val part2Layout = textMeasurer.layoutText {
             textMeasurer.measure(
                 text = part2CheckText.withoutForegroundColorSpans(),
                 style = paragraphStyle,
