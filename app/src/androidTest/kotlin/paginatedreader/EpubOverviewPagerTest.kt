@@ -36,6 +36,9 @@ import io.github.fpqc.doxa.epubreader.EpubTopBarVisibility
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import io.github.fpqc.doxa.epubreader.SpreadDisplay
 import io.github.fpqc.doxa.epubreader.cycleSpreadDisplay
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -44,6 +47,49 @@ import org.junit.Test
 
 class EpubOverviewPagerTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun heldAnimationRedirectsMidFlightAndReleaseDoesNotRestartIt() {
+        lateinit var pager: PagerState
+        lateinit var jump: PaginatedJump
+        lateinit var scope: CoroutineScope
+        compose.setContent {
+            pager = rememberPagerState(initialPage = 900) { 2210 }
+            scope = rememberCoroutineScope()
+            jump = remember(pager) { PaginatedJump(pager, true) { true } }
+            Box(Modifier.size(280.dp)) {
+                EpubOverviewPager(
+                    state = pager, modifier = Modifier.fillMaxSize(), reverseLayout = false,
+                    pageForSlot = jump.pageForSlot, bookmarkCorner = {}, onSelect = {},
+                    animationMillis = 0, jump = jump,
+                ) { index, _ -> Box(Modifier.fillMaxSize().testTag("card-$index")) }
+            }
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        try {
+            fun send(target: Int) {
+                compose.runOnUiThread { scope.launch { jump.redirectOverview(target) } }
+                compose.mainClock.advanceTimeBy(200)
+                compose.runOnUiThread { assertEquals(target, jump.sliderTarget) }
+            }
+            send(1900)
+            send(350)
+            send(1610)
+            val route = compose.runOnUiThread { requireNotNull(jump.pageForSlot) }
+            compose.runOnUiThread { scope.launch { jump.redirectOverview(1610) } }
+            compose.mainClock.advanceTimeBy(64)
+            compose.runOnUiThread { assertTrue(route === jump.pageForSlot) }
+            compose.mainClock.advanceTimeBy(3000)
+            compose.runOnUiThread {
+                assertEquals(1610, pager.currentPage)
+                assertEquals(null, jump.sliderTarget)
+                assertEquals(null, jump.pageForSlot)
+            }
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
 
     @Test
     fun heldSliderKeepsVisibleNeighboursAndRestoresOffscreenPagesOnRelease() {

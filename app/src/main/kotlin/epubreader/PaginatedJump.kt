@@ -109,6 +109,12 @@ class PaginatedJump internal constructor(
     internal var pageForSlot by mutableStateOf<((Int) -> Int)?>(null)
         private set
 
+    // A final flush and the release callback can name the same target in one frame.
+    // Let that animation finish. A different target takes over via the pager scroll mutex.
+    internal suspend fun redirectOverview(target: Int) {
+        if (target != sliderTarget) toSpread(target)
+    }
+
     internal suspend fun toSpread(target: Int) = with(pager) {
         if (target !in 0 until pageCount) return@with
         targetState.during(target) { move(target) }

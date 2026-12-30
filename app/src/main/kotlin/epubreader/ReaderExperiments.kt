@@ -23,6 +23,9 @@ internal class PagerExperiment(buildType: String, flavor: String) {
 
 /** Process lifetime only. The library and reader have separate compositions. */
 internal object ReaderExperiments {
+    const val DEFAULT_PREVIEW_MS = 200
+    var previewMillis by androidx.compose.runtime.mutableIntStateOf(DEFAULT_PREVIEW_MS)
+    var animateScrub by mutableStateOf(true)
     val pager = PagerExperiment(BuildConfig.BUILD_TYPE, BuildConfig.FLAVOR)
     var composeContent: Boolean
         get() = pager.enabled

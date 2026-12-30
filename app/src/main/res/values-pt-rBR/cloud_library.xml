@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">Mostrar próximo trabalho</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">Intervalo de prévias · %1$d ms</string>
+    <string name="trial_scrub_animate">Animar saltos com o controle deslizante</string>
+    <string name="trial_scrub_reset">Redefinir experimento do controle deslizante</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">Use páginas EPUB preparadas na leitura e visão geral desta sessão no Android 15+. A rolagem contínua permanece inalterada.</string>
     <string name="cl_lib_slide">Deslizar</string>
     <string name="cl_lib_classic_curl">Ondulação clássica</string>

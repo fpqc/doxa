@@ -716,6 +716,7 @@ internal fun EpubReaderPageSlider(
         SharedMobileEpubSlider(
             progress = visibleProgress?.let { { it.fraction } },
             useTouchSlop = frame.overview,
+            previewIntervalMillis = ReaderExperiments.previewMillis,
             overview = frame.overview,
             returnPage = frame.returnPage,
             returnImage = frame.returnImage,

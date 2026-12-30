@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">Hiện công việc tiếp theo</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">Khoảng cách giữa các lần xem trước · %1$d ms</string>
+    <string name="trial_scrub_animate">Hiệu ứng chuyển trang khi dùng thanh trượt</string>
+    <string name="trial_scrub_reset">Đặt lại thử nghiệm thanh trượt</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">Dùng các trang EPUB chuẩn bị trong đọc và tổng quan phiên này trên Android 15+. Cuộn liên tục không thay đổi.</string>
     <string name="cl_lib_slide">Trượt</string>
     <string name="cl_lib_classic_curl">Cổ điển</string>

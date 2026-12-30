@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 /** One gesture. Keep the thumb live while coalescing expensive page previews. */
 internal class OverviewScrubPreview(
     private val scope: CoroutineScope,
+    private val intervalMillis: Int = 200,
     private val preview: (Float) -> Unit,
 ) {
     private var previousTime: Long? = null
@@ -26,7 +27,7 @@ internal class OverviewScrubPreview(
         // A fast drag can cross dozens of spreads per display frame. Keep only the
         // newest destination, without restarting the timer on each move (debounce
         // would freeze the cards until the finger stopped). Accelerate immediately
-        // out of a slow window. A stationary finger still receives the final card.
+        // out of a slow window. Stay at this cadence through pauses or reversals.
         if (waiting == null || (fast && !fastWindow)) {
             waiting?.cancel()
             queued = null
@@ -35,11 +36,8 @@ internal class OverviewScrubPreview(
             waitForPreview()
         } else {
             queued = value.takeUnless { it == last }
-            nextFast = fast
         }
     }
-
-    private var nextFast = false
 
     private fun publish(value: Float) {
         if (value != last) preview(value)
@@ -49,10 +47,9 @@ internal class OverviewScrubPreview(
     private fun waitForPreview() {
         waiting = scope.launch {
             while (true) {
-                delay(if (fastWindow) 80L else 1000L)
+                delay(if (fastWindow) intervalMillis.coerceAtLeast(1).toLong() else 1000L)
                 val next = queued ?: break
                 queued = null
-                fastWindow = nextFast
                 publish(next)
             }
             waiting = null

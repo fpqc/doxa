@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">Nächster Job anzeigen</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">Vorschauintervall · %1$d ms</string>
+    <string name="trial_scrub_animate">Seitensprünge per Regler animieren</string>
+    <string name="trial_scrub_reset">Reglerexperiment zurücksetzen</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">Verwenden Sie vorbereitete EPUB-Seiten beim Lesen und Überprüfen dieser Sitzung auf Android 15+. Das kontinuierliche Scrollen bleibt unverändert.</string>
     <string name="cl_lib_slide">Schieben</string>
     <string name="cl_lib_classic_curl">Klassische Locke</string>

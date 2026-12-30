@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">Pokaż następne zadanie</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">Odstęp między podglądami · %1$d ms</string>
+    <string name="trial_scrub_animate">Animuj przeskoki suwakiem</string>
+    <string name="trial_scrub_reset">Zresetuj eksperyment z suwakiem</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">Użyj przygotowanych stron EPUB w czytaniu i przeglądzie tej sesji na Androidzie 15+. Ciągłe przewijanie pozostaje bez zmian.</string>
     <string name="cl_lib_slide">Przesuwanie</string>
     <string name="cl_lib_classic_curl">Curl klasyczny</string>

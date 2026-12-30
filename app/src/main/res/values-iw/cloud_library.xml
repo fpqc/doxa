@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">הראה את העבודה הבאה</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">מרווח בין תצוגות מקדימות · %1$d אלפיות השנייה</string>
+    <string name="trial_scrub_animate">הנפשת דילוגים באמצעות המחוון</string>
+    <string name="trial_scrub_reset">איפוס ניסוי המחוון</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">שימוש בעמודים מתוכננים של EPUB בקריאה ובסקירה של הישיבה זו על אנדרואיד 15+. גלישת רצף לא משתנה.</string>
     <string name="cl_lib_slide">קפיץ</string>
     <string name="cl_lib_classic_curl">קיפול קלאסי</string>

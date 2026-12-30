@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">Mostrar próximo trabajo</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">Intervalo de vista previa · %1$d ms</string>
+    <string name="trial_scrub_animate">Animar saltos con el deslizador</string>
+    <string name="trial_scrub_reset">Restablecer el experimento del deslizador</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">Utilice páginas EPUB preparadas en la lectura y la descripción general de esta sesión en Android 15+. El desplazamiento continuo no ha cambiado.</string>
     <string name="cl_lib_slide">Diapositiva</string>
     <string name="cl_lib_classic_curl">El rizo clásico</string>

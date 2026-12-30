@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">Afficher le prochain job</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">Intervalle des aperçus · %1$d ms</string>
+    <string name="trial_scrub_animate">Animer les sauts de page avec le curseur</string>
+    <string name="trial_scrub_reset">Réinitialiser l’expérience du curseur</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">Utilisez des pages EPUB préparées pour lire et passer en revue cette session sur Android 15+. Le défilement continu est inchangé.</string>
     <string name="cl_lib_slide">Diapositive</string>
     <string name="cl_lib_classic_curl">Curl classique</string>

@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">次のジョブを表示</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">プレビュー間隔 · %1$d ミリ秒</string>
+    <string name="trial_scrub_animate">スライダーでのページ移動をアニメーション表示</string>
+    <string name="trial_scrub_reset">スライダーの実験設定をリセット</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">Android 15以上でこのセッションを読み込み、概要を見るために準備された EPUB ページを使用します。 連続スクロールは変更されません。</string>
     <string name="cl_lib_slide">スライド</string>
     <string name="cl_lib_classic_curl">クラシックカール</string>

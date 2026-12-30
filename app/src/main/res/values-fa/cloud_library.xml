@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">نمایش کار بعدی</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">فاصلهٔ پیش‌نمایش‌ها · %1$d میلی‌ثانیه</string>
+    <string name="trial_scrub_animate">پویانمایی پرش‌های نوار لغزنده</string>
+    <string name="trial_scrub_reset">بازنشانی آزمایش نوار لغزنده</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">از صفحات EPUB آماده شده در خواندن و بررسی این جلسه در اندروید ۱۵+ استفاده کنید. جابجایی پیوسته بدون تغییر است.</string>
     <string name="cl_lib_slide">اسلاید</string>
     <string name="cl_lib_classic_curl">پیچ کلاسیک</string>

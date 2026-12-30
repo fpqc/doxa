@@ -62,6 +62,9 @@
     <string name="cl_lib_combine">Combine</string>
     <string name="cl_lib_complete">%1$s complete</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">Preview interval · %1$d ms</string>
+    <string name="trial_scrub_animate">Animate slider jumps</string>
+    <string name="trial_scrub_reset">Reset slider experiment</string>
     <string name="cl_lib_confirm_sftp_upload">Confirm SFTP upload</string>
     <string name="cl_lib_confirmation">Confirmation %1$s</string>
     <string name="cl_lib_conflicting_versions_of_this_book_were_found_open">Conflicting versions of this book were found. Open Cloud Library and choose Verify library.</string>

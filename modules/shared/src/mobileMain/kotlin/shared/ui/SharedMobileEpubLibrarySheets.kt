@@ -150,6 +150,7 @@ fun SharedMobileEpubSlider(
     onScrubPositionChange: (Int?) -> Unit = {},
     useTouchSlop: Boolean = false,
     overview: Boolean = false,
+    previewIntervalMillis: Int = 200,
 ) {
     val sliderStepCount = ReaderSpreadMath.sliderStepCount(pageCount, isTwoPageSpread)
     val lastSliderPosition = (sliderStepCount - 1).coerceAtLeast(0)
@@ -224,6 +225,7 @@ fun SharedMobileEpubSlider(
                         )
                     },
                     useTouchSlop = useTouchSlop,
+                    previewIntervalMillis = previewIntervalMillis,
                     onValueChangeFinished = {
                         val released = scrubValue
                         scrubValue = null

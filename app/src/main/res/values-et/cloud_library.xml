@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">Näita järgmist tööd</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">Eelvaate intervall · %1$d ms</string>
+    <string name="trial_scrub_animate">Animeeri liuguriga hüppeid</string>
+    <string name="trial_scrub_reset">Lähtesta liuguri katse</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">Kasutage ettevalmistatud EPUB lehekülgi lugedes ja ülevaate selle seansi Android 15+. Pidev kerimine jääb muutumatuks.</string>
     <string name="cl_lib_slide">Slaid</string>
     <string name="cl_lib_classic_curl">Klassikaline lokk</string>

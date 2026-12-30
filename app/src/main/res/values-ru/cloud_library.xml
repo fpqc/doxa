@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">Показать следующее задание</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">Интервал предпросмотра · %1$d мс</string>
+    <string name="trial_scrub_animate">Анимация переходов ползунком</string>
+    <string name="trial_scrub_reset">Сбросить эксперимент с ползунком</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">Используйте подготовленные страницы EPUB в чтении и обзоре этой сессии на Android 15+. Непрерывная прокрутка остается без изменений.</string>
     <string name="cl_lib_slide">Слайд</string>
     <string name="cl_lib_classic_curl">Классический боб</string>

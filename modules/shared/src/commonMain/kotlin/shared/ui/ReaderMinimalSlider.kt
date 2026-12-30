@@ -63,6 +63,7 @@ fun ReaderMinimalSlider(
     pipOutline: Color? = null,
     pageSlider: Boolean = false,
     pageThumbDiameter: Dp = 16.dp,
+    previewIntervalMillis: Int = 200,
 ) {
     var widthPx by remember { mutableFloatStateOf(0f) }
     var dragValue by remember { mutableStateOf<Float?>(null) }
@@ -84,7 +85,7 @@ fun ReaderMinimalSlider(
     val inputModifier = if (progress != null) {
         Modifier.semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress(), 0f..1f) }
     } else if (enabled) {
-        Modifier.pointerInput(rangeStart, rangeEnd, useTouchSlop) {
+        Modifier.pointerInput(rangeStart, rangeEnd, useTouchSlop, previewIntervalMillis) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val marks = latestPips
@@ -94,7 +95,7 @@ fun ReaderMinimalSlider(
                 var dragging = !onThumb
                 var tracking = false
 
-                val previews = if (useTouchSlop) OverviewScrubPreview(scope) { changed(it) } else null
+                val previews = if (useTouchSlop) OverviewScrubPreview(scope, previewIntervalMillis) { changed(it) } else null
                 fun updateValue(x: Float, time: Long) {
                     val fraction = marks.fractionAt(x, if (useTouchSlop) 15.dp.toPx() else 0f)
                     val next = rangeStart + (rangeEnd - rangeStart) * fraction

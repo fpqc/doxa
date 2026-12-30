@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">عرض المهمة التالية</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">الفاصل بين المعاينات · %1$d مللي ثانية</string>
+    <string name="trial_scrub_animate">تحريك الانتقال بين الصفحات بشريط التمرير</string>
+    <string name="trial_scrub_reset">إعادة ضبط تجربة شريط التمرير</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">استخدم صفحات EPUB المعدة في قراءة واستعراض هذه الجلسة على أندرويد 15+. التنقل المستمر لا يتغير.</string>
     <string name="cl_lib_slide">الشريحة</string>
     <string name="cl_lib_classic_curl">اللف التقليدي</string>

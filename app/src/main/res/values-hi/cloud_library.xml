@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">अगला कार्य दिखाएँ</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">पूर्वावलोकन का अंतराल · %1$d मि.से.</string>
+    <string name="trial_scrub_animate">स्लाइडर से पेज बदलने पर ऐनिमेशन दिखाएँ</string>
+    <string name="trial_scrub_reset">स्लाइडर का प्रयोग रीसेट करें</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">एंड्रॉइड 15+ पर इस सत्र को पढ़ने और ओवरव्यू में तैयार EPUB पृष्ठों का उपयोग करें। लगातार स्क्रॉल करने की सुविधा नहीं बदली है।</string>
     <string name="cl_lib_slide">स्लाइड</string>
     <string name="cl_lib_classic_curl">क्लासिक कर्ल</string>

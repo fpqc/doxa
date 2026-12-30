@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">Tampilkan pekerjaan berikutnya</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">Interval pratinjau · %1$d ms</string>
+    <string name="trial_scrub_animate">Animasikan lompatan halaman dengan penggeser</string>
+    <string name="trial_scrub_reset">Setel ulang eksperimen penggeser</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">Gunakan halaman EPUB yang sudah disiapkan dalam membaca dan ringkasan sesi ini pada Android 15+. Skrol terus menerus tidak berubah.</string>
     <string name="cl_lib_slide">Geser</string>
     <string name="cl_lib_classic_curl">Curl Klasik</string>

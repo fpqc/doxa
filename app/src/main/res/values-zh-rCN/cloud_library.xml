@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">显示下一个工作</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">预览间隔 · %1$d 毫秒</string>
+    <string name="trial_scrub_animate">使用滑块跳转时显示动画</string>
+    <string name="trial_scrub_reset">重置滑块实验设置</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">在 Android 15+ 上阅读和概述本会话时使用准备好的 EPUB 页面。 连续滚动不变。</string>
     <string name="cl_lib_slide">幻灯片</string>
     <string name="cl_lib_classic_curl">古典卷曲</string>

@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">അടുത്ത ജോലി കാണിയ്ക്കുക</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">പ്രിവ്യൂ ഇടവേള · %1$d മി.സെ.</string>
+    <string name="trial_scrub_animate">സ്ലൈഡർ ഉപയോഗിച്ച് പേജ് മാറ്റുമ്പോൾ ആനിമേഷൻ കാണിക്കുക</string>
+    <string name="trial_scrub_reset">സ്ലൈഡർ പരീക്ഷണം പുനഃസജ്ജമാക്കുക</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">Android 15+ ൽ ഈ സെഷനിലെ വായനയ്ക്കും അവലോകനത്തിനും തയ്യാറാക്കിയ EPUB പേജുകൾ ഉപയോഗിക്കുക. തുടർച്ചയായ സ്ക്രോളിംഗ് മാറ്റങ്ങളില്ലാതെ തുടരുന്നു.</string>
     <string name="cl_lib_slide">സ്ലൈഡ്</string>
     <string name="cl_lib_classic_curl">ക്ലാസിക് പേജ് ചുരുൾ</string>

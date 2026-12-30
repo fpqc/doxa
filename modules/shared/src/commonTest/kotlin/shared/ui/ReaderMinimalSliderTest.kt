@@ -49,11 +49,14 @@ class ReaderMinimalSliderTest {
             gesture.move(6f + it, 20L + 10 * it, 6f + it)
         }
         assertEquals(listOf(0f, 5f), seen)
-        advanceTimeBy(10)
+        advanceTimeBy(129)
+        runCurrent()
+        assertEquals(listOf(0f, 5f), seen)
+        advanceTimeBy(1)
         runCurrent()
         assertEquals(listOf(0f, 5f, 12f), seen)
-        gesture.move(9f, 100, 9f)
-        gesture.move(7f, 110, 7f)
+        gesture.move(9f, 220, 9f)
+        gesture.move(7f, 230, 7f)
         gesture.finish()
         advanceTimeBy(1200)
         assertEquals(listOf(0f, 5f, 12f, 7f), seen)
@@ -70,6 +73,25 @@ class ReaderMinimalSliderTest {
         advanceTimeBy(100)
         gesture.finish()
         assertEquals(listOf(0f, 5f), seen)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun configuredIntervalAppliesToEveryRedirect() = runTest {
+        for (interval in listOf(20, 80, 200, 300, 500)) {
+            val seen = mutableListOf<Float>()
+            val drag = OverviewScrubPreview(this, interval) { seen += it }
+            drag.move(0f, 0, 0f)
+            drag.move(10f, 10, 10f)
+            drag.move(20f, 20, 20f)
+            advanceTimeBy(interval.toLong())
+            assertEquals(listOf(0f, 10f), seen)
+            runCurrent()
+            drag.move(5f, 30, 5f)
+            advanceTimeBy(interval.toLong())
+            runCurrent()
+            drag.finish()
+            assertEquals(listOf(0f, 10f, 20f, 5f), seen)
+        }
     }
 
     @Test fun crowdedMarkersShareDisplacementWithoutChangingDestinations() {

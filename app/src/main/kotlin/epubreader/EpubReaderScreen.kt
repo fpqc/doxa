@@ -3682,7 +3682,7 @@ internal fun EpubReaderHost(
                 jumpToOverviewSpread = { spread ->
                     spreads().retarget(-1)
                     browseAway()
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) { paginatedJump.toSpread(spread) }
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) { paginatedJump.redirectOverview(spread) }
                 },
                 scrollToPaginatedPage = { page ->
                     spreads().retarget(-1)
@@ -3690,7 +3690,9 @@ internal fun EpubReaderHost(
                     if (pageOverviewOpen) {
                         val hint = slider.nextPreviewHint(page, paginatedPagerState.pageCount)
                         (paginator as? BookPaginator)?.prepareOverview(page, isTwoPageSpread, hint)
-                        paginatedPagerState.requestScrollToPage(page)
+                        if (ReaderExperiments.animateScrub) {
+                            scope.launch(start = CoroutineStart.UNDISPATCHED) { paginatedJump.redirectOverview(page) }
+                        } else paginatedPagerState.requestScrollToPage(page)
                     } else scope.launch { paginatedPagerState.scrollToPage(page) }
                 },
                 paginatedJumpLocatorForPage = { spread ->

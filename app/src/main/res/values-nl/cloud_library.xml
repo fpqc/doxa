@@ -159,6 +159,9 @@
     <string name="cl_lib_show_next_job">Volgende job weergeven</string>
     <string name="cl_lib_agent">Agent δ</string>
     <string name="cl_lib_compose_content">Compose Content</string>
+    <string name="trial_scrub_interval">Voorbeeldinterval · %1$d ms</string>
+    <string name="trial_scrub_animate">Paginasprongen met de schuifregelaar animeren</string>
+    <string name="trial_scrub_reset">Schuifregelaarexperiment resetten</string>
     <string name="cl_lib_use_prepared_epub_pages_in_reading_and_overview">Gebruik voorbereide EPUB-pagina\'s in het lezen en overzicht van deze sessie op Android 15+. Doorlopend scrollen is ongewijzigd.</string>
     <string name="cl_lib_slide">Dia</string>
     <string name="cl_lib_classic_curl">De klassieke krul</string>
