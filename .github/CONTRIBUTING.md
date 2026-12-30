@@ -16,7 +16,7 @@ See the [development instructions](../AGENTS.md) for Git, build and validation p
 
 ## Localization
 
-Doxa uses AI to translate interface text and check meaning across languages. Keep terminology consistent with the [Cloud Library glossary](../docs/glossary.md) where applicable. Preserve format arguments, filenames and paths exactly. Run the same checks as CI from the repository root.
+Doxa uses AI to translate interface text and check meaning across languages. Keep terminology consistent with the [Cloud Library glossary](../docs/reference/glossary.md) where applicable. Preserve format arguments, filenames and paths exactly. Run the same checks as CI from the repository root.
 
 ```sh
 python3 tools/scripts/i18n_check.py --self-test

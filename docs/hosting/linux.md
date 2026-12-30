@@ -1,6 +1,6 @@
 # Another Linux account
 
-[Hosting guides](README.md) · [First device](../ssh-access.md#how-to-enroll-the-owners-first-device)
+[Hosting guides](README.md) · [First device](../guides/ssh-access.md#how-to-enroll-the-owners-first-device)
 
 **Already have a dedicated login?** If the phone can reach this account over SSH and you have its key file or password, [connect in Doxa](#2-connect-in-doxa).
 
@@ -8,7 +8,7 @@
 
 An existing Linux host and permission to use a dedicated account. This example uses Ubuntu with OpenSSH. On a different distribution, have the administrator install the equivalent SSH server, SFTP subsystem, OpenSSH client utilities and a text editor. Cloud Librarian must be able to run from the account’s home directory.
 
-Use a dedicated account with a normal Linux shell, SSH command access and SFTP. Keep a way to open a shell if SSH or the phone fails. If the account only supports file transfer, see [personal SFTP](../ssh-management.md#sftp-only).
+Use a dedicated account with a normal Linux shell, SSH command access and SFTP. Keep a way to open a shell if SSH or the phone fails. If the account only supports file transfer, see [personal SFTP](../guides/ssh-management.md#sftp-only).
 
 ### Open a terminal
 
@@ -39,7 +39,7 @@ Use the printed home directory followed by `/Books` in Doxa, usually `/home/read
 
 Ask for the private hostname or IP reachable from the phone and the SSH port. On a LAN, compare `hostname -I` on the server with the address in the router’s device list. Use the server’s configured port, usually `22`. With forwarding, use the externally assigned port. A login portal in a browser is a separate service.
 
-Use a trusted LAN or VPN. Ask the administrator to allow TCP on the SSH port only from that network. If your account is limited to SFTP, check its folder restrictions before [using personal SFTP](../ssh-access.md#use-personal-sftp-instead).
+Use a trusted LAN or VPN. Ask the administrator to allow TCP on the SSH port only from that network. If your account is limited to SFTP, check its folder restrictions before [using personal SFTP](../guides/ssh-access.md#use-personal-sftp-instead).
 
 ### Who manages the keys
 
@@ -48,7 +48,7 @@ Ask the administrator to confirm which key file OpenSSH reads and whether a dire
 <details>
 <summary>No working login for the library account? Add a setup key</summary>
 
-[Make a setup key pair](../ssh-server.md#add-your-own-public-key) and use the editor below for the public line from `doxa-setup.pub`. Transfer the private file securely to the phone.
+[Make a setup key pair](../guides/ssh-server.md#add-your-own-public-key) and use the editor below for the public line from `doxa-setup.pub`. Transfer the private file securely to the phone.
 
 Pause other key edits. Use the `reader` shell from [Create the library account and folder](#create-the-library-account-and-folder). To return to it from the administrator terminal, run `sudo -iu reader`. Stop if the home or key files belong to someone else, use symlinks or are centrally managed.
 
@@ -92,8 +92,8 @@ Tap **Cloud Library → Set up with SSH**. Enter the server address, the SSH por
 
 Choose **SSH key file** or **SSH password** for the library account. Finish on the phone.
 
-- **[Cloud Librarian](../ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
-- **[Personal SFTP](../ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
+- **[Cloud Librarian](../guides/ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
+- **[Personal SFTP](../guides/ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
 
 ## Sources
 

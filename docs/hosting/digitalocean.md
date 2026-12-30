@@ -1,6 +1,6 @@
 # Doxa on a DigitalOcean Droplet
 
-[Hosting guides](README.md) · [First device](../ssh-access.md#how-to-enroll-the-owners-first-device)
+[Hosting guides](README.md) · [First device](../guides/ssh-access.md#how-to-enroll-the-owners-first-device)
 
 **Already have a dedicated login?** If the phone can reach this account over SSH and you have its key file or password, [connect in Doxa](#2-connect-in-doxa).
 
@@ -35,12 +35,12 @@ Attach a [Cloud Firewall](https://docs.digitalocean.com/products/networking/fire
 
 ### Who manages the keys
 
-[Team keys apply at creation](https://docs.digitalocean.com/products/droplets/how-to/add-ssh-keys/to-existing-droplet/). Changes to the team list do not edit a running Droplet’s login file. Revoke access on the Droplet itself. Check any startup scripts and [cloud-init](https://docs.cloud-init.io/en/latest/reference/modules.html) settings before provisioning a replacement. Rewriting `reader`’s file can remove Doxa’s managed section. [Leave invitations off](../ssh-server.md#enable-qr-invitations-on-the-server) if another tool controls the file.
+[Team keys apply at creation](https://docs.digitalocean.com/products/droplets/how-to/add-ssh-keys/to-existing-droplet/). Changes to the team list do not edit a running Droplet’s login file. Revoke access on the Droplet itself. Check any startup scripts and [cloud-init](https://docs.cloud-init.io/en/latest/reference/modules.html) settings before provisioning a replacement. Rewriting `reader`’s file can remove Doxa’s managed section. [Leave invitations off](../guides/ssh-server.md#enable-qr-invitations-on-the-server) if another tool controls the file.
 
 <details>
 <summary>No working login for the library account? Add a setup key</summary>
 
-[Create a separate setup key pair](../ssh-server.md#add-your-own-public-key) on your computer. Transfer the private file to the phone securely. Copy the **public** line from `doxa-setup.pub` for the editor below.
+[Create a separate setup key pair](../guides/ssh-server.md#add-your-own-public-key) on your computer. Transfer the private file to the phone securely. Copy the **public** line from `doxa-setup.pub` for the editor below.
 
 Run this in the administrator terminal for the fresh account. If `nano` is missing, install it first with `sudo apt install nano`.
 
@@ -76,8 +76,8 @@ In **Cloud Library → Set up with SSH**, enter the host and port from [Network 
 
 Choose **SSH key file** or **SSH password** for the library account. Finish on the phone.
 
-- **[Cloud Librarian](../ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
-- **[Personal SFTP](../ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
+- **[Cloud Librarian](../guides/ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
+- **[Personal SFTP](../guides/ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
 
 ## Sources
 

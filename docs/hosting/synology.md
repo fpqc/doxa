@@ -1,6 +1,6 @@
 # Doxa on Synology DSM 7
 
-[Hosting guides](README.md) · [First device](../ssh-access.md#how-to-enroll-the-owners-first-device)
+[Hosting guides](README.md) · [First device](../guides/ssh-access.md#how-to-enroll-the-owners-first-device)
 
 **Already have a dedicated login?** If the phone can reach this account over SSH and you have its key file or password, [connect in Doxa](#2-connect-in-doxa).
 
@@ -8,7 +8,7 @@
 
 [DSM limits SSH shell logins](https://kb.synology.com/en-us/DSM/help/DSM/AdminCenter/system_terminal?version=7) to local administrators. Keep the NAS administrator key off the phone.
 
-**Just want file storage?** DSM has a separate [SFTP service](https://kb.synology.com/en-us/DSM/help/DSM/AdminCenter/file_ftp_sftp?version=7). If the administrator can provide a regular account confined to a writable library folder, its SFTP path and an independently verified server fingerprint, use [personal SFTP](../ssh-access.md#use-personal-sftp-instead). DSM’s guide does not establish those conditions for all models. Otherwise follow the VM steps below.
+**Just want file storage?** DSM has a separate [SFTP service](https://kb.synology.com/en-us/DSM/help/DSM/AdminCenter/file_ftp_sftp?version=7). If the administrator can provide a regular account confined to a writable library folder, its SFTP path and an independently verified server fingerprint, use [personal SFTP](../guides/ssh-access.md#use-personal-sftp-instead). DSM’s guide does not establish those conditions for all models. Otherwise follow the VM steps below.
 
 For Cloud Librarian, use an Ubuntu Server virtual machine (VM) on a supported model. The VM needs a persistent disk, SSH command access and SFTP. If your NAS cannot run a VM, use [another Linux host](linux.md). Run all commands below **inside Ubuntu**.
 
@@ -44,7 +44,7 @@ The keys live on the guest disk. Leave DSM administrator keys alone. Synology’
 <details>
 <summary>No working login for the library account? Add a setup key</summary>
 
-[Make a setup key pair](../ssh-server.md#add-your-own-public-key). Use the public line from `doxa-setup.pub` below. Transfer the private file securely to the phone.
+[Make a setup key pair](../guides/ssh-server.md#add-your-own-public-key). Use the public line from `doxa-setup.pub` below. Transfer the private file securely to the phone.
 
 Pause other key changes. As `reader`, run these commands on the fresh guest.
 
@@ -78,8 +78,8 @@ In Doxa choose **Set up with SSH**, enter the VM details and username `reader`, 
 
 Choose **SSH key file** or **SSH password** for the library account. Finish on the phone.
 
-- **[Cloud Librarian](../ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
-- **[Personal SFTP](../ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
+- **[Cloud Librarian](../guides/ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
+- **[Personal SFTP](../guides/ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
 
 ## Sources
 

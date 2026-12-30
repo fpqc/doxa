@@ -1,12 +1,12 @@
 # Doxa on QNAP
 
-[Hosting guides](README.md) · [First device](../ssh-access.md#how-to-enroll-the-owners-first-device)
+[Hosting guides](README.md) · [First device](../guides/ssh-access.md#how-to-enroll-the-owners-first-device)
 
 **Already have a dedicated login?** If the phone can reach this account over SSH and you have its key file or password, [connect in Doxa](#2-connect-in-doxa).
 
 ## 1. Make the library account reachable
 
-[QTS 5.2](https://docs.qnap.com/operating-system/qts/5.2.x/en-us/configuring-ssh-connections-928DF42B.html) and [QuTS hero 6](https://docs.qnap.com/operating-system/quts-hero/6.0.x/en-us/configuring-ssh-connections-928DF42B.html) reserve SSH for administrators. QNAP enables SFTP through that SSH service. For [personal SFTP](../ssh-access.md#use-personal-sftp-instead), use a separate confined SFTP service with an ordinary user. FTP and FTPS will not work.
+[QTS 5.2](https://docs.qnap.com/operating-system/qts/5.2.x/en-us/configuring-ssh-connections-928DF42B.html) and [QuTS hero 6](https://docs.qnap.com/operating-system/quts-hero/6.0.x/en-us/configuring-ssh-connections-928DF42B.html) reserve SSH for administrators. QNAP enables SFTP through that SSH service. For [personal SFTP](../guides/ssh-access.md#use-personal-sftp-instead), use a separate confined SFTP service with an ordinary user. FTP and FTPS will not work.
 
 For Cloud Librarian, use an Ubuntu Server virtual machine (VM) on a supported model. The VM needs a persistent disk, SSH command access and SFTP. If your NAS cannot run a VM, use [another Linux host](linux.md). Run all commands below **inside Ubuntu**.
 
@@ -42,7 +42,7 @@ Keep Doxa’s key file inside the guest. QNAP’s SSH access list controls NAS a
 <details>
 <summary>No working login for the library account? Add a setup key</summary>
 
-[Make a setup key pair](../ssh-server.md#add-your-own-public-key). Use the public line from `doxa-setup.pub` below. Transfer the private file securely to the phone.
+[Make a setup key pair](../guides/ssh-server.md#add-your-own-public-key). Use the public line from `doxa-setup.pub` below. Transfer the private file securely to the phone.
 
 Pause other key changes. As `reader`, run these commands on the fresh guest.
 
@@ -76,8 +76,8 @@ In Doxa choose **Set up with SSH**, enter the VM details and username `reader`, 
 
 Choose **SSH key file** or **SSH password** for the library account. Finish on the phone.
 
-- **[Cloud Librarian](../ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
-- **[Personal SFTP](../ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
+- **[Cloud Librarian](../guides/ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
+- **[Personal SFTP](../guides/ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
 
 ## Sources
 

@@ -60,7 +60,7 @@ Ubuntu normally reads the file in `/home/reader/.ssh`. Leave the Doxa section to
 <details>
 <summary>No working login for the library account? Add a setup key</summary>
 
-[Create a key pair on your PC](../ssh-server.md#add-your-own-public-key). Transfer the private file securely to the phone. Use the public line from `doxa-setup.pub` in the editor below.
+[Create a key pair on your PC](../guides/ssh-server.md#add-your-own-public-key). Transfer the private file securely to the phone. Use the public line from `doxa-setup.pub` in the editor below.
 
 Pause other edits and run these commands in Ubuntu for the fresh account.
 
@@ -100,8 +100,8 @@ If the connection times out, check the PC is awake, Ubuntu is running, the IP ad
 
 Choose **SSH key file** or **SSH password** for the library account. Finish on the phone.
 
-- **[Cloud Librarian](../ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
-- **[Personal SFTP](../ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
+- **[Cloud Librarian](../guides/ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
+- **[Personal SFTP](../guides/ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
 
 ## Sources
 
@@ -109,7 +109,7 @@ Checked 2026-12-29. [Install WSL](https://learn.microsoft.com/en-us/windows/wsl/
 
 **Optional · Connecting from outside your home**
 
-A private VPN is the simplest way to keep SSH off the public internet. If you choose direct IPv4 access instead, first test key sign-in, [disable SSH password access safely](../ssh-server.md#after-verification) and limit incoming connections to trusted source addresses. A port-forwarding rule maps an outside TCP port to the PC’s reserved home IP and SSH port. It can expose the account to the internet. Never put the PC in the router’s DMZ.
+A private VPN is the simplest way to keep SSH off the public internet. If you choose direct IPv4 access instead, first test key sign-in, [disable SSH password access safely](../guides/ssh-server.md#after-verification) and limit incoming connections to trusted source addresses. A port-forwarding rule maps an outside TCP port to the PC’s reserved home IP and SSH port. It can expose the account to the internet. Never put the PC in the router’s DMZ.
 
 If your ISP shares one public address among customers, a rule on your router alone cannot provide inbound access. Check [double NAT and carrier-grade NAT](https://help.ui.com/hc/en-us/articles/235723207-UniFi-Gateway-Port-Forwarding) before changing anything.
 

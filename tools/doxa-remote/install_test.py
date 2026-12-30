@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 import unittest
 
-SPEC = Path(__file__).resolve().parents[2] / "docs/specs/doxa-remote.md"
+SPEC = Path(__file__).resolve().parents[2] / "docs/archive/cloud/doxa-remote.md"
 TEMPLATE = SPEC.read_bytes().split(b"#### Fixed exec-stdin command\n")[1].split(
     b"```sh\n", 1)[1].split(b"\n```", 1)[0]
 TEMPLATE_SHA256 = "c1f292261b4e405a84a7331b02bd5eff77c28e0daa7962840f75458802c6c757"

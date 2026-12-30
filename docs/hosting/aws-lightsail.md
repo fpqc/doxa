@@ -1,6 +1,6 @@
 # Doxa on Amazon Lightsail
 
-[Hosting guides](README.md) · [First device](../ssh-access.md#how-to-enroll-the-owners-first-device)
+[Hosting guides](README.md) · [First device](../guides/ssh-access.md#how-to-enroll-the-owners-first-device)
 
 **Already have a dedicated login?** If the phone can reach this account over SSH and you have its key file or password, [connect in Doxa](#2-connect-in-doxa).
 
@@ -40,12 +40,12 @@ Check **both** IPv4 and IPv6. [Ubuntu defaults](https://docs.aws.amazon.com/ligh
 
 ### Who manages the keys
 
-Lightsail documents [local public key edits](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-remove-ssh-key-on-instance.html) for running instances. Keep the administrator’s keys separate. Preserve `reader`’s file when using [cloud-init](https://docs.cloud-init.io/en/latest/reference/modules.html) or launch scripts. Replacing it can erase Doxa’s managed section. [Leave invitations off](../ssh-server.md#enable-qr-invitations-on-the-server) if another tool rewrites that file.
+Lightsail documents [local public key edits](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-remove-ssh-key-on-instance.html) for running instances. Keep the administrator’s keys separate. Preserve `reader`’s file when using [cloud-init](https://docs.cloud-init.io/en/latest/reference/modules.html) or launch scripts. Replacing it can erase Doxa’s managed section. [Leave invitations off](../guides/ssh-server.md#enable-qr-invitations-on-the-server) if another tool rewrites that file.
 
 <details>
 <summary>No working login for the library account? Add a setup key</summary>
 
-[Create a separate setup key pair](../ssh-server.md#add-your-own-public-key) on your computer. Transfer the private file to the phone securely. Copy the **public** line from `doxa-setup.pub` for the editor below.
+[Create a separate setup key pair](../guides/ssh-server.md#add-your-own-public-key) on your computer. Transfer the private file to the phone securely. Copy the **public** line from `doxa-setup.pub` for the editor below.
 
 You can also use a **separate** AWS-generated RSA key for setup. Keep your administrator key off the phone. If you only have a private file named `doxa-setup.pem`, [get the public line](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/describe-keys.html) on your computer with `ssh-keygen -y -f doxa-setup.pem` and save the output as plain text in a new file named `doxa-setup.pub`.
 
@@ -83,8 +83,8 @@ In **Cloud Library → Set up with SSH**, enter the host and port from [Network 
 
 Choose **SSH key file** or **SSH password** for the library account. Finish on the phone.
 
-- **[Cloud Librarian](../ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
-- **[Personal SFTP](../ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
+- **[Cloud Librarian](../guides/ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
+- **[Personal SFTP](../guides/ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
 
 ## Sources
 

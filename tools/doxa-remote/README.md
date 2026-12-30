@@ -1,8 +1,8 @@
 # doxa-remote
 
-The [Stage 3a review](STAGE-3A.md) covers Libre packaging, SSH setup and the provider boundary. The following instructions reproduce the Stage 2b helper independently.
+Cloud Librarian is the Linux helper bundled with the Android Libre edition. See [Cloud Library v4](../../docs/specs/doxa-remote-v4.md) for the current contract and the [build guide](../../docs/BUILDING.md) for Android packaging.
 
-Linux core only. This checkpoint includes destructive operations. No Android integration or production deployment. Never run the fixtures against an existing library. Linux must provide openat2, renameat2 with no replacement, directory fsync, advisory locks and /proc/self/fd. An unsupported primitive fails closed.
+Use only disposable libraries for these tests. Linux must provide openat2, renameat2 with no replacement, directory fsync, advisory locks and /proc/self/fd. An unsupported primitive fails closed.
 
 ## Libre packaging for schema 4
 
@@ -10,7 +10,7 @@ Libre packages the schema 4 gate from the checked-out compiler inputs. `reproduc
 
 Run `:cloud-library:checkCatalogInterop` on x86-64 Linux to exercise the packaged executable with a disposable v4 gate, enrollment and the existing catalog fixture.
 
-## Reproduce the checkpoint
+## Reproduce the helper build
 
 Use an x86-64 Linux host with Python 3.11+, a working host C linker, readelf and qemu-arm and qemu-aarch64 with openat2 support (tested with QEMU 10.2.1). Keep build outputs and temporary directories on a Linux filesystem. Check space on the volume holding the WSL virtual disk too. Run here, without root. The current compiler commit is checked in reproduce.py. Use a dedicated Cargo home.
 
@@ -35,15 +35,15 @@ python3 reproduce.py
 
 The fault feature accepts test-only process barriers. Never package this build. The reproduction script makes two temporary clean source, home, registry and output trees on the same host. It checks archive hashes and license expressions, assembles dependency notices in the temporary tree, compares static ELF binaries and generated manifests, and prints the manifest. The build ID hashes the compiled inputs so uncommitted source is distinguishable. Distribution packaging and persisted notices belong to the later app gate.
 
-## Exercising the protocol
+## Standalone test protocol
 
-See [the v3 specification](../../docs/specs/doxa-remote.md). The executable takes one framed request on stdin and requires EOF. The test client in test.py is the executable wire example. Use lowercase UUIDs, an existing empty absolute root directory and operation IDs for init and stage. A failed partial initialization needs inspection. No helper command deletes existing files to retry.
+See the [current Cloud Library contract](../../docs/specs/doxa-remote-v4.md). The examples below describe the original test harness. The executable takes one framed request on stdin and requires EOF. The test client in test.py is the executable wire example. Use lowercase UUIDs, an existing empty absolute root directory and operation IDs for init and stage. A failed partial initialization needs inspection. No helper command deletes existing files to retry.
 
 * Stage each of content, record and optional cover with the same operation ID. Each header contains kind, length and sha256, followed by exactly the declared bytes. A verified marker outside the staged directory proves each stream reached EOF. After a partial stream retain the stage and use a fresh operation.
 * Commit and status carry operationId and args.scope. The first-publication scope contains action=publish, sha256, length, generationId, recordDigest, predecessorTombstoneDigest=null and expectedRevision. Status is read-only. Only commit with args.finalizeOnly=true may settle a proven interrupted operation without starting new work. An aborted receipt requires a new attempt. A duplicate result references the verified existing generation.
-* Stat returns the library ID and revision. Scan and list use a cursor with the same revision for subsequent pages. For a complete inventory request scan with records and stream both true. Consume every framed page through the final null cursor and verify the revision and EOF. The bundle1 layout publishes each complete generation at `objects/<sha256>.<generationId>` with one directory rename. The client refuses older experimental roots. See the [K5 review](../../docs/specs/doxa-remote-flat-k5.md). Hash accepts a stageId or the published sha256 and generationId. Read returns published bytes. Both require a kind.
+* Stat returns the library ID and revision. Scan and list use a cursor with the same revision for subsequent pages. For a complete inventory request scan with records and stream both true. Consume every framed page through the final null cursor and verify the revision and EOF. The bundle1 layout publishes each complete generation at `objects/<sha256>.<generationId>` with one directory rename. The client refuses older experimental roots. Hash accepts a stageId or the published sha256 and generationId. Read returns published bytes. Both require a kind.
 
-## Stage 2b protocol
+## Standalone event tests
 
 [events_test.py](events_test.py) provides executable requests. Always supply the library ID on bound requests. Use `--root /absolute/safe/path` with the optional `--read-only` flag for a forced key. In this mode omit root in requests. The helper ignores the original SSH command. The server owner must install the forced key with `restrict` and keep other credentials separate. The server fixture uses only a temporary loopback listener and disposable account keys, with strict file permissions. Never deploy a test build.
 

@@ -1,6 +1,6 @@
 # Vultr Cloud Compute
 
-[Hosting guides](README.md) · [First device](../ssh-access.md#how-to-enroll-the-owners-first-device)
+[Hosting guides](README.md) · [First device](../guides/ssh-access.md#how-to-enroll-the-owners-first-device)
 
 **Already have a dedicated login?** If the phone can reach this account over SSH and you have its key file or password, [connect in Doxa](#2-connect-in-doxa).
 
@@ -30,12 +30,12 @@ Use a VPN address if available. Otherwise use the instance’s public IP from th
 
 ### Who manages the keys
 
-Vultr documents [key installation during deployment](https://docs.vultr.com/product-overviews/ssh-keys). The deployment guide gives no guarantee that later account changes update a separate local user. Manage `reader` directly on the VM and keep its key file out of provisioning scripts. Back it up before any reinstall. Replacing the file would lose Doxa’s section. After verifying independent recovery and key access, [review password sign-in](../ssh-server.md#after-verification).
+Vultr documents [key installation during deployment](https://docs.vultr.com/product-overviews/ssh-keys). The deployment guide gives no guarantee that later account changes update a separate local user. Manage `reader` directly on the VM and keep its key file out of provisioning scripts. Back it up before any reinstall. Replacing the file would lose Doxa’s section. After verifying independent recovery and key access, [review password sign-in](../guides/ssh-server.md#after-verification).
 
 <details>
 <summary>No working login for the library account? Add a setup key</summary>
 
-[Make a separate setup credential](../ssh-server.md#add-your-own-public-key). Use the public line from `doxa-setup.pub` in the editor below. Transfer the matching private file to the phone by USB. Keep the administrator key separate.
+[Make a separate setup credential](../guides/ssh-server.md#add-your-own-public-key). Use the public line from `doxa-setup.pub` in the editor below. Transfer the matching private file to the phone by USB. Keep the administrator key separate.
 
 Pause other key edits. Back in the `reader` terminal, open the [OpenSSH key file](https://ubuntu.com/server/docs/how-to/security/openssh-server/).
 
@@ -72,8 +72,8 @@ Enter the address in **Cloud Library → Set up with SSH**. Use port `22` unless
 
 Choose **SSH key file** or **SSH password** for the library account. Finish on the phone.
 
-- **[Cloud Librarian](../ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
-- **[Personal SFTP](../ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
+- **[Cloud Librarian](../guides/ssh-access.md#set-up-cloud-librarian)** — Approve setup. Doxa installs and verifies the phone’s keys.
+- **[Personal SFTP](../guides/ssh-access.md#use-personal-sftp-instead)** — Once the library opens, you’re done.
 
 ## Sources
 

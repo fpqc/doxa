@@ -4,7 +4,7 @@
 
 Start here with a Windows or Linux PC and your home Wi-Fi. No rented server required.
 
-Choose the computer that will store your books. Each guide ends at the same [first device setup](../ssh-access.md#how-to-enroll-the-owners-first-device). If another Owner phone already works, [invite the new device](../ssh-access.md#how-to-enroll-another-device) instead.
+Choose the computer that will store your books. Each guide ends at the same [first device setup](../guides/ssh-access.md#how-to-enroll-the-owners-first-device). If another Owner phone already works, [invite the new device](../guides/ssh-access.md#how-to-enroll-another-device) instead.
 
 **Before you start**, test a way to reach the server without the phone or SSH. A local keyboard, a VM display or a provider’s recovery console can work. A browser window that connects over SSH still depends on SSH.
 
@@ -33,7 +33,7 @@ SSH lets the phone sign in to your server. SFTP moves files over that connection
 
 **Which key goes where?** If the provider asks for an SSH key, paste your **public** key. If the provider generates a pair, keep the downloaded **private** file safe. Check the Linux username that received the key. The login that creates the server often has administrator privileges. Use a separate account such as `reader` for your library.
 
-Each guide covers two tasks. Make the account reachable, then [connect in Doxa](../ssh-access.md#check-the-server). If your provider already installed a working login for the library account, skip the optional key editor. Doxa handles the device keys once you approve Cloud Librarian.
+Each guide covers two tasks. Make the account reachable, then [connect in Doxa](../guides/ssh-access.md#check-the-server). If your provider already installed a working login for the library account, skip the optional key editor. Doxa handles the device keys once you approve Cloud Librarian.
 
 ## At home
 
@@ -46,7 +46,7 @@ Each guide covers two tasks. Make the account reachable, then [connect in Doxa](
 
 ## Home NAS
 
-Check the account limits first. If SSH would give the phone administrative control of the NAS, use a small Linux VM on a supported model. A confined [personal SFTP](../ssh-management.md#sftp-only) account is another option where the host supports it.
+Check the account limits first. If SSH would give the phone administrative control of the NAS, use a small Linux VM on a supported model. A confined [personal SFTP](../guides/ssh-management.md#sftp-only) account is another option where the host supports it.
 
 [Synology](synology.md) · [QNAP](qnap.md) · [TrueNAS](truenas.md) · [Unraid](unraid.md)
 
