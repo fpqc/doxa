@@ -8,6 +8,14 @@ if [[ -f local.properties ]] && grep -q MYAPP_RELEASE_STORE_FILE local.propertie
     exit 1
 fi
 
+# fdroidserver can set an empty timestamp before a new metadata file has
+# any Git history. Gradle parses even the empty string as a number.
+if [[ -z ${SOURCE_DATE_EPOCH:-} ]]; then
+  SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+  [[ $SOURCE_DATE_EPOCH =~ ^[0-9]+$ ]]
+  export SOURCE_DATE_EPOCH
+fi
+
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 export PATH="$JAVA_HOME/bin:$PATH"
 export RUSTUP_HOME="$HOME/.rustup" CARGO_HOME="$HOME/.cargo"
@@ -30,6 +38,6 @@ sdkmanager 'platforms;android-36' "platforms;android-37.$minor" \
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ndk_version"
 
 # fdroidserver removes project wrapper launchers. The image ships gradlew-fdroid as gradle.
-gradle :app:assembleLibreRelease --no-build-cache --no-daemon --max-workers=1 \
+gradle :app:assembleLibreRelease --stacktrace --no-build-cache --no-daemon --max-workers=1 \
   "-Pdoxa.fdroidCmakeVersion=$fdroid_cmake" -Pkotlin.compiler.execution.strategy=in-process
 python3 -B tools/scripts/check_libre_apk.py "$ANDROID_HOME/build-tools/$build_tools_version"
