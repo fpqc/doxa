@@ -2598,4 +2598,36 @@
     <string name="color_indigo">藍色</string>
     <string name="color_black">黒</string>
     <string name="color_white">白</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">すでにこの端末にあります。</string>
+    <string name="library_search_sources">他のライブラリを検索</string>
+    <string name="library_no_sources">OPDS ライブラリが設定されていません。</string>
+    <string name="library_searching">検索中…</string>
+    <string name="library_properties_copied">プロパティをコピーしました</string>
+    <string name="library_books_updated">更新した本：%1$d 冊</string>
+    <string name="library_undo_partial">コピー後に変更された本があります。その後の編集内容は保持されました。</string>
+    <string name="library_what_to_copy">コピーする項目</string>
+    <string name="library_both">両方</string>
+    <string name="library_shelf">本棚</string>
+    <string name="library_filter_shelves">本棚を絞り込む</string>
+    <string name="library_filter_book">タイトルまたは著者で絞り込む</string>
+    <string name="library_clear_filter">絞り込みを解除</string>
+    <string name="library_results">検索結果：%1$d 件</string>
+    <string name="library_eligible">対象の本：%1$d 冊</string>
+    <string name="library_review_properties">プロパティを確認</string>
+    <string name="library_words">単語の置換（%1$d）</string>
+    <string name="library_speech">読み上げ用の置換（%1$d）</string>
+    <string name="library_conflicts">競合するルール：%1$d 件。初期設定ではコピー先のルールが優先されます。</string>
+    <string name="library_replace_conflicts">競合するルールを置き換える</string>
+    <string name="library_skip_changed">端末で変更した本をスキップ（%1$d）</string>
+    <string name="library_update_summary">更新する本：%1$d 冊 · スキップ：%2$d 冊</string>
+    <string name="library_copy_changed">プロパティが変更されました。戻ってコピー画面を開き直してください。</string>
+    <string name="library_filters">フィルタ</string>
+    <string name="library_genre">ジャンル / タグ</string>
+    <string name="library_author">著者名</string>
+    <string name="library_no_authors">著者なし</string>
+    <string name="library_no_tags">タグなし</string>
+    <string name="library_clear_all">すべて解除</string>
+    <string name="library_apply_count">適用（%1$d）</string>
 </resources>

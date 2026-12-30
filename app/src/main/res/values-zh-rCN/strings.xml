@@ -2597,4 +2597,36 @@
     <string name="color_indigo">靛蓝色</string>
     <string name="color_black">黑色</string>
     <string name="color_white">白色</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">此设备上已有这本书。</string>
+    <string name="library_search_sources">搜索其他书库</string>
+    <string name="library_no_sources">尚未设置 OPDS 书库。</string>
+    <string name="library_searching">正在搜索…</string>
+    <string name="library_properties_copied">已复制属性</string>
+    <string name="library_books_updated">已更新 %1$d 本书</string>
+    <string name="library_undo_partial">部分图书在复制后有改动，已保留后续编辑。</string>
+    <string name="library_what_to_copy">要复制的内容</string>
+    <string name="library_both">两者</string>
+    <string name="library_shelf">书架</string>
+    <string name="library_filter_shelves">筛选书架</string>
+    <string name="library_filter_book">按书名或作者筛选</string>
+    <string name="library_clear_filter">清除筛选</string>
+    <string name="library_results">结果：%1$d 项</string>
+    <string name="library_eligible">符合条件的图书：%1$d 本</string>
+    <string name="library_review_properties">检查属性</string>
+    <string name="library_words">词语替换（%1$d 项）</string>
+    <string name="library_speech">朗读替换（%1$d 项）</string>
+    <string name="library_conflicts">冲突规则：%1$d 条。默认优先使用目标图书的规则。</string>
+    <string name="library_replace_conflicts">替换冲突规则</string>
+    <string name="library_skip_changed">跳过本地修改过的图书（%1$d 本）</string>
+    <string name="library_update_summary">待更新：%1$d 本 · 已跳过：%2$d 本</string>
+    <string name="library_copy_changed">属性已更改。请返回并重新打开复制对话框。</string>
+    <string name="library_filters">筛选</string>
+    <string name="library_genre">类型 / 标签</string>
+    <string name="library_author">作者姓名</string>
+    <string name="library_no_authors">无作者</string>
+    <string name="library_no_tags">无标签</string>
+    <string name="library_clear_all">全部清除</string>
+    <string name="library_apply_count">应用（%1$d）</string>
 </resources>

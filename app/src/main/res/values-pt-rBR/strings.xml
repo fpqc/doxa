@@ -2597,4 +2597,36 @@
     <string name="color_indigo">Índigo</string>
     <string name="color_black">Preto</string>
     <string name="color_white">Branco</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Já está neste dispositivo.</string>
+    <string name="library_search_sources">Pesquisar em outras bibliotecas</string>
+    <string name="library_no_sources">Nenhuma biblioteca OPDS configurada.</string>
+    <string name="library_searching">Pesquisando…</string>
+    <string name="library_properties_copied">Propriedades copiadas</string>
+    <string name="library_books_updated">Livros atualizados: %1$d</string>
+    <string name="library_undo_partial">Alguns livros mudaram após a cópia. As edições posteriores foram mantidas.</string>
+    <string name="library_what_to_copy">O que copiar</string>
+    <string name="library_both">Ambos</string>
+    <string name="library_shelf">Estante</string>
+    <string name="library_filter_shelves">Filtrar estantes</string>
+    <string name="library_filter_book">Filtrar por título ou autor</string>
+    <string name="library_clear_filter">Limpar filtro</string>
+    <string name="library_results">Resultados: %1$d</string>
+    <string name="library_eligible">Livros compatíveis: %1$d</string>
+    <string name="library_review_properties">Revisar propriedades</string>
+    <string name="library_words">Substituições de palavras (%1$d)</string>
+    <string name="library_speech">Substituições para síntese de voz (%1$d)</string>
+    <string name="library_conflicts">Regras em conflito: %1$d. Por padrão, as regras do destino têm prioridade.</string>
+    <string name="library_replace_conflicts">Substituir regras em conflito</string>
+    <string name="library_skip_changed">Ignorar livros com alterações locais (%1$d)</string>
+    <string name="library_update_summary">Livros a atualizar: %1$d · Ignorados: %2$d</string>
+    <string name="library_copy_changed">As propriedades mudaram. Volte e abra novamente a janela de cópia.</string>
+    <string name="library_filters">Filtros</string>
+    <string name="library_genre">Gênero / etiquetas</string>
+    <string name="library_author">Nome do autor</string>
+    <string name="library_no_authors">Sem autores</string>
+    <string name="library_no_tags">Sem etiquetas</string>
+    <string name="library_clear_all">Limpar tudo</string>
+    <string name="library_apply_count">Aplicar (%1$d)</string>
 </resources>

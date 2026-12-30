@@ -2593,4 +2593,36 @@
     <string name="color_indigo">Indigo</string>
     <string name="color_black">Noir</string>
     <string name="color_white">Blanc</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Déjà sur cet appareil.</string>
+    <string name="library_search_sources">Rechercher dans les autres bibliothèques</string>
+    <string name="library_no_sources">Aucune bibliothèque OPDS configurée.</string>
+    <string name="library_searching">Recherche…</string>
+    <string name="library_properties_copied">Propriétés copiées</string>
+    <string name="library_books_updated">Livres mis à jour : %1$d</string>
+    <string name="library_undo_partial">Certains livres ont changé après la copie. Les modifications ultérieures ont été conservées.</string>
+    <string name="library_what_to_copy">Éléments à copier</string>
+    <string name="library_both">Les deux</string>
+    <string name="library_shelf">Étagère</string>
+    <string name="library_filter_shelves">Filtrer les étagères</string>
+    <string name="library_filter_book">Filtrer par titre ou par auteur</string>
+    <string name="library_clear_filter">Effacer le filtre</string>
+    <string name="library_results">Résultats : %1$d</string>
+    <string name="library_eligible">Livres compatibles : %1$d</string>
+    <string name="library_review_properties">Vérifier les propriétés</string>
+    <string name="library_words">Remplacements de mots (%1$d)</string>
+    <string name="library_speech">Remplacements pour la synthèse vocale (%1$d)</string>
+    <string name="library_conflicts">Règles en conflit : %1$d. Par défaut, les règles de destination sont prioritaires.</string>
+    <string name="library_replace_conflicts">Remplacer les règles en conflit</string>
+    <string name="library_skip_changed">Ignorer les livres modifiés localement (%1$d)</string>
+    <string name="library_update_summary">Livres à mettre à jour : %1$d · Ignorés : %2$d</string>
+    <string name="library_copy_changed">Les propriétés ont changé. Revenez en arrière et rouvrez la fenêtre de copie.</string>
+    <string name="library_filters">Filtres</string>
+    <string name="library_genre">Genre / étiquettes</string>
+    <string name="library_author">Nom de l’auteur</string>
+    <string name="library_no_authors">Aucun auteur</string>
+    <string name="library_no_tags">Aucune étiquette</string>
+    <string name="library_clear_all">Tout effacer</string>
+    <string name="library_apply_count">Appliquer (%1$d)</string>
 </resources>

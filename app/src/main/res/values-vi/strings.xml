@@ -2598,4 +2598,36 @@
     <string name="color_indigo">Chàm</string>
     <string name="color_black">Đen</string>
     <string name="color_white">Trắng</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Đã có trên thiết bị này.</string>
+    <string name="library_search_sources">Tìm trong các thư viện khác</string>
+    <string name="library_no_sources">Chưa thiết lập thư viện OPDS nào.</string>
+    <string name="library_searching">Đang tìm…</string>
+    <string name="library_properties_copied">Đã sao chép thuộc tính</string>
+    <string name="library_books_updated">Sách đã cập nhật: %1$d</string>
+    <string name="library_undo_partial">Một số sách đã thay đổi sau khi sao chép. Các chỉnh sửa sau đó vẫn được giữ lại.</string>
+    <string name="library_what_to_copy">Nội dung cần sao chép</string>
+    <string name="library_both">Cả hai</string>
+    <string name="library_shelf">Kệ sách</string>
+    <string name="library_filter_shelves">Lọc kệ sách</string>
+    <string name="library_filter_book">Lọc theo tên sách hoặc tác giả</string>
+    <string name="library_clear_filter">Xóa bộ lọc</string>
+    <string name="library_results">Kết quả: %1$d</string>
+    <string name="library_eligible">Sách phù hợp: %1$d</string>
+    <string name="library_review_properties">Xem lại thuộc tính</string>
+    <string name="library_words">Thay thế từ (%1$d)</string>
+    <string name="library_speech">Thay thế khi đọc thành tiếng (%1$d)</string>
+    <string name="library_conflicts">Quy tắc xung đột: %1$d. Mặc định ưu tiên quy tắc của sách đích.</string>
+    <string name="library_replace_conflicts">Thay thế quy tắc xung đột</string>
+    <string name="library_skip_changed">Bỏ qua sách có thay đổi cục bộ (%1$d)</string>
+    <string name="library_update_summary">Sách cần cập nhật: %1$d · Đã bỏ qua: %2$d</string>
+    <string name="library_copy_changed">Thuộc tính đã thay đổi. Hãy quay lại và mở lại hộp thoại sao chép.</string>
+    <string name="library_filters">Bộ lọc</string>
+    <string name="library_genre">Thể loại / thẻ</string>
+    <string name="library_author">Tên tác giả</string>
+    <string name="library_no_authors">Không có tác giả</string>
+    <string name="library_no_tags">Không có thẻ</string>
+    <string name="library_clear_all">Xóa tất cả</string>
+    <string name="library_apply_count">Áp dụng (%1$d)</string>
 </resources>

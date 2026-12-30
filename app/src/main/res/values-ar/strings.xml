@@ -2603,4 +2603,36 @@
     <string name="color_indigo">نيلي</string>
     <string name="color_black">أسود</string>
     <string name="color_white">أبيض</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">موجود على هذا الجهاز بالفعل.</string>
+    <string name="library_search_sources">البحث في مكتبات أخرى</string>
+    <string name="library_no_sources">لم تُضبط أي مكتبة OPDS.</string>
+    <string name="library_searching">جارٍ البحث…</string>
+    <string name="library_properties_copied">نُسخت الخصائص</string>
+    <string name="library_books_updated">الكتب المحدّثة: %1$d</string>
+    <string name="library_undo_partial">تغيّرت بعض الكتب بعد النسخ. احتُفظ بالتعديلات اللاحقة.</string>
+    <string name="library_what_to_copy">ما الذي تريد نسخه؟</string>
+    <string name="library_both">كلاهما</string>
+    <string name="library_shelf">رف</string>
+    <string name="library_filter_shelves">تصفية الرفوف</string>
+    <string name="library_filter_book">التصفية حسب العنوان أو المؤلف</string>
+    <string name="library_clear_filter">محو الفلتر</string>
+    <string name="library_results">النتائج: %1$d</string>
+    <string name="library_eligible">الكتب المؤهلة: %1$d</string>
+    <string name="library_review_properties">مراجعة الخصائص</string>
+    <string name="library_words">استبدال الكلمات (%1$d)</string>
+    <string name="library_speech">بدائل تحويل النص إلى كلام (%1$d)</string>
+    <string name="library_conflicts">القواعد المتعارضة: %1$d. تُعطى الأولوية لقواعد الوجهة تلقائيًا.</string>
+    <string name="library_replace_conflicts">استبدال القواعد المتعارضة</string>
+    <string name="library_skip_changed">تخطّي الكتب ذات التغييرات المحلية (%1$d)</string>
+    <string name="library_update_summary">الكتب المراد تحديثها: %1$d · التي تم تخطّيها: %2$d</string>
+    <string name="library_copy_changed">تغيّرت الخصائص. ارجع وافتح نافذة النسخ مجددًا.</string>
+    <string name="library_filters">الفلاتر</string>
+    <string name="library_genre">النوع / الوسوم</string>
+    <string name="library_author">اسم المؤلف</string>
+    <string name="library_no_authors">لا يوجد مؤلفون</string>
+    <string name="library_no_tags">لا توجد وسوم</string>
+    <string name="library_clear_all">محو الكل</string>
+    <string name="library_apply_count">تطبيق (%1$d)</string>
 </resources>

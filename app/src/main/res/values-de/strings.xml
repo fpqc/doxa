@@ -2601,4 +2601,36 @@
     <string name="color_indigo">Indigo</string>
     <string name="color_black">Schwarz</string>
     <string name="color_white">Weiß</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Bereits auf diesem Gerät.</string>
+    <string name="library_search_sources">Weitere Bibliotheken durchsuchen</string>
+    <string name="library_no_sources">Keine OPDS-Bibliotheken eingerichtet.</string>
+    <string name="library_searching">Suche läuft…</string>
+    <string name="library_properties_copied">Eigenschaften kopiert</string>
+    <string name="library_books_updated">Aktualisierte Bücher: %1$d</string>
+    <string name="library_undo_partial">Einige Bücher wurden nach dem Kopieren geändert. Spätere Änderungen wurden beibehalten.</string>
+    <string name="library_what_to_copy">Was soll kopiert werden?</string>
+    <string name="library_both">Beides</string>
+    <string name="library_shelf">Regal</string>
+    <string name="library_filter_shelves">Regale filtern</string>
+    <string name="library_filter_book">Nach Titel oder Autor filtern</string>
+    <string name="library_clear_filter">Filter löschen</string>
+    <string name="library_results">Ergebnisse: %1$d</string>
+    <string name="library_eligible">Geeignete Bücher: %1$d</string>
+    <string name="library_review_properties">Eigenschaften prüfen</string>
+    <string name="library_words">Wortersetzungen (%1$d)</string>
+    <string name="library_speech">Ersetzungen für die Sprachausgabe (%1$d)</string>
+    <string name="library_conflicts">Regelkonflikte: %1$d. Standardmäßig haben die Regeln am Ziel Vorrang.</string>
+    <string name="library_replace_conflicts">Widersprüchliche Regeln ersetzen</string>
+    <string name="library_skip_changed">Bücher mit lokalen Änderungen überspringen (%1$d)</string>
+    <string name="library_update_summary">Zu aktualisieren: %1$d · Übersprungen: %2$d</string>
+    <string name="library_copy_changed">Eigenschaften geändert. Geh zurück und öffne den Kopierdialog erneut.</string>
+    <string name="library_filters">Bücher filtern</string>
+    <string name="library_genre">Genre / Tags</string>
+    <string name="library_author">Autorenname</string>
+    <string name="library_no_authors">Keine Autoren</string>
+    <string name="library_no_tags">Keine Tags</string>
+    <string name="library_clear_all">Alle löschen</string>
+    <string name="library_apply_count">Anwenden (%1$d)</string>
 </resources>

@@ -3,6 +3,7 @@ package io.github.fpqc.doxa
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.opds.OpdsRepository
@@ -73,6 +74,7 @@ internal suspend fun PrimaryLibrary.acquire(source:AdditionalSource,book:OpdsEnt
         source.get(link.url) { response ->
             val body=requireNotNull(response.body)
             require(body.contentType()?.let { it.subtype!="html" || type.name=="HTML" }!=false)
+            val downloading = cloudText(R.string.cl_lib_downloading)
             val input=body.byteStream()
             file.outputStream().use { out ->
                 val block=ByteArray(65536)
@@ -85,7 +87,7 @@ internal suspend fun PrimaryLibrary.acquire(source:AdditionalSource,book:OpdsEnt
                     require(length<=2L*1024*1024*1024)
                     md.update(block,0,n)
                     out.write(block,0,n)
-                    status=TransferStatus(book.title,"Downloading",length,body.contentLength())
+                    status=TransferStatus(book.title,downloading,length,body.contentLength())
                 }
                 require(length>0)
                 out.fd.sync()
@@ -99,7 +101,7 @@ internal suspend fun PrimaryLibrary.acquire(source:AdditionalSource,book:OpdsEnt
         withContext(NonCancellable) {
             keep=id in store.insertDownloads(listOf(row))
             if(keep && hash !in index?.books.orEmpty()) added(listOf(id),true)
-            else ui.message=if(hash in index?.books.orEmpty()) cloudText(R.string.cl_lib_already_in_cloud_library) else "Already on this device."
+            else ui.message=if(hash in index?.books.orEmpty()) cloudText(R.string.cl_lib_already_in_cloud_library) else cloudText(R.string.library_already_local)
         }
     } finally { if(!keep) file.delete() }
 }
@@ -120,31 +122,31 @@ internal fun AdditionalSearch(client:PrimaryLibrary,query:String) {
         }
     }
     Column {
-        TextButton({ request++ }) { Text("Search additional libraries") }
-        if (error) Text(client.context.getString(R.string.opds_catalog_locked))
-        if(sources?.isEmpty()==true) Text("No OPDS libraries configured.")
+        TextButton({ request++ }) { Text(stringResource(R.string.library_search_sources)) }
+        if (error) Text(stringResource(R.string.opds_catalog_locked))
+        if(sources?.isEmpty()==true) Text(stringResource(R.string.library_no_sources))
         for(catalog in sources.orEmpty()) key(catalog.id,query) {
-            var status by remember { mutableStateOf("Searching…") }
+            var status by remember { mutableIntStateOf(R.string.library_searching) }
             var matches by remember { mutableStateOf<List<OpdsEntry>>(emptyList()) }
             var failed by remember { mutableStateOf(false) }
             var attempt by remember { mutableIntStateOf(0) }
             LaunchedEffect(attempt) {
-                status="Searching…"
+                status=R.string.library_searching
                 failed = false
                 try {
                     matches=withContext(Dispatchers.IO) { AdditionalSource(catalog).search(query).take(50) }
-                    status=if(matches.isEmpty()) "No matches" else ""
+                    status=if(matches.isEmpty()) R.string.desktop_no_matches else 0
                 } catch(e:CancellationException) { throw e }
                 catch (e: OpdsAccessDenied) {
                     failed = true
-                    status = client.context.getString(OpdsRepository.accessError(e.code, e.url))
+                    status = OpdsRepository.accessError(e.code, e.url)
                 } catch (_: Exception) {
                     failed = true
-                    status = "Unavailable"
+                    status = R.string.cl_lib_unavailable
                 }
             }
-            Text(catalog.title+" · "+status)
-            if (failed) TextButton({ attempt++ }) { Text("Retry") }
+            Text(if (status == 0) catalog.title else catalog.title + " · " + stringResource(status))
+            if (failed) TextButton({ attempt++ }) { Text(stringResource(R.string.cl_lib_retry)) }
             for(entry in matches) for(link in entry.acquisitions.filter { a->ANDROID_READABLE_FILE_TYPES.any { it.name==a.formatName } })
                 TextButton({ client.downloadSource(catalog,entry,link) }) { Text(catalog.title+" · "+entry.title+" · "+link.formatName) }
         }

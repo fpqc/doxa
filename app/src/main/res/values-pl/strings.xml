@@ -2599,4 +2599,36 @@
     <string name="color_indigo">Indygo</string>
     <string name="color_black">Czarny</string>
     <string name="color_white">Biały</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Już na tym urządzeniu.</string>
+    <string name="library_search_sources">Szukaj w dodatkowych bibliotekach</string>
+    <string name="library_no_sources">Nie skonfigurowano bibliotek OPDS.</string>
+    <string name="library_searching">Wyszukiwanie…</string>
+    <string name="library_properties_copied">Skopiowano właściwości</string>
+    <string name="library_books_updated">Zaktualizowane książki: %1$d</string>
+    <string name="library_undo_partial">Niektóre książki zmieniły się po skopiowaniu. Zachowano późniejsze zmiany.</string>
+    <string name="library_what_to_copy">Co skopiować</string>
+    <string name="library_both">Obie opcje</string>
+    <string name="library_shelf">Półka</string>
+    <string name="library_filter_shelves">Filtruj półki</string>
+    <string name="library_filter_book">Filtruj według tytułu lub autora</string>
+    <string name="library_clear_filter">Wyczyść filtr</string>
+    <string name="library_results">Wyniki: %1$d</string>
+    <string name="library_eligible">Pasujące książki: %1$d</string>
+    <string name="library_review_properties">Sprawdź właściwości</string>
+    <string name="library_words">Zamiany słów (%1$d)</string>
+    <string name="library_speech">Zamiany dla syntezy mowy (%1$d)</string>
+    <string name="library_conflicts">Sprzeczne reguły: %1$d. Domyślnie pierwszeństwo mają reguły docelowe.</string>
+    <string name="library_replace_conflicts">Zastąp sprzeczne reguły</string>
+    <string name="library_skip_changed">Pomiń książki z lokalnymi zmianami (%1$d)</string>
+    <string name="library_update_summary">Do aktualizacji: %1$d · Pominięte: %2$d</string>
+    <string name="library_copy_changed">Właściwości uległy zmianie. Wróć i ponownie otwórz okno kopiowania.</string>
+    <string name="library_filters">Filtry</string>
+    <string name="library_genre">Gatunek / tagi</string>
+    <string name="library_author">Nazwa autora</string>
+    <string name="library_no_authors">Brak autorów</string>
+    <string name="library_no_tags">Brak tagów</string>
+    <string name="library_clear_all">Wyczyść wszystko</string>
+    <string name="library_apply_count">Zastosuj (%1$d)</string>
 </resources>

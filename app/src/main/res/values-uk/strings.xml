@@ -2600,4 +2600,36 @@
     <string name="color_indigo">Індиго</string>
     <string name="color_black">Чорний</string>
     <string name="color_white">Білий</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Уже на цьому пристрої.</string>
+    <string name="library_search_sources">Шукати в додаткових бібліотеках</string>
+    <string name="library_no_sources">Бібліотеки OPDS не налаштовано.</string>
+    <string name="library_searching">Пошук…</string>
+    <string name="library_properties_copied">Властивості скопійовано</string>
+    <string name="library_books_updated">Оновлено книг: %1$d</string>
+    <string name="library_undo_partial">Деякі книги змінилися після копіювання. Пізніші зміни збережено.</string>
+    <string name="library_what_to_copy">Що копіювати</string>
+    <string name="library_both">Обидва варіанти</string>
+    <string name="library_shelf">Полиця</string>
+    <string name="library_filter_shelves">Фільтрувати полиці</string>
+    <string name="library_filter_book">Фільтр за назвою чи автором</string>
+    <string name="library_clear_filter">Скинути фільтр</string>
+    <string name="library_results">Результати: %1$d</string>
+    <string name="library_eligible">Відповідних книг: %1$d</string>
+    <string name="library_review_properties">Перевірити властивості</string>
+    <string name="library_words">Заміни слів (%1$d)</string>
+    <string name="library_speech">Заміни для озвучення (%1$d)</string>
+    <string name="library_conflicts">Конфліктних правил: %1$d. Типово перевагу мають правила цільової книги.</string>
+    <string name="library_replace_conflicts">Замінити конфліктні правила</string>
+    <string name="library_skip_changed">Пропустити книги з локальними змінами (%1$d)</string>
+    <string name="library_update_summary">До оновлення: %1$d · Пропущено: %2$d</string>
+    <string name="library_copy_changed">Властивості змінилися. Поверніться й знову відкрийте вікно копіювання.</string>
+    <string name="library_filters">Фільтри</string>
+    <string name="library_genre">Жанр / теги</string>
+    <string name="library_author">Ім’я автора</string>
+    <string name="library_no_authors">Немає авторів</string>
+    <string name="library_no_tags">Немає тегів</string>
+    <string name="library_clear_all">Скинути все</string>
+    <string name="library_apply_count">Застосувати (%1$d)</string>
 </resources>

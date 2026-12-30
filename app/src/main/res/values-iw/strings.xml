@@ -2584,4 +2584,36 @@
     <string name="color_indigo">אינדיגו</string>
     <string name="color_black">שחור</string>
     <string name="color_white">לבן</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">כבר במכשיר הזה.</string>
+    <string name="library_search_sources">חיפוש בספריות נוספות</string>
+    <string name="library_no_sources">לא הוגדרו ספריות OPDS.</string>
+    <string name="library_searching">מתבצע חיפוש…</string>
+    <string name="library_properties_copied">המאפיינים הועתקו</string>
+    <string name="library_books_updated">ספרים שעודכנו: %1$d</string>
+    <string name="library_undo_partial">חלק מהספרים השתנו לאחר ההעתקה. העריכות המאוחרות נשמרו.</string>
+    <string name="library_what_to_copy">מה להעתיק</string>
+    <string name="library_both">שניהם</string>
+    <string name="library_shelf">מדף</string>
+    <string name="library_filter_shelves">סינון מדפים</string>
+    <string name="library_filter_book">סינון לפי כותרת או מחבר</string>
+    <string name="library_clear_filter">ניקוי המסנן</string>
+    <string name="library_results">תוצאות: %1$d</string>
+    <string name="library_eligible">ספרים מתאימים: %1$d</string>
+    <string name="library_review_properties">בדיקת המאפיינים</string>
+    <string name="library_words">החלפות מילים (%1$d)</string>
+    <string name="library_speech">החלפות להקראה (%1$d)</string>
+    <string name="library_conflicts">כללים סותרים: %1$d. כברירת מחדל, כללי היעד מקבלים עדיפות.</string>
+    <string name="library_replace_conflicts">החלפת כללים סותרים</string>
+    <string name="library_skip_changed">דילוג על ספרים עם שינויים מקומיים (%1$d)</string>
+    <string name="library_update_summary">ספרים לעדכון: %1$d · דילוגים: %2$d</string>
+    <string name="library_copy_changed">המאפיינים השתנו. יש לחזור ולפתוח שוב את חלון ההעתקה.</string>
+    <string name="library_filters">מסננים</string>
+    <string name="library_genre">סוגה / תגיות</string>
+    <string name="library_author">שם המחבר</string>
+    <string name="library_no_authors">אין מחברים</string>
+    <string name="library_no_tags">אין תגיות</string>
+    <string name="library_clear_all">ניקוי הכול</string>
+    <string name="library_apply_count">החלה (%1$d)</string>
 </resources>

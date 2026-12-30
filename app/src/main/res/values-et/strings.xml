@@ -2602,4 +2602,36 @@
     <string name="color_indigo">Indigosinine</string>
     <string name="color_black">Must</string>
     <string name="color_white">Valge</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Juba selles seadmes.</string>
+    <string name="library_search_sources">Otsi muudest raamatukogudest</string>
+    <string name="library_no_sources">OPDS-i raamatukogusid pole seadistatud.</string>
+    <string name="library_searching">Otsimine…</string>
+    <string name="library_properties_copied">Atribuudid kopeeritud</string>
+    <string name="library_books_updated">Uuendatud raamatuid: %1$d</string>
+    <string name="library_undo_partial">Mõni raamat muutus pärast kopeerimist. Hilisemad muudatused jäid alles.</string>
+    <string name="library_what_to_copy">Mida kopeerida</string>
+    <string name="library_both">Mõlemad</string>
+    <string name="library_shelf">Riiul</string>
+    <string name="library_filter_shelves">Filtreeri riiuleid</string>
+    <string name="library_filter_book">Filtreeri pealkirja või autori järgi</string>
+    <string name="library_clear_filter">Tühjenda filter</string>
+    <string name="library_results">Tulemusi: %1$d</string>
+    <string name="library_eligible">Sobivaid raamatuid: %1$d</string>
+    <string name="library_review_properties">Kontrolli atribuute</string>
+    <string name="library_words">Sõnaasendused (%1$d)</string>
+    <string name="library_speech">Kõnesünteesi asendused (%1$d)</string>
+    <string name="library_conflicts">Vastuolulisi reegleid: %1$d. Vaikimisi on sihtraamatu reeglid ülimuslikud.</string>
+    <string name="library_replace_conflicts">Asenda vastuolulised reeglid</string>
+    <string name="library_skip_changed">Jäta kohalike muudatustega raamatud vahele (%1$d)</string>
+    <string name="library_update_summary">Uuendada: %1$d · Vahele jäetud: %2$d</string>
+    <string name="library_copy_changed">Atribuudid muutusid. Mine tagasi ja ava kopeerimisaken uuesti.</string>
+    <string name="library_filters">Filtrid</string>
+    <string name="library_genre">Žanr / sildid</string>
+    <string name="library_author">Autori nimi</string>
+    <string name="library_no_authors">Autoreid pole</string>
+    <string name="library_no_tags">Silte pole</string>
+    <string name="library_clear_all">Tühjenda kõik</string>
+    <string name="library_apply_count">Rakenda (%1$d)</string>
 </resources>

@@ -19,11 +19,16 @@ import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.shared.IN_APP_STORAGE_SOURCE
 import io.github.fpqc.doxa.shared.matchesSourceFolders
 
-internal enum class LibraryGroup(private val label: String) {
-    ALL("Filters"), SORT("Sort"), STORAGE(""), FORMAT("Format"), STATUS("Progress"),
-    TAG("Genre / tags"), AUTHOR("Author name"), FOLDER("Folder"), VIEW("View");
-
-    val title get() = if (this == STORAGE) cloudText(R.string.settings_hub_section_storage) else label
+internal enum class LibraryGroup(val titleRes: Int) {
+    ALL(R.string.library_filters),
+    SORT(R.string.content_desc_sort),
+    STORAGE(R.string.settings_hub_section_storage),
+    FORMAT(R.string.format),
+    STATUS(R.string.listen_sort_progress),
+    TAG(R.string.library_genre),
+    AUTHOR(R.string.library_author),
+    FOLDER(R.string.desktop_smart_field_folder),
+    VIEW(R.string.desktop_view)
 }
 
 internal data class CollectionOptions(
@@ -79,14 +84,14 @@ internal fun LibraryFilterStrip(
                 else -> true
             }
             val label = when (group) {
-                LibraryGroup.STORAGE -> if (LocalCloudLibraryDemo.current?.enabled == true) cloudText(R.string.cl_lib_storage_demo) else options.storage?.storageLabel ?: group.title
+                LibraryGroup.STORAGE -> if (LocalCloudLibraryDemo.current?.enabled == true) cloudText(R.string.cl_lib_storage_demo) else options.storage?.storageLabel ?: stringResource(group.titleRes)
                 LibraryGroup.SORT -> stringResource(options.sort.labelRes)
                 LibraryGroup.VIEW -> stringResource(options.layout.labelRes)
-                LibraryGroup.STATUS -> if (selected) stringResource(f.readStatus.toUnifiedLibraryFilter().labelRes) else group.title
-                LibraryGroup.FORMAT -> f.fileTypes.singleOrNull()?.name ?: group.title
-                LibraryGroup.AUTHOR -> options.authors.singleOrNull() ?: group.title
-                LibraryGroup.TAG -> f.tagIds.singleOrNull()?.let(tags::get) ?: group.title
-                else -> group.title
+                LibraryGroup.STATUS -> if (selected) stringResource(f.readStatus.toUnifiedLibraryFilter().labelRes) else stringResource(group.titleRes)
+                LibraryGroup.FORMAT -> f.fileTypes.singleOrNull()?.name ?: stringResource(group.titleRes)
+                LibraryGroup.AUTHOR -> options.authors.singleOrNull() ?: stringResource(group.titleRes)
+                LibraryGroup.TAG -> f.tagIds.singleOrNull()?.let(tags::get) ?: stringResource(group.titleRes)
+                else -> stringResource(group.titleRes)
             }
             FilterChip(
                 selected, { open = group },
@@ -98,7 +103,7 @@ internal fun LibraryFilterStrip(
                 modifier = Modifier.testTag("Filter${group.name}"),
             )
         }
-        item { TextButton({ onApply(options.clear()) }, enabled = active) { Text("Clear all") } }
+        item { TextButton({ onApply(options.clear()) }, enabled = active) { Text(stringResource(R.string.library_clear_all)) } }
     }
     open?.let { group ->
         LibraryOptionsSheet(group, options, all, searched, folders, tags, { open = null }) {
@@ -139,12 +144,12 @@ private fun LibraryOptionsSheet(
         onDismissRequest = dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Text(group.title, Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(group.titleRes), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleLarge)
         LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().testTag("FilterOptions")) {
             for (part in groups) {
                 if (part == LibraryGroup.FOLDER && folders.isEmpty() && f.sourceFolders.isEmpty()) continue
                 if (group == LibraryGroup.ALL) item {
-                    Text(part.title, Modifier.padding(20.dp, 10.dp), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(part.titleRes), Modifier.padding(20.dp, 10.dp), style = MaterialTheme.typography.titleMedium)
                 }
                 when (part) {
                     LibraryGroup.STORAGE -> items(listOf(null) + LibraryTransfer.entries) { state ->
@@ -167,7 +172,7 @@ private fun LibraryOptionsSheet(
                         Option(Choice(stringResource(layout.labelRes), layout == draft.layout) { draft = draft.copy(layout = layout) }, true)
                     }
                     LibraryGroup.AUTHOR -> {
-                        if (authors.isEmpty()) item { Text("No authors", Modifier.padding(20.dp)) }
+                        if (authors.isEmpty()) item { Text(stringResource(R.string.library_no_authors), Modifier.padding(20.dp)) }
                         items(authors.keys.toList()) { name ->
                             Option(Choice("$name (${authors[name]})", name in draft.authors) {
                                 draft = draft.copy(authors = draft.authors.toggle(name))
@@ -175,7 +180,7 @@ private fun LibraryOptionsSheet(
                         }
                     }
                     LibraryGroup.TAG -> {
-                        if (tags.isEmpty()) item { Text("No tags", Modifier.padding(20.dp)) }
+                        if (tags.isEmpty()) item { Text(stringResource(R.string.library_no_tags), Modifier.padding(20.dp)) }
                         items((tags.keys + f.tagIds).sortedBy { tags[it] }) { id ->
                             Option(Choice("${tags[id] ?: id} (${tagCounts[id] ?: 0})", id in f.tagIds) {
                                 filters(f.copy(tagIds = f.tagIds.toggle(id)))
@@ -183,7 +188,7 @@ private fun LibraryOptionsSheet(
                         }
                     }
                     LibraryGroup.FOLDER -> items((listOf(IN_APP_STORAGE_SOURCE) + folders.map { it.uriString } + f.sourceFolders).distinct()) { uri ->
-                        Option(Choice(if (uri == IN_APP_STORAGE_SOURCE) "App storage" else folders.find { it.uriString == uri }?.name ?: uri, uri in f.sourceFolders) {
+                        Option(Choice(if (uri == IN_APP_STORAGE_SOURCE) stringResource(R.string.opds_download_location_app_storage) else folders.find { it.uriString == uri }?.name ?: uri, uri in f.sourceFolders) {
                             filters(f.copy(sourceFolders = f.sourceFolders.toggle(uri)))
                         })
                     }
@@ -193,8 +198,8 @@ private fun LibraryOptionsSheet(
         }
         HorizontalDivider()
         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton({ draft = draft.clear() }) { Text("Clear all") }
-            Button({ apply(draft) }) { Text("Apply ($count)") }
+            TextButton({ draft = draft.clear() }) { Text(stringResource(R.string.library_clear_all)) }
+            Button({ apply(draft) }) { Text(stringResource(R.string.library_apply_count, count)) }
         }
     }
 }

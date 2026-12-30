@@ -2598,4 +2598,36 @@
     <string name="color_indigo">Indaco</string>
     <string name="color_black">Nero</string>
     <string name="color_white">Bianco</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Già su questo dispositivo.</string>
+    <string name="library_search_sources">Cerca in altre biblioteche</string>
+    <string name="library_no_sources">Nessuna biblioteca OPDS configurata.</string>
+    <string name="library_searching">Ricerca…</string>
+    <string name="library_properties_copied">Proprietà copiate</string>
+    <string name="library_books_updated">Libri aggiornati: %1$d</string>
+    <string name="library_undo_partial">Alcuni libri sono cambiati dopo la copia. Le modifiche successive sono state conservate.</string>
+    <string name="library_what_to_copy">Cosa copiare</string>
+    <string name="library_both">Entrambi</string>
+    <string name="library_shelf">Scaffale</string>
+    <string name="library_filter_shelves">Filtra scaffali</string>
+    <string name="library_filter_book">Filtra per titolo o autore</string>
+    <string name="library_clear_filter">Cancella filtro</string>
+    <string name="library_results">Risultati: %1$d</string>
+    <string name="library_eligible">Libri compatibili: %1$d</string>
+    <string name="library_review_properties">Rivedi proprietà</string>
+    <string name="library_words">Sostituzioni di parole (%1$d)</string>
+    <string name="library_speech">Sostituzioni per la sintesi vocale (%1$d)</string>
+    <string name="library_conflicts">Regole in conflitto: %1$d. Per impostazione predefinita hanno priorità le regole di destinazione.</string>
+    <string name="library_replace_conflicts">Sostituisci regole in conflitto</string>
+    <string name="library_skip_changed">Salta libri con modifiche locali (%1$d)</string>
+    <string name="library_update_summary">Libri da aggiornare: %1$d · Saltati: %2$d</string>
+    <string name="library_copy_changed">Le proprietà sono cambiate. Torna indietro e riapri la finestra di copia.</string>
+    <string name="library_filters">Filtri</string>
+    <string name="library_genre">Genere / tag</string>
+    <string name="library_author">Nome autore</string>
+    <string name="library_no_authors">Nessun autore</string>
+    <string name="library_no_tags">Nessun tag</string>
+    <string name="library_clear_all">Cancella tutto</string>
+    <string name="library_apply_count">Applica (%1$d)</string>
 </resources>

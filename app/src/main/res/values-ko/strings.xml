@@ -2598,4 +2598,36 @@
     <string name="color_indigo">남색</string>
     <string name="color_black">검은색</string>
     <string name="color_white">흰색</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">이미 이 기기에 있습니다.</string>
+    <string name="library_search_sources">다른 라이브러리 검색</string>
+    <string name="library_no_sources">설정된 OPDS 라이브러리가 없습니다.</string>
+    <string name="library_searching">검색 중…</string>
+    <string name="library_properties_copied">속성을 복사했습니다</string>
+    <string name="library_books_updated">업데이트한 책: %1$d권</string>
+    <string name="library_undo_partial">복사 후 일부 책이 변경되었습니다. 이후 편집 내용은 유지했습니다.</string>
+    <string name="library_what_to_copy">복사할 항목</string>
+    <string name="library_both">둘 다</string>
+    <string name="library_shelf">책장</string>
+    <string name="library_filter_shelves">책장 필터링</string>
+    <string name="library_filter_book">제목 또는 저자로 필터링</string>
+    <string name="library_clear_filter">필터 지우기</string>
+    <string name="library_results">결과: %1$d개</string>
+    <string name="library_eligible">대상 도서: %1$d권</string>
+    <string name="library_review_properties">속성 검토</string>
+    <string name="library_words">단어 바꾸기 (%1$d개)</string>
+    <string name="library_speech">음성 합성용 바꾸기 (%1$d개)</string>
+    <string name="library_conflicts">충돌하는 규칙: %1$d개. 기본적으로 대상 책의 규칙이 우선합니다.</string>
+    <string name="library_replace_conflicts">충돌하는 규칙 교체</string>
+    <string name="library_skip_changed">기기에서 변경한 책 건너뛰기 (%1$d권)</string>
+    <string name="library_update_summary">업데이트할 책: %1$d권 · 건너뜀: %2$d권</string>
+    <string name="library_copy_changed">속성이 변경되었습니다. 뒤로 돌아가 복사 대화상자를 다시 여세요.</string>
+    <string name="library_filters">필터</string>
+    <string name="library_genre">장르 / 태그</string>
+    <string name="library_author">저자 이름</string>
+    <string name="library_no_authors">저자 없음</string>
+    <string name="library_no_tags">태그 없음</string>
+    <string name="library_clear_all">모두 지우기</string>
+    <string name="library_apply_count">적용 (%1$d개)</string>
 </resources>

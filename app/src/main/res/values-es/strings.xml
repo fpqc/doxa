@@ -2597,4 +2597,36 @@
     <string name="color_indigo">Índigo</string>
     <string name="color_black">Negro</string>
     <string name="color_white">Blanco</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Ya está en este dispositivo.</string>
+    <string name="library_search_sources">Buscar en bibliotecas adicionales</string>
+    <string name="library_no_sources">No hay bibliotecas OPDS configuradas.</string>
+    <string name="library_searching">Buscando…</string>
+    <string name="library_properties_copied">Propiedades copiadas</string>
+    <string name="library_books_updated">Libros actualizados: %1$d</string>
+    <string name="library_undo_partial">Algunos libros cambiaron después de la copia. Se conservaron los cambios posteriores.</string>
+    <string name="library_what_to_copy">Qué copiar</string>
+    <string name="library_both">Ambos</string>
+    <string name="library_shelf">Estante</string>
+    <string name="library_filter_shelves">Filtrar estantes</string>
+    <string name="library_filter_book">Filtrar por título o autor</string>
+    <string name="library_clear_filter">Borrar filtro</string>
+    <string name="library_results">Resultados: %1$d</string>
+    <string name="library_eligible">Libros compatibles: %1$d</string>
+    <string name="library_review_properties">Revisar propiedades</string>
+    <string name="library_words">Sustituciones de palabras (%1$d)</string>
+    <string name="library_speech">Sustituciones de voz (%1$d)</string>
+    <string name="library_conflicts">Reglas en conflicto: %1$d. Las reglas de destino tienen prioridad de forma predeterminada.</string>
+    <string name="library_replace_conflicts">Reemplazar reglas en conflicto</string>
+    <string name="library_skip_changed">Omitir libros con cambios locales (%1$d)</string>
+    <string name="library_update_summary">Libros por actualizar: %1$d · Omitidos: %2$d</string>
+    <string name="library_copy_changed">Las propiedades cambiaron. Vuelve atrás y abre de nuevo el diálogo de copia.</string>
+    <string name="library_filters">Filtros</string>
+    <string name="library_genre">Género / etiquetas</string>
+    <string name="library_author">Nombre del autor</string>
+    <string name="library_no_authors">Sin autores</string>
+    <string name="library_no_tags">Sin etiquetas</string>
+    <string name="library_clear_all">Borrar todo</string>
+    <string name="library_apply_count">Aplicar (%1$d)</string>
 </resources>

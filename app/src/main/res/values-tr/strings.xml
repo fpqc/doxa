@@ -2600,4 +2600,36 @@
     <string name="color_indigo">Çivit mavisi</string>
     <string name="color_black">Siyah</string>
     <string name="color_white">Beyaz</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Bu cihazda zaten var.</string>
+    <string name="library_search_sources">Diğer kitaplıklarda ara</string>
+    <string name="library_no_sources">OPDS kitaplığı yapılandırılmamış.</string>
+    <string name="library_searching">Aranıyor…</string>
+    <string name="library_properties_copied">Özellikler kopyalandı</string>
+    <string name="library_books_updated">Güncellenen kitaplar: %1$d</string>
+    <string name="library_undo_partial">Bazı kitaplar kopyalamadan sonra değişti. Sonraki düzenlemeler korundu.</string>
+    <string name="library_what_to_copy">Kopyalanacaklar</string>
+    <string name="library_both">İkisi de</string>
+    <string name="library_shelf">Raf</string>
+    <string name="library_filter_shelves">Rafları filtrele</string>
+    <string name="library_filter_book">Başlığa veya yazara göre filtrele</string>
+    <string name="library_clear_filter">Filtreyi temizle</string>
+    <string name="library_results">Sonuçlar: %1$d</string>
+    <string name="library_eligible">Uygun kitaplar: %1$d</string>
+    <string name="library_review_properties">Özellikleri gözden geçir</string>
+    <string name="library_words">Sözcük değişimleri (%1$d)</string>
+    <string name="library_speech">Seslendirme değişimleri (%1$d)</string>
+    <string name="library_conflicts">Çakışan kurallar: %1$d. Varsayılan olarak hedefteki kurallara öncelik verilir.</string>
+    <string name="library_replace_conflicts">Çakışan kuralları değiştir</string>
+    <string name="library_skip_changed">Yerel değişiklikleri olan kitapları atla (%1$d)</string>
+    <string name="library_update_summary">Güncellenecek kitaplar: %1$d · Atlanan: %2$d</string>
+    <string name="library_copy_changed">Özellikler değişti. Geri dönüp kopyalama penceresini yeniden açın.</string>
+    <string name="library_filters">Filtreler</string>
+    <string name="library_genre">Tür / etiketler</string>
+    <string name="library_author">Yazar adı</string>
+    <string name="library_no_authors">Yazar yok</string>
+    <string name="library_no_tags">Etiket yok</string>
+    <string name="library_clear_all">Tümünü temizle</string>
+    <string name="library_apply_count">Uygula (%1$d)</string>
 </resources>

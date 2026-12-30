@@ -3346,4 +3346,39 @@
     <string name="color_indigo">Indigo</string>
     <string name="color_black">Black</string>
     <string name="color_white">White</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Already on this device.</string>
+    <string name="library_search_sources">Search additional libraries</string>
+    <string name="library_no_sources">No OPDS libraries configured.</string>
+    <string name="library_searching">Searching…</string>
+    <string name="library_properties_copied">Properties copied</string>
+    <string name="library_books_updated">Books updated: %1$d</string>
+    <!-- Explanation in the dialog for copying settings between books. -->
+    <string name="library_undo_partial">Some books changed after copying. Later edits were kept.</string>
+    <string name="library_what_to_copy">What to copy</string>
+    <string name="library_both">Both</string>
+    <string name="library_shelf">Shelf</string>
+    <string name="library_filter_shelves">Filter shelves</string>
+    <string name="library_filter_book">Filter title or author</string>
+    <string name="library_clear_filter">Clear filter</string>
+    <string name="library_results">Results: %1$d</string>
+    <string name="library_eligible">Eligible books: %1$d</string>
+    <string name="library_review_properties">Review properties</string>
+    <string name="library_words">Word replacements (%1$d)</string>
+    <string name="library_speech">TTS replacements (%1$d)</string>
+    <!-- Explanation in the dialog for copying settings between books. -->
+    <string name="library_conflicts">Conflicting rules: %1$d. Destination rules take priority by default.</string>
+    <string name="library_replace_conflicts">Replace conflicting rules</string>
+    <string name="library_skip_changed">Skip books with local changes (%1$d)</string>
+    <string name="library_update_summary">Books to update: %1$d · Skipped: %2$d</string>
+    <!-- Explanation in the dialog for copying settings between books. -->
+    <string name="library_copy_changed">Properties changed. Go back and reopen the copy dialog.</string>
+    <string name="library_filters">Filters</string>
+    <string name="library_genre">Genre / tags</string>
+    <string name="library_author">Author name</string>
+    <string name="library_no_authors">No authors</string>
+    <string name="library_no_tags">No tags</string>
+    <string name="library_clear_all">Clear all</string>
+    <string name="library_apply_count">Apply (%1$d)</string>
 </resources>

@@ -61,17 +61,17 @@ internal fun CopyLibraryProperties(
     val undo = receipt
     if (undo != null) {
         AlertDialog(
-            onDismissRequest = close, title = { Text("Properties copied") },
-            text = { Text("Books updated: $copied") },
+            onDismissRequest = close, title = { Text(stringResource(R.string.library_properties_copied)) },
+            text = { Text(stringResource(R.string.library_books_updated, copied)) },
             dismissButton = {
                 TextButton({
                     if (!undo.restore()) android.widget.Toast.makeText(
-                        context, "Some books changed after copying. Later edits were kept.", android.widget.Toast.LENGTH_LONG,
+                        context, context.getString(R.string.library_undo_partial), android.widget.Toast.LENGTH_LONG,
                     ).show()
                     close()
-                }) { Text("Undo") }
+                }) { Text(stringResource(R.string.content_desc_undo)) }
             },
-            confirmButton = { TextButton(close) { Text("Done") } },
+            confirmButton = { TextButton(close) { Text(stringResource(R.string.action_done)) } },
         )
         return
     }
@@ -92,21 +92,25 @@ internal fun CopyLibraryProperties(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ThemedBookCover(source.book, Modifier.size(44.dp, 62.dp), null)
                     Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                        Text("Copy properties to…", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.cl_lib_copy_properties_to), style = MaterialTheme.typography.titleLarge)
                         Text(source.book.cardTitle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    IconButton(close) { Icon(Icons.Default.Close, "Cancel") }
+                    IconButton(close) { Icon(Icons.Default.Close, stringResource(R.string.action_cancel)) }
                 }
-                Text("What to copy", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.library_what_to_copy), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (option in PropertyChoice.entries) {
-                        FilterChip(choice == option, { choice = option }, { Text(option.name) },
+                        FilterChip(choice == option, { choice = option }, { Text(stringResource(when (option) {
+                            PropertyChoice.Both -> R.string.library_both
+                            PropertyChoice.Styles -> R.string.content_desc_text_formatting
+                            PropertyChoice.Replacements -> R.string.reader_replacements
+                        })) },
                             enabled = source.groups(option).supports(source.book))
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(shelfMode, { shelfMode = true }, { Text("Shelf") })
-                    FilterChip(!shelfMode, { shelfMode = false }, { Text("Book") })
+                    FilterChip(shelfMode, { shelfMode = true }, { Text(stringResource(R.string.library_shelf)) })
+                    FilterChip(!shelfMode, { shelfMode = false }, { Text(stringResource(R.string.cl_lib_book)) })
                 }
                 fun search(next: String) {
                     query.value = next
@@ -114,9 +118,9 @@ internal fun CopyLibraryProperties(
                 }
                 OutlinedTextField(
                     query.value, ::search, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(if (shelfMode) "Filter shelves" else "Filter title or author") },
+                    label = { Text(stringResource(if (shelfMode) R.string.library_filter_shelves else R.string.library_filter_book)) },
                     trailingIcon = {
-                        if (query.value.isNotEmpty()) IconButton({ search("") }) { Icon(Icons.Default.Close, "Clear filter") }
+                        if (query.value.isNotEmpty()) IconButton({ search("") }) { Icon(Icons.Default.Close, stringResource(R.string.library_clear_filter)) }
                     },
                 )
                 val results = remember(shelfMode, collections, books, query.value) {
@@ -125,8 +129,8 @@ internal fun CopyLibraryProperties(
                         DestinationBooks(it.cardTitle(), listOf(it), false)
                     }
                 }
-                Text("Results: ${results.size}", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
-                if (results.isEmpty() && query.value.isNotBlank()) TextButton({ search("") }) { Text("Clear filter") }
+                Text(stringResource(R.string.library_results, results.size), Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
+                if (results.isEmpty() && query.value.isNotBlank()) TextButton({ search("") }) { Text(stringResource(R.string.library_clear_filter)) }
                 LazyColumn(Modifier.weight(1f), state = scroll) {
                     items(results) { result ->
                         Row(
@@ -139,7 +143,7 @@ internal fun CopyLibraryProperties(
                             Column(Modifier.padding(start = 12.dp)) {
                                 Text(result.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    if (result.shelf) "Eligible books: ${result.items.size}" else result.items.first().author.orEmpty(),
+                                    if (result.shelf) stringResource(R.string.library_eligible, result.items.size) else result.items.first().author.orEmpty(),
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
@@ -169,7 +173,7 @@ private fun PropertyReview(
     val plan = remember(selected, skip, replace) { source.review(target.items, selected, skip, replace) }
     AlertDialog(
         onDismissRequest = back,
-        title = { Text("Review properties") },
+        title = { Text(stringResource(R.string.library_review_properties)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("${source.book.cardTitle()} → ${target.name}", style = MaterialTheme.typography.titleMedium)
@@ -184,30 +188,30 @@ private fun PropertyReview(
                     if (masked.isNotEmpty()) Text(stringResource(R.string.style_masked, masked.joinToString()))
                 }
                 if (groups.words || groups.speech) {
-                    PropertyCheck("Word replacements (${source.rules.words.size})", selected.words, groups.words && supported) {
+                    PropertyCheck(stringResource(R.string.library_words, source.rules.words.size), selected.words, groups.words && supported) {
                         selected = selected.copy(words = it)
                     }
-                    PropertyCheck("TTS replacements (${source.rules.speech.size})", selected.speech, groups.speech) {
+                    PropertyCheck(stringResource(R.string.library_speech, source.rules.speech.size), selected.speech, groups.speech) {
                         selected = selected.copy(speech = it)
                     }
                 }
                 if (plan.conflicts > 0) {
-                    Text("Conflicting rules: ${plan.conflicts}. Destination rules take priority by default.")
-                    PropertyCheck("Replace conflicting rules", replace) { replace = it }
+                    Text(stringResource(R.string.library_conflicts, plan.conflicts))
+                    PropertyCheck(stringResource(R.string.library_replace_conflicts), replace) { replace = it }
                 }
                 if (target.shelf && plan.customized > 0) {
-                    PropertyCheck("Skip books with local changes (${plan.customized})", skip) { skip = it }
+                    PropertyCheck(stringResource(R.string.library_skip_changed, plan.customized), skip) { skip = it }
                 }
-                Text("Books to update: ${plan.count} · Skipped: ${if (skip) plan.customized else 0}")
-                if (changed) Text("Properties changed. Go back and reopen the copy dialog.")
+                Text(stringResource(R.string.library_update_summary, plan.count, if (skip) plan.customized else 0))
+                if (changed) Text(stringResource(R.string.library_copy_changed))
             }
         },
-        dismissButton = { TextButton(back) { Text("Back") } },
+        dismissButton = { TextButton(back) { Text(stringResource(R.string.action_back)) } },
         confirmButton = {
             Button({
                 val undo = plan.applyOnce()
                 if (undo == null) changed = true else applied(plan.count, undo)
-            }, enabled = plan.count > 0 && !changed) { Text("Apply") }
+            }, enabled = plan.count > 0 && !changed) { Text(stringResource(R.string.action_apply)) }
         },
     )
 }

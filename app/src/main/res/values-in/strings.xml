@@ -2599,4 +2599,36 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="color_indigo">Nila</string>
     <string name="color_black">Hitam</string>
     <string name="color_white">Putih</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Sudah ada di perangkat ini.</string>
+    <string name="library_search_sources">Cari di perpustakaan lain</string>
+    <string name="library_no_sources">Belum ada perpustakaan OPDS yang disiapkan.</string>
+    <string name="library_searching">Mencari…</string>
+    <string name="library_properties_copied">Properti disalin</string>
+    <string name="library_books_updated">Buku yang diperbarui: %1$d</string>
+    <string name="library_undo_partial">Beberapa buku berubah setelah penyalinan. Perubahan setelahnya tetap disimpan.</string>
+    <string name="library_what_to_copy">Yang akan disalin</string>
+    <string name="library_both">Keduanya</string>
+    <string name="library_shelf">Rak</string>
+    <string name="library_filter_shelves">Filter rak</string>
+    <string name="library_filter_book">Filter judul atau penulis</string>
+    <string name="library_clear_filter">Hapus filter</string>
+    <string name="library_results">Hasil: %1$d</string>
+    <string name="library_eligible">Buku yang memenuhi syarat: %1$d</string>
+    <string name="library_review_properties">Tinjau properti</string>
+    <string name="library_words">Penggantian kata (%1$d)</string>
+    <string name="library_speech">Penggantian untuk TTS (%1$d)</string>
+    <string name="library_conflicts">Aturan yang bertentangan: %1$d. Secara default, aturan tujuan diprioritaskan.</string>
+    <string name="library_replace_conflicts">Ganti aturan yang bertentangan</string>
+    <string name="library_skip_changed">Lewati buku dengan perubahan lokal (%1$d)</string>
+    <string name="library_update_summary">Buku untuk diperbarui: %1$d · Dilewati: %2$d</string>
+    <string name="library_copy_changed">Properti berubah. Kembali dan buka lagi dialog penyalinan.</string>
+    <string name="library_filters">Filter</string>
+    <string name="library_genre">Genre / tag</string>
+    <string name="library_author">Nama penulis</string>
+    <string name="library_no_authors">Tidak ada penulis</string>
+    <string name="library_no_tags">Tidak ada tag</string>
+    <string name="library_clear_all">Hapus semua</string>
+    <string name="library_apply_count">Terapkan (%1$d)</string>
 </resources>

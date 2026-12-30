@@ -2597,4 +2597,36 @@
     <string name="color_indigo">जामुनी नीला</string>
     <string name="color_black">काला</string>
     <string name="color_white">सफ़ेद</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">इस डिवाइस पर पहले से है।</string>
+    <string name="library_search_sources">दूसरी लाइब्रेरी में खोजें</string>
+    <string name="library_no_sources">कोई OPDS लाइब्रेरी सेट अप नहीं की गई है।</string>
+    <string name="library_searching">खोज जारी है…</string>
+    <string name="library_properties_copied">गुण कॉपी हो गए</string>
+    <string name="library_books_updated">अपडेट की गई किताबें: %1$d</string>
+    <string name="library_undo_partial">कॉपी करने के बाद कुछ किताबें बदली गईं। बाद के बदलाव रखे गए हैं।</string>
+    <string name="library_what_to_copy">क्या कॉपी करें</string>
+    <string name="library_both">दोनों</string>
+    <string name="library_shelf">शेल्फ़</string>
+    <string name="library_filter_shelves">शेल्फ़ फ़िल्टर करें</string>
+    <string name="library_filter_book">शीर्षक या लेखक से फ़िल्टर करें</string>
+    <string name="library_clear_filter">फ़िल्टर हटाएँ</string>
+    <string name="library_results">नतीजे: %1$d</string>
+    <string name="library_eligible">उपयुक्त किताबें: %1$d</string>
+    <string name="library_review_properties">गुण जाँचें</string>
+    <string name="library_words">शब्द बदलने के नियम (%1$d)</string>
+    <string name="library_speech">पढ़कर सुनाने के लिए बदलाव (%1$d)</string>
+    <string name="library_conflicts">टकराने वाले नियम: %1$d। डिफ़ॉल्ट रूप से लक्ष्य किताब के नियमों को प्राथमिकता मिलती है।</string>
+    <string name="library_replace_conflicts">टकराने वाले नियम बदलें</string>
+    <string name="library_skip_changed">स्थानीय बदलावों वाली किताबें छोड़ें (%1$d)</string>
+    <string name="library_update_summary">अपडेट करने वाली किताबें: %1$d · छोड़ी गईं: %2$d</string>
+    <string name="library_copy_changed">गुण बदल गए हैं। वापस जाकर कॉपी करने का डायलॉग दोबारा खोलें।</string>
+    <string name="library_filters">फ़िल्टर</string>
+    <string name="library_genre">शैली / टैग</string>
+    <string name="library_author">लेखक का नाम</string>
+    <string name="library_no_authors">कोई लेखक नहीं</string>
+    <string name="library_no_tags">कोई टैग नहीं</string>
+    <string name="library_clear_all">सभी हटाएँ</string>
+    <string name="library_apply_count">लागू करें (%1$d)</string>
 </resources>

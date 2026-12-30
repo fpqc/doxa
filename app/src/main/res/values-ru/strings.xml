@@ -2980,4 +2980,36 @@
     <string name="color_indigo">Индиго</string>
     <string name="color_black">Чёрный</string>
     <string name="color_white">Белый</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Уже на этом устройстве.</string>
+    <string name="library_search_sources">Искать в других библиотеках</string>
+    <string name="library_no_sources">Библиотеки OPDS не настроены.</string>
+    <string name="library_searching">Поиск…</string>
+    <string name="library_properties_copied">Свойства скопированы</string>
+    <string name="library_books_updated">Обновлено книг: %1$d</string>
+    <string name="library_undo_partial">Некоторые книги изменились после копирования. Более поздние правки сохранены.</string>
+    <string name="library_what_to_copy">Что копировать</string>
+    <string name="library_both">Оба варианта</string>
+    <string name="library_shelf">Полка</string>
+    <string name="library_filter_shelves">Фильтр полок</string>
+    <string name="library_filter_book">Фильтр по названию или автору</string>
+    <string name="library_clear_filter">Сбросить фильтр</string>
+    <string name="library_results">Результаты: %1$d</string>
+    <string name="library_eligible">Подходящих книг: %1$d</string>
+    <string name="library_review_properties">Проверить свойства</string>
+    <string name="library_words">Замены слов (%1$d)</string>
+    <string name="library_speech">Замены для озвучивания (%1$d)</string>
+    <string name="library_conflicts">Конфликтующих правил: %1$d. По умолчанию приоритет имеют правила целевой книги.</string>
+    <string name="library_replace_conflicts">Заменить конфликтующие правила</string>
+    <string name="library_skip_changed">Пропустить книги с локальными изменениями (%1$d)</string>
+    <string name="library_update_summary">Книг к обновлению: %1$d · Пропущено: %2$d</string>
+    <string name="library_copy_changed">Свойства изменились. Вернитесь и снова откройте окно копирования.</string>
+    <string name="library_filters">Фильтры</string>
+    <string name="library_genre">Жанр / теги</string>
+    <string name="library_author">Имя автора</string>
+    <string name="library_no_authors">Нет авторов</string>
+    <string name="library_no_tags">Нет тегов</string>
+    <string name="library_clear_all">Сбросить всё</string>
+    <string name="library_apply_count">Применить (%1$d)</string>
 </resources>

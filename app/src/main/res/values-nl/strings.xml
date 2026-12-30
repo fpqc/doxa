@@ -2599,4 +2599,36 @@
     <string name="color_indigo">Indigo</string>
     <string name="color_black">Zwart</string>
     <string name="color_white">Wit</string>
+
+    <!-- Library search, property copying and filter controls. -->
+    <string name="library_already_local">Staat al op dit apparaat.</string>
+    <string name="library_search_sources">Andere bibliotheken doorzoeken</string>
+    <string name="library_no_sources">Geen OPDS-bibliotheken ingesteld.</string>
+    <string name="library_searching">Zoeken…</string>
+    <string name="library_properties_copied">Eigenschappen gekopieerd</string>
+    <string name="library_books_updated">Bijgewerkte boeken: %1$d</string>
+    <string name="library_undo_partial">Sommige boeken zijn na het kopiëren gewijzigd. Latere wijzigingen zijn behouden.</string>
+    <string name="library_what_to_copy">Wat wil je kopiëren?</string>
+    <string name="library_both">Beide</string>
+    <string name="library_shelf">Boekenplank</string>
+    <string name="library_filter_shelves">Boekenplanken filteren</string>
+    <string name="library_filter_book">Filteren op titel of auteur</string>
+    <string name="library_clear_filter">Filter wissen</string>
+    <string name="library_results">Resultaten: %1$d</string>
+    <string name="library_eligible">Geschikte boeken: %1$d</string>
+    <string name="library_review_properties">Eigenschappen controleren</string>
+    <string name="library_words">Woordvervangingen (%1$d)</string>
+    <string name="library_speech">Vervangingen voor spraaksynthese (%1$d)</string>
+    <string name="library_conflicts">Conflicterende regels: %1$d. Standaard hebben de regels van het doel voorrang.</string>
+    <string name="library_replace_conflicts">Conflicterende regels vervangen</string>
+    <string name="library_skip_changed">Boeken met lokale wijzigingen overslaan (%1$d)</string>
+    <string name="library_update_summary">Bij te werken boeken: %1$d · Overgeslagen: %2$d</string>
+    <string name="library_copy_changed">De eigenschappen zijn gewijzigd. Ga terug en open het kopieervenster opnieuw.</string>
+    <string name="library_filters">Filteren</string>
+    <string name="library_genre">Genre / labels</string>
+    <string name="library_author">Naam van auteur</string>
+    <string name="library_no_authors">Geen auteurs</string>
+    <string name="library_no_tags">Geen labels</string>
+    <string name="library_clear_all">Alles wissen</string>
+    <string name="library_apply_count">Toepassen (%1$d)</string>
 </resources>

@@ -315,7 +315,7 @@ fun OpdsTab(
             if (uiState.isLoading) CircularProgressIndicator()
             uiState.errorMessage?.let { message ->
                 Text(message)
-                androidx.compose.material3.TextButton(onClick = opdsViewModel::loadCatalogs) { Text("Retry") }
+                androidx.compose.material3.TextButton(onClick = opdsViewModel::loadCatalogs) { Text(stringResource(R.string.cl_lib_retry)) }
             }
         }
         return
