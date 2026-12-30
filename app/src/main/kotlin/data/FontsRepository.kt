@@ -24,6 +24,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import io.github.fpqc.doxa.ReaderFontDiagnosticsTag
 import io.github.fpqc.doxa.readerFontDiagnosticSummary
@@ -33,12 +35,12 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
-private const val FONTS_DIR = "custom_fonts"
 private const val MAX_IMPORTED_FONT_BASENAME_LENGTH = 120
 
 class FontsRepository(private val context: Context) {
     private val fontDao = AppDatabase.getDatabase(context).customFontDao()
-    private val fontsDir = File(context.filesDir, FONTS_DIR)
+    private val files = context.filesDir
+    private val fontsDir = File(files, FONTS_DIR)
 
     init {
         if (!fontsDir.exists()) {
@@ -47,11 +49,13 @@ class FontsRepository(private val context: Context) {
     }
 
     fun getAllFonts(): Flow<List<CustomFontEntity>> = fontDao.getAllFonts()
+        .map { fonts -> fonts.map(files::transferredFont) }
+        .flowOn(Dispatchers.IO)
 
-    suspend fun getAllFontsForSync(): List<CustomFontEntity> = fontDao.getAllFontsIncludingDeleted()
+    suspend fun getAllFontsForSync(): List<CustomFontEntity> =
+        fontDao.getAllFontsIncludingDeleted().map(files::transferredFont)
 
-    @Suppress("unused")
-    suspend fun getFontById(id: String): CustomFontEntity? = fontDao.getFontById(id)
+    suspend fun getFontById(id: String): CustomFontEntity? = fontDao.getFontById(id)?.let(files::transferredFont)
 
     // Used when downloading from cloud
     fun getFontFile(fileName: String): File {
@@ -127,7 +131,7 @@ class FontsRepository(private val context: Context) {
     }
 
     suspend fun deleteFont(fontId: String) = withContext(Dispatchers.IO) {
-        val font = fontDao.getFontById(fontId) ?: return@withContext
+        val font = getFontById(fontId) ?: return@withContext
         fontDao.markAsDeleted(fontId)
 
         // We delete the file locally to save space, but keep the DB entry as tombstone for sync
@@ -139,7 +143,7 @@ class FontsRepository(private val context: Context) {
     }
 
     suspend fun deletePermanently(fontId: String) = withContext(Dispatchers.IO) {
-        val font = fontDao.getFontById(fontId)
+        val font = getFontById(fontId)
         font?.let {
             val file = File(it.path)
             if(file.exists()) file.delete()

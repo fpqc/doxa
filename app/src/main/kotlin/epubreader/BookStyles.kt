@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import io.github.fpqc.doxa.EPUB_READER_FILE_TYPES
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.transferredTypeface
 import io.github.fpqc.doxa.loadEpubTextureTransparency
 import io.github.fpqc.doxa.loadReaderThemeId
 import io.github.fpqc.doxa.saveReaderThemeId
@@ -152,7 +153,10 @@ internal class BookStyles(private val context: Context) {
 
     fun overrides(): Map<StyleField, Any> {
         val values = prefs.all
-        return StyleField.entries.filterNot { it.tab == FormatTab.Themes }.mapNotNull { field -> values[field.overrideKey]?.let { field to it } }.toMap()
+        return StyleField.entries.filterNot { it.tab == FormatTab.Themes }.mapNotNull { field ->
+            val value = values[field.overrideKey] ?: return@mapNotNull null
+            field to if (field == StyleField.Typeface && value is String) context.filesDir.transferredTypeface(value) else value
+        }.toMap()
     }
 
     fun setOverrides(values: Map<StyleField, Any?>) =

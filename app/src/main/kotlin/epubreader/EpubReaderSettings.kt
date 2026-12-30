@@ -113,6 +113,7 @@ import androidx.core.content.edit
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.ReaderFontDiagnosticsTag
 import io.github.fpqc.doxa.data.CustomFontEntity
+import io.github.fpqc.doxa.data.transferredTypeface
 import io.github.fpqc.doxa.readerModalMaxHeightDp
 import io.github.fpqc.doxa.readerFontDiagnosticSummary
 import io.github.fpqc.doxa.supportedFontMimeTypes
@@ -482,7 +483,7 @@ fun loadFormatSettings(context: Context, bookId: String, isLocal: Boolean): Form
     }
 
     val (font, customPath) = if (savedFontVal.startsWith("custom|")) {
-        Pair(ReaderFont.ORIGINAL, savedFontVal.substringAfter("custom|"))
+        Pair(ReaderFont.ORIGINAL, context.filesDir.transferredTypeface(savedFontVal).substringAfter("custom|"))
     } else {
         Pair(ReaderFont.entries.find { it.id == savedFontVal } ?: ReaderFont.ORIGINAL, null)
     }

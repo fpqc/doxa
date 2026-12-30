@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
+import io.github.fpqc.doxa.data.transferredTexture
 import io.github.fpqc.doxa.epubreader.PREF_CUSTOM_THEMES
 import io.github.fpqc.doxa.epubreader.PREF_READER_THEME
 import io.github.fpqc.doxa.shared.ReaderTextureFilePrefix
@@ -124,7 +125,7 @@ fun loadCustomThemes(context: Context): List<ReaderTheme> {
                     backgroundColor = Color(obj.getInt("bgColor")),
                     textColor = Color(obj.getInt("textColor")),
                     isDark = obj.getBoolean("isDark"),
-                    textureId = if (obj.has("textureId")) obj.getString("textureId") else null,
+                    textureId = if (obj.has("textureId")) context.filesDir.transferredTexture(obj.getString("textureId")) else null,
                     isCustom = true
                 )
             )
