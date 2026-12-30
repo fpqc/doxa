@@ -753,7 +753,8 @@ data class MobileEpubManifestItem(
 // rows and the dropped opening until they are re-extracted, so re-extract them once.
 // 7 -> 8: refresh cached chapter labels and nesting from EPUB 3 navigation documents.
 // 11 -> 12: rebuild spines and TOCs that omitted or misidentified plus-named chapters.
-const val MOBILE_EPUB_EXTRACTION_CACHE_VERSION = 12
+// 12 -> 13: refresh chapter lengths and heading labels after empty XHTML title recovery.
+const val MOBILE_EPUB_EXTRACTION_CACHE_VERSION = 13
 
 @Serializable
 data class MobileEpubExtractionCacheManifest(

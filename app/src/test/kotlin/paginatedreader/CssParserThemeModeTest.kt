@@ -9,6 +9,20 @@ import org.junit.Test
 
 class CssParserThemeModeTest {
     @Test
+    fun emptyXhtmlHeadElementsLeaveChapterTextInTheBody() {
+        for (head in listOf("<title/>", "<style />", "<script src='lib.js'/>")) {
+            val html = "<html><head>$head</head><body><h1>Chapter</h1><p>Prose.</p></body></html>"
+            val document = parseBookHtml(html)
+            assertEquals(head, "Chapter Prose.", document.body().text())
+            assertEquals(head, "Chapter Prose.", parseBookHtml(document.outerHtml()).body().text())
+        }
+        assertEquals("After.", parseBookHtml("<body><textarea/><p>After.</p></body>").body().text())
+        val normal = parseBookHtml("<title>Book &amp; Co.</title><style>p { color: red }</style><p>Prose.</p>")
+        assertEquals("Book & Co.", normal.title())
+        assertEquals("Prose.", normal.body().text())
+    }
+
+    @Test
     fun emptyXhtmlChapterTargetDoesNotTurnProseIntoLinks() {
         val html = """<h2><a id="chapter"/>Chapter IX</h2>
             <p>First paragraph.</p><p>Second <a href="#chapter">return</a>.</p>"""
