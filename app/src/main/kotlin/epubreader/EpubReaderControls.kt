@@ -659,7 +659,7 @@ fun EpubReaderPageSlider(
         epubSliderStepForBookPage(bookPage, isTwoPageSpread, totalBookPageCount)
     }
 
-    // Keep the entire thumb above the footer even at the end of the fade.
+    // Keep the thumb close to its track throughout the fade.
     val travel = with(LocalDensity.current) { 12.dp.roundToPx() }
     AnimatedVisibility(
         visible = isVisible,

@@ -49,6 +49,7 @@ import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.EpubChapter
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.IPaginator
+import io.github.fpqc.doxa.paginatedreader.SpreadReadout
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalReaderScreen
@@ -142,6 +143,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     paginatedJump: PaginatedJump,
     verticalPreview: EpubOverviewReturn? = null,
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
+    spreadLabel: @Composable (Int) -> Unit,
     bookmarkCorner: @Composable (Int) -> Unit = {},
     onOverviewPageSelected: ((Int) -> Unit)?,
     turnReaderPage: suspend (Int) -> Unit,
@@ -460,18 +462,10 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                         val pageInfoReserve = if (
                             shouldReserveEpubPageInfoBarSpace(prefs.pageInfoMode, showBars, false)
                         ) pageInfoBarHeight else 0.dp
-                        val contentTopPadding = if (prefs.pageInfoPosition == PageInfoPosition.TOP) pageInfoReserve else 0.dp
-                        val contentBottomPadding = if (prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoReserve else 0.dp
-                        // Chrome paints over the page. Reserving its height in the page
-                        // box left a blank band above every page, even with chrome
-                        // hidden, so the pager keeps the full page height and the
-                        // transient chrome simply draws on top. Page position and page
-                        // breaks stay fixed when chrome toggles.
+                        // The spread owns the reserve so its paper fills the entire turn.
                         BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(top = contentTopPadding)
-                                .padding(bottom = contentBottomPadding)
                                 .offset { IntOffset(0, overviewOffset.roundToPx()) }
                                 .then(if (tapHint != null && onOverviewPageSelected == null && !showBars &&
                                     !navigation.showFormatAdjustmentBars && prefs.tapToNavigateEnabled
@@ -483,6 +477,9 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 isPagerInitialized = isPagerInitialized,
                                 paginatedJump = paginatedJump,
                                 captureOverviewPage = captureOverviewPage,
+                                readout = remember(pageInfoReserve, prefs.pageInfoPosition, spreadLabel) {
+                                    SpreadReadout(pageInfoReserve, prefs.pageInfoPosition == PageInfoPosition.TOP, spreadLabel)
+                                },
                                 bookmarkCorner = bookmarkCorner,
                                 onOverviewPageSelected = onOverviewPageSelected,
                                 overviewAnimationMillis = motionPolicy.durationMillis(220),

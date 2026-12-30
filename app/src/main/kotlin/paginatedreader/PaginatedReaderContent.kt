@@ -215,6 +215,7 @@ internal fun PaginatedReaderContent(
     paginatedJump: PaginatedJump,
     residentTurnAnimation: Boolean = isPageTurnAnimationEnabled,
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
+    readout: SpreadReadout = SpreadReadout(),
     bookmarkCorner: @Composable (Int) -> Unit = {},
     onOverviewPageSelected: ((Int) -> Unit)? = null,
     overviewAnimationMillis: Int = 220,
@@ -2072,35 +2073,37 @@ internal fun PaginatedReaderContent(
                                 "spread_slot spread=$spreadIndex books=$spreadBookPages totalBook=$totalBookPageCount twoPage=$isTwoPageSpread"
                             )
                         }
-                        // Capture the first book page before any pager zoom or curl, even in RTL.
-                        val preview = captureOverviewPage(spreadIndex)
-                        if (!isTwoPageSpread) {
-                            if (spreadBookPages.isNotEmpty()) SpreadBookPage(
-                                bookPageIndex = spreadBookPages.first(),
-                                previewModifier = preview,
-                                containerModifier = Modifier.fillMaxSize(),
-                                readingBookmarkSpread = spreadIndex.takeIf { reading }
-                            )
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                val rightPage = if (LocalLayoutDirection.current == LayoutDirection.Rtl) spreadBookPages.firstOrNull() else spreadBookPages.lastOrNull()
-                                spreadBookPages.forEachIndexed { index, bookPage ->
-                                    if (index > 0) {
-                                        SpreadGutter(spreadGutterDp, reading) {
-                                            activeSelection = null
-                                            taps.tap(null)
+                        readout.Frame(spreadIndex) {
+                            // Capture the first book page before any pager zoom or curl, even in RTL.
+                            val preview = captureOverviewPage(spreadIndex)
+                            if (!isTwoPageSpread) {
+                                if (spreadBookPages.isNotEmpty()) SpreadBookPage(
+                                    bookPageIndex = spreadBookPages.first(),
+                                    previewModifier = preview,
+                                    containerModifier = Modifier.fillMaxSize(),
+                                    readingBookmarkSpread = spreadIndex.takeIf { reading }
+                                )
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    val rightPage = if (LocalLayoutDirection.current == LayoutDirection.Rtl) spreadBookPages.firstOrNull() else spreadBookPages.lastOrNull()
+                                    spreadBookPages.forEachIndexed { index, bookPage ->
+                                        if (index > 0) {
+                                            SpreadGutter(spreadGutterDp, reading) {
+                                                activeSelection = null
+                                                taps.tap(null)
+                                            }
                                         }
-                                    }
-                                    key(bookPage) {
-                                        SpreadBookPage(
-                                            bookPageIndex = bookPage,
-                                            previewModifier = if (bookPage == spreadBookPages.minOrNull()) preview else Modifier,
-                                            containerModifier = Modifier.weight(1f).fillMaxHeight(),
-                                            readingBookmarkSpread = spreadIndex.takeIf { reading && bookPage == rightPage }
-                                        )
+                                        key(bookPage) {
+                                            SpreadBookPage(
+                                                bookPageIndex = bookPage,
+                                                previewModifier = if (bookPage == spreadBookPages.minOrNull()) preview else Modifier,
+                                                containerModifier = Modifier.weight(1f).fillMaxHeight(),
+                                                readingBookmarkSpread = spreadIndex.takeIf { reading && bookPage == rightPage }
+                                            )
+                                        }
                                     }
                                 }
                             }

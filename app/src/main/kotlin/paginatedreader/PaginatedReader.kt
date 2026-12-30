@@ -163,6 +163,7 @@ internal fun PaginatedReaderScreen(
     isPageTurnAnimationEnabled: Boolean,
     paginatedJump: PaginatedJump,
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
+    readout: SpreadReadout = SpreadReadout(),
     bookmarkCorner: @Composable (Int) -> Unit = {},
     onOverviewPageSelected: ((Int) -> Unit)? = null,
     overviewAnimationMillis: Int = 220,
@@ -275,11 +276,12 @@ internal fun PaginatedReaderScreen(
         val currentPaginatorRef = remember { mutableStateOf<IPaginator?>(null) }
         val latestFallbackLocatorForReconfiguration by rememberUpdatedState(fallbackLocatorForReconfiguration)
 
+        val bodyConstraints = readout.bodyConstraints(this.constraints, LocalDensity.current)
         var previousConstraints by remember {
-            mutableStateOf(this.constraints)
+            mutableStateOf(bodyConstraints)
         }
 
-        if (previousConstraints != this.constraints) {
+        if (previousConstraints != bodyConstraints) {
             val activePaginator = currentPaginatorRef.value
             val currentPage = pagerState.currentPage
             val totalBookPages = (activePaginator as? BookPaginator)?.totalPageCount ?: 0
@@ -296,7 +298,7 @@ internal fun PaginatedReaderScreen(
             - Current Page: $currentPage
             - Saved Locator: $locator
         """.trimIndent())
-            previousConstraints = this.constraints
+            previousConstraints = bodyConstraints
         }
 
         // Two-page split view toggle: the pager speaks spreads while the
@@ -438,23 +440,23 @@ internal fun PaginatedReaderScreen(
         // geometry. This repaginates (more, narrower pages) via textConstraints.
         val spreadGutterPx = with(density) { debouncedGutterDp.dp.roundToPx() }
         val pageSlotMaxWidthPx = if (isTwoPageSpread) {
-            ((this.constraints.maxWidth - spreadGutterPx) / 2).coerceAtLeast(1)
+            ((bodyConstraints.maxWidth - spreadGutterPx) / 2).coerceAtLeast(1)
         } else {
-            this.constraints.maxWidth
+            bodyConstraints.maxWidth
         }
         val effectiveReaderPadding =
-            remember(this.constraints, density, requestedHorizontalPadding, requestedVerticalPadding, pageSlotMaxWidthPx) {
+            remember(bodyConstraints, density, requestedHorizontalPadding, requestedVerticalPadding, pageSlotMaxWidthPx) {
                 val requestedHorizontalPaddingPx = with(density) { requestedHorizontalPadding.roundToPx() }
                 val requestedVerticalPaddingPx = with(density) { requestedVerticalPadding.roundToPx() }
                 val minReadableWidthPx = with(density) { 96.dp.roundToPx() }
                     .coerceAtMost(pageSlotMaxWidthPx)
                 val minReadableHeightPx = with(density) { 160.dp.roundToPx() }
-                    .coerceAtMost(this.constraints.maxHeight)
+                    .coerceAtMost(bodyConstraints.maxHeight)
                 val horizontalPaddingPx = requestedHorizontalPaddingPx.coerceAtMost(
                     ((pageSlotMaxWidthPx - minReadableWidthPx) / 2).coerceAtLeast(0)
                 )
                 val verticalPaddingPx = requestedVerticalPaddingPx.coerceAtMost(
-                    ((this.constraints.maxHeight - minReadableHeightPx) / 2).coerceAtLeast(0)
+                    ((bodyConstraints.maxHeight - minReadableHeightPx) / 2).coerceAtLeast(0)
                 )
                 with(density) {
                     horizontalPaddingPx.toDp() to verticalPaddingPx.toDp()
@@ -464,14 +466,14 @@ internal fun PaginatedReaderScreen(
         val verticalPadding = effectiveReaderPadding.second
 
         val textConstraints =
-            remember(this.constraints, density, horizontalPadding, verticalPadding, pageSlotMaxWidthPx) {
+            remember(bodyConstraints, density, horizontalPadding, verticalPadding, pageSlotMaxWidthPx) {
                 val horizontalPaddingPx = with(density) { horizontalPadding.roundToPx() }
                 val verticalPaddingPx = with(density) { verticalPadding.roundToPx() }
-                val finalConstraints = this.constraints.copy(
+                val finalConstraints = bodyConstraints.copy(
                     minWidth = 0,
                     maxWidth = (pageSlotMaxWidthPx - (2 * horizontalPaddingPx)).coerceAtLeast(1),
                     minHeight = 0,
-                    maxHeight = (this.constraints.maxHeight - (2 * verticalPaddingPx)).coerceAtLeast(1)
+                    maxHeight = (bodyConstraints.maxHeight - (2 * verticalPaddingPx)).coerceAtLeast(1)
                 )
                 finalConstraints
             }
@@ -816,6 +818,7 @@ internal fun PaginatedReaderScreen(
             residentTurnAnimation = isPageTurnAnimationEnabled,
             paginatedJump = paginatedJump,
             captureOverviewPage = captureOverviewPage,
+            readout = readout,
             bookmarkCorner = bookmarkCorner,
             onOverviewPageSelected = onOverviewPageSelected,
             overviewAnimationMillis = overviewAnimationMillis,

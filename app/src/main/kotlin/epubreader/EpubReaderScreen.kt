@@ -3042,6 +3042,34 @@ internal fun EpubReaderHost(
         showDictionaryUpsellDialogState = showDictionaryUpsellDialogState,
     )
 
+    var showingBookPages by rememberSaveable(bookId) { mutableStateOf(false) }
+    val floatingPageInfo = currentRenderMode == RenderMode.VERTICAL_SCROLL && isPageInfoVisible
+    val spreadLabel: @Composable (Int) -> Unit = { spread ->
+        val book = paginator as? BookPaginator
+        if (isPageInfoVisible && book != null && pageWaitState.showFooter()) {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(pageInfoBarHeight)
+                    .background(effectiveBg).then(activeTextureModifier)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .padding(
+                        start = SharedReaderPageInfoBarSidePadding + pageInfoCornerClearance.start,
+                        end = SharedReaderPageInfoBarSidePadding + pageInfoCornerClearance.end,
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                val ink = effectiveText.copy(alpha = 0.8f)
+                if (pageWaitState == PageWait.COUNTING) {
+                    Text(paginationLabel(countingProgress), style = MaterialTheme.typography.labelMedium, color = ink)
+                } else {
+                    EpubSpreadReadout(
+                        book, spread, isTwoPageSpread, chapters, activeSection, bookProgress,
+                        landing, paginatedPagerState.settledPage == spread, ink, showingBookPages,
+                    ) { showingBookPages = !showingBookPages }
+                }
+            }
+        }
+    }
+
     // Keep the render callbacks out of the already large scaffold content method.
     val renderSurfaces: @Composable () -> Unit = {
         renderState.EpubReaderRenderSurfaces(
@@ -3091,6 +3119,7 @@ internal fun EpubReaderHost(
                 }
                 androidx.compose.runtime.key(page) { page?.capture() ?: Modifier }
             },
+            spreadLabel = spreadLabel,
             bookmarkCorner = { spread ->
                 if (pageWaitState == PageWait.NONE) EpubBookmarkRibbon(bookmarkOnSpread(spread) != null, motionPolicy.reduceMotion) {
                     toggleSpreadBookmark(spread)
@@ -3593,7 +3622,7 @@ internal fun EpubReaderHost(
                 nativeVerticalTotalPages = nativeVerticalTotalPages,
                 sliderBottomPadding = sliderBottomPadding,
                 // Keep space for a synced info row until the slider finishes exiting.
-                isPageInfoVisible = shouldShowEpubPageInfoBar(prefs.pageInfoMode, showBars || rsvpPages == null),
+                isPageInfoVisible = floatingPageInfo,
                 pageInfoPosition = prefs.pageInfoPosition,
                 pageInfoBarHeight = pageInfoBarHeight,
                 colors = epubReaderSliderColors,
@@ -3871,7 +3900,6 @@ internal fun EpubReaderHost(
                     } else {
                         0.dp
                     }
-                var showingBookPages by rememberSaveable(bookId) { mutableStateOf(false) }
 
                 // Page Info Bar (Vertical)
                 AnimatedVisibility(
@@ -3938,125 +3966,6 @@ internal fun EpubReaderHost(
                             else -> "—"
                         }
                         EpubPageInfoRow(pageText, progressText, effectiveText.copy(alpha = 0.8f), showingBookPages) {
-                            showingBookPages = !showingBookPages
-                        }
-                    }
-                }
-
-                // Page Info Bar (Paginated)
-                AnimatedVisibility(
-                    visible = currentRenderMode == RenderMode.PAGINATED && paginator != null && isPageInfoVisible && paginatedPagerState.pageCount > 0,
-                    enter = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.EnterTransition.None
-                    } else {
-                        fadeIn(animationSpec = tween(200))
-                    },
-                    exit = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.ExitTransition.None
-                    } else {
-                        fadeOut(animationSpec = tween(200))
-                    },
-                    modifier = Modifier
-                        .align(if (prefs.pageInfoPosition == PageInfoPosition.TOP) Alignment.TopCenter else Alignment.BottomCenter)
-                        .padding(top = pageInfoChromeTopPadding, bottom = pageInfoChromeBottomPadding)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(pageInfoBarHeight)
-                            .background(infoBarBgColor)
-                            .then(activeTextureModifier)
-                            // Same edge handling as the vertical bar above; see the
-                            // comment there.
-                            .windowInsetsPadding(
-                                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
-                            )
-                            // Per side: the corner radii and the system insets
-                            // both differ per edge, so a single symmetric value
-                            // would sit the labels off-centre.
-                            .padding(
-                                start = SharedReaderPageInfoBarSidePadding +
-                                    pageInfoCornerClearance.start,
-                                end = SharedReaderPageInfoBarSidePadding +
-                                    pageInfoCornerClearance.end
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val bookPaginator = paginator as? BookPaginator
-                        val chapterIndex = currentChapterInPaginatedMode
-
-                        if (!pageWaitState.showFooter()) return@Box
-                        if (pageWaitState == PageWait.COUNTING) {
-                            Text(paginationLabel(countingProgress),
-                                style = MaterialTheme.typography.labelMedium, color = effectiveText.copy(alpha = 0.8f))
-                            return@Box
-                        }
-                        val textToShow = if (showingBookPages && totalBookPageCount() > 0) {
-                            val pages = currentSpreadBookPages()
-                            val first = currentSpreadFirstBookPage() + 1
-                            val last = (pages.lastOrNull()?.plus(1) ?: first)
-                            val position = if (first == last) "$first" else "$first–$last"
-                            stringResource(R.string.epub_book_pages, position, totalBookPageCount())
-                        } else if (activeSection != null) {
-                            requireNotNull(activeSection).label(currentSpreadBookPages())
-                        } else if (bookPaginator != null && chapterIndex != null) {
-                            val chapterTitle =
-                                footerChapterTitle(chapters.getOrNull(chapterIndex)?.title, chapterIndex)
-                            val totalPagesInChapter = bookPaginator.chapterPageCounts[chapterIndex]
-                            val chapterStartPage = bookPaginator.chapterStartPageIndices[chapterIndex]
-
-                            if (totalPagesInChapter != null && chapterStartPage != null && totalPagesInChapter > 0) {
-                                val currentPageInChapter =
-                                    currentSpreadFirstBookPage() - chapterStartPage + 1
-                                val chapterPositionLabel = if (isTwoPageSpread) {
-                                    val inChapter = currentSpreadBookPages()
-                                        .map { it - chapterStartPage + 1 }
-                                        .filter { it in 1..totalPagesInChapter }
-                                    if (inChapter.size > 1 && inChapter.first() != inChapter.last()) {
-                                        "${inChapter.first()}-${inChapter.last()}"
-                                    } else {
-                                        "${inChapter.firstOrNull() ?: currentPageInChapter}"
-                                    }
-                                } else {
-                                    "$currentPageInChapter"
-                                }
-                                "$chapterTitle ($chapterPositionLabel/$totalPagesInChapter)"
-                            } else {
-                                chapterTitle
-                            }
-                        } else {
-                            if (totalBookPageCount() > 0) stringResource(R.string.epub_book_pages, (currentSpreadFirstBookPage() + 1).toString(), totalBookPageCount()) else "—"
-                        }
-
-                        // Right-aligned Percentage
-                        val progressText = landing.percentage(
-                            lastKnownLocator, paginatedPagerState.currentPage == paginatedPagerState.pageCount - 1
-                        ) ?: if (paginatedPagerState.pageCount > 0) {
-                            if (totalBookLengthChars > 0 && bookPaginator != null && chapterIndex != null) {
-                                val chapterStartPage = bookPaginator.chapterStartPageIndices[chapterIndex]
-                                val currentPageInChapter = if (chapterStartPage != null) {
-                                    currentSpreadFirstBookPage() - chapterStartPage
-                                } else {
-                                    0
-                                }
-                                val charsScrolledInCurrentChapter = bookPaginator.getCharactersScrolledInChapter(chapterIndex, currentPageInChapter)
-                                val isLastPageOfBook = paginatedPagerState.currentPage == paginatedPagerState.pageCount - 1
-                                val displayProgress = bookProgress.display(
-                                    chapterIndex, charsScrolledInCurrentChapter, isLastPageOfBook
-                                )
-
-                                "%.1f%%".format(displayProgress)
-                            } else {
-                                val totalPages = paginatedPagerState.pageCount.coerceAtLeast(1)
-                                val currentPageOneIndexed = paginatedPagerState.currentPage + 1
-                                val percentage = (currentPageOneIndexed.toFloat() / totalPages.toFloat()) * 100f
-                                "%.1f%%".format(percentage)
-                            }
-                        } else {
-                            null
-                        }
-
-                        EpubPageInfoRow(textToShow, progressText, effectiveText.copy(alpha = 0.8f), showingBookPages) {
                             showingBookPages = !showingBookPages
                         }
                     }
@@ -4336,7 +4245,7 @@ internal fun EpubReaderHost(
                         (if (epubSliderChromeVisible) {
                             SharedEpubSliderRowHeight + markerInset
                         } else 0.dp) +
-                        (if (isPageInfoVisible && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)
+                        (if (floatingPageInfo && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)
                     else 32.dp,
                     durationMillis = motionPolicy.durationMillis(200),
                 )
@@ -4347,7 +4256,7 @@ internal fun EpubReaderHost(
                         // Same condition the page info bar itself uses to sit at the bottom, so the
                         // reserve and the thing it reserves for can never disagree.
                         pageInfoReserve = if (
-                            prefs.pageInfoPosition == PageInfoPosition.BOTTOM && showBars
+                            floatingPageInfo && prefs.pageInfoPosition == PageInfoPosition.BOTTOM && showBars
                         ) {
                             pageInfoBarHeight
                         } else {

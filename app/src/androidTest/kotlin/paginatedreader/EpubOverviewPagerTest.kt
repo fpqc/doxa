@@ -2,6 +2,8 @@ package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -30,6 +32,47 @@ import org.junit.Test
 
 class EpubOverviewPagerTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun readoutSharesThePageTransform() {
+        var overview by mutableStateOf(false)
+        compose.setContent {
+            val pager = rememberPagerState(initialPage = 1) { 3 }
+            Box(Modifier.size(280.dp)) {
+                EpubOverviewPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxSize(),
+                    reverseLayout = false,
+                    bookmarkCorner = {},
+                    onSelect = if (overview) ({ _: Int -> overview = false }) else null,
+                    animationMillis = 0,
+                ) { spread, _ ->
+                    val readout = SpreadReadout(32.dp) { index ->
+                        Box(Modifier.fillMaxWidth().height(32.dp).testTag("label-$index"))
+                    }
+                    readout.Frame(spread) {
+                        Box(Modifier.fillMaxSize().testTag("body-$spread"))
+                    }
+                }
+            }
+        }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val full = bounds("label-1")
+        assertEquals(bounds("body-1").bottom, full.top, 1f)
+        compose.runOnIdle { overview = true }
+        compose.waitForIdle()
+        val preview = bounds("label-1")
+        assertEquals(full.width * 0.7f, preview.width, 2f)
+        assertEquals(full.height * 0.7f, preview.height, 2f)
+        for (page in 0..2) {
+            val body = bounds("body-$page")
+            val label = bounds("label-$page")
+            assertTrue(label.width > 0f)
+            assertEquals(body.left, label.left, 1f)
+            assertEquals(body.bottom, label.top, 1f)
+        }
+    }
 
     @Test
     fun gutterOnlyHandlesStationaryReadingTaps() {
