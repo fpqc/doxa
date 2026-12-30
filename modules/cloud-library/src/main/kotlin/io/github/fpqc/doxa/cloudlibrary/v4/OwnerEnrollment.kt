@@ -96,6 +96,7 @@ class OwnerEnrollment private constructor(
         }
     }
 
+    fun invitations() = restricted { it.invitations() }
     fun status(invitationId: String) = restricted { OwnerInvitation(it.status(invitationId)) }
     fun cancel(invitationId: String) = restricted { OwnerInvitation(it.cancel(invitationId)) }
 

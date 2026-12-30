@@ -203,12 +203,12 @@ internal class Shell private constructor(private val host:Host,private val launc
             }
             if (expectedRootId != null) {
                 require(!forced && command in setOf("activate", "grant", "revoke", "roster", "enable links", "recover", "assign", "withdraw", "reactivate",
-                    "users", "change permission", "revoke user", "invite reader", "reader invitation", "cancel reader"))
+                    "users", "change permission", "revoke user", "invite reader", "reader invitations", "reader invitation", "cancel reader"))
                 put("expectedRootId", expectedRootId)
             }
             if (expectedAccessRevision != null) {
                 require(forced && expectedAccessRevision > 0 && command in setOf("stage", "commit", "delete",
-                    "replace", "invite", "invitation", "confirm", "cancel", "revoke device"))
+                    "replace", "invite", "invitations", "invitation", "confirm", "cancel", "revoke device"))
                 put("expectedAccessRevision", expectedAccessRevision)
             }
             if(operation!=null) put("operationId",operation)

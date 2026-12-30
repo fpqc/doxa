@@ -146,6 +146,9 @@ internal class OwnerLinks(
         }
     }
 
+    fun invitations() = invitationHistory(call("invitations", buildJsonObject {}),
+        access.owner.binding.libraryId, requireNotNull(access.rootId), requireNotNull(access.grantId), access.owner.profileId)
+
     fun status(invitationId: String) = request("invitation", invitationId)
 
     fun cancel(invitationId: String) = request("cancel", invitationId).also {

@@ -274,6 +274,12 @@ internal class GateAdmin(
         }
     }
 
+    fun readerInvitations(status: GateStatus): List<InvitationSummary> {
+        require(status.gated && status.owner.binding == binding)
+        val reply = shell.call("reader invitations", buildJsonObject {}, binding, expectedRootId = status.rootId)
+        return invitationHistory(reply, binding.libraryId, status.rootId, "admin", status.owner.profileId)
+    }
+
     fun readerInvitation(status: GateStatus, invitationId: String) =
         readerLink(status, invitationId, "reader invitation")
 

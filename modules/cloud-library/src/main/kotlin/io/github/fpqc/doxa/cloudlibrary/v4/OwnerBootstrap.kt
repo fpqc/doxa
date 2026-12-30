@@ -196,6 +196,9 @@ class OwnerBootstrap internal constructor(
         }
     }
 
+    @Synchronized fun readerInvitations(expected: OwnerStatus) =
+        admin.readerInvitations(current(expected, allowNewer = true))
+
     @Synchronized fun readerInvitation(expected: OwnerStatus, invitationId: String): OwnerInvitation =
         OwnerInvitation(admin.readerInvitation(current(expected, allowNewer = true), invitationId))
 
