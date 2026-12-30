@@ -6,6 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OverviewChromeTest {
+    @Test fun wideSearchKeepsNormalPaperSizeAndSliderClearance() {
+        val chrome = OverviewChrome(55.dp, 132.dp, 44.dp) { null }
+        val frame = previewFrame(998.dp, 412.dp, chrome)
+        assertEquals(.40f, frame.scale, .001f)
+        assertTrue(frame.captionCenter >= frame.top + 412.dp * frame.scale + 23.dp)
+        assertTrue(frame.captionCenter + 16.dp <= 412.dp - chrome.toolsBelow)
+    }
+
     @Test fun keepPaperAndCaptionBetweenTheBars() {
         for ((w, h) in listOf(448 to 946, 998 to 412, 320 to 568, 712 to 320)) {
             for (toolbar in listOf(0, 45)) for (caption in listOf(24, 44)) {

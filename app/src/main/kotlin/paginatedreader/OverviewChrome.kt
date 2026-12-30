@@ -24,6 +24,8 @@ internal fun previewFrame(width: Dp, height: Dp, chrome: OverviewChrome?): Previ
     val line = chrome.captionCenter
     val gap = when {
         line == 0.dp || room < 76.dp -> 0.dp
+        // Tighten the caption gap before reducing the landscape preview.
+        landscape && room < height * .40f + line + 16.dp -> minOf(line, 24.dp)
         room >= 156.dp + line -> line
         else -> minOf(line, 24.dp)
     }

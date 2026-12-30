@@ -3088,7 +3088,11 @@ internal fun EpubReaderHost(
         )
     }
     val searchStacked = configuration.screenWidthDp < 340 || density.fontScale > 1.25f
+    // Wide search can share one row. Preserve the paper, slider and all match actions.
+    val inlineMatches = searchPreview && pageOverviewOpen && !searchStacked &&
+        configuration.screenWidthDp >= 840 && configuration.screenWidthDp > configuration.screenHeightDp
     val abovePaper = SharedReaderEpubTopBarHeight + when {
+        inlineMatches -> 0.dp
         searchPreview -> if (searchStacked) 88.dp else 48.dp
         showTextTabs -> SharedReaderTabStripHeight
         else -> 0.dp
@@ -4031,6 +4035,7 @@ internal fun EpubReaderHost(
                         onDone = searchActions.done,
                         visiblePage = searchActions.visiblePage,
                         abovePreview = epubSliderChromeVisible && pageOverviewOpen,
+                        inlineMatches = inlineMatches,
                         bottomInset = if (searchInset > 0.dp) 0.dp else bottomPadding,
                     )
                 }
@@ -4120,7 +4125,9 @@ internal fun EpubReaderHost(
                         saveKeepScreenOn(context, enabled)
                     },
                     onCloseSearch = searchActions.collapse,
-                    bookSearch = { EpubSearchField(search, searchFocusRequester, searchActions.collapse) },
+                    bookSearch = {
+                        EpubSearchField(search, searchFocusRequester, searchActions.collapse, searchActions.takeIf { inlineMatches })
+                    },
                     onChangeRenderMode = { newMode ->
                         Timber.tag("NavDiag").d("onChangeRenderMode to $newMode")
                         if (newMode != currentRenderMode) {

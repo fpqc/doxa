@@ -40,6 +40,7 @@ internal fun EpubSearchField(
     session: EpubSearchSession,
     focus: FocusRequester,
     collapse: () -> Unit,
+    inlineActions: EpubSearchActions? = null,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val manager = LocalFocusManager.current
@@ -85,6 +86,14 @@ internal fun EpubSearchField(
         }) {
             Icon(Icons.Default.Close, stringResource(R.string.reader_search_clear))
         }
+        if (inlineActions != null) {
+            val state = session.state
+            MatchControls(state.currentSearchResultIndex, state.searchResults.size, inlineActions.done, { index ->
+                keyboard?.hide()
+                manager.clearFocus()
+                inlineActions.preview(index)
+            }, Modifier.width(424.dp).semantics { liveRegion = LiveRegionMode.Polite })
+        }
         var menu by remember { mutableStateOf(false) }
         Box {
             IconButton(onClick = { menu = true }) {
@@ -121,6 +130,7 @@ internal fun EpubReaderSearchOverlay(
     visiblePage: () -> Int,
     bottomInset: androidx.compose.ui.unit.Dp,
     abovePreview: Boolean,
+    inlineMatches: Boolean,
 ) {
     val state = session.state
     if (!state.isSearchActive) return
@@ -190,14 +200,14 @@ internal fun EpubReaderSearchOverlay(
                 }
             }
         }
-    } else if (index in hits.indices) {
+    } else if (!inlineMatches && index in hits.indices) {
         val hit = hits[index]
         Box(Modifier.fillMaxSize()) {
             Surface(strip().fillMaxWidth()) {
                 Column(Modifier.padding(bottom = bottomInset).semantics { liveRegion = LiveRegionMode.Polite },
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     // Paginated overview has a fixed caption under the paper.
-                    if (!abovePreview || pageWait != PageWait.NONE) {
+                    if (!abovePreview) {
                         val location = if (pageWait != PageWait.NONE) {
                             stringResource(R.string.paginating_stream)
                         } else if (session.dragged) {
@@ -210,27 +220,38 @@ internal fun EpubReaderSearchOverlay(
                             .joinToString("  \u00b7  "), Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                     }
-                    val ordinal = pluralStringResource(R.plurals.epub_query_ordinal, hits.size, index + 1, hits.size)
-                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                        val width = maxWidth
-                        val stacked = width < 340.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (stacked) Text(ordinal)
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) {
-                                    TextButton(onClick = { onDone(index) }) { Text(stringResource(R.string.action_done)) }
-                                }
-                                if (!stacked) Text(ordinal, Modifier.widthIn(max = width - 192.dp))
-                                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                                    IconButton(onClick = { choose(index - 1) }, enabled = index > 0) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_search_previous_result))
-                                    }
-                                    IconButton(onClick = { choose(index + 1) }, enabled = index < hits.lastIndex) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.reader_search_next_result))
-                                    }
-                                }
-                            }
-                        }
+                    MatchControls(index, hits.size, onDone, ::choose)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchControls(
+    index: Int,
+    count: Int,
+    onDone: (Int) -> Unit,
+    choose: (Int) -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+) {
+    val ordinal = pluralStringResource(R.plurals.epub_query_ordinal, count, index + 1, count)
+    BoxWithConstraints(modifier.padding(horizontal = 8.dp)) {
+        val width = maxWidth
+        val stacked = width < 340.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (stacked) Text(ordinal)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    TextButton(onClick = { onDone(index) }) { Text(stringResource(R.string.action_done)) }
+                }
+                if (!stacked) Text(ordinal, Modifier.widthIn(max = width - 192.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                    IconButton(onClick = { choose(index - 1) }, enabled = index > 0) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.reader_search_previous_result))
+                    }
+                    IconButton(onClick = { choose(index + 1) }, enabled = index < count - 1) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.reader_search_next_result))
                     }
                 }
             }
