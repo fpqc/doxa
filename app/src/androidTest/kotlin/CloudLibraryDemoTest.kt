@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -19,7 +20,9 @@ class CloudLibraryDemoTest {
     @Test fun playbackDoesNotCallTheNormalActionAndResetCancelsPendingSuccess() {
         lateinit var demo: CloudLibraryDemo
         var calls = 0
+        var reduceMotion = false
         compose.setContent {
+            reduceMotion = rememberReaderMotionPolicy().reduceMotion
             val scope = rememberCoroutineScope()
             demo = remember { CloudLibraryDemo(scope) }
             CompositionLocalProvider(LocalCloudLibraryDemo provides demo) {
@@ -31,27 +34,44 @@ class CloudLibraryDemoTest {
                 }
             }
         }
-        compose.onNodeWithText("Demo transfer animations").performClick()
+        val toggle = compose.onNodeWithText(cloudText(R.string.cl_lib_demo_transfer_animations))
+        val transfer = compose.onNodeWithTag("Transfer_demo")
+        val ring = compose.onNodeWithTag("DemoRing_demo", useUnmergedTree = true)
+        val completed = compose.onNodeWithContentDescription(cloudText(R.string.cl_lib_demo_download, book.cardTitle()))
+        fun action(kind: LibraryTransfer) = compose.onNodeWithContentDescription(
+            cloudText(R.string.cl_lib_label_and_value, kind.action, book.cardTitle()),
+        )
+
+        // A disconnected library has no real upload button. Let the toggle compose the demo one first.
+        transfer.assertDoesNotExist()
+        toggle.performClick()
+        transfer.assertIsDisplayed()
         compose.mainClock.autoAdvance = false
         try {
-            compose.onNodeWithTag("Transfer_demo").performClick()
+            transfer.performClick()
             compose.mainClock.advanceTimeBy(800)
-            compose.onNodeWithTag("DemoRing_demo").assertIsDisplayed()
-            compose.onNodeWithTag("Transfer_demo").performClick()
-            compose.mainClock.advanceTimeBy(1700)
-            compose.onNodeWithContentDescription("Demo: downloaded, Sample").assertIsDisplayed()
+            if (reduceMotion) {
+                ring.assertDoesNotExist()
+            } else {
+                ring.assertIsDisplayed()
+                transfer.performClick()
+                compose.mainClock.advanceTimeBy(1700)
+            }
+            completed.assertIsDisplayed()
             compose.runOnIdle { demo.play(book.bookId, LibraryTransfer.DOWNLOADED, false) }
             compose.mainClock.advanceTimeBy(50)
-            compose.onNodeWithContentDescription("Download, Sample").performClick()
+            action(LibraryTransfer.DOWNLOAD).performClick()
             compose.mainClock.advanceTimeBy(2500)
-            compose.onNodeWithContentDescription("Demo: downloaded, Sample").assertIsDisplayed()
-            compose.onNodeWithText("Reset demo").performClick()
+            completed.assertIsDisplayed()
+            compose.onNodeWithText(cloudText(R.string.cl_lib_reset_demo)).performClick()
             compose.mainClock.advanceTimeBy(50)
-            compose.onNodeWithContentDescription("Upload to cloud, Sample").performClick()
+            action(LibraryTransfer.UPLOAD).performClick()
             compose.mainClock.advanceTimeBy(500)
-            compose.onNodeWithText("Demo transfer animations").performClick()
+            toggle.performClick()
             compose.mainClock.advanceTimeBy(3000)
-            compose.onNodeWithContentDescription("Upload to cloud, Sample").assertIsDisplayed()
+            transfer.assertDoesNotExist()
+            ring.assertDoesNotExist()
+            completed.assertDoesNotExist()
             compose.runOnIdle {
                 assertEquals(0, calls)
                 assertFalse(demo.enabled)
