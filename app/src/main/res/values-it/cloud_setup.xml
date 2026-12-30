@@ -143,7 +143,7 @@
     <string name="cl_setup_ssh">SSH</string>
     <string name="cl_setup_readable_key">Scegliere un file di chiave SSH leggibile fino a 128 KiB.</string>
     <string name="cl_setup_host">Host</string>
-    <string name="cl_setup_port">Porto</string>
+    <string name="cl_setup_port">Porta</string>
     <string name="cl_setup_username">Nome utente</string>
     <string name="cl_setup_absolute_path">Percorso assoluto della cartella</string>
     <string name="cl_setup_dedicated">Utilizzare una cartella dedicata già esistente.</string>

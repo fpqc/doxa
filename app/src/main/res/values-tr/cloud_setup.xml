@@ -142,10 +142,10 @@
     <string name="cl_setup_password_or_owner">SSH şifresini girin veya bir Owner anahtarı seçin.</string>
     <string name="cl_setup_ssh">SSH</string>
     <string name="cl_setup_readable_key">128 KiB\'ye kadar okunulabilir bir SSH anahtar dosyası seçin.</string>
-    <string name="cl_setup_host">Konuşmacı</string>
+    <string name="cl_setup_host">Sunucu</string>
     <string name="cl_setup_port">Port</string>
     <string name="cl_setup_username">Kullanıcı adı</string>
-    <string name="cl_setup_absolute_path">Kesin dizin yolu</string>
+    <string name="cl_setup_absolute_path">Mutlak klasör yolu</string>
     <string name="cl_setup_dedicated">Çoktan var olan özel bir dizini kullan.</string>
     <string name="cl_setup_verify_fingerprint">Bağlanmadan önce sunucu parmak izini doğrula.</string>
     <string name="cl_setup_edit_server">Sunucuyu Düzenle</string>

@@ -144,7 +144,7 @@
     <string name="cl_setup_readable_key">Pilih berkas kunci SSH yang dapat dibaca hingga 128 KiB.</string>
     <string name="cl_setup_host">Host</string>
     <string name="cl_setup_port">Port</string>
-    <string name="cl_setup_username">Nama belakang</string>
+    <string name="cl_setup_username">Nama pengguna</string>
     <string name="cl_setup_absolute_path">Path folder mutlak</string>
     <string name="cl_setup_dedicated">Gunakan folder khusus yang sudah ada.</string>
     <string name="cl_setup_verify_fingerprint">Verifikasi sidik jari server sebelum terhubung.</string>

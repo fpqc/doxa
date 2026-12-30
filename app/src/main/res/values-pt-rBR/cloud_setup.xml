@@ -142,8 +142,8 @@
     <string name="cl_setup_password_or_owner">Insira a senha SSH ou escolha uma chave de proprietário.</string>
     <string name="cl_setup_ssh">SSH</string>
     <string name="cl_setup_readable_key">Escolha um arquivo de chave SSH legível de até 128 KiB.</string>
-    <string name="cl_setup_host">Anfitrião</string>
-    <string name="cl_setup_port">Porto</string>
+    <string name="cl_setup_host">Servidor</string>
+    <string name="cl_setup_port">Porta</string>
     <string name="cl_setup_username">Nome de usuário</string>
     <string name="cl_setup_absolute_path">Caminho absoluto da pasta</string>
     <string name="cl_setup_dedicated">Use uma pasta dedicada que já exista.</string>

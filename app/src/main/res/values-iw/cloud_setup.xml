@@ -143,7 +143,7 @@
     <string name="cl_setup_ssh">SSH</string>
     <string name="cl_setup_readable_key">בחר קובץ מפתח SSH ניתן לקראה בגודל של עד 128 קילו- בייט.</string>
     <string name="cl_setup_host">מארח</string>
-    <string name="cl_setup_port">נמל</string>
+    <string name="cl_setup_port">פורט</string>
     <string name="cl_setup_username">שם משתמש</string>
     <string name="cl_setup_absolute_path">נתיב תיקייה מוחלט</string>
     <string name="cl_setup_dedicated">השתמש בתיקיה מיוחדת שכבר קיימת.</string>

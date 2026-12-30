@@ -143,7 +143,7 @@
     <string name="cl_setup_ssh">SSH</string>
     <string name="cl_setup_readable_key">اختار ملف مفتاح SSH مقروء بحجم يصل إلى 128 كيلوبايت.</string>
     <string name="cl_setup_host">المضيف</string>
-    <string name="cl_setup_port">الميناء</string>
+    <string name="cl_setup_port">المنفذ</string>
     <string name="cl_setup_username">اسم المستخدم</string>
     <string name="cl_setup_absolute_path">مسار المجلد المطلق</string>
     <string name="cl_setup_dedicated">استخدم مجلدا مخصصا موجودا بالفعل.</string>

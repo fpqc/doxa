@@ -142,8 +142,8 @@
     <string name="cl_setup_password_or_owner">输入 SSH 密码或选择所有者密钥。</string>
     <string name="cl_setup_ssh">SSH</string>
     <string name="cl_setup_readable_key">选择一个可读的 SSH 密钥文件,大小不超过 128 KiB。</string>
-    <string name="cl_setup_host">宿主</string>
-    <string name="cl_setup_port">港口</string>
+    <string name="cl_setup_host">主机</string>
+    <string name="cl_setup_port">端口</string>
     <string name="cl_setup_username">用户名</string>
     <string name="cl_setup_absolute_path">绝对文件夹路径</string>
     <string name="cl_setup_dedicated">使用已存在的专用文件夹。</string>
@@ -163,7 +163,7 @@
     <string name="cl_setup_key_type">RSA或P-256密钥</string>
     <string name="cl_setup_passphrase">密码短语(可选)</string>
     <string name="cl_setup_temporary_file">Doxa 使用 SSH 密钥文件或粘贴的密钥作为临时设置凭据。 Doxa 不会保存密钥或其密码短语。</string>
-    <string name="cl_setup_check_server">查询服务器</string>
+    <string name="cl_setup_check_server">检查服务器</string>
     <string name="cl_setup_trust">信任和连接</string>
     <string name="cl_setup_connect">连接</string>
     <string name="cl_setup_ok">OK</string>

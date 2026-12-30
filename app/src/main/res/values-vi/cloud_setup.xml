@@ -142,7 +142,7 @@
     <string name="cl_setup_password_or_owner">Nhập mật khẩu SSH hoặc chọn khóa của chủ sở hữu.</string>
     <string name="cl_setup_ssh">SSH</string>
     <string name="cl_setup_readable_key">Chọn tập tin khóa SSH có thể đọc, kích thước lên đến 128 KiB.</string>
-    <string name="cl_setup_host">Máy</string>
+    <string name="cl_setup_host">Máy chủ</string>
     <string name="cl_setup_port">Cổng</string>
     <string name="cl_setup_username">Tên người dùng</string>
     <string name="cl_setup_absolute_path">Đường dẫn thư mục tuyệt đối</string>

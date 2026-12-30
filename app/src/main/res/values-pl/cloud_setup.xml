@@ -163,7 +163,7 @@
     <string name="cl_setup_key_type">Klucz RSA lub P-256</string>
     <string name="cl_setup_passphrase">Hasło (opcjonalne)</string>
     <string name="cl_setup_temporary_file">Doxa używa pliku klucza SSH lub wklejonego klucza jako tymczasowych danych uwierzytelniających. Doxa nie zapisuje klucza ani jego hasła.</string>
-    <string name="cl_setup_check_server">Serwer kontrolny</string>
+    <string name="cl_setup_check_server">Sprawdź serwer</string>
     <string name="cl_setup_trust">Zaufaj i łącz się</string>
     <string name="cl_setup_connect">Połącz</string>
     <string name="cl_setup_ok">OK</string>

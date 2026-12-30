@@ -163,7 +163,7 @@
     <string name="cl_setup_key_type">RSAまたはP-256鍵</string>
     <string name="cl_setup_passphrase">パスフレーズ (オプション)</string>
     <string name="cl_setup_temporary_file">DoxaはSSHキーファイルまたは貼り付けられたキーを一時的な設定証明書として使用します。 Doxaは鍵やパスフレーズを保存しない。</string>
-    <string name="cl_setup_check_server">チェックサーバ</string>
+    <string name="cl_setup_check_server">サーバーを確認</string>
     <string name="cl_setup_trust">信頼と接続</string>
     <string name="cl_setup_connect">接続</string>
     <string name="cl_setup_ok">OK</string>

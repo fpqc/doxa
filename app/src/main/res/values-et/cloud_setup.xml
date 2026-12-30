@@ -142,7 +142,7 @@
     <string name="cl_setup_password_or_owner">Sisestage SSH parool või valige omanikuvõti.</string>
     <string name="cl_setup_ssh">SSH</string>
     <string name="cl_setup_readable_key">Vali loetav SSH võti kuni 128 KiB.</string>
-    <string name="cl_setup_host">Vastuvõtja</string>
+    <string name="cl_setup_host">Server</string>
     <string name="cl_setup_port">Port</string>
     <string name="cl_setup_username">Kasutajanimi</string>
     <string name="cl_setup_absolute_path">Absoluutne kaustatee</string>
