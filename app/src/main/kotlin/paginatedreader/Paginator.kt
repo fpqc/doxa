@@ -1877,43 +1877,6 @@ private suspend fun logRenderedJustifiedSplitGapIfSuspicious(
     )
 }
 
-private data class RenderedSplitCandidate(
-    val splitOffset: Int,
-    val prefixHeightPx: Int,
-    val prefixLineCount: Int,
-    val remainingLineCount: Int,
-    val lastLineChars: Int,
-    val lastLineWords: Int,
-    val lastLineVisualGapPx: Int,
-    val contentWidthPx: Int
-) {
-    val sparseLastLine: Boolean
-        get() = lastLineVisualGapPx >= contentWidthPx * 0.20f ||
-            (lastLineWords <= 4 && lastLineVisualGapPx >= contentWidthPx * 0.08f)
-}
-
-private fun isBetterRenderedJustifySplitCandidate(
-    candidate: RenderedSplitCandidate,
-    current: RenderedSplitCandidate
-): Boolean {
-    if (candidate.sparseLastLine != current.sparseLastLine) {
-        return !candidate.sparseLastLine
-    }
-    if (candidate.sparseLastLine) {
-        if (candidate.lastLineVisualGapPx != current.lastLineVisualGapPx) {
-            return candidate.lastLineVisualGapPx < current.lastLineVisualGapPx
-        }
-        return candidate.splitOffset > current.splitOffset
-    }
-    if (candidate.prefixLineCount != current.prefixLineCount) {
-        return candidate.prefixLineCount > current.prefixLineCount
-    }
-    if (candidate.lastLineVisualGapPx != current.lastLineVisualGapPx) {
-        return candidate.lastLineVisualGapPx < current.lastLineVisualGapPx
-    }
-    return candidate.splitOffset > current.splitOffset
-}
-
 private suspend fun measureRenderedSplitCandidate(
     text: AnnotatedString,
     textMeasurer: TextMeasurer,
@@ -1958,25 +1921,25 @@ private suspend fun measureRenderedSplitCandidate(
     val lineEnd = prefixLayout.getLineEnd(lastLine, visibleEnd = true)
     if (lineStart >= lineEnd || lineEnd > prefixEnd) return null
     val lastLineText = text.text.substring(lineStart, lineEnd).trim()
-    val lastLineWords = lastLineText.split(Regex("\\s+")).count { it.isNotBlank() }
     val contentWidthPx = paragraphConstraints.maxWidth.takeIf { it > 0 } ?: return null
-    val visibleRightPx = (lineStart until lineEnd)
+    val visibleEdges = (lineStart until lineEnd)
         .asSequence()
         .filter { !text.text[it].isWhitespace() }
         .mapNotNull { index ->
             runCatching { prefixLayout.getBoundingBox(index).right }.getOrNull()
         }
-        .maxOrNull() ?: return null
-    val lastLineVisualGapPx = (contentWidthPx - visibleRightPx).roundToInt()
+        .iterator()
+    // Preserve rejection of lines with no measurable glyph. hasNext buffers
+    // the first valid edge for the lazy score without traversing the line.
+    if (!visibleEdges.hasNext()) return null
 
     return RenderedSplitCandidate(
         splitOffset = prefixEnd,
         prefixHeightPx = prefixLayout.paginationMeasuredHeightPx(),
         prefixLineCount = prefixLayout.lineCount,
         remainingLineCount = remainingLineCount,
-        lastLineChars = lastLineText.length,
-        lastLineWords = lastLineWords,
-        lastLineVisualGapPx = lastLineVisualGapPx,
+        lastLineText = lastLineText,
+        visibleEdges = visibleEdges,
         contentWidthPx = contentWidthPx
     )
 }
@@ -2000,6 +1963,7 @@ private suspend fun adjustJustifiedSplitOffsetForRenderedPrefix(
 
     val normalizedInitialOffset = text.text.trimTrailingWhitespaceBefore(initialSplitOffset)
     var candidateOffset = normalizedInitialOffset
+    var rejectedOffset = -1
     var bestCandidate: RenderedSplitCandidate? = null
 
     while (candidateOffset > 0) {
@@ -2018,6 +1982,7 @@ private suspend fun adjustJustifiedSplitOffsetForRenderedPrefix(
             bestCandidate = candidate
             break
         }
+        rejectedOffset = candidateOffset
         candidateOffset = text.text.previousWordEndBefore(candidateOffset)
     }
 
@@ -2031,12 +1996,14 @@ private suspend fun adjustJustifiedSplitOffsetForRenderedPrefix(
         return null
     }
 
-    var acceptedCandidate: RenderedSplitCandidate = bestCandidate ?: return null
+    var acceptedCandidate: RenderedSplitCandidate = bestCandidate
     var furthestFittingCandidate: RenderedSplitCandidate = acceptedCandidate
     while (true) {
         coroutineContext.ensureActive()
         val nextOffset = text.text.nextWordEndAfter(furthestFittingCandidate.splitOffset)
         if (nextOffset <= furthestFittingCandidate.splitOffset || nextOffset >= text.length) break
+        // The reverse search may already have rejected this exact word end.
+        if (nextOffset == rejectedOffset) break
 
         val nextCandidate = measureRenderedSplitCandidate(
             text = text,
@@ -2055,8 +2022,8 @@ private suspend fun adjustJustifiedSplitOffsetForRenderedPrefix(
         }
     }
 
-    if (acceptedCandidate.splitOffset != normalizedInitialOffset ||
-        acceptedCandidate.splitOffset != furthestFittingCandidate.splitOffset
+    if (BuildConfig.DEBUG && (acceptedCandidate.splitOffset != normalizedInitialOffset ||
+            acceptedCandidate.splitOffset != furthestFittingCandidate.splitOffset)
     ) {
         val reason = if (acceptedCandidate.splitOffset != furthestFittingCandidate.splitOffset) {
             "best_rendered_last_line"
