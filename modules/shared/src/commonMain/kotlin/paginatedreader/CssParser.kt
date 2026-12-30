@@ -613,27 +613,20 @@ object CssParser {
 
                 val name = selector.substring(nameStart, nameEnd).lowercase()
                 when {
-                    name == "before" || name == "after" || name == "first-letter" -> {
+                    name == "before" || name == "after" || name == "first-letter" ->
                         if (pseudoElement == null) pseudoElement = name
-                        index = nameEnd
-                    }
-                    // Static pages have no interaction state or visited-link history.
                     // Dropping just the suffix would activate the rule unconditionally.
                     !hasDoubleColon && name in INACTIVE_LINK_STATES -> return null
-                    !hasDoubleColon && name == "link" -> {
-                        append("[href]")
-                        index = nameEnd
-                    }
-                    name in UNSUPPORTED_PSEUDO_ELEMENTS -> index = nameEnd
-                    !hasDoubleColon && name == "root" -> {
-                        append("html")
-                        index = nameEnd
-                    }
+                    !hasDoubleColon && name == "link" -> append("[href]")
+                    name in UNSUPPORTED_PSEUDO_ELEMENTS -> Unit
+                    !hasDoubleColon && name == "root" -> append("html")
                     else -> {
                         append(ch)
                         index++
+                        continue
                     }
                 }
+                index = nameEnd
             }
         }.trim()
         return ParsedSelector(sanitized, pseudoElement)
@@ -692,14 +685,10 @@ object CssParser {
             val selectors = splitCssList(selectorGroup, ',').map { it.trim() }
 
             for (originalSelector in selectors) {
-                if (originalSelector.isBlank()) {
-                    continue
-                }
+                if (originalSelector.isBlank()) continue
                 val parsedSelector = parseSelector(originalSelector) ?: continue
                 val sanitizedSelector = parsedSelector.selector
-                if (sanitizedSelector.isBlank()) {
-                    continue
-                }
+                if (sanitizedSelector.isBlank()) continue
                 val specificity = calculateSpecificity(originalSelector)
                 val normalStyle = parseProperties(
                     properties = propertiesGroup,
