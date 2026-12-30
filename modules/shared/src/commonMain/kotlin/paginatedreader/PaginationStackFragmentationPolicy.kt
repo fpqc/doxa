@@ -34,7 +34,7 @@ sealed interface PaginationStackFragmentationPlan {
  * taller than the space it was asked to fill is rejected by the paginator, which then has no
  * choice but to force the whole container onto one page — the whole chapter overflows the
  * page bottom instead of breaking at a paragraph. Shrinking the budget by the measured
- * overshoot keeps the break at a child boundary and costs at most a line of text.
+ * overshoot normally suffices. Back off faster if rounding keeps selecting the same height.
  *
  * @param splitBudgetPx content budget the walker plans against (space left for the content).
  * @param maxFragmentHeightPx the tallest fragment the caller will accept once it is laid out;
@@ -62,11 +62,13 @@ suspend fun <T> splitStackFragmentWithinBudget(
         val measured = fragmentHeight(planned.first)
         if (measured <= maxFragmentHeightPx) return planned
         onOvershoot(budget, measured)
+        val repeated = measured == bestHeight
         if (measured < bestHeight) {
             bestHeight = measured
             best = planned
         }
-        budget -= (measured - maxFragmentHeightPx).coerceAtLeast(1)
+        val excess = measured - maxFragmentHeightPx
+        budget -= if (repeated) maxOf(excess, budget / 8) else excess
         if (budget <= 0) return best
     }
     return best
@@ -84,8 +86,9 @@ suspend fun <T> splitStackFragmentWithinBudget(
  * @param contentHeightsPx rendered height of each child excluding its outer margins.
  * @param collapsedGapsPx collapsed vertical margin between the previous child and this one
  *   (zero-based lists such as flex children simply supply zeros).
- * @param trailingBottomMarginsPx bottom margin of each child; only the last child's value is
- *   significant and mirrors how stacked content height is measured.
+ * @param trailingBottomMarginsPx bottom margin of each child.
+ * @param independentMargins true if gaps exclude the preceding bottom margin. Reserve each
+ *   bottom when fitting both whole and split children. Collapsed table gaps include it already.
  * @param childCanFragment whether the child's content can participate in a mid-split at all.
  * @param childFragmentHeadFits whether the child can yield a head fragment that occupies at
  *   most the supplied leftover height. Called at most once per child.
@@ -96,7 +99,8 @@ suspend fun planPaginationStackFragmentation(
     trailingBottomMarginsPx: List<Int>,
     availableHeightPx: Int,
     childCanFragment: suspend (index: Int) -> Boolean,
-    childFragmentHeadFits: suspend (index: Int, leftoverHeightPx: Int) -> Boolean
+    childFragmentHeadFits: suspend (index: Int, leftoverHeightPx: Int) -> Boolean,
+    independentMargins: Boolean = false,
 ): PaginationStackFragmentationPlan {
     if (contentHeightsPx.isEmpty() || availableHeightPx <= 0) {
         return PaginationStackFragmentationPlan.NothingFits
@@ -105,16 +109,18 @@ suspend fun planPaginationStackFragmentation(
     var consumedPx = 0
     for (index in contentHeightsPx.indices) {
         val gapPx = collapsedGapsPx[index].coerceAtLeast(0)
-        val neededPx = consumedPx +
-            gapPx +
-            contentHeightsPx[index].coerceAtLeast(0) +
-            if (index == lastIndex) trailingBottomMarginsPx[index].coerceAtLeast(0) else 0
+        val bottom = trailingBottomMarginsPx[index].coerceAtLeast(0)
+        val reserved = if (independentMargins) bottom else 0
+        val leftoverPx = (availableHeightPx - consumedPx - gapPx - reserved).coerceAtLeast(0)
+        val childPx = contentHeightsPx[index].coerceAtLeast(0)
+        val neededPx = consumedPx + gapPx + childPx + if (independentMargins || index == lastIndex) bottom else 0
         if (neededPx <= availableHeightPx) {
-            consumedPx += gapPx + contentHeightsPx[index].coerceAtLeast(0)
+            consumedPx += gapPx + childPx + reserved
             continue
         }
-        val leftoverPx = (availableHeightPx - consumedPx - gapPx).coerceAtLeast(0)
-        if (childCanFragment(index) && childFragmentHeadFits(index, leftoverPx)) {
+        if ((!independentMargins || leftoverPx > 0) &&
+            childCanFragment(index) && childFragmentHeadFits(index, leftoverPx)
+        ) {
             return PaginationStackFragmentationPlan.Fragmented(
                 headCount = index,
                 splitChildIndex = index

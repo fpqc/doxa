@@ -36,7 +36,8 @@ import androidx.room.PrimaryKey
 // 56 drops reconstructed XHTML anchors and link states painted over chapter text.
 const val LATEST_PROCESSING_VERSION = 56
 // 21 retains book-local font family names on measured pages.
-const val LATEST_PAGE_CACHE_VERSION = 21
+// 22 discards pages and counts that could place a whole chapter tail below the paper.
+const val LATEST_PAGE_CACHE_VERSION = 22
 
 @Entity(tableName = "processed_books")
 data class ProcessedBook(

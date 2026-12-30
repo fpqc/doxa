@@ -195,10 +195,8 @@ class SuspendingAndroidBlockMeasurementProvider(
             val gap = with(density) {
                 val topMarginPx = child.style.margin.top.toPx()
                 if (marginsArePreCollapsed) {
-                    // A caller that already collapsed its children paints the previous bottom and
-                    // this top one after the other, so the gap is their sum. Collapsing again
-                    // would lose the previous bottom and plan the fragment a few pixels short.
-                    ((previousBottomMarginPx ?: 0f) + topMarginPx).roundToInt()
+                    // Each child pays its own bottom margin, including at a page break.
+                    topMarginPx.coerceAtLeast(0f).roundToInt()
                 } else {
                     collapsedVerticalMarginPxForPagination(previousBottomMarginPx, topMarginPx)
                 }
@@ -216,6 +214,7 @@ class SuspendingAndroidBlockMeasurementProvider(
             collapsedGapsPx = collapsedGaps,
             trailingBottomMarginsPx = trailingBottomMargins,
             availableHeightPx = availableContentHeight,
+            independentMargins = marginsArePreCollapsed,
             childCanFragment = { index -> isVerticallyFragmentable(children[index]) },
             childFragmentHeadFits = { index, leftoverPx ->
                 val fragments = midSplitVerticalChild(children[index], leftoverPx, contentConstraints)
@@ -805,9 +804,6 @@ class SuspendingAndroidBlockMeasurementProvider(
         // two disagree the paginator would reject the split and force the whole container onto a
         // single overflowing page, so the fragment is verified here and re-planned within a
         // smaller budget if needed.
-        // The walker receives children whose margins are already collapsed. Their painted gap is
-        // the previous bottom PLUS this (collapsed) top, so the walker must not collapse again:
-        // doing so dropped each previous bottom and planned fragments a few pixels too tall.
         val flexChildren = block.childrenWithFlexMargins()
         val fragmentStyle = block.style.copy(margin = block.style.margin.copy(bottom = 0.dp))
         val (headChildren, tailChildren) = splitStackFragmentWithinBudget(

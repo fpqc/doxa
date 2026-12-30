@@ -186,4 +186,35 @@ class PaginationStackFragmentationPolicyTest {
             plan(contentHeights = listOf(10), availableHeight = 0)
         )
     }
+
+    @Test
+    fun warAndPeaceKeepsTheSeventhMarginInsideThePage() = runTest {
+        val heights = listOf(252, 252, 252, 252, 252, 252, 378, 252)
+        suspend fun fit(limit: Int, fragment: Boolean) = planPaginationStackFragmentation(
+            heights, List(8) { 0 }, List(8) { 11 }, limit, { fragment },
+            { index, remaining ->
+                assertEquals(6, index)
+                assertEquals(377, remaining)
+                true
+            },
+            independentMargins = true,
+        )
+        assertEquals(PaginationStackFragmentationPlan.Fragmented(6, null), fit(1966, false))
+        assertEquals(PaginationStackFragmentationPlan.Fragmented(6, 6), fit(1966, true))
+        assertEquals(PaginationStackFragmentationPlan.Fragmented(7, null), fit(1967, false))
+    }
+
+    @Test
+    fun repeatedOnePixelOverflowEscapesTheSameBreak() = runTest {
+        val items = (1..8).toList()
+        val result = splitStackFragmentWithinBudget<Int>(
+            1966, 1966,
+            split = { budget ->
+                val count = if (budget >= 1956) 7 else 6
+                items.take(count) to items.drop(count)
+            },
+            fragmentHeight = { if (it.size == 7) 1967 else 1578 },
+        )
+        assertEquals(items.take(6) to items.drop(6), result)
+    }
 }
