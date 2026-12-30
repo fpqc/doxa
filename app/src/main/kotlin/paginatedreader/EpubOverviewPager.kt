@@ -104,7 +104,11 @@ internal fun EpubOverviewPager(
         val forwardToRight = reverseLayout xor (LocalLayoutDirection.current == LayoutDirection.Rtl)
         HorizontalPager(
             state = state,
-            modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer).then(
+            // Fade the exposed paper surround with the zoom, including the last frame
+            // before retained pages take over. The status inset fades with the toolbar.
+            modifier = modifier.background(
+                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = progress.coerceIn(0f, 1f))
+            ).then(
                 if (overviewFling != null) Modifier.observeOverviewTouches(overviewFling) else Modifier
             ),
             verticalAlignment = Alignment.Vertical { size, space ->
