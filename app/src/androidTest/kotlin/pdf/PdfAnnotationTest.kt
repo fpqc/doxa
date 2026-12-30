@@ -4,6 +4,7 @@ package io.github.fpqc.doxa.pdf
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -61,18 +62,25 @@ class PdfAnnotationTest {
             .edit().clear().commit()
         context.getSharedPreferences("epub_reader_settings", Context.MODE_PRIVATE)
             .edit().clear().commit()
-
-        scenario = ActivityScenario.launch<MainActivity>(createPdfViewIntent(context, samplePdfUri))
-        composeTestRule.revealPdfToolbar()
     }
 
     @After
     fun tearDown() {
         scenario?.close()
+        saveDockState(context, DockLocation.BOTTOM, Offset.Zero)
         currentPdfFile?.let { if (it.exists()) it.delete() }
     }
 
-    private fun enterEditMode() {
+    private fun enterEditMode(floatingDock: Boolean = false) {
+        if (scenario == null) {
+            if (floatingDock) {
+                // Only a floating dock collapses into the Show Dock button. A zero offset
+                // is the viewer's uninitialized sentinel and resets the dock to the bottom.
+                saveDockState(context, DockLocation.FLOATING, Offset(0f, context.resources.displayMetrics.heightPixels / 3f))
+            }
+            scenario = ActivityScenario.launch<MainActivity>(createPdfViewIntent(context, samplePdfUri))
+            composeTestRule.revealPdfToolbar()
+        }
         composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_toggle_editing_mode))
             .assertIsDisplayed()
             .performClick()
@@ -90,12 +98,14 @@ class PdfAnnotationTest {
     private fun closeEditMode() =
         composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_close_edit_mode))
 
-    private fun tapOutsidePopup() {
-        // Taps the center of the PDF viewer to dismiss popups
-        composeTestRule.onNodeWithTag("PdfVerticalScroll").performTouchInput {
-            click(center)
-        }
+    private fun closePenSettings() {
+        // The selected group toggles its panel even after switching to Pencil.
+        // Tapping the document here can instead start a stroke under the panel.
+        composeTestRule.onNodeWithTag(dockTag(R.string.content_desc_pen))
+            .assertIsSelected()
+            .performClick()
         composeTestRule.waitForIdle()
+        assertNoNodeWithTag("ToolSettingsPopup")
     }
 
     @Suppress("SameParameterValue")
@@ -188,8 +198,7 @@ class PdfAnnotationTest {
         composeTestRule.onNodeWithTag("SettingsItem_PENCIL").assertIsSelected()
 
         // 5. Dismiss Settings
-        tapOutsidePopup()
-        assertNoNodeWithTag("ToolSettingsPopup")
+        closePenSettings()
     }
 
     @Test
@@ -208,7 +217,7 @@ class PdfAnnotationTest {
         composeTestRule.onNodeWithTag("Property_Plus").performClick()
         composeTestRule.onNodeWithTag("Property_Minus").performClick()
 
-        tapOutsidePopup()
+        closePenSettings()
 
         // Quick verification that settings didn't crash app
         composeTestRule.onNodeWithTag(dockTag(R.string.content_desc_pen)).assertIsDisplayed()
@@ -268,35 +277,19 @@ class PdfAnnotationTest {
 
     @Test
     fun testDockMinimization() {
-        enterEditMode()
-
-        // 1. Drag Dock to make it floating (using Pen icon as handle)
-        composeTestRule.onNodeWithTag(dockTag(R.string.content_desc_pen)).performTouchInput {
-            down(center)
-            advanceEventTime(600) // Long press
-            // Drag UP significantly
-            moveBy(androidx.compose.ui.geometry.Offset(0f, -600f), delayMillis = 1000)
-            up()
-        }
-        composeTestRule.waitForIdle()
-
-        // 2. Minimize (Eye icon)
-        // Resolved through the app-wide shared resolver, same as closeEditMode().
+        enterEditMode(floatingDock = true)
+        val pen = dockTag(R.string.content_desc_pen)
+        composeTestRule.onNodeWithTag(pen).assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_toggle_visibility))
+            .assertIsDisplayed()
             .performClick()
         composeTestRule.waitForIdle()
+        assertNoNodeWithTag(pen)
 
-        // 3. Verify Dock items are hidden
-        assertNoNodeWithTag(dockTag(R.string.content_desc_pen))
-
-        // 4. Verify "Show Dock" floating button is visible
-        composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_show_dock)).assertIsDisplayed()
-
-        // 5. Restore
-        composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_show_dock)).performClick()
+        val restore = composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_show_dock))
+        restore.assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
-
-        // 6. Verify Dock items return
-        composeTestRule.onNodeWithTag(dockTag(R.string.content_desc_pen)).assertIsDisplayed()
+        restore.assertDoesNotExist()
+        composeTestRule.onNodeWithTag(pen).assertIsDisplayed()
     }
 }
