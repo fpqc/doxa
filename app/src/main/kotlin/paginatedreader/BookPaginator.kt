@@ -1534,6 +1534,26 @@ class BookPaginator(
         return out.ifEmpty { listOf(block) }
     }
 
+    // Start the exact visible reads on input, before the new slots are composed.
+    // At most one speculative chapter, below all visible requests in the queue.
+    internal fun prepareOverview(spread: Int, paired: Boolean, hint: Int?) {
+        val count = spreads.spreadCount(totalPageCount, paired)
+        if (spread !in 0 until count) return
+        fun request(slot: Int) {
+            if (slot !in 0 until count) return
+            for (page in spreads.visibleBookPages(slot, totalPageCount, paired)) {
+                findChapterIndexForPage(page)?.let { triggerPagination(it, PRIORITY_HIGH) }
+            }
+        }
+        request(spread)
+        request(spread - 1)
+        request(spread + 1)
+        if (hint != null && hint in 0 until count) {
+            findChapterIndexForPage(spreads.spreadToBookPage(hint, totalPageCount, paired))
+                ?.let { triggerPagination(it, PRIORITY_MEDIUM) }
+        }
+    }
+
     private fun triggerPagination(spineIndex: Int, priority: Int) {
         if (isDisposed() || spineIndex !in chapters.indices || pageCache[spineIndex] != null) return
         paginationQueue.offer(spineIndex, priority)

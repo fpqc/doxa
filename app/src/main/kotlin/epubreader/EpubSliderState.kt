@@ -33,8 +33,23 @@ internal class EpubSliderState {
         isScrubbing = true
     }
 
+    private var previousPreview: Int? = null
+    private var previousDelta = 0
+
+    // A hint for the chapter queue only. Never change the pager or thumb from a prediction.
+    // Require two moves in the same direction so a tap or reversal cannot launch a long seek.
+    fun nextPreviewHint(spread: Int, count: Int): Int? {
+        val delta = spread - (previousPreview ?: spread)
+        previousPreview = spread
+        val steady = (delta > 0 && previousDelta > 0) || (delta < 0 && previousDelta < 0)
+        previousDelta = delta
+        return if (steady) (spread + delta).takeIf { it in 0 until count } else null
+    }
+
     // Lifting a finger hides the preview. Only a new destination supersedes a delayed jump.
     fun finishScrub() {
+        previousPreview = null
+        previousDelta = 0
         followingPreview = false
         isScrubbing = false
     }

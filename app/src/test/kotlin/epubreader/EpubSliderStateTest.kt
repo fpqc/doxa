@@ -21,6 +21,25 @@ class EpubSliderStateTest {
     private val start = ReaderLocator(pageIndex = 3)
 
     @Test
+    fun onlyPredictConsistentTravelAndResetOnRelease() {
+        val slider = EpubSliderState()
+        fun hint(page: Int) = slider.nextPreviewHint(page, 100)
+        assertEquals(null, hint(20))
+        assertEquals(null, hint(40))
+        assertEquals(80, hint(60))
+        assertEquals(null, hint(80))
+        assertEquals(null, hint(65))
+        assertEquals(35, hint(50))
+        assertEquals(null, hint(50))
+        assertEquals(null, hint(40))
+        slider.finishScrub()
+        assertEquals(null, hint(30))
+        assertEquals(null, hint(20))
+        assertEquals(0, hint(10))
+        assertEquals(null, hint(0))
+    }
+
+    @Test
     fun onlyHeldOverviewMovesSuspendOffscreenWorkUntilRelease() {
         val slider = EpubSliderState()
         slider.beginPreview()
