@@ -25,7 +25,7 @@ Use `v1.0.0-rc1` for the GitHub prerelease and Android version code **77**. Give
 
 - Use **Libre**, package `io.github.fpqc.doxa.libre`. Check the package, minimum SDK, version and changelog against the built manifest. Verify the listing screenshots show only original sample books and current Libre controls.
 - Rehearse an unsigned Libre build from a clean source checkout using the [manual build check](../.github/workflows/android-libre-fdroid-check.yml). This check has no publishing step. Pin the matching Compose Content revision and build the Office bridge and all three helper binaries from source. Check native licenses, scanner findings, bundled digests and the actual ARM payload.
-- Validate the build recipe in the F-Droid environment. Resolve signing and update compatibility before choosing a distribution path. If reproducible signing is required, compare independent builds of the whole APK. Matching helper binaries alone only establish helper reproducibility.
+- Keep the [GitHub signing identity on F-Droid](reference/fdroid.md). Verify the complete APK by copying the upstream signature onto an independent rebuild. Test updates in both directions without uninstalling.
 - Review the [submission guide](https://f-droid.org/en/docs/Submitting_to_F-Droid_Quick_Start_Guide/), [inclusion policy](https://f-droid.org/en/docs/Inclusion_Policy/) and [reproducible build requirements](https://f-droid.org/en/docs/Reproducible_Builds/). Finish the Pi check above and obtain explicit approval before submission.
 
 ## Cloud Library checkpoints

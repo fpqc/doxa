@@ -19,9 +19,16 @@ jobs:
         run: |
           set -euo pipefail
           python3 -B -m unittest discover -s tools/scripts -p test_check_libre_apk.py
-          python3 -B tools/scripts/fdroid_recipe.py
+          python3 -B -m unittest discover -s tools/scripts -p test_fdroid_recipe.py
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            python3 -B tools/scripts/fdroid_recipe.py --release
+            recipe=fdroid-release
+          else
+            python3 -B tools/scripts/fdroid_recipe.py
+            recipe=fdroid-draft
+          fi
           mkdir -p out
-          cp -R "build/fdroid-draft/$GITHUB_SHA/"{metadata,srclibs} out/
+          cp -R "build/$recipe/$GITHUB_SHA/"{metadata,srclibs} out/
           git clone --depth 1 --filter=blob:none --sparse https://gitlab.com/fdroid/fdroiddata.git fdroiddata
           git -C fdroiddata sparse-checkout set config
           git -C fdroiddata rev-parse HEAD > out/FDROIDDATA

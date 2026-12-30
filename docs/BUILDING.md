@@ -98,7 +98,7 @@ Run the release command again and verify the signed APK. Replace the example fil
 "$ANDROID_HOME/build-tools/$build_tools_version/apksigner" verify --print-certs your-signed.apk
 ```
 
-Check the certificate against your own signing key. Open an EPUB on a physical ARM device to check the optimized reader. For F-Droid packaging, use a clean unsigned checkout and the [separate F-Droid build check](../.github/workflows/android-libre-fdroid-check.yml).
+Check the certificate against your own signing key. Open an EPUB on a physical ARM device to check the optimized reader. For an official Libre release, follow the [F-Droid reproducibility and signing checks](reference/fdroid.md).
 
 ## Verify a project download
 

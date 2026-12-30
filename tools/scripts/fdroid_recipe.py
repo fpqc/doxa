@@ -1,13 +1,16 @@
-"""Generate an unsigned F-Droid draft from committed inputs. Never submits or signs.
+"""Generate a local fdroiddata draft from HEAD. Nothing is signed or submitted.
 
-Run python3 tools/scripts/fdroid_recipe.py from the Doxa root. Review both files in
-build/fdroid-draft/<commit>/ before trying fdroid lint, scanner and build in
-a disposable fdroiddata checkout. Select signing and update policies separately.
+Use --release on a published tag to require the matching upstream signature.
 """
+import argparse
 from pathlib import Path
 import re
 import subprocess
 import textwrap
+
+
+# Public SHA-256 certificate fingerprint of the Libre release signer.
+SIGNER = "93824c7ae883f7ddbf5ad059da4399fb5888db9de382d237431cfe29bb33857d"
 
 
 def field(text, pattern):
@@ -16,6 +19,10 @@ def field(text, pattern):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release", action="store_true",
+                        help="pin the published GitHub APK and certificate for a tagged release")
+    args = parser.parse_args()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 
     def read(path):
@@ -24,7 +31,19 @@ def main():
     app = read("app/build.gradle.kts")
     workflow = read(".github/workflows/android-libre-fdroid-check.yml")
     read("tools/scripts/build_fdroid.sh")
-    version = field(app, r'^ +versionName = "([\w.-]+)"$') + "-libre"
+    release = field(app, r'^ +versionName = "([\w.-]+)"$')
+    version = release + "-libre"
+    binary = signer = ""
+    if args.release:
+        tag = "v" + release
+        tagged = subprocess.check_output(
+            ["git", "tag", "--points-at", revision, "--list", tag], text=True
+        ).strip()
+        if tagged != tag:
+            parser.error(f"Fetch tags and check that {tag} identifies HEAD")
+        url = f"https://github.com/fpqc/doxa/releases/download/{tag}/Doxa-libre-{release}.apk"
+        binary = f"    binary: {url}\n"
+        signer = f"AllowedAPKSigningKeys: {SIGNER}\n\n"
     code = field(app, r'^ +versionCode = ([0-9]+)$')
     ndk = field(app, r'^val androidNdkVersion = "([0-9.]+)"$')
     renderer = field(read(".github/workflows/checks.yml"), r'^ +repository: fpqc/compose-content\n +ref: ([0-9a-f]{40})$')
@@ -32,7 +51,7 @@ def main():
     install = textwrap.fill("apt-get install -y --no-install-recommends " + packages,
                             width=81, initial_indent="      - ", subsequent_indent="        ",
                             break_on_hyphens=False)
-    destination = Path("build/fdroid-draft") / revision
+    destination = Path("build/fdroid-release" if args.release else "build/fdroid-draft") / revision
     metadata = destination / "metadata/io.github.fpqc.doxa.libre.yml"
     srclib = destination / "srclibs/ComposeContent.yml"
     for path in (metadata, srclib):
@@ -63,7 +82,7 @@ Builds:
       - apt-get update
 {install}
     output: app/build/outputs/apk/libre/release/app-libre-release-unsigned.apk
-    srclibs:
+{binary}    srclibs:
       - ComposeContent@{renderer}
     rm:
       - docs/examples/Leviathan/Leviathan-provenance.zip
@@ -73,7 +92,7 @@ Builds:
     build: bash tools/scripts/build_fdroid.sh
     ndk: {ndk}
 
-AutoUpdateMode: None
+{signer}AutoUpdateMode: None
 UpdateCheckMode: None
 CurrentVersion: {version}
 CurrentVersionCode: {code}
