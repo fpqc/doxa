@@ -68,6 +68,9 @@ class BookCacheDaoTest {
 
         dao.insertProcessedChapters(chapters)
 
+        for (chapter in chapters) {
+            assertEquals(true, dao.hasProcessedChapter("book", chapter.chapterIndex, chapter.styleConfigHash))
+        }
         val empty = dao.getProcessedChapter("book", 0)!!
         val large = dao.getProcessedChapter("book", 1)!!
         assertEquals(1, empty.estimatedPageCount)
@@ -265,6 +268,7 @@ class BookCacheDaoTest {
             else dao.insertProcessedBook(ProcessedBook("book", version, 0))
             assertNull(dao.getProcessedChapter("book", 2))
             assertNull(dao.getProcessedChapter("book", 2, 33))
+            assertEquals(false, dao.hasProcessedChapter("book", 2, 33))
             assertNull(dao.getConfigurationCache("book", 33))
             assertNull(dao.getAnchorIndex("book", "id"))
             assertNull(dao.getPageCache("book", 33, 2))

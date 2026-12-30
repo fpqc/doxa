@@ -102,6 +102,13 @@ data class BookProcessingInput(
     @ProtoNumber(14) val dark: Boolean = false
 )
 
+// The preliminary image pass only needs <img> and SVG <image>. Lazy chapters
+// have no inline HTML, and ordinary prose needs no second DOM.
+internal fun imageDimensionCandidates(html: String): List<Element> {
+    if (!html.contains("<im", ignoreCase = true)) return emptyList()
+    return parseBookHtml(html).select("img, image")
+}
+
 @OptIn(ExperimentalSerializationApi::class)
 class BookProcessingWorker(
     private val appContext: Context,
@@ -173,10 +180,7 @@ class BookProcessingWorker(
         val dimensionsCache = mutableMapOf<String, Pair<Float, Float>>()
         Timber.i("Starting pre-scan to calculate image dimensions...")
         for (chapter in chapters) {
-            val document = parseBookHtml(chapter.htmlContent)
-
-            // Find all image tags (both <img> and <svg><image>)
-            document.select("img, image").forEach { element ->
+            imageDimensionCandidates(chapter.htmlContent).forEach { element ->
                 val srcAttr = if (element.tagName() == "img") "src" else "href"
                 val src = element.attr(srcAttr).ifBlank { element.attr("xlink:href") }
 
@@ -187,7 +191,7 @@ class BookProcessingWorker(
                     val imageFile = File(imagePath)
 
                     // If not already cached, read dimensions from disk
-                    if (imageFile.exists() && !dimensionsCache.containsKey(imagePath)) {
+                    if (imagePath !in dimensionsCache && imageFile.exists()) {
                         try {
                             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                             BitmapFactory.decodeFile(imagePath, options)
@@ -286,7 +290,7 @@ class BookProcessingWorker(
                     async {
                         coroutineContext.ensureActive()
                         Timber.d("Async task started for chapter index $index.")
-                        if (db.bookCacheDao().getProcessedChapter(bookId, index, input.styleConfigHash) == null) {
+                        if (!db.bookCacheDao().hasProcessedChapter(bookId, index, input.styleConfigHash)) {
                             Timber.d("[BG_PROC] Caching chapter $index: ${chapter.title}")
                             val htmlToParse = chapter.htmlContent.ifBlank {
                                 val backingFile = File(extractionBasePath, epubContentFilePath(chapter.htmlFilePath))
