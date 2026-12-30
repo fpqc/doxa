@@ -2,24 +2,21 @@
   <h1><img src="tools/app-icon/png/branding/icon-128.png" width="48" height="48" align="absmiddle" alt=""/> Doxa</h1>
   <p>An opinionated reader.</p>
 </div>
+  [Doxa website](https://fpqc.github.io/) · [Reader guides](docs/README.md) · [Cloud Library](docs/cloud-library.md) · [Roadmap to 1.0 and 1.1](docs/roadmap.md) · [Privacy policy](docs/PRIVACY.md)
 
 ## Doxa? What's that?
-A configurable Android ebook reader for people who like to keep reading on the treadmill or the can. That's what text-to-speech is for.
+A configurable Android ebook reader and daemonless cloud library manager. 
+
+Plato loved to talk up what the ancient Greeks called **Epistēmē**, justified true belief, that is to say knowledge, while doing down what the ancients called **Doxa**, conventional wisdom and popular belief, in other words, the opinions of the ordinary people.  Frankly though, we think Plato was useless and don't care about his terrible ideas, whence came the name of our humble software. Current builds require Android 15 (API 35) or later.
 
 <div align="center">
   <img src="docs/doxa-concept.png" alt="Doxa concept sheet with the open-book delta emblem and Doxa-tan reading in a library."/>
 </div>
 
-Current builds require Android 15 (API 35) or later.
-
-[Doxa website](https://fpqc.github.io/) · [Reader guides](docs/README.md) · [Cloud Library](docs/cloud-library.md) · [Roadmap to 1.0 and 1.1](docs/roadmap.md) · [Privacy policy](docs/PRIVACY.md)
-
 ## A Fork? How bold.
-[Aryan Raj](https://github.com/Aryan-Raj3112) created [Episteme Reader](https://github.com/Aryan-Raj3112/episteme), the app Doxa is built on. The reading engine, library, and most of the features below are his and the upstream contributors’ work.
+We forked [Episteme Reader](https://github.com/Aryan-Raj3112/episteme) because we thought there was a really good app hidden in there, but it was hidden beneath a bunch of disorganization and clutter. 
 
-Doxa takes its own approach to navigation, page turns and Read Aloud. We follow Episteme’s work on the rendering engines and bring over improvements that fit Doxa.
-
-The name Doxa refers to the opinions and beliefs of the unsophisticated masses dismissed by Plato. He liked Episteme, that is to say, true knowledge, a lot better. Frankly though, we think Plato was useless and don't care about his terrible books.
+Doxa takes its own approach to navigation, page turns, read aloud, and library management. We have also introduced a new ultra-fast fully deterministic splitter based on ICU but trained to avoid stops mid-sentence, which can utterly ruin listening to a book live on TTS. 
 
 ## Doxa in motion
 
@@ -31,14 +28,6 @@ Both demos were recorded on a Pixel 8 Pro running [Doxa 0.9.1 Alpha](https://git
 | Tap the middle of the page, swipe through the previews, then tap a preview to read there. | Choose **Rolling Curl** in **Visual Options → Page turn style**, then drag from the side to roll the page over. |
 
 See the [Pixel 8 Pro benchmarks](docs/benchmarks.md) for opening large books, Read Aloud startup, page turns, scrolling and overview flings.
-
-## Like what you hear? It can match what you see!
-
-Doxa also adds Read Aloud Sync. Turn it on to resume speech at the first visible words after a manual page turn.
-
-[![Read Aloud Sync in Alice’s Adventures in Wonderland](docs/demos/read-aloud-sync.jpg)](docs/demos/read-aloud-sync.mp4?raw=1)
-
-In this [16-second demo with sound](docs/demos/read-aloud-sync.mp4?raw=1), a long press starts Alice’s opening paragraph. A tap on the right edge turns the page, and the narrator picks up mid-sentence at “either a waistcoat-pocket.” The gold circles show both touches.
 
 ## Cloud Library
 
