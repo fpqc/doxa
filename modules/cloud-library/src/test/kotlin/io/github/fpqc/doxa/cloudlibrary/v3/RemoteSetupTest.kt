@@ -477,6 +477,76 @@ class RemoteSetupTest {
         BookGeneration(binding.libraryId,testBytes.sha(),kotlin.uuid.Uuid.generateV7().toString()),
         testBytes.size.toLong(),"fixture.epub","EPUB",buildJsonObject {},1,predecessor=parent)
 
+    private fun publishForRemoval(client: RemoteProvider, name: String): EntryRecord {
+        val bytes = name.encodeToByteArray()
+        val key = BookGeneration(binding.libraryId, bytes.sha(), kotlin.uuid.Uuid.generateV7().toString())
+        val book = EntryRecord.create(key, bytes.size.toLong(), "$name.epub", "EPUB", buildJsonObject {}, 1)
+        client.publish(book, id(), null, bytes::inputStream) {}
+        return book
+    }
+
+    private fun removalFixtureSnapshot() = temp.root.walkTopDown().associate {
+        it.relativeTo(temp.root).path to if (it.isFile) it.readBytes().sha() else null
+    }
+
+    @Test fun batchApprovalsBindEachLocalEffectAndRevisionInSelectionOrder() {
+        val client = sftp(Fixture())
+        val chosen = listOf("one", "two", "three").map { publishForRemoval(client, it) to "local-$it" }
+            .sortedByDescending { it.first.scope.bookHash }
+        val base = client.cleanRevision()
+        val before = removalFixtureSnapshot()
+        val device = id()
+        val plans = client.prepareRemovals(chosen, device, 1800000000001L)
+        assertEquals(before, removalFixtureSnapshot())
+        assertEquals(chosen.size, plans.size)
+        assertEquals(plans.size, plans.map { it.op }.distinct().size)
+        plans.forEachIndexed { index, plan ->
+            val (book, localId) = chosen[index]
+            assertEquals(base + 2L * index, plan.scope.long("expectedRevision"))
+            assertEquals(book.scope.bookHash, plan.scope.text("sha256"))
+            assertEquals(book.scope.generationId, plan.scope.text("generationId"))
+            assertEquals(book.digest, plan.scope.text("recordDigest"))
+            assertEquals(buildJsonArray { add(localId.encodeToByteArray().sha()) }, plan.scope["localEffects"])
+            assertEquals(device, plan.scope.getValue("tombstone").jsonObject.text("deviceId"))
+        }
+        assertThrows(IllegalStateException::class.java) { client.removeConfirmed(plans[1], plans[1].digest) }
+        assertThrows(IllegalArgumentException::class.java) { client.removeConfirmed(plans[0], plans[1].digest) }
+        assertEquals(before, removalFixtureSnapshot())
+        for (plan in plans) assertEquals("complete", client.removeConfirmed(plan, plan.digest))
+        val after = client.inventory()
+        assertEquals(base + 2L * plans.size, after.revision)
+        assertTrue(after.books.isEmpty())
+        chosen.forEach { assertTrue(it.first.scope.bookHash in after.retired) }
+    }
+
+    @Test fun interveningPublicationStopsTheRemainingApprovals() {
+        val disk = Fixture()
+        val client = sftp(disk)
+        val first = publishForRemoval(client, "first")
+        val second = publishForRemoval(client, "second")
+        val plans = client.prepareRemovals(listOf(first to "a", second to "b"), id(), 1800000000001L)
+        assertEquals("complete", client.removeConfirmed(plans[0], plans[0].digest))
+        val third = publishForRemoval(sftp(disk), "third")
+        val before = removalFixtureSnapshot()
+        assertThrows(IllegalStateException::class.java) { client.removeConfirmed(plans[1], plans[1].digest) }
+        assertEquals(before, removalFixtureSnapshot())
+        assertEquals(listOf(second, third).associateBy { it.scope.bookHash }, client.inventory().books)
+    }
+
+    @Test fun repeatedHashAndStaleGenerationRejectTheWholeBatchWithoutWrites() {
+        val client = sftp(Fixture())
+        val current = record()
+        client.publish(current, id(), null, testBytes::inputStream) {}
+        val other = publishForRemoval(client, "other")
+        val stale = record()
+        val before = removalFixtureSnapshot()
+        for (selection in listOf(listOf(current, current), listOf(other, stale))) {
+            val chosen = selection.mapIndexed { index, book -> book to "local-$index" }
+            assertTrue(runCatching { client.prepareRemovals(chosen, id(), 1800000000001L) }.isFailure)
+            assertEquals(before, removalFixtureSnapshot())
+        }
+    }
+
     @Test fun shortlistRequiresAnUnbrokenJournalAndCannotReplaceRebuild() {
         val disk=Fixture()
         val provider=sftp(disk)
