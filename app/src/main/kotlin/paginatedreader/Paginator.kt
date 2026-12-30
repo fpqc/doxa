@@ -2200,7 +2200,7 @@ private suspend fun splitParagraphBlock(
         widowLines = widowLines
     ) ?: return null
 
-    logJustifiedSplitGapIfSuspicious(
+    if (BuildConfig.DEBUG) logJustifiedSplitGapIfSuspicious(
         block = block,
         text = text,
         textMeasurer = textMeasurer,
@@ -2238,7 +2238,7 @@ private suspend fun splitParagraphBlock(
         return null
     }
 
-    logRenderedJustifiedSplitGapIfSuspicious(
+    if (BuildConfig.DEBUG) logRenderedJustifiedSplitGapIfSuspicious(
         block = block,
         part1Text = part1Text,
         part2Text = part2Text,
