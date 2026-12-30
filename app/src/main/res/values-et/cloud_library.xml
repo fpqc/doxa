@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">Salvestusruum · Demo</string>
     <string name="cl_lib_offline_last_updated">Võrguühenduseta · Viimati uuendatud %1$s</string>
     <string name="cl_lib_bookbinder">Raamatuköitja Doxa-tan</string>
+    <string name="cl_lib_readd">Lisa uuesti</string>
+    <string name="cl_lib_readd_body">%1$s kustutati sellest kogust. Kas lisada see uue raamatuna ilma ajaloota? Lugemisandmed jäävad telefoni.</string>
+    <string name="cl_lib_readd_changed">Viimast kustutamist ei saanud kinnitada. Värskenda kogu ja otsi Cloud Librariani uuendusi.</string>
+    <string name="cl_lib_readd_separate">Lisatud uue raamatuna. Eelmine koopia ja selle lugemisandmed jäävad telefoni eraldi.</string>
 </resources>

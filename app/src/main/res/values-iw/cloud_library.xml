@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">אחסון · דמו</string>
     <string name="cl_lib_offline_last_updated">לא מקוון · עדכון אחרון: %1$s</string>
     <string name="cl_lib_bookbinder">Doxa-טאן כורכת הספרים</string>
+    <string name="cl_lib_readd">הוספה מחדש</string>
+    <string name="cl_lib_readd_body">הספר %1$s נמחק מהספרייה. להוסיף אותו כספר חדש ללא היסטוריה? נתוני הקריאה יישארו בטלפון הזה.</string>
+    <string name="cl_lib_readd_changed">לא ניתן לאמת את המחיקה האחרונה. יש לרענן את הספרייה ולבדוק אם יש עדכון ל־Cloud Librarian.</string>
+    <string name="cl_lib_readd_separate">נוסף כספר חדש. העותק הקודם ונתוני הקריאה שלו נשמרים בנפרד בטלפון הזה.</string>
 </resources>

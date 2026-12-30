@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">Archiviazione · Dimostrazione</string>
     <string name="cl_lib_offline_last_updated">Offline · Ultimo aggiornamento %1$s</string>
     <string name="cl_lib_bookbinder">Doxa-tan rilegatrice</string>
+    <string name="cl_lib_readd">Aggiungi di nuovo</string>
+    <string name="cl_lib_readd_body">%1$s è stato eliminato dalla biblioteca. Aggiungerlo come nuovo libro senza cronologia? I dati di lettura restano sul telefono.</string>
+    <string name="cl_lib_readd_changed">Ultima eliminazione non confermata. Aggiorna la biblioteca e cerca aggiornamenti per Cloud Librarian.</string>
+    <string name="cl_lib_readd_separate">Aggiunto come nuovo libro. La copia precedente e i suoi dati di lettura restano separati sul telefono.</string>
 </resources>

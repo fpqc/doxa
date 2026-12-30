@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">مساحة التخزين · عرض عملي</string>
     <string name="cl_lib_offline_last_updated">غير متصل · آخر تحديث %1$s</string>
     <string name="cl_lib_bookbinder">Doxa-تان مجلّدة الكتب</string>
+    <string name="cl_lib_readd">إضافة مجددًا</string>
+    <string name="cl_lib_readd_body">حُذف %1$s من هذه المكتبة. هل تريد إضافته ككتاب جديد بلا سجل؟ تبقى بيانات القراءة الحالية على هذا الهاتف.</string>
+    <string name="cl_lib_readd_changed">تعذر تأكيد آخر حذف. حدّث المكتبة وتحقق من وجود تحديث لأمين المكتبة السحابية.</string>
+    <string name="cl_lib_readd_separate">أُضيف ككتاب جديد. تبقى النسخة السابقة وبيانات قراءتها منفصلة على هذا الهاتف.</string>
 </resources>

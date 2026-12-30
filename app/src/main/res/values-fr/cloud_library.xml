@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">Stockage · Démonstration</string>
     <string name="cl_lib_offline_last_updated">Hors ligne · Dernière mise à jour %1$s</string>
     <string name="cl_lib_bookbinder">Doxa-tan relieuse</string>
+    <string name="cl_lib_readd">Ajouter à nouveau</string>
+    <string name="cl_lib_readd_body">%1$s a été supprimé de cette bibliothèque. Le rajouter sans historique ? Les données de lecture restent sur ce téléphone.</string>
+    <string name="cl_lib_readd_changed">Dernière suppression non confirmée. Actualisez la bibliothèque et cherchez une mise à jour de Cloud Librarian.</string>
+    <string name="cl_lib_readd_separate">Livre ajouté sans historique. La copie précédente et ses données de lecture restent à part sur ce téléphone.</string>
 </resources>

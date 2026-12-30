@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">Хранилище · Демо</string>
     <string name="cl_lib_offline_last_updated">Не в сети · Последнее обновление %1$s</string>
     <string name="cl_lib_bookbinder">Doxa-тан переплетает книги</string>
+    <string name="cl_lib_readd">Добавить снова</string>
+    <string name="cl_lib_readd_body">Книга «%1$s» удалена из библиотеки. Добавить её заново без истории? Данные чтения останутся на телефоне.</string>
+    <string name="cl_lib_readd_changed">Не удалось подтвердить последнее удаление. Обновите библиотеку и проверьте обновления Cloud Librarian.</string>
+    <string name="cl_lib_readd_separate">Книга добавлена как новая. Прежняя копия и данные чтения сохранены отдельно на телефоне.</string>
 </resources>

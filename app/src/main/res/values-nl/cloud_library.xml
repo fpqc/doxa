@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">Opslag · Demo</string>
     <string name="cl_lib_offline_last_updated">Offline · Laatst bijgewerkt %1$s</string>
     <string name="cl_lib_bookbinder">Boekbindster Doxa-tan</string>
+    <string name="cl_lib_readd">Opnieuw toevoegen</string>
+    <string name="cl_lib_readd_body">%1$s is uit deze bibliotheek verwijderd. Toevoegen als nieuw boek zonder geschiedenis? Leesgegevens blijven op deze telefoon.</string>
+    <string name="cl_lib_readd_changed">Laatste verwijdering niet bevestigd. Vernieuw de bibliotheek en zoek naar updates voor Cloud Librarian.</string>
+    <string name="cl_lib_readd_separate">Toegevoegd als nieuw boek. Het vorige exemplaar en de leesgegevens blijven apart op deze telefoon.</string>
 </resources>

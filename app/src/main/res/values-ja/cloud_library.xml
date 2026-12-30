@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">ストレージ · デモ</string>
     <string name="cl_lib_offline_last_updated">オフライン · 最終更新: %1$s</string>
     <string name="cl_lib_bookbinder">製本職人の Doxa-tan</string>
+    <string name="cl_lib_readd">再追加</string>
+    <string name="cl_lib_readd_body">%1$s はこのライブラリから削除されました。履歴のない新しい本として追加しますか？以前の読書データはこの端末に残ります。</string>
+    <string name="cl_lib_readd_changed">直近の削除を確認できません。ライブラリを更新し、Cloud Librarian の更新を確認してください。</string>
+    <string name="cl_lib_readd_separate">新しい本として追加しました。以前のコピーと読書データはこの端末に別途残ります。</string>
 </resources>

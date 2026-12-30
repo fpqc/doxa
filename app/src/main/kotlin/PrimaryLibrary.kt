@@ -16,6 +16,7 @@ import io.github.fpqc.doxa.cloudlibrary.v4.UserAccessChanged
 import io.github.fpqc.doxa.cloudlibrary.v4.checkUserAccess
 import io.github.fpqc.doxa.data.AndroidBookStore
 import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.BookMetadataEdit
 import io.github.fpqc.doxa.data.getUri
 import io.github.fpqc.doxa.shared.AnnotationIds
@@ -135,6 +136,8 @@ internal class PrimaryLibrary(
     var removal by mutableStateOf<RemovalPrompt?>(null)
     var uploadWarning by mutableStateOf<SftpUploadWarning?>(null)
         private set
+    val additions = mutableStateListOf<AddAgain>()
+    private val approvedAdditions = mutableMapOf<Pending, AddAgain>()
     var batch by mutableStateOf<List<String>>(emptyList())
     var extractionPrompt by mutableStateOf<RecentFileItem?>(null)
     var verifyPrompt by mutableStateOf<RecentFileItem?>(null)
@@ -678,6 +681,8 @@ internal class PrimaryLibrary(
         hidePrompt = emptyList()
         removal = null
         uploadWarning = null
+        additions.clear()
+        approvedAdditions.clear()
         diagnostics = null
         recovery = null
         checkDamage = false
@@ -884,6 +889,20 @@ internal class PrimaryLibrary(
         return md.digest().joinToString("") { "%02x".format(it) } to total
     }
 
+    fun answerAddAgain(prompt: AddAgain, proceed: Boolean) {
+        if (!additions.remove(prompt) || !proceed || !allowManagement()) return
+        launch(prompt.title) {
+            val queue = prompt.source.queue()
+            val work = prompt.upload
+            if (queue.snapshot().any { it.localId == work.localId || it.bookHash == work.bookHash } ||
+                !canManageLibrary || remote.deletionHead(work.bookHash) != prompt.head)
+                throw SetupFailure(cloudText(R.string.cl_lib_readd_changed))
+            queue.enqueue(work)
+            approvedAdditions[work] = prompt
+            drain()
+        }
+    }
+
     fun answerSizeWarning(prompt: SftpUploadWarning, proceed: Boolean) {
         launch(cloudText(R.string.cl_lib_cloud_uploads)) {
             if (uploadWarning !== prompt || manager.state?.binding != prompt.binding) return@launch
@@ -971,6 +990,8 @@ internal class PrimaryLibrary(
             throw SetupFailure(cloudText(R.string.cl_lib_a_transfer_was_queued_with_different_permissions_reconnect))
         if (!canManageLibrary && pending.any { it.work != Work.DOWNLOAD })
             throw SetupFailure(cloudText(R.string.cl_lib_a_pending_transfer_needs_the_original_library_grant))
+        additions.removeAll { !it.source.current() }
+        approvedAdditions.keys.retainAll(pending.toSet())
         val checkSize = provider.state.mode == Mode.SFTP && pending.any { it.work == Work.UPLOAD }
         val batch = pending.map {
             currentCoroutineContext().ensureActive()
@@ -981,7 +1002,7 @@ internal class PrimaryLibrary(
         // Downloads and verification of existing books can proceed in the meantime.
         fun review(rejectedByPublisher: Boolean = false): Set<Pending> {
             val data = requireNotNull(index)
-            val prompt = sftpUploadWarning(provider.state, data.books.keys, data.retired,
+            val prompt = sftpUploadWarning(provider.state, data.books.keys, data.retired - approvedAdditions.keys.map { it.bookHash }.toSet(),
                 q.snapshot(), approved, rejectedByPublisher)
             uploadWarning = prompt
             val waiting = prompt?.uploads.orEmpty()
@@ -1008,13 +1029,31 @@ internal class PrimaryLibrary(
             transfers.start(work.localId, local?.cardTitle() ?: ui.catalog.value.books[work.localId]?.name ?: cloudText(R.string.cl_lib_book), work.work)
             if (!checkSize || i > 0) refreshNow()
             val book=index!!.books[work.bookHash]
-            if(work.bookHash in index!!.retired && book?.scope?.generationId!=work.generationId) {
+            val approval = approvedAdditions[work]
+            if (approval != null && (!approval.source.current() || book != null ||
+                    work.bookHash !in index!!.retired || work.bookHash in index!!.problems)) {
+                q.cancelUploads(id, setOf(op))
+                approvedAdditions.remove(work)
+                transfers.rows.remove(work.localId)
+                ui.message = cloudText(R.string.cl_lib_readd_changed)
+                continue
+            }
+            if(approval == null && work.bookHash in index!!.retired && book?.scope?.generationId!=work.generationId) {
                 // Do not silently attach an old retry to another generation.
                 q.start(id,op) ?: return
                 q.finish(op,true)
                 transfers.stop(cloudText(R.string.cl_lib_deleted_remotely))
                 transfers.rows.remove(work.localId)
-                ui.message=cloudText(R.string.cl_lib_deleted_on_another_device_local_copy_and_reading)
+                if (book == null && work.work == Work.UPLOAD && local?.isAvailable == true &&
+                    !local.isDeleted && work.bookHash !in index!!.problems && canManageLibrary) {
+                    val head = provider.deletionHead(work.bookHash)
+                    if (head == null) ui.message = cloudText(R.string.cl_lib_readd_changed)
+                    else if (additions.none { it.upload.bookHash == work.bookHash }) {
+                        val fresh = Pending(id, work.bookHash, AnnotationIds.next(), work.localId,
+                            Work.UPLOAD, profileKey = provider.state.profileKey)
+                        additions.add(AddAgain(TransferRequestScope(manager), fresh, local.cardTitle(), head))
+                    }
+                } else ui.message=cloudText(R.string.cl_lib_deleted_on_another_device_local_copy_and_reading)
                 continue
             }
             val title=local?.displayName ?: book?.name ?: cloudText(R.string.cl_lib_book)
@@ -1050,7 +1089,7 @@ internal class PrimaryLibrary(
                         }.getOrNull()
                         val rec=EntryRecord.create(BookGeneration(id,digest,work.generationId),len,
                             row.displayName.substringAfterLast('/').substringAfterLast('\\'),row.type.name,
-                            original(row).fields(),System.currentTimeMillis(),cover)
+                            original(row).fields(),System.currentTimeMillis(),cover,predecessor = approval?.head)
                         val updated=provider.publish(rec,op,cover,{
                             object:FilterInputStream(input(row)) {
                                 var sent=0L
@@ -1067,6 +1106,21 @@ internal class PrimaryLibrary(
                     } else if(!pending[i].uncertain) ui.message=cloudText(R.string.cl_lib_already_in_cloud_library)
                     val actual=index!!.books.getValue(digest)
                     if(actual.length!=len) throw IntegrityFailure(cloudText(R.string.cl_lib_length_mismatch))
+                    if (actual.data["predecessorTombstoneDigest"] != JsonNull && localId(actual) != row.bookId) {
+                        // Also applies after a lost commit response. Never transfer the previous
+                        // generation’s local notes, shelf membership or reading position.
+                        check(actual.scope.generationId == work.generationId)
+                        val latest = store.getFileByBookId(row.bookId)
+                        if (latest?.canBindFreshGeneration() != true ||
+                            prefs.contains("reader-owner/"+row.bookId) || prefs.contains(pref("dirty/"+row.bookId)) ||
+                            AppDatabase.getDatabase(context).shelfDao().getAllBookShelfCrossRefs().first()
+                                .any { it.bookId == row.bookId }) {
+                            check(prefs.edit().remove(receipt).commit())
+                            ui.message = cloudText(R.string.cl_lib_readd_separate)
+                            done = true
+                            continue
+                        }
+                    }
                     check(prefs.edit().putString(pref("id/"+key(actual)),row.bookId).remove(receipt).commit())
                     display(index!!)
                     if(provider.state.mode==Mode.SFTP && manual!=work.localId && (!enabled("verify") || !wifi()))
@@ -1161,6 +1215,7 @@ internal class PrimaryLibrary(
                 }
                 throw e
             } finally {
+                approvedAdditions.remove(work)
                 q.finish(op,done)
                 if (done) transfers.complete(work.localId)
             }

@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">ذخیره · نمایش</string>
     <string name="cl_lib_offline_last_updated">برون‌خط · آخرین به‌روزرسانی: %1$s</string>
     <string name="cl_lib_bookbinder">Doxaتان در حال صحافی</string>
+    <string name="cl_lib_readd">افزودن دوباره</string>
+    <string name="cl_lib_readd_body">%1$s از این کتابخانه حذف شد. به‌عنوان کتابی تازه و بدون سابقه اضافه شود؟ داده‌های مطالعه در این گوشی می‌ماند.</string>
+    <string name="cl_lib_readd_changed">تأیید آخرین حذف ممکن نیست. کتابخانه را تازه‌سازی کنید و به‌روزرسانی Cloud Librarian را بررسی کنید.</string>
+    <string name="cl_lib_readd_separate">به‌عنوان کتاب جدید افزوده شد. نسخه قبلی و داده‌های مطالعه آن جداگانه در این گوشی می‌ماند.</string>
 </resources>

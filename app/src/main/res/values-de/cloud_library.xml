@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">Speicher · Demo</string>
     <string name="cl_lib_offline_last_updated">Offline · Zuletzt aktualisiert %1$s</string>
     <string name="cl_lib_bookbinder">Buchbinderin Doxa-tan</string>
+    <string name="cl_lib_readd">Erneut hinzufügen</string>
+    <string name="cl_lib_readd_body">%1$s wurde aus dieser Bibliothek gelöscht. Als neues Buch ohne Verlauf hinzufügen? Bisherige Lesedaten bleiben auf diesem Gerät.</string>
+    <string name="cl_lib_readd_changed">Letzte Löschung unbestätigt. Aktualisiere die Bibliothek und suche nach Updates für Cloud Librarian.</string>
+    <string name="cl_lib_readd_separate">Als neues Buch hinzugefügt. Die alte Kopie und ihre Lesedaten bleiben separat auf diesem Gerät.</string>
 </resources>

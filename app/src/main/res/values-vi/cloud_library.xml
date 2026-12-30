@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">Bộ nhớ · Tập thử</string>
     <string name="cl_lib_offline_last_updated">Ngoại tuyến · Cập nhật lần cuối: %1$s</string>
     <string name="cl_lib_bookbinder">Doxa-tan đóng sách</string>
+    <string name="cl_lib_readd">Thêm lại</string>
+    <string name="cl_lib_readd_body">%1$s đã bị xóa khỏi thư viện này. Thêm dưới dạng sách mới không có lịch sử? Dữ liệu đọc vẫn ở trên điện thoại này.</string>
+    <string name="cl_lib_readd_changed">Không thể xác nhận lần xóa gần nhất. Hãy làm mới thư viện và kiểm tra bản cập nhật Cloud Librarian.</string>
+    <string name="cl_lib_readd_separate">Đã thêm dưới dạng sách mới. Bản cũ và dữ liệu đọc được giữ riêng trên điện thoại này.</string>
 </resources>

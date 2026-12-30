@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">സംഭരണസ്ഥലം · ഡെമോ</string>
     <string name="cl_lib_offline_last_updated">ഓഫ്‌ലൈന്‍ · അവസാനം പുതുക്കിയത് %1$s</string>
     <string name="cl_lib_bookbinder">പുസ്തകം ബൈൻഡ് ചെയ്യുന്ന Doxa-tan</string>
+    <string name="cl_lib_readd">വീണ്ടും ചേർക്കുക</string>
+    <string name="cl_lib_readd_body">%1$s ഈ ലൈബ്രറിയിൽ നിന്ന് നീക്കം ചെയ്തതാണ്. ചരിത്രമില്ലാത്ത പുതിയ പുസ്തകമായി ചേർക്കണോ? വായനാ വിവരങ്ങൾ ഈ ഫോണിൽ തുടരും.</string>
+    <string name="cl_lib_readd_changed">അവസാനമായി നീക്കം ചെയ്തത് സ്ഥിരീകരിക്കാനായില്ല. ലൈബ്രറി പുതുക്കി Cloud Librarian അപ്‌ഡേറ്റ് ലഭ്യമാണോ എന്ന് പരിശോധിക്കുക.</string>
+    <string name="cl_lib_readd_separate">പുതിയ പുസ്തകമായി ചേർത്തു. പഴയ പകർപ്പും വായനാ വിവരങ്ങളും ഈ ഫോണിൽ വേറിട്ട് തുടരും.</string>
 </resources>

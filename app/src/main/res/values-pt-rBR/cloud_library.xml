@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">Armazenamento · Demonstração</string>
     <string name="cl_lib_offline_last_updated">Offline · Última atualização %1$s</string>
     <string name="cl_lib_bookbinder">Doxa-tan encadernadora</string>
+    <string name="cl_lib_readd">Adicionar novamente</string>
+    <string name="cl_lib_readd_body">%1$s foi excluído desta biblioteca. Adicionar como livro novo sem histórico? Os dados de leitura ficam neste celular.</string>
+    <string name="cl_lib_readd_changed">Não foi possível confirmar a última exclusão. Atualize a biblioteca e procure atualizações do Cloud Librarian.</string>
+    <string name="cl_lib_readd_separate">Adicionado como livro novo. A cópia anterior e os dados de leitura ficam separados neste celular.</string>
 </resources>

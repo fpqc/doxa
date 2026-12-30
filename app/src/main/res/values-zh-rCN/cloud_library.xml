@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">存储空间 · 演示</string>
     <string name="cl_lib_offline_last_updated">离线 · 上次更新 %1$s</string>
     <string name="cl_lib_bookbinder">装订师 Doxa-tan</string>
+    <string name="cl_lib_readd">重新添加</string>
+    <string name="cl_lib_readd_body">此书已从书库删除：%1$s。要作为无历史记录的新书添加吗？原有阅读数据会保留在本机。</string>
+    <string name="cl_lib_readd_changed">无法确认最近一次删除。请刷新书库并检查 Cloud Librarian 更新。</string>
+    <string name="cl_lib_readd_separate">已作为新书添加。原副本及其阅读数据将单独保留在本机。</string>
 </resources>

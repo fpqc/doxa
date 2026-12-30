@@ -365,4 +365,8 @@
     <string name="cl_lib_your_personal_sftp_library_has_reached_the_recommended">Your personal SFTP library has reached the recommended maximum of 1,000 books.</string>
     <string name="cl_lib_your_uploads_and_downloads_will_appear_here">Your uploads and downloads will appear here.</string>
     <string name="cl_lib_bookbinder">Bookbinder Doxa-tan</string>
+    <string name="cl_lib_readd">Add again</string>
+    <string name="cl_lib_readd_body">%1$s was deleted from this library. Add it as a new book with empty history? Existing reading data stays on this phone.</string>
+    <string name="cl_lib_readd_changed">Cannot confirm the latest deletion. Refresh the library and check for a Cloud Librarian update.</string>
+    <string name="cl_lib_readd_separate">Added as a new book. The previous copy and its reading data stay separate on this phone.</string>
 </resources>

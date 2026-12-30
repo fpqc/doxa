@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">Penyimpanan · Demo</string>
     <string name="cl_lib_offline_last_updated">Luring · Terakhir diperbarui %1$s</string>
     <string name="cl_lib_bookbinder">Doxa-tan si penjilid buku</string>
+    <string name="cl_lib_readd">Tambahkan lagi</string>
+    <string name="cl_lib_readd_body">%1$s telah dihapus dari perpustakaan ini. Tambahkan sebagai buku baru tanpa riwayat? Data bacaan tetap di ponsel ini.</string>
+    <string name="cl_lib_readd_changed">Penghapusan terakhir belum terkonfirmasi. Segarkan perpustakaan dan periksa pembaruan Cloud Librarian.</string>
+    <string name="cl_lib_readd_separate">Ditambahkan sebagai buku baru. Salinan lama dan data bacaannya tetap terpisah di ponsel ini.</string>
 </resources>

@@ -106,6 +106,17 @@ internal fun CloudDialogs(client:PrimaryLibrary) {
             proceed = { client.answerSizeWarning(prompt, true) })
         return
     }
+    client.additions.firstOrNull()?.takeIf { client.canManageLibrary && it.source.current() }?.let { prompt ->
+        val cancel = { client.answerAddAgain(prompt, false) }
+        AlertDialog(
+            onDismissRequest = cancel,
+            title = { Text(cloudText(R.string.cl_lib_readd)) },
+            text = { Text(cloudText(R.string.cl_lib_readd_body, prompt.title)) },
+            dismissButton = { TextButton(cancel) { Text(cloudText(R.string.cl_lib_cancel)) } },
+            confirmButton = { TextButton({ client.answerAddAgain(prompt, true) }) { Text(cloudText(R.string.cl_lib_readd)) } },
+        )
+        return
+    }
     val batch=client.batch
     if(client.canManageLibrary && batch.isNotEmpty()) {
         var save by remember(batch) { mutableStateOf(false) }

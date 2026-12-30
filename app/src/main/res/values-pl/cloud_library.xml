@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">Pamięć · Wersja demonstracyjna</string>
     <string name="cl_lib_offline_last_updated">Offline · Ostatnio zaktualizowane %1$s</string>
     <string name="cl_lib_bookbinder">Doxa-tan introligatorka</string>
+    <string name="cl_lib_readd">Dodaj ponownie</string>
+    <string name="cl_lib_readd_body">Z tej biblioteki usunięto %1$s. Dodać jako nową książkę bez historii? Dane czytania pozostaną na telefonie.</string>
+    <string name="cl_lib_readd_changed">Nie można potwierdzić ostatniego usunięcia. Odśwież bibliotekę i sprawdź aktualizacje Cloud Librarian.</string>
+    <string name="cl_lib_readd_separate">Dodano jako nową książkę. Poprzednia kopia i jej dane czytania pozostają osobno na telefonie.</string>
 </resources>

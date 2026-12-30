@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">Depolama · Demo</string>
     <string name="cl_lib_offline_last_updated">Çevrim Dışı · Son güncelleme %1$s</string>
     <string name="cl_lib_bookbinder">Ciltçi Doxa-tan</string>
+    <string name="cl_lib_readd">Yeniden ekle</string>
+    <string name="cl_lib_readd_body">%1$s bu kitaplıktan silindi. Geçmişi olmayan yeni bir kitap olarak eklensin mi? Okuma verileri bu telefonda kalır.</string>
+    <string name="cl_lib_readd_changed">Son silme doğrulanamadı. Kitaplığı yenileyip Cloud Librarian güncellemelerini kontrol edin.</string>
+    <string name="cl_lib_readd_separate">Yeni kitap olarak eklendi. Eski kopya ve okuma verileri bu telefonda ayrı tutulur.</string>
 </resources>

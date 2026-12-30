@@ -365,4 +365,8 @@
     <string name="cl_lib_storage_demo">स्टोरेज · डेमो</string>
     <string name="cl_lib_offline_last_updated">ऑफ़लाइन · आखिरी अपडेट: %1$s</string>
     <string name="cl_lib_bookbinder">जिल्दसाज़ Doxa-tan</string>
+    <string name="cl_lib_readd">फिर जोड़ें</string>
+    <string name="cl_lib_readd_body">%1$s को इस लाइब्रेरी से हटाया गया था। बिना इतिहास के नई किताब के रूप में जोड़ें? पढ़ने का डेटा इसी फ़ोन पर रहेगा।</string>
+    <string name="cl_lib_readd_changed">आखिरी बार हटाने की पुष्टि नहीं हुई। लाइब्रेरी रीफ़्रेश करें और Cloud Librarian का अपडेट देखें।</string>
+    <string name="cl_lib_readd_separate">नई किताब के रूप में जोड़ा गया। पुरानी कॉपी और उसका पढ़ने का डेटा इस फ़ोन पर अलग रहेंगे।</string>
 </resources>
