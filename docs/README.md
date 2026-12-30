@@ -36,11 +36,12 @@ A local import works offline. A linked folder can keep reading data beside your 
 
 These records preserve experiments and earlier designs. Follow the guides above for the current controls and storage format.
 
+- [Original README before the documentation cleanup](https://github.com/fpqc/doxa/blob/48ab9527d0b6804ad563eee92d11f2eb95a06531/README.md) · Historical build and migration notes
 - [Library mockups and implementation stages](library-compact-rows.md#implementation-stages) · [Settings proposals](settings-unification.md) · [Quick settings design](quick-settings/README.md) · [Pixel editor study](quick-settings/Pixel-editor-study.md)
 - [Retired v1/v2 formats, provider trials and transfer measurements](library-synchronization.md) · [Doxa Server proposal](doxa-server.md)
 
 ## Licenses and notices
 
-[Doxa license](licensing/LICENSE) · [CC0 dedication](licensing/LICENSE-CC0) · [Unicode license](licensing/LICENSE-UNICODE)
+[Credits and licensing](credits.md) · [Doxa license](licensing/LICENSE) · [CC0 dedication](licensing/LICENSE-CC0) · [Unicode license](licensing/LICENSE-UNICODE)
 
 The [original Episteme contributor agreement](licensing/episteme-cla.md) is archived here for reference. For Doxa submissions, see the [contribution terms](../.github/CONTRIBUTING.md#contribution-terms).

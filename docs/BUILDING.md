@@ -99,3 +99,13 @@ Run the release command again and verify the signed APK. Replace the example fil
 ```
 
 Check the certificate against your own signing key. Open an EPUB on a physical ARM device to check the optimized reader. For F-Droid packaging, use a clean unsigned checkout and the [separate F-Droid build check](../.github/workflows/android-libre-fdroid-check.yml).
+
+## Verify a project download
+
+For an APK signed by fpqc, run the `apksigner verify --print-certs` command above and compare the signer certificate’s SHA-256 digest with the following value.
+
+```text
+93824c7ae883f7ddbf5ad059da4399fb5888db9de382d237431cfe29bb33857d
+```
+
+The Libre release package is `io.github.fpqc.doxa.libre`. The certificate identifies the signing key. The `.sha256` file on [GitHub Releases](https://github.com/fpqc/doxa/releases) checks the individual APK download. A personal build will have your own certificate.
