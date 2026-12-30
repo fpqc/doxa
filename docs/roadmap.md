@@ -19,7 +19,7 @@ Release a dependable reader on Android 15 and later. Local reading must work wit
 
 ### Release order
 
-Use `v1.0.0-rc1` for the GitHub prerelease and Android version code **77**. Give every subsequent candidate a higher code. Publish `v1.0.0` as **Latest** with a code higher than every candidate (**78** if RC1 is the last). Keep the Libre package and signing identity unchanged for in-place upgrades. The `-libre` suffix belongs to the Android build label only.
+RC1 uses version code **77**. RC2 (`v1.0.0-rc2`) uses **78**. Give every subsequent candidate a higher code. Publish `v1.0.0` as **Latest** with a code higher than every candidate (**79** if RC2 is the last). Keep the Libre package and signing identity unchanged for in-place upgrades. The `-libre` suffix belongs to the Android build label only.
 
 ### F-Droid preparation
 

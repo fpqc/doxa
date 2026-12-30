@@ -1,0 +1,1 @@
+Doxa 1.0 RC2 prepares Libre for F-Droid. It adds reproducible build and signing checks, updated installation guides and a reference for Cloud Library v4. Reading features are unchanged from RC1. Install over RC1 to keep your books and reading data. Requires Android 15 or newer.
