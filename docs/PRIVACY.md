@@ -4,7 +4,7 @@ Updated December 29, 2026
 
 [Doxa](https://github.com/fpqc/doxa) is a reader you can use without a Doxa account. You can open and read local books offline. The project does not operate a central library, sell reading data, serve ads, or receive automatic usage analytics or crash reports from the reader.
 
-This policy covers the Doxa builds from this repository. Features vary by platform and edition. The Android details below apply to Libre and OSS.
+This policy covers Doxa builds from this repository. The Android details describe the current Libre edition.
 
 ## What stays on your device
 

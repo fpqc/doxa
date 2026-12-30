@@ -22,10 +22,10 @@ Use PowerShell 7. The following examples check prerequisites, run the cloud test
 ./tools/wsl/Invoke-DoxaBuild.ps1 -Label reader
 ./tools/wsl/Invoke-DoxaBuild.ps1 -Label reader -Tasks :cloud-library:test
 ./tools/wsl/Invoke-DoxaBuild.ps1 -Label reader -Tasks :app:assembleLibreDebug
-./tools/wsl/Invoke-DoxaBuild.ps1 -Label reader -Tasks :app:assembleOssDebug -Offline
+./tools/wsl/Invoke-DoxaBuild.ps1 -Label reader -Tasks :app:assembleLibreDebug -Offline
 ```
 
-The visible monitor tails the agent’s Windows log. Closing it leaves the build running. Use the process exit code. The Linux runner waits for the shared advisory lock in `~/src` and compares source revisions and working changes before and after Gradle. Discard results if inputs changed. Let Gradle fetch missing pinned dependencies before using offline mode. Use the [variant guide](../README.md#android-release) and [device rules](../AGENTS.md#android-testing). Run helper checks with the Windows `tools/doxa-remote/Check-Remote.ps1` launcher.
+The visible monitor tails the agent’s Windows log. Closing it leaves the build running. Use the process exit code. The Linux runner waits for the shared advisory lock in `~/src` and compares source revisions and working changes before and after Gradle. Discard results if inputs changed. Let Gradle fetch missing pinned dependencies before using offline mode. Use the [Android build guide](BUILDING.md) and [device rules](../AGENTS.md#android-testing). Run helper checks with the Windows `tools/doxa-remote/Check-Remote.ps1` launcher.
 
 Check Windows RAM, C and Y space and guest free space before heavy jobs. Keep Linux caches, SDKs, native builds, temporary files and module outputs on ext4. Use the checked-in wrapper, one worker and in-process Kotlin on this 16 GB host. Avoid IDE indexing services, persistent compiler daemons and global memory changes. Leave the default WSL distro and Calibre service data alone.
 

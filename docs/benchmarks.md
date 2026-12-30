@@ -887,7 +887,7 @@ These are development comparisons under existing Android compilation states. We 
 
 On a 16 GB host the first Fast assembly took 8m47s with existing native outputs. Three successive edits to a temporary Kotlin function took 34–36s in Fast and 18–19s in Debug. The retained production build of ea77f374 took 7m07s including 5m47s in R8 on a different edit. No clean build or matched production edit was run.
 
-A second Fast trial using a string-returning function took 35/31/32s with the usual daemons and 32/29/26s with two workers and Kotlin in process. The latter started with a fresh daemon. Each series excludes its initial build. Median Java private working set after each edit fell from 5,084 to 3,328 MiB. Median system-wide page input fell from 489 to 57 MiB per build, including mapped files. Page output varied from 0–383 and 11–870 MiB respectively. Daemon age and other workloads can affect both. Use the [local command](../README.md#android-release) as an option on memory-constrained hosts.
+A second Fast trial using a string-returning function took 35/31/32s with the usual daemons and 32/29/26s with two workers and Kotlin in process. The latter started with a fresh daemon. Each series excludes its initial build. Median Java private working set after each edit fell from 5,084 to 3,328 MiB. Median system-wide page input fell from 489 to 57 MiB per build, including mapped files. Page output varied from 0–383 and 11–870 MiB respectively. Daemon age and other workloads can affect both. Use the [local command](BUILDING.md#build-and-test) as an option on memory-constrained hosts.
 
 ## Prepared page turns in Agent δ
 
