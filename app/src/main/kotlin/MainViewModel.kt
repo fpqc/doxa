@@ -190,28 +190,6 @@ private data class FolderBookLocation(
 )
 
 private const val BANNER_AUTO_DISMISS_MILLIS = 3_000L
-internal fun shouldFlushBookMetadataToCloud(isFolderBook: Boolean, isSyncEnabled: Boolean): Boolean =
-    isFolderBook || isSyncEnabled
-
-/**
- * Captures a remote read failure so the caller's `try`/`catch` still sees it.
- *
- * `async` children that fail cancel their `coroutineScope`, and that failure is
- * then rethrown at the scope boundary - after a `try`/`catch` placed inside the
- * scope body. A rejected Firestore read (for example PERMISSION_DENIED while a
- * sign-out races a running sync) therefore escaped as an uncaught
- * `FirebaseFirestoreException` and crashed the process. Keeping the failure in
- * a `Result` leaves the throw on the caller's stack, where normal error handling
- * applies. Cancellation is never captured.
- */
-internal suspend fun <T> captureRemoteFailure(block: suspend () -> T): Result<T> =
-    try {
-        Result.success(block())
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (error: Exception) {
-        Result.failure(error)
-    }
 
 @kotlin.OptIn(ExperimentalSerializationApi::class)
 @UnstableApi

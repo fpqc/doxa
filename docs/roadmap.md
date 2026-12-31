@@ -87,5 +87,5 @@ Consider the largest reader screens and `MainViewModel` first.
 | `CssParser.kt` | 2,195 | 2,203 | CSS tokenization |
 | `SharedMobilePdfReaderScreen.kt` | 7,097 | 7,104 | PDF reader state and actions |
 | `ReaderExtrasModels.kt` | 1,698 | 1,704 | Auto-scroll settings |
-| `MainViewModel.kt` | 10,608 | 5,942 | Retired the account backend. Separate local file imports from reader navigation next. |
+| `MainViewModel.kt` | 10,608 | 5,920 | Retired the account backend. Separate local file imports from reader navigation next. |
 | `PdfVerticalReader.kt` | 3,798 | 3,800 | Page visibility calculations |
