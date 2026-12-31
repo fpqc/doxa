@@ -291,11 +291,13 @@ internal class AndroidSharedMobileEpubCloudTts(
         val player = requireSamplePlayer()
         if (fishReferenceId != null) {
             scope.launch {
+                val settings = loadAiByokSettings(appContext)
                 player.playFishSample(
                     voiceRef = fishReferenceId,
                     displayId = voiceId,
                     sampleText = sampleText.orEmpty(),
-                    fishByokKey = loadAiByokSettings(appContext).fishKey,
+                    fishByokKey = settings.fishKey.takeIf { settings.isFishByokTtsAvailable },
+                    model = fishModelHeaderForTtsModel(settings.ttsModel),
                     sampleAudioUrl = sampleAudioUrl
                 )
             }

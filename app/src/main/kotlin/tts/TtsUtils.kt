@@ -48,6 +48,13 @@ const val FISH_BYOK_MODEL_HEADER = "s2.1-pro"
 /** Maps a stored TTS model id to the Fish `model` request header. */
 fun fishModelHeaderForTtsModel(ttsModel: String): String =
     ttsModel.substringAfter(':', FISH_BYOK_MODEL_HEADER).ifBlank { FISH_BYOK_MODEL_HEADER }
+// Synthesized previews depend on model and text. Hosted samples have their own cache.
+internal fun fishPreviewFileName(model: String, voiceRef: String, text: String): String {
+    val input = "$model\u0000$voiceRef\u0000$text"
+    val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray()).toHexString()
+    return "sample_fish_synth_$digest.mp3"
+}
+
 const val FISH_CLOUD_AUDIO_EXTENSION = "mp3"
 
 internal const val TTS_SENTENCE_GROUP_TARGET = 250
@@ -606,6 +613,7 @@ class SpeakerSamplePlayer(
         displayId: String,
         sampleText: String,
         fishByokKey: String?,
+        model: String,
         sampleAudioUrl: String? = null
     ) {
         scope.launch {
@@ -627,11 +635,11 @@ class SpeakerSamplePlayer(
                         presentCachedSample(cacheFile, displayId)
                         return@withContext
                     }
-                    val cacheFile = File(context.cacheDir, "sample_fish_${safeRef}.mp3")
+                    val cacheFile = File(context.cacheDir, fishPreviewFileName(model, voiceRef, sampleText))
                     if (!cacheFile.exists() || cacheFile.length() < 1024) {
                         val result = if (!fishByokKey.isNullOrBlank()) {
                             TtsService.FishRestTtsClient(httpClient).synthesizeViaByok(
-                                fishByokKey, sampleText, voiceRef
+                                fishByokKey, sampleText, voiceRef, model
                             )
                         } else {
                             throw Exception("No Fish backend configured")

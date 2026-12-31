@@ -1084,8 +1084,7 @@ class TtsService : MediaSessionService() {
                     return spendGuardSynthesis(429, detail.ifBlank { "{\"error\":\"RATE_LIMITED\",\"retry_after_seconds\":30}" })
                 }
                 if (!response.isSuccessful) {
-                    val detail = runCatching { response.body?.string().orEmpty().take(300) }.getOrDefault("")
-                    Timber.tag("TTS_CLOUD_DIAG").e("Fish TTS failed HTTP ${response.code}: $detail")
+                    Timber.tag("TTS_CLOUD_DIAG").e("Fish TTS failed HTTP ${response.code}")
                     return Synthesis(null, "Fish TTS error ${response.code}")
                 }
                 val bytes = response.body?.bytes()
@@ -1094,7 +1093,7 @@ class TtsService : MediaSessionService() {
             }
         }
 
-        fun synthesizeViaByok(fishKey: String, text: String, referenceId: String, model: String = FISH_BYOK_MODEL_HEADER): Synthesis {
+        fun synthesizeViaByok(fishKey: String, text: String, referenceId: String, model: String): Synthesis {
             val json = JSONObject().apply {
                 put("text", text)
                 put("reference_id", referenceId)
