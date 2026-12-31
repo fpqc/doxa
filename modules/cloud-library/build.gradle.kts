@@ -50,7 +50,8 @@ tasks.register<Test>("checkCatalogInterop") {
     testClassesDirs = sourceSets["test"].output.classesDirs
     classpath = sourceSets["test"].runtimeClasspath
     filter {
-        includeTestsMatching("*.RemoteSetupTest.sftpOnlyLoopback")
+        includeTestsMatching("*.CatalogInteropTest.personalRecordsAndGate")
+        includeTestsMatching("*.RemoteSetupTest.canonicalFramesMatchHelperVectors")
         includeTestsMatching("*.OwnerBootstrapTest")
         includeTestsMatching("*.AdministratorInstallationTest")
         includeTestsMatching("*.PasswordProvisioningTest")
