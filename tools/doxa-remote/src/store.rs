@@ -35,9 +35,7 @@ fn check_file(f: &File, h: &str, n: u64) -> Result<()> {
 }
 fn stage(root: &Dir, op: &str, a: &V, r: &mut impl Read) -> Result<V> {
     fields(a, &["kind", "length", "sha256"])?;
-    let k = if a["kind"] == "segment" {
-        "segment"
-    } else if a["kind"] == "catalog" {
+    let k = if a["kind"] == "catalog" {
         "catalog"
     } else if a["kind"] == "manifest" {
         "manifest"
@@ -46,7 +44,6 @@ fn stage(root: &Dir, op: &str, a: &V, r: &mut impl Read) -> Result<V> {
     };
     let n = number(&a["length"])?;
     let h = sha(&a["sha256"])?;
-    ensure(k != "segment" || n <= 4 * 1024 * 1024, "LIMIT")?;
     ensure(k != "manifest" || n <= 16 * 1024 * 1024, "LIMIT")?;
     ensure(k != "record.json" || n <= MAX as u64, "LIMIT")?;
     let (journal, d, filename) = if k == "catalog" {
@@ -765,20 +762,8 @@ pub fn run(q: &V, r: &mut impl Read, grant: &gate::Grant) -> Result<Reply> {
             ensure(rev % 2 == 0, "BUSY")?;
             stage(&root, op, a, r)?
         }
-        "event list" => {
-            ensure(rev % 2 == 0, "BUSY")?;
-            events::list(&root, id, a)?
-        }
-        "event append" => events::append(&root, id, op, a, cmd)?,
         "delete" | "cleanup" => lifecycle::destructive(&root, id, op, a, cmd, Some(grant))?,
         "commit" if a["kind"] == "catalog" => commit_catalog(&root, op, a, rev)?,
-        "commit" if a.get("position").is_some() => {
-            ensure(rev % 2 == 0, "BUSY")?;
-            events::position(&root, id, a)?
-        }
-        "commit" | "status" if a["scope"]["action"] == "append" => {
-            events::append(&root, id, op, a, cmd)?
-        }
         "commit" | "status"
             if a["scope"].get("files").is_some() || a.get("manifestDigest").is_some() =>
         {
@@ -808,8 +793,6 @@ pub fn run(q: &V, r: &mut impl Read, grant: &gate::Grant) -> Result<Reply> {
                 let f = root.sub("catalog")?.file(slot)?;
                 ensure(f.metadata()?.len() <= CATALOG_MAX, "LIMIT")?;
                 f
-            } else if matches!(a["kind"].as_str(), Some("segment" | "position")) {
-                events::read(&root, id, a)?
             } else {
                 let k = part(&a["kind"])?;
                 let d = if cmd == "hash" && a.get("stageId").is_some() {

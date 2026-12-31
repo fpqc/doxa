@@ -263,9 +263,6 @@ impl Dir {
         point("profile-replaced")?;
         self.sync()
     }
-    pub fn replace_position(&self, b: &[u8]) -> Result<()> {
-        self.atomic("position.json", b, true)
-    }
     // Keep interrupted handoff temporaries out of the strict SFTP root.
     // The rename still commits one header on the same filesystem.
     pub fn switch_access(&self, b: &[u8]) -> Result<()> {
