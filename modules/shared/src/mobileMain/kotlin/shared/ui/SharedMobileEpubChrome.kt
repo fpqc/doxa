@@ -506,7 +506,7 @@ fun SharedMobileEpubTopBar(
                                 modifier = Modifier.testTag("EpubTopFormat")
                                     .semantics { contentDescription = formatContentDescription }
                             ) {
-                                Icon(SharedReaderIcons.FormatSize, contentDescription = null, tint = inactiveTint)
+                                Icon(SharedReaderIcons.MatchCase, contentDescription = null, tint = inactiveTint)
                             }
                             ReaderTool.SEARCH -> SharedTooltipIconButton(
                                 text = searchText,
@@ -942,7 +942,7 @@ fun SharedMobileEpubBottomBar(
                             modifier = Modifier.testTag("EpubBottomFormat")
                                 .semantics { contentDescription = formatContentDescription }
                         ) {
-                            Icon(SharedReaderIcons.FormatSize, contentDescription = null, tint = inactiveTint)
+                            Icon(SharedReaderIcons.MatchCase, contentDescription = null, tint = inactiveTint)
                         }
                         ReaderTool.SEARCH -> SharedTooltipIconButton(
                             text = searchText,

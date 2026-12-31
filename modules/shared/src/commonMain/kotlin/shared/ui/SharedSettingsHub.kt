@@ -1178,7 +1178,7 @@ private fun SettingsToggleLine(
 
 internal fun SharedSettingsDestination.iconForSettingsDestination(): ImageVector {
     return when (this) {
-        SharedSettingsDestination.FORMATTING_OPTIONS -> SharedReaderIcons.FormatSize
+        SharedSettingsDestination.FORMATTING_OPTIONS -> SharedReaderIcons.MatchCase
         SharedSettingsDestination.CHARACTER -> Icons.Default.TextFields
         SharedSettingsDestination.PARAGRAPH -> SharedReaderIcons.Paragraph
         SharedSettingsDestination.READING_THEMES -> SharedReaderIcons.Palette
@@ -1192,7 +1192,7 @@ internal fun SharedSettingsDestination.iconForSettingsDestination(): ImageVector
         SharedSettingsDestination.STORAGE_PRIVACY -> Icons.Default.Policy
         SharedSettingsDestination.HELP_ABOUT -> Icons.Default.Info
         SharedSettingsDestination.ROOT -> Icons.Default.Settings
-        SharedSettingsDestination.EPUB_FORMAT -> SharedReaderIcons.FormatSize
+        SharedSettingsDestination.EPUB_FORMAT -> SharedReaderIcons.MatchCase
         SharedSettingsDestination.EPUB_THEME_TEXTURE,
         SharedSettingsDestination.PDF_APPEARANCE_DEFAULTS -> SharedReaderIcons.Palette
         SharedSettingsDestination.READER_SCREEN -> SharedReaderIcons.Contrast

@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
@@ -228,7 +227,7 @@ internal enum class ReaderControlSection {
 internal fun ReaderControlSection.icon(): ImageVector {
     return when (this) {
         ReaderControlSection.APP_THEME -> Icons.Default.Palette
-        ReaderControlSection.FORMAT -> Icons.Default.TextFields
+        ReaderControlSection.FORMAT -> SharedReaderIcons.MatchCase
         ReaderControlSection.THEME -> Icons.Default.Palette
         ReaderControlSection.VISUAL -> Icons.Default.Tune
         ReaderControlSection.TTS -> Icons.AutoMirrored.Filled.VolumeUp

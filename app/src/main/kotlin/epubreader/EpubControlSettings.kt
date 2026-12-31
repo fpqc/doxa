@@ -49,7 +49,7 @@ private val controlIcons: Map<Control, () -> ImageVector> = mapOf(
     ReaderTool.BOOK_REPLACEMENTS.control to { Icons.Default.SwapHoriz },
     ReaderTool.FILE_INFO.control to { Icons.Default.Info },
     ReaderTool.SEARCH.control to { Icons.Default.Search },
-    ReaderTool.FORMAT.control to { SharedReaderIcons.FormatSize },
+    ReaderTool.FORMAT.control to { SharedReaderIcons.MatchCase },
     ReaderTool.PERCEPTION_LINES.control to { SharedReaderIcons.PerceptionLines },
     ReaderTool.TOC.control to { SharedReaderIcons.Chapters },
     ReaderTool.DICTIONARY.control to { SharedReaderIcons.ExternalApps },

@@ -611,7 +611,7 @@ fun SharedEpubToolbarDragIcon(tool: ReaderTool) {
         ReaderTool.BRIGHTNESS -> SharedReaderIcons.Contrast
         ReaderTool.SLIDER -> SharedReaderIcons.Slider
         ReaderTool.TOC -> SharedReaderIcons.Chapters
-        ReaderTool.FORMAT -> SharedReaderIcons.FormatSize
+        ReaderTool.FORMAT -> SharedReaderIcons.MatchCase
         ReaderTool.SEARCH -> Icons.Default.Search
         ReaderTool.AI_FEATURES -> Icons.Default.Ai
         ReaderTool.TTS_CONTROLS -> SharedReaderIcons.TextToSpeech
