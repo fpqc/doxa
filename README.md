@@ -18,37 +18,41 @@ Doxa is the best e-book reader ever. Hands-down. And anywhere that we aren't the
 
 ## Doxa in motion
 
-| Page overview | Rolling Curl | Quick settings | Edit controls | Cloud transfers |
-| :---: | :---: | :---: | :---: | :---: |
+| Page overview | Rolling Curl | Quick settings | Edit controls |
+| :---: | :---: | :---: | :---: |
 | ![Fling through page previews and open the selected page](docs/demos/page-overview.png) | ![Drag the page edge to turn two pages](docs/demos/page-turn.png) | ![Drag the brightness slider and return to System](docs/demos/quick-settings.png) | ![Drag icons into the top bar, Quick settings and bottom bar](docs/demos/control-editor.png) |
 
-We love Play Books and think the designers got it mostly right, but their renderer is crap, and their splitter makes TTS insanely horrible. So we totally stole their interaction pattern but left the renderer at the orphanage and took Episteme's instead.
+We love [Play Books](https://play.google.com/store/apps/details?id=com.google.android.apps.books) and think the designers got it mostly right, but their renderer is crap, and their splitter makes [TTS](docs/guides/voice-and-speech.md) insanely horrible. So we totally stole their interaction pattern but left the renderer at the orphanage and took [Episteme](https://github.com/Aryan-Raj3112/episteme)'s instead.
 
-You know the drill, tap the middle of the page to shrink it like recents, then fling around like a maniac.  Turn the page like a bible; you know you wanna. Brighten up your day with an in-app brightness override. And if you think our defaults are terrible make your own menu with the sick idea we ripped off of AOSP's quick settings from Android 16.
+You know the drill, tap the middle of the page to shrink it like recents, then fling around like a maniac.  Turn the page like a bible; you know you wanna. Brighten up your day with an in-app brightness override. And if you think our defaults are terrible [make your own menu](docs/guides/settings-guide.md#five-things-to-try) with the sick idea we ripped off of AOSP's quick settings from Android 16.
 
- [Our benchmarks are insanely good. Look at those pages flying by.](docs/guides/reader-performance.md)
+[Our benchmarks are insanely good. Look at those pages flying by.](docs/guides/reader-performance.md)
 
 ## Cloud Library
 
- ![Simulated upload and download in a library of sample books](docs/demos/cloud-transfers.png)
+<div align="center">
+  <a href="docs/demos/cloud-transfers.png"><img src="docs/demos/cloud-transfers.png" width="192" alt="Simulated upload and download in a library of sample books"/></a>
+</div>
 
-You ever wish you had a cloud-backed library where you could take out and return your books when you run out of space for gacha games? With Doxa and Cloud Librarian Doxa-tan (doxa-remote), all you need is a shell, a secure one, that is to say.
+You ever wish you had a [cloud-backed library](docs/guides/cloud-library.md) where you could take out and return your books when you run out of space for gacha games? With Doxa and Cloud Librarian Doxa-tan ([doxa-remote](tools/doxa-remote)), all you need is a shell, [a secure one](docs/guides/ssh-access.md#how-to-enroll-the-owners-first-device), that is to say.
 
-We thought it was pretty stupid that every BYOI app requires you to install some creepy daemon (see? creepy) that runs all the time on your home, cloud, or dedicated server, so we built a stateless helper Cloud Librarian Doxa-tan that, like Gitolite, asks for naught but a simple SSH login and some space to move around.  
+We thought it was pretty stupid that every BYOI app requires you to install some creepy daemon (see? creepy) that runs all the time on your home, cloud, or dedicated server, so we built a stateless helper Cloud Librarian Doxa-tan that, like [Gitolite](https://gitolite.com/gitolite/how.html), asks for naught but a simple SSH login and some space to move around.
 
 ### Sharing is caring?
 
-You can use our handy QR-code based enrollment to add additional Owner devices (tablet, watch, switchblade, refrigerator, alarm clock, roomba) or, to the chagrin of publishers everywhere (not my dog, not my fight), share your library with your family, friends, your neighbor's dog, your sister's accountant, some dude you met at paintball, etc.  The point is, it's dead simple. just clicka de cloud, click invite, and have whomever take a trickshot of the QR code and join at one of three permission levels.  
+You can use our handy [QR-code based enrollment](docs/guides/ssh-access.md#how-to-enroll-another-device) to add [additional Owner devices](docs/guides/ssh-access.md#owner) (tablet, watch, switchblade, refrigerator, alarm clock, roomba) or, to the chagrin of publishers everywhere (not my dog, not my fight), share your library with your family, friends, your neighbor's dog, your sister's accountant, some dude you met at paintball, etc.  The point is, it's dead simple. just clicka de cloud, [click invite](docs/guides/ssh-access.md#someone-else), and have whomever take a trickshot of the QR code and join at one of [three permission levels](docs/specs/doxa-remote-v4.md#library-identity-and-access).
 
 Our assistants assure us that the system is safe and secure as long as you avoid ninjas in the rafters trying to steal access to your totally legitimate library of DRM-free books that you totally bought =).
 
 ### All you need is a shell?
 
-Yeah just check out the careful spec or look at the code directly. We abuse the crap out of SSH forcecommand to do our dirty work for us. 
+Yeah just check out the [careful spec](docs/specs/doxa-remote-v4.md) or look at the [code](tools/doxa-remote/src/store/gate.rs) directly. We abuse the crap out of [SSH forcecommand](docs/reference/reader-enrollment-audit.md#what-actually-runs) to do our dirty work for us.
+
+[Watch the 19-second demo](https://fpqc.github.io/Doxa-Cloud-Librarian.mp4) · [Host on your home PC](docs/hosting/home-pc.md) · [Other hosts](docs/hosting/README.md) · [Cloud Library guide](docs/guides/cloud-library.md)
 
 ## Make the reader yours
 
-Yeah this was pretty sick. Totally stolen from Android 16's delightful quick settings editor, but in your e-reader. This is where I got tired and let an AI write the rest. Sorry for the decline in style and substance, but I wanted to put this up on F-Droid already.  Just trust me though, Doxa is freaking crazily good.
+Yeah this was pretty sick. Totally stolen from Android 16's delightful quick settings editor, but in your e-reader. This is where I got tired and let an AI write the rest. Sorry for the decline in style and substance, but I wanted to put this up on [F-Droid](docs/reference/fdroid.md) already.  Just trust me though, Doxa is freaking crazily good.
 
 * [Arrange your controls](docs/guides/settings-guide.md), load your own fonts and choose how pages turn or scroll.
 * [Organize books on shelves](docs/guides/library.md#using-the-library), link a folder or browse an OPDS catalog.
@@ -58,14 +62,6 @@ Yeah this was pretty sick. Totally stolen from Android 16's delightful quick set
 **EPUB and PDF** get the most testing. Doxa also opens DRM-free MOBI and AZW3 books, FB2, DOCX, ODT/FODT, plain text, Markdown, HTML and comic archives. If a MOBI or AZW3 book looks wrong, try the original EPUB if you have it.
 
 We also think Read Aloud ought to get through “Dr. Watson” without taking a dramatic pause after “Dr.” We built [HeuriSplit](https://github.com/fpqc/heurisplit) for that.
-
-## Cloud Library
-
-Upload a book once and download the original file on demand. **Cloud Librarian** runs over SSH on your Linux machine when needed. It verifies uploads and keeps the catalog up to date.
-
-[Set up your first phone](docs/guides/ssh-access.md), then scan a QR code to [link another device](docs/guides/ssh-access.md#how-to-enroll-another-device) or [invite another reader](docs/guides/ssh-access.md#someone-else). Share the books and keep separate notes, bookmarks and reading positions.
-
-[Watch the 19-second demo](https://fpqc.github.io/Doxa-Cloud-Librarian.mp4) · [Host on your home PC](docs/hosting/home-pc.md) · [Other hosts](docs/hosting/README.md) · [Cloud Library guide](docs/guides/cloud-library.md)
 
 ## Installing Doxa on Android
 
