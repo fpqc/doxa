@@ -405,6 +405,56 @@ class RemoteSetupTest {
         GateProvider.open(hostFor(device), device)
     }
 
+    @Test fun legacyFilesAndCommandsCannotAffectProfileData() {
+        val disk = Fixture()
+        val client = sftp(disk)
+        val book = record()
+        client.publish(book, id(), null, testBytes::inputStream) {}
+        assertEquals(client.request(Command.SCAN), client.request(Command.LIST))
+        val dir = "/books/sidecars/" + book.scope.bookHash
+        disk.mkdir(dir)
+        val device = "$dir/${book.scope.generationId}"
+        disk.mkdir(device)
+        disk.put("$device/position.json", "old".byteInputStream())
+        val before = removalFixtureSnapshot()
+        assertThrows(SetupFailure::class.java) { client.inventory() }
+        for (kind in listOf("position", "segment", "manifest", "catalog")) {
+            assertThrows(SetupFailure::class.java) {
+                client.request(Command.HASH, book.scope.address(kind))
+            }
+            assertThrows(SetupFailure::class.java) {
+                client.stage(id(), kind, testBytes)
+            }
+        }
+        assertThrows(SetupFailure::class.java) {
+            client.request(Command.COMMIT, buildJsonObject { putJsonObject("position") {} }, id())
+        }
+        assertEquals(before, removalFixtureSnapshot())
+    }
+
+    @Test fun retiredGenerationStillReportsLateSharedMetadata() {
+        val disk = Fixture()
+        val client = sftp(disk)
+        val key = record().scope
+        val path = "/books/lifecycle/" + key.bookHash
+        disk.mkdir(path)
+        val tombstone = buildJsonObject {
+            put("sha256", key.bookHash)
+            put("generationId", key.generationId)
+            put("libraryId", key.libraryId)
+            put("predecessorTombstoneDigest", JsonNull)
+        }.canonical()
+        disk.put("$path/${tombstone.sha()}.json", tombstone.inputStream())
+        val metadata = "/books/sidecars/${key.bookHash}.${key.generationId}.json"
+        disk.put(metadata, "late metadata".byteInputStream())
+        val before = removalFixtureSnapshot()
+        val data = client.inventory()
+        assertTrue(data.books.isEmpty())
+        assertEquals(setOf(key.bookHash), data.retired)
+        assertTrue(data.problems.keys.single().startsWith("leftover-"))
+        assertEquals(before, removalFixtureSnapshot())
+    }
+
     @Test fun personalSftpRefusesPermanentRemovalBeforePreparingAnApproval() {
         val client = OwnerLibrary.connect(Fixture(), binding, false, null)
         val book = record()

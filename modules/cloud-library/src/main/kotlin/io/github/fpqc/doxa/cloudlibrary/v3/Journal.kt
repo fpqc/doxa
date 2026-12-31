@@ -90,8 +90,7 @@ fun RemoteProvider.pull(key:BookGeneration, cached:Journal?=null):Journal {
     require(key.libraryId==state.binding.libraryId)
     val rev=cleanRevision()
     val index=mutableListOf<JsonObject>()
-    if(this is SftpProvider) index.addAll(listSegments(key))
-    else pages(Command.EVENT_LIST,rev,key.address()) { index.add(it) }
+    pages(Command.EVENT_LIST,rev,key.address()) { index.add(it) }
     val prior=cached?.takeIf { it.scope==key }?.let {
         runCatching { it.streams();it.segments.associateBy { e->e.canonical().sha() } }.getOrNull()
     }.orEmpty()
@@ -105,8 +104,7 @@ fun RemoteProvider.pull(key:BookGeneration, cached:Journal?=null):Journal {
             put("deviceId",device);put("segmentDigest",digest)
         },SEGMENT_LIMIT))
         val descriptor=streams.getOrPut(device) { StreamState(key,device) }.accept(env)
-        if(this is SftpProvider) require(info.all { descriptor[it.key]==it.value })
-        else require(descriptor-"length"==info-"length")
+        require(descriptor-"length"==info-"length")
         env
     }
     check(cleanRevision()==rev)

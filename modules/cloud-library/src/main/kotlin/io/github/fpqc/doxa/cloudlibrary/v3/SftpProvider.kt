@@ -92,7 +92,7 @@ internal class SftpProvider(
 
     private fun part(args: JsonObject) = when (val kind = args.text("kind")) {
         "record" -> "record.json"
-        "content", "cover", "segment" -> kind
+        "content", "cover" -> kind
         else -> throw SetupFailure("Unknown file kind")
     }
 
@@ -122,7 +122,6 @@ internal class SftpProvider(
         val length = args.long("length")
         val limit = when (name) {
             "record.json" -> 65536L
-            "segment" -> 4194304L
             else -> 9007199254740991L
         }
         require(length in 0..limit && hashName.matches(args.text("sha256")))
@@ -158,17 +157,6 @@ internal class SftpProvider(
         if (host.stat(path) == null) return emptyList()
         host.checkDirectory(path)
         return host.list(path)
-    }
-
-    // Deletion leaves empty folders. Only actual late files need a leftover diagnostic.
-    private fun hasRetiredFiles(path: String, depth: Int = 0): Boolean {
-        require(depth < 6)
-        return children(path).any { name ->
-            require(name.matches(Regex("[a-z0-9.-]{1,128}")) && name != "." && name != "..")
-            val child = "$path/$name"
-            val entry = requireNotNull(host.stat(child))
-            entry.regular || hasRetiredFiles(child, depth + 1)
-        }
     }
 
     private data class Chain(val removed: Set<String>, val head: JsonElement, val active: String?)
@@ -381,13 +369,6 @@ internal class SftpProvider(
                     put("kind", "leftover"); put("sha256", hash); put("generationId", generation)
                 })
             }
-            if (hash in sidecars) for (generation in chain.removed) {
-                require(uuidName.matches(generation))
-                if (hasRetiredFiles("$root/sidecars/$hash/$generation"))
-                    add("sidecars/$hash/$generation",buildJsonObject {
-                        put("kind","leftover"); put("sha256",hash); put("generationId",generation)
-                    })
-            }
             if (hash in history) for (name in children("$root/lifecycle/$hash")) {
                 if (name.startsWith(".pending-")) continue
                 add("lifecycle/$hash/$name", buildJsonObject {
@@ -430,60 +411,6 @@ internal class SftpProvider(
         return page
     }
 
-    private fun position(args: JsonObject, output: OutputStream?, write: Boolean): JsonObject {
-        val value = if (write) args.getValue("position").jsonObject else args
-        val h = value.text(if (write) "bookHash" else "sha256")
-        val g = value.text("generationId")
-        val device = value.text("deviceId")
-        require(uuidName.matches(g) && g[14] == '7' && uuidName.matches(device) && device[14] == '4')
-        val live = chain(h)
-        require(live.active == g)
-        val rec = try {
-            record("$root/objects/$h.$g",h,g,live.head)
-        } catch (e:Exception) {
-            if (write || e is java.util.concurrent.CancellationException) throw e
-            require(membership(BookGeneration(binding.libraryId,h,g),revision()).text("state")=="complete")
-            null
-        }
-        fun validate(v: JsonObject): Long {
-            require(v.canonical().size <= 16384 && v.long("schema") == 3L)
-            require(v.text("libraryId") == binding.libraryId && v.text("bookHash") == h &&
-                v.text("generationId") == g && v.text("deviceId") == device && (rec==null || v["format"] == rec["format"]) && v.text("format").isNotBlank())
-            require(v.long("updatedAtMillis") >= 0 && v.getValue("locator").jsonObject.isNotEmpty())
-            if ("page" in v) require(v.long("page") >= 0)
-            if ("fraction" in v) require(v.text("fraction").matches(Regex("0|1|0[.][0-9]+")))
-            require(v.keys.all { it in setOf("schema","libraryId","bookHash","generationId","deviceId",
-                "sequence","updatedAtMillis","locator","format","page","fraction") })
-            return v.long("sequence").also { require(it > 0) }
-        }
-        val seq = if (write) validate(value) else 0L
-        var dir = "$root/sidecars"
-        for (component in listOf(h, g, device)) {
-            dir += "/$component"
-            if (write) directory(dir) else host.checkDirectory(dir)
-        }
-        val path = "$dir/position.json"
-        val old = host.stat(path)?.let { json(path) }
-        val previous = old?.let(::validate) ?: 0L
-        if (!write) {
-            val bytes = requireNotNull(old).canonical()
-            output?.write(bytes)
-            return buildJsonObject { put("length", bytes.size); put("sha256", bytes.sha()) }
-        }
-        val bytes = value.canonical()
-        if (value != old) {
-            require(previous == args.long("previousSequence") && seq > previous)
-            if (old != null && !host.atomicReplace) throw SetupFailure("Atomic position replacement is unavailable")
-            val tmp = "$dir/.pending-" + UUID.randomUUID()
-            require(host.stat(tmp) == null)
-            host.put(tmp, bytes.inputStream())
-            require(json(tmp) == value && chain(h).active == g)
-            require(host.stat(path)?.let { json(path) } == old)
-            host.rename(tmp, path)
-            require(json(path) == value && chain(h).active == g)
-        }
-        return buildJsonObject { put("sequence", seq); put("sha256", bytes.sha()) }
-    }
     private fun advance(expected: Long) {
         recheckWriter(expected)
         host.put("$root/revision", byteArrayOf(1).inputStream(), append = true)
@@ -676,150 +603,6 @@ internal class SftpProvider(
         check(chain(it.bookHash).active==it.generationId)
     }
 
-    private fun deviceId(name:String) = name.also { require(uuidName.matches(it) && it[14]=='4') }
-
-    private fun streamRoot(k:BookGeneration) = "$root/sidecars/"+k.bookHash+"/"+k.generationId
-
-    private fun segmentPath(base:String,info:JsonObject):String {
-        val n=info.long("ordinal")
-        val name=info.text("name")
-        require(name.matches(Regex("[0-9]+(-[0-9]+)?-[a-f0-9]{64}[.]json")))
-        return if(info.text("kind")=="sealed") "$base/sealed/$name" else "$base/tails/$n/$name"
-    }
-
-    private fun names(k:BookGeneration,dev:String):List<Triple<Long,Long,String>> {
-        val base=streamRoot(k)+"/"+deviceId(dev)
-        val ordered=mutableListOf<Triple<Long,Long,String>>()
-        for (dir in children("$base/tails")) {
-            val n=dir.toLong()
-            require(n>=0 && dir==n.toString())
-            for(name in children("$base/tails/$dir")) {
-                require(name.matches(Regex("[0-9]+-[0-9]+-[a-f0-9]{64}[.]json")))
-                ordered.add(Triple(n,name.substringBefore('-').toLong(),"$base/tails/$dir/$name"))
-            }
-        }
-        for(name in children("$base/sealed")) {
-            require(name.matches(Regex("[0-9]+-[a-f0-9]{64}[.]json")))
-            ordered.add(Triple(name.substringBefore('-').toLong(),Long.MAX_VALUE,"$base/sealed/$name"))
-        }
-        return ordered.sortedWith(compareBy({it.first},{it.second}))
-    }
-
-    private fun stream(k:BookGeneration,dev:String):StreamState {
-        val base=streamRoot(k)+"/"+deviceId(dev)
-        val state=StreamState(k,dev)
-        for((_,_,path) in names(k,dev)) {
-            val env=segment(path)
-            require(segmentPath(base,state.accept(env))==path)
-        }
-        return state
-    }
-
-    private fun segment(path:String):JsonObject {
-        host.checkDirectory(path.substringBeforeLast('/'))
-        require(host.stat(path)?.regular==true)
-        return decode(host.get(path).use { it.bounded(SEGMENT_LIMIT) })
-    }
-
-    private val listedPaths = mutableMapOf<String,String>()
-    @Synchronized internal fun listSegments(k:BookGeneration):List<JsonObject> {
-        require(k==key(k.address()))
-        listedPaths.clear()
-        val base=streamRoot(k)
-        val devices=children(base).sorted()
-        require(devices.size<=4096)
-        return buildList {
-            for(dev in devices) for((ordinal,first,path) in names(k,dev)) {
-                val name=path.substringAfterLast('/')
-                val digest=name.substringAfterLast('-').removeSuffix(".json")
-                check(size<100000 && listedPaths.put(digest,path)==null)
-                add(buildJsonObject {
-                    put("deviceId",dev);put("ordinal",ordinal);put("name",name);put("sha256",digest)
-                    put("kind",if(first==Long.MAX_VALUE) "sealed" else "batch")
-                })
-            }
-        }
-    }
-
-    private fun eventPage(args:JsonObject,rev:Long):JsonObject {
-        val k=key(args)
-        val base=streamRoot(k)
-        val filter=args["deviceId"]?.let { deviceId(args.text("deviceId")) }
-        val after=if("afterSequence" in args) args.long("afterSequence") else 0
-        val start=if("cursor" in args) args.text("cursor").toInt().also { require(args.long("revision")==rev) } else 0
-        val devices=children(base).sorted()
-        require(devices.size<=4096)
-        val rows=mutableListOf<JsonObject>()
-        for(dev in devices) {
-            deviceId(dev)
-            if(filter!=null && filter!=dev) continue
-            host.checkDirectory("$base/$dev")
-            if(args["positions"]==JsonPrimitive(true)) {
-                val file="$base/$dev/position.json"
-                if(host.stat(file)==null) continue
-                val value=json(file)
-                val bytes=value.canonical()
-                rows.add(buildJsonObject {
-                    put("deviceId",dev);put("kind","position");put("lastSequence",value.long("sequence"))
-                    put("sha256",bytes.sha());put("length",bytes.size)
-                })
-            } else rows.addAll(stream(k,dev).descriptors)
-        }
-        val list=rows.filter { it.long("lastSequence")>after }
-        require(start in 0..list.size)
-        val page=list.drop(start).take(128)
-        val more=start+page.size<list.size
-        return buildJsonObject {
-            put("entries",JsonArray(page));put("revision",rev);put("final",!more)
-            put("cursor",if(more) JsonPrimitive((start+page.size).toString()) else JsonNull)
-        }
-    }
-
-    private fun appendEvents(op:String,s:JsonObject,rev:Long):JsonObject {
-        val k=key(s)
-        val dev=deviceId(s.text("deviceId"))
-        val current=stream(k,dev)
-        val journal="$root/operations/$op"
-        host.checkDirectory(journal)
-        val hash=s.text("segmentDigest")
-        val proof=buildJsonObject {
-            put("state","complete"); put("operationId",op);put("scopeDigest",s.canonical().sha());put("segmentDigest",hash)
-        }
-        if(current.descriptors.any { it.text("sha256")==hash }) return proof
-        require(s.long("expectedRevision")==rev && json("$journal/segment.verified").text("sha256")==hash)
-        val stage="$root/staging/$op/segment"
-        val info=current.accept(segment(stage))
-        check(info.text("sha256")==hash)
-        val book=directory("$root/sidecars/"+k.bookHash)
-        val base=directory(directory(book+"/"+k.generationId)+"/$dev")
-        if(info.text("kind")=="sealed") directory("$base/sealed")
-        else directory(directory("$base/tails")+"/"+info.long("ordinal"))
-        val target=segmentPath(base,info)
-        require(host.stat(target)==null)
-        publish("$journal/intent.json",buildJsonObject {
-            put("libraryId",binding.libraryId);put("operationId",op);put("scope",s)
-        })
-        advance(rev)
-        require(key(s)==k && host.stat(target)==null)
-        host.publish(stage,target)
-        check(segment(target).canonical().sha()==hash && key(s)==k)
-        publish("$journal/receipt.json",proof)
-        advance(rev+1)
-        return proof
-    }
-
-    private fun readSegment(args:JsonObject,output:OutputStream?):JsonObject {
-        val k=key(args)
-        val dev=deviceId(args.text("deviceId"))
-        val hash=args.text("segmentDigest")
-        listedPaths[hash]?.let { path ->
-            require(path.startsWith(streamRoot(k)+"/$dev/"))
-            return transfer(path,output).also { check(it.text("sha256")==hash) }
-        }
-        val info=stream(k,dev).descriptors.single { it["sha256"]==args["segmentDigest"] }
-        return transfer(segmentPath(streamRoot(k)+"/$dev",info),output).also { check(it["sha256"]==info["sha256"]) }
-    }
-
     private fun installRecords(op: String, rev: Long, body: ByteArray, onCommit: () -> Unit) {
         require(body.size in 1..CATALOG_LIMIT)
         val folder = directory("$root/catalog")
@@ -898,18 +681,10 @@ internal class SftpProvider(
         check(rev % 2 == 0L || command == Command.STATUS || finalize)
         if (command == Command.HASH && args["kind"] == JsonPrimitive("membership"))
             return membership(key(args),rev)
-        if(command==Command.APPEND) return appendEvents(requireNotNull(operation),args.getValue("scope").jsonObject,rev)
-        if(command==Command.COMMIT && "scope" in args)
-            return publication(requireNotNull(operation), args, false, rev)
-        val result = if (command in setOf(Command.READ, Command.HASH) && args["kind"] == JsonPrimitive("position"))
-            position(args, output, false)
-        else if (command in setOf(Command.READ,Command.HASH) && args["kind"]==JsonPrimitive("segment") && "stageId" !in args)
-            readSegment(args,output)
-        else when (command) {
-            Command.COMMIT -> position(args, null, true)
+        if (command == Command.COMMIT) return publication(requireNotNull(operation), args, false, rev)
+        val result = when (command) {
             Command.STATUS -> publication(requireNotNull(operation), args, true, rev)
             Command.LIST, Command.SCAN -> inventory(args, rev)
-            Command.EVENT_LIST -> eventPage(args,rev)
             Command.STAGE -> stage(requireNotNull(operation), args, requireNotNull(input))
             Command.READ, Command.HASH -> {
                 val path = if ("stageId" in args) {
@@ -929,7 +704,7 @@ internal class SftpProvider(
                         throw IntegrityFailure("Digest mismatch")
                 }
             }
-            else -> throw SetupFailure("This operation needs the v3 client projection and publication checks.")
+            else -> throw SetupFailure("This operation is unavailable over personal SFTP.")
         }
         check(revision() == rev)
         return result
