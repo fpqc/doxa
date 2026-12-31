@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.cloudlibrary.v3
 
+import io.github.fpqc.doxa.cloudlibrary.v4.*
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.serialization.json.*
@@ -23,9 +24,21 @@ class SftpLimitTest {
     }
 
     @Test fun publisherChecksBeforeOpeningContent() {
+        fun record(h: String) = EntryRecord.create(BookGeneration(library, h, generation),
+            1, "book.epub", "EPUB", buildJsonObject {}, 1)
+        val snapshot = Inventory(library, 2, live.associateWith(::record), emptyMap(), emptySet(), 1, projected = true)
         val client = object : RemoteProvider {
             override val state = ConnectionState(Binding("host", 22, "owner", "SHA256:pin", "/books", library),
                 Mode.SFTP, sftpWarningAccepted = true)
+            override val profileReader = ProfileReader(object : ProfileStore {
+                override val access = ProfileAccess(OwnerIdentity(state.binding, Uuid.random().toString()),
+                    "manager", Uuid.random().toString(), "1-2", isOwner = true)
+                override fun sharedRevision() = snapshot.revision
+                override fun scanShared() = snapshot
+                override fun read(file: ProfileFile): ProfileValue? = null
+                override fun replace(file: ProfileFile, expected: ProfileValue?, payload: JsonElement): ProfileValue =
+                    error("No profile writes before opening content")
+            })
             override val readOnly = false
             override fun close() = Unit
             override fun request(command: Command, args: JsonObject, operation: String?, input: InputStream?,
@@ -35,9 +48,6 @@ class SftpLimitTest {
                 put("revision", 2)
             }
         }
-        fun record(h: String) = EntryRecord.create(BookGeneration(library, h, generation),
-            1, "book.epub", "EPUB", buildJsonObject {}, 1)
-        val snapshot = Inventory(library, 2, live.associateWith(::record), emptyMap(), emptySet(), 1, projected = true)
         var opened = false
         fun send(approved: Boolean) = client.publish(record(hash), Uuid.random().toString(), null, {
             opened = true

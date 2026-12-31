@@ -71,13 +71,7 @@ internal object CatalogCodec {
         return result + result.sha().encodeToByteArray()
     }
 
-    fun read(bytes: ByteArray, id: String, revision: Long? = null): Inventory =
-        decodeCatalog(bytes, id, revision, 3)
-
-    fun readRecords(bytes: ByteArray, id: String, revision: Long? = null): Inventory =
-        decodeCatalog(bytes, id, revision, 4)
-
-    private fun decodeCatalog(bytes: ByteArray, id: String, revision: Long?, schema: Long): Inventory {
+    fun readRecords(bytes: ByteArray, id: String, revision: Long? = null): Inventory {
         require(bytes.size in 65..CATALOG_LIMIT)
         val end = bytes.size - 64
         fun digest(start: Int) = MessageDigest.getInstance("SHA-256").apply {
@@ -95,14 +89,13 @@ internal object CatalogCodec {
         require(header.keys == setOf("schema","projection","libraryId","revision","generation","count","sourceManifestDigest"))
         val rev = header.long("revision")
         require(rev >= 0 && rev % 2 == 0L && (revision == null || rev == revision))
-        require(header.long("schema") == schema && header.long("projection") == 1L && header.text("libraryId") == id)
+        require(header.long("schema") == 4L && header.long("projection") == 1L && header.text("libraryId") == id)
         val generation = header.text("generation")
         require(uuidName.matches(generation) && generation[14] == '7')
         require(header.text("sourceManifestDigest") == digest(cursor))
         val count = header.long("count").also { require(it in 0L..MAX_ROWS.toLong()) }
         val books = linkedMapOf<String,EntryRecord>()
         val retired = mutableSetOf<String>()
-        val views = mutableMapOf<String,CatalogView>()
         val empty = mutableSetOf<String>()
         var previous = ""
         repeat(count.toInt()) {
@@ -119,23 +112,12 @@ internal object CatalogCodec {
                 val key = BookGeneration(id, hash, data.text("generationId"))
                 val record = EntryRecord(key, data)
                 require((data["predecessorTombstoneDigest"] != JsonNull) == (hash in retired))
+                require(row.size == 3)
                 books[hash] = record
-                if ("metadata" in row) {
-                    require(schema == 3L && row.size == 5 && row["hidden"] in setOf(JsonPrimitive(true), JsonPrimitive(false)))
-                    val fields = row.getValue("metadata").jsonObject
-                    for ((name,value) in fields) if (value != JsonNull) {
-                        if (name == "authors") value.jsonArray.forEach { require(it.jsonPrimitive.isString) }
-                        else if (name in setOf("title","series","seriesIndex","language","description"))
-                            require(value.jsonPrimitive.isString)
-                    }
-                    views[hash] = CatalogView(fields, row.getValue("hidden").jsonPrimitive.boolean)
-                } else {
-                    require(row.size == 3)
-                    empty.add(hash)
-                }
+                empty.add(hash)
             }
         }
         require(cursor == end)
-        return Inventory(id,rev,books,emptyMap(),retired,System.currentTimeMillis(),empty,views,schema == 3L)
+        return Inventory(id,rev,books,emptyMap(),retired,System.currentTimeMillis(),empty)
     }
 }
