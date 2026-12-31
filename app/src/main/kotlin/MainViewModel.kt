@@ -224,7 +224,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -272,19 +271,6 @@ private data class FolderBookLocation(
 private const val BANNER_AUTO_DISMISS_MILLIS = 3_000L
 private const val CLOUD_CONTENT_RETRY_DELAY_MILLIS = 10_000L
 private const val CLOUD_METADATA_UPLOAD_DEBOUNCE_MILLIS = 1_500L
-
-/**
- * Reading position is written to Room on every page change; that local row is
- * the durable source of truth and is what a crash recovers from. Pushing it to
- * the cloud on every write produced one Firestore write plus one fan-out push
- * to every other device per page turn, which was the dominant sync cost.
- *
- * Remote flushes are therefore rare and deliberate: on reader close, on app
- * background, on this slow interval while reading is still active, and — for a
- * process killed without any of those — by the startup merge, which already
- * uploads whenever the local row is newer than the remote one.
- */
-internal const val CLOUD_READING_POSITION_FLUSH_INTERVAL_MILLIS = 2L * 60L * 1_000L
 
 /**
  * Whether one book's local record should be flushed after its position changed.
@@ -405,20 +391,16 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private var temporaryExternalSessionBookId: String? = null
     private var cloudContentRetryJob: Job? = null
     private val cloudMetadataUploadJobs = ConcurrentHashMap<String, Job>()
-    /**
-     * Books whose local reading position changed but has not yet reached the
-     * cloud. Drained by [flushPendingReadingPositions] on a slow interval, on
-     * reader close, and on app background. A process killed before any of
-     * those is still covered: the startup merge uploads any local row that is
-     * newer than its remote counterpart.
-     */
-    private val pendingReadingPositionFlushes = ConcurrentHashMap.newKeySet<String>()
-    private var readingPositionFlushJob: Job? = null
-    private val readingPositionFlushLock = Mutex()
     private var startedActivityCountForFlush = 0
     private val readerWrites = ReaderStateWrites(viewModelScope)
+    private val readerMetadata = ReaderMetadataFlushes(
+        viewModelScope, { sftp?.client?.dirty(it) }, ::syncDeviceLogLabel, ::flushBookMetadataToCloud
+    )
+    private val bookmarkPersistence = ReaderBookmarkPersistence(
+        viewModelScope, bookStore, readerWrites, readerMetadata::schedule
+    )
     private val positions = ReaderPositionPersistence(
-        bookStore, readerWrites, ::selectedBookRowForManagedFile, ::scheduleReaderMetadataFlush
+        bookStore, readerWrites, ::selectedBookRowForManagedFile, readerMetadata::schedule
     )
     internal val annotationWrites = io.github.fpqc.doxa.epubreader.AnnotationWrites(viewModelScope)
 
@@ -3436,78 +3418,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         queueCloudMetadataUpload(bookId, reason = "pdf_sidecar")
     }
 
-    // ---------------------------------------------------------------------
-    // Reading position: local-first, cloud-on-a-cadence.
-    //
-    // Every page change already writes Room (updateEpubReadingPosition /
-    // updatePdfReadingPosition), so nothing is lost by not pushing each of
-    // those writes. These helpers decide *when* the cloud copy catches up.
-    // ---------------------------------------------------------------------
-
-    /**
-     * Record that [bookId]'s local reading position needs a cloud flush and
-     * make sure the slow interval ticker is running. Deliberately does not
-     * touch the network: the Room row written just before this call is the
-     * durable record.
-     */
-    private fun scheduleReaderMetadataFlush(bookId: String, reason: String) {
-        sftp?.client?.dirty(bookId)
-        // Folder writes work offline. Resolve eligibility on the slow flush
-        // cadence so turning a page never needs an extra Room lookup.
-        pendingReadingPositionFlushes.add(bookId)
-        logCloudSyncTrace {
-            "android.position.pending book=$bookId trigger=$reason pending=${pendingReadingPositionFlushes.size}"
-        }
-        // Local-only by design: this marks the book for a later cloud flush and
-        // never touches the network. Logged so "position saved but nothing
-        // reached the cloud" is explainable from one tag.
-        cloudSyncEvent(
-            plane = CloudSyncPlaneLibrary,
-            dir = CloudSyncDirNone,
-            event = "position_local_write",
-            scope = cloudFolderSafeId(bookId),
-            device = syncDeviceLogLabel(),
-            details = "trigger=$reason pending=${pendingReadingPositionFlushes.size} target=room",
-        )
-        if (readingPositionFlushJob?.isActive == true) return
-        readingPositionFlushJob = viewModelScope.launch {
-            // Leading-edge ticker: while reading continues this fires every
-            // CLOUD_READING_POSITION_FLUSH_INTERVAL_MILLIS, and the loop exits
-            // once nothing is pending, so an idle app holds no timer.
-            while (isActive && pendingReadingPositionFlushes.isNotEmpty()) {
-                delay(CLOUD_READING_POSITION_FLUSH_INTERVAL_MILLIS)
-                flushPendingReadingPositions(reason = "interval")
-            }
-        }
-    }
-
-    /**
-     * Push every book whose local position changed since the last flush. A
-     * flush already in flight wins; the caller re-marks on its next save.
-     */
-    private suspend fun flushPendingReadingPositions(reason: String) {
-        if (pendingReadingPositionFlushes.isEmpty()) return
-        if (!readingPositionFlushLock.tryLock()) return
-        try {
-            val bookIds = pendingReadingPositionFlushes.toList()
-            if (bookIds.isEmpty()) return
-            pendingReadingPositionFlushes.removeAll(bookIds.toSet())
-            cloudSyncEvent(
-                plane = CloudSyncPlaneLibrary,
-                dir = CloudSyncDirPush,
-                event = "position_batch_flush",
-                scope = "batch",
-                device = syncDeviceLogLabel(),
-                details = "trigger=$reason books=${bookIds.size}",
-            )
-            for (bookId in bookIds) {
-                flushBookMetadataToCloud(bookId, reason)
-            }
-        } finally {
-            readingPositionFlushLock.unlock()
-        }
-    }
-
     /**
      * Single entry point for pushing one book's metadata to its remote of
      * record.
@@ -3554,7 +3464,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             if (!saved) {
                 // Re-mark so the next flush retries instead of losing the
                 // position for this book entirely.
-                pendingReadingPositionFlushes.add(bookId)
+                readerMetadata.retry(bookId)
                 Timber.tag("FolderAnnotationSync").w(
                     "Folder metadata sidecar write failed; will retry on next flush: $bookId"
                 )
@@ -3620,7 +3530,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     if (startedActivityCountForFlush > 0) return
                     startedActivityCountForFlush = 0
                     viewModelScope.launch(Dispatchers.IO) {
-                        flushPendingReadingPositions(reason = "app_background")
+                        readerMetadata.flush(reason = "app_background")
                         sftp?.client?.leave()
                     }
                 }
@@ -4253,7 +4163,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 // The close flush drains this book's pending entry, so a
                 // position saved moments before closing cannot be re-pushed
                 // by the interval ticker afterwards.
-                closingBookId?.let { pendingReadingPositionFlushes.remove(it) }
+                closingBookId?.let { readerMetadata.remove(it) }
                 annotationWrites.drain()
                 readerWrites.awaitBook(uriString, closingBookId)
                 // One library-row write per close, not one per page turn.
@@ -7703,7 +7613,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             "android.reader.highlights_save book=$targetBookId highlights=${highlightsJson.cloudSyncAnnotationSummary()}"
         }
         bookStore.updateHighlights(targetBookId, highlightsJson)
-        scheduleReaderMetadataFlush(targetBookId, reason = "highlights")
+        readerMetadata.schedule(targetBookId, reason = "highlights")
     }
 
     private val _reflowWorkInfo = MutableStateFlow<WorkInfo?>(null)
@@ -8512,7 +8422,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     ) = positions.saveEpubReadingPosition(uri, locator, positionCfi, progress, toStoredPosition, captured)
 
     fun saveBookmarks(bookId: String, bookmarksJson: String, documentUri: Uri? = null) {
-        saveBookmarksInternal(bookId, bookmarksJson, documentUri, wipeProtection = true)
+        bookmarkPersistence.save(bookId, bookmarksJson, documentUri, wipeProtection = true)
     }
 
     /**
@@ -8522,68 +8432,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
      * [saveBookmarks], which is wipe-protected.
      */
     fun saveBookmarksUserEdit(bookId: String, bookmarksJson: String, documentUri: Uri? = null) {
-        saveBookmarksInternal(bookId, bookmarksJson, documentUri, wipeProtection = false)
-    }
-
-    private fun saveBookmarksInternal(
-        bookId: String,
-        bookmarksJson: String,
-        documentUri: Uri?,
-        wipeProtection: Boolean,
-    ) {
-        Timber.d("saveBookmarks called. bookId=$bookId, bookmarksJson=$bookmarksJson")
-        val stableBookId = bookId.trim()
-        if (stableBookId.isNotEmpty()) {
-            enqueueBookmarkSave(stableBookId, bookmarksJson, documentUri, wipeProtection)
-            return
-        }
-
-        val stableDocumentUri = documentUri?.toString()?.takeIf(String::isNotBlank)
-        if (stableDocumentUri == null) {
-            Timber.w("PdfBookmarkDebug: saveBookmarks called with no stable book identity.")
-            return
-        }
-
-        // URI lookup is only a fallback for callers that genuinely do not have a
-        // book id. Never consult mutable selected-reader state here: a delayed
-        // save from one reader must not be applied to whichever reader is active
-        // when that save happens to run.
-        viewModelScope.launch {
-            val item = bookStore.getFileByUri(stableDocumentUri)
-            if (item != null) {
-                enqueueBookmarkSave(item.bookId, bookmarksJson, documentUri, wipeProtection)
-            } else {
-                Timber.w("PdfBookmarkDebug: no book found for explicit URI=$stableDocumentUri")
-            }
-        }
-    }
-
-    private fun enqueueBookmarkSave(
-        bookId: String,
-        bookmarksJson: String,
-        documentUri: Uri?,
-        wipeProtection: Boolean = true,
-    ) {
-        Timber.d("Queueing bookmark save bookId=$bookId documentUri=$documentUri")
-        readerWrites.bookmark(bookId) {
-            // Last line of defense against tab-switch wipes: a stale empty
-            // snapshot must never overwrite persisted bookmarks. Matches the
-            // highlights noop guard (shared BookmarkPersistencePolicy).
-            // Fail open: only skip on positive knowledge, so a transient read
-            // failure can never swallow a real user edit. Explicit user edits
-            // bypass this via saveBookmarksUserEdit (delete-all must persist).
-            if (wipeProtection) {
-                val existingResult = runCatching { bookStore.getFileByBookId(bookId)?.bookmarksJson }
-                if (existingResult.isSuccess &&
-                    io.github.fpqc.doxa.shared.shouldSkipBookmarkSave(existingResult.getOrNull(), bookmarksJson)
-                ) {
-                    Timber.d("Skipping bookmark save bookId=$bookId")
-                    return@bookmark
-                }
-            }
-            bookStore.updateBookmarks(bookId, bookmarksJson)
-            scheduleReaderMetadataFlush(bookId, reason = "bookmarks")
-        }
+        bookmarkPersistence.save(bookId, bookmarksJson, documentUri, wipeProtection = false)
     }
 
     suspend fun savePdfReadingPosition(bookId: String, uri: Uri, page: Int, totalPages: Int, progressPercentage: Float) =

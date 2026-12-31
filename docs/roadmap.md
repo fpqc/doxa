@@ -86,5 +86,5 @@ Consider the largest reader screens and `MainViewModel` first.
 | `SharedMobilePdfReaderScreen.kt` | 7,097 | 7,104 | PDF reader state and actions |
 | `ReaderExtrasModels.kt` | 1,698 | 1,704 | Auto-scroll settings |
 | `TtsService.kt` | 1,817 | 1,821 | Audio data and errors |
-| `MainViewModel.kt` | 10,608 | 10,330 | Extracted reading position merges, write queues and EPUB/PDF persistence. |
+| `MainViewModel.kt` | 10,608 | 10,179 | Extracted reading position merges, write queues, EPUB/PDF persistence, bookmark saves and metadata batching. |
 | `PdfVerticalReader.kt` | 3,798 | 3,800 | Page visibility calculations |
