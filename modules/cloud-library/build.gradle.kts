@@ -36,13 +36,6 @@ tasks.test {
     systemProperty("java.io.tmpdir", layout.buildDirectory.dir("tmp/test").get().asFile.absolutePath)
 }
 
-tasks.register<JavaExec>("measureV3") {
-    description = "Measure disposable v3 workloads with a virtual RTT clock"
-    classpath = sourceSets["test"].runtimeClasspath
-    mainClass.set("io.github.fpqc.doxa.cloudlibrary.v3.MeasureV3")
-    maxHeapSize = "512m"
-}
-
 // Run explicitly on x86-64 Linux. Ordinary JVM tests need neither Android assets nor Rust.
 tasks.register<Test>("checkCatalogInterop") {
     description = "Exercise catalog, v4 owner setup and enrollment with the packaged helper"

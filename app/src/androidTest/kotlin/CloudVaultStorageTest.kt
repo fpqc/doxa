@@ -169,12 +169,11 @@ class CloudVaultStorageTest {
         val line = File(app.cacheDir, "$name.pub")
         val binding = Binding("127.0.0.1", args.getString("fixturePort")!!.toInt(),
             args.getString("account")!!, args.getString("pin")!!, args.getString("root")!!, id)
-        val launcher = args.getString("launcher")!!
-        val mode = if (launcher == "sftp") Mode.SFTP else Mode.RESTRICTED
+        check(args.getString("launcher") == "sftp")
         val phase = args.getString("devicePhase")
         val target = SftpDestination(binding.host, binding.port, binding.account, binding.root, binding.fingerprint)
         if (phase == "admin-import") {
-            check(mode == Mode.SFTP && prefs.all.isEmpty())
+            check(prefs.all.isEmpty())
             val pass = UUID.randomUUID().toString()
             val pair = KeyPair.genKeyPair(JSch(), KeyPair.RSA, 2048)
             val bytes = try {
@@ -198,7 +197,7 @@ class CloudVaultStorageTest {
         }
         if (phase == "generate") {
             check(prefs.all.isEmpty())
-            val key = vault.generate(binding, mode, launcher.takeUnless { mode == Mode.SFTP })
+            val key = vault.generate(binding, Mode.SFTP)
             check(!vault.verified && !vault.hasAdmin)
             line.writeText(key.line())
             return@runBlocking
@@ -234,7 +233,7 @@ class CloudVaultStorageTest {
                 withContext(Dispatchers.Main) { ui.clearSignIn() }
                 settled()
                 check(!ui.vault.saved && !ui.vault.verified && ui.remote.state?.binding == binding)
-                check(mode == Mode.SFTP && old.purpose == Mode.SFTP)
+                check(old.purpose == Mode.SFTP)
                 withContext(Dispatchers.Main) { ui.createDevice(binding) }
                 settled()
                 val replacement = requireNotNull(ui.vault.device) { ui.message ?: "Missing replacement" }
@@ -243,7 +242,7 @@ class CloudVaultStorageTest {
                 return@runBlocking
             }
             if (phase == "admin-login") {
-                check(mode == Mode.SFTP && vault.hasAdmin && !vault.saved)
+                check(vault.hasAdmin && !vault.saved)
                 check(vault.admin?.binding == target.adminBinding())
                 check(runCatching { vault.read(binding) }.exceptionOrNull() is SetupFailure)
                 check(runCatching {
@@ -285,7 +284,7 @@ class CloudVaultStorageTest {
                 }
                 return@runBlocking
             }
-            if (phase == "deny" && mode == Mode.SFTP && ui.remote.state == null) {
+            if (phase == "deny" && ui.remote.state == null) {
                 // Without a saved profile, reconnect would fail locally before testing the grant.
                 withContext(Dispatchers.Main) { ui.onLibraryShown() }
                 check(!ui.busy && !ui.connected && ui.message == null)
@@ -294,7 +293,7 @@ class CloudVaultStorageTest {
                 check(ui.remote.provider == null && ui.remote.proposal == null && !ui.vault.verified)
                 return@runBlocking
             }
-            if (phase == "link" && mode == Mode.SFTP && ui.remote.state == null) {
+            if (phase == "link" && ui.remote.state == null) {
                 // A v4 personal key reconnects only to a previously reviewed owner profile.
                 // The disposable fixture grants this key directly, so perform that review
                 // before exercising the same reconnect path as a saved device.
@@ -318,7 +317,7 @@ class CloudVaultStorageTest {
                 check((ui.reconnectError ?: ui.message) != null)
             } else {
                 check(ui.connected && ui.vault.verified) { ui.message ?: ui.reconnectError ?: "Not connected" }
-                check(ui.remote.state?.binding == binding && ui.remote.state?.mode == mode)
+                check(ui.remote.state?.binding == binding && ui.remote.state?.mode == Mode.SFTP)
                 withTimeout(30_000) { while (!ui.client.liveCatalog && ui.message == null) delay(25) }
                 check(ui.client.liveCatalog) { ui.message ?: "Missing catalog" }
                 settled()

@@ -101,54 +101,51 @@ def sftp_server(base):
             assert server.wait(timeout=10)==0
 
 def pixel(base):
-    import test as t
-    from remote_fixture import encode, sha
-    binary = Path(t.exe[0]).resolve()
-    assert binary.name == 'x86_64-unknown-linux-musl'
-    helper = base/'helper'
-    helper.write_bytes(binary.read_bytes())
-    helper.chmod(0o700)
-    t.exe = [str(helper)]
-    t.record = encode(dict(json.loads(t.record), format="EPUB", originalFilename="fixture.epub"))
-    if "--cancel-verify" in sys.argv:
-        assert "--sftp" in sys.argv and "--writable" not in sys.argv and "--damage" not in sys.argv
-        t.data=b"0123456789abcdef" * 1048576
-        t.h=sha(t.data)
-        t.record=encode(dict(json.loads(t.record),sha256=t.h,length=len(t.data)))
-        t.scope.update(sha256=t.h,length=len(t.data))
-    t.scope["recordDigest"] = sha(t.record)
+    import remote_fixture as book
+    from pixel_store import enroll, seed
+
     sftp = "--sftp" in sys.argv
-    volume = base/"volume"
-    volume.mkdir()
-    t.setup(volume/"fixture")
-    t.call("commit",dict(scope=t.scope))
-    if "--damage" in sys.argv:
-        assert "--writable" in sys.argv
-        (t.live().parent/"record.json").unlink()
-        (t.root/"operations"/t.op/"receipt.json").unlink()
-    def snapshot():
-        return {str(f.relative_to(t.root)): sha(f.read_bytes()) if f.is_file() else None for f in t.root.rglob("*")}
-    before = snapshot()
+    damage = "--damage" in sys.argv
+    cancel = "--cancel-verify" in sys.argv
+    smoke = "--round-trip" in sys.argv
     writable = "--writable" in sys.argv
-    command = f"{helper} --root {t.root}" + ("" if writable else " --read-only")
-    with (sftp_server(base) if sftp else server(base, command)) as cfg:
-        # Pipe to the queued harness only. Never send credentials to a terminal or log.
+    assert not cancel or (sftp and not damage and not smoke)
+    assert not damage or (writable and not smoke)
+    payload = b"0123456789abcdef" * 1048576 if cancel else book.data
+    gate, root, state, bundle = seed(base, "fixture", payload)
+    if damage:
+        (bundle / "record.json").unlink()
+
+    def snapshot():
+        return {str(f.relative_to(root)): book.sha(f.read_bytes()) if f.is_file() else None
+                for f in root.rglob("*")}
+
+    # Only the private SFTP test root or the helper's grant is exposed to the app.
+    with (sftp_server(base) if sftp else server(base, "false", linking=True)) as cfg:
+        if sftp:
+            cfg.update(root="/fixture", profileId=state["profileId"])
+            key = base / "client"
+        else:
+            cfg.update(enroll(base, gate, root, state, "manager" if writable else "friend"))
+            key = base / "reader"
+        before = snapshot()
         assert not sys.stdout.isatty() and sys.stdin.readline().strip() == "fixture"
-        print(json.dumps(dict(cfg,library=t.library,key=base64.b64encode((base/"client").read_bytes()).decode())),flush=True)
+        print(json.dumps(dict(cfg, library=book.library, key=base64.b64encode(key.read_bytes()).decode())), flush=True)
         if sys.stdin.readline().strip() != "finished":
             return
-    if "--damage" in sys.argv:
-        assert t.live().read_bytes()==t.data and not (t.live().parent/"record.json").exists()
-        copies=list((t.root/"objects").glob(t.h+".*/content"))
-        assert len(copies)==2 and all(f.read_bytes()==t.data for f in copies)
-        assert len(list((t.root/"lifecycle"/t.h).glob("*.json")))==1
-    elif writable:
-        assert not t.live().exists()
-        assert len(list((t.root/"lifecycle"/t.h).glob("*.json"))) == 1
-        copies = list((t.root/"objects").glob("*/content"))
-        assert len(copies)==1 and copies[0].read_bytes()==b"Stage four original"
-    else:
+    if smoke or cancel or damage:
         assert snapshot() == before
+    elif writable or sftp:
+        remaining = [f.read_bytes() for f in (root / "objects").glob("*/content")]
+        expected = [b"Stage four original"] + ([payload] if sftp else [])
+        assert sorted(remaining) == sorted(expected)
+        assert len(list((root / "lifecycle").glob("*/*.json"))) == (0 if sftp else 1)
+    else:
+        # A Friend can save shelf and reading data. Shared content must not change.
+        def shared(snapshot):
+            return {k: v for k, v in snapshot.items() if not k.startswith("profiles/")}
+        assert shared(snapshot()) == shared(before)
+
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=Path.home(),prefix="doxa-test-") as tmp:

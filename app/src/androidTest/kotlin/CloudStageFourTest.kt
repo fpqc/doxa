@@ -18,7 +18,11 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.fpqc.doxa.cloudlibrary.SshSigner
+import io.github.fpqc.doxa.cloudlibrary.importSshIdentity
 import io.github.fpqc.doxa.cloudlibrary.v3.*
+import io.github.fpqc.doxa.cloudlibrary.v4.ReaderDevice
+import io.github.fpqc.doxa.cloudlibrary.v4.ReaderEnrollment
 import io.github.fpqc.doxa.data.*
 import kotlinx.coroutines.*
 import org.junit.*
@@ -213,31 +217,48 @@ class CloudStageFourTest {
         val store = RecentFilesRepository(context, db)
         val ui = LibrarySftp(context, store, scope) {}
         try {
+            val pin = requireNotNull(args.getString("pin"))
             val target = SftpDestination("127.0.0.1", args.getString("fixturePort")!!.toInt(),
-                args.getString("account")!!, "/fixture", args.getString("pin")!!)
-            // ssh_fixture.py seeds a disposable Stage 4 v3 store and a forced key, not a
-            // v4 owner grant. Exercise its transport directly, outside v4 onboarding.
-            val manager = runBlocking(Dispatchers.IO) {
-                val mode = if (sftp) Mode.SFTP else Mode.RESTRICTED
-                val id = args.getString("library")!!
-                val bundle = HelperBundle { context.assets.open("doxa-remote/$it") }
-                val connected = target.client("", credentials).prepareRemote(bundle, TransferQueue(), libraryId = id).use { session ->
-                    val proposal = session.propose(mode)
-                    check(proposal.binding.libraryId == id && !proposal.createsLibrary)
-                    check(proposal.warning == sftp)
-                    session.accept(proposal, acknowledged = sftp)
+                args.getString("account")!!, args.getString("root")!!, pin)
+            val binding = Binding(target.host, target.port, target.user, pin, target.folder, args.getString("library")!!)
+            val profile = args.getString("profileId")!!
+            val manager = ui.remote
+            runBlocking(Dispatchers.IO) {
+                if (sftp) {
+                    manager.prepare(target.client("", credentials), offerHelper = false)
+                    val plan = requireNotNull(manager.proposal)
+                    check(plan.binding == binding && !plan.createsLibrary && plan.warning)
+                    manager.approvePersonal(plan, acknowledged = true, setupOnly = false, recovery = emptyMap())
+                    manager.cancelProposal()
+                } else {
+                    // This disposable signer exercises a real reader grant without storing a test key.
+                    val identity = requireNotNull(importSshIdentity(credentials, ""))
+                    val reader = ReaderDevice(binding, profile, args.getString("rootId")!!,
+                        args.getString("grantId")!!, args.getString("role")!!,
+                        java.util.Base64.getEncoder().encodeToString(identity.blob))
+                    manager.connectReader(ReaderEnrollment(reader, SshSigner(identity.key, identity.blob)))
                 }
-                val fixture = RemoteLibrarySetup(context, scope, connected)
-                val binding = connected.state.binding
-                // The fixture key is setup-only. Real generated-device reconnect is tested
-                // separately with an explicit server grant in CloudVaultStorageTest.
+                check(manager.state?.binding == binding && manager.state?.profileId == profile)
+                check(manager.provider?.profileReader != null)
                 val vault = CloudVault(context)
                 check(!vault.hasAdmin && !vault.saved)
                 check(runCatching { vault.read(binding) }.isFailure)
-                fixture
             }
-            val client = PrimaryLibrary(context, store, scope, ui, manager) {}
+            val client = ui.client
             check(client.remote.readOnly != writable && manager.proposal == null)
+            if (args.getString("roundTrip") == "true") {
+                runBlocking(Dispatchers.IO) {
+                    val inventory = client.remote.discover().inventory
+                    val record = inventory.books.values.single()
+                    check(record.name == "fixture.epub")
+                    val copy = java.io.ByteArrayOutputStream()
+                    client.remote.verify(record, copy)
+                    check(copy.toByteArray().contentEquals("synthetic".repeat(103).encodeToByteArray()))
+                    check(client.remote.cleanRevision() == inventory.revision)
+                    manager.forget()
+                }
+                return
+            }
             val selection=mutableStateOf<RecentFileItem?>(null)
             val removing=mutableStateOf<RecentFileItem?>(null)
             val closed=mutableListOf<String>()
@@ -309,28 +330,10 @@ class CloudStageFourTest {
                     completed(cloudText(R.string.cl_lib_catalog_rebuild_incomplete_previous_catalog_kept_open_library))
                 }
                 check(client.index==null)
-                val damaged=requireNotNull(client.diagnostics).recoverable.getValue(h)
-                val before=client.remote.cleanRevision()
+                check(requireNotNull(client.diagnostics).problems.isNotEmpty())
                 click(cloudText(R.string.cl_lib_library_issues))
-                repeat(2) { attempt ->
-                    click("Recover as a new book")
-                    compose.waitUntil(45_000) { client.recovery!=null && !client.working }
-                    if(attempt==0) {
-                        compose.onNodeWithText("Cancel").performClick()
-                        check(client.remote.cleanRevision()==before)
-                    } else {
-                        compose.onNode(hasText("Recover as a new book") and hasAnyAncestor(isDialog()) and hasClickAction()).performClick()
-                        completed(cloudText(R.string.cl_lib_recovered_as_a_new_book_with_empty_history))
-                    }
-                }
-                click("Rebuild catalog")
-                rebuilt()
-                val after=requireNotNull(client.index)
-                val fresh=after.books.getValue(h)
-                check(h in after.retired && fresh.scope!=damaged.key && client.localId(fresh)!=h)
-                check("Leftover files" in after.problems.values && client.remote.pull(fresh.scope).segments.isEmpty())
-                check(client.remote.positions(fresh.scope).isEmpty() && src.readText()=="synthetic".repeat(103))
-                check(ui.catalog.value.downloadedIds().isEmpty())
+                compose.onNodeWithText("Recover as a new book").assertDoesNotExist()
+                check(src.readText()=="synthetic".repeat(103))
                 runBlocking { manager.forget() }
                 return
             }
@@ -441,7 +444,15 @@ class CloudStageFourTest {
                 client.remove(listOf(restored), false)
                 awaitAction { id !in ui.catalog.value.downloadedIds() }
                 check(!managed.exists() && source.readText() == "Stage four original")
-                repeat(2) { attempt ->
+                if (sftp) {
+                    // Personal SFTP must refuse a remote deletion plan before any write.
+                    val original = requireNotNull(client.record(digest))
+                    val rejected = runCatching {
+                        client.remote.prepareRemoval(original, java.util.UUID.randomUUID().toString(), null, 1L)
+                    }.exceptionOrNull()
+                    check(rejected is SetupFailure && rejected.message.orEmpty().contains("Cloud Librarian"))
+                    check(digest in requireNotNull(client.index).books)
+                } else repeat(2) { attempt ->
                     swipeToAction("Permanently delete")
                     awaitAction { client.removal != null }
                     compose.onNodeWithText("Permanently delete").assertIsNotEnabled()
