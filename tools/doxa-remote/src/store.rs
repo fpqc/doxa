@@ -35,9 +35,7 @@ fn check_file(f: &File, h: &str, n: u64) -> Result<()> {
 }
 fn stage(root: &Dir, op: &str, a: &V, r: &mut impl Read) -> Result<V> {
     fields(a, &["kind", "length", "sha256"])?;
-    let k = if a["kind"] == "catalog" {
-        "catalog"
-    } else if a["kind"] == "manifest" {
+    let k = if a["kind"] == "manifest" {
         "manifest"
     } else {
         part(&a["kind"])?
@@ -46,19 +44,14 @@ fn stage(root: &Dir, op: &str, a: &V, r: &mut impl Read) -> Result<V> {
     let h = sha(&a["sha256"])?;
     ensure(k != "manifest" || n <= 16 * 1024 * 1024, "LIMIT")?;
     ensure(k != "record.json" || n <= MAX as u64, "LIMIT")?;
-    let (journal, d, filename) = if k == "catalog" {
-        ensure((1..=CATALOG_MAX).contains(&n), "LIMIT")?;
-        (None, root.dir("catalog")?, format!(".pending-{op}"))
-    } else {
-        let journal = root.sub("operations")?.dir(op)?;
-        journal.lock_operation()?;
-        ensure(
-            !journal.exists("intent.json")? && !journal.exists("receipt.json")?,
-            "CONFLICT",
-        )?;
-        (Some(journal), root.sub("staging")?.dir(op)?, k.to_owned())
-    };
-    let mut f = d.create(&filename)?;
+    let journal = root.sub("operations")?.dir(op)?;
+    journal.lock_operation()?;
+    ensure(
+        !journal.exists("intent.json")? && !journal.exists("receipt.json")?,
+        "CONFLICT",
+    )?;
+    let d = root.sub("staging")?.dir(op)?;
+    let mut f = d.create(k)?;
     let mut left = n;
     let mut b = [0; 65536];
     while left > 0 {
@@ -71,37 +64,9 @@ fn stage(root: &Dir, op: &str, a: &V, r: &mut impl Read) -> Result<V> {
     ensure(r.read(&mut b[..1])? == 0, "BAD_FRAME")?;
     sync(&f)?;
     d.sync()?;
-    check_file(&d.file(&filename)?, h, n)?;
-    if let Some(journal) = journal {
-        journal.put(&format!("{k}.verified"), &canonical(a))?;
-    } else {
-        d.publish(&filename, &d, &format!(".ready-{op}"))?;
-    }
+    check_file(&d.file(k)?, h, n)?;
+    journal.put(&format!("{k}.verified"), &canonical(a))?;
     Ok(json!({"length":n,"sha256":h}))
-}
-const CATALOG_MAX: u64 = 32 * 1024 * 1024;
-
-// The client owns projection. Only bind the blob to a clean revision and verify
-// its staged bytes. Cache replacement never changes the authoritative counter.
-fn commit_catalog(root: &Dir, op: &str, a: &V, rev: u64) -> Result<V> {
-    fields(a, &["kind", "expectedRevision", "sha256", "length"])?;
-    ensure(
-        rev % 2 == 0 && number(&a["expectedRevision"])? == rev,
-        "STALE",
-    )?;
-    let n = number(&a["length"])?;
-    ensure((1..=CATALOG_MAX).contains(&n), "LIMIT")?;
-    let h = sha(&a["sha256"])?;
-    let dir = root.sub("catalog")?;
-    let ready = format!(".ready-{op}");
-    if dir.exists(&ready)? {
-        check_file(&dir.file(&ready)?, h, n)?;
-        ensure(root.revision()? == rev, "STALE")?;
-        dir.replace_catalog(op)?;
-    } else {
-        check_file(&dir.file("current")?, h, n)?;
-    }
-    Ok(json!({"revision":rev,"sha256":h,"length":n}))
 }
 fn validate_record(v: &V, id: &str, h: &str, g: &str) -> Result<()> {
     fields(
@@ -763,7 +728,6 @@ pub fn run(q: &V, r: &mut impl Read, grant: &gate::Grant) -> Result<Reply> {
             stage(&root, op, a, r)?
         }
         "delete" | "cleanup" => lifecycle::destructive(&root, id, op, a, cmd, Some(grant))?,
-        "commit" if a["kind"] == "catalog" => commit_catalog(&root, op, a, rev)?,
         "commit" | "status"
             if a["scope"].get("files").is_some() || a.get("manifestDigest").is_some() =>
         {
@@ -785,15 +749,7 @@ pub fn run(q: &V, r: &mut impl Read, grant: &gate::Grant) -> Result<Reply> {
         }
         "hash" | "read" => {
             ensure(rev % 2 == 0, "BUSY")?;
-            let mut f = if a["kind"] == "catalog" {
-                fields(a, &["kind", "slot", "expectedRevision"])?;
-                ensure(number(&a["expectedRevision"])? == rev, "STALE")?;
-                let slot = string(&a["slot"])?;
-                ensure(matches!(slot, "current" | "alternate"), "BAD_JSON")?;
-                let f = root.sub("catalog")?.file(slot)?;
-                ensure(f.metadata()?.len() <= CATALOG_MAX, "LIMIT")?;
-                f
-            } else {
+            let mut f = {
                 let k = part(&a["kind"])?;
                 let d = if cmd == "hash" && a.get("stageId").is_some() {
                     fields(a, &["stageId", "kind"])?;
