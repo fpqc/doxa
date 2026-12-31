@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.data
 
 import androidx.room.Dao
+import androidx.room.MapColumn
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -21,6 +22,16 @@ interface ShelfDao {
 
     @Query("SELECT * FROM shelves WHERE isSmart = 0")
     suspend fun getAllUserShelvesForSync(): List<ShelfEntity>
+
+    // Read only IDs. A manual shelf can be empty or retired, so load its row separately.
+    @Query("""
+        SELECT refs.shelfId, refs.bookId FROM book_shelf_cross_ref AS refs
+        JOIN shelves ON shelves.id = refs.shelfId
+        WHERE shelves.isSmart = 0
+        ORDER BY refs.rowid
+    """)
+    suspend fun getUserShelfMembers(): Map<@MapColumn(columnName = "shelfId") String,
+        Set<@MapColumn(columnName = "bookId") String>>
 
     @Query("SELECT * FROM book_shelf_cross_ref")
     fun getAllBookShelfCrossRefs(): Flow<List<BookShelfCrossRef>>

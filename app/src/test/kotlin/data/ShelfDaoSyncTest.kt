@@ -1,6 +1,9 @@
 package io.github.fpqc.doxa.data
 
 import androidx.room.Room
+import io.github.fpqc.doxa.FileType
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -16,12 +19,17 @@ class ShelfDaoSyncTest {
     private lateinit var db: AppDatabase
     private lateinit var dao: ShelfDao
 
+    private val membershipReads = AtomicInteger()
+
     @Before
     fun setUp() {
         db = Room.inMemoryDatabaseBuilder(
             RuntimeEnvironment.getApplication(),
             AppDatabase::class.java
-        ).allowMainThreadQueries().build()
+        ).allowMainThreadQueries().setQueryCallback({ sql, _ ->
+            if (sql.trimStart().startsWith("SELECT", ignoreCase = true) &&
+                sql.contains("book_shelf_cross_ref", ignoreCase = true)) membershipReads.incrementAndGet()
+        }, Executor { it.run() }).build()
         dao = db.shelfDao()
     }
 
@@ -46,5 +54,28 @@ class ShelfDaoSyncTest {
         dao.touchShelf("manual", 9L)
 
         assertEquals(9L, dao.getShelfById("manual")!!.updatedAt)
+    }
+
+    @Test fun batchedMembershipPreservesEmptyAndRetiredShelvesAndExcludesSmartShelves() = runTest {
+        val book = RecentFileItem("b", null, FileType.EPUB, "book.epub", 1L, isAvailable = false)
+        db.recentFileDao().insertOrUpdateFile(book.toRecentFileEntity())
+        repeat(100) { n ->
+            dao.insertShelf(ShelfEntity("s$n", "Books $n", isSmart = n == 99,
+                createdAt = 1L, updatedAt = 1L, isDeleted = n == 98))
+        }
+        dao.insertBookShelfCrossRefs((1..99).map { BookShelfCrossRef("b", "s$it", 1L) })
+        val baseline = membershipReads.get()
+        val before = dao.manualShelfSnapshot()
+        assertEquals(1, membershipReads.get() - baseline)
+        assertEquals(99, before.rows.size)
+        assertEquals(before.rows.keys, before.members.keys)
+        assertEquals(emptySet<String>(), before.members["s0"])
+        assertEquals(setOf("b"), before.members["s98"])
+        assertEquals(null, before.members["s99"])
+        dao.removeBooksFromShelf("s1", listOf("b"))
+        val after = dao.manualShelfSnapshot()
+        assertEquals(2, membershipReads.get() - baseline)
+        assertEquals(emptySet<String>(), after.members["s1"])
+        assertEquals(setOf("b"), before.members["s1"])
     }
 }

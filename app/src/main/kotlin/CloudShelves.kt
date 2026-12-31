@@ -10,6 +10,7 @@ import io.github.fpqc.doxa.cloudlibrary.v4.ProfileShelf
 import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.BookShelfCrossRef
 import io.github.fpqc.doxa.data.ShelfEntity
+import io.github.fpqc.doxa.data.manualShelfSnapshot
 import io.github.fpqc.doxa.data.toRecentFileEntity
 import io.github.fpqc.doxa.shared.AnnotationIds
 import kotlinx.coroutines.Dispatchers
@@ -162,12 +163,9 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
     }
 
     private suspend fun input(live: Map<String, BookGeneration>): ShelfInput {
-        val shelves = dao.getAllUserShelvesForSync().associateBy { it.id }
-        val parents = db.recentFileDao().getAllBookIds().toSet()
-        val refs = shelves.keys.associateWith { id ->
-            dao.getCrossRefsForShelf(id).mapTo(mutableSetOf()) { it.bookId }
-        }
-        return ShelfInput(shelves, refs, live.filterKeys { it in parents })
+        val snapshot = dao.manualShelfSnapshot()
+        val parents = db.recentFileDao().getAllBookIds().toHashSet()
+        return ShelfInput(snapshot.rows, snapshot.members, live.filterKeys { it in parents })
     }
 
     /** Keep Room → remote UUID associations during owner activation, never a previous grant's outbox. */
