@@ -1,5 +1,7 @@
 package io.github.fpqc.doxa
 
+import kotlinx.coroutines.*
+
 import java.io.File
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
@@ -51,5 +53,22 @@ class CloudStringsTest : CloudTextFixture() {
         assertTrue(processor.contains("sparc") && processor.contains("personal SFTP"))
         assertTrue(cloudDiagnostic("Choose an RSA or P-256 setup key.").contains("setup credential"))
         assertEquals("Other result", cloudDiagnostic("Other result"))
+    }
+}
+
+// Profile connections collect shelf changes for their entire lifetime. Await the
+// startup loads, then wait only for work started by the operation under test.
+internal suspend fun CoroutineScope.afterLibraryStartup(): suspend () -> Unit {
+    val parent = coroutineContext.job
+    val initial = parent.children.toList()
+    withTimeout(10000) { initial.filterIsInstance<Deferred<*>>().awaitAll() }
+    return {
+        withTimeout(15000) {
+            while (true) {
+                val work = parent.children.filterNot { it in initial }.toList()
+                if (work.isEmpty()) break
+                work.joinAll()
+            }
+        }
     }
 }

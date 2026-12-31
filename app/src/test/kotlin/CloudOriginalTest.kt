@@ -145,12 +145,12 @@ class CloudOriginalTest : CloudTextFixture() {
                 check(edit.commit())
                 val ui = LibrarySftp(context,store,scope) {}
                 val library = PrimaryLibrary(context,store,scope,ui,RemoteLibrarySetup(context,scope,peer)) {}
-                withTimeout(10000) { scope.coroutineContext.job.children.toList().joinAll() }
+                val settle = scope.afterLibraryStartup()
                 assertEquals("Restoring projection for test case ${value?.javaClass?.simpleName}, status=${ui.message}",
                     value == cached, library.index != null)
                 val before = peer.scans
                 library.refresh()
-                withTimeout(10000) { scope.coroutineContext.job.children.toList().joinAll() }
+                settle()
                 if (value is Inventory && value.revision > 0L) {
                     assertNull(library.index)
                     assertEquals(Json.encodeToString(value),prefs.getString(index,null))
@@ -254,9 +254,10 @@ class CloudOriginalTest : CloudTextFixture() {
             val resumed = RemoteLibrarySetup(context,scope,peer)
             assertEquals(listOf(pending), resumed.queue.snapshot())
             val library = PrimaryLibrary(context,store,scope,ui,resumed) {}
+            val settle = scope.afterLibraryStartup()
             library.display(Inventory(key.libraryId,0,mapOf(hash to record),emptyMap(),emptySet(),0,projected=true))
             library.refresh()
-            withTimeout(10000) { scope.coroutineContext.job.children.toList().joinAll() }
+            settle()
 
             val accepted = !corrupt && !stale && !changedRecord && !external
             assertEquals(if (accepted) emptyList() else listOf(pending),

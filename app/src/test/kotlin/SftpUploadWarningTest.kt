@@ -70,9 +70,6 @@ class SftpUploadWarningTest : CloudTextFixture() {
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         val store = RecentFilesRepository(context, db)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        suspend fun settle() = withTimeout(15000) {
-            while (scope.coroutineContext.job.children.any()) scope.coroutineContext.job.children.toList().joinAll()
-        }
         val file = BookImporter(context).createBookFile(id() + ".epub")
         try {
             val staged = mutableListOf<String>()
@@ -110,11 +107,11 @@ class SftpUploadWarningTest : CloudTextFixture() {
             val hash = MessageDigest.getInstance("SHA-256").digest(content).joinToString("") { "%02x".format(it) }
             val row = RecentFileItem(hash, file.toUri().toString(), FileType.EPUB, file.name, 1, fileSize = file.length())
             check(hash in store.insertDownloads(listOf(row)))
-            val interrupted = upload(hash).copy(localId = hash, uncertain = true)
+            val interrupted = upload(hash).copy(localId = hash, uncertain = true, profileKey = state.profileKey)
             RemoteLibrarySetup(context, scope, peer).queue.enqueue(interrupted)
             val manager = RemoteLibrarySetup(context, scope, peer)
             val client = PrimaryLibrary(context, store, scope, ui, manager) {}
-            settle()
+            val settle = scope.afterLibraryStartup()
             val records = live.associateWith {
                 val book = BookGeneration(binding.libraryId, it, Uuid.generateV7().toString())
                 EntryRecord.create(book, 1, "book.epub", "EPUB", buildJsonObject {}, 1)
