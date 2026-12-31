@@ -24,8 +24,8 @@ cache = Path(os.environ.get("CARGO_HOME", Path.home()/".cargo"))
 rust = sp.check_output(["rustc","-Vv"], text=True)
 assert "4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25" in rust
 # Pin compiler inputs and reproduced binaries. Distribution builds need no Git history.
-package_revision = "aa74150784112a85487416980d1d0a524f7d09c8"
-package_digest = "a15e23a415080717116a378bd2e67a9a0de836498e7223dbfcd19d65c1f7b1bd"
+package_revision = "a8121e91f376975baf777ad4c8b7db22601951a3"
+package_digest = "b7b352a245929d63c17e6f61b04103a02a067c831b4f3b95f581265eca34facd"
 manifests = ("Cargo.lock", "Cargo.toml", ".cargo/config.toml", "canonical-vectors.json")
 
 
@@ -121,9 +121,9 @@ with tempfile.TemporaryDirectory() as tmp:
     if sys.argv[1:] == ["--package"]:
         # Only the compiler inputs and exact release binaries accepted in A4.
         expected = {
-            "x86_64-unknown-linux-musl":"b708614a123480d77469aa9b962e726158abac83c6a386cae4d77b8404203faa",
-            "aarch64-unknown-linux-musl":"5db640acfb102b3749b8c8809560ed731d1741b42dfb8db9bafadbf165ab6532",
-            "armv7-unknown-linux-musleabihf":"c078021b9017ba6c2c9b2a250a9b55d3dd921e42c43a653c81039c5ca032e6b9",
+            "x86_64-unknown-linux-musl":"feaea29e3f85377af7fda727776a1a25620d7fe312a815470cd615d897d64e68",
+            "aarch64-unknown-linux-musl":"bfc894dd0a426f62f4faf8787fb860ac3211653ab75a422b5a6e89798eea8e5a",
+            "armv7-unknown-linux-musleabihf":"3452af299ad085203101d6fb3cc8de084877bb21faf270f9ff1e5633a5703461",
         }
         build(base,identity,test=False)
         assert identity == build_id()
