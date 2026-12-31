@@ -178,6 +178,7 @@
     <string name="tts_size_small">کوچک</string>
     <string name="tts_size_large">بزرگ</string>
     <string name="tts_voice_help">برای شنیدن متن با یک صدا، روی آن بزنید. با پخش نمونه صداها را مقایسه کنید یا صدای دلخواه را ستاره‌دار کنید. فیلتر زبان فقط این فهرست را تغییر می‌دهد.</string>
+    <string name="tts_smart_superscripts">پالایش هوشمند بالانویس‌ها</string>
     <string name="tts_read_by_paragraph">خواندن و برجسته‌سازی بند به بند</string>
     <string name="epub_advanced_gestures">پیشرفته</string>
     <string name="epub_double_tap_zoom">بزرگ‌نمایی با دو ضربه</string>

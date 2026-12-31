@@ -2092,6 +2092,7 @@
     <string name="tts_size_small">Малы</string>
     <string name="tts_size_large">Вялікі</string>
     <string name="tts_voice_help">Дакраніцеся да голасу для чытання ўслых. Паслухайце ўзоры для параўнання або пазначце любімы голас зорачкай. Моўны фільтр уплывае толькі на гэты спіс.</string>
+    <string name="tts_smart_superscripts">Разумная фільтрацыя надрадковых знакаў</string>
     <string name="tts_read_by_paragraph">Чытаць і вылучаць па абзацах</string>
     <string name="epub_advanced_gestures">Дадаткова</string>
     <string name="epub_double_tap_zoom">Маштабаванне падвойным дотыкам</string>

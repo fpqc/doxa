@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.epubreader
 
+import io.github.fpqc.doxa.paginatedreader.maskSpeechNotes
 import io.github.fpqc.doxa.epub.SourcePoint
 import io.github.fpqc.doxa.epub.SourceToc
 import io.github.fpqc.doxa.paginatedreader.TtsChunk
@@ -56,14 +57,14 @@ internal class BookUtterances private constructor(val units: List<TtsChunk>) {
     }
 
     companion object {
-        fun window(source: IndexedSource, map: SourcePageMap, toc: SourceToc, byParagraph: Boolean = false): BookUtterances {
+        fun window(source: IndexedSource, map: SourcePageMap, toc: SourceToc, byParagraph: Boolean = false, filterNotes: Boolean = true): BookUtterances {
             val units = mutableListOf<TtsChunk>()
-            units.appendSource(source, map, toc, byParagraph)
+            units.appendSource(source, map, toc, byParagraph, filterNotes)
             if (units.isNotEmpty()) source.mask?.let { units[0] = units[0].copy(masks = setOf(it)) }
             return BookUtterances(units)
         }
 
-        suspend fun assemble(book: IndexedBook, byParagraph: Boolean = false, current: () -> Boolean): BookUtterances? = withContext(Dispatchers.IO) {
+        suspend fun assemble(book: IndexedBook, byParagraph: Boolean = false, filterNotes: Boolean = true, current: () -> Boolean): BookUtterances? = withContext(Dispatchers.IO) {
             val result = mutableListOf<TtsChunk>()
             val masks = mutableSetOf<io.github.fpqc.doxa.paginatedreader.SpeechMask>()
             for (index in 0 until book.sourceCount) {
@@ -72,7 +73,7 @@ internal class BookUtterances private constructor(val units: List<TtsChunk>) {
                 val source = book.source(index) ?: return@withContext null
                 val map = book.pages(index) ?: return@withContext null
                 source.mask?.let(masks::add)
-                result.appendSource(source, map, book.toc, byParagraph)
+                result.appendSource(source, map, book.toc, byParagraph, filterNotes)
             }
             // Include conditions in currently silent files. A resize can reveal
             // a file between two otherwise unconditional units.
@@ -83,9 +84,10 @@ internal class BookUtterances private constructor(val units: List<TtsChunk>) {
 }
 
 private fun MutableList<TtsChunk>.appendSource(
-    source: IndexedSource, map: SourcePageMap, toc: SourceToc, byParagraph: Boolean
+    source: IndexedSource, map: SourcePageMap, toc: SourceToc, byParagraph: Boolean, filterNotes: Boolean
 ) {
     val view = source.visible
+    val speech = if (filterNotes) view.text.maskSpeechNotes(view.speechOmissions) else view.text
     val maxLength = if (byParagraph) PARAGRAPH_MAX_LENGTH else TTS_CHUNK_MAX_LENGTH
     val spans = map.pages.asSequence().flatten().groupBy { it.sentenceId }.values
         .map { it.first().copy(visibleEnd = it.last().visibleEnd, sourceEnd = it.last().sourceEnd) }.iterator()
@@ -97,7 +99,7 @@ private fun MutableList<TtsChunk>.appendSource(
         var section: io.github.fpqc.doxa.epub.TocSection? = null
         fun flush() {
             if (start < 0) return
-            val text = view.text.substring(start, end)
+            val text = speech.substring(start, end)
             var pos = 0
             for (part in splitLongTtsSentence(text, maxLength)) {
                 val at = text.indexOf(part, pos)

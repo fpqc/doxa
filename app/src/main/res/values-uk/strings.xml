@@ -2092,6 +2092,7 @@
     <string name="tts_size_small">Мала</string>
     <string name="tts_size_large">Велика</string>
     <string name="tts_voice_help">Торкніться голосу для читання вголос. Прослухайте зразки для порівняння або позначте улюблений голос зірочкою. Фільтр за мовою впливає лише на цей список.</string>
+    <string name="tts_smart_superscripts">Розумна фільтрація надрядкових знаків</string>
     <string name="tts_read_by_paragraph">Читати й виділяти за абзацами</string>
     <string name="epub_advanced_gestures">Додатково</string>
     <string name="epub_double_tap_zoom">Масштабування подвійним дотиком</string>

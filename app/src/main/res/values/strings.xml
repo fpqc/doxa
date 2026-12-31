@@ -765,6 +765,7 @@
     <string name="tts_size_large">Large</string>
     <!-- The star marks a favorite. The language filter only changes the list. -->
     <string name="tts_voice_help">Tap a voice to read aloud with it. Play a sample to compare voices, or star a favorite. Filtering by language only changes this list.</string>
+    <string name="tts_smart_superscripts">Smart superscript filtering</string>
     <string name="tts_read_by_paragraph">Read and highlight by paragraph</string>
     <string name="tts_settings">Text-to-Speech Settings</string>
     <string name="tts_stop_to_change_settings">Please stop playback to change settings.</string>

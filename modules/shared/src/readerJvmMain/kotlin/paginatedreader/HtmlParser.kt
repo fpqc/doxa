@@ -1204,7 +1204,7 @@ internal class SemanticHtmlParser(
             linkHref: String?,
             tag: String,
             elementId: String?,
-            mathSvg: String? = null
+            mathSvg: String? = null, noteReference: Boolean = false
         ) {
             if (start < end || elementId != null) {
                 spans.add(
@@ -1215,7 +1215,7 @@ internal class SemanticHtmlParser(
                         linkHref = linkHref,
                         tag = tag,
                         elementId = elementId,
-                        mathSvg = mathSvg
+                        mathSvg = mathSvg, noteReference = noteReference
                     )
                 )
             }
@@ -1264,7 +1264,7 @@ internal class SemanticHtmlParser(
                     style = active.style,
                     linkHref = active.linkHref,
                     tag = active.tag,
-                    elementId = active.elementId
+                    elementId = active.elementId, noteReference = active.noteReference
                 )
             }
 
@@ -1408,10 +1408,12 @@ internal class SemanticHtmlParser(
             elementId: String?,
             recurse: (Node, CssStyle) -> Unit
         ): IntRange? {
+            val isNote = element.attr("epub:type").split(' ').contains("noteref") ||
+                element.attr("role") == "doc-noteref" || element.hasClass("ltx_note_mark")
             val activeSpan = ActiveSemanticSpan(
                 startInChunk = textBuilder.length,
                 style = newStyle,
-                linkHref = href,
+                linkHref = href, noteReference = isNote,
                 tag = tag,
                 elementId = elementId
             )
@@ -1427,7 +1429,7 @@ internal class SemanticHtmlParser(
                 start = activeSpan.startInChunk,
                 end = endIndex,
                 style = newStyle,
-                linkHref = href,
+                linkHref = href, noteReference = isNote,
                 tag = tag,
                 elementId = elementId
             )
@@ -1602,7 +1604,7 @@ internal class SemanticHtmlParser(
         val style: CssStyle,
         val linkHref: String?,
         val tag: String,
-        val elementId: String?
+        val elementId: String?, val noteReference: Boolean = false
     )
 
     private fun parseMathPlaceholderToSemantic(element: Element, style: CssStyle): List<SemanticBlock> {

@@ -18,7 +18,7 @@ class ConditionalSource private constructor(
     data class Block(val index: Int, val origin: Int, val start: Int, val end: Int)
     data class Projection(
         val text: String, val runs: List<HtmlSourceRun>, val blocks: List<Block> = emptyList(),
-        val objects: Map<Int, Int> = emptyMap()
+        val objects: Map<Int, Int> = emptyMap(), val speechOmissions: List<Int> = emptyList()
     )
 
     val conditions: List<SourceMedia.Condition> get() = media.ordered
@@ -57,10 +57,12 @@ class ConditionalSource private constructor(
             val value = StringBuilder()
             val runs = mutableListOf<HtmlSourceRun>()
             val spans = mutableListOf<Block>()
+            val omissions = mutableListOf<Int>()
             map.finish(blocks, retainOffsets = true) { block ->
                 if (value.isNotEmpty()) value.append('\n')
                 val base = value.length
                 value.append(block.text)
+                block.collectSpeechOmissions(base, omissions)
                 spans += Block(block.blockIndex, block.startCharOffsetInSource, base, value.length)
                 for (run in map.runs(block.blockIndex)) {
                     runs += run.copy(start = run.start + base, end = run.end + base)
@@ -68,7 +70,7 @@ class ConditionalSource private constructor(
             }
             val objects = map.objects.toMap()
             map.resetOutput()
-            return Projection(value.toString(), runs, spans, objects)
+            return Projection(value.toString(), runs, spans, objects, omissions)
         }
     }
 

@@ -64,7 +64,7 @@ private data class LogicalFile(
 
 @Serializable
 private data class VisibleFile(val logical: String, val text: String, val intervals: IntArray, val blocks: IntArray,
-    val objects: Map<Int, Int>)
+    val objects: Map<Int, Int>, val speechOmissions: List<Int>)
 
 internal data class IndexedSource(
     val address: SourceAddress, val logical: SourceText, val anchors: Map<String, Int>,
@@ -77,7 +77,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
     private val root = File(cache, "source-stream/$LATEST_PROCESSING_VERSION/${sourceKey(bookId)}")
     private val sheets = input.bookCss.values.toList()
     private val preferences = ReaderBookReplacementPreferencesJson.decodeOrEmpty(input.bookReplacementPreferencesJson)
-    private val identity = sourceKey(bookId, LATEST_PROCESSING_VERSION.toString(), "quotes-1",
+    private val identity = sourceKey(bookId, LATEST_PROCESSING_VERSION.toString(), "quotes-1-notes-1",
         input.bookLanguage, input.bookReplacementFileId, input.bookReplacementPreferencesJson,
         *sheets.toTypedArray())
     private val bounds = Constraints(maxWidth = input.constraintsMaxWidth, maxHeight = input.constraintsMaxHeight)
@@ -254,7 +254,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
                 blocks[4 * i + 2] = block.start
                 blocks[4 * i + 3] = block.end
             }
-            VisibleFile(id, projection.text, intervals, blocks, projection.objects).also {
+            VisibleFile(id, projection.text, intervals, blocks, projection.objects, projection.speechOmissions).also {
                 publish("mask-$mask", Json.encodeToString(it))
             }
         }
@@ -285,7 +285,7 @@ internal class SourceArtifacts(cache: File, bookId: String, private val input: B
             List(runs.size / 4) { i -> HtmlSourceRun(runs[4*i], runs[4*i+1], runs[4*i+2], runs[4*i+3]) },
             List(blocks.size / 4) { i ->
                 ConditionalSource.Block(blocks[4*i], blocks[4*i+1], blocks[4*i+2], blocks[4*i+3])
-            }, view.objects), raw.rules.takeIf { it.isNotEmpty() }?.let { rules ->
+            }, view.objects, view.speechOmissions), raw.rules.takeIf { it.isNotEmpty() }?.let { rules ->
                 SpeechMask(rules.map { SourceMedia.Condition(it.query, it.parent, false) },
                     raw.outcomes(bounds, input.dark))
             })

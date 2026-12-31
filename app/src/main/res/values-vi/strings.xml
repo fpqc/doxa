@@ -2090,6 +2090,7 @@
     <string name="tts_size_small">Nhỏ</string>
     <string name="tts_size_large">Lớn</string>
     <string name="tts_voice_help">Nhấn vào giọng để dùng giọng đó đọc thành tiếng. Phát mẫu để so sánh các giọng hoặc gắn sao cho giọng yêu thích. Bộ lọc ngôn ngữ chỉ thay đổi danh sách này.</string>
+    <string name="tts_smart_superscripts">Lọc chỉ số trên thông minh</string>
     <string name="tts_read_by_paragraph">Đọc và tô sáng theo đoạn văn</string>
     <string name="epub_advanced_gestures">Nâng cao</string>
     <string name="epub_double_tap_zoom">Nhấn đúp để thu phóng</string>

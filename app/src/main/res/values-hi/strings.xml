@@ -2089,6 +2089,7 @@
     <string name="tts_size_small">छोटा</string>
     <string name="tts_size_large">बड़ा</string>
     <string name="tts_voice_help">किसी आवाज़ में सुनने के लिए उस पर टैप करें। तुलना के लिए नमूना चलाएँ या पसंदीदा आवाज़ पर तारा लगाएँ। भाषा का फ़िल्टर सिर्फ़ इस सूची को बदलता है।</string>
+    <string name="tts_smart_superscripts">सुपरस्क्रिप्ट की स्मार्ट फ़िल्टरिंग</string>
     <string name="tts_read_by_paragraph">हर पैराग्राफ़ को एक साथ पढ़ें और हाइलाइट करें</string>
     <string name="epub_advanced_gestures">बेहतर सेटिंग</string>
     <string name="epub_double_tap_zoom">ज़ूम करने के लिए दो बार टैप करें</string>

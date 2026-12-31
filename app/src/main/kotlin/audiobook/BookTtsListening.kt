@@ -302,7 +302,9 @@ class BookTtsContentRepository(context: Context) {
             context = appContext,
             stableBookId = bookId
         )
-        var chunks = converter.getTtsChunksForChapter(source.book, chapterIndex, bookId).orEmpty()
+        var chunks = converter.getTtsChunksForChapter(source.book, chapterIndex, bookId,
+            appContext.getSharedPreferences("reader_prefs", android.content.Context.MODE_PRIVATE)
+                .getBoolean(io.github.fpqc.doxa.SMART_SUPERSCRIPTS, true)).orEmpty()
         if (chunks.isEmpty()) {
             val raw = source.book.chapters.getOrNull(chapterIndex)?.let { epubChapter ->
                 epubChapter.plainTextContent.takeIf(String::isNotBlank)

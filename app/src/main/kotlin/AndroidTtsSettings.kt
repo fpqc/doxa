@@ -205,12 +205,20 @@ fun TtsSettingsSheet(
 private const val PARAGRAPH_SPEECH = "tts_read_by_paragraph"
 
 @Composable
-internal fun rememberParagraphSpeech(): Boolean {
+internal fun rememberParagraphSpeech() = rememberSpeechFlag(PARAGRAPH_SPEECH, false)
+
+internal const val SMART_SUPERSCRIPTS = "tts_smart_superscripts"
+
+@Composable
+internal fun rememberSmartSuperscripts() = rememberSpeechFlag(SMART_SUPERSCRIPTS, true)
+
+@Composable
+private fun rememberSpeechFlag(name: String, default: Boolean): Boolean {
     val prefs = LocalContext.current.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE)
-    var selected by remember(prefs) { mutableStateOf(prefs.getBoolean(PARAGRAPH_SPEECH, false)) }
-    DisposableEffect(prefs) {
+    var selected by remember(prefs, name) { mutableStateOf(prefs.getBoolean(name, default)) }
+    DisposableEffect(prefs, name) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { store, key ->
-            if (key == PARAGRAPH_SPEECH || key == null) selected = store.getBoolean(PARAGRAPH_SPEECH, false)
+            if (key == name || key == null) selected = store.getBoolean(name, default)
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -238,21 +246,26 @@ private fun AdvancedDisclosure(enabled: Boolean) {
 
 @Composable
 private fun ParagraphSpeechControl(enabled: Boolean) {
-    val selected = rememberParagraphSpeech()
+    SpeechSwitch(enabled, SMART_SUPERSCRIPTS, rememberSmartSuperscripts(), R.string.tts_smart_superscripts)
+    SpeechSwitch(enabled, PARAGRAPH_SPEECH, rememberParagraphSpeech(), R.string.tts_read_by_paragraph)
+    Text(stringResource(R.string.tts_paragraph_limit), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun SpeechSwitch(enabled: Boolean, name: String, selected: Boolean, label: Int) {
     val context = LocalContext.current
     Row(
         Modifier.fillMaxWidth().toggleable(selected, enabled = enabled, role = Role.Switch) { checked ->
             context.getSharedPreferences("reader_prefs", Context.MODE_PRIVATE).edit {
-                putBoolean(PARAGRAPH_SPEECH, checked)
+                putBoolean(name, checked)
             }
         },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.tts_read_by_paragraph), Modifier.weight(1f))
+        Text(stringResource(label), Modifier.weight(1f))
         Switch(checked = selected, onCheckedChange = null, enabled = enabled)
     }
-    Text(stringResource(R.string.tts_paragraph_limit), style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 private const val TTS_SETTINGS_TRACE_TAG = "TTS_DIAGNOSE"

@@ -2091,6 +2091,7 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="tts_size_small">Kecil</string>
     <string name="tts_size_large">Besar</string>
     <string name="tts_voice_help">Ketuk suara untuk membacakan teks dengan suara tersebut. Putar contoh untuk membandingkan suara atau beri bintang pada favorit Anda. Filter bahasa hanya mengubah daftar ini.</string>
+    <string name="tts_smart_superscripts">Filter cerdas superskrip</string>
     <string name="tts_read_by_paragraph">Baca dan sorot per paragraf</string>
     <string name="epub_advanced_gestures">Lanjutan</string>
     <string name="epub_double_tap_zoom">Ketuk dua kali untuk memperbesar</string>

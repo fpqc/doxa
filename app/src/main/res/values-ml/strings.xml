@@ -64,6 +64,7 @@
     <string name="tts_size_small">ചെറുത്</string>
     <string name="tts_size_large">വലുത്</string>
     <string name="tts_voice_help">ഒരു ശബ്ദത്തിൽ ഉറക്കെ വായിക്കാൻ അതിൽ ടാപ്പ് ചെയ്യുക. ശബ്ദങ്ങൾ താരതമ്യം ചെയ്യാൻ മാതൃക കേൾക്കുക, ഇഷ്ടപ്പെട്ടതിന് നക്ഷത്രചിഹ്നമിടുക. ഭാഷ അനുസരിച്ചുള്ള ഫിൽട്ടർ ഈ പട്ടികയെ മാത്രമേ ബാധിക്കൂ.</string>
+    <string name="tts_smart_superscripts">മേലെഴുത്തിന്റെ സ്മാർട്ട് ഫിൽട്ടറിങ്</string>
     <string name="tts_read_by_paragraph">ഖണ്ഡിക തിരിച്ച് വായിക്കുകയും ഹൈലൈറ്റ് ചെയ്യുകയും ചെയ്യുക</string>
     <string name="epub_advanced_gestures">വിപുലമായ ക്രമീകരണങ്ങൾ</string>
     <string name="epub_double_tap_zoom">സൂം ചെയ്യാൻ രണ്ടുതവണ ടാപ്പ് ചെയ്യുക</string>

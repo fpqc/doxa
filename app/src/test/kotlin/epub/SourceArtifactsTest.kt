@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.epub
 
+import io.github.fpqc.doxa.paginatedreader.maskSpeechNotes
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
@@ -45,6 +46,23 @@ class SourceArtifactsTest {
         emptyList(), "", mapOf("book.css" to "@media (max-width:400px) { p.x { display:none } }"),
         16f, 1f, 401, 800, bookLanguage = "en", sourceSpine = spine
     )
+
+    @Test fun speechMarkersSurviveCacheWithoutChangingTheBook() = runBlocking {
+        val store = SourceArtifacts(temp.newFolder(), "notes", input)
+        val html = """<p>19<sup>th</sup> x<sup>2</sup> 100 km.<sup>2</sup> E=mc<sup>2</sup>
+            10<sup>−3</sup> H<sub>2</sub>O. Note.<sup>23</sup> Next
+            <a href="#fn"><sup>4</sup></a> End<span role="doc-noteref">[5]</span>
+            Last.<span style="vertical-align: super">6</span> Done.</p>"""
+        val source = store.open(spine.files.first(), html, fixture())
+        for (view in listOf(source.visible, requireNotNull(store.load(0, source.address)).visible)) {
+            assertTrue(view.text.contains("Note.23"))
+            val speech = view.text.maskSpeechNotes(view.speechOmissions)
+            assertEquals(view.text.replace("23", "  ").replace("4", " ").replace("[5]", "   ")
+                .replace("6", " "), speech)
+            assertEquals(view.text.indexOf("Done"), speech.indexOf("Done"))
+            assertSame(view.text, view.text.maskSpeechNotes(emptyList()))
+        }
+    }
 
     private fun fixture(): File = temp.newFolder().apply {
         File(this, "a").writeText("""<p>First.</p><p class="x">Hidden.</p><p>At <span id="here">target</span>.</p>""")

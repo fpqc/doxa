@@ -2090,6 +2090,7 @@
     <string name="tts_size_small">小</string>
     <string name="tts_size_large">大</string>
     <string name="tts_voice_help">音声をタップするとその音声で読み上げます。サンプルを再生して聴き比べたり、星を付けてお気に入りに登録したりできます。言語の絞り込みはこの一覧にのみ適用されます。</string>
+    <string name="tts_smart_superscripts">上付き文字のスマートフィルター</string>
     <string name="tts_read_by_paragraph">段落ごとに読み上げて強調表示</string>
     <string name="epub_advanced_gestures">詳細設定</string>
     <string name="epub_double_tap_zoom">ダブルタップで拡大</string>

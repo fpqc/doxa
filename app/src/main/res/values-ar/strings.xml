@@ -2179,6 +2179,7 @@
     <string name="tts_size_small">صغير</string>
     <string name="tts_size_large">كبير</string>
     <string name="tts_voice_help">انقر على صوت لاستخدامه في القراءة بصوت عالٍ. شغّل عيّنة للمقارنة بين الأصوات أو ضع نجمة على صوتك المفضّل. يؤثّر ترشيح اللغة في هذه القائمة فقط.</string>
+    <string name="tts_smart_superscripts">التصفية الذكية للأحرف المرتفعة</string>
     <string name="tts_read_by_paragraph">قراءة الفقرات وتمييزها فقرةً فقرة</string>
     <string name="epub_advanced_gestures">إعدادات متقدمة</string>
     <string name="epub_double_tap_zoom">التكبير بالنقر المزدوج</string>

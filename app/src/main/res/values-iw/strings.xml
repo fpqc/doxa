@@ -536,6 +536,7 @@
     <string name="tts_size_small">קטן</string>
     <string name="tts_size_large">גדול</string>
     <string name="tts_voice_help">לחיצה על קול תפעיל את ההקראה בקול הזה. אפשר להאזין לדוגמאות כדי להשוות בין הקולות או לסמן קול מועדף בכוכב. סינון לפי שפה משפיע רק על הרשימה הזו.</string>
+    <string name="tts_smart_superscripts">סינון חכם של כתב עילי</string>
     <string name="tts_read_by_paragraph">הקראה והדגשה לפי פסקאות</string>
     <string name="tts_settings">הגדרות הקראת טקסט</string>
     <string name="tts_stop_to_change_settings">כדי לשנות את ההגדרות יש לעצור את ההשמעה.</string>

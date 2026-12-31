@@ -2085,6 +2085,7 @@
     <string name="tts_size_small">Petite</string>
     <string name="tts_size_large">Grande</string>
     <string name="tts_voice_help">Touchez une voix pour l’utiliser. Écoutez un extrait pour comparer les voix ou marquez un favori d’une étoile. Le filtre de langue ne modifie que cette liste.</string>
+    <string name="tts_smart_superscripts">Filtrage intelligent des exposants</string>
     <string name="tts_read_by_paragraph">Lire et surligner par paragraphe</string>
     <string name="epub_advanced_gestures">Options avancées</string>
     <string name="epub_double_tap_zoom">Appuyer deux fois pour zoomer</string>

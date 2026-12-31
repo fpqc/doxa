@@ -2094,6 +2094,7 @@
     <string name="tts_size_small">Väike</string>
     <string name="tts_size_large">Suur</string>
     <string name="tts_voice_help">Ettelugemiseks puuduta sobivat häält. Võrdlemiseks kuula näidiseid või märgi lemmik tärniga. Keelefilter muudab ainult seda loendit.</string>
+    <string name="tts_smart_superscripts">Ülaindeksite nutikas filtreerimine</string>
     <string name="tts_read_by_paragraph">Loe ette ja tõsta esile lõikude kaupa</string>
     <string name="epub_advanced_gestures">Täpsemad seaded</string>
     <string name="epub_double_tap_zoom">Suumi topeltpuudutusega</string>

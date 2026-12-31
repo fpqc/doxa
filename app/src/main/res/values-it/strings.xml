@@ -2090,6 +2090,7 @@
     <string name="tts_size_small">Piccola</string>
     <string name="tts_size_large">Grande</string>
     <string name="tts_voice_help">Tocca una voce per usarla nella lettura. Ascolta un esempio per confrontare le voci o aggiungi una stella alla preferita. Il filtro della lingua modifica solo questo elenco.</string>
+    <string name="tts_smart_superscripts">Filtro intelligente degli apici</string>
     <string name="tts_read_by_paragraph">Leggi ed evidenzia per paragrafo</string>
     <string name="epub_advanced_gestures">Avanzate</string>
     <string name="epub_double_tap_zoom">Doppio tocco per ingrandire</string>

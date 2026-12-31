@@ -2089,6 +2089,7 @@
     <string name="tts_size_small">小</string>
     <string name="tts_size_large">大</string>
     <string name="tts_voice_help">点按语音即可用它朗读。播放语音示例以作比较，或为喜欢的语音加星标。语言筛选仅影响此列表。</string>
+    <string name="tts_smart_superscripts">智能过滤上标</string>
     <string name="tts_read_by_paragraph">按段落朗读并高亮显示</string>
     <string name="epub_advanced_gestures">高级</string>
     <string name="epub_double_tap_zoom">双击缩放</string>

@@ -50,7 +50,8 @@ data class SemanticSpan(
      * [MATH_PLACEHOLDER_CHAR] inside the parent block's text and [mathSvg]
      * holds the rendered `<svg>` markup to draw inline at that position.
      */
-    @ProtoNumber(7) val mathSvg: String? = null
+    @ProtoNumber(7) val mathSvg: String? = null,
+    @ProtoNumber(8) val noteReference: Boolean = false
 ) {
     val isInlineMath: Boolean get() = mathSvg != null
 }

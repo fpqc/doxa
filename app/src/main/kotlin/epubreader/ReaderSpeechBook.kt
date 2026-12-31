@@ -49,9 +49,10 @@ internal fun rememberSpeechBook(paginator: BookPaginator?): ReaderSpeechBook? = 
     // Keep the verified source and its sentence index across grouping changes.
     val source = remember(paginator) { SpeechPreparation(layoutScope) { paginator?.prepareSourceBook() } }
     val byParagraph = rememberParagraphSpeech()
-    key(byParagraph) {
+    val filterNotes = io.github.fpqc.doxa.rememberSmartSuperscripts()
+    key(byParagraph, filterNotes) {
         val scope = rememberCoroutineScope()
-        remember { paginator?.let { ReaderSpeechBook(it, scope, source, byParagraph) } }
+        remember { paginator?.let { ReaderSpeechBook(it, scope, source, byParagraph, filterNotes) } }
     }
 }
 
@@ -60,10 +61,11 @@ internal class ReaderSpeechBook(
     private val scope: CoroutineScope,
     source: SpeechPreparation<IndexedBook>,
     private val byParagraph: Boolean,
+    private val filterNotes: Boolean,
 ) {
     private val assembly = SpeechPreparation(scope) {
         val book = source.await { scope.isActive } ?: return@SpeechPreparation null
-        val units = BookUtterances.assemble(book, byParagraph) { scope.isActive } ?: return@SpeechPreparation null
+        val units = BookUtterances.assemble(book, byParagraph, filterNotes) { scope.isActive } ?: return@SpeechPreparation null
         BookSpeech(book) to units
     }
 
@@ -93,7 +95,7 @@ internal class ReaderSpeechBook(
         val documents = paginator.layoutSources?.documents
         if (local && !assembly.ready && documents != null) {
             val window = try {
-                paginator.speechWindow(source, page, cfi, offset, whole, byParagraph, current)
+                paginator.speechWindow(source, page, cfi, offset, whole, byParagraph, filterNotes, current)
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Exception) {
@@ -101,7 +103,7 @@ internal class ReaderSpeechBook(
                 null
             }
             if (!current()) return null
-            if (window != null) return window.extendInBackground(scope, identity, documents.size, preferences, bookId, paginator, byParagraph) {
+            if (window != null) return window.extendInBackground(scope, identity, documents.size, preferences, bookId, paginator, byParagraph, filterNotes) {
                 prepare { scope.isActive }?.second
             }.takeIf { current() }
         }

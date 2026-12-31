@@ -2091,6 +2091,7 @@
     <string name="tts_size_small">Klein</string>
     <string name="tts_size_large">Groot</string>
     <string name="tts_voice_help">Tik op een stem om die te gebruiken. Speel een voorbeeld af om stemmen te vergelijken of geef je favoriet een ster. Het taalfilter verandert alleen deze lijst.</string>
+    <string name="tts_smart_superscripts">Superscript slim filteren</string>
     <string name="tts_read_by_paragraph">Per alinea voorlezen en markeren</string>
     <string name="epub_advanced_gestures">Geavanceerd</string>
     <string name="epub_double_tap_zoom">Dubbeltikken om te zoomen</string>

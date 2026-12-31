@@ -2093,6 +2093,7 @@
     <string name="tts_size_small">Klein</string>
     <string name="tts_size_large">Groß</string>
     <string name="tts_voice_help">Tippe zum Vorlesen auf eine Stimme. Vergleiche Stimmen mit Hörproben oder markiere einen Favoriten mit einem Stern. Der Sprachfilter wirkt nur auf diese Liste.</string>
+    <string name="tts_smart_superscripts">Hochgestellte Zeichen intelligent filtern</string>
     <string name="tts_read_by_paragraph">Absatzweise vorlesen und hervorheben</string>
     <string name="epub_advanced_gestures">Erweitert</string>
     <string name="epub_double_tap_zoom">Zum Zoomen doppelt tippen</string>

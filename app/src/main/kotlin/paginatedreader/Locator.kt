@@ -261,7 +261,7 @@ class LocatorConverter(
         }
     }
 
-    suspend fun getTtsChunksForChapter(book: EpubBook, chapterIndex: Int, bookId: String? = null): List<TtsChunk>? = withContext(Dispatchers.IO) {
+    suspend fun getTtsChunksForChapter(book: EpubBook, chapterIndex: Int, bookId: String? = null, filterNotes: Boolean = true): List<TtsChunk>? = withContext(Dispatchers.IO) {
         val processedChapter = getProcessedChapterSafely(bookId = cacheBookId(book, bookId), chapterIndex = chapterIndex)
 
         var allBlocks = decodeCachedBlocks(processedChapter, chapterIndex)
@@ -280,7 +280,7 @@ class LocatorConverter(
                     // Offsets come from the splitter rather than a search for each chunk's first
                     // word, which drifts by the whitespace the split removed and so records a
                     // position earlier than the text it names.
-                    io.github.fpqc.doxa.tts.splitTextIntoChunksWithSourceOffsets(block.text)
+                    io.github.fpqc.doxa.tts.splitTextIntoChunksWithSourceOffsets(if (filterNotes) block.speechText() else block.text)
                         .forEach { span ->
                             chunks.add(
                                 TtsChunk(

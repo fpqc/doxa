@@ -2092,6 +2092,7 @@
     <string name="tts_size_small">Küçük</string>
     <string name="tts_size_large">Büyük</string>
     <string name="tts_voice_help">Sesli okumak için bir sese dokunun. Sesleri karşılaştırmak için örnek dinleyin veya favorinize yıldız ekleyin. Dil filtresi yalnızca bu listeyi değiştirir.</string>
+    <string name="tts_smart_superscripts">Üst simgeleri akıllıca filtrele</string>
     <string name="tts_read_by_paragraph">Paragraf olarak oku ve vurgula</string>
     <string name="epub_advanced_gestures">Gelişmiş</string>
     <string name="epub_double_tap_zoom">Yakınlaştırmak için iki kez dokun</string>

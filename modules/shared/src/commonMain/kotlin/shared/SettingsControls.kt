@@ -116,6 +116,7 @@ internal val settingsControls = mapOf(
         SharedText("tts_pitch", "Pitch"),
         SharedText("tts_sync_pages", "Sync"),
         SharedText("tts_controller_size", "Read Aloud controller size"),
+        SharedText("tts_smart_superscripts", "Smart superscript filtering"),
         SharedText("tts_read_by_paragraph", "Read and highlight by paragraph"),
         SharedText("tts_system_default_voice", "System Default Voice"),
         SharedText("tts_preview_text_label", "Voice preview text"),

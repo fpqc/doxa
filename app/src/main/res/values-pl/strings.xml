@@ -2091,6 +2091,7 @@
     <string name="tts_size_small">Mały</string>
     <string name="tts_size_large">Duży</string>
     <string name="tts_voice_help">Dotknij głosu, aby użyć go do czytania na głos. Odtwórz próbki, aby porównać głosy, lub oznacz ulubiony gwiazdką. Filtr języka zmienia tylko tę listę.</string>
+    <string name="tts_smart_superscripts">Inteligentne filtrowanie indeksów górnych</string>
     <string name="tts_read_by_paragraph">Czytaj i wyróżniaj całe akapity</string>
     <string name="epub_advanced_gestures">Zaawansowane</string>
     <string name="epub_double_tap_zoom">Powiększanie podwójnym dotknięciem</string>

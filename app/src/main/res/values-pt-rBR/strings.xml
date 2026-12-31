@@ -2089,6 +2089,7 @@
     <string name="tts_size_small">Pequeno</string>
     <string name="tts_size_large">Grande</string>
     <string name="tts_voice_help">Toque em uma voz para usá-la na leitura. Ouça uma amostra para comparar vozes ou marque sua favorita com uma estrela. O filtro de idioma só altera esta lista.</string>
+    <string name="tts_smart_superscripts">Filtragem inteligente de sobrescritos</string>
     <string name="tts_read_by_paragraph">Ler e destacar por parágrafo</string>
     <string name="epub_advanced_gestures">Avançado</string>
     <string name="epub_double_tap_zoom">Toque duas vezes para ampliar</string>

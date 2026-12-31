@@ -2090,6 +2090,7 @@
     <string name="tts_size_small">작게</string>
     <string name="tts_size_large">크게</string>
     <string name="tts_voice_help">음성을 탭하면 해당 음성으로 읽습니다. 샘플을 재생하여 비교하거나 마음에 드는 음성에 별표를 표시하세요. 언어 필터는 이 목록에만 적용됩니다.</string>
+    <string name="tts_smart_superscripts">위 첨자 스마트 필터링</string>
     <string name="tts_read_by_paragraph">문단별로 읽고 강조 표시</string>
     <string name="epub_advanced_gestures">고급</string>
     <string name="epub_double_tap_zoom">두 번 탭하여 확대</string>
