@@ -39,12 +39,9 @@ Use the [Cloud Library v4 contract](specs/doxa-remote-v4.md) for scope and recov
 
 ## 1.0.1 · Cloud Library cleanup
 
-Continue the [retirement plan](specs/doxa-remote-v3-retirement.md) with the standalone routes closed.
-
-- **R3–R5** remove unreachable segment, position, catalog and deletion code from the helper. Reproduce and pin each change separately.
-- **K1–K11** preserve saved checkpoints and pending edits before removing obsolete Kotlin setup, sync, catalog and repair paths. Keep personal SFTP and withdrawn Owner access working.
-
-Repeat the upgrade and package checks after these changes. No server data conversion is planned.
+The [retirement plan](specs/doxa-remote-v3-retirement.md) is implemented through R5 and K11.
+The helper and app use the profile protocol. Personal SFTP and withdrawn Owner access remain available.
+Before release, verify the signed upgrade and packaged command surface. No server data conversion is needed.
 
 ## 1.1 candidates
 

@@ -11,7 +11,10 @@
 
 - R3, R4 and R5 each passed the local helper suite and two clean builds for all three targets. Each source change has its own pin commit. ARM checks used emulation.
 - K1 and K2 add synthetic upgrade fixtures and a versioned reading checkpoint. The app checks the scope and profile before replacing a checkpoint and reads the replacement back before acknowledging edits. An unassigned journal with pending edits stays on disk.
-- K3–K11 remain open. Repeat V1 and V2 after the client cleanup. The native checks above do not cover the final APK.
+- K3–K11 removed the standalone setup, projected catalog publication, journal transport, per-device SFTP reading files and legacy retirement actions. App connections require a profile. The internal SFTP delegate still reads immutable records for Owner publication. Permanent deletion requires the gate.
+- The package named `v3` still contains shared record and event types used by v4. The Android checkpoint decoder recognizes the old local envelope. Persisted transfer names remain decodable. None of these reopen a standalone transport.
+- WSL verification at `e227466a` used disposable fixtures. All 152 Cloud Library tests, 76 packaged interoperability cases, four handoff cases with the previous `a8121e91` bundle, 2,247 Libre app tests and the loopback OpenSSH integration passed without skips. The suites overlap. These checks exercise the current client, not a physical upgrade from an older APK.
+- Before release, repeat the signed-app upgrade and final APK surface checks from V1 and V2. The 1.0.0 measurements below are historical.
 
 ## Decision and boundary
 
