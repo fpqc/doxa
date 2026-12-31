@@ -7,6 +7,12 @@
 - **1.0.0** covers 01–09, R1/R1-P, R2/R2-P and V1–V2. A supported device request must reach storage with a concrete grant. The standalone protocol must remain inaccessible even though some internal implementations and unused client code still exist.
 - **1.0.1** covers R3–R5 with their matching pin commits and K1–K11. Repeat V1–V2 against the resulting binaries and saved-state fixtures. Preserve existing local data throughout.
 
+## Post-release progress
+
+- R3, R4 and R5 each passed the local helper suite and two clean builds for all three targets. Each source change has its own pin commit. ARM checks used emulation.
+- K1 and K2 add synthetic upgrade fixtures and a versioned reading checkpoint. The app checks the scope and profile before replacing a checkpoint and reads the replacement back before acknowledging edits. An unassigned journal with pending edits stays on disk.
+- K3–K11 remain open. Repeat V1 and V2 after the client cleanup. The native checks above do not cover the final APK.
+
 ## Decision and boundary
 
 Remove the schema 3 **library protocol** from the shipped Linux executable and Android client. Keep the v4 library layout, protocol string `1.0`, schema 3 book records and event bodies, canonical encodings and all supported account, device and invitation flows. Keep personal SFTP, withdrawn Owner fallback and the existing handoff rules. No server data conversion, directory cleanup or automatic key removal belongs in this change.
