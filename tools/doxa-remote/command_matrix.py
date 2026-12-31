@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 import remote_fixture as book
 from gate_test import call, device, stage
@@ -156,12 +157,50 @@ def matrix(f):
     print("Ticket and admin controls passed, 5 denials")
 
 
+def packaged(directory, apk):
+    # Gradle's staged files have already passed the source and binary pins.
+    assets = Path("app/build/generated/doxaRemote/assets/doxa-remote")
+    native = "x86_64-unknown-linux-musl"
+    targets = {native, "aarch64-unknown-linux-musl", "armv7-unknown-linux-musleabihf"}
+    manifest = (assets / "manifest.json").read_bytes()
+    entries = json.loads(manifest)["targets"]
+    assert entries.keys() == targets
+    for name in sorted(targets):
+        digest = sha((assets / name).read_bytes())
+        assert digest == entries[name]["sha256"], name
+        print(name, digest)
+    executable = directory / "helper"
+    if apk:
+        with zipfile.ZipFile(apk) as archive:
+            for name in sorted(targets | {"manifest.json"}):
+                entry = "assets/doxa-remote/" + name
+                assert archive.namelist().count(entry) == 1, entry
+                assert archive.read(entry) == (assets / name).read_bytes(), entry
+            executable.write_bytes(archive.read("assets/doxa-remote/" + native))
+    else:
+        executable.write_bytes((assets / native).read_bytes())
+    executable.chmod(0o700)
+    return executable
+
+
 if __name__ == "__main__":
-    assert len(sys.argv) == 2 and __debug__
+    if not __debug__:
+        raise SystemExit("The command matrix requires Python assertions")
     with tempfile.TemporaryDirectory() as directory:
-        base = Path(directory)
-        standalone(base, [sys.argv[1]])
+        work = Path(directory)
+        match sys.argv[1:]:
+            case ["--staged"]:
+                binary = packaged(work, None)
+            case ["--apk", apk]:
+                binary = packaged(work, apk)
+            case [binary] if not binary.startswith("--"):
+                pass
+            case _:
+                raise SystemExit("Usage: command_matrix.py BINARY | --staged | --apk PATH")
+        base = work / "account"
+        base.mkdir()
+        standalone(base, [binary])
         keys = [public(base, str(i)) for i in range(5)]
-        account_transactions(Fixture(base / "utility", sys.argv[1], keys))
+        account_transactions(Fixture(base / "utility", binary, keys))
         print("Account utility: all eight modes OK")
-        matrix(Fixture(base / "gate", sys.argv[1], keys))
+        matrix(Fixture(base / "gate", binary, keys))

@@ -1,12 +1,17 @@
 # Retire the standalone Cloud Librarian protocol
 
-**Proposed implementation plan • Doxa • baseline `eca550e6264d11d75971fec6d2373e6bfb317444`**
+**Phased implementation plan • Doxa • baseline `eca550e6264d11d75971fec6d2373e6bfb317444`**
+
+## Release boundary
+
+- **1.0.0** covers 01–09, R1/R1-P, R2/R2-P and V1–V2. A supported device request must reach storage with a concrete grant. The standalone protocol must remain inaccessible even though some internal implementations and unused client code still exist.
+- **1.0.1** covers R3–R5 with their matching pin commits and K1–K11. Repeat V1–V2 against the resulting binaries and saved-state fixtures. Preserve existing local data throughout.
 
 ## Decision and boundary
 
 Remove the schema 3 **library protocol** from the shipped Linux executable and Android client. Keep the v4 library layout, protocol string `1.0`, schema 3 book records and event bodies, canonical encodings and all supported account, device and invitation flows. Keep personal SFTP, withdrawn Owner fallback and the existing handoff rules. No server data conversion, directory cleanup or automatic key removal belongs in this change.
 
-The old dispatcher is present in the distributed binary. A normal restricted grant already has a command and argument allowlist. The gate also has a test for an obsolete root-only SSH line. This review found no evidence that a restricted reader can select the standalone dispatcher. The concern is maintaining an additional executable interface, especially with stale server configurations and future changes to routing. Removing it reduces the number of paths that must stay isolated. A full account login retains account privileges.
+The baseline binary included the old dispatcher. A normal restricted grant already has a command and argument allowlist. The gate also has a test for an obsolete root-only SSH line. This review found no evidence that a restricted reader can select the standalone dispatcher. The concern is maintaining an additional executable interface, especially with stale server configurations and future changes to routing. Removing it reduces the number of paths that must stay isolated. A full account login retains account privileges.
 
 **First release decision.** Confirm that no supported external integration requires schema 3 libraries or the standalone CLI. The repository describes it as a test harness. If a real external dependency exists, document its transition before cutting support. A schema 3 library must stay untouched and produce a clear unsupported-library result. Do not initialize it as v4. No compatibility switch in the release binary.
 
@@ -24,7 +29,7 @@ For each rejected operation check an explicit failure, no successful body and un
 
 ## How to land the commits
 
-Use the existing shared WSL checkout on Doxa. Recheck the baseline, coordinate overlapping files, and follow the current AGENTS instructions, monitored build wrappers and shared device queue. The 27 numbered rows plus five pin commits give 32 proposed commits. Each numbered row is one proposed commit in order, independently testable on its parent. Each test listed is a minimum. A row is complete only once its replacement checks actually execute. Record test counts, skips and results. Do not count a missing fixture, emulator, binary or filtered-out test as a pass.
+Use the existing shared WSL checkout on Doxa. Recheck the baseline, coordinate overlapping files, and follow the current AGENTS instructions, monitored build wrappers and shared device queue. The 27 numbered rows plus five pin commits give 32 proposed commits. Follow the release boundary above. Each numbered row is one proposed commit, independently testable on its parent. Each test listed is a minimum. A row is complete only once its replacement checks actually execute. Record test counts, skips and results. Do not count a missing fixture, emulator, binary or filtered-out test as a pass.
 
 **Pin rule.** Every Rust source change alters the source digest, even when the release binary is identical. For each R row below, run the native tests and clean three-target reproduction against that source, then make an immediate separate pin commit Rn-P naming the exact source commit, reviewed source digest and three reproduced binary digests in `reproduce.py`. Verify packaging, interop and CI on the pair. The R commit alone is source-testable, not packageable with the old pins. Treat the pair as one landing and revert unit. Never bypass the pin check, publish an intermediate source-only revision or defer all pin updates to the end. Python-only fixture changes are outside the current compiler input list.
 
@@ -80,6 +85,37 @@ Use paths relative to `modules/cloud-library/src/main/kotlin/io/github/fpqc/doxa
 |---|---|---|
 | V1 | **Add a previous-build handoff and upgrade rehearsal.** Use disposable copies of a populated v4 library and the exact previously approved helper and app. Add compatibility fixtures for old app/current gate and current app/old gate. | Record supported and refused operations. Check the Owner setup mismatch path explicitly. Verify active grants, pending edits, profiles, current generation, handoff evidence and inventory after a supported transition. |
 | V2 | **Enforce the final packaged surface and update documentation.** Make the command matrix a release check, remove obsolete setup examples and update the manual, helper README and active contract. | Run the full matrix below, compare the resulting interface to the acceptance contract, and record source revisions, target digests, exercised tests and any unsupported combinations. |
+
+## 1.0.0 qualification record
+
+R1 closed standalone entry points. R2 removed 122 net lines from the Rust dispatcher. Device dispatch, inventory and publication now require a grant. The old Kotlin proposal and root-only key formatting code is scheduled for K4. No supported setup path depends on it. Never reuse those lines for a device grant.
+
+**R2 compiler inputs** at `a2625931e92c49f432ff8773894c000bf2aec0e5` produced source digest `f14475082a7ec2210c9cec2dd3fc8eb1e0eb10a8ab74ab3a658f86823d14e64f`.
+
+| Target | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `aarch64-unknown-linux-musl` | 1073352 | `02edd965ed0344e3726cc9ad39d74728f7f197228ae1c41b2e36f10214e26f2e` |
+| `armv7-unknown-linux-musleabihf` | 1104988 | `e3ee02bce8f136f9102c4c62fdacf405985faba2bbf8fecc60cf30d434dbc028` |
+| `x86_64-unknown-linux-musl` | 1306464 | `99685168b604b5d0fe8c29b03eee620ad47522a6bca8d7293e2257298fdcda35` |
+
+WSL ran 158 Cloud Library tests, 50 catalog interoperability checks and one OpenSSH integration test without skips. Two clean builds agreed on all three targets. Native checks included the command matrix, publication and deletion recovery, concurrent profile edits, revocation, handoff and OpenSSH. ARM execution used Linux guests. Physical Pi testing is separate.
+
+### Previous-build rehearsal
+
+On x86-64 Linux, preserve the previous verified `assets/doxa-remote/` contents including the manifest in `build/handoffV1/previous/` before staging the new package. Run `:cloud-library:checkPreviousHandoff` with the monitored launcher. For direct Gradle runs an alternate directory can be specified with `-PpreviousHelperAssets=path`. Use only trusted artifacts. This test executes real binaries in disposable accounts represented by temporary directories.
+
+The four cases passed for each of two earlier bundles, signed build 80 (`cd48c58b`, helper `aa741507`) and R1-P (`52818623`, helper `a8121e91`). The production Kotlin sources were identical. The tests paired that client with each bundle. They did not perform an Android package upgrade.
+
+| Case | Result |
+| --- | --- |
+| Personal SFTP | Reopened saved state without installing a helper. |
+| Dirty revision or missing active helper | Refused the transition. No implicit fallback. |
+| Different active helper digest in either direction | Existing grants could reconnect. Owner setup and handoff stopped. Separate approved key utility installation left the gate unchanged. |
+| Matching old Owner build withdraws and uninstalls, new build takes over | Preserved the ticket and receipt through a personal session, reinstall and explicit reactivation. Checked grant roster, managed lines, generation, original bytes, separate profiles and delivery of a pending edit. A stale roster review failed. |
+
+### Package verification
+
+The [release command checks](../../tools/doxa-remote/README.md#release-command-checks) exercise staged assets and the optimized APK. A synthetic ZIP fixture accepted identical entries and rejected a modified ARMv7 entry. Use the matching CI run for the actual APK, Android unit tests and emulator results. Physical multi-device checks and installed-app upgrades remain separate release checks.
 
 ## Upgrade and rollback runbook
 

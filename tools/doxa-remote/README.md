@@ -10,6 +10,19 @@ Libre packages the schema 4 gate from the checked-out compiler inputs. `reproduc
 
 Run `:cloud-library:checkCatalogInterop` on x86-64 Linux to exercise the packaged executable with a disposable v4 gate, enrollment and personal SFTP record snapshots. Run `:cloud-library:checkOpenSsh` explicitly for an OpenSSH round trip. The regular `:cloud-library:test` task excludes this integration suite.
 
+## Release command checks
+
+Run the command matrix from the repository root on x86-64 Linux with Python 3.11+, OpenSSH client tools and assertions enabled. Use the staged check after `:app:stageLibreRemote`. Use the APK check after `:app:assembleLibreRelease` on the same checkout.
+
+```sh
+python3 -B tools/doxa-remote/command_matrix.py --staged
+python3 -B tools/doxa-remote/command_matrix.py --apk app/build/outputs/apk/libre/release/app-libre-release-unsigned.apk
+```
+
+CI runs the staged check alongside the three gate smoke tests. Before uploading the optimized APK, CI compares its manifest and all three helpers byte for byte with the staged assets, then runs the full entry matrix on the x86-64 helper from that APK. The matrix uses temporary accounts and disposable library directories.
+
+Cloud Librarian accepts `--version`, `--admin`, eight named `--key-transaction` modes and the complete device or invitation launcher. A device request needs a validated grant to reach storage. A root path alone never grants access. Existing schema 3 libraries stay untouched. Schema 3 book records and event bodies remain valid inside schema 4 libraries.
+
 ## Check all three gate executables
 
 Full reproduction and CI run [the gate smoke test](gate_smoke.py) on x86-64 Linux and in two disposable, networkless ARM Linux guests. Each run checks a pending grant refusal, activation, publication, revision and an exact read-back. ARMv7 runs in the ARM64 kernel’s 32-bit compatibility mode. These tests do not cover physical Raspberry Pi hardware. User-mode QEMU can report the emulator’s inode for `/proc/self/exe`, which fails the helper’s executable identity check.

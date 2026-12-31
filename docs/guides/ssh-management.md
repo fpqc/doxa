@@ -131,6 +131,14 @@ To retire a phone completely, [revoke its device grant](#manage-users-and-device
 - **Revoke person’s access** blocks the selected person’s devices and open invitations. Check the device count before confirming. Existing downloads and reading history remain. Adding the person again starts a separate profile.
 - A change to Guest leaves remote history on the server. Guest activity stays on the phone. If a reply gets lost, refresh the list and use **Review pending change** before retrying. **Remove retry from this phone** cannot undo a server change.
 
+## Changing builds
+
+Updating Doxa on a phone leaves Cloud Librarian on the server. If Doxa says the installed helper differs from this build, leave it in place. Keep an Owner phone with the matching build and an independent way to sign in to the server. Finish pending edits and transfers on every device before changing the server.
+
+Only a matching Owner build can review and remove the installed helper. Removal affects every library on that account. Do not overwrite the executable or delete the library to clear a mismatch. If you cannot confirm which build installed it, stop before changing sharing. A failed check does not enable personal SFTP.
+
+For the [tested transitions](../specs/doxa-remote-v3-retirement.md#previous-build-rehearsal), use the matching old build to **Pause sharing** and **Remove Cloud Librarian** as described below. Then use the new build to review the same library, **Reinstall Cloud Librarian** and **Resume sharing**. Finish any personal SFTP session first. If the review shows a different account, library or roster, stop.
+
 ## Pause sharing and switch to personal SFTP
 
 Use a connected owner phone with a verified Owner key. Finish all transfers, stop every other writer and disconnect this phone. Open **Server → Sharing → Review server**. Authenticate with the Owner key and check the account, folder, users and devices.

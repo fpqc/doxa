@@ -13,7 +13,7 @@ Release a dependable reader on Android 15 and later. Local reading must work wit
 | 1 | Finish the reader and library polish pass on optimized Libre. Check rapid overview jumps, pagination under the slider, bookmark targets, large text, RTL, transfers, reconnects and switching libraries. | Reproduce reported failures on real books and repeat the gestures after fixes. Check that each jump ends on a complete, readable page. |
 | 2 | Repeat the credential provisioning tests on v4. The v3 secure-lock PIN and key replacement drills passed on Pixel 8 Pro. | Repeat the drills if authentication changes. Expiry uses a test clock and key loss uses a disposable alias. Never promote an existing test import automatically. |
 | 3 | Rehearse an in-place update and backup restore. Check books, positions, speech resume after process death, bookmarks, notes, shelves and preferences. Verify pending edits survive a disconnect. | Compare the restored library with a known fixture. Account for the [backup exclusions](PRIVACY.md#credentials-and-backups-on-android). Confirm the original files still hash identically. |
-| 4 | [Retire the standalone Cloud Librarian protocol](specs/doxa-remote-v3-retirement.md) in the helper and Android client. Preserve v4 libraries, personal SFTP and pending edits. | Run the replacement suites on all three helper targets, verify reproducible pins and rehearse the upgrade and withdrawal on disposable libraries. |
+| 4 | Close [standalone Cloud Librarian entry points](specs/doxa-remote-v3-retirement.md) and require a grant for device storage (R1–R2). | Reproduce all three targets, rehearse the previous-build handoff and verify the packaged command surface (V1–V2). |
 | 5 | Freeze dependencies and repeat the [performance measurements](guides/reader-performance.md) on the signed optimized candidate. Include one large single-file book and a book with hundreds of small files. | Record cold import, pagination completion, warm reopen, peak memory and repeated overview swipes against the same reference. Repeat the held-scrub memory comparison with matched gestures. |
 | 6 | Finish [F-Droid preparation](#f-droid-preparation) and freeze the candidate. | Retain the exact source revisions, signing choice, APK and helper digests, build log and test record. |
 | 7 | **Last before submission**, run the Raspberry Pi 4 check once on each OS width. | Record target detection, install, hash, stage, commit, byte-identical read and kill-during-commit recovery on 64-bit and 32-bit systems. Use disposable libraries. |
@@ -36,6 +36,15 @@ RC1 uses version code **77**. RC2 (`v1.0.0-rc2`) uses **78**. RC3 uses **79**. G
 Use the [Cloud Library v4 contract](specs/doxa-remote-v4.md) for scope and recovery rules. Test ordinary invitations with one scan, full Owner enrollment with both scans, access changes on a connected phone and recovery from interrupted publication. Compare cold catalog reads and annotation uploads with a realistic personal library. Rehearse a handoff back to personal SFTP on a disposable library.
 
 **Shelf check.** File a cloud-only book on two shelves. Remove its download and reconnect to the same library and profile. Both memberships should survive. Permanently delete it and add the same bytes again. The new book must start without old shelf links, notes or positions.
+
+## 1.0.1 · Cloud Library cleanup
+
+Continue the [retirement plan](specs/doxa-remote-v3-retirement.md) with the standalone routes closed.
+
+- **R3–R5** remove unreachable segment, position, catalog and deletion code from the helper. Reproduce and pin each change separately.
+- **K1–K11** preserve saved checkpoints and pending edits before removing obsolete Kotlin setup, sync, catalog and repair paths. Keep personal SFTP and withdrawn Owner access working.
+
+Repeat the upgrade and package checks after these changes. No server data conversion is planned.
 
 ## 1.1 candidates
 
