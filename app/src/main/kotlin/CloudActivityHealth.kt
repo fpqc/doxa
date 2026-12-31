@@ -2,8 +2,6 @@ package io.github.fpqc.doxa
 
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -77,11 +75,8 @@ internal fun CloudHealthContent(client: PrimaryLibrary, page: CloudPage, go: (Cl
                 val damaged = review?.recoverable?.get(key)
                 CloudRow(cloudDiagnostic(problem), key.take(12), Icons.Default.Info)
                 when {
-                    damaged != null && client.manager.provider?.profileReader != null ->
+                    damaged != null ->
                         CloudHint(cloudText(R.string.cl_lib_keep_the_original_review_the_damaged_generation_on))
-                    damaged != null && client.manager.provider?.readOnly == false ->
-                        CloudRow(cloudText(R.string.cl_lib_recover_as_a_new_book), cloudText(R.string.cl_lib_check_for_a_matching_local_copy), Icons.Default.Refresh,
-                            enabled = ready) { client.reviewRecovery(damaged) }
                     review != null && key !in review.books && !key.startsWith("leftover-") ->
                         CloudHint(cloudText(R.string.cl_lib_recovery_blocked_the_library_could_not_verify_this))
                 }
@@ -97,16 +92,5 @@ internal fun CloudHealthContent(client: PrimaryLibrary, page: CloudPage, go: (Cl
             text = { Text(cloudText(R.string.cl_lib_doxa_will_read_affected_books_and_covers_over)) },
             confirmButton = { TextButton({ client.checkDamage = false; client.refresh(true, true) }, enabled = ready) { Text(cloudText(R.string.cl_lib_check_books)) } },
             dismissButton = { TextButton({ client.checkDamage = false }) { Text(cloudText(R.string.cl_lib_cancel)) } })
-    } else client.recovery?.let { (plan, row) ->
-        AlertDialog(onDismissRequest = { client.recovery = null }, title = { Text(cloudText(R.string.cl_lib_recover_as_a_new_book_7252c)) },
-            text = {
-                Text(row.displayName + " · " + plan.damaged.key.bookHash.take(12) +
-                    cloudText(R.string.cl_lib_doxa_will_upload_a_verified_copy_with_empty),
-                    Modifier.verticalScroll(rememberScrollState()))
-            },
-            confirmButton = {
-                TextButton({ client.startFresh(); go(CloudPage.HEALTH) }, enabled = ready) { Text(cloudText(R.string.cl_lib_recover_as_a_new_book)) }
-            },
-            dismissButton = { TextButton({ client.recovery = null }) { Text(cloudText(R.string.cl_lib_cancel)) } })
     }
 }

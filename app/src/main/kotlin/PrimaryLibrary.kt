@@ -297,7 +297,6 @@ internal class PrimaryLibrary(
         confirmedProvider = remote
     }
 
-    var recovery by mutableStateOf<Pair<RecoveryPlan,RecentFileItem>?>(null)
     var checkDamage by mutableStateOf(false)
 
     private suspend fun matchingLocal(d:DamagedGeneration):RecentFileItem? {
@@ -314,30 +313,6 @@ internal class PrimaryLibrary(
               catch (_:SecurityException) { continue }
         }
         return null
-    }
-
-    fun reviewRecovery(d:DamagedGeneration)=launch(cloudText(R.string.cl_lib_check_local_copy)) {
-        if (!allowManagement()) return@launch
-        check(d.key.libraryId==library && !remote.readOnly)
-        val row=matchingLocal(d) ?: throw SetupFailure(cloudText(R.string.cl_lib_keep_a_matching_local_copy_on_this_device))
-        val source=EntryRecord.create(d.key,d.length,row.displayName,row.type.name,buildJsonObject {},0)
-        recovery=remote.prepareRecovery(d,source,AnnotationIds.device,System.currentTimeMillis()) to row
-    }
-
-    fun startFresh() {
-        if (!allowManagement()) return
-        val (plan,row)=recovery ?: return
-        recovery=null
-        launch(cloudText(R.string.cl_lib_recover_as_a_new_book)) {
-            val d=plan.damaged
-            check(d.key.libraryId==library && !remote.readOnly)
-            if(enabled("wifi") && !wifi()) throw SetupFailure(cloudText(R.string.cl_lib_waiting_for_wi_fi))
-            if(hash(row)!=(d.key.bookHash to d.length)) throw IntegrityFailure(cloudText(R.string.cl_lib_local_copy_changed))
-            remote.recoverAsNew(plan,plan.fence.digest) { input(row) }
-            diagnostics=null
-            refreshNow(true,true)
-            ui.message=cloudText(R.string.cl_lib_recovered_as_a_new_book_with_empty_history)
-        }
     }
 
     private suspend fun restoreLocalCover(row:RecentFileItem,r:EntryRecord):String? {
@@ -657,7 +632,6 @@ internal class PrimaryLibrary(
         additions.clear()
         approvedAdditions.clear()
         diagnostics = null
-        recovery = null
         checkDamage = false
         validLocal.clear()
         reading.current = null
