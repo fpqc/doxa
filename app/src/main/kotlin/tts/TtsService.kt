@@ -1154,6 +1154,8 @@ class TtsService : MediaSessionService() {
                     ?: return Synthesis(null, "No audio generated")
                 for (i in 0 until parts.length()) {
                     val inline = parts.optJSONObject(i)?.optJSONObject("inlineData") ?: continue
+                    val mime = inline.optString("mimeType")
+                    if (mime.isNotBlank() && !mime.startsWith("audio/", ignoreCase = true)) continue
                     val b64 = inline.optString("data")
                     if (b64.isBlank()) continue
                     val pcm = try {
@@ -1161,9 +1163,10 @@ class TtsService : MediaSessionService() {
                     } catch (_: Exception) {
                         continue
                     }
-                    val rate = Regex("rate=(\\d+)").find(inline.optString("mimeType"))?.groupValues
+                    val rate = Regex("rate=(\\d+)").find(mime)?.groupValues
                         ?.getOrNull(1)?.toIntOrNull() ?: 24000
                     // 16-bit mono PCM is the documented Gemini TTS layout.
+                    if (pcm.isEmpty() || pcm.size % 2 != 0) continue
                     val out = ByteArray(44 + pcm.size)
                     createWavHeaderUnknownLength(rate).copyInto(out)
                     pcm.copyInto(out, 44)
