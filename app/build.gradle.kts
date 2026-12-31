@@ -261,6 +261,15 @@ androidComponents {
             }
             variant.sources.assets?.addGeneratedSourceDirectory(assets, DoxaAssets::generated)
         }
+        variant.androidTest?.let { test ->
+            val samples = tasks.register<DoxaAssets>("wire${test.name.replaceFirstChar { it.uppercase() }}MobiSamples") {
+                from("src/main/cpp/libmobi/tests/samples") {
+                    include("sample-unicode-huffdic.mobi", "sample-unicode-uncompressed.mobi")
+                }
+                into(generated)
+            }
+            test.sources.assets?.addGeneratedSourceDirectory(samples, DoxaAssets::generated)
+        }
         val buildType = variant.buildType.orEmpty()
         val versionName = variant.outputs.single().versionName
         val taskName = "copy${variant.name.replaceFirstChar { it.uppercase() }}Apk"
