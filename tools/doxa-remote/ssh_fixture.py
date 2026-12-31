@@ -155,6 +155,8 @@ if __name__ == "__main__":
         base = Path(tmp)
         assert all(c.isalnum() or c in "/._-" for c in tmp)
         if sys.argv[1] == "host":
+            sp.run(["ssh-keygen", "-q", "-t", "ecdsa", "-b", "256", "-m", "PEM",
+                    "-f", base / "device", "-N", ""], check=True)
             with server(base) as cfg:
                 print(json.dumps(dict(cfg,base=tmp)),flush=True)
                 sys.stdin.readline()
