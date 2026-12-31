@@ -1,6 +1,6 @@
 <div align="center">
   <h1><img src="tools/app-icon/png/branding/icon-128.png" width="48" height="48" align="absmiddle" alt=""/> Doxa</h1>
-  <p>An opinionated reader.</p>
+  <p>An opinionated e-book reader</p>
   <p>
     <a href="https://github.com/fpqc/doxa/releases">Downloads</a> ·
     <a href="https://fpqc.github.io/">Website</a> ·
@@ -22,7 +22,7 @@ Doxa is the best e-book reader ever. Hands-down. And anywhere that we aren't the
 | :---: | :---: | :---: | :---: |
 | ![Fling through page previews and open the selected page](docs/demos/page-overview.png) | ![Drag the page edge to turn two pages](docs/demos/page-turn.png) | ![Drag the brightness slider and return to System](docs/demos/quick-settings.png) | ![Drag icons into the top bar, Quick settings and bottom bar](docs/demos/control-editor.png) |
 
-We love [Play Books](https://play.google.com/store/apps/details?id=com.google.android.apps.books) and think the designers got it mostly right, but their renderer is crap, and their splitter makes [TTS](docs/guides/voice-and-speech.md) insanely horrible. So we totally stole their interaction pattern but left the renderer at the orphanage and took [Episteme](https://github.com/Aryan-Raj3112/episteme)'s instead.
+We love [Play Books](https://play.google.com/store/apps/details?id=com.google.android.apps.books) and think the designers got it mostly right, but their renderer is crap, and their splitter makes [TTS](docs/guides/voice-and-speech.md) insanely horrible. So we totally emulated their interaction pattern but left the renderer at the orphanage and took [Episteme](https://github.com/Aryan-Raj3112/episteme)'s instead.
 
 You know the drill, tap the middle of the page to shrink it like recents, then fling around like a maniac.  Turn the page like a bible; you know you wanna. Brighten up your day with an in-app brightness override. And if you think our defaults are terrible [make your own menu](docs/guides/settings-guide.md#five-things-to-try) with the sick idea we ripped off of AOSP's quick settings from Android 16.
 
