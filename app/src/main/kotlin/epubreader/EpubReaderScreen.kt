@@ -3812,6 +3812,7 @@ internal fun EpubReaderHost(
                     .background(effectiveBg)
                     .then(activeTextureModifier)
                     .padding(top = effectiveTopPadding)
+                    .speechVolumeOverlay(isTtsSessionActive && ttsState.isPlaying)
                     .focusRequester(containerFocusRequester)
                     .focusable()
                     .then(readerPageNavigationModifier())
