@@ -10,7 +10,7 @@
   </p>
 </div>
 
-Doxa is an open-source reader for **Android 15 and up**. Read ebooks, PDFs and comics offline, listen to audiobooks, or let [Read Aloud](docs/guides/voice-and-speech.md) narrate a book. Keep your library on your phone or host it on your own server. Doxa has no accounts or hosted service.
+Doxa is the best e-book reader ever. Hands-down. And anywhere that we aren't the best yet, it's only a matter of time, competition eat your heart out in grief.
 
 <div align="center">
   <a href="docs/art/doxa-concept.png"><img src="docs/art/doxa-concept.png" width="480" alt="Doxa-tan and the open-book emblem. Open the full character sheet."/></a>
@@ -20,13 +20,35 @@ Doxa is an open-source reader for **Android 15 and up**. Read ebooks, PDFs and c
 
 | Page overview | Rolling Curl | Quick settings | Edit controls | Cloud transfers |
 | :---: | :---: | :---: | :---: | :---: |
-| ![Fling through page previews and open the selected page](docs/demos/page-overview.png) | ![Drag the page edge to turn two pages](docs/demos/page-turn.png) | ![Drag the brightness slider and return to System](docs/demos/quick-settings.png) | ![Drag icons into the top bar, Quick settings and bottom bar](docs/demos/control-editor.png) | ![Simulated upload and download in a library of sample books](docs/demos/cloud-transfers.png) |
+| ![Fling through page previews and open the selected page](docs/demos/page-overview.png) | ![Drag the page edge to turn two pages](docs/demos/page-turn.png) | ![Drag the brightness slider and return to System](docs/demos/quick-settings.png) | ![Drag icons into the top bar, Quick settings and bottom bar](docs/demos/control-editor.png) |
 
-Tap the middle of a page to open overview. In the first clip, two flicks take us from page 3,346 to 3,370 of *The Long River*, a million-word test book. The last clip uses transfer demo mode. [Pixel 8 Pro performance results](docs/guides/reader-performance.md)
+We love Play Books and think the designers got it mostly right, but their renderer is crap, and their splitter makes TTS insanely horrible. So we totally stole their interaction pattern but left the renderer at the orphanage and took Episteme's instead.
+
+You know the drill, tap the middle of the page to shrink it like recents, then fling around like a maniac.  Turn the page like a bible; you know you wanna. Brighten up your day with an in-app brightness override. And if you think our defaults are terrible make your own menu with the sick idea we ripped off of AOSP's quick settings from Android 16.
+
+ [Our benchmarks are insanely good. Look at those pages flying by.](docs/guides/reader-performance.md)
+
+## Cloud Library
+
+ ![Simulated upload and download in a library of sample books](docs/demos/cloud-transfers.png)
+
+You ever wish you had a cloud-backed library where you could take out and return your books when you run out of space for gacha games? With Doxa and Cloud Librarian Doxa-tan (doxa-remote), all you need is a shell, a secure one, that is to say.
+
+We thought it was pretty stupid that every BYOI app requires you to install some creepy daemon (see? creepy) that runs all the time on your home, cloud, or dedicated server, so we built a stateless helper Cloud Librarian Doxa-tan that, like Gitolite, asks for naught but a simple SSH login and some space to move around.  
+
+### Sharing is caring?
+
+You can use our handy QR-code based enrollment to add additional Owner devices (tablet, watch, switchblade, refrigerator, alarm clock, roomba) or, to the chagrin of publishers everywhere (not my dog, not my fight), share your library with your family, friends, your neighbor's dog, your sister's accountant, some dude you met at paintball, etc.  The point is, it's dead simple. just clicka de cloud, click invite, and have whomever take a trickshot of the QR code and join at one of three permission levels.  
+
+Our assistants assure us that the system is safe and secure as long as you avoid ninjas in the rafters trying to steal access to your totally legitimate library of DRM-free books that you totally bought =).
+
+### All you need is a shell?
+
+Yeah just check out the careful spec or look at the code directly. We abuse the crap out of SSH forcecommand to do our dirty work for us. 
 
 ## Make the reader yours
 
-Put the controls you use within thumb’s reach. Drag the rest out of the way.
+Yeah this was pretty sick. Totally stolen from Android 16's delightful quick settings editor, but in your e-reader. This is where I got tired and let an AI write the rest. Sorry for the decline in style and substance, but I wanted to put this up on F-Droid already.  Just trust me though, Doxa is freaking crazily good.
 
 * [Arrange your controls](docs/guides/settings-guide.md), load your own fonts and choose how pages turn or scroll.
 * [Organize books on shelves](docs/guides/library.md#using-the-library), link a folder or browse an OPDS catalog.
