@@ -142,7 +142,7 @@ class ReaderLibraryAccessTest : CloudTextFixture() {
             client.display(peer.catalog)
             // Detached rows from an earlier grant are invisible until a matching generation rebinds.
             assertEquals(if (detached) 1 else 2, ui.catalog.value.merge(listOf(row)).size)
-            client.accept(peer.catalog, false)
+            client.accept(peer.catalog)
             assertTrue(client.prefs.getBoolean("$marker/detached", false))
             assertEquals(4L, client.prefs.getLong(marker, 0))
             assertEquals("pending", client.prefs.getString("$source/dirty/$rowId", null))
@@ -335,7 +335,7 @@ class ReaderLibraryAccessTest : CloudTextFixture() {
             assertEquals(0, friend.calls)
 
             client.accept(friend.catalog.copy(books = emptyMap(), retired = setOf(friend.book.scope.bookHash),
-                withoutSidecars = emptySet()), false)
+                withoutSidecars = emptySet()))
             for (shelf in shelves) assertTrue(dao.getCrossRefsForShelf(shelf).isEmpty())
             val replacement = EntryRecord.create(friend.book.scope.copy(generationId = AnnotationIds.next()),
                 friend.book.length, friend.book.name, friend.book.format, friend.book.metadata, 2,
@@ -401,7 +401,7 @@ class ReaderLibraryAccessTest : CloudTextFixture() {
             assertEquals("visibility", queued.captured.single().kind)
             assertEquals(JsonPrimitive(true), queued.captured.single().payload["hidden"])
             verify(exactly = 1) { profile.deliver() }
-            assertTrue(client.reading.hidden(friend.book, friend.catalog))
+            assertTrue(client.reading.hidden(friend.book))
             assertFalse(client.prefs.contains(client.pref("dirty/$id")))
             assertEquals("Private title", client.reading.metadata(friend.book, friend.catalog).editable().title)
         } finally {

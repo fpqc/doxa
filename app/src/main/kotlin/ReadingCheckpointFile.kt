@@ -7,8 +7,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 
+/** Read-only shape of pre-upgrade checkpoints. Never replay unscoped events. */
+@Serializable internal data class LegacyJournal(val scope: BookGeneration, val segments: List<JsonObject> = emptyList())
+
 @Serializable internal data class SavedStream(
-    val journal:Journal,
+    val journal:LegacyJournal,
     val pending:List<String> = emptyList(),
     val position:JsonObject?=null,
     val fingerprints:Map<String,String> = emptyMap(),
@@ -28,29 +31,27 @@ private data class ReadingCheckpoint(
 )
 
 internal class ReadingCheckpointFile(
-    private val file: AtomicFile, private val scope: BookGeneration, private val key: String?
+    private val file: AtomicFile, private val scope: BookGeneration, private val key: String
 ) {
     private fun decode(bytes: ByteArray): SavedStream {
         val value = Json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)).jsonObject
         val state = if ("version" in value) {
             val data = Json.decodeFromJsonElement<ReadingCheckpoint>(value)
             require(data.version == 1 && data.scope == scope && data.profileKey == key)
-            SavedStream(Journal(scope), fingerprints = data.fingerprints, profile = data.profile, consumed = data.consumed)
+            SavedStream(LegacyJournal(scope), fingerprints = data.fingerprints, profile = data.profile, consumed = data.consumed)
         } else Json.decodeFromJsonElement<SavedStream>(value)
         require(state.journal.scope == scope)
-        if (key != null) {
-            // An old, populated device journal has no trustworthy profile attribution.
-            require(state.journal.segments.isEmpty() && state.pending.isEmpty() && state.position == null)
-            val archive = Json.parseToJsonElement(requireNotNull(state.profile)).jsonObject
-            require(archive["key"] == JsonPrimitive(key))
-            require(Json.decodeFromJsonElement<BookGeneration>(archive.getValue("book")) == scope)
-            archive.getValue("rows").jsonArray
-        } else require(state.profile == null)
+        // An old, populated device journal has no trustworthy profile attribution.
+        require(state.journal.segments.isEmpty() && state.pending.isEmpty() && state.position == null)
+        val archive = Json.parseToJsonElement(requireNotNull(state.profile)).jsonObject
+        require(archive["key"] == JsonPrimitive(key))
+        require(Json.decodeFromJsonElement<BookGeneration>(archive.getValue("book")) == scope)
+        archive.getValue("rows").jsonArray
         return state
     }
 
     fun read(): SavedStream {
-        if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) return SavedStream(Journal(scope))
+        if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) return SavedStream(LegacyJournal(scope))
         return try {
             decode(file.readFully())
         } catch (_: Exception) {
@@ -59,7 +60,7 @@ internal class ReadingCheckpointFile(
     }
 
     fun write(state: SavedStream) {
-        val data = if (key == null) Json.encodeToString(state) else Json.encodeToString(
+        val data = Json.encodeToString(
             ReadingCheckpoint(1, scope, key, requireNotNull(state.profile), state.fingerprints, state.consumed)
         )
         val bytes = data.encodeToByteArray()

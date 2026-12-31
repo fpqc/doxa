@@ -14,7 +14,6 @@ import io.github.fpqc.doxa.shared.pdf.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import java.io.File
-import java.util.UUID
 
 internal data class PositionOffer(val id:String,val local:JsonObject,val remote:JsonObject,val access:String?=null)
 internal data class NoteReview(val id:String,val heads:NoteHeads,val access:String?=null)
@@ -97,12 +96,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         check(prefs.edit().putString(prefix(r)+"recover",fields.toString()).commit())
         desk.dirty(desk.localId(r))
     }
-    fun hidden(r:EntryRecord,catalog:Inventory):Boolean {
-        val k=prefix(r)
-        if(access==null && catalog.projected && !prefs.contains(k+"visibility") && !prefs.getBoolean(k+"private",false))
-            return catalog.views[r.scope.bookHash]?.hidden==true
-        return prefs.getBoolean(k+"hidden",false)
-    }
+    fun hidden(r:EntryRecord):Boolean = prefs.getBoolean(prefix(r)+"hidden",false)
     fun hide(id:String,hidden:Boolean) {
         val r=desk.record(id) ?: return
         val edit=prefs.edit().putBoolean(prefix(r)+"hidden",hidden)
@@ -134,10 +128,9 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         lastPositionCfi?.let { put("cfi",it) }
         progressPercentage?.let { put("progress",it.toString()) }
     }
-    private suspend fun position(r:EntryRecord,row:RecentFileItem,opening:Boolean,profile:ProfileBook?) {
-        val server=desk.remote
-        if (profile?.progressAvailable == false) return
-        val slots=profile?.positions() ?: server.positions(r.scope)
+    private fun position(r:EntryRecord,row:RecentFileItem,opening:Boolean,profile:ProfileBook) {
+        if (!profile.progressAvailable) return
+        val slots=profile.positions()
         val own=slots.singleOrNull { it["deviceId"]==JsonPrimitive(device) }
         val newest=newestPeerPosition(slots,device)
         val local=row.locator()
@@ -156,8 +149,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
             put("generationId",r.scope.generationId);put("deviceId",device);put("format",r.format)
             put("sequence",old+1);put("updatedAtMillis",time);put("locator",local)
         }
-        if (profile!=null) profile.queuePosition(pos)
-        else server.request(Command.COMMIT,buildJsonObject { put("position",pos);put("previousSequence",old) },UUID.randomUUID().toString())
+        profile.queuePosition(pos)
     }
     fun respond(answer:PositionOffer,accept:Boolean) {
         if(answer.access!=access) return
@@ -221,26 +213,22 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
     suspend fun sync(id:String,opening:Boolean, warn: (String) -> Unit = { throw SetupFailure(it) }) {
         // Guest progress and annotations stay in the local reader store. Never
         // open a remote personal file or build an outbox for a guest book.
-        if (access != null && !mayWriteReading) return
+        if (!mayWriteReading) return
         val record=desk.record(id) ?: return
         val server=desk.remote
-        val key=prefix(record)
-        val checkpointFile=file(record)
-        val checkpointStore = ReadingCheckpointFile(checkpointFile, record.scope, access)
+        val reader=requireNotNull(server.profileReader)
+        check(reader.accessKey==access && reader.profileId==desk.manager.state?.profileId)
+        val key=prefix(record,reader.accessKey)
+        val checkpointStore = ReadingCheckpointFile(file(record), record.scope, reader.accessKey)
         val saved = checkpointStore.read()
         val baseline=desk.index
-        val reader=server.profileReader
-        check(reader?.accessKey==access && reader?.profileId==desk.manager.state?.profileId)
-        val profile=reader?.book(record.scope,saved.profile)
-        val journal=if(profile==null) server.pull(record.scope,saved.journal) else saved.journal
-        profile?.pull()
-        val history=profile?.history() ?: journal.history()
-        val facts=history.facts
-        val pending=saved.pending.map { LibraryEvent.read(it.encodeToByteArray()) }.filterNot { it in facts }.toMutableList()
-        val merged=history.merge(EventHistory(record.scope,pending))
+        val profile=reader.book(record.scope,saved.profile)
+        profile.pull()
+        val merged=profile.history()
+        val pending=mutableListOf<LibraryEvent>()
         val prior=merged.project(record.metadata)
         require(prior.quarantined.isEmpty() && prior.pending.isEmpty())
-        val writable=reader?.canWriteReading ?: !server.readOnly
+        val writable=reader.canWriteReading
         val writer=EventWriter(record.scope,device,writable)
         var sequence=merged.facts.filter { it.device==device }.maxOfOrNull { it.sequence } ?: 0
         val clock=EventClock(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
@@ -257,11 +245,11 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         }
         store.mirrorReadingProgressToRecentFiles(id)
         val row=store.getFileByBookId(id)?.takeIf { it.isAvailable && owns(id,record) }
-        val snapshot=row?.takeIf { profile?.annotationsAvailable!=false }?.let { ReaderSnapshot.capture(desk,it) }
-        // pull() already refetched suspect segments. Only a changed local annotation
+        val snapshot=row?.takeIf { profile.annotationsAvailable }?.let { ReaderSnapshot.capture(desk,it) }
+        // Only a changed local annotation
         // needs the old baseline to determine which fields and notes it supersedes.
         val previous by lazy(LazyThreadSafetyMode.NONE) {
-            try { (reader?.book(record.scope,saved.profile)?.history() ?: saved.journal.history()).project() }
+            try { reader.book(record.scope,saved.profile).history().project() }
             catch (_: Exception) {
                 throw SetupFailure(cloudText(R.string.cl_lib_saved_annotation_history_is_damaged_local_edits_were))
             }
@@ -277,7 +265,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
                 }
                 val action=name.removePrefix(key)
                 if(!desk.canManageLibrary && (action=="recover" || action=="override")) continue
-                if(profile?.annotationsAvailable==false && (action.startsWith("delete/") || action.startsWith("resolve/"))) continue
+                if(!profile.annotationsAvailable && (action.startsWith("delete/") || action.startsWith("resolve/"))) continue
                 when {
                     action=="recover" -> draft("metadata",buildJsonObject {
                         put("origin","reextracted");put("fields",Json.parseToJsonElement(value as String))
@@ -329,38 +317,21 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
                 }
             }
         }
-        if(profile!=null) {
-            check(server===desk.manager.provider && reader?.accessKey==access)
-            profile.queue(pending)
-            if(row!=null) position(record,row,opening && ticket==null,profile)
-        }
-        val checkpoint=SavedStream(journal,if(profile==null) pending.map { it.row().decodeToString() } else emptyList(),
+        check(server===desk.manager.provider && reader.accessKey==access)
+        profile.queue(pending)
+        if(row!=null) position(record,row,opening && ticket==null,profile)
+        val checkpoint=saved.copy(
             fingerprints=snapshot?.entries?.associate { it.data.identity.itemId to it.data.identity.eventId } ?: saved.fingerprints,
-            profile=profile?.checkpoint(),consumed=consumed.associateWith { intents[it].toString() })
+            profile=profile.checkpoint(),consumed=consumed.associateWith { intents[it].toString() })
         checkpointStore.write(checkpoint)
         val editor=prefs.edit()
         for(k in consumed) if(prefs.all[k]==intents[k]) editor.remove(k)
         check(editor.commit())
-        var expected=baseline?.revision
-        profile?.deliver()
-        if(profile!=null) check(server===desk.manager.provider && reader?.accessKey==access)
-        val final=if(profile==null && pending.isNotEmpty() && !server.readOnly) server.push(journal,device,pending) { op,args ->
-            val priorRevision=args.getValue("scope").jsonObject.getValue("expectedRevision").jsonPrimitive.long
-            expected=if(expected==priorRevision) priorRevision+2 else null
-            check(prefs.edit().putString(key+"append",op+args.toString()).commit())
-        } else journal
-        val projected=(profile?.history() ?: final.history()).project(record.metadata)
+        profile.deliver()
+        check(server===desk.manager.provider && reader.accessKey==access)
+        val projected=profile.history().project(record.metadata)
         require(projected.quarantined.isEmpty() && projected.pending.isEmpty())
-        if(profile==null && baseline?.projected==true && pending.isNotEmpty() && !server.readOnly) {
-            val hash=record.scope.bookHash
-            val revision=server.cleanRevision()
-            if(expected==revision && revision>baseline.revision && baseline.books[hash]==record) {
-                val view=CatalogView(projected.metadata,projected.hidden==true)
-                desk.accept(baseline.copy(revision=revision,checked=System.currentTimeMillis(),
-                    views=baseline.views+(hash to view),withoutSidecars=baseline.withoutSidecars-hash),true)
-            }
-        }
-        if (profile != null && profile.metadataAvailable && !profile.metadataPending &&
+        if (profile.metadataAvailable && !profile.metadataPending &&
             baseline?.projected == true && baseline.books[record.scope.bookHash] == record) {
             val hash = record.scope.bookHash
             val fields = JsonObject(record.metadata + projected.metadata)
@@ -368,13 +339,13 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
             if (fields != cached && server.cleanRevision() == baseline.revision) {
                 // Metadata has its own revision. Replace only the view we just reconciled.
                 desk.accept(baseline.copy(views = baseline.views + (hash to CatalogView(fields, false)),
-                    withoutSidecars = baseline.withoutSidecars - hash), false)
+                    withoutSidecars = baseline.withoutSidecars - hash))
             }
         }
-        val changes=prefs.edit().remove(key+"append")
-        if(profile!=null) changes.putBoolean(key+"pendingMetadata",profile.metadataPending)
+        val changes=prefs.edit()
+        changes.putBoolean(key+"pendingMetadata",profile.metadataPending)
         val fields=JsonObject(record.metadata+projected.metadata)
-        if(profile?.metadataAvailable!=false && !prefs.contains(key+"override") && !prefs.getBoolean(key+"privateMetadata",false)) {
+        if(profile.metadataAvailable && !prefs.contains(key+"override") && !prefs.getBoolean(key+"privateMetadata",false)) {
             changes.putString(key+"metadata",fields.toString())
             if(row!=null && fields.isNotEmpty() && row.editable()!=fields.editable() && store.getFileByBookId(id)?.editable()==row.editable()) {
                 desk.original(row)
@@ -384,14 +355,12 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         if(!prefs.contains(key+"visibility") && !prefs.getBoolean(key+"private",false))
             projected.hidden?.let { changes.putBoolean(key+"hidden",it) }
         check(changes.commit())
-        conflicts=conflicts.filterNot { it.id==id }+projected.notes.values.filter { it.conflict }.map { NoteReview(id,it,access) }
-        if(snapshot!=null && row!=null) {
-            snapshot.apply(desk,projected)
-            if(profile==null) position(record,row,opening,null)
+        if (profile.annotationsAvailable) {
+            conflicts=conflicts.filterNot { it.id==id }+projected.notes.values.filter { it.conflict }.map { NoteReview(id,it,access) }
+            if(snapshot!=null) snapshot.apply(desk,projected)
         }
-        checkpointStore.write(checkpoint.copy(journal=final,pending=if(server.readOnly) checkpoint.pending else emptyList(),
-            profile=profile?.checkpoint(),consumed=emptyMap()))
-        profile?.warning?.let {
+        checkpointStore.write(checkpoint.copy(profile=profile.checkpoint(),consumed=emptyMap()))
+        profile.warning?.let {
             desk.dirty(id)
             warn(record.name.take(80) + " · " + it)
             return

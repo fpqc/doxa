@@ -266,7 +266,7 @@ internal class PrimaryLibrary(
             val id=localId(r)
             val fields=reading.metadata(r,data)
             val metadata=fields.editable()
-            if(reading.hidden(r,data)) invisible.add(id)
+            if(reading.hidden(r)) invisible.add(id)
             rows[id]=RemoteBook(hash,r.name,metadata.title,metadata.author,r.format,r.length)
             prefs.getString(pref("cover/"+key(r)),null)?.takeIf { File(it).isFile }?.let { covers[id]=it }
             if(r.damage==null && diagnostics?.problems?.containsKey(hash)!=true && verifiedKey(r) in validLocal && prefs.contains(verifiedKey(r))) verified[id]=hash
