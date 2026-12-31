@@ -25,7 +25,7 @@ internal fun newestPeerPosition(slots: List<JsonObject>, device: String): JsonOb
         .maxWithOrNull(compareBy({ it.getValue("updatedAtMillis").jsonPrimitive.long },
             { it.getValue("deviceId").jsonPrimitive.content }))
 
-@Serializable private data class SavedStream(
+@Serializable internal data class SavedStream(
     val journal:Journal,
     val pending:List<String> = emptyList(),
     val position:JsonObject?=null,
