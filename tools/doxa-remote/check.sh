@@ -35,6 +35,7 @@ export LD_LIBRARY_PATH="$H/ssh-test/usr/lib/x86_64-linux-gnu:$H/ssh-test/lib/x86
 export TEST_SSHD="$H/ssh-test/usr/sbin/sshd"
 python3 -u forced.py "$binary"
 echo "Schema 4 roles, grants and OpenSSH revocation"
+python3 -u command_matrix.py "$binary"
 python3 -u gate_test.py "$binary"
 DOXA_MATRIX=1 python3 -u gate_delete_test.py "$binary"
 python3 -u role_test.py "$binary"
