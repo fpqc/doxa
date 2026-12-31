@@ -12,8 +12,6 @@ import io.github.fpqc.doxa.pdf.data.*
 import io.github.fpqc.doxa.shared.*
 import io.github.fpqc.doxa.shared.pdf.*
 import kotlinx.coroutines.*
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import java.io.File
 import java.util.UUID
@@ -25,16 +23,6 @@ internal fun newestPeerPosition(slots: List<JsonObject>, device: String): JsonOb
         .maxWithOrNull(compareBy({ it.getValue("updatedAtMillis").jsonPrimitive.long },
             { it.getValue("deviceId").jsonPrimitive.content }))
 
-@Serializable internal data class SavedStream(
-    val journal:Journal,
-    val pending:List<String> = emptyList(),
-    val position:JsonObject?=null,
-    val fingerprints:Map<String,String> = emptyMap(),
-    val profile:String?=null,
-    val consumed:Map<String,String> = emptyMap()
-)
-
-/** A single atomic checkpoint owns both high-water evidence and the exact unsent bytes. */
 /** Report file warnings after the batch. Session failures and cancellation still stop it. */
 internal suspend fun refreshReadingFiles(
     ids: Sequence<String>,
@@ -91,17 +79,6 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         "$root$libraryId/$bookHash/$generationId/"
     }
     private fun file(r:EntryRecord)=AtomicFile(File(desk.context.noBackupFilesDir,"reading/"+prefix(r)+"events"))
-    private fun load(r:EntryRecord,f:AtomicFile):SavedStream {
-        if(!f.baseFile.exists() && !File(f.baseFile.path+".bak").exists()) return SavedStream(Journal(r.scope))
-        val s=Json.decodeFromString<SavedStream>(f.readFully().decodeToString())
-        require(s.journal.scope==r.scope)
-        return s
-    }
-    private fun persist(f:AtomicFile,state:SavedStream) {
-        val out=f.startWrite()
-        try { out.write(Json.encodeToString(state).encodeToByteArray());f.finishWrite(out) }
-        catch(e:Throwable) { f.failWrite(out);throw e }
-    }
     fun erase(r:EntryRecord) {
         file(r).delete()
         val edit=prefs.edit()
@@ -249,7 +226,8 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         val server=desk.remote
         val key=prefix(record)
         val checkpointFile=file(record)
-        val saved=load(record,checkpointFile)
+        val checkpointStore = ReadingCheckpointFile(checkpointFile, record.scope, access)
+        val saved = checkpointStore.read()
         val baseline=desk.index
         val reader=server.profileReader
         check(reader?.accessKey==access && reader?.profileId==desk.manager.state?.profileId)
@@ -359,7 +337,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         val checkpoint=SavedStream(journal,if(profile==null) pending.map { it.row().decodeToString() } else emptyList(),
             fingerprints=snapshot?.entries?.associate { it.data.identity.itemId to it.data.identity.eventId } ?: saved.fingerprints,
             profile=profile?.checkpoint(),consumed=consumed.associateWith { intents[it].toString() })
-        persist(checkpointFile,checkpoint)
+        checkpointStore.write(checkpoint)
         val editor=prefs.edit()
         for(k in consumed) if(prefs.all[k]==intents[k]) editor.remove(k)
         check(editor.commit())
@@ -411,7 +389,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
             snapshot.apply(desk,projected)
             if(profile==null) position(record,row,opening,null)
         }
-        persist(checkpointFile,checkpoint.copy(journal=final,pending=if(server.readOnly) checkpoint.pending else emptyList(),
+        checkpointStore.write(checkpoint.copy(journal=final,pending=if(server.readOnly) checkpoint.pending else emptyList(),
             profile=profile?.checkpoint(),consumed=emptyMap()))
         profile?.warning?.let {
             desk.dirty(id)

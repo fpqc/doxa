@@ -28,6 +28,27 @@ class CloudUpgradeFixtureTest : CloudTextFixture() {
         assertEquals(JsonPrimitive("b".repeat(64)), Json.parseToJsonElement(current.profile!!).jsonObject["key"])
     }
 
+    @Test fun upgradeKeepsOriginalUntilAValidatedWrite() {
+        val file = android.util.AtomicFile(java.io.File(RuntimeEnvironment.getApplication().cacheDir, "checkpoint"))
+        val old = Json.decodeFromString<SavedStream>(original("current"))
+        val store = ReadingCheckpointFile(file, old.journal.scope, "b".repeat(64))
+        file.baseFile.writeText(original("current"))
+        assertEquals(old, store.read())
+        assertEquals(original("current"), file.baseFile.readText())
+        repeat(2) {
+            store.write(store.read())
+            file.startWrite().use { it.write(0) }
+            assertEquals(old, store.read())
+        }
+        val wrong = ReadingCheckpointFile(file, old.journal.scope, "c".repeat(64))
+        assertThrows(SetupFailure::class.java) { wrong.read() }
+        for (value in listOf(original("legacy"), original("current").take(50))) {
+            file.baseFile.writeText(value)
+            assertThrows(SetupFailure::class.java) { store.read() }
+            assertEquals(value, file.baseFile.readText())
+        }
+    }
+
     @Test fun pendingUploadRemainsBoundToItsReader() = runBlocking {
         val context = RuntimeEnvironment.getApplication()
         val prefs = context.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
