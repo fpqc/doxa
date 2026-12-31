@@ -391,6 +391,33 @@ class OwnerIsolationTest {
         }
     }
 
+    @Test fun neitherOwnerRouteAdoptsMalformedHeadersOrChangedIdentities() {
+        val disk = Disk()
+        val saved = disk.open().use { it.state }
+        val header = disk.local("/lib/library.json")
+        val before = decode(header.readBytes())
+        fun snapshot() = disk.local("/").walk().associate {
+            it.relativeTo(disk.local("/")).path to if (it.isFile) it.readBytes().sha() else null
+        }
+        for (change in listOf(
+            before - "layout",
+            before + ("layout" to JsonPrimitive("bundle2")),
+            before + ("encoding" to JsonPrimitive(2)),
+            before + ("libraryId" to JsonPrimitive(id())),
+            before + ("ownerProfileId" to JsonPrimitive(id()))
+        )) {
+            header.writeBytes(JsonObject(change).canonical())
+            val expected = snapshot()
+            for (offer in listOf(false, true)) {
+                // Disk refuses all exec calls, so even architecture discovery would fail this test.
+                RemoteSetup(disk, HelperBundle { error("No asset access") }, endpoint, TransferQueue()).use {
+                    assertThrows(SetupFailure::class.java) { it.planOwner(offer, saved) }
+                }
+                assertEquals(expected, snapshot())
+            }
+        }
+    }
+
     @Test fun initializationAndStaleConnectionsFailClosed() {
         val disk = Disk()
         assertThrows(SetupFailure::class.java) { disk.open(ack = false) }
