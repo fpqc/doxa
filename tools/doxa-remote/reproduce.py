@@ -101,8 +101,9 @@ def build(base, identity, test=True):
         prefix = {"ARM":["qemu-arm"],"AArch64":["qemu-aarch64"]}.get(machine,[])
         if test:
             sp.run([*prefix,binary,"--version"],check=True,stdout=sp.DEVNULL)
-            sp.run(["python3","test.py",*prefix,binary],check=True)
-            sp.run(["python3","events_test.py",*prefix,binary],check=True)
+            if target == "x86_64-unknown-linux-musl":
+                for suite in ("command_matrix", "gate_io_test", "gate_test", "gate_delete_test"):
+                    sp.run(["python3", suite + ".py", binary], check=True)
             sp.run(["python3","gate_smoke.py",target,binary],check=True)
         files[target] = dict(sha256=digest(binary),length=binary.stat().st_size)
     manifest = dict(sourceDigest=identity, compiler=rust, protocol="1.0", version="0.1.0", targets=files)

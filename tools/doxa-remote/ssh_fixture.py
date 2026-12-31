@@ -69,7 +69,7 @@ AuthenticationMethods publickey
 LogLevel ERROR
 {subsystem}
 """)
-    with sp.Popen([ssh/"usr/sbin/sshd","-D","-e","-f",base/"config"],env=env) as proc:
+    with sp.Popen([os.environ.get("TEST_SSHD", ssh/"usr/sbin/sshd"),"-D","-e","-f",base/"config"],env=env) as proc:
         try:
             for _ in range(100):
                 if proc.poll() is not None:

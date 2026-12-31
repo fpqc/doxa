@@ -8,7 +8,7 @@ Use only disposable libraries for these tests. Linux must provide openat2, renam
 
 Libre packages the schema 4 gate from the checked-out compiler inputs. `reproduce.py --package` checks the pinned source digest before building all three targets offline, then checks each binary against its independently reproduced hash. A source archive without Git history works. Changed inputs fail the packaging check until the pins are refreshed from a clean `python3 reproduce.py` run. Keep the source revision at the last commit that changed these compiler inputs.
 
-Run `:cloud-library:checkCatalogInterop` on x86-64 Linux to exercise the packaged executable with a disposable v4 gate, enrollment and the existing catalog fixture.
+Run `:cloud-library:checkCatalogInterop` on x86-64 Linux to exercise the packaged executable with a disposable v4 gate, enrollment and personal SFTP record snapshots. Run `:cloud-library:checkOpenSsh` explicitly for an OpenSSH round trip. The regular `:cloud-library:test` task excludes this integration suite.
 
 ## Check all three gate executables
 
@@ -39,16 +39,25 @@ export RUSTUP_TOOLCHAIN=1.101.0
 rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt \
   --target x86_64-unknown-linux-musl,aarch64-unknown-linux-musl,armv7-unknown-linux-musleabihf
 cargo fetch --locked
-cargo fmt --check
-cargo test --frozen --target x86_64-unknown-linux-musl
-cargo build --frozen --features fault-tests --target x86_64-unknown-linux-musl
-DOXA_MATRIX=1 python3 test.py "$CARGO_TARGET_DIR/x86_64-unknown-linux-musl/debug/doxa-remote"
-DOXA_MATRIX=1 python3 events_test.py "$CARGO_TARGET_DIR/x86_64-unknown-linux-musl/debug/doxa-remote"
-TEST_SSHD=/usr/sbin/sshd python3 forced.py "$CARGO_TARGET_DIR/x86_64-unknown-linux-musl/debug/doxa-remote"
+cd ../..
+TEST_SSHD=/usr/sbin/sshd bash tools/doxa-remote/check.sh quick monitor-gate
+cd tools/doxa-remote
 python3 reproduce.py
 ```
 
-The fault feature accepts test-only process barriers. Never package this build. The reproduction script makes two temporary clean source, home, registry and output trees on the same host. It checks archive hashes and license expressions, assembles dependency notices in the temporary tree, compares static ELF binaries and generated manifests, and prints the manifest. The build ID hashes the compiled inputs so uncommitted source is distinguishable. Distribution packaging and persisted notices belong to the later app gate.
+The quick runner uses the prepared toolchain above, OpenSSH client tools and a local sshd executable. It writes to `build/monitor-gate.log` at the repository root. The `all` argument adds the reproduction run. Both modes stop on the first failed check.
+
+The fault feature accepts test-only process barriers. Never package this build. The reproduction script makes two temporary clean source, home, registry and output trees on the same host. It checks archive hashes and license expressions, assembles dependency notices in the temporary tree, compares static ELF binaries and generated manifests, and prints the manifest. The build ID hashes the compiled inputs so uncommitted source is distinguishable. The packaging task installs the checked binaries and notices in the generated Libre assets directory.
+
+## What the runners exercise
+
+| Path | Checks |
+|---|---|
+| [Entry matrix](command_matrix.py) | Owner, Manager, Friend, Guest, invitation and admin. Four old CLI capability probes remain isolated here until the dispatcher closes in R1. No library operations use those probes. |
+| [Gate I/O](gate_io_test.py) | Framing, stream length, duplicate publication, same-size file damage, file types, paged and streaming inventory. |
+| [Publication](gate_publish_test.py) | Stage, commit, duplicate and finalization interruption points. Verify publication after SIGHUP and SIGPIPE, exercise lock contention and directory-handle stability, inject write and sync failures and preserve an ambiguous operation. Process interruption cannot establish power-loss durability. |
+| [Loopback SSH](gate_ssh.py) and [interrupted SSH](ssh_faults.py) | Only disposable accounts and keys. Exercise the current grant with channel restrictions, stale root-only rejection, live revocation, interrupted publication and recovery. |
+| [Clean reproductions](reproduce.py) | Each tree runs the native command matrix, gate I/O, profiles and deletion on its release build. All three targets exercise version, grant, publication, exact read-back, a progress write and stale update refusal. |
 
 ## Reading and deletion coverage
 
@@ -62,22 +71,13 @@ The gate suites use disposable libraries. Run the quick checks with the fault-te
 
 Standalone-only expectations end with the legacy protocol. These include per-device segment ordinals, contiguous batches and seal chains, event-list cursors, the raw position slot and its prior-sequence field, remote catalog slot replacement, external deletion manifests, retained-generation writes and scoped cleanup. Gated clients instead exchange revisioned envelopes and use inline deletion scopes. Personal SFTP has separate client-side coverage.
 
-## Standalone test protocol
+## Gated publication
 
-See the [current Cloud Library contract](../../docs/specs/doxa-remote-v4.md). The examples below describe the original test harness. The executable takes one framed request on stdin and requires EOF. The test client in test.py is the executable wire example. Use lowercase UUIDs, an existing empty absolute root directory and operation IDs for init and stage. A failed partial initialization needs inspection. No helper command deletes existing files to retry.
+See [Cloud Library v4](../../docs/specs/doxa-remote-v4.md). The [gate client](gate_test.py) sends one framed request on stdin and closes its input. Each granted operation is bound to the library and the current grant. The server determines the profile, root and role. A writer supplies the expected access revision for mutations.
 
 * Stage each of content, record and optional cover with the same operation ID. Each header contains kind, length and sha256, followed by exactly the declared bytes. A verified marker outside the staged directory proves each stream reached EOF. After a partial stream retain the stage and use a fresh operation.
 * Commit and status carry operationId and args.scope. The first-publication scope contains action=publish, sha256, length, generationId, recordDigest, predecessorTombstoneDigest=null and expectedRevision. Status is read-only. Only commit with args.finalizeOnly=true may settle a proven interrupted operation without starting new work. An aborted receipt requires a new attempt. A duplicate result references the verified existing generation.
 * Stat returns the library ID and revision. Scan and list use a cursor with the same revision for subsequent pages. For a complete inventory request scan with records and stream both true. Consume every framed page through the final null cursor and verify the revision and EOF. The bundle1 layout publishes each complete generation at `objects/<sha256>.<generationId>` with one directory rename. The client refuses older experimental roots. Hash accepts a stageId or the published sha256 and generationId. Read returns published bytes. Both require a kind.
-
-## Standalone event tests
-
-[events_test.py](events_test.py) provides executable requests. Always supply the library ID on bound requests. Use `--root /absolute/safe/path` with the optional `--read-only` flag for a forced key. In this mode omit root in requests. The helper ignores the original SSH command. The server owner must install the forced key with `restrict` and keep other credentials separate. The server fixture uses only a temporary loopback listener and disposable account keys, with strict file permissions. Never deploy a test build.
-
-* Stage a canonical segment with kind `segment`, then send `event append` with the same operationId and a scope containing action `append`, sha256, generationId, deviceId, segmentDigest and expectedRevision. Use `status` and finalize-only commit for uncertain outcomes. Ordinals begin at zero, event sequences at one. Both batches and seals carry previousSealed and previousBatch, null initially. A seal repeats all events for the ordinal and references the final batch. Every event row has event and digest. Kotlin owns projections.
-* `event list` accepts sha256, generationId and optional deviceId and afterSequence. Pass the returned revision and cursor for subsequent pages. Read a segment by kind, sha256, generationId, deviceId and segmentDigest. The validation baseline reconstructs per-book structural evidence on each command. The K5 review retains the segment layout with one SFTP writer.
-* Position commit takes an inline position and previousSequence. The helper stages and replaces the 16 KiB slot locally on the server. Read kind position to reconcile. No revision, journal or sidecar event is created for a position update.
-* Delete and cleanup use the SHA-256 of the exact canonical scope as confirmation. Bind to rootId from stat, operationId, libraryId, expectedRevision, action, sha256, generationId, recordDigest, tombstone, files, localEffects and retained. Files use paths relative to the selected generation prefixed by objects or sidecars and map to length and sha256. The helper independently enumerates and hashes the generation. It accepts only complete exact sets and an empty retained array. For large scopes, stage kind manifest with the same operation ID, then supply manifestDigest in place of scope. Cap staged manifests at 16 MiB. Recovery never repeats an unlink. Cleanup is confined to verified retired generations, including late sidecars. Unknown entries or live references block cleanup. Re-add uses a new generation and the previous tombstone digest.
 
 ## Windows build monitor
 

@@ -522,6 +522,10 @@ def exercise(base, binary, *, scenario=None):
         sftp = run(one, struct.pack(">IBI", 5, 1, 3), "sftp", subsystem=True)
         assert sftp.returncode == 1 and sftp.stdout[4:5] != b"\x02", "unexpected SFTP subsystem"
 
+        assert b"PTY allocation request failed" in run(one + ["-tt"], stat).stderr
+        forward = run(one + ["-o", "ExitOnForwardFailure=yes", "-R", "0:127.0.0.1:1"], stat)
+        assert forward.returncode != 0 and b"forwarding failed" in forward.stderr
+
         with master(one, base/"mux") as existing:
             assert reply(run(existing, stat))["revision"] == 0
             assert not admin("revoke", grantId=first["grantId"], fingerprint=first["fingerprint"])["active"]

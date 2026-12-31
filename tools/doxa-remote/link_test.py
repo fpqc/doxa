@@ -64,7 +64,7 @@ class Fixture:
         extra = {} if command in ("init", "inspect") else {"expectedRootId": f"{stat.st_dev}-{stat.st_ino}"}
         return call(self.gate, self.root, None, command, args, **extra)
 
-    def invoke(self, flags, data, *, deny=False, stop=None, trace=("link-", "assign-")):
+    def invoke(self, flags, data, *, deny=False, stop=None, paused=None, trace=("link-", "assign-")):
         env = dict(os.environ, DOXA_TRACE="1")
         if flags != ["--admin"]:
             env["SSH_ORIGINAL_COMMAND"] = "false"
@@ -82,8 +82,12 @@ class Fixture:
                             break
                         assert time.monotonic() < deadline
                         time.sleep(.005)
+                    if paused is not None:
+                        paused(child)
+                        return
                 finally:
-                    child.kill()
+                    if child.poll() is None:
+                        child.kill()
                     child.wait(timeout=5)
                 assert child.returncode == -signal.SIGKILL
             return

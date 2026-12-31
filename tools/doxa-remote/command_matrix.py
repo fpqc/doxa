@@ -1,5 +1,7 @@
 """Compatibility baseline. Only the standalone controls change at dispatcher retirement."""
 from pathlib import Path
+import json
+import subprocess
 import sys
 import tempfile
 
@@ -11,8 +13,6 @@ from remote_fixture import encode, sha, uid
 
 
 def standalone(base):
-    from test import invoke
-
     # Old harness only. These four forms become explicit denials at retirement.
     read = {"version", "capabilities", "status", "hash", "read", "stat", "scan", "list", "event list"}
     write = {"init", "stage", "commit", "event append", "delete", "cleanup"}
@@ -20,8 +20,13 @@ def standalone(base):
     frame = book.frame(request)
     for prefix in ([], ["--root", str(base)]):
         for suffix in ([], ["--read-only"]):
-            caps, raw, _ = invoke(frame, flags=prefix + suffix)
-            assert caps["schema"] == 3 and not raw
+            result = subprocess.run([sys.argv[1], *prefix, *suffix], input=frame,
+                                    capture_output=True, timeout=10, check=True)
+            assert len(result.stdout) == 4 + int.from_bytes(result.stdout[:4], "big")
+            response = json.loads(result.stdout[4:])
+            assert response["ok"] and response["requestId"] == json.loads(request)["requestId"]
+            caps = response["result"]
+            assert caps["schema"] == 3
             assert set(caps["operations"]) == (read if suffix else read | write)
     print("Standalone only: 4 advertised command sets")
 

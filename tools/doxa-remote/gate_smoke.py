@@ -106,6 +106,15 @@ def exercise(binary, files, guest):
                 expectedAccessRevision=1, operationId=book.op)
     request("commit", "commit", dict(scope=book.scope), expectedAccessRevision=1, operationId=book.op)
     request("read", "read", book.ref)
+    address = dict(kind="progress", bookHash=book.h, generationId=book.generation)
+    row = dict(schema=3, libraryId=book.library, bookHash=book.h, generationId=book.generation,
+               deviceId=uid(), sequence=1, updatedAtMillis=5, format="epub", locator=dict(page=17))
+    progress = encode(dict(address, schema=4, libraryId=book.library, revision=1, profileId=owner,
+                           payload=[row], payloadDigest=sha(encode([row]))))
+    replace = dict(address, length=len(progress), sha256=sha(progress), expectedRevision=0, expectedDigest=None)
+    request("replace", "replace", replace, body=progress, expectedAccessRevision=1)
+    request("stale", "replace", replace, body=progress, expectedAccessRevision=1, deny=True)
+    request("position", "read", address)
     request("final", "stat", {})
 
     script = "\n".join(commands) + "\n"
@@ -126,13 +135,16 @@ def exercise(binary, files, guest):
         header = json.loads(reply[4:4 + length])
         assert header["requestId"] == tag and header["protocol"] == "1.0", header
         assert header["ok"] == (int(rc) == 0) == (not deny), (label, header)
+        if label == "stale":
+            assert header["code"] == "STALE"
         if deny:
             assert "code" in header and "result" not in header
-        assert reply[4 + length:] == (book.data if label == "read" else b"")
+        assert reply[4 + length:] == {"read": book.data, "position": progress}.get(label, b"")
         seen[label] = header.get("result")
     assert len(seen) == len(steps), out[-500:]
     assert seen["init"]["schema"] == 4 and seen["activate"]["access"] == "gated"
     assert seen["active"]["revision"] == 0 and seen["final"]["revision"] == 2
+    assert seen["replace"] == seen["position"] == dict(length=len(progress), sha256=sha(progress))
     assert seen["commit"]["state"] == "complete" and seen["commit"]["recordDigest"] == sha(book.record)
 
 
@@ -143,4 +155,4 @@ if __name__ == "__main__":
     assert target in ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "armv7-unknown-linux-musleabihf")
     with tempfile.TemporaryDirectory() as tmp:
         exercise(binary, Path(tmp), not target.startswith("x86_64"))
-    print(f"{target} {sha(binary.read_bytes())} v4 grant, refusal, publish and read OK")
+    print(f"{target} {sha(binary.read_bytes())} v4 grant, refusal, publish, profile CAS and read OK")

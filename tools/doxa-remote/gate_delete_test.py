@@ -307,8 +307,22 @@ def interruptions(base, keys):
             call(f.gate, f.root, f.other, "read", book.ref, raw=book.data)
         else:
             call(f.gate, f.root, f.other, "read", book.ref, deny=True)
+    # An interrupted unlink keeps the deletion fence and never resumes file removal on retry.
+    unlinks = [i for i, name in (line.split() for line in run.stderr.decode().splitlines()) if name == "unlink"]
+    assert len(unlinks) == 2
+    for i, step in enumerate(unlinks):
+        f = setup(base / f"unlink-{i}", keys, "manager")
+        result = sp.run([f.gate, *device(f.root, f.writer)], input=frame(f), capture_output=True,
+                        timeout=10, check=True, env=dict(os.environ, SSH_ORIGINAL_COMMAND="false", DOXA_FAIL=step))
+        proof = json.loads(result.stdout[4:])["result"]
+        assert proof["state"] == "removalPending"
+        saved = snapshot(f.bundle)
+        assert len(saved) == len(unlinks) - i
+        assert call(f.gate, f.root, f.writer, "status", dict(scope=f.scope), operation=f.op) == proof
+        assert delete(f, f.writer, f.args) == proof and snapshot(f.bundle) == saved
+        call(f.gate, f.root, f.other, "read", book.ref, deny=True)
     metadata_after_intent(base, keys, stages["dirty"])
-    print("Cloud 3.5 nine deletion boundaries and intervening shared metadata edits OK")
+    print("Cloud 3.5 nine deletion boundaries, two failed unlinks and intervening shared metadata edits OK")
 
 
 if __name__ == "__main__":
