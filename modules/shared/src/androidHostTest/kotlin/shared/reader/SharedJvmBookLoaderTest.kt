@@ -115,17 +115,6 @@ class SharedJvmBookLoaderTest {
     }
 
     @Test
-    fun `doc loader errors cleanly without the desktop native bridge`() = withTempDir { dir ->
-        val file = File(dir, "legacy.doc")
-        file.writeBytes("not a word document".toByteArray())
-
-        val error = assertFailsWith<IllegalStateException> {
-            SharedJvmBookLoader.load(file, FileType.DOC)
-        }
-        assertTrue(error.message!!.contains("desktop"))
-    }
-
-    @Test
     fun `odt loader extracts metadata and document text`() = withTempDir { dir ->
         val file = File(dir, "sample.odt")
         writeZip(file) {

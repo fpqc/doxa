@@ -1,3 +1,0 @@
-headers = archive.h archive_entry.h
-headerFilter = archive.h archive_entry.h
-package = io.github.fpqc.doxa.shared.libarchive

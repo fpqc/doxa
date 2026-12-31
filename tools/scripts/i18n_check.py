@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
 """Localization QA gate for Episteme string resources.
 
-Checks Android string resources (source of truth) and the generated JSON
-catalogs consumed by iOS/desktop. See docs/localization-revamp-plan.md §4.
+Checks Android resources and shared reader keys.
 
 Usage:
     python3 tools/scripts/i18n_check.py                 # full check
     python3 tools/scripts/i18n_check.py --lang values-de --lang values-ar
     python3 tools/scripts/i18n_check.py --skip-coverage # structural checks only
-    python3 tools/scripts/i18n_check.py --skip-json     # skip JSON catalog sync
     python3 tools/scripts/i18n_check.py --baseline tools/scripts/i18n_ci_baseline.json
     python3 tools/scripts/i18n_check.py --strict        # warnings are errors
     python3 tools/scripts/i18n_check.py --self-test     # run built-in self test
@@ -33,13 +31,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ANDROID_RES = ROOT / "app/src/main/res"
-IOS_JSON_DIR = ROOT / "modules/shared/src/iosMain/composeResources/files/localization"
 # Frozen backlog of readerString() keys that cannot be translated anywhere -- absent from
 # values/strings.xml, or present with translatable="false". See the file's own header for the
 # burn-down rule: a key outside this list is an error, not a warning.
 UNKEYED_READER_STRING_BASELINE = ROOT / "tools/scripts/i18n_reader_string_baseline.txt"
 
-# Android legacy folder codes -> BCP-47 tag used by the generated JSON catalogs.
+# Android legacy folder codes to BCP-47 tags.
 FOLDER_TO_TAG = {
     "values": "en",
     "values-ar": "ar",
@@ -349,24 +346,9 @@ def check_plurals_file(
             check_value(rep, f"{name}#{qty}", value, "plurals.xml", base_sig)
 
 
-def load_json_catalog(tag: str) -> tuple[dict[str, str], dict[str, dict[str, str]]] | None:
-    path = IOS_JSON_DIR / f"{tag}.json"
-    if not path.exists():
-        return None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return None
-    strings = dict(data.get("strings", {}))
-    plurals = {k: dict(v) for k, v in data.get("plurals", {}).items()}
-    return strings, plurals
-
-
 def used_reader_keys(source_roots: tuple[Path, ...]) -> tuple[set[str], set[str]]:
     """Scan Kotlin sources for readerString/readerQuantityString keys.
 
-    Returns (string_keys, plural_keys) -- mirrors the key selection of the
-    catalog generator (tools/scripts/generate_shared_mobile_localizations.py).
     Only literal-first calls are captured: `readerString("key", ...)`.
     Dynamic calls like `readerString(option.stringKey, ...)` resolve to keys
     that are also used literally elsewhere; extension functions named
@@ -412,81 +394,36 @@ def classify_unkeyed_reader_strings(
     return missing - baseline, missing & baseline, baseline - missing
 
 
-def check_json_sync(
+def check_reader_keys(
     rep: Report,
-    tag: str,
-    xml_strings: dict[str, str],
-    xml_plurals: dict[str, dict[str, str]],
+    xml_strings: set[str],
     expected_string_keys: set[str],
-    expected_plural_keys: set[str],
     baseline: set[str] | None = None,
 ) -> None:
-    """Generated JSON catalogs must mirror the XML source of truth plus the
-    readerString()/readerQuantityString() keys used from shared code."""
-    catalog = load_json_catalog(tag)
-    if catalog is None:
-        rep.error(f"json: missing or unreadable catalog {IOS_JSON_DIR.name}/{tag}.json")
-        return
-    json_strings, json_plurals = catalog
-    expected_strings = set(xml_strings) | expected_string_keys
-    missing = expected_strings - set(json_strings)
-    extra = set(json_strings) - expected_strings
-    if tag == "en":
-        # Key-set shape is a base-file concern; report it once under en, not
-        # once per language. 'missing' here = keys the generator cannot source
-        # (used in code but absent from XML, or excluded as translatable="false")
-        # -- they resolve to inline English fallbacks on every platform.
-        unbaselined, baselined, stale = classify_unkeyed_reader_strings(
-            missing,
-            load_unkeyed_reader_string_baseline() if baseline is None else baseline,
+    missing = expected_string_keys - xml_strings
+    unbaselined, baselined, stale = classify_unkeyed_reader_strings(
+        missing,
+        load_unkeyed_reader_string_baseline() if baseline is None else baseline,
+    )
+    if unbaselined:
+        rep.error(
+            f"{len(unbaselined)} readerString keys cannot be translated anywhere "
+            f"(no values/strings.xml entry, or translatable=\"false\") and are not in "
+            f"{UNKEYED_READER_STRING_BASELINE.name}: {sorted(unbaselined)[:MAX_EXAMPLES]}",
+            issues=[f"unkeyed readerString {key}" for key in sorted(unbaselined)],
         )
-        if unbaselined:
-            rep.error(
-                f"json: {len(unbaselined)} readerString keys cannot be translated anywhere "
-                f"(no values/strings.xml entry, or translatable=\"false\") and are not in "
-                f"{UNKEYED_READER_STRING_BASELINE.name}: {sorted(unbaselined)[:MAX_EXAMPLES]}",
-                issues=[f"unkeyed readerString {key}" for key in sorted(unbaselined)],
-            )
-        if baselined:
-            rep.warn(
-                f"json: {len(baselined)} readerString keys have no XML entry "
-                f"(English fallback everywhere), all baselined, "
-                f"e.g. {sorted(baselined)[:3]}"
-            )
-        if stale:
-            rep.warn(
-                f"json: {len(stale)} baselined readerString keys are translatable now; "
-                f"delete them from {UNKEYED_READER_STRING_BASELINE.name}: "
-                f"{sorted(stale)[:MAX_EXAMPLES]}"
-            )
-        if extra:
-            rep.warn(f"json en.json: {len(extra)} extra keys not in XML, e.g. {sorted(extra)[:3]}")
-    for key in sorted(set(xml_strings) & set(json_strings)):
-        xml_value = android_unescape(xml_strings[key])
-        json_value = json_strings[key]
-        if json_value != xml_value:
-            rep.error(
-                f"json {tag}.json '{key}': value drift vs XML "
-                f"(json={json_value!r} xml={xml_value!r})"
-            )
-    for name in sorted(set(json_plurals) - expected_plural_keys):
-        rep.warn(f"json {tag}.json: extra plurals '{name}'")
-    for name in sorted(expected_plural_keys - set(json_plurals)):
-        rep.warn(f"json {tag}.json: missing plurals '{name}' (used via readerQuantityString)")
-    for name, xml_items in xml_plurals.items():
-        if name not in expected_plural_keys:
-            continue
-        json_items = json_plurals.get(name)
-        if json_items is None:
-            rep.warn(f"json {tag}.json: missing plurals '{name}'")
-            continue
-        for qty, json_value in json_items.items():
-            xml_value = android_unescape(xml_items.get(qty, ""))
-            if xml_value and json_value != xml_value:
-                rep.error(
-                    f"json {tag}.json '{name}#{qty}': value drift vs XML "
-                    f"(json={json_value!r} xml={xml_value!r})"
-                )
+    if baselined:
+        rep.warn(
+            f"{len(baselined)} readerString keys have no XML entry "
+            f"(English fallback everywhere), all baselined, "
+            f"e.g. {sorted(baselined)[:3]}"
+        )
+    if stale:
+        rep.warn(
+            f"{len(stale)} baselined readerString keys are translatable now; "
+            f"delete them from {UNKEYED_READER_STRING_BASELINE.name}: "
+            f"{sorted(stale)[:MAX_EXAMPLES]}"
+        )
 
 
 def check_language(
@@ -495,9 +432,6 @@ def check_language(
     base_plurals: dict[str, dict[str, str]],
     base_translatable_false: set[str],
     skip_coverage: bool,
-    skip_json: bool,
-    expected_string_keys: set[str] | None = None,
-    expected_plural_keys: set[str] | None = None,
 ) -> Report:
     tag = FOLDER_TO_TAG.get(folder, folder.removeprefix("values-"))
     rep = Report(lang=tag)
@@ -526,20 +460,6 @@ def check_language(
                     f"{sorted(missing_plurals)[:MAX_EXAMPLES]}",
                     issues=[f"missing plural {key}" for key in sorted(missing_plurals)],
                 )
-
-    if not skip_json:
-        # The catalogs exclude translatable=false keys (like the generator).
-        translatable_xml_strings = {
-            k: v for k, v in xml_strings.items() if k not in base_translatable_false
-        }
-        check_json_sync(
-            rep,
-            tag,
-            translatable_xml_strings,
-            xml_plurals,
-            expected_string_keys or set(),
-            expected_plural_keys or set(),
-        )
 
     return rep
 
@@ -655,26 +575,11 @@ def _self_test() -> int:
     expect(unbaselined == {"brand_new"}, f"new keyless key must be unbudgeted, got {unbaselined}")
     expect(baselined == {"acknowledged"}, f"acknowledged key must stay budgeted, got {baselined}")
     expect(stale == {"gone_key"}, f"translated baseline entry must read as stale, got {stale}")
-    with tempfile.TemporaryDirectory() as tmp:
-        catalog_dir = Path(tmp)
-        (catalog_dir / "en.json").write_text(
-            json.dumps({"strings": {"translated": "x"}, "plurals": {}}), encoding="utf-8"
-        )
-        real_catalog_dir = globals()["IOS_JSON_DIR"]
-        globals()["IOS_JSON_DIR"] = catalog_dir
-        try:
-            rep = Report(lang="en")
-            check_json_sync(
-                rep,
-                "en",
-                {"translated": "x"},
-                {},
-                {"translated", "brand_new", "acknowledged"},
-                set(),
-                baseline={"acknowledged"},
-            )
-        finally:
-            globals()["IOS_JSON_DIR"] = real_catalog_dir
+    rep = Report(lang="en")
+    check_reader_keys(
+        rep, {"translated"}, {"translated", "brand_new", "acknowledged"},
+        baseline={"acknowledged"},
+    )
     expect(
         len(rep.errors) == 1 and "brand_new" in rep.errors[0],
         f"only the unbudgeted keyless key may fail, got {rep.errors}",
@@ -697,7 +602,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Localization QA gate (see docstring).")
     parser.add_argument("--lang", action="append", help="check only this folder (e.g. values-de); repeatable")
     parser.add_argument("--skip-coverage", action="store_true", help="skip base-key coverage checks")
-    parser.add_argument("--skip-json", action="store_true", help="skip JSON catalog sync checks")
     parser.add_argument("--baseline", type=Path, help="allow only recorded issue and locale pairs")
     parser.add_argument("--strict", action="store_true", help="treat warnings as errors")
     parser.add_argument("--quiet", action="store_true", help="only print per-language summary")
@@ -732,10 +636,12 @@ def main(argv: list[str] | None = None) -> int:
         (
             ROOT / "modules/shared/src/commonMain",
             ROOT / "modules/shared/src/mobileMain",
-            ROOT / "modules/shared/src/iosMain",
-            ROOT / "modules/desktopApp/src",
         )
     )
+
+    check_reader_keys(rep_base, set(base_strings) - base_translatable_false, used_strings)
+    for key in sorted(used_plurals - set(base_plurals)):
+        rep_base.warn(f"readerQuantityString key missing from plurals.xml: {key}")
 
     folders = args.lang or list(FOLDER_TO_TAG)
     reports: list[Report] = [rep_base]
@@ -753,9 +659,6 @@ def main(argv: list[str] | None = None) -> int:
                 base_plurals,
                 base_translatable_false,
                 args.skip_coverage,
-                args.skip_json,
-                used_strings,
-                used_plurals,
             )
         )
 

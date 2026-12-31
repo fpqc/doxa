@@ -7,17 +7,14 @@ import java.io.File
 /**
  * Guards the shared module's multiplatform surface.
  *
- * `shared` is compiled for Android *and* iOS, so anything in `commonMain`/`mobileMain`/`iosMain`
- * must avoid JVM-only stdlib APIs. `String.format` is the one that has actually bitten: it exists
- * in `kotlin-stdlib-jdk` and simply does not resolve on Kotlin/Native, so the failure only shows
- * up in an iOS compile — long after `:app` and the Android host tests are green.
+ * Keep common and mobile sources portable even with only Android enabled.
  *
  * Localize through `SharedStringResolver` (`readerString`, or capture
  * `LocalSharedStringResolver.current` when the call site is not `@Composable`) instead.
  */
 class SharedMultiplatformSourceTest {
 
-    private val sharedSourceSets = listOf("commonMain", "mobileMain", "iosMain")
+    private val sharedSourceSets = listOf("commonMain", "mobileMain")
 
     @Test
     fun `shared avoids String format outside the jvm source sets`() {
@@ -36,18 +33,13 @@ class SharedMultiplatformSourceTest {
             }
         }
         assertTrue(
-            "JVM-only String.format in shared (breaks the iOS build):\n" + offenders.joinToString("\n"),
+            "JVM-only String.format in shared:\n" + offenders.joinToString("\n"),
             offenders.isEmpty()
         )
     }
 
     @Test
     fun `commonMain avoids regex options missing from the common stdlib`() {
-        // `RegexOption.DOT_MATCHES_ALL` and friends resolve on JVM and Native but are absent from
-        // the common stdlib, so naming one in commonMain breaks `compileIosMainKotlinMetadata` —
-        // the task that builds the shared klib. Every platform target and the Android host tests
-        // stay green, so the failure surfaces only in that one compile.
-        //
         // Use the inline `(?s)` flag instead; it is equivalent and portable.
         val jvmOnlyOptions = Regex(
             """RegexOption\.(DOT_MATCHES_ALL|COMMENTS|UNIX_LINES|CANON_EQ)\b""",
@@ -62,7 +54,7 @@ class SharedMultiplatformSourceTest {
         }
         assertTrue(
             "Regex option missing from the common stdlib in commonMain " +
-                "(breaks compileIosMainKotlinMetadata):\n" + offenders.joinToString("\n"),
+                "(breaks Kotlin portability):\n" + offenders.joinToString("\n"),
             offenders.isEmpty(),
         )
     }
@@ -117,8 +109,7 @@ class SharedMultiplatformSourceTest {
     private fun sharedKotlinFiles(sourceSet: String): List<File> {
         val root = File("modules/shared/src/$sourceSet")
         if (root.isDirectory) return root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
-        // Gradle runs unit tests with the module dir as the working directory, and the
-        // iOS-only source sets only exist relative to the repo root.
+        // Gradle runs unit tests from the module directory.
         val fromModuleRoot = File("../modules/shared/src/$sourceSet")
         if (fromModuleRoot.isDirectory) {
             return fromModuleRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()

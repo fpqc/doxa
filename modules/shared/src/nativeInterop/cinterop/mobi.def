@@ -1,3 +1,0 @@
-headers = mobi.h mobi_reader_bridge.h
-headerFilter = mobi.h mobi_reader_bridge.h
-package = io.github.fpqc.doxa.shared.mobi

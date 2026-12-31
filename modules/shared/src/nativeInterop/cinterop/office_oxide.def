@@ -1,3 +1,0 @@
-headers = office_oxide_bridge.h
-headerFilter = office_oxide_bridge.h
-package = io.github.fpqc.doxa.shared.office.cinterop

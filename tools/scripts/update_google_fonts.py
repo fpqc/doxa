@@ -7,7 +7,7 @@ Google actually serves; a family from any other foundry is listed in search but
 fails on download (for example OpenDyslexic, which is not a Google Font).
 
 Usage:
-    python3 tools/scripts/update_google_fonts.py            # rewrite the three assets
+    python3 tools/scripts/update_google_fonts.py            # rewrite the Android asset
     python3 tools/scripts/update_google_fonts.py --check    # fail if an asset is stale
 """
 
@@ -20,11 +20,9 @@ import urllib.request
 
 METADATA_URL = "https://fonts.google.com/metadata/fonts"
 
-# Every module that ships the catalog. Keep these in sync.
+# Android font catalog.
 ASSET_PATHS = (
     "app/src/main/assets/google_fonts.json",
-    "modules/shared/src/iosMain/composeResources/files/google_fonts.json",
-    "modules/desktopApp/src/desktopMain/resources/google_fonts.json",
 )
 
 

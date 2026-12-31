@@ -7,10 +7,7 @@ import io.github.fpqc.doxa.shared.ui.SharedStringResolver
  * Android's side of the shared string boundary.
  *
  * Shared UI resolves its copy through `readerString("tts_settings", "Text-to-Speech Settings")`, where
- * the key is the *Android* resource name — `tools/scripts/generate_shared_mobile_localizations.py` reads
- * the same names out of `app/src/main/res` to package the iOS/desktop catalogs. So a shared surface
- * hosted by Android only has to hand Compose a resolver that looks the key up in its own resources;
- * without one the sheet would render the English fallbacks inside a translated app.
+ * where the key names an Android string resource. The resolver uses the active locale.
  *
  * This is the key-based sibling of the literal lookup `SettingsScreen` installs for
  * `SharedSettingsHub`'s model-owned English labels, and it reuses the same

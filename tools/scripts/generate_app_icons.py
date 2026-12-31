@@ -1,7 +1,6 @@
 """Export Doxa's SVG artwork. Requires Pillow and ImageMagick 7 on PATH."""
 import argparse
 import io
-import json
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
@@ -13,8 +12,6 @@ ROOT = Path(__file__).resolve().parents[2]
 BRAND = ROOT / "tools/app-icon"
 PNG = BRAND / "png"
 ANDROID = ROOT / "app/src/main/res"
-DESKTOP = ROOT / "modules/desktopApp/src/desktopMain/resources"
-IOS = ROOT / "modules/iosApp/Reader/Assets.xcassets/AppIcon.appiconset"
 STORE = ROOT / "fastlane/metadata/android/en-US/images"
 SHARED = ROOT / "modules/shared/src/commonMain/kotlin/shared/ui"
 INK = "#261C19"
@@ -92,29 +89,16 @@ def generate(deploy):
         for name, image in [("ic_launcher", legacy(master, False)), ("ic_launcher_round", legacy(master, True))]:
             export(image, round(48 * factor), PNG / "android" / folder / (name + ".png"))
         export(foreground, round(108 * factor), PNG / "android/adaptive" / folder / "ic_launcher_foreground.png")
-    for family, sizes in [("branding", [16, 32, 64, 128, 256, 512]), ("desktop", [16, 24, 32, 48, 64, 128, 256, 512, 1024])]:
-        for size in sizes:
-            prefix = "icon" if family == "branding" else "doxa"
-            export(master, size, PNG / family / f"{prefix}-{size}.png")
-    master.save(PNG / "desktop/doxa.ico", sizes=[(s, s) for s in (16, 24, 32, 48, 64, 128, 256)])
-    master.resize((1024, 1024), Image.Resampling.LANCZOS).save(PNG / "desktop/doxa.icns")
-    for name, size in [("play-store-512", 512), ("app-store-1024", 1024)]:
-        export(master, size, PNG / "store" / (name + ".png"))
-    for slot in json.loads((IOS / "Contents.json").read_text())["images"]:
-        if "filename" in slot:
-            size = float(slot["size"].split("x")[0]) * int(slot["scale"].rstrip("x"))
-            export(master, round(size), PNG / "ios" / slot["filename"])
+    for size in (16, 32, 64, 128, 256, 512):
+        export(master, size, PNG / "branding" / f"icon-{size}.png")
+    export(master, 512, PNG / "store/play-store-512.png")
 
     if deploy:
         for path in (PNG / "android").rglob("*.png"):
             shutil.copyfile(path, ANDROID / path.parent.name / path.name)
-        for path in (PNG / "ios").glob("*.png"):
-            shutil.copyfile(path, IOS / path.name)
         for name in ("ic_launcher_background.xml", "ic_launcher_monochrome.xml"):
             shutil.copyfile(BRAND / name, ANDROID / "drawable" / name)
         shutil.copyfile(BRAND / "AppIconArtwork.kt", SHARED / "AppIconArtwork.kt")
-        for name in ("doxa.ico", "doxa.icns", "doxa-512.png"):
-            shutil.copyfile(PNG / "desktop" / name, DESKTOP / name)
         for target in (STORE / "icon.png", ROOT / "app/src/main/ic_launcher-playstore.png"):
             shutil.copyfile(PNG / "store/play-store-512.png", target)
         render(banner, "1024x500").convert("RGB").save(STORE / "featureGraphic.png")

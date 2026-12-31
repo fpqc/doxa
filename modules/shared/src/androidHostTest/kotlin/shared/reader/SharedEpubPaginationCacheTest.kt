@@ -117,7 +117,10 @@ class SharedEpubPaginationCacheTest {
             )
 
             cache.save(book, settings, viewport, pages)
-            val loadedChapter = cache.loadChapter(book, settings, viewport, chapterIndex = 1)
+            cache.saveChapter(book, settings, viewport, chapterIndex = 1, pages = pages.takeLast(1), firstPageIndex = 1)
+            val reopened = SharedEpubPaginationCache(JvmSharedEpubPageCacheStorage(root))
+            assertEquals(pages.map { it.text }, reopened.load(book, settings, viewport)?.map { it.text })
+            val loadedChapter = reopened.loadChapter(book, settings, viewport, chapterIndex = 1)
 
             assertNotNull(loadedChapter)
             assertEquals(1, loadedChapter.size)

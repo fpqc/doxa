@@ -27,7 +27,6 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
         fileTree("modules/shared/src/mobileMain/kotlin") { include("**/*.kt") },
         fileTree("modules/shared/src/readerJvmMain/kotlin") { include("**/*.kt") },
         fileTree("modules/shared/src/androidMain/kotlin") { include("**/*.kt") },
-        fileTree("modules/shared/src/iosMain/kotlin") { include("**/*.kt") },
     )
     inputs.files(productionSources)
     val repositoryRootPath = rootDir.absolutePath
@@ -39,7 +38,6 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
         val ratchetedExceptions = mapOf(
             "app/src/main/kotlin/pdf/PdfViewerScreen.kt" to 12_973,
             "app/src/main/kotlin/MainViewModel.kt" to 5_920,
-            "modules/shared/src/iosMain/kotlin/shared/ios/ReaderIosApp.kt" to 10_638,
             "app/src/main/kotlin/epubreader/EpubReaderScreen.kt" to 4_834,
             "modules/shared/src/mobileMain/kotlin/shared/ui/SharedMobilePdfReaderScreen.kt" to 7_104,
             "modules/shared/src/mobileMain/kotlin/shared/ui/SharedMobileEpubReader.kt" to 4_843,
@@ -53,31 +51,26 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
             "modules/shared/src/mobileMain/kotlin/shared/ui/SharedMobileAudiobooksUi.kt" to 2_977,
             "modules/shared/src/commonMain/kotlin/shared/pdf/SharedPdfRichText.kt" to 2_702,
             "app/src/main/kotlin/paginatedreader/Paginator.kt" to 2_440,
-            "modules/shared/src/iosMain/kotlin/shared/ios/IosEpubArchive.kt" to 2_398,
             "modules/shared/src/commonMain/kotlin/shared/reader/SharedMeasuredEpubPaginator.kt" to 2_369,
             "modules/shared/src/commonMain/kotlin/shared/reader/ReaderHtmlAnnotationScript.kt" to 2_301,
             "app/src/main/kotlin/epubreader/EpubReaderControls.kt" to 2_231,
             "app/src/main/kotlin/paginatedreader/BookPaginator.kt" to 2_141,
-            "modules/shared/src/iosMain/kotlin/shared/ios/IosBookTtsListening.kt" to 2_200,
             "modules/shared/src/commonMain/kotlin/paginatedreader/CssParser.kt" to 2_203,
             "modules/shared/src/commonMain/kotlin/shared/ui/SharedPdfAnnotationUi.kt" to 2_195,
             "app/src/main/kotlin/paginatedreader/PaginatedReaderSelection.kt" to 2_138,
             "modules/shared/src/commonMain/kotlin/shared/reader/SharedEpubSemanticBlocks.kt" to 2_007,
-            "modules/shared/src/iosMain/kotlin/shared/ui/IosSharedMobileCloudTts.ios.kt" to 1_995,
             "modules/shared/src/commonMain/kotlin/shared/CloudFolderSync.kt" to 1_944,
             "modules/shared/src/readerJvmMain/kotlin/shared/reader/SharedJvmBookLoader.kt" to 1_938,
             "modules/shared/src/mobileMain/kotlin/shared/ui/SharedMobileLibraryComponents.kt" to 1_923,
             "app/src/main/kotlin/pdf/PdfPageRendering.kt" to 1_901,
             "modules/shared/src/readerJvmMain/kotlin/paginatedreader/HtmlParser.kt" to 1_977,
             "app/src/main/kotlin/AudiobooksUi.kt" to 1_875,
-            "modules/shared/src/iosMain/kotlin/shared/ui/SharedMobileEpubPlatform.ios.kt" to 1_855,
             "modules/shared/src/commonMain/kotlin/shared/ui/NonReaderScreens.kt" to 1_758,
             "app/src/main/kotlin/epub/SingleFileImporter.kt" to 1_735,
             "modules/shared/src/commonMain/kotlin/shared/ReaderExtrasModels.kt" to 1_704,
             "modules/shared/src/commonMain/kotlin/androidx/compose/material/icons/filled/FilledIcons.kt" to 1_620,
             "modules/shared/src/commonMain/kotlin/shared/reader/ReaderHtmlNavigationScript.kt" to 1_617,
             "app/src/main/kotlin/data/LocalSyncUtils.kt" to 1_587,
-            "modules/shared/src/iosMain/kotlin/shared/ios/IosOpdsRepository.kt" to 1_549,
             "modules/shared/src/commonMain/kotlin/shared/ui/SharedNativeVerticalRendering.kt" to 1_531,
             "modules/shared/src/commonMain/kotlin/shared/ui/ReaderWorkspaceShell.kt" to 1_505,
         )
@@ -140,7 +133,6 @@ subprojects {
     val rootArchitectureCheck = rootProject.tasks.named("verifyCodebaseArchitecture")
     tasks.matching {
         it.name == "allTests" ||
-            it.name == "desktopTest" ||
             it.name.endsWith("DebugUnitTest")
     }.configureEach {
         rootTest.configure {
