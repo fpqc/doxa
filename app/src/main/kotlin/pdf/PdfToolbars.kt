@@ -6,7 +6,6 @@ import io.github.fpqc.doxa.shared.ReaderTabKind
 import io.github.fpqc.doxa.shared.readerTabKind
 import io.github.fpqc.doxa.shared.ui.SharedMobilePdfJumpHistoryBar
 import io.github.fpqc.doxa.shared.ui.SharedPdfJumpHistoryBarLabels
-import io.github.fpqc.doxa.shared.ui.SharedMobilePdfReflowProgressOverlay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -814,7 +813,7 @@ fun ReflowProgressOverlay(
         exit = fadeOut(animationSpec = tween(200)) + slideOutVertically(animationSpec = tween(200)),
         modifier = modifier
     ) {
-        SharedMobilePdfReflowProgressOverlay(progress = reflowProgressValue)
+        PdfReflowProgress(progress = reflowProgressValue)
     }
 }
 

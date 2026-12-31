@@ -1,14 +1,9 @@
 package io.github.fpqc.doxa.shared.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -22,24 +17,20 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -52,7 +43,6 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,12 +62,6 @@ private data class SharedDrawerScrollbarState(
     val thumbOffset: Float,
     val contentHeight: Float,
     val viewportHeight: Float
-)
-
-private data class SharedPdfScrollbarState(
-    val progress: Float,
-    val contentHeightPx: Float,
-    val viewportHeightPx: Float
 )
 
 @Composable
@@ -276,21 +260,6 @@ fun SharedReaderVerticalScrollbar(
     }
 }
 
-/**
- * Drawer scrollbar, ported verbatim from Android's `pdf/PdfNavigationUI.kt`
- * `VerticalScrollbar` (parity item B7).
- *
- * Android-wins: this is the single implementation for both platforms' drawer sheets.
- * The original Android file's row in the parity doc pointed at [SharedPdfVerticalScrollbar]
- * instead, but that is a *desktop-only* composable whose sole caller is
- * `modules/desktopApp/DesktopPdfReaderScreen.kt` — pairing them would have restyled the desktop app
- * while leaving the actual mobile gap in place.
- *
- * The real gap this closed: the shared EPUB drawer sheets take a `scrollbar` slot that
- * defaults to `{}`, and iOS never passed one, so iOS drawers had **no** scrollbar while
- * Android's did. The mobile PDF reader had its own private 12dp/3dp copy, which this also
- * replaces.
- */
 @Composable
 fun SharedDrawerScrollbar(
     listState: LazyListState,
@@ -381,224 +350,6 @@ fun SharedDrawerScrollbar(
                         shape = RoundedCornerShape(100)
                     )
             )
-        }
-    }
-}
-
-@Composable
-fun SharedPdfVerticalScrollbar(
-    listState: LazyListState,
-    pageCount: Int,
-    currentPage: Int,
-    isDarkMode: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val scrollbarState by remember(listState) {
-        derivedStateOf {
-            val layoutInfo = listState.layoutInfo
-            val visibleItems = layoutInfo.visibleItemsInfo
-            val viewportHeight = layoutInfo.viewportSize.height.toFloat()
-            val totalItems = layoutInfo.totalItemsCount
-            if (totalItems == 0 || visibleItems.isEmpty() || viewportHeight <= 0f) {
-                return@derivedStateOf null
-            }
-
-            val averageItemHeight = visibleItems.sumOf { it.size }.toFloat() / visibleItems.size
-            val contentHeight = (averageItemHeight * totalItems).coerceAtLeast(viewportHeight)
-            val maxScroll = contentHeight - viewportHeight
-            if (maxScroll <= 1f) return@derivedStateOf null
-
-            val currentScroll = (listState.firstVisibleItemIndex * averageItemHeight) +
-                listState.firstVisibleItemScrollOffset
-            SharedPdfScrollbarState(
-                progress = (currentScroll / maxScroll).coerceIn(0f, 1f),
-                contentHeightPx = contentHeight,
-                viewportHeightPx = viewportHeight
-            )
-        }
-    }
-
-    val state = scrollbarState ?: return
-    val density = LocalDensity.current
-    var isDraggingScrollbar by remember { mutableStateOf(false) }
-    var scrollbarVisible by remember { mutableStateOf(false) }
-    var scrollInteractionTick by remember { mutableIntStateOf(0) }
-    var scrollbarTrackHeight by remember { mutableStateOf(0f) }
-
-    LaunchedEffect(listState) {
-        var previousIndex = listState.firstVisibleItemIndex
-        var previousOffset = listState.firstVisibleItemScrollOffset
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { (index, offset) ->
-                if (index != previousIndex || abs(offset - previousOffset) > 1) {
-                    scrollInteractionTick += 1
-                }
-                previousIndex = index
-                previousOffset = offset
-            }
-    }
-
-    LaunchedEffect(scrollInteractionTick, isDraggingScrollbar) {
-        if (isDraggingScrollbar) {
-            scrollbarVisible = true
-        } else if (scrollInteractionTick > 0) {
-            scrollbarVisible = true
-            delay(5_000)
-            scrollbarVisible = false
-        }
-    }
-
-    val scrollbarAlpha by animateFloatAsState(
-        targetValue = if (scrollbarVisible || isDraggingScrollbar) 1f else 0f,
-        animationSpec = tween(durationMillis = 300),
-        label = "sharedPdfScrollbarAlpha"
-    )
-    val activeThemeColor = if (isDarkMode) Color(0xFF1976D2) else Color(0xFF4285F4)
-    val idleColor = if (isDarkMode) Color.Gray else Color.DarkGray
-    val barColor by animateColorAsState(
-        targetValue = if (isDraggingScrollbar) activeThemeColor else idleColor,
-        label = "sharedPdfScrollbarColor"
-    )
-    val scrollbarIdleWidth = 4.dp
-    val scrollbarActiveWidth = 8.dp
-    val barWidth by animateDpAsState(
-        targetValue = if (isDraggingScrollbar) scrollbarActiveWidth else scrollbarIdleWidth,
-        label = "sharedPdfScrollbarWidth"
-    )
-    val scrollbarIdleHeight = 40.dp
-    val scrollbarActiveHeight = 60.dp
-    val barHeight by animateDpAsState(
-        targetValue = if (isDraggingScrollbar) scrollbarActiveHeight else scrollbarIdleHeight,
-        label = "sharedPdfScrollbarHeight"
-    )
-    val currentScrollbarTrackHeight by rememberUpdatedState(scrollbarTrackHeight)
-    val currentScrollbarContentHeight by rememberUpdatedState(state.contentHeightPx)
-    val currentScrollbarViewportHeight by rememberUpdatedState(state.viewportHeightPx)
-    val currentScrollbarProgress by rememberUpdatedState(state.progress)
-    val currentScrollbarActiveThumbHeight by rememberUpdatedState(with(density) { scrollbarActiveHeight.toPx() })
-    val safeCurrentPage = if (pageCount > 0) currentPage.coerceIn(0, pageCount - 1) else 0
-
-    Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .width(48.dp)
-            .padding(top = 12.dp, bottom = 12.dp)
-            .onGloballyPositioned { coordinates ->
-                scrollbarTrackHeight = coordinates.size.height.toFloat()
-            }
-            .pointerInput(listState) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    try {
-                        isDraggingScrollbar = true
-                        scrollbarVisible = true
-                        scrollInteractionTick += 1
-                        down.consume()
-
-                        val initialContentHeight = currentScrollbarContentHeight
-                        val initialViewportHeight = currentScrollbarViewportHeight
-                        val initialMaxScroll = (initialContentHeight - initialViewportHeight).coerceAtLeast(0f)
-                        val initialTrackHeight = currentScrollbarTrackHeight.takeIf { it > 0f }
-                            ?: initialViewportHeight
-                        val initialThumbHeight = currentScrollbarActiveThumbHeight.coerceAtLeast(1f)
-                        val initialTrackSpace = (initialTrackHeight - initialThumbHeight).coerceAtLeast(1f)
-                        val initialThumbTop = (initialTrackSpace * currentScrollbarProgress)
-                            .coerceIn(0f, initialTrackSpace)
-                        val downY = down.position.y.coerceIn(0f, initialTrackHeight)
-                        val thumbDragOffset = if (downY in initialThumbTop..(initialThumbTop + initialThumbHeight)) {
-                            downY - initialThumbTop
-                        } else {
-                            initialThumbHeight / 2f
-                        }
-                        var lastScrollPx = currentScrollbarProgress * initialMaxScroll
-
-                        fun scrollToPointer(pointerY: Float) {
-                            val contentHeight = currentScrollbarContentHeight
-                            val viewportHeight = currentScrollbarViewportHeight
-                            val maxScroll = (contentHeight - viewportHeight).coerceAtLeast(0f)
-                            if (maxScroll <= 0f) return
-                            val trackHeight = currentScrollbarTrackHeight.takeIf { it > 0f }
-                                ?: viewportHeight
-                            val thumbHeight = currentScrollbarActiveThumbHeight.coerceAtLeast(1f)
-                            val trackSpace = (trackHeight - thumbHeight).coerceAtLeast(1f)
-                            val targetThumbTop = (pointerY - thumbDragOffset).coerceIn(0f, trackSpace)
-                            val targetScrollPx = (targetThumbTop / trackSpace) * maxScroll
-                            val scrollDelta = targetScrollPx - lastScrollPx
-                            if (abs(scrollDelta) > 0.01f) {
-                                listState.dispatchRawDelta(scrollDelta)
-                                scrollInteractionTick += 1
-                            }
-                            lastScrollPx = targetScrollPx
-                        }
-
-                        scrollToPointer(down.position.y)
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change == null || !change.pressed) break
-
-                            if (change.position.y != change.previousPosition.y) {
-                                change.consume()
-                                scrollToPointer(change.position.y)
-                            }
-                        }
-                    } finally {
-                        isDraggingScrollbar = false
-                        scrollInteractionTick += 1
-                    }
-                }
-            }
-    ) {
-        val thumbHeightPx = with(density) { barHeight.toPx() }
-        val effectiveTrackHeight = scrollbarTrackHeight.takeIf { it > 0f } ?: state.viewportHeightPx
-        val availableSpace = (effectiveTrackHeight - thumbHeightPx).coerceAtLeast(0f)
-        val thumbY = (availableSpace * state.progress).coerceIn(0f, availableSpace)
-
-        Box(
-            modifier = Modifier
-                .offset { IntOffset(x = 0, y = thumbY.roundToInt()) }
-                .align(Alignment.TopEnd)
-                .wrapContentSize(align = Alignment.CenterEnd, unbounded = true)
-                .alpha(scrollbarAlpha)
-                .padding(end = 4.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AnimatedVisibility(
-                    visible = isDraggingScrollbar && pageCount > 0,
-                    enter = fadeIn() + slideInHorizontally { it / 2 },
-                    exit = fadeOut() + slideOutHorizontally { it / 2 }
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = activeThemeColor,
-                        shadowElevation = 4.dp,
-                        modifier = Modifier.padding(end = 12.dp)
-                    ) {
-                        Text(
-                            text = "${safeCurrentPage + 1}/$pageCount",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                    }
-                }
-
-                Box(
-                    contentAlignment = Alignment.CenterEnd,
-                    modifier = Modifier
-                        .height(barHeight)
-                        .width(48.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = barWidth, height = barHeight)
-                            .background(barColor, RoundedCornerShape(999.dp))
-                    )
-                }
-            }
         }
     }
 }

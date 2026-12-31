@@ -1,14 +1,40 @@
 package io.github.fpqc.doxa.pdf
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.shared.SearchHighlightMode
 import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.shared.readerShadowColor
 
 @Composable
 internal fun SearchNavigationPill(
@@ -21,16 +47,74 @@ internal fun SearchNavigationPill(
     isPrevEnabled: Boolean = true,
     isNextEnabled: Boolean = true
 ) {
-    io.github.fpqc.doxa.shared.ui.SharedMobilePdfSearchNavigationPill(
-        text = text,
-        highlightMode = mode,
-        onToggleHighlightMode = onToggleMode,
-        onPrevious = onPrev,
-        onNext = onNext,
-        onShowResults = onTextClick,
-        isPrevEnabled = isPrevEnabled,
-        isNextEnabled = isNextEnabled
-    )
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier
+            .shadow(
+                6.dp,
+                RoundedCornerShape(50),
+                // No shadow on an e-ink panel: the dock keeps its outline instead of a
+                // dithered black halo.
+                ambientColor = readerShadowColor(),
+                spotColor = readerShadowColor(),
+            )
+            .height(56.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp)
+        ) {
+            IconButton(onClick = onToggleMode) {
+                Icon(
+                    imageVector = if (mode == SearchHighlightMode.ALL) Icons.Default.Visibility
+                    else Icons.Default.VisibilityOff,
+                    contentDescription = stringResource(R.string.content_desc_toggle_search_highlights),
+                    tint = if (mode == SearchHighlightMode.ALL) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(24.dp)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f))
+            )
+            IconButton(onClick = onPrev, enabled = isPrevEnabled) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowUp,
+                    contentDescription = stringResource(R.string.tooltip_prev_result),
+                    tint = if (isPrevEnabled) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onTextClick
+                    )
+                    .padding(horizontal = 8.dp)
+            ) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            IconButton(onClick = onNext, enabled = isNextEnabled) {
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.tooltip_next_result),
+                    tint = if (isNextEnabled) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                )
+            }
+        }
+    }
 }
 
 @Composable

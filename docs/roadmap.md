@@ -69,6 +69,12 @@ The Pixel 8 Pro reference at `7f25d63f` was **9.848 seconds** for cold paginatio
 
 Keep any future Google Drive integration in an optional module. That module owns sign-in, tokens, SDK calls, retries and background jobs. Map provider records to local library data at the boundary. Opening a local book or browsing a shelf must work offline without initializing any provider.
 
+## Reader boundaries
+
+Keep Android screens, gestures, rendering, storage and system services in Android modules. Keep navigation rules, reading positions and annotation decisions in portable Kotlin. Pass values into concrete functions and test the results without constructing a screen. Use interfaces for interchangeable services. Check optimized bytecode and measure hot paths on a device before making performance claims.
+
+The desktop and iOS targets were retired after `5a5a3011`. A future port can reuse the core and build its own interface.
+
 ## Deferred Kotlin refactoring
 
 Once Cloud Library is working reliably, revisit these temporary [CI line limits](../gradle/root.gradle.kts).
@@ -81,11 +87,9 @@ Consider the largest reader screens and `MainViewModel` first.
 | `SharedMobileAudiobooksUi.kt` | 2,841 | 2,977 | Sleep timer dialog |
 | `HtmlParser.kt` | 1,881 | 1,977 | Image layout |
 | `Paginator.kt` | 2,399 | 2,440 | Table cell measurements |
-| `SharedMobileEpubReader.kt` | 4,832 | 4,843 | Reader state snapshots |
 | `AudiobooksUi.kt` | 1,865 | 1,875 | Audiobook list models and filtering |
 | `TtsPlaybackManager.kt` | 3,272 | 3,281 | Retry and completion rules |
 | `CssParser.kt` | 2,195 | 2,203 | CSS tokenization |
-| `SharedMobilePdfReaderScreen.kt` | 7,097 | 7,104 | PDF reader state and actions |
 | `ReaderExtrasModels.kt` | 1,698 | 1,704 | Auto-scroll settings |
 | `MainViewModel.kt` | 10,608 | 5,920 | Retired the account backend. Separate local file imports from reader navigation next. |
 | `PdfVerticalReader.kt` | 3,798 | 3,800 | Page visibility calculations |

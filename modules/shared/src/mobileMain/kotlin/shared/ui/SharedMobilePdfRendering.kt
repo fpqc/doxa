@@ -2961,7 +2961,7 @@ internal fun SharedMobilePdfPageSurface(
                                     }
                                     // No box under the tap: parent-side tap-to-create
                                     // (page rich text is retired and never takes
-                                    // taps; see SharedMobilePdfReaderScreen).
+                                    // taps).
                                     onTextPageTap(null, pageIndex, point.x, point.y, localCanvasSize)
                                 }
                                 return@awaitEachGesture

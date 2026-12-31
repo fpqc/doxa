@@ -3,7 +3,6 @@
  *
  * Defined by modules/office-oxide-bridge (src/lib.rs) and consumed by:
  *   - Android: app/src/main/cpp/office_oxide_bridge_jni.cpp
- *   - iOS:     modules/shared/src/nativeInterop/cinterop/office_oxide.def (cinterop)
  *
  * ABI rules:
  *   - Append new functions freely. Never change or reorder an existing one.

@@ -57,10 +57,6 @@ import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpeedLabel
  * It carries the speed control because narration is the one playback surface where the recording's
  * pace is the publisher's choice rather than the reader's: a 2x listener has no other way to say so,
  * and [SharedMediaOverlaySpeeds] is small enough to be a menu rather than a screen.
- *
- * Labels come from the shared string table rather than Android resources, because a shared
- * composable cannot read `R.string`, and Android's copies of these keys are already in the generated
- * iOS catalogs (see `tools/scripts/generate_shared_mobile_localizations.py`).
  */
 @Composable
 fun SharedMobileEpubMediaOverlayBar(

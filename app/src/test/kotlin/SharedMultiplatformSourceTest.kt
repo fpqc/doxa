@@ -96,16 +96,6 @@ class SharedMultiplatformSourceTest {
         return result
     }
 
-    @Test
-    fun `shared pdf jump history caption resolves through the string resolver`() {
-        val source = readShared("mobileMain", "ui/SharedMobilePdfReaderScreen.kt")
-        assertTrue(
-            "the page caption lambda is not @Composable, so it must capture " +
-                "LocalSharedStringResolver rather than call readerString",
-            source.contains("LocalSharedStringResolver.current")
-        )
-    }
-
     private fun sharedKotlinFiles(sourceSet: String): List<File> {
         val root = File("modules/shared/src/$sourceSet")
         if (root.isDirectory) return root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
@@ -115,12 +105,5 @@ class SharedMultiplatformSourceTest {
             return fromModuleRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
         }
         error("Cannot locate modules/shared/src/$sourceSet from ${File(".").absolutePath}")
-    }
-
-    private fun readShared(sourceSet: String, relativePath: String): String {
-        val direct = File("modules/shared/src/$sourceSet/kotlin/shared/$relativePath")
-        if (direct.isFile) return direct.readText()
-        val fromModuleRoot = File("../modules/shared/src/$sourceSet/kotlin/shared/$relativePath")
-        return fromModuleRoot.readText()
     }
 }
