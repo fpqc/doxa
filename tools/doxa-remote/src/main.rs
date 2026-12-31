@@ -67,7 +67,7 @@ fn serve() -> Result<bool> {
         if let Some(reply) = grant.enrollment(&q)? {
             return Ok((reply, None));
         }
-        store::run(&q, &mut input, false, Some(&grant))
+        store::run(&q, &mut input, &grant)
     })();
     let ok = result.is_ok();
     let (mut v, body) = match result {

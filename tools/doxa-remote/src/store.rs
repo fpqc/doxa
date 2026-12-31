@@ -16,47 +16,6 @@ fn now() -> Result<u64> {
         .map_err(|_| Fault("IO"))?
         .as_millis() as u64)
 }
-fn init(root: &Dir, id: &str) -> Result<()> {
-    if !root.exists("library.json")? {
-        ensure(root.entries()?.next().is_none(), "CONFLICT")?;
-        // The exclusive lock creation elects the sole initializer; never adopt unknown entries.
-        sync(&root.create("lock")?)?;
-        let _lock = root.lock(true)?;
-        for d in DIRS {
-            root.mkdir(d)?;
-        }
-        sync(&root.create("revision")?)?;
-        root.put(
-            "library.json",
-            &canonical(&json!({"libraryId":id,"schema":3,"layout":"bundle1","encoding":1,"createdAtMillis":now()?})),
-        )?;
-    }
-    Ok(())
-}
-fn bind(root: &Dir, id: &str) -> Result<()> {
-    let v = root.json("library.json")?;
-    fields(
-        &v,
-        &[
-            "libraryId",
-            "encoding",
-            "schema",
-            "createdAtMillis",
-            "layout",
-        ],
-    )?;
-    ensure(
-        v["layout"] == "bundle1" && v["schema"] == 3 && v["encoding"] == 1,
-        "UNSUPPORTED_SCHEMA",
-    )?;
-    number(&v["createdAtMillis"])?;
-    ensure(v["libraryId"] == id, "WRONG_LIBRARY")?;
-    for d in DIRS {
-        root.sub(d)?;
-    }
-    root.revision()?;
-    Ok(())
-}
 fn part(k: &V) -> Result<&'static str> {
     match string(k)? {
         "content" => Ok("content"),
@@ -294,7 +253,7 @@ fn transaction(
     a: &V,
     finalize: bool,
     status: bool,
-    grant: Option<&gate::Grant>,
+    grant: &gate::Grant,
 ) -> Result<V> {
     validate_scope(a)?;
     let h = sha(&a["sha256"])?;
@@ -471,9 +430,7 @@ fn transaction(
         unique_intent(&ops, op, n)?;
         // The command holds the publication lock. Check gate withdrawal after
         // the potentially long verification, before making an intent durable.
-        if let Some(g) = grant {
-            g.authorize(root, id)?;
-        }
+        grant.authorize(root, id)?;
         if !begun {
             j.put("intent.json", &canonical(&intent))?;
         }
@@ -513,19 +470,8 @@ fn markers(j: &Dir, d: &Dir) -> Result<()> {
     }
     Ok(())
 }
-fn has_files(d: &Dir, depth: u8) -> Result<bool> {
-    ensure(depth < 6, "LIMIT")?;
-    for e in d.entries()? {
-        let k = e?;
-        if d.file(&k).is_ok() || has_files(&d.sub(&k)?, depth + 1)? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-fn inventory(root: &Dir, id: &str, a: &V, request: &V, grant: Option<&gate::Grant>) -> Result<V> {
-    let gated = grant.is_some();
-    let public = grant.is_some_and(|g| !g.shared_writer());
+fn inventory(root: &Dir, id: &str, a: &V, request: &V, grant: &gate::Grant) -> Result<V> {
+    let public = !grant.shared_writer();
     fields(a, &["cursor", "revision", "records", "stream"])?;
     let stream = a["stream"] == true;
     ensure(
@@ -611,23 +557,12 @@ fn inventory(root: &Dir, id: &str, a: &V, request: &V, grant: Option<&gate::Gran
                 format!("lifecycle/{h}/{hash}.json"),
                 json!({"kind":"lifecycle","sha256":h,"digest":hash,"head":chain.head == hash}),
             )?;
-            if gated {
-                let name = format!("{h}.{g}.json");
-                if sidecars.exists(&name)? {
-                    add(
-                        format!("sidecars/{name}"),
-                        json!({"kind":"leftover","sha256":h,"generationId":g}),
-                    )?;
-                }
-                continue;
-            }
-            match root.descend(&["sidecars", &h, g], false) {
-                Ok(side) if has_files(&side, 0)? => add(
-                    format!("sidecars/{h}/{g}"),
+            let name = format!("{h}.{g}.json");
+            if sidecars.exists(&name)? {
+                add(
+                    format!("sidecars/{name}"),
                     json!({"kind":"leftover","sha256":h,"generationId":g}),
-                )?,
-                Ok(_) | Err(Fault("NOT_FOUND")) => {}
-                Err(e) => return Err(e),
+                )?;
             }
         }
         if gens
@@ -680,7 +615,7 @@ fn inventory(root: &Dir, id: &str, a: &V, request: &V, grant: Option<&gate::Gran
     let mut bytes = 0;
     let mut sent = 0usize;
     for (key, mut row) in keys {
-        if gated && row["kind"] == "object" {
+        if row["kind"] == "object" {
             let h = sha(&row["sha256"])?;
             let g = uuid(&row["generationId"])?;
             row["hasMetadata"] = json!(sidecars.exists(&format!("{h}.{g}.json"))?);
@@ -689,8 +624,7 @@ fn inventory(root: &Dir, id: &str, a: &V, request: &V, grant: Option<&gate::Gran
             let h = sha(&row["sha256"])?;
             let g = uuid(&row["generationId"])?;
             let rec = objects.sub(&format!("{h}.{g}"))?.json("record.json")?;
-            let present = !gated && sidecars.exists(h)?;
-            row["sidecars"] = json!(present);
+            row["sidecars"] = json!(false);
             row["record"] = rec;
         }
         let mut cost = canonical(&row).len() + 1;
@@ -726,71 +660,33 @@ fn inventory(root: &Dir, id: &str, a: &V, request: &V, grant: Option<&gate::Gran
 }
 // A profile read can reconstruct one bounded envelope from immutable files.
 type Reply = (V, Option<Box<dyn Read>>);
-pub fn run(q: &V, r: &mut impl Read, readonly: bool, grant: Option<&gate::Grant>) -> Result<Reply> {
+pub fn run(q: &V, r: &mut impl Read, grant: &gate::Grant) -> Result<Reply> {
     let cmd = string(&q["command"])?;
     let a = &q["args"];
     ensure(a.is_object(), "BAD_JSON")?;
-    if let Some(g) = grant {
-        if cmd == "replace" || (cmd == "read" && profile::known(&a["kind"])) {
-            fields(
-                q,
-                &[
-                    "protocol",
-                    "requestId",
-                    "command",
-                    "root",
-                    "libraryId",
-                    "args",
-                ],
-            )?;
-            let root = Dir::root(g.path())?;
-            if cmd == "replace" {
-                root.writer_lease()?;
-            }
-            return profile::run(&root, uuid(&q["libraryId"])?, g, a, r, cmd == "replace");
-        }
-    } else if matches!(cmd, "version" | "capabilities") {
-        fields(q, &["command", "protocol", "requestId", "args"])?;
-        fields(a, &[])?;
-        let mut operations = vec![
-            "version",
-            "capabilities",
-            "status",
-            "hash",
-            "read",
-            "stat",
-            "scan",
-            "list",
-            "event list",
-        ];
-        if !readonly {
-            operations.extend([
-                "init",
-                "stage",
-                "commit",
-                "event append",
-                "delete",
-                "cleanup",
-            ]);
-        }
-        return Ok((
-            json!({"version":env!("CARGO_PKG_VERSION"),"buildId":option_env!("DOXA_BUILD").unwrap_or("development"),"arch":std::env::consts::ARCH,"schema":3,"protocol":"1.0","timeMillis":now()?,"readOnly":readonly,"maxHeader":MAX,"operations":operations}),
-            None,
-        ));
-    }
-    let mutation = matches!(
-        cmd,
-        "init" | "stage" | "commit" | "event append" | "delete" | "cleanup"
-    );
-    if readonly {
-        ensure(
-            matches!(
-                cmd,
-                "stat" | "hash" | "scan" | "list" | "read" | "event list" | "status"
-            ),
-            "READ_ONLY",
+    if cmd == "replace" || (cmd == "read" && profile::known(&a["kind"])) {
+        fields(
+            q,
+            &[
+                "protocol",
+                "requestId",
+                "command",
+                "root",
+                "libraryId",
+                "args",
+            ],
         )?;
+        let root = Dir::root(grant.path())?;
+        if cmd == "replace" {
+            root.writer_lease()?;
+        }
+        return profile::run(&root, uuid(&q["libraryId"])?, grant, a, r, cmd == "replace");
     }
+    let mutation = match cmd {
+        "stage" | "commit" | "delete" => true,
+        "stat" | "capabilities" | "list" | "scan" | "read" | "hash" | "status" => false,
+        _ => return Err(Fault("DENIED")),
+    };
     let mut allowed = vec![
         "protocol",
         "requestId",
@@ -807,79 +703,61 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool, grant: Option<&gate::Grant>
     };
     fields(q, &allowed)?;
     let id = uuid(&q["libraryId"])?;
-    let root = Dir::root(string(&q["root"])?)?;
+    let root = Dir::root(grant.path())?;
     // Grant changes serialize with publication. Do not hold the library lock
     // across incoming stage bytes. A revoked stage can never be committed.
-    let _lock;
-    let mut auth = V::Null;
-    if let Some(g) = grant {
-        let lock = root.lock(mutation)?;
-        let caps = g.authorize(&root, id)?;
-        let writer = g.shared_writer();
-        let allowed = match cmd {
-            "stat" | "capabilities" | "list" | "scan" => true,
-            "read" => part(&a["kind"]).is_ok(),
-            "hash" if a.get("stageId").is_none() => {
-                part(&a["kind"]).is_ok() || (writer && a["kind"] == "membership")
-            }
-            "stage" | "hash" => writer && part(&a["kind"]).is_ok(),
-            "delete" | "commit" | "status" if writer => {
-                let scope = &a["scope"];
-                let destructive = scope["action"] == "delete" && scope["files"].is_object();
-                a.get("kind").is_none()
-                    && a.get("position").is_none()
-                    && a.get("manifestDigest").is_none()
-                    && if destructive {
-                        cmd != "commit" || a["finalizeOnly"] == true
-                    } else {
-                        cmd != "delete"
-                            && scope["action"] == "publish"
-                            && scope.get("files").is_none()
-                    }
-            }
-            _ => false,
-        };
-        ensure(allowed, "DENIED")?;
+    let lock = root.lock(mutation)?;
+    let caps = grant.authorize(&root, id)?;
+    let writer = grant.shared_writer();
+    let allowed = match cmd {
+        "stat" | "capabilities" | "list" | "scan" => true,
+        "read" => part(&a["kind"]).is_ok(),
+        "hash" if a.get("stageId").is_none() => {
+            part(&a["kind"]).is_ok() || (writer && a["kind"] == "membership")
+        }
+        "stage" | "hash" => writer && part(&a["kind"]).is_ok(),
+        "delete" | "commit" | "status" if writer => {
+            let scope = &a["scope"];
+            let destructive = scope["action"] == "delete" && scope["files"].is_object();
+            a.get("kind").is_none()
+                && a.get("position").is_none()
+                && a.get("manifestDigest").is_none()
+                && if destructive {
+                    cmd != "commit" || a["finalizeOnly"] == true
+                } else {
+                    cmd != "delete" && scope["action"] == "publish" && scope.get("files").is_none()
+                }
+        }
+        _ => false,
+    };
+    ensure(allowed, "DENIED")?;
 
-        if cmd == "capabilities" {
-            fields(a, &[])?;
-            return Ok((caps, None));
-        }
-        auth = caps;
-        if cmd == "stage" {
-            root.writer_lease()?;
-            ensure(root.revision()? % 2 == 0, "BUSY")?;
-        }
-        if !op.is_empty() {
-            g.operation(&root, op, cmd)?;
-        }
-        if let Some(stage) = a.get("stageId") {
-            ensure(cmd == "hash", "DENIED")?;
-            g.operation(&root, uuid(stage)?, cmd)?;
-        }
-        _lock = if cmd == "stage" { None } else { Some(lock) };
-    } else {
-        if cmd == "init" {
-            fields(a, &[])?;
-            init(&root, id)?;
-        }
-        bind(&root, id)?;
-        _lock = if cmd == "stage" {
-            None
-        } else {
-            Some(root.lock(mutation)?)
-        };
+    if cmd == "capabilities" {
+        fields(a, &[])?;
+        return Ok((caps, None));
+    }
+    if cmd == "stage" {
+        root.writer_lease()?;
+        ensure(root.revision()? % 2 == 0, "BUSY")?;
+    }
+    if !op.is_empty() {
+        grant.operation(&root, op, cmd)?;
+    }
+    if let Some(stage) = a.get("stageId") {
+        ensure(cmd == "hash", "DENIED")?;
+        grant.operation(&root, uuid(stage)?, cmd)?;
+    }
+    if cmd == "stage" {
+        drop(lock);
     }
     let rev = root.revision()?;
     let mut raw = None;
     let value = match cmd {
-        "stat" | "init" => {
+        "stat" => {
             fields(a, &[])?;
             let mut answer = json!({"libraryId":id,"revision":rev,"rootId":root.identity()?});
-            if grant.is_some() {
-                for k in ["accessRevision", "role", "isOwner", "accessModel"] {
-                    answer[k] = auth[k].clone();
-                }
+            for k in ["accessRevision", "role", "isOwner", "accessModel"] {
+                answer[k] = caps[k].clone();
             }
             answer
         }
@@ -892,7 +770,7 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool, grant: Option<&gate::Grant>
             events::list(&root, id, a)?
         }
         "event append" => events::append(&root, id, op, a, cmd)?,
-        "delete" | "cleanup" => lifecycle::destructive(&root, id, op, a, cmd, grant)?,
+        "delete" | "cleanup" => lifecycle::destructive(&root, id, op, a, cmd, Some(grant))?,
         "commit" if a["kind"] == "catalog" => commit_catalog(&root, op, a, rev)?,
         "commit" if a.get("position").is_some() => {
             ensure(rev % 2 == 0, "BUSY")?;
@@ -904,7 +782,7 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool, grant: Option<&gate::Grant>
         "commit" | "status"
             if a["scope"].get("files").is_some() || a.get("manifestDigest").is_some() =>
         {
-            lifecycle::destructive(&root, id, op, a, cmd, grant)?
+            lifecycle::destructive(&root, id, op, a, cmd, Some(grant))?
         }
         "commit" | "status" => {
             fields(a, &["scope", "finalizeOnly"])?;
@@ -941,7 +819,7 @@ pub fn run(q: &V, r: &mut impl Read, readonly: bool, grant: Option<&gate::Grant>
                     fields(a, &["sha256", "generationId", "kind"])?;
                     let h = sha(&a["sha256"])?;
                     let g = uuid(&a["generationId"])?;
-                    if grant.is_some_and(|v| !v.shared_writer()) {
+                    if !writer {
                         let live = lifecycle::live(&root, id, h, g)?;
                         ensure(k != "cover" || live.get("cover").is_some(), "NOT_FOUND")?;
                     } else {
