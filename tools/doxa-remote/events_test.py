@@ -5,11 +5,8 @@ import os
 import tempfile
 
 import test as t
-from test import uid, encode, sha, call, packet, invoke
-
-def v7():
-    s = uid()
-    return s[:14] + "7" + s[15:]
+from test import call, packet, invoke
+from remote_fixture import encode, sha, uid, v7
 
 dev = uid()
 book = dict(sha256=t.h, generationId=t.generation)

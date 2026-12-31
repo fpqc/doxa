@@ -1,5 +1,4 @@
 """Exercise real helper processes. Never accepts a library path."""
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,25 +7,14 @@ import struct
 import subprocess as sp
 import sys
 import tempfile
-import uuid
+
+import remote_fixture as book
+from remote_fixture import data, encode, frame, generation, h, library, op, record, ref, sha, uid
 
 exe = sys.argv[1:]
 assert exe and __debug__
-sha = lambda b: hashlib.sha256(b).hexdigest()
-encode = lambda x: json.dumps(x, sort_keys=True, separators=(",", ":")).encode()
-uid = lambda: str(uuid.uuid4())
-library, op = uid(), uid()
-generation = str(uuid.UUID(bytes=os.urandom(16), version=4))
-generation = generation[:14] + "7" + generation[15:]
-data = b"synthetic" * 103
-h = sha(data)
-record = encode(dict(schema=3, libraryId=library, generationId=generation,
-                     sha256=h, length=len(data), originalFilename="secret.epub",
-                     importedAtMillis=3, format="epub", metadata={"title": "secret"},
-                     provenance=dict(kind="local", id="opaque"), predecessorTombstoneDigest=None))
-scope = dict(action="publish", sha256=h, length=len(data), generationId=generation,
-             recordDigest=sha(record), predecessorTombstoneDigest=None, expectedRevision=0)
-ref = dict(kind="content", sha256=h, generationId=generation)
+# The device and SSH runners customize the standalone publication in their own process.
+scope = book.scope.copy()
 
 
 def packet(cmd, args=None, body=b"", **extra):
@@ -35,8 +23,7 @@ def packet(cmd, args=None, body=b"", **extra):
     if cmd in ("init", "stage", "commit", "status", "event append", "delete", "cleanup"):
         req["operationId"] = op
     req.update(extra)
-    b = encode(req)
-    return struct.pack(">I", len(b)) + b + body
+    return frame(encode(req), body)
 
 
 def invoke(b, error=False, flags=(), **env):

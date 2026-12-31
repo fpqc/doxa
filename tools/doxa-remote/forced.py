@@ -7,16 +7,15 @@ import subprocess as sp
 import tempfile
 import time
 import json
-import struct
 
 import test as t
+from remote_fixture import encode, frame
 
 def request(cmd, args=None, **kw):
     b = t.packet(cmd,args,**kw)
     q = json.loads(b[4:])
     q.pop("root")
-    b = t.encode(q)
-    return struct.pack(">I",len(b))+b
+    return frame(encode(q))
 
 def main(base):
     binary = Path(t.exe[0]).resolve()

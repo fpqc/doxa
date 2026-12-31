@@ -11,8 +11,8 @@ import sys
 import tempfile
 import time
 
-import test as book
-from test import encode, sha, uid
+import remote_fixture as book
+from remote_fixture import encode, sha, uid
 
 
 def grant(profile):
@@ -38,12 +38,11 @@ def call(gate, path, who, command, args=None, *, operation=None, body=b"", raw=b
     if who is not None and command in ("stage", "commit", "delete", "replace", "invite", "invitation", "confirm", "cancel", "revoke device"):
         request["expectedAccessRevision"] = who.get("accessRevision", 1)
     request.update(extra)
-    frame = encode(request)
     env = os.environ.copy()
     if who is not None:
         env["SSH_ORIGINAL_COMMAND"] = "false"
     result = sp.run([gate, *flags], capture_output=True, timeout=10, env=env,
-                    input=struct.pack(">I", len(frame)) + frame + body)
+                    input=book.frame(encode(request), body))
     size, = struct.unpack(">I", result.stdout[:4])
     assert 0 < size <= 65536
     reply = json.loads(result.stdout[4:4+size])
@@ -416,11 +415,11 @@ def revoke_during_replace(gate, root, a, b, target):
     body = encode(dict(before, payload=rows, payloadDigest=sha(encode(rows)), revision=before["revision"] + 1))
     args = dict(kind="bookshelves", expectedRevision=before["revision"], expectedDigest=before["payloadDigest"],
                 length=len(body), sha256=sha(body))
-    frame = encode(dict(protocol="1.0", requestId=uid(), libraryId=book.library, expectedAccessRevision=1, command="replace", args=args))
+    header = encode(dict(protocol="1.0", requestId=uid(), libraryId=book.library, expectedAccessRevision=1, command="replace", args=args))
     with sp.Popen([gate, *device(root, a)], stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
                   env={**os.environ, "SSH_ORIGINAL_COMMAND": "false"}) as proc:
         try:
-            proc.stdin.write(struct.pack(">I", len(frame)) + frame + body[:-1])
+            proc.stdin.write(book.frame(header, body[:-1]))
             proc.stdin.flush()
             deadline = time.monotonic() + 5
             while not any(path.parent.glob(".pending-*")):

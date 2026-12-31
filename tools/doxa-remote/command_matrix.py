@@ -1,25 +1,26 @@
 """Compatibility baseline. Only the standalone controls change at dispatcher retirement."""
 from pathlib import Path
-import struct
 import sys
 import tempfile
 
-import test as book
+import remote_fixture as book
 from gate_test import call, device, stage
 from link_test import Fixture, packet, public
 from role_test import assignment, key
-from test import encode, sha, uid
+from remote_fixture import encode, sha, uid
 
 
 def standalone(base):
+    from test import invoke
+
     # Old harness only. These four forms become explicit denials at retirement.
     read = {"version", "capabilities", "status", "hash", "read", "stat", "scan", "list", "event list"}
     write = {"init", "stage", "commit", "event append", "delete", "cleanup"}
     request = encode(dict(protocol="1.0", requestId=uid(), command="capabilities", args={}))
-    frame = struct.pack(">I", len(request)) + request
+    frame = book.frame(request)
     for prefix in ([], ["--root", str(base)]):
         for suffix in ([], ["--read-only"]):
-            caps, raw, _ = book.invoke(frame, flags=prefix + suffix)
+            caps, raw, _ = invoke(frame, flags=prefix + suffix)
             assert caps["schema"] == 3 and not raw
             assert set(caps["operations"]) == (read if suffix else read | write)
     print("Standalone only: 4 advertised command sets")

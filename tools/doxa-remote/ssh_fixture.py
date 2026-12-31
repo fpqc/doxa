@@ -102,20 +102,21 @@ def sftp_server(base):
 
 def pixel(base):
     import test as t
+    from remote_fixture import encode, sha
     binary = Path(t.exe[0]).resolve()
     assert binary.name == 'x86_64-unknown-linux-musl'
     helper = base/'helper'
     helper.write_bytes(binary.read_bytes())
     helper.chmod(0o700)
     t.exe = [str(helper)]
-    t.record = t.encode(dict(json.loads(t.record), format="EPUB", originalFilename="fixture.epub"))
+    t.record = encode(dict(json.loads(t.record), format="EPUB", originalFilename="fixture.epub"))
     if "--cancel-verify" in sys.argv:
         assert "--sftp" in sys.argv and "--writable" not in sys.argv and "--damage" not in sys.argv
         t.data=b"0123456789abcdef" * 1048576
-        t.h=t.sha(t.data)
-        t.record=t.encode(dict(json.loads(t.record),sha256=t.h,length=len(t.data)))
+        t.h=sha(t.data)
+        t.record=encode(dict(json.loads(t.record),sha256=t.h,length=len(t.data)))
         t.scope.update(sha256=t.h,length=len(t.data))
-    t.scope["recordDigest"] = t.sha(t.record)
+    t.scope["recordDigest"] = sha(t.record)
     sftp = "--sftp" in sys.argv
     volume = base/"volume"
     volume.mkdir()
@@ -126,7 +127,7 @@ def pixel(base):
         (t.live().parent/"record.json").unlink()
         (t.root/"operations"/t.op/"receipt.json").unlink()
     def snapshot():
-        return {str(f.relative_to(t.root)): t.sha(f.read_bytes()) if f.is_file() else None for f in t.root.rglob("*")}
+        return {str(f.relative_to(t.root)): sha(f.read_bytes()) if f.is_file() else None for f in t.root.rglob("*")}
     before = snapshot()
     writable = "--writable" in sys.argv
     command = f"{helper} --root {t.root}" + ("" if writable else " --read-only")

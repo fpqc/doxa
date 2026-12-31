@@ -6,23 +6,21 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
-from hashlib import sha256
 import json
+
+from remote_fixture import encode, sha
 
 sizes = (100, 1000, 5000, 20000)
 library = "a03cc016-3ea1-47ea-a05b-85dd5b9d23b2"
 
 def book(i):
     data = f"test-{i}".encode()
-    h = sha256(data).hexdigest()
+    h = sha(data)
     g = str(uuid.UUID(int=(0x01963925234b70008000000000000000+i)))
     return dict(schema=3, libraryId=library, generationId=g, sha256=h,
                 length=len(data), originalFilename=f"book{i}.epub", format="EPUB",
                 importedAtMillis=1800000000000, metadata={"title":f"Book {i}"},
                 provenance={"kind":"local","id":h}, predecessorTombstoneDigest=None), data
-
-def encode(obj):
-    return json.dumps(obj,sort_keys=True,separators=(",",":")).encode()
 
 def control(root):
     import test as t
@@ -70,7 +68,7 @@ if __name__=="__main__":
     path=Path(__file__).resolve().parents[2]/"app/build/generated/doxaRemote/assets/doxa-remote"
     exe=path/"x86_64-unknown-linux-musl"
     assert Path(sys.argv[1]).resolve()==exe
-    assert sha256(exe.read_bytes()).hexdigest()==json.loads((path/"manifest.json").read_bytes())["targets"][exe.name]["sha256"]
+    assert sha(exe.read_bytes())==json.loads((path/"manifest.json").read_bytes())["targets"][exe.name]["sha256"]
     with tempfile.TemporaryDirectory(prefix="k5-native-",dir=Path.home()) as tmp:
         local=Path(tmp)/"helper"
         local.write_bytes(exe.read_bytes())

@@ -5,7 +5,6 @@ projection, with OS caches uncontrolled. Warm stat checks the bundle token
 only. A change forces a full refresh from the pre-publication token.
 """
 import argparse
-from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -13,13 +12,9 @@ import struct
 import subprocess
 import tempfile
 import time
-import uuid
 
-from k5_native import book, encode, library, sizes
-
-
-def digest(body):
-    return sha256(body).hexdigest()
+from k5_native import book, library, sizes
+from remote_fixture import encode, frame as pack_frame, sha as digest, uid
 
 
 class Helper:
@@ -31,12 +26,12 @@ class Helper:
         self.metrics = {}
         root.mkdir()
         if schema == 3:
-            initial = self.call("init", operation=str(uuid.uuid4()))
+            initial = self.call("init", operation=uid())
         else:
             import gate_test as gate
 
             gate.book.library = library
-            key = gate.grant(str(uuid.uuid4()))
+            key = gate.grant(uid())
             profile = key["profileId"]
             initial = gate.call(exe, root, None, "init", dict(profileId=profile))
             assert not gate.call(exe, root, None, "grant", key)["active"]
@@ -54,7 +49,7 @@ class Helper:
         self.root_id = initial["rootId"]
 
     def frames(self, command, args=None, operation=None, body=b""):
-        request = dict(protocol="1.0", requestId=str(uuid.uuid4()), libraryId=library,
+        request = dict(protocol="1.0", requestId=uid(), libraryId=library,
                        command=command, args=args or {})
         if self.schema == 3:
             request["root"] = str(self.root)
@@ -62,8 +57,7 @@ class Helper:
             request["operationId"] = operation
         if self.schema == 4 and command in ("stage", "commit"):
             request["expectedAccessRevision"] = self.owner["accessRevision"]
-        header = encode(request)
-        packet = struct.pack(">I", len(header)) + header + body
+        packet = pack_frame(encode(request), body)
         reply = subprocess.run(self.argv, input=packet, env=self.env, capture_output=True, timeout=120)
         assert reply.returncode == 0, (command, reply.returncode, reply.stdout[:256])
         view = memoryview(reply.stdout)
@@ -115,7 +109,7 @@ class Helper:
         self.stat(revision)
 
     def publish(self, record, content):
-        op = str(uuid.uuid4())
+        op = uid()
         raw = encode(record)
         for kind, data in (("content", content), ("record", raw)):
             self.call("stage", dict(kind=kind, length=len(data), sha256=digest(data)), op, data)

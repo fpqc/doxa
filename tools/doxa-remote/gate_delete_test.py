@@ -4,20 +4,15 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import struct
 import subprocess as sp
 import sys
 import tempfile
 
 from gate_test import call, device, stage
 from link_test import Fixture, public
-import test as book
-from test import encode, sha, uid
+import remote_fixture as book
+from remote_fixture import encode, sha, uid, v7
 
-
-def v7():
-    value = uid()
-    return value[:14] + '7' + value[15:]
 
 
 def descriptor(raw):
@@ -154,7 +149,7 @@ def parity(f):
 def frame(f):
     body = encode(dict(protocol="1.0", requestId=uid(), libraryId=book.library,
                        command="delete", expectedAccessRevision=1, operationId=f.op, args=f.args))
-    return struct.pack(">I", len(body)) + body
+    return book.frame(body)
 
 
 def metadata_after_intent(base, keys, dirty):

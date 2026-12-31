@@ -9,18 +9,17 @@ import sys
 import tempfile
 import time
 
-import test as book
+import remote_fixture as book
 from ssh_fixture import managed_parts, server
-from test import encode as canonical, sha, uid
+from remote_fixture import encode as canonical, sha, uid
 
 
 def packet(command, library, args=None, **fields):
     if command in ("stage", "commit", "delete", "replace", "invite", "invitation", "confirm", "cancel", "revoke device"):
         fields.setdefault("expectedAccessRevision", 1)
-    data = json.dumps(dict(protocol="1.0", requestId=uid(), command=command,
-                           libraryId=library, args=args or {}, **fields),
-                      sort_keys=True, separators=(",", ":")).encode()
-    return struct.pack(">I", len(data)) + data
+    data = canonical(dict(protocol="1.0", requestId=uid(), command=command,
+                          libraryId=library, args=args or {}, **fields))
+    return book.frame(data)
 
 
 def reply(process, success=True, *, raw=b""):

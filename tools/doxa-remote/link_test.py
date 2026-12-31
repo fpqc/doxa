@@ -1,6 +1,5 @@
 """Cloud 3.4 regression checks. Only disposable libraries and generated test identities."""
 import base64
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -14,7 +13,7 @@ import time
 
 from gate_test import call, device, grant
 from ssh_fixture import managed_parts
-from test import uid, library
+from remote_fixture import encode, frame, library, sha, uid
 
 
 def public(base, name):
@@ -26,9 +25,9 @@ def public(base, name):
 def packet(command, args, **extra):
     if command in ("stage", "commit", "delete", "replace", "invite", "invitation", "invitations", "confirm", "cancel", "revoke device"):
         extra.setdefault("expectedAccessRevision", 1)
-    data = json.dumps(dict(protocol="1.0", libraryId=library, requestId=uid(), command=command, args=args, **extra),
-                      ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
-    return struct.pack(">I", len(data)) + data
+    data = encode(dict(protocol="1.0", libraryId=library, requestId=uid(), command=command, args=args, **extra),
+                  ensure_ascii=False)
+    return frame(data)
 
 
 class Fixture:
@@ -178,7 +177,7 @@ class Fixture:
         valid = packet("invite", self.approve)
         duplicate = valid[4:].replace(b'"approved":true', b'"approved":true,"approved":true')
         for bad in (valid[:3], valid[:-1], valid + b"extra", struct.pack(">I", 65537),
-                    struct.pack(">I", len(duplicate)) + duplicate,
+                    frame(duplicate),
                     packet("invite", dict(self.approve, label="extra")),
                     packet("invite", dict(self.approve, approved="true"))):
             self.invoke(self.issuer, bad, deny=True)
@@ -465,7 +464,7 @@ def account_transactions(f):
             assert f.managed.read_bytes() == kept + row
         for comment, ending in (("", b""), ("Setup • laptop", b"\n"), ("doxa-setup@example", b"\n")):
             row = plain + (b" " if comment else b"") + comment.encode() + ending
-            digest = hashlib.sha256(row).hexdigest()
+            digest = sha(row)
             f.managed.write_bytes(kept + row)
             tx("inspect-setup", fields, expected=b"I" + digest.encode() + b"\n" +
                base64.b64encode(comment.encode()) + b"\n")

@@ -17,19 +17,20 @@ import uuid
 
 from ssh_fixture import server, sftp_server
 import test as t
+from remote_fixture import encode, sha
 
 
 def exercise(base):
     binary = Path(t.exe[0]).resolve()
     assert binary.name == "x86_64-unknown-linux-musl"
     payload = binary.read_bytes()
-    path = base / ".local/lib/doxa-remote" / t.sha(payload) / "doxa-remote"
+    path = base / ".local/lib/doxa-remote" / sha(payload) / "doxa-remote"
     path.parent.mkdir(parents=True)
     path.write_bytes(payload)
     path.chmod(0o700)
     t.exe = [str(path)]
-    t.record = t.encode(dict(json.loads(t.record), format="EPUB", originalFilename="test.epub"))
-    t.scope["recordDigest"] = t.sha(t.record)
+    t.record = encode(dict(json.loads(t.record), format="EPUB", originalFilename="test.epub"))
+    t.scope["recordDigest"] = sha(t.record)
     plain = "--sftp" in sys.argv
     admin = "--admin" in sys.argv
     if admin and not plain:

@@ -12,8 +12,8 @@ from gate_test import call, device, stage
 from gate_delete_test import publish
 from link_test import Fixture, public, packet
 from role_test import assignment, key
-import test as book
-from test import uid, encode, sha
+import remote_fixture as book
+from remote_fixture import uid, encode, sha
 
 
 def plan(f):

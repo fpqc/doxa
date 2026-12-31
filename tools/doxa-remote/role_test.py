@@ -7,8 +7,8 @@ import tempfile
 
 from gate_test import device, call, profile_files, publication, stage
 from link_test import Fixture, packet, public
-import test as book
-from test import uid
+import remote_fixture as book
+from remote_fixture import uid
 
 
 def assignment(blob, role="friend", profile=None):
