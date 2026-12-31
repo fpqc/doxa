@@ -47,9 +47,7 @@ enum class Architecture(val target:String, val helperName:String) {
 @ConsistentCopyVisibility
 data class Artifact internal constructor(
     val architecture:Architecture, val version:String, val buildId:String, val size:Int, val digest:String
-) {
-    val path get()=".local/lib/doxa-remote/$digest/doxa-remote"
-}
+)
 
 /** Asset paths are selected from a closed target set. The APK supplies the trust anchor. */
 class HelperBundle(private val open:(String)->InputStream) {

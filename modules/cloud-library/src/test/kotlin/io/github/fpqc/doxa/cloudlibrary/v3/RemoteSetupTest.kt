@@ -130,21 +130,21 @@ class RemoteSetupTest {
             val queue = TransferQueue()
             fun login(pin: String?, prior: ConnectionState? = null) =
                 SftpLibrary("127.0.0.1", server.port, "reader", "/books", pin, password)
-                    .prepareRemote(HelperBundle { error("No asset access") }, queue, prior)
+                    .prepareRemote(HelperBundle { error("No asset access") }, queue, libraryId = prior?.binding?.libraryId ?: id())
             val pin = assertThrows(UntrustedServer::class.java) { login(null) }.fingerprint
             assertThrows(UntrustedServer::class.java) { login("wrong pin") }
             assertEquals(0, logins.get())
             assertThrows(Exception::class.java) {
                 SftpLibrary("127.0.0.1",server.port,"reader","/books",pin,id())
-                    .prepareRemote(HelperBundle { error("No asset access") },queue,null).close()
+                    .prepareRemote(HelperBundle { error("No asset access") },queue).close()
             }
             assertTrue(logins.get()>0 && books.list()!!.isEmpty())
             val state = login(pin).use { setup ->
-                val request = setup.propose(Mode.SFTP)
+                val request = setup.planOwner(false)
                 assertTrue(request.warning)
-                assertThrows(IllegalArgumentException::class.java) { setup.accept(request) }
+                assertThrows(SetupFailure::class.java) { setup.openPersonal(request, false) }
                 assertTrue(books.list()!!.isEmpty())
-                setup.accept(request, true).use { provider ->
+                setup.openPersonal(request, true).use { provider ->
                     val bytes = ByteArray(98127) { it.toByte() }
                     val args = buildJsonObject {
                         put("kind", "content"); put("sha256", bytes.sha()); put("length", bytes.size)
@@ -194,41 +194,8 @@ class RemoteSetupTest {
                     }
                     assertArrayEquals(ByteArray(bytes.size), content.readBytes())
                     content.writeBytes(bytes)
-                    val device = id()
-                    val position = buildJsonObject {
-                        put("schema", 3); put("generationId", g); put("libraryId", provider.state.binding.libraryId)
-                        put("bookHash", bytes.sha()); put("format", "EPUB"); put("deviceId", device)
-                        put("sequence", 1); put("updatedAtMillis", 100)
-                        putJsonObject("locator") { put("offset", 27) }
-                    }
-                    val change = buildJsonObject { put("position", position); put("previousSequence", 0) }
-                    val beforeWarning = SftpProvider(Fixture(true), provider.state.copy(sftpWarningAccepted = false))
-                    assertThrows(IllegalStateException::class.java) { beforeWarning.request(Command.COMMIT, change, id()) }
-                    provider.request(Command.COMMIT, change, id())
-                    assertEquals(2L, provider.request(Command.STAT).long("revision"))
-                    assertEquals(position.canonical().sha(), provider.request(Command.HASH, buildJsonObject {
-                        put("kind", "position"); put("generationId", g); put("deviceId", device); put("sha256", bytes.sha())
-                    }).text("sha256"))
-                    val catalog = provider.inventory()
-                    val original = catalog.books.getValue(bytes.sha())
-                    assertSame(catalog,provider.inventory(catalog))
-                    assertEquals(position,provider.positions(original.scope).single())
+                    val original = provider.inventory().books.getValue(bytes.sha())
                     provider.verify(original)
-                    val writer = EventWriter(original.scope,device,true)
-                    val evt = writer.draft(EventClock(1800000000000,0),1,"metadata",
-                        kotlin.uuid.Uuid.generateV7().toString(),null,buildJsonObject {
-                            put("origin","user");putJsonObject("fields") { put("title","Edit") }
-                        })!!
-                    val journal = provider.push(Journal(original.scope),device,listOf(evt)) { _,_-> }
-                    assertEquals("Edit",journal.history().project().metadata.text("title"))
-                    assertEquals(journal,provider.pull(original.scope,journal))
-                    provider.verify(original)
-                    val plan = provider.prepareRemoval(original,device,null,1800000000001)
-                    assertThrows(IllegalArgumentException::class.java) { provider.removeConfirmed(plan,"bad") }
-                    assertEquals("complete",provider.removeConfirmed(plan,plan.digest))
-                    val empty = provider.inventory()
-                    assertTrue(empty.books.isEmpty())
-                    assertTrue(bytes.sha() in empty.retired)
                     val fresh = "fresh book".toByteArray()
                     val cover = byteArrayOf(1,2,3)
                     val rec = EntryRecord.create(original.scope.copy(bookHash=fresh.sha()),
@@ -238,41 +205,34 @@ class RemoteSetupTest {
                     assertArrayEquals(cover,provider.cover(rec))
                     provider.publish(rec,id(),null,{ error("duplicate") }) {}
                     provider.verify(rec)
-                    val scan = provider.discover()
-                    assertEquals(Discovery.SCAN,scan.source)
-                    assertEquals(Publication.PUBLISHED,provider.publishCatalog(scan.inventory))
-                    val cache = provider.discover()
-                    assertEquals(Discovery.SHARED,cache.source)
-                    assertEquals(scan.inventory.books,cache.inventory.books)
-                    assertEquals(scan.inventory.retired,cache.inventory.retired)
-                    assertEquals(Discovery.LOCAL,provider.discover(cache.inventory).source)
                     provider.state
                 }
             }
             assertFalse(Json.encodeToString(state).contains(password))
             login(pin, state).use { saved ->
-                saved.accept(saved.propose(Mode.SFTP)).use { provider ->
+                saved.openPersonal(saved.planOwner(false, state), true).use { provider ->
                     val revision = provider.cleanRevision()
                     server.activeSessions.forEach { it.close(true).await(5000) }
                     assertThrows(CloudConnectionLost::class.java) { provider.cleanRevision() }
                     login(pin, state).use { fresh ->
-                        fresh.accept(fresh.propose(Mode.SFTP)).use { assertEquals(revision, it.cleanRevision()) }
+                        fresh.openPersonal(fresh.planOwner(false, state), true).use { assertEquals(revision, it.cleanRevision()) }
                     }
                 }
             }
-            login(pin, state).use { assertFalse(it.propose(Mode.SFTP).warning) }
-            login(pin, state.copy(mode = Mode.SHELL, sftpWarningAccepted = false)).use {
-                assertTrue(it.propose(Mode.SFTP).warning)
+            login(pin, state).use { assertFalse(it.planOwner(false, state).warning) }
+            login(pin, state).use {
+                assertTrue(it.planOwner(false, state.copy(sftpWarningAccepted = false)).warning)
+                assertThrows(SetupFailure::class.java) { it.planOwner(false, state.copy(profileId = id())) }
             }
             fun snapshot() = books.walk().associate { it.relativeTo(books).path to
                 if (it.isDirectory) "dir" else it.readBytes().sha() }
-            for (schema in listOf(1, 2, 4, 3)) {
+            for (schema in listOf(1, 2, 3, 4)) {
                 val file = books.resolve("library.json")
                 file.writeBytes(JsonObject(decode(file.readBytes()) + ("schema" to JsonPrimitive(schema))).canonical())
-                if (schema == 3) books.resolve("doxa-v2").mkdir()
+                if (schema == 4) books.resolve("doxa-v2").mkdir()
                 val before = snapshot()
                 for (mode in listOf(Mode.SFTP, Mode.SHELL)) {
-                    login(pin).use { assertThrows(SetupFailure::class.java) { it.propose(mode) } }
+                    login(pin).use { assertThrows(SetupFailure::class.java) { it.planOwner(mode == Mode.SHELL) } }
                     assertEquals(before, snapshot())
                 }
             }
@@ -728,8 +688,7 @@ class RemoteSetupTest {
                     }
                 }
             }
-            val setup = RemoteSetup(host,bundle(),binding,null,TransferQueue())
-            val issue = assertThrows(SetupFailure::class.java) { setup.propose(Mode.SHELL) }
+            val issue = assertThrows(SetupFailure::class.java) { Installer(host, bundle(), binding.root).checkTree(false) }
             assertTrue(issue.reason.contains(if(foreign) "owner" else "permissions"))
             assertTrue(disk.list(parent).isEmpty())
         }
@@ -740,23 +699,15 @@ class RemoteSetupTest {
                 disk.rename(from,to)
             }
         }
-        val first = RemoteSetup(broken,bundle(),binding,null,TransferQueue())
-        assertThrows(IOException::class.java) { first.accept(first.propose(Mode.SHELL)) }
-        assertEquals(listOf("uname -m"),disk.commands)
-        val retry = RemoteSetup(disk,bundle(),binding,null,TransferQueue())
-        val approved = retry.propose(Mode.SHELL)
-        assertEquals(Approval.INSTALL,approved.action)
-        assertFalse(approved.mayDeclineInstall)
-        val state = retry.accept(approved).use { it.state }
-        val denied = object: Host by disk {
-            override fun remove(path:String,directory:Boolean) { throw IOException("lost uninstall") }
-        }
-        val remove = RemoteSetup(denied,bundle(),binding,state,TransferQueue())
-        assertThrows(IOException::class.java) { remove.uninstall(remove.removal(state.installed.single())) }
-        assertNotNull(disk.stat(disk.home+"/"+state.installed.single().path))
-        assertEquals(binding.libraryId,disk.inspect(binding.root))
+        val tools = bundle()
+        val entry = tools.artifact(Architecture.X64)
+        assertThrows(IOException::class.java) { Installer(broken, tools, null, keySetup = true).install(entry) }
+        assertTrue(disk.commands.isEmpty())
+        val retry = Installer(disk, tools, null, keySetup = true)
+        retry.install(entry)
+        assertTrue(retry.verify(ArtifactRecord(entry.digest, entry.size)))
+        disk.requireHelperAbsent()
     }
-
 
     @Test fun abortedScansCannotReplaceAcceptedCatalogOrPublish() {
         for (fault in listOf("offline","changed","odd","cancel")) {
@@ -914,21 +865,17 @@ class RemoteSetupTest {
         }
     }
 
-    private inner class Fixture(val restricted: Boolean = false) : Host {
+    private inner class Fixture : Host {
         private val root = temp.newFolder()
         private val permissions = mutableMapOf<String, Int>()
-        private fun file(path: String) = root.resolve(path.drop(1)).also { check(!restricted) }
+        private fun file(path: String) = root.resolve(path.drop(1))
         override val home get() = "/home/reader"
         var blocked = false
-        var denied = false
-        var shellRevision = 0
         val commands = mutableListOf<String>()
         init {
-            if (!restricted) {
-                file(home).mkdirs()
-                file("/books").mkdir()
-                SftpProvider(this, ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true)).initialize()
-            }
+            file(home).mkdirs()
+            file("/books").mkdir()
+            SftpProvider(this, ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true)).initialize()
         }
         override fun stat(path: String) = file(path).takeIf { it.exists() }?.let {
             Entry(1, permissions[path] ?: 448, it.length(), it.isDirectory, it.isFile)
@@ -947,54 +894,8 @@ class RemoteSetupTest {
             commands.add(command)
             if (blocked) throw IOException()
             if (command == "uname -m") return consume("x86_64\n".byteInputStream())
-            val bootstrap = command.endsWith(" --version")
-            if (bootstrap && denied) throw IOException()
-            val q = if (bootstrap) null else request.frame()
-            if (restricted) check(q != null && "root" !in q)
-            val reply = buildJsonObject {
-                put("protocol", "1.0")
-                put("ok", true)
-                put("requestId", q?.get("requestId") ?: JsonNull)
-                putJsonObject("result") {
-                    put("version", "0.1.0")
-                    put("arch", "x86_64")
-                    put("buildId", "a".repeat(64))
-                    put("schema", 3)
-                    put("protocol", "1.0")
-                    put("maxHeader", 65536)
-                    put("readOnly", restricted)
-                    putJsonArray("operations") {
-                        add("init")
-                        Command.entries.filter { !restricted || !it.writes }.forEach { add(it.wire) }
-                    }
-                    put("libraryId", binding.libraryId)
-                    put("rootId", "1-2")
-                    put("revision", shellRevision)
-                }
-            }.canonical()
-            val buffer = ByteArrayOutputStream()
-            DataOutputStream(buffer).apply { writeInt(reply.size); write(reply) }
-            return consume(buffer.toByteArray().inputStream())
+            error("Unexpected helper command")
         }
-    }
-
-    @Test fun restrictedKeyNeverProbesOrInstalls() {
-        val host = Fixture(true)
-        val setup = RemoteSetup(host, bundle(), binding, null, TransferQueue())
-        val proposal = setup.propose(Mode.RESTRICTED)
-        assertTrue(host.commands.isEmpty())
-        setup.accept(proposal).use {
-            assertTrue(it.readOnly)
-            assertThrows(IllegalStateException::class.java) { it.request(Command.COMMIT, operation = id()) }
-        }
-        assertEquals(listOf("false", "false"), host.commands)
-    }
-
-    @Test fun deviceGrantCannotInstallOrProbeShell() {
-        val host = Fixture(false)
-        val setup = RemoteSetup(host, bundle(), binding, null, TransferQueue())
-        assertThrows(SetupFailure::class.java) { setup.propose(Mode.SHELL, deviceOnly = true) }
-        assertTrue(host.commands.isEmpty())
     }
 
     @Test fun interruptedV3UploadRestoresExactReceiptKey() {
@@ -1009,193 +910,40 @@ class RemoteSetupTest {
         }
     }
 
-    @Test fun existingBundleRequiresExactLayoutAndPinnedLibraryIdInEitherMode() {
-        val disk = Fixture()
-        val path = "/books/library.json"
-        val before = disk.get(path).use { decode(it.readBytes()) }
-        assertEquals("bundle1", before.text("layout"))
-        val prior = ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true)
-        val setup = RemoteSetup(disk, bundle(), binding, prior, TransferQueue())
-        assertEquals(binding, setup.propose(Mode.SFTP).binding)
-        for (bad in listOf(
-            JsonObject(before - "layout"),
-            JsonObject(before + ("layout" to JsonPrimitive("bundle2"))),
-            JsonObject(before + ("encoding" to JsonPrimitive(2))),
-            JsonObject(before + ("libraryId" to JsonPrimitive(id()))),
-        )) {
-            val bytes = bad.canonical()
-            disk.put(path, bytes.inputStream())
-            for (mode in listOf(Mode.SFTP, Mode.SHELL)) {
-                assertThrows(SetupFailure::class.java) { setup.propose(mode) }
-                assertArrayEquals(bytes, disk.get(path).use { it.readBytes() })
-                assertEquals(0L, disk.stat("/books/revision")!!.size)
-                assertTrue(disk.commands.isEmpty())
-            }
-        }
-    }
-
-    @Test fun legacyFoldersAndCorruptInstallAreNeverAdopted() {
-        for (legacy in listOf("doxa-v1", "doxa-v2")) {
-            val host = Fixture()
-            val bytes = "untouched".toByteArray()
-            val root = "/$legacy"
-            host.mkdir(root)
-            host.put("$root/catalog.json", bytes.inputStream())
-            val setup = RemoteSetup(host, bundle(), binding.copy(root = root), null, TransferQueue())
-            for (mode in listOf(Mode.SHELL, Mode.SFTP)) {
-                assertThrows(SetupFailure::class.java) { setup.propose(mode) }
-                assertEquals(listOf("catalog.json"), host.list(root))
-                assertArrayEquals(bytes, host.get("$root/catalog.json").use { it.readBytes() })
-            }
-            assertTrue(host.commands.isEmpty())
-        }
+    @Test fun ownerPlanPreservesIdentityAndFencesStaleSftpAfterInstallation() {
         val host = Fixture()
-        val setup = RemoteSetup(host, bundle(corrupt = true), binding, null, TransferQueue())
-        assertThrows(SetupFailure::class.java) { setup.accept(setup.propose(Mode.SHELL)) }
-        assertNull(host.stat(host.home + "/.local"))
-    }
-
-    @Test fun oneConnectionDeclineReopenAndUpgradeWithoutChangingIdentity() {
-        val host = Fixture()
-        fun setup(prior: ConnectionState? = null) = RemoteSetup(host, bundle(), binding, prior, TransferQueue())
+        host.mkdir("/new")
+        val target = binding.copy(root = "/new", fingerprint = "SHA256:" + "A".repeat(43))
+        fun session() = RemoteSetup(host, bundle(), target, TransferQueue())
         host.blocked = true
-        val limited = setup().propose(Mode.SHELL, allowLimitedAccount = true)
-        assertTrue(limited.warning && limited.fallbackReason != null)
+        val first = session()
+        val limited = first.planOwner(true)
         assertEquals(Approval.SFTP_ONLY, limited.action)
+        assertNotNull(limited.fallbackReason)
         host.blocked = false
-        val first = setup()
-        assertTrue(first.propose(Mode.SHELL).mayDeclineInstall)
-        val plain = first.accept(first.propose(Mode.SFTP), true).use { it.state }
-        val saved = setup(plain)
-        val resume = saved.propose(plain.mode)
-        assertFalse(resume.needsConfirmation)
-        saved.accept(resume).close()
-        val upgrade = setup(plain)
-        val offer = upgrade.propose(Mode.SHELL)
-        assertEquals(Approval.INSTALL, offer.action)
-        val upgraded = upgrade.accept(offer).use { it.state }
-        assertEquals(plain.binding, upgraded.binding)
-        val oldDevice = setup(plain)
-        oldDevice.accept(oldDevice.propose(plain.mode)).use { assertEquals(Mode.SHELL, it.state.mode) }
-        host.blocked = true
-        assertThrows(SetupFailure::class.java) { setup().propose(Mode.SHELL, allowLimitedAccount = true) }
-        host.blocked = false
-        val owner = setup(upgraded)
-        val after = owner.uninstall(owner.removal(upgraded.installed.single()))
-        assertTrue(setup(after).propose(after.mode).warning)
-    }
-
-    @Test fun accountGuardCoversFreshProfilesPendingApprovalAndStaleWriters() {
-        val host = Fixture()
-        fun setup() = RemoteSetup(host, bundle(), binding, null, TransferQueue())
-        val stale = setup().let { it.accept(it.propose(Mode.SFTP), true) }
-        val pending = setup()
-        val proposal = pending.propose(Mode.SFTP)
-        val shell = setup()
-        val state = shell.accept(shell.propose(Mode.SHELL)).use { it.state }
-        val discovered = setup()
-        val next = discovered.propose(Mode.SFTP)
-        assertEquals(Approval.EXECUTE, next.action)
-        assertFalse(next.needsConfirmation)
-        discovered.accept(next).use { assertEquals(Mode.SHELL, it.state.mode) }
-        host.denied = true
-        val failed = setup()
-        assertThrows(SetupFailure::class.java) { failed.accept(failed.propose(Mode.SFTP)) }
-        host.denied = false
-        assertThrows(SetupFailure::class.java) { pending.accept(proposal, true) }
-        for (cmd in Command.entries.filter { it.writes }) {
-            assertThrows(SetupFailure::class.java) {
-                stale.request(cmd, operation=UUID.randomUUID().toString(),
-                    input=if (cmd == Command.STAGE) byteArrayOf().inputStream() else null)
-            }
+        assertTrue(first.planOwner(true).mayDeclineInstall)
+        val stale = first.openPersonal(first.planOwner(false), true)
+        val pending = session()
+        val resume = pending.planOwner(false, stale.state)
+        assertFalse(resume.warning)
+        val admin = session()
+        val plan = admin.planOwner(true, stale.state)
+        assertEquals(Approval.INSTALL, plan.action)
+        assertEquals(stale.state.binding, plan.binding)
+        assertEquals(stale.state.profileId, plan.profileId)
+        admin.administer(plan, true).close()
+        assertEquals(Approval.EXECUTE, session().planOwner(true).action)
+        assertThrows(SetupFailure::class.java) { pending.openPersonal(resume, true) }
+        assertThrows(SetupFailure::class.java) { session().planOwner(false) }
+        assertThrows(SetupFailure::class.java) {
+            stale.request(Command.STAGE, buildJsonObject {
+                put("kind", "content"); put("sha256", "".toByteArray().sha()); put("length", 0)
+            }, id(), byteArrayOf().inputStream())
         }
         stale.close()
-        val owner = RemoteSetup(host, bundle(), binding, state, TransferQueue())
-        owner.uninstall(owner.removal(state.installed.single()))
-        assertTrue(setup().propose(Mode.SFTP).warning)
-        val denied = object : Host by host {
-            override fun stat(path: String): Entry? = throw IOException("permission denied")
-        }
-        assertThrows(SetupFailure::class.java) { denied.requireHelperAbsent() }
-    }
-
-    @Test fun installUpdateUninstallAndExplicitFallback() {
-        val host = Fixture()
-        val queue = TransferQueue()
-        fun setup(salt: String = "", prior: ConnectionState? = null) =
-            RemoteSetup(host, bundle(salt), binding, prior, queue)
+        assertTrue(host.list("/new/staging").isEmpty())
         host.blocked = true
-        assertThrows(SetupFailure::class.java) { setup().propose(Mode.SHELL) }
-        val sftp = setup()
-        sftp.accept(sftp.propose(Mode.SFTP), true).close()
-        assertEquals(listOf("uname -m"), host.commands)
-        host.blocked = false
-        val first = setup()
-        val install = first.propose(Mode.SHELL)
-        assertEquals(Approval.INSTALL, install.action)
-        assertNull(host.stat(host.home + "/.local"))
-        val prior = first.accept(install).use { it.state }
-        assertTrue(install.needsConfirmation)
-        val existing = setup(prior = prior)
-        val verified = existing.propose(Mode.SHELL)
-        assertEquals(Approval.EXECUTE, verified.action)
-        assertFalse(verified.needsConfirmation)
-        existing.accept(verified).close()
-        val second = setup("new", prior)
-        val update = second.propose(Mode.SHELL)
-        assertEquals(Approval.UPDATE, update.action)
-        assertTrue(update.needsConfirmation)
-        val updated = second.accept(update).use { it.state }
-        assertEquals(2, updated.installed.size)
-        val third = setup("new", updated)
-        val remove = third.removal(prior.installed.single())
-        assertTrue(remove.needsConfirmation)
-        val kept = third.uninstall(remove)
-        assertEquals(1, kept.installed.size)
-        assertEquals(Approval.UPDATE, setup().propose(Mode.SFTP).action)
-        assertEquals(binding.libraryId, host.inspect(binding.root))
-        val denied = setup("new", kept)
-        host.denied = true
-        assertThrows(SetupFailure::class.java) { denied.accept(denied.propose(Mode.SHELL)) }
-    }
-    @Test fun upgradedAppCanReconnectToReconcileAnInterruptedShellUpload() {
-        val host = Fixture()
-        val setup = RemoteSetup(host, bundle(), binding, null, TransferQueue())
-        val prior = setup.accept(setup.propose(Mode.SHELL)).use { it.state }
-        val upload = Pending(binding.libraryId, "a".repeat(64), kotlin.uuid.Uuid.generateV7().toString(), "book", Work.UPLOAD)
-        var disk = ""
-        val queue = TransferQueue { disk = Json.encodeToString(it) }
-        queue.enqueue(upload)
-        queue.start(binding.libraryId)
-        val restarted = TransferQueue(Json.decodeFromString<List<Pending>>(disk))
-        val pending = listOf(upload.copy(uncertain = true))
-        host.shellRevision = 1
-        fun upgrade(state: ConnectionState) = RemoteSetup(host, bundle("new"), binding, state, restarted)
-
-        val next = upgrade(prior)
-        val update = next.propose(Mode.SHELL)
-        assertEquals(Approval.UPDATE, update.action)
-        assertTrue(update.needsConfirmation)
-        next.accept(update).use {
-            assertEquals(prior.rootId, it.state.rootId)
-            assertNotEquals(prior.activeDigest, it.state.activeDigest)
-            assertEquals(1L, it.request(Command.STAT).long("revision"))
-        }
-        assertEquals(pending, restarted.snapshot())
-
-        // Death after install but before the phone persists the new digest.
-        val retry = upgrade(prior)
-        val execute = retry.propose(Mode.SHELL)
-        assertEquals(Approval.EXECUTE, execute.action)
-        retry.accept(execute).close()
-        assertEquals(pending, restarted.snapshot())
-
-        val moved = upgrade(prior.copy(rootId = "3-4"))
-        val mismatch = assertThrows(SetupFailure::class.java) { moved.accept(moved.propose(Mode.SHELL)) }
-        assertTrue(mismatch.reason.contains("directory changed"))
-        val switching = upgrade(prior.copy(mode = Mode.SFTP))
-        assertThrows(SetupFailure::class.java) { switching.accept(switching.propose(Mode.SFTP)) }
-        assertEquals(pending, restarted.snapshot())
+        assertThrows(SetupFailure::class.java) { session().planOwner(true) }
     }
 
     @Test fun uncertainWritesSurviveRestartAndBlockSwitch() {

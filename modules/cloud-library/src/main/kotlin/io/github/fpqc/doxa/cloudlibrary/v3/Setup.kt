@@ -37,7 +37,6 @@ import java.util.UUID
 )
 @Serializable data class ArtifactRecord(val digest:String,val length:Int) {
     init { require(hashName.matches(digest)&&length in 1..16777216) }
-    val path get()=".local/lib/doxa-remote/$digest/doxa-remote"
 }
 
 const val SINGLE_WRITER_WARNING="This server cannot prevent simultaneous writes. Use only one device at a time to make changes, including in Shell mode."
@@ -92,18 +91,7 @@ internal fun Host.inspect(root:String):String? {
     return meta.text("libraryId").also { require(uuidName.matches(it)) }
 }
 
-enum class Approval { INSTALL, UPDATE, EXECUTE, SFTP_ONLY, FORCED, UNINSTALL }
-class Proposal internal constructor(
-    val action:Approval,val binding:Binding,val artifact:Artifact?,val createsLibrary:Boolean,
-    val warning:Boolean,val removal:ArtifactRecord?=null, val fallbackReason:String?=null,
-    val mayDeclineInstall:Boolean=false
-) {
-    // Verification and the capabilities handshake still run in accept().
-    val needsConfirmation get() = createsLibrary || warning || when (action) {
-        Approval.INSTALL, Approval.UPDATE, Approval.UNINSTALL -> true
-        Approval.EXECUTE, Approval.FORCED, Approval.SFTP_ONLY -> false
-    }
-}
+enum class Approval { INSTALL, EXECUTE, SFTP_ONLY }
 
 // An account can need a key before a library exists. Keep the standalone utility
 // outside BASE: the presence of library executables fences personal SFTP.
@@ -165,51 +153,39 @@ internal class Installer(private val host:Host,private val bundle:HelperBundle,p
         host.rename(tmp,destination)
         require(verify(rec))
     }
-    fun uninstall(record:ArtifactRecord) {
-        check(!keySetup)
-        require(verify(record))
-        val file="$home/${record.path}"
-        host.remove(file,false)
-        val parent=file.substringBeforeLast('/')
-        if(host.list(parent).isNotEmpty()) throw SetupFailure("Version directory still contains files")
-        host.remove(parent,true)
-        require(host.stat(parent)==null)
-    }
+
 }
 
 class RemoteSetup internal constructor(
     internal val host:Host,internal val bundle:HelperBundle,internal val endpoint:Binding,
-    private val prior:ConnectionState?,private val queue:TransferQueue
+    private val queue:TransferQueue
 ):Closeable {
-    private val installer=Installer(host,bundle,endpoint.root)
-    private var pending:Proposal?=null
     private var active=false
-    init { require(prior==null||prior.binding==endpoint) }
 
     internal fun openGate(grant: GateGrant): GateProvider = queue.handoff(reconnect = true) {
-        check(!active && pending == null && prior == null && grant.owner.binding == endpoint)
+        check(!active && grant.owner.binding == endpoint)
         GateProvider.open(host, grant).also { it.checkPending(queue.snapshot()); active = true }
     }
 
     internal fun enroll(link: LinkIdentity, grant: GateGrant, label: String) = queue.handoff {
-        check(!active && pending == null && prior == null && link.owner.binding == endpoint)
+        check(!active && link.owner.binding == endpoint)
         claimDevice(host, link, grant, label)
     }
 
     internal fun <T> inspectHandoff(block: () -> T): T = queue.handoff {
-        check(!active && pending == null && prior == null)
+        check(!active)
         block()
     }
 
     internal fun gateAdmin(installApproved: Boolean = false): GateAdmin = queue.handoff {
-        check(!active && pending == null && prior == null)
+        check(!active)
         GateAdmin(host, endpoint) { host.keyTool(bundle, installApproved) }.also { active = true }
     }
 
     // Only a fresh, interactively approved Full-access connection can enter this path.
     internal fun ownerFallback(receipt: OwnerFallback, fullAccessApproved: Boolean, exclusive: Boolean,
                                recovery: FallbackPublication? = null): OwnerLibrary = queue.handoff {
-        check(!active && pending == null && prior == null && receipt.plan.owner.binding == endpoint)
+        check(!active && receipt.plan.owner.binding == endpoint)
         if (!fullAccessApproved) throw SetupFailure("Approve the Full-access key in Manage access first.")
         if (!exclusive) throw SetupFailure(SINGLE_WRITER_WARNING)
         OwnerLibrary.fallback(host, receipt, recovery).also { active = true }
@@ -218,77 +194,16 @@ class RemoteSetup internal constructor(
     // Explicit personal setup only. A failed helper connection never enters this path.
     internal fun personal(create: Boolean, acknowledged: Boolean, expected: OwnerIdentity? = null): OwnerLibrary =
         queue.handoff {
-            check(!active && pending == null && prior == null)
+            check(!active)
             if (!acknowledged) throw SetupFailure(SINGLE_WRITER_WARNING)
             OwnerLibrary.connect(host, endpoint, create, expected).also { active = true }
         }
 
-    fun deviceLauncher(proposal: Proposal): String? {
-        check(pending === proposal)
-        return proposal.artifact?.let { "${safePath(host.home)}/${it.path}" }
-    }
-
-    fun propose(mode:Mode, allowLimitedAccount:Boolean = false, deviceOnly:Boolean = false):Proposal {
-        check(!active)
-        pending=null
-        // A saved SFTP choice must not override an installation on another device.
-        // Forced keys never attempt file access or architecture detection.
-        val files = if (mode == Mode.RESTRICTED) emptyList() else host.helperFiles()
-        val discovered = files.isNotEmpty()
-        if (deviceOnly && (mode == Mode.SHELL || discovered))
-            throw SetupFailure("Cloud Librarian is installed. Set up a restricted Cloud Librarian device key for this library.")
-        val selected = if (discovered) Mode.SHELL else mode
-        val existing=if(mode==Mode.RESTRICTED) endpoint.libraryId else host.inspect(endpoint.root)
-        if(prior!=null && existing!=prior.binding.libraryId) throw SetupFailure("Library identity changed")
-        if (deviceOnly && existing != endpoint.libraryId)
-            throw SetupFailure("Device access needs the original library. Check the folder and library ID.")
-        val bound=endpoint.copy(libraryId=existing?:endpoint.libraryId)
-        val entry=if(selected==Mode.SHELL){
-            val arch = try {
-                val reply = try { host.execute("uname -m", byteArrayOf().inputStream()) { it.bounded(65) } }
-                    catch (_: Exception) { throw SetupFailure("SSH command execution is unavailable.") }
-                Architecture.detect(reply)
-            } catch (e: SetupFailure) {
-                if (discovered || !allowLimitedAccount) throw e
-                host.requireHelperAbsent()
-                return Proposal(Approval.SFTP_ONLY, bound, null, existing == null, true,
-                    fallbackReason = e.reason).also { pending = it }
-            }
-            bundle.artifact(arch)
-        }else null
-        val action=when(selected){
-            Mode.RESTRICTED->Approval.FORCED
-            Mode.SFTP->Approval.SFTP_ONLY
-            Mode.SHELL->when{
-                installer.verify(ArtifactRecord(entry!!.digest,entry.size))->Approval.EXECUTE
-                files.any { !it.startsWith(".stage-") } -> Approval.UPDATE
-                else->Approval.INSTALL
-            }
-        }
-        return Proposal(action,bound,entry,existing==null,selected==Mode.SFTP&&prior?.sftpWarningAccepted!=true,
-            mayDeclineInstall = action == Approval.INSTALL && !discovered)
-            .also { pending=it }
-    }
-    fun removal(record:ArtifactRecord):Proposal {
-        check(!active && prior!=null && record in prior.installed)
-        require(host.inspect(endpoint.root)==endpoint.libraryId && installer.verify(record))
-        return Proposal(Approval.UNINSTALL,endpoint,null,false,false,record).also { pending=it }
-    }
-    fun uninstall(approved:Proposal):ConnectionState=queue.handoff {
-        check(pending===approved&&approved.action==Approval.UNINSTALL)
-        pending=null
-        val rec=requireNotNull(approved.removal)
-        val state=requireNotNull(prior)
-        installer.uninstall(rec)
-        val remaining = host.helperFiles().isNotEmpty()
-        state.copy(installed=state.installed-rec, activeDigest=state.activeDigest?.takeUnless { it==rec.digest },
-            mode = if (remaining) Mode.SHELL else Mode.SFTP, sftpWarningAccepted = false)
-    }
     /** One pinned SSH session for setup. Approval is scoped to the exact inspected proposal. */
     private var ownerPlan: OwnerPlan? = null
 
     fun planOwner(offerHelper: Boolean, saved: ConnectionState? = null): OwnerPlan {
-        check(!active && prior == null && pending == null)
+        check(!active)
         ownerPlan = null
         return inspectOwner(host, bundle, endpoint, offerHelper, saved).also { ownerPlan = it }
     }
@@ -318,78 +233,5 @@ class RemoteSetup internal constructor(
                 .also { active = true }
         }
 
-    private fun reconnect(p: Proposal) = prior != null && prior.binding == p.binding && when (prior.mode) {
-        Mode.SFTP -> p.action == Approval.SFTP_ONLY
-        Mode.RESTRICTED -> p.action == Approval.FORCED
-        // A new app bundle can replace the helper without changing transports.
-        // Let the same pinned root reconnect to query status after an interrupted
-        // write. accept() still verifies the new binary, protocol and remote root.
-        Mode.SHELL -> when (p.action) {
-            Approval.EXECUTE -> p.artifact?.digest == prior.activeDigest || prior.rootId != null
-            Approval.UPDATE -> prior.rootId != null
-            else -> false
-        }
-    }
-    fun accept(approved:Proposal,acknowledged:Boolean=false):RemoteProvider=queue.handoff(reconnect(approved)) {
-        check(!active && pending===approved && approved.action!=Approval.UNINSTALL)
-        require(!approved.warning||acknowledged)
-        pending=null
-        val binding=approved.binding
-        val forced=approved.action==Approval.FORCED
-        if(!forced) require(host.inspect(binding.root)==if(approved.createsLibrary)null else binding.libraryId)
-        val installed=prior?.installed.orEmpty()
-        val mode=when(approved.action){
-            Approval.SFTP_ONLY->Mode.SFTP
-            Approval.FORCED->Mode.RESTRICTED
-            else->Mode.SHELL
-        }
-        val state=ConnectionState(binding,mode,approved.artifact?.digest,
-            mode==Mode.SFTP && (prior?.sftpWarningAccepted==true||approved.warning&&acknowledged),installed,prior?.rootId)
-        val provider=if(mode==Mode.SFTP){
-            host.requireHelperAbsent()
-            SftpProvider(host,state).also { if(approved.createsLibrary) it.initialize() }
-        }else{
-            // A restricted key ignores the command. Never probe CPU, SFTP or install through it.
-            val entry=approved.artifact?:bundle.artifact(Architecture.X64)
-            val client=Shell(host,entry,forced)
-            var artifacts=installed
-            if(!forced){
-                val rec=ArtifactRecord(entry.digest,entry.size)
-                if(approved.action!=Approval.EXECUTE) installer.install(entry)
-                require(installer.verify(rec))
-                val version=try {client.bootstrap()}catch(_:Exception){
-                    throw SetupFailure("Helper execution failed. Check execution permissions. SFTP-only is blocked while the helper is installed.")
-                }
-                require(version.text("version")==entry.version&&version.text("arch")==entry.architecture.helperName)
-                artifacts=(artifacts+rec).distinct()
-            }
-            val caps=client.call("capabilities")
-            val arch=Architecture.entries.single { it.helperName==caps.text("arch") }
-            val actual=bundle.artifact(arch)
-            if (forced && prior?.activeDigest != null && prior.activeDigest != actual.digest)
-                throw SetupFailure("Cloud Librarian changed. Verify the installed version and update the device key line.")
-            require((forced||actual==entry)&&caps.text("buildId")==actual.buildId&&caps.text("version")==actual.version)
-            require(caps.long("schema")==3L&&caps.text("protocol")=="1.0"&&caps.long("maxHeader")==65536L)
-            val ro=caps.getValue("readOnly").jsonPrimitive.also { require(!it.isString) }.boolean
-            val ops=caps.getValue("operations").jsonArray.map { it.jsonPrimitive.content }.toSet()
-            require(ro || "init" in ops)
-            require(ops.containsAll(Command.entries.filter { !ro||!it.writes }.map { it.wire }))
-            val ready=ShellProvider(host,state.copy(installed=artifacts,activeDigest=actual.digest),client,ro)
-            if(approved.createsLibrary) ready.initialize()
-            ready
-        }
-        val stat=provider.request(Command.STAT)
-        if (provider is ShellProvider) {
-            val identity = stat.text("rootId")
-            require(identity.matches(Regex("[0-9]+-[0-9]+")))
-            if (prior?.rootId != null && prior.rootId != identity) throw SetupFailure("Remote library directory changed")
-            provider.bindIdentity(identity)
-        }
-        require(stat.text("libraryId")==binding.libraryId && stat.long("revision") >= 0)
-        if (stat.long("revision") % 2 != 0L && !reconnect(approved))
-            throw SetupFailure("Unresolved library change. Check operation status before switching modes.")
-        active=true
-        provider
-    }
     override fun close(){ if(!active) host.close() }
 }

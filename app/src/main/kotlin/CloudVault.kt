@@ -114,16 +114,12 @@ internal fun publicBlob(key: PublicKey): ByteArray {
     return data.toByteArray()
 }
 
-private fun validateCommandPath(value: String) {
-    if (value.length !in 2..4096 || !value.startsWith('/') ||
-        value.drop(1).split('/').any { it == "." || it == ".." || !it.matches(Regex("[a-zA-Z0-9._-]+")) })
-        throw SetupFailure(cloudText(R.string.cl_setup_path))
-}
-
 @Serializable
 internal data class CloudKey(
     val binding: Binding, val id: String, val purpose: Mode, val publicData: String,
-    val hardware: String, val launcher: String? = null,
+    val hardware: String,
+    // Decode earlier saved records for local key removal only.
+    val launcher: String? = null,
     // Only promotion of an existing reading key uses this tag. SSH-first enrollment gets a normal Owner line.
     val requestedBy: String? = null,
     val generatedHere: Boolean = false,
@@ -144,13 +140,7 @@ internal data class CloudKey(
         val suffix = when (purpose) {
             Mode.SHELL -> ""
             Mode.SFTP -> ",command=\"internal-sftp\""
-            Mode.RESTRICTED -> {
-                val path = requireNotNull(launcher)
-                validateCommandPath(path)
-                validateCommandPath(binding.root)
-                require(path.endsWith("/doxa-remote"))
-                ",command=\"$path --root ${binding.root}\""
-            }
+            Mode.RESTRICTED -> error("Reading keys are issued by Cloud Librarian")
         }
         val label = when {
             requestedBy != null -> {
@@ -242,14 +232,15 @@ internal class CloudVault(context: Context) {
         pair = next
     }
 
-    suspend fun generate(binding: Binding, purpose: Mode, launcher: String? = null,
+    suspend fun generate(binding: Binding, purpose: Mode,
                          requestedBy: String? = null, invitedKeyId: String? = null): CloudKey = withContext(Dispatchers.IO) {
+        require(purpose != Mode.RESTRICTED)
         val full = purpose == Mode.SHELL
         if (invitedKeyId != null) {
-            require(full && launcher == null && requestedBy == null)
+            require(full && requestedBy == null)
             require(UUID.fromString(invitedKeyId).run { version() == 4 && toString() == invitedKeyId })
         }
-        require(requestedBy == null || (full && launcher == null))
+        require(requestedBy == null || full)
         if (forgettingOwner) throw SetupFailure(cloudText(R.string.cl_setup_remove_previous_owner))
         if (prefs.contains(slot(full))) throw SetupFailure(cloudText(R.string.cl_setup_remove_previous))
         if (full && !secureLock.isDeviceSecure)
@@ -279,7 +270,7 @@ internal class CloudVault(context: Context) {
             val handle = keys.getKey(name, null) as PrivateKey
             val level = sshKeySecurity(checkedCloudKeyInfo(handle, name, purpose))
             val blob = publicBlob(keys.getCertificate(name).publicKey)
-            val record = CloudKey(binding, id, purpose, Base64.getEncoder().encodeToString(blob), level, launcher, requestedBy,
+            val record = CloudKey(binding, id, purpose, Base64.getEncoder().encodeToString(blob), level, requestedBy = requestedBy,
                 generatedHere = full && requestedBy == null)
             record.line()
             check(prefs.edit().remove(pending).putString(slot(full), Json.encodeToString(record)).commit())
@@ -309,7 +300,7 @@ internal class CloudVault(context: Context) {
     }
 
     suspend fun read(binding: Binding): SftpLibrary {
-        val key = device?.takeIf { it.binding == binding && !it.full }
+        val key = device?.takeIf { it.binding == binding && it.purpose == Mode.SFTP }
             ?: throw SetupFailure(cloudText(R.string.cl_setup_no_sftp))
         return login(key) { check(device == key) }
     }
@@ -402,7 +393,11 @@ internal class CloudVault(context: Context) {
     }
 
     suspend fun clear(full: Boolean = false) = withContext(Dispatchers.IO) {
-        val key = if (full) admin else device
+        val key = if (full) admin else device ?: runCatching {
+            // A retired standalone key cannot be used or exported, but its local alias still belongs to this slot.
+            prefs.getString(slot(false), null)?.let { Json.decodeFromString<CloudKey>(it) }
+                ?.takeIf { it.purpose == Mode.RESTRICTED && UUID.fromString(it.id).toString() == it.id }
+        }.getOrNull()
         if (full) {
             if (!forgettingOwner) beginOwnerForget()
             savedPair()?.let { saved ->

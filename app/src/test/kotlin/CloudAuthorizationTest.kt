@@ -95,19 +95,14 @@ class CloudAuthorizationTest : CloudTextFixture() {
         assertThrows(IllegalArgumentException::class.java) { key.copy(requestedBy = "$grant\nother").line() }
     }
 
-    @Test fun forcedCommandAcceptsOnlyValidatedPathsAndGeneratedPublicMaterial() {
+    @Test fun savedStandaloneKeyCannotEmitAnAuthorizedLine() {
         val gen = KeyPairGenerator.getInstance("EC").apply { initialize(256) }
         val blob = publicBlob(gen.generateKeyPair().public)
         val key = CloudKey(endpoint.adminBinding(), UUID.randomUUID().toString(), Mode.RESTRICTED,
             Base64.getEncoder().encodeToString(blob), "Software", "/home/user/bin/doxa-remote")
-        val line = key.line()
-        assertTrue(line.startsWith("restrict,command=\"/home/user/bin/doxa-remote --root /books\" ecdsa-sha2-nistp256 "))
-        assertTrue(line.endsWith("doxa-device-${key.id}"))
+        assertThrows(IllegalStateException::class.java) { key.line() }
         assertNotEquals(key.alias, key.copy(purpose = Mode.SHELL).alias)
-        for (root in listOf("/a b", "/a/;id", "/a/\"b", "/a/$(id)", "/a/é", "/foo|echo")) {
-            assertThrows(SetupFailure::class.java) { key.copy(binding = key.binding.copy(root = root)).line() }
-            assertThrows(SetupFailure::class.java) { key.copy(launcher = "$root/doxa-remote").line() }
-        }
+        assertTrue(key.copy(purpose = Mode.SFTP, launcher = null).line().startsWith("restrict,command=\"internal-sftp\" "))
         assertThrows(IllegalArgumentException::class.java) { key.copy(publicData = "abc\ncommand=bad").line() }
     }
 }

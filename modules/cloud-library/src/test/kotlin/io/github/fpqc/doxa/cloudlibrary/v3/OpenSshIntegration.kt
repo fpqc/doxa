@@ -61,7 +61,7 @@ class OpenSshIntegration {
                 return raw.execute("cd '${base.path}' && HOME='${base.path}' $command", request, consume)
             }
         }
-        return RemoteSetup(host, account.bundle, account.endpoint, null, queue)
+        return RemoteSetup(host, account.bundle, account.endpoint, queue)
     }
 
     private fun admin() = setup().use { it.administer(it.planOwner(true), approved = true) }

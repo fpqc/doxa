@@ -60,7 +60,7 @@ class SftpLibraryTest {
             fun login(pin: String?, secret: String, bytes: ByteArray) =
                 SftpLibrary("127.0.0.1", server.port, "reader", "/books", pin, secret, bytes)
                     .prepareRemote(HelperBundle { error("No asset access") }, TransferQueue())
-                    .use { it.propose(Mode.SFTP).warning }
+                    .use { it.planOwner(false).warning }
             val pin = assertThrows(UntrustedServer::class.java) { login(null, "", plain) }.fingerprint
             assertEquals(0, attempts.get())
             assertTrue(login(pin, "", plain))
@@ -72,7 +72,7 @@ class SftpLibraryTest {
             repeat(2) {
                 SftpLibrary("127.0.0.1", server.port, "reader", "/books", pin, "", signer = signer)
                     .prepareRemote(HelperBundle { error("No asset access") }, TransferQueue())
-                    .use { assertTrue(it.propose(Mode.SFTP).warning) }
+                    .use { assertTrue(it.planOwner(false).warning) }
             }
             assertThrows(SetupFailure::class.java) { importSshIdentity(locked, "") }
             assertThrows(SetupFailure::class.java) { importSshIdentity(locked, "wrong") }

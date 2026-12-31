@@ -69,11 +69,16 @@ class OwnerLoopbackTest {
             val progressBytes = profile.resolve("progress.json").readBytes()
             assertTrue(books.resolve("sidecars").list()!!.isEmpty())
 
-            // Neither setup route can silently adopt the other schema, even with the same library UUID.
-            login(pin).use { setup -> assertThrows(SetupFailure::class.java) { setup.propose(Mode.SFTP) } }
-            login(pin, "/legacy").use { setup -> setup.accept(setup.propose(Mode.SFTP), true).close() }
+            // Historical folder with the same library UUID must never be adopted.
+            for (name in requiredDirs) check(legacy.resolve(name).mkdir())
+            for (name in listOf("revision", "lock")) check(legacy.resolve(name).createNewFile())
+            legacy.resolve("library.json").writeBytes(buildJsonObject {
+                put("schema", 3); put("encoding", 1); put("layout", "bundle1")
+                put("libraryId", libraryId); put("createdAtMillis", 0)
+            }.canonical())
             val original = legacy.resolve("library.json").readBytes()
             login(pin, "/legacy").use { setup ->
+                assertThrows(SetupFailure::class.java) { setup.planOwner(false) }
                 assertThrows(SetupFailure::class.java) { setup.personal(create = false, acknowledged = true) }
             }
             assertArrayEquals(original, legacy.resolve("library.json").readBytes())

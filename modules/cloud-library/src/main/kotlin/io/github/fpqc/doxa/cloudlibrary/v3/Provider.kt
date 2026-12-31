@@ -63,7 +63,7 @@ internal abstract class BoundProvider(
     @Synchronized override fun close(){closed=true;host.close()}
 }
 
-/** One helper invocation, with the same bounds and token checks on both launchers. */
+/** Deliver bounded inventory without a separate request per page. */
 internal interface StreamingInventory {
     fun streamScan(rev: Long, accept: (JsonObject) -> Unit)
 }
@@ -90,20 +90,6 @@ internal fun Shell.scanRecords(binding: Binding, rev: Long, accept: (JsonObject)
     })
     // Only inspect covers and missing records after the shared scan lock is released.
     rows.forEach(accept)
-}
-
-internal class ShellProvider(host:Host,state:ConnectionState,private val shell:Shell,readOnly:Boolean)
-    :BoundProvider(host,state,readOnly), StreamingInventory {
-    @Synchronized override fun streamScan(rev: Long, accept: (JsonObject) -> Unit) {
-        withConnection { shell.scanRecords(binding, rev, accept) }
-    }
-    fun bindIdentity(identity: String) { state = state.copy(rootId = identity) }
-    override fun initialize(){
-        check(!readOnly)
-        shell.call("init",binding=binding,operation=UUID.randomUUID().toString())
-    }
-    override fun exchange(command:Command,args:JsonObject,operation:String?,input:InputStream?,output:OutputStream?)=
-        shell.call(command.wire,args,binding,operation,input,output)
 }
 
 @Serializable enum class Work { DOWNLOAD, UPLOAD, POSITION, EVENTS, DELETE, CLEANUP }

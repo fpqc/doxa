@@ -38,7 +38,7 @@ class PreviousHandoff {
         override fun <T> execute(command: String, request: InputStream, consume: (InputStream) -> T): T =
             if (command == "uname -m") consume("x86_64\n".byteInputStream())
             else server.hostFor(null).execute(command, request, consume)
-    }, bundle, endpoint, null, TransferQueue())
+    }, bundle, endpoint, TransferQueue())
 
     private fun oldGrant(): GateGrant {
         val old = previous.artifact(Architecture.X64)
@@ -100,7 +100,7 @@ class PreviousHandoff {
         fun HelperBundle.change(review: HandoffReview, action: HandoffAction) =
             setup(this).use { it.changeHandoff(review, action, true, true) {} }
         fun HelperBundle.open(key: GateGrant) =
-            RemoteSetup(server.hostFor(key), this, endpoint, null, TransferQueue()).openGate(key)
+            RemoteSetup(server.hostFor(key), this, endpoint, TransferQueue()).openGate(key)
         fun mismatch(bundle: HelperBundle) {
             val before = server.gate.readBytes().sha()
             assertThrows(SetupFailure::class.java) { setup(bundle).use { it.planOwner(true) } }

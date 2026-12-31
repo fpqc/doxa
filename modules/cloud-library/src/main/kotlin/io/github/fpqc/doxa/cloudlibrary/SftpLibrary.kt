@@ -33,13 +33,13 @@ class SftpLibrary(
     }
 
     /** This path must never construct a legacy connection or open a subsystem on a forced key. */
-    fun prepareRemote(bundle: HelperBundle, queue: TransferQueue, prior: ConnectionState? = null,
-                      libraryId: String = prior?.binding?.libraryId ?: UUID.randomUUID().toString(),
+    fun prepareRemote(bundle: HelperBundle, queue: TransferQueue,
+                      libraryId: String = UUID.randomUUID().toString(),
                       requireCredential: Boolean = false): RemoteSetup {
         val ssh = authenticate(requireCredential)
         try {
             val binding = Binding(host, port, user, requireNotNull(pin), folder, libraryId)
-            return RemoteSetup(JschHost(ssh), bundle, binding, prior, queue)
+            return RemoteSetup(JschHost(ssh), bundle, binding, queue)
         } catch (e: Throwable) {
             ssh.disconnect()
             throw e

@@ -176,20 +176,12 @@ internal fun InputStream.checked(out:OutputStream,length:Long,expected:String){
 }
 
 internal class Shell private constructor(private val host:Host,private val launcher:String,private val forced:Boolean) {
-    // An unrestricted login must fail the device handshake instead of launching an unbound helper.
-    constructor(host:Host,artifact:Artifact,forced:Boolean) :
-        this(host, if (forced) "false" else "./" + artifact.path, forced)
-
     companion object {
         fun gateAdmin(host: Host) = Shell(host, "./.local/lib/doxa-remote/gate --admin", false)
+        // An unrestricted login must fail instead of launching an unbound helper.
         fun gateDevice(host: Host) = Shell(host, "false", true)
     }
 
-    fun bootstrap()=host.execute("$launcher --version",byteArrayOf().inputStream()){
-        val reply=it.frame()
-        require(it.read()==-1&&reply["ok"]==JsonPrimitive(true))
-        reply.getValue("result").jsonObject
-    }
     fun call(command:String,args:JsonObject=JsonObject(emptyMap()),binding:Binding?=null,
              operation:String?=null,input:InputStream?=null,output:OutputStream?=null,
              page:((JsonObject)->Unit)?=null, expectedRootId:String?=null,

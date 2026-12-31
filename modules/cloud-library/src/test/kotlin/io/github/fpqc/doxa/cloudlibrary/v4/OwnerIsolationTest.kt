@@ -62,7 +62,7 @@ class OwnerIsolationTest {
             error("No exec")
         override fun close() = Unit
         fun open(create: Boolean = true, expected: OwnerIdentity? = null, ack: Boolean = true) =
-            RemoteSetup(this, HelperBundle { error("No helper") }, endpoint, null, TransferQueue())
+            RemoteSetup(this, HelperBundle { error("No helper") }, endpoint, TransferQueue())
                 .personal(create, ack, expected)
         fun header(field: String, value: String) {
             val file = local("/lib/library.json")
@@ -354,7 +354,7 @@ class OwnerIsolationTest {
             val record = EntryRecord.create(key, bytes.size.toLong(), "test.epub", "EPUB", buildJsonObject {}, 1)
             val op = id()
             val queue = TransferQueue()
-            fun session() = RemoteSetup(disk, HelperBundle { error("No helper") }, endpoint, null, queue)
+            fun session() = RemoteSetup(disk, HelperBundle { error("No helper") }, endpoint, queue)
             val start = session()
             val plan = start.planOwner(false)
             assertTrue(plan.warning && plan.createsLibrary)

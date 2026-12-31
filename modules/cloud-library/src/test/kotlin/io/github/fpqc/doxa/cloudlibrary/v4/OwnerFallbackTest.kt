@@ -41,7 +41,7 @@ class OwnerFallbackTest {
         fun pause() = admin.withdraw(plan, confirmed = true, exclusive = true)
         fun open() = GateProvider.open(server.hostFor(grant), grant)
         fun setup(host: Host = server.disk) = RemoteSetup(
-            host, HelperBundle { error("Never auto-install") }, endpoint, null, TransferQueue()
+            host, HelperBundle { error("Never auto-install") }, endpoint, TransferQueue()
         )
         fun removeGate() = check(server.gate.delete())
         fun fallback(receipt: OwnerFallback, host: Host = server.disk, recover: FallbackPublication? = null) =
@@ -84,7 +84,7 @@ class OwnerFallbackTest {
                 if (command == "uname -m") consume("x86_64\n".byteInputStream())
                 else server.hostFor(null).execute(command, request, consume)
         }
-        fun session() = RemoteSetup(full, bundle, endpoint, null, TransferQueue())
+        fun session() = RemoteSetup(full, bundle, endpoint, TransferQueue())
         fun inspect(saved: String? = null) = session().use { it.reviewHandoff(device, saved, true) }
         fun change(review: HandoffReview, action: HandoffAction, exclusive: Boolean = true) =
             session().use { it.changeHandoff(review, action, true, exclusive) {} }

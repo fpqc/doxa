@@ -19,7 +19,7 @@ class OwnerBootstrapTest {
     private val profile = id()
 
     private fun setup(host: Host, endpoint: Binding = binding) =
-        RemoteSetup(host, HelperBundle { error("Unexpected install") }, endpoint, null, TransferQueue())
+        RemoteSetup(host, HelperBundle { error("Unexpected install") }, endpoint, TransferQueue())
 
     @Test fun unapprovedOrMismatchedSetupNeverContactsTheGate() {
         val host = object : ExecOnly() {
@@ -74,7 +74,7 @@ class OwnerBootstrapTest {
                 }
             }
             val bundle = HelperBundle { java.io.File(assets, it).inputStream() }
-            fun session() = RemoteSetup(accountHost, bundle, endpoint, null, TransferQueue())
+            fun session() = RemoteSetup(accountHost, bundle, endpoint, TransferQueue())
             session().use { setup ->
                 val plan = setup.planOwner(true)
                 assertEquals(Approval.INSTALL, plan.action)
