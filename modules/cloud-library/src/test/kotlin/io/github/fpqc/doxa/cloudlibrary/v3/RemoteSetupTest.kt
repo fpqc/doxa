@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.cloudlibrary.v3
 
+import io.github.fpqc.doxa.cloudlibrary.v4.*
 import io.github.fpqc.doxa.cloudlibrary.SftpLibrary
 import io.github.fpqc.doxa.cloudlibrary.UntrustedServer
 import kotlinx.serialization.encodeToString
@@ -19,6 +20,7 @@ class RemoteSetupTest {
     @get:Rule val temp = TemporaryFolder()
     private fun id() = UUID.randomUUID().toString()
     private val binding = Binding("test", 22, "reader", "SHA256:pin", "/books", id())
+    private val identity = OwnerIdentity(binding, id())
     private fun bundle(salt: String = "", corrupt: Boolean = false, wrong: Boolean = false, schema: Int = 4): HelperBundle {
         val manifest = buildJsonObject {
             put("schema", schema)
@@ -263,12 +265,12 @@ class RemoteSetupTest {
                 return disk.list(path)
             }
         }
-        val client = SftpProvider(host, ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true))
+        val client = sftp(host)
         val result = client.inventory()
         assertEquals(expected, result.books)
         assertEquals(expected.keys.toList(), result.books.keys.toList())
         assertEquals(1, listings)
-        assertEquals(2, headers)
+        assertEquals(4, headers)
 
         // Explicit page clients still require an unchanged revision for the exact next cursor.
         val first = client.request(Command.SCAN, buildJsonObject { put("records", true) })
@@ -291,7 +293,7 @@ class RemoteSetupTest {
                 if (path == "/books/staging") change()
             }
         }
-        val client = SftpProvider(host, ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true))
+        val client = sftp(host)
         var rows = 0
         fun revision(n: Int) = disk.put("/books/revision", ByteArray(n).inputStream())
         for (next in listOf(0, 3, 4)) {
@@ -303,7 +305,7 @@ class RemoteSetupTest {
         val original = disk.get("/books/library.json").use { it.readBytes() }
         val replacement = JsonObject(decode(original) + ("libraryId" to JsonPrimitive(id()))).canonical()
         change = { disk.put("/books/library.json", replacement.inputStream()) }
-        assertThrows(IllegalStateException::class.java) { client.streamScan(2) { rows++ } }
+        assertThrows(SetupFailure::class.java) { client.streamScan(2) { rows++ } }
         assertEquals(0, rows)
         disk.put("/books/library.json", original.inputStream())
         change = {}
@@ -311,92 +313,91 @@ class RemoteSetupTest {
         assertEquals(1, rows)
     }
 
-    @Test fun boundedCatalogSurvivesFailedReplacementAndModeSwitch() {
-        val fixture=Fixture()
-        var replace=false
-        var fail=false
-        val host=object:Host by fixture {
-            override val atomicReplace get()=replace
-            override fun rename(from:String,to:String) {
-                if(to.endsWith("/current") || to.endsWith("/alternate")) {
-                    if(fail) throw IOException()
-                    if(!replace) check(stat(to)==null)
+    @Test fun boundedRecordSlotsSurviveFailuresAndModeSwitch() {
+        val disk = Fixture()
+        var replace = false
+        var fail = false
+        val client = sftp(object : Host by disk {
+            override val atomicReplace get() = replace
+            override fun rename(from: String, to: String) {
+                if (to.endsWith("/current") || to.endsWith("/alternate")) {
+                    if (fail) throw IOException()
+                    if (!replace) check(stat(to) == null)
                 }
-                fixture.rename(from,to)
+                disk.rename(from, to)
             }
-        }
-        val provider=SftpProvider(host,ConnectionState(binding, Mode.SFTP,sftpWarningAccepted=true))
-        val first=provider.discover().inventory
-        fun bump(n:Int)=fixture.put("/books/revision",ByteArray(n).inputStream())
-        fun slot(name:String)=fixture.get("/books/catalog/$name").use { it.readBytes() }
-        assertEquals(Publication.PUBLISHED,provider.publishCatalog(first))
-        val old=slot("current")
-        bump(2)
-        val second=provider.discover()
-        assertEquals(Discovery.SCAN,second.source)
-        assertEquals(Publication.PUBLISHED,provider.publishCatalog(second.inventory))
-        assertArrayEquals(old,slot("current"))
-        val good=slot("alternate")
-        assertEquals(Discovery.SHARED,provider.discover().source)
-        fail=true
-        assertEquals(Publication.UNCONFIRMED,provider.publishCatalog(second.inventory))
-        assertArrayEquals(good,slot("alternate"))
-        assertEquals(Discovery.SHARED,provider.discover().source)
-        fail=false
-        replace=true
-        assertEquals(Publication.PUBLISHED,provider.publishCatalog(second.inventory))
-        val rebuilt=slot("current")
+        })
+        fun slot(name: String) = disk.get("/books/catalog/$name").use { it.readBytes() }
+        val first = client.inventory()
+        assertEquals(Publication.PUBLISHED, client.publishRecords(first))
+        val old = slot("current")
+        disk.put("/books/revision", ByteArray(2).inputStream())
+        val second = client.inventory()
+        assertEquals(Publication.PUBLISHED, client.publishRecords(second))
+        assertArrayEquals(old, slot("current"))
+        val good = slot("alternate")
+        fail = true
+        assertEquals(Publication.UNCONFIRMED, client.publishRecords(second))
+        assertArrayEquals(good, slot("alternate"))
+        assertEquals(second.revision, sftp(disk).ownerRecords(false).revision)
+        fail = false
+        replace = true
+        assertEquals(Publication.PUBLISHED, client.publishRecords(second))
+        val rebuilt = slot("current")
         assertFalse(rebuilt.contentEquals(old))
-        fail=true
-        assertEquals(Publication.UNCONFIRMED,provider.publishCatalog(second.inventory))
-        assertArrayEquals(rebuilt,slot("current"))
-        for(name in catalogSlots) fixture.put("/books/catalog/$name",rebuilt.copyOf(90).inputStream())
-        assertEquals(Discovery.SCAN,provider.discover().source)
-        assertEquals(Discovery.SCAN,provider.discover(first,true).source)
-        assertEquals(Publication.LOCAL_ONLY,provider.publishCatalog(first))
-        val ro=object:RemoteProvider by provider { override val readOnly=true }
-        assertEquals(Publication.LOCAL_ONLY,ro.publishCatalog(second.inventory))
-        bump(3)
-        assertTrue(runCatching { ro.discover() }.isFailure)
-        bump(0)
-        assertTrue(runCatching { ro.discover(second.inventory) }.isFailure)
+        fail = true
+        assertEquals(Publication.UNCONFIRMED, client.publishRecords(second))
+        assertArrayEquals(rebuilt, slot("current"))
+        for (name in catalogSlots) disk.put("/books/catalog/$name", rebuilt.copyOf(90).inputStream())
+        assertEquals(second.books, sftp(disk).ownerRecords(false).books)
+        assertEquals(Publication.LOCAL_ONLY, client.publishRecords(first))
     }
 
-    @Test fun cacheValidatesBindingContentsAndLostReply() {
-        val provider=SftpProvider(Fixture(),ConnectionState(binding,Mode.SFTP,sftpWarningAccepted=true))
-        val base=provider.discover().inventory
-        val key=BookGeneration(binding.libraryId,"a".repeat(64),kotlin.uuid.Uuid.generateV7().toString())
-        val record=EntryRecord.create(key,42,"book.epub","EPUB",buildJsonObject { put("title","First") },123L)
-        val hash=key.bookHash
-        val data=base.copy(books=mapOf(hash to record),views=mapOf(hash to CatalogView(buildJsonObject { put("title","Updated") },true)))
-        val bytes=CatalogCodec.encode(data)
-        val read=CatalogCodec.read(bytes,binding.libraryId,0)
-        assertEquals(data.books,read.books)
-        assertEquals(data.views,read.views)
-        assertTrue(runCatching { CatalogCodec.read(bytes,id(),0) }.isFailure)
-        assertTrue(runCatching { CatalogCodec.read(bytes,binding.libraryId,2) }.isFailure)
-        bytes[12]=0
-        assertTrue(runCatching { CatalogCodec.read(bytes,binding.libraryId) }.isFailure)
-        val lost=object:RemoteProvider by provider {
-            override fun request(command:Command,args:JsonObject,operation:String?,input:InputStream?,output:OutputStream?):JsonObject {
-                val response=provider.request(command,args,operation,input,output)
-                if(command==Command.COMMIT) throw IOException()
-                return response
-            }
-        }
-        assertEquals(Publication.PUBLISHED,lost.publishCatalog(base))
-        assertEquals(Discovery.SHARED,provider.discover().source)
-        assertEquals(Publication.LOCAL_ONLY,provider.publishCatalog(base.copy(problems=mapOf(hash to "Incomplete"))))
+    @Test fun recordCacheExcludesPersonalViewsAndValidatesBindingAndBytes() {
+        val base = sftp(Fixture()).inventory()
+        val book = record()
+        val hash = book.scope.bookHash
+        val data = base.copy(books = mapOf(hash to book),
+            views = mapOf(hash to CatalogView(buildJsonObject { put("title", "Updated") }, true)))
+        val bytes = CatalogCodec.encodeRecords(data)
+        val read = CatalogCodec.readRecords(bytes, binding.libraryId, 0)
+        assertEquals(data.books, read.books)
+        assertTrue(read.views.isEmpty())
+        assertTrue(runCatching { CatalogCodec.readRecords(bytes, id(), 0) }.isFailure)
+        assertTrue(runCatching { CatalogCodec.readRecords(bytes, binding.libraryId, 2) }.isFailure)
+        bytes[12] = 0
+        assertTrue(runCatching { CatalogCodec.readRecords(bytes, binding.libraryId) }.isFailure)
     }
 
-    private fun sftp(host: Host) = SftpProvider(host, ConnectionState(binding,Mode.SFTP,sftpWarningAccepted=true))
+    private fun sftp(host: Host) = SftpProvider(host, ConnectionState(binding,Mode.SFTP,sftpWarningAccepted=true), identity)
     private val testBytes = "fixture".toByteArray()
     private fun record(parent: String? = null) = EntryRecord.create(
         BookGeneration(binding.libraryId,testBytes.sha(),kotlin.uuid.Uuid.generateV7().toString()),
         testBytes.size.toLong(),"fixture.epub","EPUB",buildJsonObject {},1,predecessor=parent)
 
+    private fun gated(): GateProvider = with(GateFixture(temp, binding)) {
+        install()
+        val admin = GateAdmin(hostFor(null), endpoint)
+        val identity = OwnerIdentity(endpoint, id())
+        val status = admin.initialize(identity)
+        val device = GateGrant(identity, status.rootId, newDevicePublicKey())
+        admin.grant(device)
+        admin.activate(status, device, exclusive = true)
+        GateProvider.open(hostFor(device), device)
+    }
+
+    @Test fun personalSftpRefusesPermanentRemovalBeforePreparingAnApproval() {
+        val client = OwnerLibrary.connect(Fixture(), binding, false, null)
+        val book = record()
+        client.publish(book, id(), null, testBytes::inputStream) {}
+        val before = removalFixtureSnapshot()
+        assertThrows(SetupFailure::class.java) { client.prepareRemoval(book, id(), null, 1L) }
+        assertThrows(SetupFailure::class.java) { client.request(Command.DELETE, operation = id()) }
+        assertEquals(before, removalFixtureSnapshot())
+    }
+
     @Test fun addAgainRequiresTheLatestDeletionAndANewGeneration() {
-        val phone = sftp(Fixture())
+        val phone = gated()
         var entry = record()
         phone.publish(entry,id(),null,testBytes::inputStream) {}
         val hash = entry.scope.bookHash
@@ -410,10 +411,13 @@ class RemoteSetupTest {
             assertNotEquals(entry.scope,next.scope)
             phone.publish(next,id(),null,testBytes::inputStream) {}
             assertEquals(next,phone.inventory().books[hash])
-            assertTrue(phone.pull(next.scope).streams().isEmpty())
+            assertNull(phone.read(ProfileFile(ProfileKind.PROGRESS, next.scope)))
             assertTrue(runCatching { phone.publish(record(head),id(),null,testBytes::inputStream) {} }.isFailure)
             entry = next
         }
+    }
+
+    @Test fun oldDeletionHeadRequiresUnambiguousEvidence() {
         assertEquals("b",deletionHeadOf(mapOf("b" to null)))
         assertNull(deletionHeadOf(mapOf("b" to null,"a" to null)))
         assertNull(deletionHeadOf(mapOf("b" to true,"a" to true)))
@@ -434,7 +438,7 @@ class RemoteSetupTest {
     }
 
     @Test fun batchApprovalsBindEachLocalEffectAndRevisionInSelectionOrder() {
-        val client = sftp(Fixture())
+        val client = gated()
         val chosen = listOf("one", "two", "three").map { publishForRemoval(client, it) to "local-$it" }
             .sortedByDescending { it.first.scope.bookHash }
         val base = client.cleanRevision()
@@ -464,13 +468,12 @@ class RemoteSetupTest {
     }
 
     @Test fun interveningPublicationStopsTheRemainingApprovals() {
-        val disk = Fixture()
-        val client = sftp(disk)
+        val client = gated()
         val first = publishForRemoval(client, "first")
         val second = publishForRemoval(client, "second")
         val plans = client.prepareRemovals(listOf(first to "a", second to "b"), id(), 1800000000001L)
         assertEquals("complete", client.removeConfirmed(plans[0], plans[0].digest))
-        val third = publishForRemoval(sftp(disk), "third")
+        val third = publishForRemoval(client, "third")
         val before = removalFixtureSnapshot()
         assertThrows(IllegalStateException::class.java) { client.removeConfirmed(plans[1], plans[1].digest) }
         assertEquals(before, removalFixtureSnapshot())
@@ -478,7 +481,7 @@ class RemoteSetupTest {
     }
 
     @Test fun repeatedHashAndStaleGenerationRejectTheWholeBatchWithoutWrites() {
-        val client = sftp(Fixture())
+        val client = gated()
         val current = record()
         client.publish(current, id(), null, testBytes::inputStream) {}
         val other = publishForRemoval(client, "other")
@@ -489,41 +492,6 @@ class RemoteSetupTest {
             assertTrue(runCatching { client.prepareRemovals(chosen, id(), 1800000000001L) }.isFailure)
             assertEquals(before, removalFixtureSnapshot())
         }
-    }
-
-    @Test fun shortlistRequiresAnUnbrokenJournalAndCannotReplaceRebuild() {
-        val disk=Fixture()
-        val provider=sftp(disk)
-        val initial=provider.discover().inventory
-        val op=id()
-        val book=record()
-        provider.publish(book,op,null,testBytes::inputStream) {}
-        val added=provider.discover(initial)
-        assertEquals(Discovery.REPAIRED,added.source)
-        assertEquals(provider.discover(rebuild=true).inventory.books,added.inventory.books)
-        val dev=id()
-        val event=EventWriter(book.scope,dev,true).draft(EventClock(1800000000000,0),1,"metadata",
-            kotlin.uuid.Uuid.generateV7().toString(),null,buildJsonObject {
-                put("origin","user")
-                putJsonObject("fields") { put("title","Revised") }
-            })!!
-        provider.push(Journal(book.scope),dev,listOf(event)) { _,_-> }
-        for (old in listOf(initial,added.inventory)) {
-            val result=provider.discover(old)
-            assertEquals(Discovery.REPAIRED,result.source)
-            assertEquals("Revised",result.inventory.views.getValue(testBytes.sha()).metadata.text("title"))
-            assertEquals(provider.discover(rebuild=true).inventory.views,result.inventory.views)
-        }
-        assertEquals(Discovery.SCAN,provider.discover(initial,rebuild=true).source)
-        val beforeDelete=provider.discover(rebuild=true).inventory
-        val plan=provider.prepareRemoval(book,dev,null,1800000000001)
-        provider.removeConfirmed(plan,plan.digest)
-        val removed=provider.discover(beforeDelete)
-        assertEquals(Discovery.REPAIRED,removed.source)
-        assertTrue(removed.inventory.books.isEmpty())
-        assertTrue(testBytes.sha() in removed.inventory.retired)
-        disk.remove("/books/operations/$op/receipt.json",false)
-        assertEquals(Discovery.SCAN,provider.discover(initial).source)
     }
 
     @Test fun lostPublicationCanOnlyBeFinalizedWithEvidence() {
@@ -556,122 +524,6 @@ class RemoteSetupTest {
                 assertEquals(1L,peer.request(Command.STAT).long("revision"))
             }
         }
-    }
-
-    @Test fun staleDeleteAndLatePositionsCannotReachTheNextGeneration() {
-        val disk = Fixture()
-        var replace = false
-        val client = sftp(object : Host by disk { override val atomicReplace get() = replace })
-        val peer = sftp(disk)
-        val book = record()
-        val key = book.scope
-        val device = id()
-        client.publish(book,id(),null,testBytes::inputStream) {}
-        val plan = client.prepareRemoval(book,id(),null,1)
-        fun position(seq:Int) = buildJsonObject {
-            put("previousSequence",seq-1)
-            putJsonObject("position") {
-                put("schema",3); put("generationId",key.generationId); put("libraryId",key.libraryId)
-                put("bookHash",key.bookHash); put("format","EPUB"); put("deviceId",device)
-                put("sequence",seq); put("updatedAtMillis",seq)
-                putJsonObject("locator") { put("offset",seq) }
-            }
-        }
-        peer.request(Command.COMMIT,position(1),id())
-        assertThrows(SetupFailure::class.java) { client.request(Command.COMMIT,position(2),id()) }
-        assertEquals(1L,client.positions(key).single().long("sequence"))
-        replace=true
-        client.request(Command.COMMIT,position(2),id())
-        assertEquals(2L,client.cleanRevision())
-        assertThrows(IllegalArgumentException::class.java) { client.removeConfirmed(plan,plan.digest) }
-        client.verify(book)
-        val current = client.prepareRemoval(book,id(),null,2)
-        assertEquals("complete",client.removeConfirmed(current,current.digest))
-        val late = "/books/sidecars/${key.bookHash}/${key.generationId}/$device/position.json"
-        disk.put(late,position(3).getValue("position").canonical().inputStream())
-        val successor = record(current.scope.getValue("tombstone").canonical().sha())
-        peer.publish(successor,id(),null,testBytes::inputStream) {}
-        assertTrue(peer.positions(successor.scope).isEmpty())
-        val scan = peer.discover(rebuild=true).inventory
-        assertEquals(successor,scan.books.getValue(key.bookHash))
-        assertTrue("Leftover files" in scan.problems.values)
-        assertNotNull(disk.stat(late))
-        assertTrue(runCatching { client.request(Command.COMMIT,position(3),id()) }.isFailure)
-    }
-
-    @Test fun independentStreamExperimentRequiresHeadRecheckEvenOnCleanRevision() {
-        val disk = Fixture()
-        val phone = sftp(disk)
-        val tablet = sftp(disk)
-        val r = record()
-        val k = r.scope
-        phone.publish(r,id(),null,testBytes::inputStream) {}
-        val baseline = phone.cleanRevision()
-        val clock = EventClock(1800000000000,0)
-        val writers = List(2) { EventWriter(k,id(),true) }
-        val highlight = kotlin.uuid.Uuid.generateV7().toString()
-        val facts = mutableSetOf<LibraryEvent>()
-        // Candidate only. Publish one device's immutable segments without advancing revision.
-        fun write(writer: EventWriter, count:Int) {
-            val stream = StreamState(k,writer.device)
-            val events = List(count) { i ->
-                val kind = when {
-                    i==0 && writer==writers[0] -> "highlight"
-                    i==1 -> "note"
-                    else -> "bookmark"
-                }
-                val version = kotlin.uuid.Uuid.generateV7().toString()
-                val item = if(kind=="bookmark") kotlin.uuid.Uuid.generateV7().toString() else highlight
-                val payload=buildJsonObject {
-                    if(kind=="note") {
-                        put("versionId",version); put("text",writer.device); putJsonArray("supersedes") {}
-                    } else {
-                        put("action","create"); putJsonObject("fields") { putJsonObject("locator") { put("offset",i) } }
-                    }
-                }
-                writer.draft(clock,i+1L,kind,item,null,payload,version)!!
-            }
-            facts.addAll(events)
-            val folder = "/books/sidecars/${k.bookHash}/${k.generationId}/${writer.device}"
-            while (stream.sequence < count) {
-                phone.confirmRecord(r)
-                val batch = stream.next(events.drop(stream.sequence.toInt()))
-                val info = stream.accept(batch)
-                val sub = if(info.text("kind")=="sealed") "sealed" else "tails/"+info.long("ordinal")
-                val target = "$folder/$sub/"+info.text("name")
-                var path = ""
-                for(part in target.substringBeforeLast('/').drop(1).split('/')) {
-                    path+="/$part"
-                    if(disk.stat(path)==null) disk.mkdir(path)
-                }
-                val temp = "/books/staging/"+id()
-                disk.put(temp,batch.canonical().inputStream())
-                disk.rename(temp,target)
-                phone.confirmRecord(r)
-            }
-        }
-        write(writers.first(),513)
-        val initial = tablet.listSegments(k)
-        val stale = tablet.pull(k)
-        write(writers.last(),2)
-        assertEquals(baseline,phone.cleanRevision())
-        assertNotEquals(initial,tablet.listSegments(k))
-        val replay = phone.pull(k)
-        assertEquals(facts,replay.history().facts.toSet())
-        val caughtUp = tablet.pull(k,stale)
-        assertEquals(replay,caughtUp)
-        assertEquals(caughtUp,tablet.pull(k,caughtUp))
-        assertTrue(caughtUp.history().project().notes.getValue(highlight).conflict)
-        assertTrue(replay.segments.any { it.text("kind")=="sealed" })
-        // A batch containing metadata still goes through the production revision protocol.
-        val author = EventWriter(k,id(),true)
-        val change = author.draft(clock,1,"metadata",kotlin.uuid.Uuid.generateV7().toString(),null,
-            buildJsonObject { put("origin","user"); putJsonObject("fields") { put("title","New") } })!!
-        val mark = author.draft(clock,2,"bookmark",kotlin.uuid.Uuid.generateV7().toString(),null,
-            buildJsonObject { put("action","create"); putJsonObject("fields") { putJsonObject("locator") { put("offset",1) } } })!!
-        phone.push(replay,author.device,listOf(change,mark)) { _,_ -> }
-        assertEquals(baseline+2,tablet.cleanRevision())
-        assertEquals("New",tablet.pull(k,caughtUp).history().project().metadata.text("title"))
     }
 
     @Test fun helperRejectsUnsafeParentsAndInterruptedInstalls() {
@@ -715,7 +567,7 @@ class RemoteSetupTest {
             val provider=sftp(disk)
             val book=record()
             val accepted=provider.publish(book,id(),null,testBytes::inputStream) {}
-            assertEquals(Publication.PUBLISHED,provider.publishCatalog(accepted))
+            assertEquals(Publication.PUBLISHED,provider.publishRecords(accepted))
             val path="/books/catalog/current"
             val before=disk.get(path).use { it.readBytes() }
             val interrupted=object:RemoteProvider by provider {
@@ -730,7 +582,7 @@ class RemoteSetupTest {
                     return reply
                 }
             }
-            assertTrue(runCatching { interrupted.discover(accepted,true,true) }.isFailure)
+            assertTrue(runCatching { interrupted.inventory(accepted, inspectDamage = true) }.isFailure)
             assertEquals(book,accepted.books.getValue(book.scope.bookHash))
             assertArrayEquals(before,disk.get(path).use { it.readBytes() })
         }
@@ -746,123 +598,20 @@ class RemoteSetupTest {
         val dir="/books/objects/$h."+book.scope.generationId
         disk.remove("$dir/record.json",false)
         val readOnly=object:RemoteProvider by provider { override val readOnly=true }
-        val restored=readOnly.discover(cached,true,true).inventory
+        val restored=readOnly.inventory(cached, inspectDamage = true)
         val recovered=restored.books.getValue(h)
         assertTrue(recovered.damage!!.proved)
         assertEquals(book.name,recovered.name)
-        assertEquals(Publication.LOCAL_ONLY,provider.publishCatalog(restored))
+        assertEquals(Publication.LOCAL_ONLY,provider.publishRecords(restored))
         assertTrue(runCatching { provider.prepareRemoval(recovered,id(),null,2) }.isFailure)
         disk.remove("/books/operations/$op/receipt.json",false)
         assertTrue(runCatching { provider.confirmRecord(recovered) }.isFailure)
-        val broken=provider.discover(cached,true,true).inventory
+        val broken=provider.inventory(cached, inspectDamage = true)
         assertTrue(broken.incomplete)
-        val candidate=broken.recoverable.getValue(h)
-        assertTrue(runCatching { readOnly.prepareRecovery(candidate,book,id(),3) }.isFailure)
-        val plan=provider.prepareRecovery(candidate,book,id(),3)
-        assertTrue(runCatching { provider.recoverAsNew(plan,plan.fence.digest) { testBytes.reversedArray().inputStream() } }.isFailure)
+        assertFalse(broken.recoverable.getValue(h).proved)
         assertEquals(2L,provider.cleanRevision())
         assertArrayEquals(testBytes,disk.get("$dir/content").use { it.readBytes() })
         assertTrue(h !in provider.inventory().retired)
-    }
-
-    @Test fun positionRetirementInterleavingsAndPermissionLoss() {
-        for (edge in listOf("beforeWrite","beforeRename","afterRename","lostReply","deniedUnlink")) {
-            val disk=Fixture()
-            val peer=sftp(disk)
-            val r=record()
-            val k=r.scope
-            peer.publish(r,id(),null,testBytes::inputStream) {}
-            val device=id()
-            val pos=buildJsonObject {
-                put("previousSequence",0)
-                putJsonObject("position") {
-                    put("schema",3);put("deviceId",device);put("format","EPUB")
-                    put("libraryId",k.libraryId);put("bookHash",k.bookHash);put("generationId",k.generationId)
-                    put("sequence",1); put("updatedAtMillis",10)
-                    putJsonObject("locator") { put("offset",7) }
-                }
-            }
-            var successor:EntryRecord?=null
-            fun retire() {
-                val plan=peer.prepareRemoval(r,id(),null,4)
-                check(peer.removeConfirmed(plan,plan.digest)=="complete")
-                val next=record(plan.scope.getValue("tombstone").canonical().sha())
-                peer.publish(next,id(),null,testBytes::inputStream) {}
-                successor=next
-            }
-            var guarded=false
-            val phone=sftp(object:Host by disk {
-                override fun put(path:String,body:InputStream,append:Boolean) {
-                    if(edge=="beforeWrite" && path.contains("/$device/.pending-")) retire()
-                    disk.put(path,body,append)
-                }
-                override fun rename(from:String,to:String) {
-                    if(!to.endsWith("/position.json")) return disk.rename(from,to)
-                    if(edge=="beforeRename") {
-                        // Unapproved pending bytes prevent a concurrent destructive operation.
-                        guarded=runCatching { retire() }.isFailure
-                    }
-                    disk.rename(from,to)
-                    if(edge=="afterRename" || edge=="lostReply") retire()
-                    if(edge=="lostReply") throw IOException("disconnected")
-                }
-                override fun remove(path:String,directory:Boolean) { throw IOException("permission revoked") }
-            })
-            if(edge=="deniedUnlink") {
-                val plan=phone.prepareRemoval(r,id(),null,4)
-                assertEquals("removalPending",phone.removeConfirmed(plan,plan.digest))
-                check(k.bookHash in peer.inventory().retired && k.bookHash !in peer.inventory().books)
-                check(disk.stat("/books/objects/${k.bookHash}.${k.generationId}/content")!=null)
-                continue
-            }
-            val result=runCatching { phone.request(Command.COMMIT,pos,id()) }
-            if(edge=="beforeRename") {
-                check(guarded && result.isSuccess)
-                retire()
-            } else check(result.isFailure)
-            val next=checkNotNull(successor)
-            check(peer.positions(next.scope).isEmpty())
-            check(runCatching { phone.request(Command.COMMIT,pos,id()) }.isFailure)
-            val scan=peer.inventory()
-            check(scan.books[k.bookHash]==next && k.bookHash in scan.retired)
-            if(edge=="beforeWrite") check("Leftover files" in scan.problems.values)
-        }
-    }
-
-    @Test fun interruptedRemovalCanCloseTheRevisionWithoutInheritingPermissionToUnlink() {
-        for (afterFence in listOf(false,true)) {
-            val disk=Fixture()
-            val peer=sftp(disk)
-            val book=record()
-            peer.publish(book,id(),null,testBytes::inputStream) {}
-            val plan=peer.prepareRemoval(book,id(),null,5)
-            val phone=sftp(object:Host by disk {
-                override fun publish(from:String,to:String) {
-                    if(to.startsWith("/books/lifecycle/")) {
-                        if(afterFence) disk.rename(from,to)
-                        throw IOException("disconnected")
-                    }
-                    disk.rename(from,to)
-                }
-            })
-            assertThrows(IOException::class.java) { phone.removeConfirmed(plan,plan.digest) }
-            val args=buildJsonObject { put("scope",plan.scope);put("finalizeOnly",true) }
-            check(peer.request(Command.STAT).long("revision")==3L)
-            val other=JsonObject(plan.scope+("recordDigest" to JsonPrimitive("0".repeat(64))))
-            check(runCatching { peer.request(Command.COMMIT,JsonObject(args+("scope" to other)),plan.op) }.isFailure)
-            if(afterFence) {
-                repeat(2) {
-                    check(peer.request(Command.COMMIT,args,plan.op).text("state")=="removalPending")
-                    check(peer.cleanRevision()==4L)
-                }
-                check(book.scope.bookHash in peer.inventory().retired)
-            } else {
-                check(runCatching { peer.request(Command.COMMIT,args,plan.op) }.isFailure)
-                check(peer.request(Command.STAT).long("revision")==3L)
-            }
-            val k=book.scope
-            assertArrayEquals(testBytes,disk.get("/books/objects/${k.bookHash}.${k.generationId}/content").use { it.readBytes() })
-        }
     }
 
     private inner class Fixture : Host {
@@ -875,7 +624,7 @@ class RemoteSetupTest {
         init {
             file(home).mkdirs()
             file("/books").mkdir()
-            SftpProvider(this, ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true)).initialize()
+            OwnerLibrary.connect(this, binding, true, null, newProfile = identity.profileId)
         }
         override fun stat(path: String) = file(path).takeIf { it.exists() }?.let {
             Entry(1, permissions[path] ?: 448, it.length(), it.isDirectory, it.isFile)

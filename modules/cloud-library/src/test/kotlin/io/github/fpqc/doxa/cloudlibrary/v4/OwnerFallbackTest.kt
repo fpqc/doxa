@@ -151,6 +151,23 @@ class OwnerFallbackTest {
         assertThrows(IllegalArgumentException::class.java) { server.disk.withdrawnInterval(other) }
     }
 
+    @Test fun withdrawnGateCannotApproveOrCarryOutPermanentDeletion() = with(Library()) {
+        val bytes = "Withdrawn test".encodeToByteArray()
+        val key = BookGeneration(endpoint.libraryId, bytes.sha(), Uuid.generateV7().toString())
+        val book = EntryRecord.create(key, bytes.size.toLong(), "test.epub", "EPUB", buildJsonObject {}, 1)
+        val old = open().use { client ->
+            client.publish(book, id(), null, bytes::inputStream) {}
+            client.prepareRemoval(book, id(), null, 1L)
+        }
+        val receipt = admin.withdraw(admin.planWithdrawal(roster), true, true)
+        removeGate()
+        fallback(receipt).use { client ->
+            assertThrows(SetupFailure::class.java) { client.prepareRemoval(book, id(), null, 1L) }
+            assertThrows(IllegalArgumentException::class.java) { client.removeConfirmed(old, old.digest) }
+            assertEquals(book, client.inventory().books.getValue(key.bookHash))
+        }
+    }
+
     @Test fun handoffRequiresLiveConsentAndFencesStaleSessions() = with(Library()) {
         val restricted = open()
         assertThrows(IllegalArgumentException::class.java) { admin.withdraw(plan, false, true) }

@@ -100,7 +100,7 @@ internal class SftpProvider(
 
     private fun part(args: JsonObject) = when (val kind = args.text("kind")) {
         "record" -> "record.json"
-        "content", "cover", "segment", "manifest" -> kind
+        "content", "cover", "segment" -> kind
         else -> throw SetupFailure("Unknown file kind")
     }
 
@@ -131,7 +131,6 @@ internal class SftpProvider(
         val limit = when (name) {
             "record.json" -> 65536L
             "segment" -> 4194304L
-            "manifest" -> 16777216L
             else -> 9007199254740991L
         }
         require(length in 0..limit && hashName.matches(args.text("sha256")))
@@ -930,136 +929,6 @@ internal class SftpProvider(
         val info=stream(k,dev).descriptors.single { it["sha256"]==args["segmentDigest"] }
         return transfer(segmentPath(streamRoot(k)+"/$dev",info),output).also { check(it["sha256"]==info["sha256"]) }
     }
-    private fun retirementIntent(op:String,s:JsonObject,digest:String)=buildJsonObject {
-            put("operationId",op);put("libraryId",binding.libraryId)
-            putJsonObject("scope") {
-                for(f in listOf("action","expectedRevision","sha256","generationId")) put(f,s.getValue(f))
-                put("manifestDigest",digest)
-            }
-    }
-    /** An explicit handoff may finish a visible tombstone, never unlink another handler's files. */
-    private fun reconcileRetirement(op:String,s:JsonObject,rev:Long,finalize:Boolean):JsonObject {
-        val expected=s.long("expectedRevision")
-        require(expected>=0 && expected%2==0L && expected<rev && s.text("operationId")==op &&
-            s.text("libraryId")==binding.libraryId && s.text("rootId")==root.encodeToByteArray().sha())
-        val k=BookGeneration(binding.libraryId,s.text("sha256"),s.text("generationId"))
-        val digest=s.canonical().sha()
-        val dir="$root/operations/$op"
-        host.checkDirectory(dir)
-        require(json("$dir/intent.json")==retirementIntent(op,s,digest))
-        val recorded=host.stat("$dir/receipt.json")!=null
-        if(rev>expected+1) {
-            require(recorded)
-            return json("$dir/receipt.json").also {
-                require(it.text("operationId")==op && it.text("scopeDigest")==digest)
-            }
-        }
-        val life=chain(k.bookHash)
-        val tomb=s.getValue("tombstone").jsonObject
-        val fence=tomb.canonical().sha()
-        require(life.head==JsonPrimitive(fence) && k.generationId in life.removed && life.active==null &&
-            json("$root/lifecycle/${k.bookHash}/$fence.json")==tomb)
-        if(!finalize) return buildJsonObject { put("state","published");put("scopeDigest",digest) }
-        for(other in children("$root/operations")) {
-            if(other==op) continue
-            require(uuidName.matches(other))
-            val journal="$root/operations/$other"
-            host.checkDirectory(journal)
-            if(host.stat("$journal/intent.json")!=null && host.stat("$journal/receipt.json")==null)
-                require(json("$journal/intent.json").getValue("scope").jsonObject["expectedRevision"]!=s["expectedRevision"])
-        }
-        val retain=s["retained"]==buildJsonArray { add("generation") }
-        val result=if(recorded) json("$dir/receipt.json").also {
-            require(it.text("operationId")==op && it.text("scopeDigest")==digest)
-        } else buildJsonObject {
-            put("state",if(retain) "retained" else "removalPending")
-            put("scopeDigest",digest); put("operationId",op)
-        }
-        require(revision()==rev && chain(k.bookHash)==life)
-        if(!recorded) publish("$dir/receipt.json",result)
-        advance(rev)
-        return result
-    }
-
-    private fun deleteConfirmed(op:String,args:JsonObject,rev:Long):JsonObject {
-        val s=args["scope"]?.jsonObject ?: run {
-            val path="$root/staging/$op"
-            host.checkDirectory(path)
-            require(host.stat("$path/manifest")?.regular==true)
-            decode(host.get("$path/manifest").use { it.bounded(16777216) }).also {
-                require(it.canonical().sha()==args.text("manifestDigest"))
-            }
-        }
-        val digest=s.canonical().sha()
-        val retain=s["retained"]==buildJsonArray { add("generation") }
-        require(args.text("confirmation")==digest && s.text("libraryId")==binding.libraryId &&
-            s.text("rootId")==root.encodeToByteArray().sha() && s.text("operationId")==op &&
-            s.text("action")=="delete" && s.long("expectedRevision")==rev && (retain || s.getValue("retained").jsonArray.isEmpty()))
-        val k=key(s)
-        val h=k.bookHash
-        val g=k.generationId
-        val tomb=s.getValue("tombstone").jsonObject
-        require(tomb.keys==setOf("operationId","libraryId","sha256","generationId","recordDigest","deviceId",
-            "eventId","acceptedAtMillis","predecessorTombstoneDigest"))
-        for(field in listOf("operationId","libraryId","sha256","generationId","recordDigest"))
-            require(tomb[field]==s[field])
-        deviceId(tomb.text("deviceId"))
-        require(uuidName.matches(tomb.text("eventId")) && tomb.long("acceptedAtMillis")>=0)
-        require(chain(h).head==tomb["predecessorTombstoneDigest"])
-        val paths=linkedMapOf<String,String>()
-        fun collect(path:String,relative:String) {
-            require(relative.count { it=='/' }<=4)
-            for(name in children(path)) {
-                require(name.matches(Regex("[a-z0-9.-]{1,128}")) && name!="." && name!="..")
-                val child="$path/$name"
-                if(host.stat(child)?.directory==true) collect(child,"$relative/$name")
-                else {
-                    val key="$relative/$name"
-                    val parts=key.split('/')
-                    if(parts.first()=="objects") require(parts.size==2 && name in setOf("content","cover","record.json"))
-                    else {
-                        deviceId(parts[1])
-                        require(parts.drop(2).joinToString("/").matches(Regex(
-                            "position[.]json|sealed/[0-9]+-[a-f0-9]{64}[.]json|tails/[0-9]+/[0-9]+-[0-9]+-[a-f0-9]{64}[.]json")))
-                    }
-                    require(paths.size<65536)
-                    paths[key]=child
-                }
-            }
-        }
-        val approved=s.getValue("files").jsonObject
-        if (retain) {
-            require(approved.isEmpty() && s.getValue("localEffects").jsonArray.isEmpty())
-            val evidence=membership(k,rev)
-            require(evidence.text("state")=="missingReceipt" && evidence["recordDigest"]==s["recordDigest"])
-        } else {
-            collect("$root/objects/$h.$g","objects")
-            collect(streamRoot(k),"sidecars")
-            require(paths.keys==approved.keys && approved.getValue("objects/content").jsonObject.text("sha256")==h &&
-                approved.getValue("objects/record.json").jsonObject["sha256"]==s["recordDigest"])
-            paths.forEach { (name,path)->require(transfer(path,null)==approved[name]) }
-        }
-        val dir=directory("$root/lifecycle/$h")
-        val journal=directory("$root/operations/$op")
-        publish("$journal/intent.json",retirementIntent(op,s,digest))
-        check(key(s)==k)
-        advance(rev)
-        val fence=tomb.canonical().sha()
-        publish("$dir/$fence.json",tomb)
-        require(chain(h).head==JsonPrimitive(fence))
-        val outcome=if(retain) "retained" else try {
-            for((name,path) in paths) {
-                require(revision()==rev+1 && chain(h).head==JsonPrimitive(fence) && transfer(path,null)==approved[name])
-                host.remove(path,false)
-            }
-            "complete"
-        } catch(_:Exception) { "removalPending" }
-        val proof=buildJsonObject { put("operationId",op);put("state",outcome);put("scopeDigest",digest) }
-        publish("$journal/receipt.json",proof)
-        advance(rev+1)
-        return proof
-    }
-
     private fun catalog(command: Command, args: JsonObject, op: String?, rev: Long,
                         input: InputStream?, output: OutputStream?): JsonObject {
         val folder = "$root/catalog"
@@ -1111,8 +980,7 @@ internal class SftpProvider(
             val bytes = host.get(path).use { it.bounded(CATALOG_LIMIT) }
             check(bytes.size.toLong() == entry.size)
             val data = try {
-                if (personal) CatalogCodec.readRecords(bytes,binding.libraryId)
-                else CatalogCodec.read(bytes,binding.libraryId)
+                CatalogCodec.readRecords(bytes, binding.libraryId)
             }
                 catch (_: IllegalArgumentException) { return -1 }
                 catch (_: NoSuchElementException) { return -1 }
@@ -1168,12 +1036,6 @@ internal class SftpProvider(
         if (command == Command.HASH && args["kind"] == JsonPrimitive("membership"))
             return membership(key(args),rev)
         if(command==Command.APPEND) return appendEvents(requireNotNull(operation),args.getValue("scope").jsonObject,rev)
-        if(command==Command.DELETE) return deleteConfirmed(requireNotNull(operation),args,rev)
-        if(command==Command.STATUS || command==Command.COMMIT && args["finalizeOnly"]==JsonPrimitive(true)) {
-            val scope=args["scope"]?.jsonObject
-            if(scope?.get("action")==JsonPrimitive("delete"))
-                return reconcileRetirement(requireNotNull(operation),scope,rev,command==Command.COMMIT)
-        }
         if(command==Command.COMMIT && "scope" in args)
             return publication(requireNotNull(operation), args, false, rev)
         val result = if (command in setOf(Command.READ, Command.HASH) && args["kind"] == JsonPrimitive("position"))

@@ -339,13 +339,12 @@ fun RemoteProvider.reconcileRemoval(scope: JsonObject): String {
 }
 
 fun RemoteProvider.prepareRemoval(record:EntryRecord,device:String,localId:String?,now:Long):Removal {
-    if (profileReader != null && state.mode == Mode.SFTP)
+    if (this !is GateProvider)
         throw SetupFailure("Permanent deletion requires Cloud Librarian. You can remove the download or hide this book instead.")
     val key=record.scope
     check(record.damage==null && !readOnly && state.binding.libraryId==key.libraryId)
     val rev=cleanRevision()
     confirmRecord(record)
-    val stat=request(Command.STAT)
     val op=java.util.UUID.randomUUID().toString()
     val all=linkedMapOf<String,JsonElement>()
     fun file(path:String,digest:String,length:Long) {
@@ -355,18 +354,7 @@ fun RemoteProvider.prepareRemoval(record:EntryRecord,device:String,localId:Strin
     file("objects/content",key.bookHash,record.length)
     file("objects/record.json",record.digest,record.data.canonical().size.toLong())
     record.data["cover"]?.jsonObject?.let { file("objects/cover",it.text("sha256"),it.long("length")) }
-    if (this is GateProvider) {
-        removalMetadata(key)?.let { file("sidecars/metadata.json", it.sha(), it.size.toLong()) }
-    } else {
-        for((dev,stream) in pull(key).streams()) for(d in stream.descriptors) {
-            val area=if(d.text("kind")=="sealed") "sealed" else "tails/"+d.long("ordinal")
-            file("sidecars/$dev/$area/"+d.text("name"),d.text("sha256"),d.long("length"))
-        }
-        for(p in positions(key)) {
-            val bytes=p.canonical()
-            file("sidecars/"+p.text("deviceId")+"/position.json",bytes.sha(),bytes.size.toLong())
-        }
-    }
+    removalMetadata(key)?.let { file("sidecars/metadata.json", it.sha(), it.size.toLong()) }
     check(cleanRevision()==rev)
     val tomb=buildJsonObject {
         key.address().forEach { (k,v)->put(k,v) }
@@ -377,7 +365,7 @@ fun RemoteProvider.prepareRemoval(record:EntryRecord,device:String,localId:Strin
     return Removal(buildJsonObject {
         key.address().forEach { (k,v)->put(k,v) }
         put("libraryId",key.libraryId);put("operationId",op);put("action","delete")
-        put("rootId",stat["rootId"] ?: JsonPrimitive(state.binding.root.encodeToByteArray().sha()))
+        put("rootId",requireNotNull(state.rootId))
         put("expectedRevision",rev);put("files",JsonObject(all));put("recordDigest",record.digest)
         put("tombstone",tomb);putJsonArray("retained") {}
         putJsonArray("localEffects") { localId?.let { add(it.encodeToByteArray().sha()) } }
@@ -385,12 +373,11 @@ fun RemoteProvider.prepareRemoval(record:EntryRecord,device:String,localId:Strin
 }
 
 fun RemoteProvider.removeConfirmed(plan:Removal,confirmation:String):String {
-    require(confirmation==plan.digest && plan.scope.text("libraryId")==state.binding.libraryId)
-    check(!readOnly && cleanRevision()==plan.scope.long("expectedRevision"))
-    val bytes=plan.scope.canonical()
-    if(bytes.size>60000) stage(plan.op,"manifest",bytes)
-    val result=request(Command.DELETE,buildJsonObject {
-        if(bytes.size>60000) put("manifestDigest",confirmation) else put("scope",plan.scope)
+    require(this is GateProvider && confirmation == plan.digest &&
+        plan.scope.text("libraryId") == state.binding.libraryId && plan.scope.text("rootId") == state.rootId)
+    check(!readOnly && cleanRevision() == plan.scope.long("expectedRevision"))
+    val result = request(Command.DELETE, buildJsonObject {
+        put("scope", plan.scope)
         put("confirmation",confirmation)
     },plan.op)
     require(result.text("scopeDigest")==confirmation)
