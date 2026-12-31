@@ -366,24 +366,25 @@ class CloudStageFourTest {
                 compose.waitUntil(45_000) { !client.working && (ui.message != null || done()) }
                 check(ui.message == null) { ui.message.orEmpty() }
             }
-            val digest = ui.catalog.value.books.keys.single()
+            val localBookId = ui.catalog.value.books.keys.single()
+            val hash = requireNotNull(client.record(localBookId)).scope.bookHash
             fun download(): RecentFileItem {
-                check(digest !in ui.catalog.value.downloadedIds())
-                val row = requireNotNull(ui.catalog.value.books.getValue(digest).row(digest))
+                check(localBookId !in ui.catalog.value.downloadedIds())
+                val row = requireNotNull(ui.catalog.value.books.getValue(localBookId).row(localBookId))
                 client.request(listOf(row))
-                awaitAction { digest in ui.catalog.value.downloadedIds() }
-                return requireNotNull(runBlocking { store.getFileByBookId(digest) }).also { check(it.isAvailable) }
+                awaitAction { localBookId in ui.catalog.value.downloadedIds() }
+                return requireNotNull(runBlocking { store.getFileByBookId(localBookId) }).also { check(it.isAvailable) }
             }
             val first = download()
             check(client.liveCatalog)
             compose.runOnIdle { removing.value = first }
             compose.onNodeWithText("Cancel").performClick()
             compose.runOnIdle {
-                check(closed.isEmpty() && digest in ui.catalog.value.downloadedIds())
+                check(closed.isEmpty() && localBookId in ui.catalog.value.downloadedIds())
                 removing.value = first
             }
             compose.onNodeWithText("Close and remove").performClick()
-            awaitAction { digest !in ui.catalog.value.downloadedIds() }
+            awaitAction { localBookId !in ui.catalog.value.downloadedIds() }
             val second = download()
             fun swipeToAction(label:String) {
                 compose.runOnIdle { selection.value=second }
@@ -446,12 +447,12 @@ class CloudStageFourTest {
                 check(!managed.exists() && source.readText() == "Stage four original")
                 if (sftp) {
                     // Personal SFTP must refuse a remote deletion plan before any write.
-                    val original = requireNotNull(client.record(digest))
+                    val original = requireNotNull(client.record(localBookId))
                     val rejected = runCatching {
                         client.remote.prepareRemoval(original, java.util.UUID.randomUUID().toString(), null, 1L)
                     }.exceptionOrNull()
                     check(rejected is SetupFailure && rejected.message.orEmpty().contains("Cloud Librarian"))
-                    check(digest in requireNotNull(client.index).books)
+                    check(hash in requireNotNull(client.index).books)
                 } else repeat(2) { attempt ->
                     swipeToAction("Permanently delete")
                     awaitAction { client.removal != null }
@@ -459,22 +460,23 @@ class CloudStageFourTest {
                     if (attempt == 0) {
                         compose.onNodeWithText("Cancel").performClick()
                         compose.waitUntil { client.removal == null }
-                        client.remote.verify(requireNotNull(client.record(digest)))
+                        client.remote.verify(requireNotNull(client.record(localBookId)))
                     } else {
                         compose.onNode(isToggleable() and hasAnySibling(hasText("I understand this cannot be undone")))
                             .performScrollTo().performClick()
                         compose.onNodeWithText("Permanently delete").assertIsEnabled().performClick()
                         completed(cloudText(R.string.cl_lib_permanently_deleted))
-                        check(digest in client.index!!.retired && digest !in ui.catalog.value.books)
+                        check(hash in client.index!!.retired && hash !in client.index!!.books)
+                        check(localBookId !in ui.catalog.value.books && ui.catalog.value.books.values.none { it.id == hash })
                     }
                 }
             } else {
                 compose.runOnIdle { client.hidePrompt = listOf(second) }
                 compose.onNodeWithText(cloudText(R.string.cl_lib_remove_download_and_hide_9cf13)).performClick()
-                awaitAction { digest in client.hidden }
-                check(digest !in ui.catalog.value.downloadedIds())
+                awaitAction { localBookId in client.hidden }
+                check(localBookId !in ui.catalog.value.downloadedIds())
             }
-            val previous = requireNotNull(client.library)
+            val previous = client.pref("index").removeSuffix("/index")
             check(client.prefs.contains("$previous/index"))
             runBlocking { client.forget() }
             check(manager.provider == null && manager.state == null)
