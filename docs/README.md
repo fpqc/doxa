@@ -23,4 +23,4 @@
 
 - [Cloud Library v4](specs/doxa-remote-v4.md) · [Owner enrollment](reference/owner-enrollment-audit.md) · [Reader enrollment](reference/reader-enrollment-audit.md)
 - [Build and sign Doxa](BUILDING.md) · [Shared WSL checkout](BUILDING-WSL.md) · [Build Cloud Librarian](../tools/doxa-remote/README.md)
-- [Roadmap](roadmap.md) · [Contributing](../.github/CONTRIBUTING.md) · [Credits and licensing](licensing/credits.md)
+- [Roadmap](roadmap.md) · [Contributing](../.github/CONTRIBUTING.md) · [Credits and licensing](licensing/README.md)

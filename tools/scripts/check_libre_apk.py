@@ -75,6 +75,28 @@ def check_helpers(apk):
     require(len({v["sha256"] for v in targets.values()}) == len(HELPERS), "Duplicate helper binaries")
 
 
+def check_notices(apk):
+    root = Path(__file__).resolve().parents[2]
+    licenses = root / "docs/licensing"
+    files = {"README.md", "credits.md", "LICENSE", "LICENSE-CC0", "LICENSE-UNICODE",
+             "APACHE-2.0.txt", "FONTS.txt", "native/README.md", "native/LGPL-3.0.txt",
+             "native/GPL-3.0.txt", "jvm/README.md", "office/NOTICES.txt"}
+    for group in ("native", "jvm"):
+        files.update(item.relative_to(licenses).as_posix() for item in (licenses / group).rglob("*")
+                     if item.is_file() and item.suffix in {".md", ".txt"})
+    lock = root / "modules/office-oxide-bridge/Cargo.lock"
+    lock_hash = hashlib.sha256(lock.read_bytes()).hexdigest()
+    require(lock_hash in (licenses / "office/NOTICES.txt").read_text(encoding="utf-8"),
+            "Regenerate the Office notices with tools/scripts/office_notices.py --write")
+    entries = set(apk.namelist())
+    for file in sorted(files):
+        name = "assets/licensing/" + file
+        require(name in entries, f"Missing notice: {file}")
+        data = apk.read(name)
+        require(data.strip() and data == (licenses / file).read_bytes(), f"Changed notice: {file}")
+    require(apk.read(HELPER_DIR + "NOTICES").strip(), "Empty helper notices")
+
+
 def check_release(directory, tools):
     metadata = json.loads((directory / "output-metadata.json").read_text())
     package = "io.github.fpqc.doxa.libre"
@@ -94,6 +116,7 @@ def check_release(directory, tools):
     with zipfile.ZipFile(path) as apk:
         check_native_files(apk)
         check_helpers(apk)
+        check_notices(apk)
 
     listing = Path("fastlane/metadata/android/en-US")
     for file, limit in (("short_description.txt", 79), ("full_description.txt", 4000),

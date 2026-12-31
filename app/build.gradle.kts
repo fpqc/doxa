@@ -24,7 +24,7 @@ plugins {
 }
 
 val localProperties = Properties()
-abstract class LibreRemoteAssets : Sync() {
+abstract class DoxaAssets : Sync() {
     @get:org.gradle.api.tasks.OutputDirectory
     abstract val generated: org.gradle.api.file.DirectoryProperty
 }
@@ -251,12 +251,20 @@ android {
 androidComponents {
     onVariants(selector().all()) { variant ->
         val flavor = variant.productFlavors.firstOrNull()?.second.orEmpty()
+        val notices = tasks.register<DoxaAssets>("wire${variant.name.replaceFirstChar { it.uppercase() }}Notices") {
+            from(rootProject.file("docs/licensing")) {
+                include("README.md", "credits.md", "LICENSE*", "APACHE-2.0.txt", "FONTS.txt", "native/**", "jvm/**", "office/NOTICES.txt")
+                into("licensing")
+            }
+            into(generated)
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(notices, DoxaAssets::generated)
         if (flavor == "libre") {
-            val assets = tasks.register<LibreRemoteAssets>("wire${variant.name.replaceFirstChar { it.uppercase() }}RemoteAssets") {
+            val assets = tasks.register<DoxaAssets>("wire${variant.name.replaceFirstChar { it.uppercase() }}RemoteAssets") {
                 from(stageLibreRemote)
                 into(generated)
             }
-            variant.sources.assets?.addGeneratedSourceDirectory(assets, LibreRemoteAssets::generated)
+            variant.sources.assets?.addGeneratedSourceDirectory(assets, DoxaAssets::generated)
         }
         val buildType = variant.buildType.orEmpty()
         val versionName = variant.outputs.single().versionName

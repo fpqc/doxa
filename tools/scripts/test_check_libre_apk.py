@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+from pathlib import Path
 import unittest
 import zipfile
 
@@ -39,6 +40,25 @@ class LibreApkTest(unittest.TestCase):
                     apk.writestr(name, b"{}")
             check.check_native_files(apk)
             check.check_helpers(apk)
+
+    def test_packaged_notices(self):
+        licenses = Path(__file__).resolve().parents[2] / "docs/licensing"
+        files = {"assets/licensing/" + f.relative_to(licenses).as_posix(): f.read_bytes()
+                 for f in licenses.rglob("*") if f.is_file()}
+        files[check.HELPER_DIR + "NOTICES"] = b"helper notices"
+        for case in ("valid", "missing", "modified"):
+            with self.subTest(case=case), zipfile.ZipFile(io.BytesIO(), "w") as apk:
+                for name, data in files.items():
+                    if case == "missing" and name.endswith("/LGPL-3.0.txt"):
+                        continue
+                    if case == "modified" and name.endswith("/office/NOTICES.txt"):
+                        data = b"out of date"
+                    apk.writestr(name, data)
+                if case == "valid":
+                    check.check_notices(apk)
+                else:
+                    with self.assertRaisesRegex(ValueError, "Missing notice|Changed notice"):
+                        check.check_notices(apk)
 
     def test_expected_files(self):
         self.inspect()

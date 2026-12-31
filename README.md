@@ -61,4 +61,4 @@ Doxa began as a fork of [Episteme Reader](https://github.com/Aryan-Raj3112/epist
 
 ---
 
-[Credits](docs/licensing/credits.md) · [AGPL-3.0-only for Doxa as a whole](docs/licensing/LICENSE) · [CC0 for original Doxa contributions](docs/licensing/credits.md#doxa-specific-contributions)
+[Credits and notices](docs/licensing/README.md) · [AGPL-3.0-only for Doxa as a whole](docs/licensing/LICENSE) · [CC0 for original Doxa contributions](docs/licensing/credits.md#doxa-specific-contributions)
