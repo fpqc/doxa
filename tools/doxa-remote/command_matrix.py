@@ -1,34 +1,60 @@
-"""Compatibility baseline. Only the standalone controls change at dispatcher retirement."""
+"""Cloud Librarian CLI and v4 protocol compatibility checks on disposable accounts."""
 from pathlib import Path
 import json
+import os
 import subprocess
 import sys
 import tempfile
 
 import remote_fixture as book
 from gate_test import call, device, stage
-from link_test import Fixture, packet, public
+from link_test import Fixture, account_transactions, packet, public
 from role_test import assignment, key
 from remote_fixture import encode, sha, uid
 
 
-def standalone(base):
-    # Old harness only. These four forms become explicit denials at retirement.
-    read = {"version", "capabilities", "status", "hash", "read", "stat", "scan", "list", "event list"}
-    write = {"init", "stage", "commit", "event append", "delete", "cleanup"}
-    request = encode(dict(protocol="1.0", requestId=uid(), command="capabilities", args={}))
-    frame = book.frame(request)
-    for prefix in ([], ["--root", str(base)]):
-        for suffix in ([], ["--read-only"]):
-            result = subprocess.run([sys.argv[1], *prefix, *suffix], input=frame,
-                                    capture_output=True, timeout=10, check=True)
-            assert len(result.stdout) == 4 + int.from_bytes(result.stdout[:4], "big")
-            response = json.loads(result.stdout[4:])
-            assert response["ok"] and response["requestId"] == json.loads(request)["requestId"]
-            caps = response["result"]
-            assert caps["schema"] == 3
-            assert set(caps["operations"]) == (read if suffix else read | write)
-    print("Standalone only: 4 advertised command sets")
+def launch(executable, flags, data, home, *, forced=False):
+    env = dict(os.environ, HOME=str(home))
+    env.pop("SSH_ORIGINAL_COMMAND", None)
+    if forced:
+        env["SSH_ORIGINAL_COMMAND"] = "false"
+    result = subprocess.run([*executable, *flags], input=data, env=env,
+                            capture_output=True, timeout=10)
+    assert len(result.stdout) >= 4 and len(result.stdout) == 4 + int.from_bytes(result.stdout[:4], "big"), flags
+    response = json.loads(result.stdout[4:])
+    assert response["protocol"] == "1.0" and response["requestId"] is None, flags
+    if flags == ["--version"]:
+        assert result.returncode == 0 and response["ok"] is True
+        version = response["result"]
+        assert version["protocol"] == "1.0" and version["version"] and version["arch"]
+    else:
+        assert result.returncode == 1 and response["ok"] is False, flags
+        assert response["code"] == "DENIED" and "result" not in response, flags
+
+
+def standalone(base, executable):
+    """Also callable with a user-mode emulator prefix for packaged ARM checks."""
+    assert base.is_dir() and not any(base.iterdir())
+    root = ["--root", str(base)]
+    readonly = ["--read-only"]
+    caps = book.frame(encode(dict(protocol="1.0", requestId=uid(), command="capabilities", args={})))
+    launch(executable, ["--version"], b"", base)
+    # The former standalone API accepted root in stdin or via a fixed launcher.
+    for flags in ([], readonly, root, root + readonly):
+        launch(executable, flags, caps, base)
+        init = packet("init", {}, operationId=uid(), **({} if flags[:1] == ["--root"] else {"root": str(base)}))
+        launch(executable, flags, init, base)
+        assert not any(base.iterdir()), flags
+    launch(executable, root, caps, base, forced=True)
+    malformed = [
+        ["--root"], [b"\xff"], ["--unknown"], ["--version", "extra"], ["--admin", "extra"],
+        ["--key-transaction"], ["--key-transaction", "unknown"],
+        ["--key-transaction", "bootstrap", "extra"], root + ["--admin"],
+    ]
+    for flags in malformed:
+        launch(executable, flags, caps, base)
+        assert not any(base.iterdir()), flags
+    print("CLI version OK, retired and malformed invocation denials:", 9 + len(malformed))
 
 
 def snapshot(f):
@@ -38,7 +64,31 @@ def snapshot(f):
     })
 
 
+def retired_library(f):
+    # Reconstruct an empty schema 3 store without invoking its retired initializer.
+    old = f.base / "old"
+    old.mkdir()
+    for folder in ("objects", "operations", "lifecycle", "sidecars", "staging"):
+        (old / folder).mkdir()
+    for name in ("lock", "revision"):
+        (old / name).touch(mode=0o600)
+    (old / "library.json").write_bytes(encode(dict(
+        schema=3, encoding=1, layout="bundle1", libraryId=book.library, createdAtMillis=1)))
+
+    def contents():
+        return {p.relative_to(old): (p.stat().st_ino, p.read_bytes() if p.is_file() else None)
+                for p in old.rglob("*")}
+
+    before = contents()
+    call(f.gate, old, None, "inspect", deny="UNSUPPORTED_SCHEMA")
+    assert contents() == before
+    call(f.gate, old, None, "init", dict(profileId=uid()), deny="CONFLICT")
+    assert contents() == before
+    print("Schema 3 library refused and unchanged")
+
+
 def matrix(f):
+    retired_library(f)
     actors = {"owner": f.owner}
     for blob, role in zip(f.keys[2:], ("manager", "friend", "guest"), strict=True):
         actors[role] = key(f.admin("assign", **assignment(blob, role)))
@@ -89,6 +139,12 @@ def matrix(f):
     ticket = dict(f.owner, grantId=f.token, fingerprint=out["temporaryFingerprint"])
     flags = ["--invite" if x == "--grant" else x for x in device(f.root, ticket)]
     before = snapshot(f)
+    for argv, data in ((f.issuer, packet("stat", {})), (flags, packet("enroll", f.claim))):
+        malformed = [argv[:-1], argv + ["--read-only"], [*argv[:2], "--unknown", *argv[3:]]]
+        for args in malformed:
+            launch([f.gate], args, data, f.base, forced=True)
+            assert snapshot(f) == before, args
+    print("Malformed device and ticket denials: 6")
     for cmd in ("stat", "users", "capabilities"):
         f.invoke(flags, packet(cmd, {}), deny=True)
         assert snapshot(f) == before, cmd
@@ -101,7 +157,11 @@ def matrix(f):
 
 
 if __name__ == "__main__":
+    assert len(sys.argv) == 2 and __debug__
     with tempfile.TemporaryDirectory() as directory:
         base = Path(directory)
-        standalone(base)
-        matrix(Fixture(base, sys.argv[1], [public(base, str(i)) for i in range(5)]))
+        standalone(base, [sys.argv[1]])
+        keys = [public(base, str(i)) for i in range(5)]
+        account_transactions(Fixture(base / "utility", sys.argv[1], keys))
+        print("Account utility: all eight modes OK")
+        matrix(Fixture(base / "gate", sys.argv[1], keys))

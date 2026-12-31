@@ -53,7 +53,7 @@ The fault feature accepts test-only process barriers. Never package this build. 
 
 | Path | Checks |
 |---|---|
-| [Entry matrix](command_matrix.py) | Owner, Manager, Friend, Guest, invitation and admin. Four old CLI capability probes remain isolated here until the dispatcher closes in R1. No library operations use those probes. |
+| [Entry matrix](command_matrix.py) | Owner, Manager, Friend, Guest, invitation and admin. Empty arguments, root-only launches, the old read-only flag and malformed arguments fail before any request can change a library. The full device and invitation launchers still bind the root through a validated grant. |
 | [Gate I/O](gate_io_test.py) | Framing, stream length, duplicate publication, same-size file damage, file types, paged and streaming inventory. |
 | [Publication](gate_publish_test.py) | Stage, commit, duplicate and finalization interruption points. Verify publication after SIGHUP and SIGPIPE, exercise lock contention and directory-handle stability, inject write and sync failures and preserve an ambiguous operation. Process interruption cannot establish power-loss durability. |
 | [Loopback SSH](gate_ssh.py) and [interrupted SSH](ssh_faults.py) | Only disposable accounts and keys. Exercise the current grant with channel restrictions, stale root-only rejection, live revocation, interrupted publication and recovery. |

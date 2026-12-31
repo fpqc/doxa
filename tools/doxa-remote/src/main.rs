@@ -9,33 +9,40 @@ use wire::*;
 fn serve() -> Result<bool> {
     let mut input = io::stdin().lock();
     let mut rid = V::Null;
-    let cli = std::env::args().skip(1).collect::<Vec<_>>();
-    if let [flag, mode] = cli.as_slice()
+    let cli = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.into_string().map_err(|_| Fault("DENIED")))
+        .collect::<Result<Vec<_>>>();
+    if let Ok([flag, mode]) = cli.as_deref()
         && flag == "--key-transaction"
+        && matches!(
+            mode.as_str(),
+            "admin"
+                | "owner"
+                | "companion"
+                | "bootstrap"
+                | "remove-owner"
+                | "remove-promoted"
+                | "inspect-setup"
+                | "remove-setup"
+        )
     {
         store::gate::key_transaction(mode, &mut input, &mut io::stdout().lock())?;
         return Ok(true);
     }
     let result = (|| {
+        let cli = cli?;
         if cli == ["--version"] {
             return Ok((
                 json!({"version":env!("CARGO_PKG_VERSION"),"protocol":"1.0","arch":std::env::consts::ARCH}),
                 None,
             ));
         }
-        let admin = cli == ["--admin"];
-        let mut grant = None;
-        let (fixed, readonly) = match cli.as_slice() {
-            _ if admin => (None, false),
-            [_, _, _, _, _, _, _, _] => {
-                grant = Some(store::gate::Grant::parse(&cli)?);
-                (None, false)
-            }
-            [] => (None, false),
-            [ro] if ro == "--read-only" => (None, true),
-            [flag, path] if flag == "--root" => (Some(path), false),
-            [flag, path, ro] if flag == "--root" && ro == "--read-only" => (Some(path), true),
-            _ => return Err(Fault("DENIED")),
+        // Reject obsolete launchers before reading a frame or opening a library.
+        let grant = if cli == ["--admin"] {
+            None
+        } else {
+            Some(store::gate::Grant::parse(&cli)?)
         };
         unsafe {
             libc::alarm(300);
@@ -50,30 +57,17 @@ fn serve() -> Result<bool> {
                 libc::alarm(0);
             }
         }
-        // Never interpret SSH_ORIGINAL_COMMAND or accept a substitute binding.
-        if let Some(root) = fixed {
-            ensure(q.get("root").is_none(), "DENIED")?;
-            ensure(
-                root.bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b"/._-".contains(&b)),
-                "UNSAFE_PATH",
-            )?;
-            if !matches!(q["command"].as_str(), Some("version" | "capabilities")) {
-                q["root"] = json!(root);
-            }
-        }
-        if admin {
+        let Some(mut grant) = grant else {
             return store::gate::admin(&q).map(|v| (v, None));
+        };
+        // Only the parsed grant can supply the device library root.
+        ensure(q.get("root").is_none(), "DENIED")?;
+        q["root"] = json!(grant.path());
+        grant.bind_request(&mut q)?;
+        if let Some(reply) = grant.enrollment(&q)? {
+            return Ok((reply, None));
         }
-        if let Some(g) = &mut grant {
-            ensure(q.get("root").is_none(), "DENIED")?;
-            q["root"] = json!(g.path());
-            g.bind_request(&mut q)?;
-            if let Some(reply) = g.enrollment(&q)? {
-                return Ok((reply, None));
-            }
-        }
-        store::run(&q, &mut input, readonly, grant.as_ref())
+        store::run(&q, &mut input, false, Some(&grant))
     })();
     let ok = result.is_ok();
     let (mut v, body) = match result {

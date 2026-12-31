@@ -65,12 +65,16 @@ def exercise(binary, files, guest):
     steps = []
     commands = ["set -eu", "mkdir books", "rootid=$(stat -c %d-%i books)"]
 
-    def request(label, command, args, *, admin=False, body=b"", deny=False, **extra):
+    def request(label, command, args, *, admin=False, body=b"", deny=False, legacy=None, **extra):
         i = len(steps)
         tag = uid()
-        steps.append((label, tag, deny))
+        steps.append((label, tag if legacy is None else None, deny))
         query = dict(protocol="1.0", requestId=tag, command=command, args=args, libraryId=book.library, **extra)
-        if admin:
+        if legacy is not None:
+            flags = legacy
+            if command == "capabilities":
+                del query["libraryId"]
+        elif admin:
             query.update(root=str(root))
             if command != "init":
                 query.update(expectedRootId="@ROOT@")
@@ -81,7 +85,7 @@ def exercise(binary, files, guest):
         (files / f"body{i}").write_bytes(body)
         # Only the guest knows the root ID. Finish the tiny frames there and
         # send the raw replies back in base64 so the serial console is lossless.
-        if deny:
+        if deny and legacy is None:
             commands.append("find books -type f -exec sha256sum {} + | sort >before")
         commands.extend([
             f'sed "s/@ROOT@/$rootid/" in{i} >header',
@@ -93,8 +97,17 @@ def exercise(binary, files, guest):
             f"{shlex.join([str(prefix / gate), *flags])} <frame >reply || rc=$?",
             f'echo "REPLY {i} $rc $(base64 <reply | tr -d \'\\n\')"',
         ])
-        if deny:
+        if legacy is not None:
+            commands.extend(['test "$(find books -print)" = books', 'test "$(stat -c %d-%i books)" = "$rootid"'])
+        elif deny:
             commands.extend(["find books -type f -exec sha256sum {} + | sort >after", "cmp before after"])
+
+    # These requests were valid before retirement. CLI rejection must precede
+    # reading the request ID or creating even a lock in the empty library.
+    request("bare", "init", {}, legacy=[], deny=True, root=str(root), operationId=uid())
+    request("root", "init", {}, legacy=["--root", str(root)], deny=True, operationId=uid())
+    request("readonly", "capabilities", {}, legacy=["--read-only"], deny=True)
+    request("root-readonly", "capabilities", {}, legacy=["--root", str(root), "--read-only"], deny=True)
 
     request("init", "init", dict(profileId=owner), admin=True)
     request("grant", "grant", key, admin=True)
@@ -135,6 +148,8 @@ def exercise(binary, files, guest):
         header = json.loads(reply[4:4 + length])
         assert header["requestId"] == tag and header["protocol"] == "1.0", header
         assert header["ok"] == (int(rc) == 0) == (not deny), (label, header)
+        if tag is None:
+            assert int(rc) == 1 and header["code"] == "DENIED", (label, header)
         if label == "stale":
             assert header["code"] == "STALE"
         if deny:
@@ -155,4 +170,4 @@ if __name__ == "__main__":
     assert target in ("x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl", "armv7-unknown-linux-musleabihf")
     with tempfile.TemporaryDirectory() as tmp:
         exercise(binary, Path(tmp), not target.startswith("x86_64"))
-    print(f"{target} {sha(binary.read_bytes())} v4 grant, refusal, publish, profile CAS and read OK")
+    print(f"{target} {sha(binary.read_bytes())} legacy CLI refused, v4 grant, refusal, publish, profile CAS and read OK")
