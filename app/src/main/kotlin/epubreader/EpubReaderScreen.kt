@@ -2998,6 +2998,8 @@ internal fun EpubReaderHost(
         }
     }
 
+    io.github.fpqc.doxa.ReadAloudSurface(ttsState.isPlaying && isActiveReaderTtsForCurrentBook())
+
     // Read-aloud entry point, built once for both reading modes. Hoisted out of the page chrome
     // on purpose: that code lives in lambdas that already sit at the JVM method-size ceiling and
     // close to the 255-argument dex cap, and an inline copy of the permission dance costs both.

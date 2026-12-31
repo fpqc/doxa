@@ -4379,6 +4379,7 @@ private fun PdfViewerScreenContent(
             ttsState.playbackSource == "READER" &&
             isTtsPlaybackForThisPane) ||
             (isAutoPagingForTts && isTtsPlaybackForThisPane)
+    io.github.fpqc.doxa.ReadAloudSurface(isTtsSessionActive && ttsState.isPlaying)
     val isTtsPlayingOrLoading = isTtsPlaybackForThisPane &&
         (ttsState.isPlaying || ttsState.isLoading || isAutoPagingForTts)
 
