@@ -397,7 +397,7 @@ fun RemoteProvider.checkUserAccess() {
 internal class GateProvider private constructor(
     host: Host, state: ConnectionState, private val shell: Shell, private val grant: GateGrant,
     override val access: ProfileAccess,
-) : BoundProvider(host, state, readOnly = !access.managesLibrary), ProfileStore, StreamingInventory {
+) : BoundProvider(host, state, readOnly = !access.managesLibrary), ProfileProvider, ProfileStore, StreamingInventory {
     override val profileReader = ProfileReader(this)
     init {
         this.state = state.copy(profileKey = profileReader.accessKey, profileId = profileReader.profileId,

@@ -364,7 +364,7 @@ class ReaderEnrollmentTest {
                         assertEquals(role, provider.state.readerRole)
                         assertTrue(device.matches(provider.state))
                         assertEquals(role != "manager", provider.readOnly)
-                        assertEquals(role != "guest", provider.profileReader!!.canWriteReading)
+                        assertEquals(role != "guest", provider.profileReader.canWriteReading)
                         val gate = provider as GateProvider
                         if (role == "guest") assertThrows(IllegalArgumentException::class.java) { gate.links }
                         else assertEquals(device.grantId, gate.links.devices().single().grantId)

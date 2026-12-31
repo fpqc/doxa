@@ -216,7 +216,7 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         if (!mayWriteReading) return
         val record=desk.record(id) ?: return
         val server=desk.remote
-        val reader=requireNotNull(server.profileReader)
+        val reader=server.profileReader
         check(reader.accessKey==access && reader.profileId==desk.manager.state?.profileId)
         val key=prefix(record,reader.accessKey)
         val checkpointStore = ReadingCheckpointFile(file(record), record.scope, reader.accessKey)

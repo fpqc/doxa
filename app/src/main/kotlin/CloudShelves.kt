@@ -156,7 +156,7 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
                     edit.apply()
                 }
             }.drop(1).debounce(350).collect {
-                if (desk.canSyncReading && desk.manager.provider?.profileReader != null) desk.shelvesChanged()
+                if (desk.canSyncReading && desk.manager.provider != null) desk.shelvesChanged()
             }
         }
     }
@@ -192,7 +192,7 @@ internal class CloudShelves(private val desk: PrimaryLibrary) {
 
     suspend fun sync() {
         val server = desk.manager.provider ?: return
-        val reader = server.profileReader ?: return
+        val reader = server.profileReader
         val inventory = desk.index ?: return
         if (!desk.canSyncReading || !reader.canWriteReading) return
         watch()

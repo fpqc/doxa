@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileProvider
 import androidx.core.net.toUri
 import androidx.room.Room
 import io.github.fpqc.doxa.cloudlibrary.v4.ProfileReader
@@ -24,7 +25,7 @@ import java.util.UUID
 @RunWith(RobolectricTestRunner::class)
 class CloudOriginalTest : CloudTextFixture() {
     private fun sha(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-    private inner class Peer(mode:Mode,override val readOnly:Boolean):RemoteProvider {
+    private inner class Peer(mode:Mode,override val readOnly:Boolean):ProfileProvider {
         override val state=ConnectionState(Binding("host",22,"test","SHA256:test","/root",UUID.randomUUID().toString()),mode,
             profileKey = "b".repeat(64), profileId = UUID.randomUUID().toString())
         val objects=mutableMapOf<String,ByteArray>()

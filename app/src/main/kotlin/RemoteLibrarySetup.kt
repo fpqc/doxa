@@ -18,7 +18,7 @@ import kotlinx.serialization.json.Json
 import java.util.UUID
 
 /** Preferences hold only non-secret bindings and queue identities. CloudVault is separate. */
-internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, connected: RemoteProvider? = null) {
+internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, connected: ProfileProvider? = null) {
     private val prefs = context.getSharedPreferences("cloud_library_v4", Context.MODE_PRIVATE)
     val bundle = HelperBundle { context.assets.open("doxa-remote/$it") }
     private data class SavedSetup(val state: ConnectionState?, val queue: List<Pending>, val usedKey: Boolean)
@@ -41,7 +41,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
 
     // The profile and transfer log are one recovery unit. Never attach a
     // partially decoded queue to another library or write an empty replacement.
-    private fun restore(connected: RemoteProvider?): SavedSetup {
+    private fun restore(connected: ProfileProvider?): SavedSetup {
         val saved = prefs.getString("binding", null)?.let { Json.decodeFromString<ConnectionState>(it) }
         val profile = connected?.state ?: saved
         val pending = if (profile?.readerRole != null) {
@@ -97,7 +97,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     var proposal by mutableStateOf<OwnerPlan?>(null)
         private set
     private var session: RemoteSetup? = null
-    var provider by mutableStateOf<RemoteProvider?>(null)
+    var provider by mutableStateOf<ProfileProvider?>(null)
         private set
 
     init {
@@ -152,7 +152,7 @@ internal class RemoteLibrarySetup(context: Context, scope: CoroutineScope, conne
     var ownerHome by mutableStateOf(prefs.getString("ownerHome", null))
         private set
 
-    private fun attach(next: RemoteProvider, setupOnly: Boolean = false,
+    private fun attach(next: ProfileProvider, setupOnly: Boolean = false,
                        upgrade: ((ConnectionState) -> Unit)? = null, reader: ReaderDevice? = null,
                        prior: ConnectionState? = null, readerQueue: TransferQueue? = null,
                        handoff: HandoffReview? = null) {

@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.cloudlibrary.v3
 
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileProvider
 import io.github.fpqc.doxa.cloudlibrary.v4.GateAdmin
 import io.github.fpqc.doxa.cloudlibrary.v4.GateGrant
 import io.github.fpqc.doxa.cloudlibrary.v4.GateProvider
@@ -198,7 +199,7 @@ class RemoteSetup internal constructor(
         return inspectOwner(host, bundle, endpoint, offerHelper, saved).also { ownerPlan = it }
     }
 
-    fun openPersonal(plan: OwnerPlan, acknowledged: Boolean, recovery: Map<String, JsonObject> = emptyMap()): RemoteProvider =
+    fun openPersonal(plan: OwnerPlan, acknowledged: Boolean, recovery: Map<String, JsonObject> = emptyMap()): ProfileProvider =
         queue.handoff(reconnect = !plan.createsLibrary) {
             check(!active && plan === ownerPlan && plan.artifact == null)
             if (!acknowledged) throw SetupFailure(SINGLE_WRITER_WARNING)

@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileProvider
 import androidx.core.net.toUri
 import androidx.room.Room
 import io.github.fpqc.doxa.data.RecentFileItem
@@ -36,7 +37,7 @@ class ReaderLibraryAccessTest : CloudTextFixture() {
         .digest(bytes).joinToString("") { "%02x".format(it) }
 
     /** Only shared catalog, record and content reads are available to this guest. */
-    private inner class ReadOnlyLibrary(revision: Long? = null, role: String = "friend") : RemoteProvider {
+    private inner class ReadOnlyLibrary(revision: Long? = null, role: String = "friend") : ProfileProvider {
         override val readOnly = true
         override val state = ConnectionState(Binding("host", 22, "test", "SHA256:test", "/books", id()),
             Mode.RESTRICTED, rootId = "1-2", profileKey = "a".repeat(64), profileId = id(),
@@ -196,7 +197,7 @@ class ReaderLibraryAccessTest : CloudTextFixture() {
         assertEquals(manager, libraryPermissions("manager", null))
         assertEquals(guest, libraryPermissions("unknown", null))
         val reader = mockk<ProfileReader>()
-        val provider = mockk<RemoteProvider>()
+        val provider = mockk<ProfileProvider>()
         every { provider.profileReader } returns reader
         every { reader.canWriteReading } returns true
         every { reader.managesLibrary } returns false

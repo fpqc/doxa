@@ -1,5 +1,10 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileProvider
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileReader
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileShelves
+import io.mockk.every
+import io.mockk.mockk
 import androidx.core.net.toUri
 import androidx.room.Room
 import io.github.fpqc.doxa.cloudlibrary.v3.*
@@ -22,7 +27,8 @@ import kotlin.uuid.Uuid
 class SftpUploadWarningTest : CloudTextFixture() {
     private fun id() = UUID.randomUUID().toString()
     private val binding = Binding("host", 22, "test", "SHA256:pin", "/books", id())
-    private val state = ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true)
+    private val state = ConnectionState(binding, Mode.SFTP, sftpWarningAccepted = true,
+        profileKey = "f".repeat(64), profileId = id())
     private val live = (1..1000).mapTo(linkedSetOf()) { it.toString().padStart(64, '0') }
     private fun upload(hash: String) = Pending(binding.libraryId, hash, Uuid.generateV7().toString(), id(), Work.UPLOAD)
 
@@ -70,7 +76,21 @@ class SftpUploadWarningTest : CloudTextFixture() {
         val file = BookImporter(context).createBookFile(id() + ".epub")
         try {
             val staged = mutableListOf<String>()
-            val peer = object : RemoteProvider {
+            val shelfStore = mockk<ProfileShelves>(relaxUnitFun = true) {
+                every { checkpoint() } returns "{}"
+                every { view(any()) } returns emptyList()
+                every { warning } returns null
+            }
+            val reader = mockk<ProfileReader> {
+                every { accessKey } returns requireNotNull(this@SftpUploadWarningTest.state.profileKey)
+                every { profileId } returns requireNotNull(this@SftpUploadWarningTest.state.profileId)
+                every { managesLibrary } returns true
+                every { canWriteReading } returns true
+                every { shelves(null) } returns shelfStore
+                every { shelves("{}") } returns shelfStore
+            }
+            val peer = object : ProfileProvider {
+                override val profileReader = reader
                 override val state = this@SftpUploadWarningTest.state
                 override val readOnly = false
                 override fun close() = Unit
@@ -101,6 +121,7 @@ class SftpUploadWarningTest : CloudTextFixture() {
             }
             client.index = Inventory(binding.libraryId, 0, records, emptyMap(), emptySet(), 0,
                 withoutSidecars = live, projected = true)
+            every { reader.catalog(any(), any()) } returns requireNotNull(client.index)
             client.remember("wifi", false)
             client.refresh(afterLogin = true)
             settle()

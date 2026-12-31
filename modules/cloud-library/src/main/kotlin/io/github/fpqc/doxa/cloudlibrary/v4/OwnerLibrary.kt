@@ -41,7 +41,7 @@ internal data class OwnerIdentity(val binding: Binding, val profileId: String) {
 internal class OwnerLibrary private constructor(
     private val host: Host, val identity: OwnerIdentity, private val shared: SftpProvider,
     private val interval: OwnerFallback? = null
-) : RemoteProvider by shared, ProfileStore {
+) : RemoteProvider by shared, ProfileProvider, ProfileStore {
     override val access = ProfileAccess(identity, "manager", null, interval?.plan?.rootId, interval?.plan?.handoffId)
     override val profileReader = ProfileReader(this)
     override val state get() = shared.state.copy(profileKey = profileReader.accessKey, profileId = profileReader.profileId)

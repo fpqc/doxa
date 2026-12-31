@@ -140,7 +140,7 @@ fun RemoteSetup.changeHandoff(expected: HandoffReview, action: HandoffAction, fu
 }
 
 fun RemoteSetup.openHandoff(expected: HandoffReview, prior: ConnectionState, recovery: Map<String, JsonObject>,
-                            fullAccessApproved: Boolean, exclusive: Boolean): RemoteProvider {
+                            fullAccessApproved: Boolean, exclusive: Boolean): ProfileProvider {
     require(fullAccessApproved && exclusive && expected.phase == HandoffPhase.PERSONAL)
     require(prior.readerRole == null && prior.binding == expected.device.binding &&
         prior.profileId == expected.device.profileId && prior.rootId == expected.device.rootId)

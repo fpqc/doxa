@@ -239,7 +239,7 @@ class CloudStageFourTest {
                     manager.connectReader(ReaderEnrollment(reader, SshSigner(identity.key, identity.blob)))
                 }
                 check(manager.state?.binding == binding && manager.state?.profileId == profile)
-                check(manager.provider?.profileReader != null)
+                check(manager.provider?.profileReader?.profileId == profile)
                 val vault = CloudVault(context)
                 check(!vault.hasAdmin && !vault.saved)
                 check(runCatching { vault.read(binding) }.isFailure)

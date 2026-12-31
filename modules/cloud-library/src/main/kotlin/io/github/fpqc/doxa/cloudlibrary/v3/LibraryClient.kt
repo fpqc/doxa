@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.cloudlibrary.v3
 
 import io.github.fpqc.doxa.cloudlibrary.v4.GateProvider
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileProvider
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import java.io.*
@@ -237,10 +238,10 @@ fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, inpu
     val args=record.publication(current.revision)
     beforeCommit(args)
     val proof = request(Command.COMMIT,args,op)
-    profileReader?.let { reader ->
+    if (this is ProfileProvider) {
         if (proof["state"] == JsonPrimitive("duplicate")) return confirmDuplicate(args, proof)
         confirmRecord(record)
-        return reader.catalog().also { check(it.books[key.bookHash] == record) }
+        return profileReader.catalog().also { check(it.books[key.bookHash] == record) }
     }
     val rev=cleanRevision()
     if(rev==current.revision+2) {
@@ -253,10 +254,10 @@ fun RemoteProvider.publish(record:EntryRecord, op:String, cover:ByteArray?, inpu
 }
 
 /** A concurrent ordinary upload may win with another immutable generation. */
-fun RemoteProvider.confirmDuplicate(args: JsonObject, proof: JsonObject): Inventory {
+fun ProfileProvider.confirmDuplicate(args: JsonObject, proof: JsonObject): Inventory {
     val scope = args.getValue("scope").jsonObject
     check(scope["predecessorTombstoneDigest"] == JsonNull && proof.text("state") == "duplicate")
-    val snapshot = requireNotNull(profileReader).catalog()
+    val snapshot = profileReader.catalog()
     val hash = scope.text("sha256")
     val winner = snapshot.books.getValue(hash)
     check(hash !in snapshot.retired && winner.damage == null && winner.scope.bookHash == hash &&

@@ -25,7 +25,7 @@ internal suspend fun PrimaryLibrary.restoreReaderBooks(
     // Older builds skipped detached entries. Revisit those once without granting
     // a second chance to bind available files on an already checked revision.
     if (last > revision || (last == revision && prefs.getBoolean("$marker/detached", false))) return emptyList()
-    val reader = requireNotNull(remote.profileReader)
+    val reader = remote.profileReader
     check(remote.state == state && reader.accessKey == current && reader.profileId == state.profileId)
     val previous = reader.previousBookKeys(last.takeIf { it > 0 && it < revision })
     edit.putLong(marker, revision).putBoolean("$marker/detached", true)

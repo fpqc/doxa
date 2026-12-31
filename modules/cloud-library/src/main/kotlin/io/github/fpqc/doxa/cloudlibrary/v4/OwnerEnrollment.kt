@@ -60,7 +60,7 @@ class OwnerEnrollment private constructor(
     }
 
     /** The caller owns the returned provider and supplies a queue scoped to this exact device grant. */
-    fun openProvider(queue: TransferQueue = TransferQueue()): RemoteProvider {
+    fun openProvider(queue: TransferQueue = TransferQueue()): ProfileProvider {
         if (queue.snapshot().any { it.libraryId != device.binding.libraryId })
             throw SetupFailure("Use the transfer queue for this library and device before connecting.")
         return device.session(signer, queue).use { setup -> setup.openGate(credential) }

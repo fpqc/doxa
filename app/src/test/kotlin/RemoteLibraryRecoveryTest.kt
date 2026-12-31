@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileProvider
 import android.content.Context
 import androidx.room.Room
 import io.github.fpqc.doxa.cloudlibrary.v3.*
@@ -52,7 +53,7 @@ class RemoteLibraryRecoveryTest : CloudTextFixture() {
             .putString("queue", Json.encodeToString(listOf(upload))).commit())
         val setup = RemoteLibrarySetup(context, this)
         val owner = mockk<OwnerEnrollment>()
-        val session = mockk<RemoteProvider>(relaxUnitFun = true)
+        val session = mockk<ProfileProvider>(relaxUnitFun = true)
         every { owner.device } returns mockk {
             every { binding } returns saved.binding
             every { profileId } returns requireNotNull(saved.profileId)
@@ -81,7 +82,7 @@ class RemoteLibraryRecoveryTest : CloudTextFixture() {
     )
 
     private fun readerLogin(
-        approved: ConnectionState, session: RemoteProvider, prior: ConnectionState? = null,
+        approved: ConnectionState, session: ProfileProvider, prior: ConnectionState? = null,
     ): ReaderEnrollment {
         val device = mockk<ReaderDevice>()
         every { device.matches(any()) } answers {
@@ -99,7 +100,7 @@ class RemoteLibraryRecoveryTest : CloudTextFixture() {
     @Test fun readerQueueResumesOnlyWithItsOwnGrantAndForgetClearsTheBinding() = runBlocking {
         for (role in listOf("guest", "friend", "manager")) {
             val saved = readerState(role)
-            val session = mockk<RemoteProvider>(relaxUnitFun = true)
+            val session = mockk<ProfileProvider>(relaxUnitFun = true)
             every { session.state } returns saved
             val setup = RemoteLibrarySetup(context, this)
             val login = readerLogin(saved, session)
@@ -146,7 +147,7 @@ class RemoteLibraryRecoveryTest : CloudTextFixture() {
 
     @Test fun demotionKeepsTheOldLedgerAndFencesItEvenAfterPromotion() = runBlocking<Unit> {
         val manager = readerState("manager")
-        val session = mockk<RemoteProvider>(relaxUnitFun = true)
+        val session = mockk<ProfileProvider>(relaxUnitFun = true)
         every { session.state } returns manager
         val setup = RemoteLibrarySetup(context, this)
         setup.connectReader(readerLogin(manager, session))
@@ -159,7 +160,7 @@ class RemoteLibraryRecoveryTest : CloudTextFixture() {
         setup.disconnect()
         val original = prefs.getString("readerQueue", null)
         val guest = manager.copy(profileKey = "d".repeat(64), readerRole = "guest", accessRevision = 2)
-        val guestSession = mockk<RemoteProvider>(relaxUnitFun = true)
+        val guestSession = mockk<ProfileProvider>(relaxUnitFun = true)
         every { guestSession.state } returns guest
         val reduced = readerLogin(guest, guestSession, prior = manager)
         setup.connectReader(reduced)
@@ -185,7 +186,7 @@ class RemoteLibraryRecoveryTest : CloudTextFixture() {
 
     @Test fun readerCannotAdoptAnOwnerOrPersonalQueue() = runBlocking {
         val saved = readerState("friend")
-        val login = readerLogin(saved, mockk<RemoteProvider>())
+        val login = readerLogin(saved, mockk<ProfileProvider>())
         for (other in listOf(saved.copy(readerRole = null), saved.copy(mode = Mode.SFTP, readerRole = null))) {
             check(prefs.edit().putString("binding", Json.encodeToString(other))
                 .putString("queue", Json.encodeToString(listOf(upload))).commit())
@@ -200,7 +201,7 @@ class RemoteLibraryRecoveryTest : CloudTextFixture() {
     @Test fun malformedReaderOrMisboundTransferLogIsPreservedAndPaused() = runBlocking {
         val saved = readerState("friend")
         val binding = Json.encodeToString(saved)
-        val session = mockk<RemoteProvider>(relaxUnitFun = true)
+        val session = mockk<ProfileProvider>(relaxUnitFun = true)
         every { session.state } returns saved
         val initial = RemoteLibrarySetup(context, this)
         initial.connectReader(readerLogin(saved, session))

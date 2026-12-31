@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileProvider
 import android.content.Context
 import io.github.fpqc.doxa.pdf.PdfiumCoreProvider
 import io.github.fpqc.doxa.pdf.PdfiumEngineProvider
@@ -73,7 +74,7 @@ internal fun JsonObject.editable()=BookMetadataEdit(
 )
 
 internal data class ReviewedRemoval(val row: RecentFileItem, val record: EntryRecord, val plan: Removal)
-internal class RemovalPrompt(val provider: RemoteProvider, val items: List<ReviewedRemoval>)
+internal class RemovalPrompt(val provider: ProfileProvider, val items: List<ReviewedRemoval>)
 internal data class TransferStatus(val title:String,val phase:String,val done:Long=0,val total:Long=0, val payload: Boolean = false)
 
 internal fun libraryFailure(operation: String, error: Exception): String = when (error) {
@@ -99,15 +100,14 @@ internal fun libraryFailure(operation: String, error: Exception): String = when 
 // Friend has a read-only library but a writable reading profile. Keep those decisions
 // independent, and apply the saved grant's limits even while disconnected.
 internal data class LibraryPermissions(val manage: Boolean, val syncReading: Boolean)
-internal fun libraryPermissions(role: String?, provider: RemoteProvider?): LibraryPermissions {
+internal fun libraryPermissions(role: String?, provider: ProfileProvider?): LibraryPermissions {
     val manages = role == null || role == "manager"
     val personal = manages || role == "friend"
     if (provider == null) return LibraryPermissions(manages, personal)
     val reader = provider.profileReader
-    val legacyWriter = reader == null && role == null && !provider.readOnly
     return LibraryPermissions(
-        manages && !provider.readOnly && (reader?.managesLibrary ?: legacyWriter),
-        personal && (reader?.canWriteReading ?: legacyWriter)
+        manages && !provider.readOnly && reader.managesLibrary,
+        personal && reader.canWriteReading
     )
 }
 
@@ -149,7 +149,7 @@ internal class PrimaryLibrary(
         private set
     val library get()=manager.state?.binding?.libraryId
     val remote get()=manager.provider ?: throw SetupFailure(cloudText(R.string.cl_lib_sign_in_to_resume_a06ac))
-    private var confirmedProvider by mutableStateOf<RemoteProvider?>(null)
+    private var confirmedProvider by mutableStateOf<ProfileProvider?>(null)
     val liveCatalog get() = confirmedProvider != null && confirmedProvider === manager.provider && index?.library == library
     private val permissions get() = libraryPermissions(manager.readerRole, manager.provider)
     val canManageLibrary get() = permissions.manage
@@ -252,7 +252,7 @@ internal class PrimaryLibrary(
     init { reading.watchShelves() }
 
     fun shelvesChanged() {
-        if (canSyncReading && manager.provider?.profileReader != null) launch(cloudText(R.string.cl_lib_bookshelves), LibraryAction.READING) { reading.syncShelves() }
+        if (canSyncReading && manager.provider != null) launch(cloudText(R.string.cl_lib_bookshelves), LibraryAction.READING) { reading.syncShelves() }
     }
 
     internal fun display(data:Inventory) {
@@ -873,7 +873,7 @@ internal class PrimaryLibrary(
         row.operationId to args
     }.toMap()
 
-    private fun reconcileUpload(provider: RemoteProvider, work: Pending): Pending {
+    private fun reconcileUpload(provider: ProfileProvider, work: Pending): Pending {
         if (!work.uncertain) return work
         val op = work.operationId
         val receipt = pref("receipt/$op")
@@ -920,7 +920,7 @@ internal class PrimaryLibrary(
     private suspend fun drain(manual: String? = null, approved: SftpUploadWarning? = null) {
         val changed = manager.queue.snapshot().isNotEmpty()
         drainTransfers(manual, approved)
-        if (changed && manager.provider?.profileReader != null) reading.syncShelves()
+        if (changed && manager.provider != null) reading.syncShelves()
     }
 
     private suspend fun drainTransfers(manual: String?, approved: SftpUploadWarning?) {
@@ -1333,7 +1333,7 @@ internal class PrimaryLibrary(
         }
     }
 
-    private suspend fun deleteReviewed(provider: RemoteProvider, item: ReviewedRemoval): Boolean {
+    private suspend fun deleteReviewed(provider: ProfileProvider, item: ReviewedRemoval): Boolean {
         val (row, r, plan) = item
         if (provider !== manager.provider || !canManageLibrary || record(row.bookId) != r ||
             provider.cleanRevision() != plan.scope.getValue("expectedRevision").jsonPrimitive.long) changedDeletion()
@@ -1341,7 +1341,7 @@ internal class PrimaryLibrary(
         if (file != null && file.managed == null)
             throw SetupFailure(cloudText(R.string.cl_lib_remove_download_first_the_original_outside_doxa_will))
         if (provider !== manager.provider || !canManageLibrary) changedDeletion()
-        val gated = provider.profileReader != null && provider.state.mode == Mode.RESTRICTED
+        val gated = provider.state.mode == Mode.RESTRICTED
         if (gated) {
             if (prefs.contains(pref("approvedDeletion")))
                 throw SetupFailure(cloudText(R.string.cl_lib_a_previous_deletion_is_awaiting_confirmation_from_the))

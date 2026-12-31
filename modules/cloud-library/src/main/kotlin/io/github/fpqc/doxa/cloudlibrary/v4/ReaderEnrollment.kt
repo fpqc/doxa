@@ -127,7 +127,7 @@ data class ReaderDevice(
 class ReaderEnrollment(val device: ReaderDevice, private val signer: SshSigner) {
     fun links() = OwnerEnrollment(device, signer)
 
-    fun openProvider(queue: TransferQueue = TransferQueue()): RemoteProvider {
+    fun openProvider(queue: TransferQueue = TransferQueue()): ProfileProvider {
         val b = device.binding
         if (queue.snapshot().any { it.libraryId != b.libraryId })
             throw SetupFailure("Use the transfer queue for this library and reader grant before connecting.")

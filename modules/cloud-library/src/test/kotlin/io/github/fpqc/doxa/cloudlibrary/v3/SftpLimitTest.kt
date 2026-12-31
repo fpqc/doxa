@@ -27,7 +27,7 @@ class SftpLimitTest {
         fun record(h: String) = EntryRecord.create(BookGeneration(library, h, generation),
             1, "book.epub", "EPUB", buildJsonObject {}, 1)
         val snapshot = Inventory(library, 2, live.associateWith(::record), emptyMap(), emptySet(), 1, projected = true)
-        val client = object : RemoteProvider {
+        val client = object : ProfileProvider {
             override val state = ConnectionState(Binding("host", 22, "owner", "SHA256:pin", "/books", library),
                 Mode.SFTP, sftpWarningAccepted = true)
             override val profileReader = ProfileReader(object : ProfileStore {

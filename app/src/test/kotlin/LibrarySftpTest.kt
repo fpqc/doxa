@@ -1,7 +1,7 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileProvider
 import io.github.fpqc.doxa.data.RecentFileItem
-import io.github.fpqc.doxa.cloudlibrary.v3.RemoteProvider
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -27,8 +27,8 @@ class LibrarySftpTest : CloudTextFixture() {
 
     @Test fun connectionChangeDiscardsQueuedReadingAndRefreshRequests() {
         fun session() = java.lang.reflect.Proxy.newProxyInstance(
-            RemoteProvider::class.java.classLoader, arrayOf(RemoteProvider::class.java)
-        ) { _, _, _ -> error("No I/O during an identity check") } as RemoteProvider
+            ProfileProvider::class.java.classLoader, arrayOf(ProfileProvider::class.java)
+        ) { _, _, _ -> error("No I/O during an identity check") } as ProfileProvider
         val first = session()
         val second = session()
         for (trigger in listOf(LibraryAction.READING, LibraryAction.REFRESH, LibraryAction.AFTER_LOGIN)) {

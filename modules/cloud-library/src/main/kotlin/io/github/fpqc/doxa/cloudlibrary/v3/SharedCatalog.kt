@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.cloudlibrary.v3
 
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileProvider
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import java.io.ByteArrayOutputStream
@@ -18,7 +19,7 @@ data class DiscoveryResult(val inventory: Inventory)
 /** Only remote facts enter the manifest. Never serialize local overrides or pending events. */
 fun RemoteProvider.discover(previous: Inventory? = null, rebuild: Boolean = false, inspectDamage:Boolean=false,
                             checkpoint: () -> Unit = {}): DiscoveryResult {
-    profileReader?.let { reader ->
+    (this as? ProfileProvider)?.profileReader?.let { reader ->
         checkpoint()
         if (previous != null && previous.library == state.binding.libraryId && previous.revision > cleanRevision())
             throw SetupFailure("Library revision decreased. Review the remote store.")

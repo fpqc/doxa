@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.cloudlibrary.v4.ProfileProvider
 import android.content.Context
 import android.app.Activity
 import android.net.Uri
@@ -96,7 +97,7 @@ internal enum class LibraryAction {
     // refresh is terminal so a second change cannot cause a reconnect loop.
     fun onAccessChange() = if (this == AFTER_LOGIN) OTHER else REFRESH
 
-    fun acceptsSession(requested: RemoteProvider?, current: RemoteProvider?): Boolean =
+    fun acceptsSession(requested: ProfileProvider?, current: ProfileProvider?): Boolean =
         this == OTHER || (requested != null && current === requested)
 }
 
@@ -341,7 +342,7 @@ internal class LibrarySftp(
         } finally { deviceLogin = false }
     }
 
-    internal suspend fun lostConnection(failed: RemoteProvider?, action: LibraryAction): Boolean {
+    internal suspend fun lostConnection(failed: ProfileProvider?, action: LibraryAction): Boolean {
         if (failed == null || remote.provider !== failed) return action != LibraryAction.OTHER
         remote.disconnect()
         return withContext(Dispatchers.Main) {
