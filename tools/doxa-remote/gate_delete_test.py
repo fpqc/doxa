@@ -137,7 +137,7 @@ def parity(f):
     assert (root / "library.json").read_bytes() == header
     fence = sha(encode(f.scope["tombstone"]))
     assert call(f.gate, root, f.other, "list")["entries"] == [
-        dict(kind="lifecycle", sha256=book.h, digest=fence)]
+        dict(kind="lifecycle", sha256=book.h, digest=fence, head=True)]
     call(f.gate, root, f.writer, "read", book.ref, deny=True)
     progress = dict(kind="progress", bookHash=book.h, generationId=book.generation)
     call(f.gate, root, f.writer, "read", progress, deny=True)
