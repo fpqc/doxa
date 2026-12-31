@@ -28,7 +28,7 @@ try {
     Get-PSDrive C,Y *>> $log
     Add-Content -LiteralPath $log -Value "Available physical memory $ram bytes"
     if ((Get-PSDrive Y).Free -lt $minimum) { throw 'Low space on Y' }
-    if ($Tasks.Count -and $ram -lt 3GB) { throw 'Low Windows RAM for Gradle' }
+    if ($Tasks.Count -and $ram -lt 2.5GB) { throw 'Gradle needs at least 2.5 GiB of free Windows RAM' }
     $mode = if ($Offline) { 'offline' } else { 'normal' }
     foreach ($task in $Tasks) {
         if ($task -cnotmatch '^:[a-zA-Z0-9_:-]+$') { throw "Invalid task name $task" }
