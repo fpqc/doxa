@@ -795,8 +795,8 @@ fun SharedAboutScreen(
         }
         if (onOpenTerms != null) {
             SharedUtilityOptionCard(
-                title = readerString("legal_terms_of_service", "Terms of Service"),
-                body = readerString("about_terms_desc", "Usage terms and conditions."),
+                title = io.github.fpqc.doxa.shared.DOXA_LICENSE_ID,
+                body = readerString("about_doxa_license_desc", "The license for Doxa."),
                 icon = { Icon(Icons.Default.Gavel, contentDescription = null, modifier = Modifier.size(28.dp)) },
                 onClick = onOpenTerms
             )

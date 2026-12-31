@@ -21,8 +21,6 @@
     <string name="close_all_tabs">Chiudi tutte le schede</string>
     <string name="dialog_close_all_tabs">Chiudere tutte le schede?</string>
     <string name="dialog_close_all_tabs_desc">Vuoi davvero chiudere tutte le schede attive?</string>
-    <string name="legal_agreement_full">%1$s accetti i nostri %2$s e confermi di aver letto la nostra %3$s.</string>
-    <string name="legal_terms_of_service">Termini di servizio</string>
     <string name="legal_privacy_policy">Informativa sulla privacy</string>
     <string name="legal_licenses">Licenze</string>
     <string name="items_selected_count">%1$d selezionati</string>
@@ -296,7 +294,6 @@
     <string name="action_sign_in">Accedi</string>
     <string name="action_select_folder">Seleziona cartella</string>
     <string name="action_select">Seleziona</string>
-    <string name="legal_footer_combined">Informativa sulla privacy  •  Termini di servizio  •  Licenze</string>
     <string name="error_folder_selection_unsupported">Il dispositivo non supporta la selezione delle cartelle. Puoi comunque importare i file singolarmente.</string>
     <string name="error_no_file_manager">Nessun file manager trovato. Installa un’app file manager.</string>
     <string name="banner_downloaded">%1$s scaricato</string>
@@ -599,7 +596,7 @@
     <string name="about_build_code">Build %1$s</string>
     <string name="about_github_desc">Sfoglia il codice sorgente, metti una stella, fai fork e segnala problemi.</string>
     <string name="about_privacy_desc">Come gestiamo i tuoi dati.</string>
-    <string name="about_terms_desc">Termini e condizioni d’uso.</string>
+    <string name="about_doxa_license_desc">Licenza di Doxa.</string>
     <string name="about_licenses_desc">Librerie open source utilizzate.</string>
     <string name="banner_importing_multiple">Importazione di %1$d libri… Appariranno presto nella libreria.</string>
     <string name="dialog_external_link_title">Link esterno</string>

@@ -21,8 +21,6 @@
     <string name="close_all_tabs">Đóng tất cả thẻ</string>
     <string name="dialog_close_all_tabs">Đóng tất cả thẻ?</string>
     <string name="dialog_close_all_tabs_desc">Bạn có chắc muốn đóng tất cả thẻ đang mở không?</string>
-    <string name="legal_agreement_full">%1$s bạn đồng ý với %2$s của chúng tôi và xác nhận rằng bạn đã đọc %3$s của chúng tôi.</string>
-    <string name="legal_terms_of_service">Điều khoản dịch vụ</string>
     <string name="legal_privacy_policy">Chính sách quyền riêng tư</string>
     <string name="legal_licenses">Giấy phép</string>
     <string name="items_selected_count">Đã chọn %1$d</string>
@@ -296,7 +294,6 @@
     <string name="action_sign_in">Đăng nhập</string>
     <string name="action_select_folder">Chọn thư mục</string>
     <string name="action_select">Chọn</string>
-    <string name="legal_footer_combined">Chính sách quyền riêng tư  •  Điều khoản dịch vụ  •  Giấy phép</string>
     <string name="error_folder_selection_unsupported">Thiết bị của bạn không hỗ trợ chọn thư mục. Bạn vẫn có thể nhập từng tệp riêng lẻ.</string>
     <string name="error_no_file_manager">Không tìm thấy trình quản lý tệp. Vui lòng cài đặt ứng dụng quản lý tệp.</string>
     <string name="banner_downloaded">Đã tải xuống %1$s</string>
@@ -601,7 +598,7 @@
     <string name="about_build_code">Bản dựng %1$s</string>
     <string name="about_github_desc">Duyệt mã nguồn, đánh dấu sao, fork và báo cáo vấn đề.</string>
     <string name="about_privacy_desc">Cách chúng tôi xử lý dữ liệu của bạn.</string>
-    <string name="about_terms_desc">Điều khoản và điều kiện sử dụng.</string>
+    <string name="about_doxa_license_desc">Giấy phép của Doxa.</string>
     <string name="about_licenses_desc">Các thư viện mã nguồn mở được sử dụng.</string>
     <string name="banner_importing_multiple">Đang nhập %1$d sách… Chúng sẽ sớm xuất hiện trong Thư viện.</string>
     <string name="dialog_external_link_title">Liên kết bên ngoài</string>

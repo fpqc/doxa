@@ -21,8 +21,6 @@
     <string name="close_all_tabs">すべてのタブを閉じる</string>
     <string name="dialog_close_all_tabs">すべてのタブを閉じますか？</string>
     <string name="dialog_close_all_tabs_desc">すべてのアクティブなタブを閉じてもよろしいですか？</string>
-    <string name="legal_agreement_full">%1$s 当社の%2$sに同意し、%3$sを読んだことを確認します。</string>
-    <string name="legal_terms_of_service">利用規約</string>
     <string name="legal_privacy_policy">プライバシーポリシー</string>
     <string name="legal_licenses">ライセンス</string>
     <string name="items_selected_count">%1$d件を選択中</string>
@@ -296,7 +294,6 @@
     <string name="action_sign_in">ログイン</string>
     <string name="action_select_folder">フォルダーを選択</string>
     <string name="action_select">選択</string>
-    <string name="legal_footer_combined">プライバシーポリシー  •  利用規約  •  ライセンス</string>
     <string name="error_folder_selection_unsupported">この端末はフォルダー選択に対応していません。個別のファイルのインポートは引き続き可能です。</string>
     <string name="error_no_file_manager">ファイルマネージャーが見つかりません。ファイルマネージャーアプリをインストールしてください。</string>
     <string name="banner_downloaded">%1$sをダウンロードしました</string>
@@ -599,7 +596,7 @@
     <string name="about_build_code">ビルド %1$s</string>
     <string name="about_github_desc">ソースコードを参照、スター、フォーク、問題を報告します。</string>
     <string name="about_privacy_desc">データの取り扱いについて。</string>
-    <string name="about_terms_desc">利用条件と規約。</string>
+    <string name="about_doxa_license_desc">Doxa のライセンス。</string>
     <string name="about_licenses_desc">使用しているオープンソースライブラリ。</string>
     <string name="banner_importing_multiple">%1$d冊の本をインポート中… まもなくライブラリに表示されます。</string>
     <string name="dialog_external_link_title">外部リンク</string>

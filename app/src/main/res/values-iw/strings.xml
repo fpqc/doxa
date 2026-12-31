@@ -32,8 +32,6 @@
     <string name="content_desc_open_tabs">פתיחת הכרטיסיות</string>
     <string name="dialog_close_all_tabs">לסגור את כל הכרטיסיות?</string>
     <string name="dialog_close_all_tabs_desc">האם לסגור את כל הכרטיסיות הפעילות?</string>
-    <string name="legal_agreement_full">%1$s מהווה הסכמה ל%2$s שלנו ואישור שקראת את %3$s שלנו.</string>
-    <string name="legal_terms_of_service">תנאי השימוש</string>
     <string name="legal_privacy_policy">מדיניות הפרטיות</string>
     <string name="legal_licenses">רישיונות</string>
     <string name="items_selected_count">נבחרו %1$d</string>
@@ -426,7 +424,6 @@
     <string name="action_sign_in">כניסה לחשבון</string>
     <string name="action_select_folder">בחירת תיקייה</string>
     <string name="action_select">בחירה</string>
-    <string name="legal_footer_combined">מדיניות הפרטיות  •  תנאי השימוש  •  רישיונות</string>
     <string name="error_folder_selection_unsupported">המכשיר שלך אינו תומך בבחירת תיקיות. עדיין אפשר לייבא קבצים בנפרד.</string>
     <string name="error_no_file_manager">לא נמצא מנהל קבצים. יש להתקין אפליקציה לניהול קבצים.</string>
     <string name="banner_downloaded">ההורדה של %1$s הושלמה</string>
@@ -934,7 +931,7 @@
     <string name="about_build_code">בנייה %1$s</string>
     <string name="about_github_desc">עיון בקוד המקור, סימון בכוכב, יצירת פיצול ודיווח על תקלות.</string>
     <string name="about_privacy_desc">איך אנחנו מטפלים בנתונים שלך.</string>
-    <string name="about_terms_desc">תנאי השימוש.</string>
+    <string name="about_doxa_license_desc">הרישיון של Doxa.</string>
     <string name="about_licenses_desc">ספריות הקוד הפתוח שבשימוש.</string>
     <string name="banner_importing_multiple">מתבצע ייבוא של %1$d ספרים… הם יופיעו בספרייה בקרוב.</string>
     <string name="banner_shelf_created">המדף ״%1$s״ נוצר.</string>

@@ -18,8 +18,6 @@
     <string name="close_all_tabs">Закрыть все вкладки</string>
     <string name="dialog_close_all_tabs">Закрыть все вкладки?</string>
     <string name="dialog_close_all_tabs_desc">Вы уверены, что хотите закрыть все активные вкладки?</string>
-    <string name="legal_agreement_full">%1$s вы принимаете наши %2$s и подтверждаете, что ознакомились с нашей %3$s.</string>
-    <string name="legal_terms_of_service">Условия использования</string>
     <string name="legal_privacy_policy">Политика конфиденциальности</string>
     <string name="legal_licenses">Лицензии</string>
     <string name="items_selected_count">%1$d</string>
@@ -280,7 +278,6 @@
     <string name="action_sign_in">Войти</string>
     <string name="action_select_folder">Выбрать папку</string>
     <string name="action_select">Выбрать</string>
-    <string name="legal_footer_combined">Политика конфиденциальности • Условия использования • Лицензии</string>
     <string name="error_folder_selection_unsupported">Выбор папки не поддерживается на этом устройстве.</string>
     <string name="error_no_file_manager">Файловый менеджер не найден.</string>
     <string name="banner_downloaded">Успешно скачано %1$s</string>
@@ -521,7 +518,7 @@
     <string name="about_build_code">Сборка: %1$s</string>
     <string name="about_github_desc">Исходный код на GitHub</string>
     <string name="about_privacy_desc">Политика конфиденциальности.</string>
-    <string name="about_terms_desc">Условия использования.</string>
+    <string name="about_doxa_license_desc">Лицензия Doxa.</string>
     <string name="about_licenses_desc">Лицензии с открытым исходным кодом.</string>
     <string name="banner_importing_multiple">Импорт %1$d файлов... Они скоро появятся в вашей библиотеке.</string>
     <string name="dialog_external_link_title">Внешняя ссылка</string>

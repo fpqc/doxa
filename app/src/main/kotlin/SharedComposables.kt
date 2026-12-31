@@ -67,7 +67,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -127,12 +126,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -150,12 +145,11 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import io.github.fpqc.doxa.shared.SharedFileCapabilities
 import io.github.fpqc.doxa.shared.SharedFontFiles
-import io.github.fpqc.doxa.shared.SharedLegalLinks
-import io.github.fpqc.doxa.shared.SharedLegalProfile
+import io.github.fpqc.doxa.shared.DOXA_LICENSE_ID
+import io.github.fpqc.doxa.shared.doxaLegalLinks
 import io.github.fpqc.doxa.data.BookMetadataEdit
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.shared.SharedText
-import io.github.fpqc.doxa.shared.sharedLegalLinksForProfile
 import io.github.fpqc.doxa.shared.ui.SharedMarkdownText
 import io.github.fpqc.doxa.shared.ui.SharedBookInfoDialog
 import io.github.fpqc.doxa.shared.ui.SharedMobileEmptyLibrary
@@ -170,14 +164,9 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-internal fun legalLinksForAndroidFlavor(flavor: String = BuildConfig.FLAVOR): SharedLegalLinks {
-    val profile = if (flavor == "oss" || flavor == "libre") SharedLegalProfile.OSS else SharedLegalProfile.STANDARD
-    return sharedLegalLinksForProfile(profile)
-}
-
-internal val PRIVACY_POLICY_URL: String get() = legalLinksForAndroidFlavor().privacyPolicyUrl
-internal val TERMS_URL: String get() = legalLinksForAndroidFlavor().termsUrl
-internal val LICENSES_URL: String get() = legalLinksForAndroidFlavor().licensesUrl
+internal val PRIVACY_POLICY_URL = doxaLegalLinks.privacyPolicyUrl
+internal val TERMS_URL = doxaLegalLinks.termsUrl
+internal val LICENSES_URL = doxaLegalLinks.licensesUrl
 
 fun supportedFontMimeTypes(): Array<String> = SharedFontFiles.androidPickerMimeTypes.toTypedArray()
 
@@ -224,56 +213,6 @@ fun formatFileSize(bytes: Long): String {
     val units = arrayOf("B", "KB", "MB", "GB", "TB")
     val digitGroups = (log10(bytes.toDouble()) / log10(1024.0)).toInt()
     return String.format(Locale.US, "%.2f %s", bytes / 1024.0.pow(digitGroups.toDouble()), units[digitGroups])
-}
-
-@Composable
-fun LegalText(
-    modifier: Modifier = Modifier,
-    prefixText: String,
-    textAlign: TextAlign = TextAlign.Center
-) {
-    val uriHandler = LocalUriHandler.current
-
-    val fullAgreementText = stringResource(R.string.legal_agreement_full, prefixText, stringResource(R.string.legal_terms_of_service), stringResource(R.string.legal_privacy_policy))
-    val termsText = stringResource(R.string.legal_terms_of_service)
-    val privacyText = stringResource(R.string.legal_privacy_policy)
-
-    val annotatedString = buildAnnotatedString {
-        append(fullAgreementText)
-
-        val termsStartIndex = fullAgreementText.indexOf(termsText)
-        if (termsStartIndex >= 0) {
-            addStringAnnotation(tag = "terms", annotation = TERMS_URL, start = termsStartIndex, end = termsStartIndex + termsText.length)
-            addStyle(style = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline), start = termsStartIndex, end = termsStartIndex + termsText.length)
-        }
-
-        val privacyStartIndex = fullAgreementText.indexOf(privacyText)
-        if (privacyStartIndex >= 0) {
-            addStringAnnotation(tag = "privacy", annotation = PRIVACY_POLICY_URL, start = privacyStartIndex, end = privacyStartIndex + privacyText.length)
-            addStyle(style = SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline), start = privacyStartIndex, end = privacyStartIndex + privacyText.length)
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    ClickableText(
-        text = annotatedString,
-        style = MaterialTheme.typography.bodySmall.copy(
-            textAlign = textAlign,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            lineHeight = 18.sp
-        ),
-        modifier = modifier,
-        onClick = { offset ->
-            annotatedString.getStringAnnotations(tag = "terms", start = offset, end = offset)
-                .firstOrNull()?.let { annotation ->
-                    uriHandler.openUri(annotation.item)
-                }
-            annotatedString.getStringAnnotations(tag = "privacy", start = offset, end = offset)
-                .firstOrNull()?.let { annotation ->
-                    uriHandler.openUri(annotation.item)
-                }
-        }
-    )
 }
 
 @Composable
@@ -620,8 +559,8 @@ fun AboutDialog(onDismiss: () -> Unit) {
             githubDescription = stringResource(R.string.about_github_desc),
             privacyTitle = stringResource(R.string.legal_privacy_policy),
             privacyDescription = stringResource(R.string.about_privacy_desc),
-            termsTitle = stringResource(R.string.legal_terms_of_service),
-            termsDescription = stringResource(R.string.about_terms_desc),
+            termsTitle = DOXA_LICENSE_ID,
+            termsDescription = stringResource(R.string.about_doxa_license_desc),
             licensesTitle = stringResource(R.string.legal_licenses),
             licensesDescription = stringResource(R.string.about_licenses_desc),
             closeAction = stringResource(R.string.action_close),

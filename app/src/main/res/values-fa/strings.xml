@@ -23,8 +23,6 @@
     <string name="close_all_tabs">بستن همهٔ زبانه‌ها</string>
     <string name="dialog_close_all_tabs">همهٔ زبانه‌ها بسته شوند؟</string>
     <string name="dialog_close_all_tabs_desc">مطمئنید که می‌خواهید همهٔ زبانه‌های باز را ببندید؟</string>
-    <string name="legal_agreement_full">%1$s، شما با %2$s موافقت می‌کنید و تأیید می‌کنید که %3$s را خوانده‌اید.</string>
-    <string name="legal_terms_of_service">شرایط و ضوابط</string>
     <string name="legal_privacy_policy">سیاست حریم خصوصی</string>
     <string name="legal_licenses">مجوز</string>
     <string name="items_selected_count">%1$d انتخاب شد</string>
@@ -415,4 +413,5 @@
     <string name="reader_switch_mode_for_auto_scroll">پیمایش خودکار به پیمایش عمودی نیاز دارد. به پیمایش عمودی تغییر دهید؟</string>
     <string name="reader_switch_mode_for_page_spread">نمای دوصفحه‌ای به حالت صفحه‌به‌صفحه نیاز دارد. به این حالت بروید؟</string>
     <string name="reader_switch_mode_action">تغییر حالت</string>
+    <string name="about_doxa_license_desc">مجوز Doxa.</string>
 </resources>

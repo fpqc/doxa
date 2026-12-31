@@ -4,7 +4,7 @@ import io.github.fpqc.doxa.shared.ReaderAiByokSettings
 import io.github.fpqc.doxa.shared.SharedFeaturePolicy
 import io.github.fpqc.doxa.shared.SharedLegalLinks
 import io.github.fpqc.doxa.shared.SharedLegalProfile
-import io.github.fpqc.doxa.shared.sharedLegalLinksForProfile
+import io.github.fpqc.doxa.shared.doxaLegalLinks
 
 internal const val DesktopFlavorProperty = "episteme.desktop.flavor"
 internal const val DesktopVersionProperty = "episteme.desktop.version"
@@ -32,7 +32,7 @@ internal data class DesktopBuildProfile(
     val creditBackedCloudTtsControlsAvailable: Boolean
         get() = featurePolicy.aiAndCloud && featurePolicy.networkAccess && !byokAiAvailable
     val legalLinks: SharedLegalLinks
-        get() = sharedLegalLinksForProfile(legalProfile)
+        get() = doxaLegalLinks
 }
 
 internal fun currentDesktopBuildProfile(): DesktopBuildProfile {

@@ -18,8 +18,6 @@
     <string name="close_all_tabs">Alle Tabs schließen</string>
     <string name="dialog_close_all_tabs">Alle Tabs schließen?</string>
     <string name="dialog_close_all_tabs_desc">Sind Sie sicher, dass Sie alle aktiven Tabs schließen möchten?</string>
-    <string name="legal_agreement_full">%1$s akzeptieren Sie unsere %2$s und bestätigen, dass Sie unsere %3$s gelesen haben.</string>
-    <string name="legal_terms_of_service">Nutzungsbedingungen</string>
     <string name="legal_privacy_policy">Datenschutzrichtlinie</string>
     <string name="legal_licenses">Lizenzen</string>
     <string name="items_selected_count">%1$d ausgewählt</string>
@@ -278,7 +276,6 @@
     <string name="action_sign_in">Anmelden</string>
     <string name="action_select_folder">Ordner auswählen</string>
     <string name="action_select">Auswählen</string>
-    <string name="legal_footer_combined">Datenschutzrichtlinie • Nutzungsbedingungen • Lizenzen</string>
     <string name="error_folder_selection_unsupported">Ihr Gerät unterstützt keine Ordnerauswahl. Sie können dennoch Dateien einzeln importieren.</string>
     <string name="error_no_file_manager">Kein Dateimanager gefunden. Bitte installieren Sie eine Dateimanager-App.</string>
     <string name="banner_downloaded">%1$s heruntergeladen</string>
@@ -521,7 +518,7 @@
     <string name="about_build_code">Build %1$s</string>
     <string name="about_github_desc">Quellcode durchsuchen, Sterne vergeben, Forken und Fehler berichten.</string>
     <string name="about_privacy_desc">Wie wir Ihre Daten verarbeiten.</string>
-    <string name="about_terms_desc">Nutzungsbedingungen.</string>
+    <string name="about_doxa_license_desc">Die Lizenz für Doxa.</string>
     <string name="about_licenses_desc">Benutzte quelloffene Bibliotheken.</string>
     <string name="banner_importing_multiple">Importiere %1$d Bücher… Sie werden in Kürze in Ihrer Bibliothek erscheinen.</string>
     <string name="dialog_external_link_title">Externer Link</string>

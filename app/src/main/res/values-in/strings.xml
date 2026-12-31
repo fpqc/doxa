@@ -21,8 +21,6 @@
     <string name="close_all_tabs">Tutup Semua Tab</string>
     <string name="dialog_close_all_tabs">Tutup Semua Tab?</string>
     <string name="dialog_close_all_tabs_desc">Apakah Anda yakin ingin menutup semua tab yang aktif?</string>
-    <string name="legal_agreement_full">%1$s Anda menyetujui %2$s kami dan menyatakan bahwa Anda telah membaca %3$s kami.</string>
-    <string name="legal_terms_of_service">Ketentuan Layanan</string>
     <string name="legal_privacy_policy">Kebijakan Privasi</string>
     <string name="legal_licenses">Lisensi</string>
     <string name="items_selected_count">%1$d dipilih</string>
@@ -296,7 +294,6 @@
     <string name="action_sign_in">Masuk</string>
     <string name="action_select_folder">Pilih Folder</string>
     <string name="action_select">Memilih</string>
-    <string name="legal_footer_combined">Kebijakan Privasi • Ketentuan Layanan • Lisensi</string>
     <string name="error_folder_selection_unsupported">Perangkat Anda tidak mendukung pemilihan folder. Anda masih dapat mengimpor file satu per satu.</string>
     <string name="error_no_file_manager">Tidak ada pengelola file yang ditemukan. Silakan instal aplikasi pengelola file.</string>
     <string name="banner_downloaded">Mengunduh %1$s</string>
@@ -599,7 +596,7 @@
     <string name="about_build_code">Bangun %1$s</string>
     <string name="about_github_desc">Telusuri kode sumber, bintang, fork, dan laporkan masalah.</string>
     <string name="about_privacy_desc">Bagaimana kami menangani data Anda.</string>
-    <string name="about_terms_desc">Syarat dan ketentuan penggunaan.</string>
+    <string name="about_doxa_license_desc">Lisensi Doxa.</string>
     <string name="about_licenses_desc">Perpustakaan sumber terbuka digunakan.</string>
     <string name="banner_importing_multiple">Mengimpor buku %1$d… Buku tersebut akan segera muncul di Perpustakaan Anda.</string>
     <string name="dialog_external_link_title">Tautan Eksternal</string>

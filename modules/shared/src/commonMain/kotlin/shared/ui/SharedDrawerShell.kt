@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.shared.ui
 
+import io.github.fpqc.doxa.shared.DOXA_LICENSE_ID
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -316,7 +317,7 @@ fun SharedDrawerAccountFooter(
 }
 
 /**
- * Privacy / terms / licences, centred and shrunk to fit rather than wrapped onto three lines.
+ * Privacy / app licence / third-party licences, centred and shrunk to fit rather than wrapped onto three lines.
  * The measuring pass writes a zero-height layout so the fitted size can be measured before the
  * real row is drawn.
  */
@@ -328,10 +329,12 @@ fun SharedDrawerLegalLinks(
     modifier: Modifier = Modifier,
     textColor: Color = MaterialTheme.colorScheme.primary,
 ) {
+    val privacy = readerString("legal_privacy_policy", "Privacy Policy")
+    val licenses = readerString("legal_licenses", "Licenses")
     val baseStyle = MaterialTheme.typography.labelMedium
     var fittedStyle by remember(baseStyle) { mutableStateOf(baseStyle) }
     Text(
-        text = readerString("legal_footer_combined", "Privacy Policy  •  Terms of Service  •  Licenses"),
+        text = "$privacy  •  $DOXA_LICENSE_ID  •  $licenses",
         style = fittedStyle,
         maxLines = 1,
         softWrap = false,
@@ -348,7 +351,7 @@ fun SharedDrawerLegalLinks(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = readerString("legal_privacy_policy", "Privacy Policy"),
+            text = privacy,
             style = fittedStyle,
             color = textColor,
             maxLines = 1,
@@ -360,7 +363,7 @@ fun SharedDrawerLegalLinks(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            text = readerString("legal_terms_of_service", "Terms of Service"),
+            text = DOXA_LICENSE_ID,
             style = fittedStyle,
             color = textColor,
             maxLines = 1,
@@ -372,7 +375,7 @@ fun SharedDrawerLegalLinks(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            text = readerString("legal_licenses", "Licenses"),
+            text = licenses,
             style = fittedStyle,
             color = textColor,
             maxLines = 1,

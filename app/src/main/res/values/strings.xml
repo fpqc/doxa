@@ -58,9 +58,6 @@
     <string name="dialog_close_all_tabs_desc">Are you sure you want to close all active tabs?</string>
 
     <!-- Shared Composables & Dialogs -->
-    <!-- Full legal agreement sentence. %1$s = introductory phrase such as "By signing in,"; %2$s = hyperlinked "Terms of Service"; %3$s = hyperlinked "Privacy Policy". Example: "By signing in, you agree to our Terms of Service and acknowledge you have read our Privacy Policy." -->
-    <string name="legal_agreement_full">%1$s you agree to our %2$s and acknowledge you have read our %3$s.</string>
-    <string name="legal_terms_of_service">Terms of Service</string>
     <string name="legal_privacy_policy">Privacy Policy</string>
     <string name="legal_licenses">Licenses</string>
     <!-- Shown in the multi-select top bar. %1$d = number of items the user has selected. Example: "3 selected". -->
@@ -593,8 +590,6 @@
     <string name="action_sign_in">Sign In</string>
     <string name="action_select_folder">Select Folder</string>
     <string name="action_select">Select</string>
-    <!-- Footer combining Privacy Policy, Terms of Service, and Licenses links separated by bullet points. "•" is punctuation — keep as-is or adapt spacing to your language. -->
-    <string name="legal_footer_combined">Privacy Policy  •  Terms of Service  •  Licenses</string>
     <!-- OSS = Open Source Software. "Doxa" is the app brand name — do not translate. -->
     <string name="app_name_oss" translatable="false">Doxa</string>
     <!-- Debug-only menu item, not shown to regular users. -->
@@ -1290,7 +1285,7 @@
     <!-- "GitHub" is a brand name — do not translate. -->
     <string name="about_github_desc">Browse source code, star, fork, and report issues.</string>
     <string name="about_privacy_desc">How we handle your data.</string>
-    <string name="about_terms_desc">Usage terms and conditions.</string>
+    <string name="about_doxa_license_desc">The license for Doxa.</string>
     <string name="about_licenses_desc">Open source libraries used.</string>
     <!-- Import progress banner. %1$d = number of books being imported. Example: "Importing 3 books... They will appear in your Library shortly." -->
     <string name="banner_importing_multiple">Importing %1$d books… They will appear in your Library shortly.</string>

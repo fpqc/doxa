@@ -146,7 +146,6 @@ import io.github.fpqc.doxa.shared.SharedListeningActivity
 import io.github.fpqc.doxa.shared.SharedLibrarySnapshotJson
 import io.github.fpqc.doxa.shared.SharedSummaryCache
 import io.github.fpqc.doxa.shared.withoutTags
-import io.github.fpqc.doxa.shared.SharedLegalProfile
 import io.github.fpqc.doxa.shared.SharedLibraryEditor
 import io.github.fpqc.doxa.shared.SharedImportPlanner
 import io.github.fpqc.doxa.shared.SharedFileCapabilities
@@ -280,7 +279,7 @@ import io.github.fpqc.doxa.shared.toSharedMobileLibrarySnapshot
 import io.github.fpqc.doxa.shared.preservingSessionFrom
 import io.github.fpqc.doxa.shared.toSharedMobileReaderState
 import io.github.fpqc.doxa.shared.sharedSettingsHubModel
-import io.github.fpqc.doxa.shared.sharedLegalLinksForProfile
+import io.github.fpqc.doxa.shared.doxaLegalLinks
 import io.github.fpqc.doxa.shared.sharedAppLanguageLabel
 import io.github.fpqc.doxa.shared.sharedAppLanguageOption
 import io.github.fpqc.doxa.shared.shouldApplyMobileFolderScan
@@ -329,7 +328,6 @@ import io.github.fpqc.doxa.shared.ui.SharedAnnotationExportFormatDialog
 import io.github.fpqc.doxa.shared.ui.SharedCustomFontsScreen
 import io.github.fpqc.doxa.shared.ui.SharedHelpFeedbackScreen
 import io.github.fpqc.doxa.shared.ui.SharedMobileAppDrawerContent
-import io.github.fpqc.doxa.shared.ui.MobileAccountLegalDisclosure
 import io.github.fpqc.doxa.shared.ui.MobileAccountPresentation
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubReaderScreen
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderTtsSettingsSheet
@@ -497,7 +495,6 @@ private val IOS_NATIVE_READER_FILE_TYPES = setOf(
     FileType.PPTX,
 )
 
-private val IosLegalLinks = sharedLegalLinksForProfile(SharedLegalProfile.OSS)
 
 /** Mirrors Android's banner_device_removed string. */
 private const val IosDeviceRemovedMessage = "This device was removed from your account."
@@ -5724,25 +5721,6 @@ private fun ReaderIosApp(
                 ),
                 // Android parity: no signed-out description line. Android's
                 // drawer shows only the sign-in action plus legal text.
-                legalDisclosure = if (state.currentUser == null) {
-                    MobileAccountLegalDisclosure(
-                        text = readerString(
-                            "legal_agreement_full",
-                            "%1\$s you agree to our %2\$s and acknowledge you have read our %3\$s.",
-                            readerString(
-                                "account_drawer_by_signing_in",
-                                // Intentional temporary iOS scope: Apple-only copy.
-                                "By signing in with Apple,",
-                            ),
-                            readerString("legal_terms_of_service", "Terms of Service"),
-                            readerString("legal_privacy_policy", "Privacy Policy"),
-                        ),
-                        termsLabel = readerString("legal_terms_of_service", "Terms of Service"),
-                        privacyLabel = readerString("legal_privacy_policy", "Privacy Policy"),
-                    )
-                } else {
-                    null
-                },
             ),
             accountAvatar = { user, modifier -> IosAccountAvatar(user, modifier) },
             drawerCapabilities = capabilities,
@@ -5782,13 +5760,13 @@ private fun ReaderIosApp(
             onAboutClick = { runAction { utilityScreen = IosUtilityScreen.ABOUT } },
             onFeedbackClick = { runAction { utilityScreen = IosUtilityScreen.FEEDBACK } },
             onPrivacyPolicyClick = {
-                runAction { openSharedMobileExternalUrl(IosLegalLinks.privacyPolicyUrl) }
+                runAction { openSharedMobileExternalUrl(doxaLegalLinks.privacyPolicyUrl) }
             },
             onTermsClick = {
-                runAction { openSharedMobileExternalUrl(IosLegalLinks.termsUrl) }
+                runAction { openSharedMobileExternalUrl(doxaLegalLinks.termsUrl) }
             },
             onLicensesClick = {
-                runAction { openSharedMobileExternalUrl(IosLegalLinks.licensesUrl) }
+                runAction { openSharedMobileExternalUrl(doxaLegalLinks.licensesUrl) }
             },
         )
     }
@@ -9050,13 +9028,13 @@ private fun ReaderIosApp(
                                     openSharedMobileExternalUrl("https://github.com/fpqc/doxa/issues")
                                 },
                                 onOpenPrivacyPolicy = {
-                                    openSharedMobileExternalUrl(IosLegalLinks.privacyPolicyUrl)
+                                    openSharedMobileExternalUrl(doxaLegalLinks.privacyPolicyUrl)
                                 },
                                 onOpenTerms = {
-                                    openSharedMobileExternalUrl(IosLegalLinks.termsUrl)
+                                    openSharedMobileExternalUrl(doxaLegalLinks.termsUrl)
                                 },
                                 onOpenLicenses = {
-                                    openSharedMobileExternalUrl(IosLegalLinks.licensesUrl)
+                                    openSharedMobileExternalUrl(doxaLegalLinks.licensesUrl)
                                 },
                                 modifier = Modifier.fillMaxSize(),
                             )

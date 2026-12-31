@@ -21,8 +21,6 @@
     <string name="close_all_tabs">Zamknij wszystkie karty</string>
     <string name="dialog_close_all_tabs">Zamknąć wszystkie karty?</string>
     <string name="dialog_close_all_tabs_desc">Czy na pewno chcesz zamknąć wszystkie aktywne karty?</string>
-    <string name="legal_agreement_full">%1$s zgadzasz się na nasze %2$s i potwierdzasz, że znasz naszą %3$s.</string>
-    <string name="legal_terms_of_service">Warunki korzystania z usługi</string>
     <string name="legal_privacy_policy">Polityka prywatności</string>
     <string name="legal_licenses">Licencje</string>
     <string name="items_selected_count">Wybrano %1$d</string>
@@ -296,7 +294,6 @@
     <string name="action_sign_in">Zaloguj się</string>
     <string name="action_select_folder">Wybierz folder</string>
     <string name="action_select">Wybierz</string>
-    <string name="legal_footer_combined">Polityka prywatności  •  Warunki korzystania z usługi  •  Licencje</string>
     <string name="error_folder_selection_unsupported">Twoje urządzenie nie obsługuje wyboru folderu. Nadal możesz importować pojedyncze pliki.</string>
     <string name="error_no_file_manager">Nie znaleziono menedżera plików. Zainstaluj aplikację menedżera plików.</string>
     <string name="banner_downloaded">Pobrano %1$s</string>
@@ -599,7 +596,7 @@
     <string name="about_build_code">Kompilacja %1$s</string>
     <string name="about_github_desc">Przeglądaj kod źródłowy, dodaj gwiazdkę, fork i zgłaszaj problemy.</string>
     <string name="about_privacy_desc">Jak przetwarzamy Twoje dane.</string>
-    <string name="about_terms_desc">Warunki użytkowania.</string>
+    <string name="about_doxa_license_desc">Licencja programu Doxa.</string>
     <string name="about_licenses_desc">Używane biblioteki open source.</string>
     <string name="banner_importing_multiple">Importowanie %1$d książek… Wkrótce pojawią się w bibliotece.</string>
     <string name="dialog_external_link_title">Link zewnętrzny</string>

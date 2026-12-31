@@ -23,8 +23,6 @@
     <string name="close_all_tabs">എല്ലാ ടാബുകളും അടയ്ക്കുക</string>
     <string name="dialog_close_all_tabs">എല്ലാ ടാബുകളും അടയ്ക്കണോ?</string>
     <string name="dialog_close_all_tabs_desc">എല്ലാ സജീവ ടാബുകളും അടയ്ക്കണമെന്ന് ഉറപ്പാണോ?</string>
-    <string name="legal_agreement_full">%1$s നിങ്ങൾ ഞങ്ങളുടെ %2$s അംഗീകരിക്കുകയും ഞങ്ങളുടെ %3$s വായിച്ചതായും സമ്മതിക്കുന്നു.</string>
-    <string name="legal_terms_of_service">സേവന നിബന്ധനകൾ</string>
     <string name="legal_privacy_policy">സ്വകാര്യതാ നയം</string>
     <string name="legal_licenses">അനുമതിപത്രങ്ങൾ</string>
     <string name="items_selected_count">%1$d തിരഞ്ഞെടുത്തു</string>
@@ -301,4 +299,5 @@
     <string name="reader_switch_mode_for_auto_scroll">സ്വയമേവ സ്ക്രോൾ ചെയ്യാൻ ലംബ സ്ക്രോളിങ് ആവശ്യമാണ്. ലംബ സ്ക്രോളിങ്ങിലേക്ക് മാറണോ?</string>
     <string name="reader_switch_mode_for_page_spread">രണ്ട് പേജുകൾ ഒരുമിച്ച് കാണാൻ പേജ് മോഡ് ആവശ്യമാണ്. പേജ് മോഡിലേക്ക് മാറണോ?</string>
     <string name="reader_switch_mode_action">മോഡ് മാറ്റുക</string>
+    <string name="about_doxa_license_desc">Doxa ലൈസൻസ്.</string>
 </resources>

@@ -22,8 +22,6 @@
     <string name="close_all_tabs">Sulge kõik vahelehed</string>
     <string name="dialog_close_all_tabs">Kas sulgeda kõik vahelehed?</string>
     <string name="dialog_close_all_tabs_desc">Kas sulgeda kõik aktiivsed vahelehed?</string>
-    <string name="legal_agreement_full">%1$s nõustud meie %2$s ja kinnitad, et oled lugenud meie %3$s.</string>
-    <string name="legal_terms_of_service">Kasutustingimused</string>
     <string name="legal_privacy_policy">Privaatsuspoliitika</string>
     <string name="legal_licenses">Litsentsid</string>
     <string name="items_selected_count">%1$d valitud</string>
@@ -306,7 +304,6 @@
     <string name="action_sign_in">Logi sisse</string>
     <string name="action_select_folder">Vali kaust</string>
     <string name="action_select">Vali</string>
-    <string name="legal_footer_combined">Privaatsuspoliitika • Kasutustingimused • Litsentsid</string>
     <string name="error_folder_selection_unsupported">Sinu seade ei toeta kaustade valimist. Faile saab endiselt ükshaaval importida.</string>
     <string name="error_no_file_manager">Failihaldurit ei leitud. Installige failihalduri rakendus.</string>
     <string name="banner_downloaded">Allalaaditud %1$s</string>
@@ -643,7 +640,7 @@
     <string name="about_build_code">Versioon %1$s</string>
     <string name="about_github_desc">Sirvige lähtekoodi, tärniga, kahvliga ja teatage probleemidest.</string>
     <string name="about_privacy_desc">Kuidas me sinu andmeid käsitleme.</string>
-    <string name="about_terms_desc">Kasutustingimused.</string>
+    <string name="about_doxa_license_desc">Doxa litsents.</string>
     <string name="about_licenses_desc">Kasutatud avatud lähtekoodiga teegid.</string>
     <string name="banner_importing_multiple">Importimine %1$d raamatud… Need ilmuvad peagi sinu kogusse.</string>
     <string name="banner_shelf_created">Loodi riiul "%1$s".</string>

@@ -21,8 +21,6 @@
     <string name="close_all_tabs">Sluit alle tabbladen</string>
     <string name="dialog_close_all_tabs">Alle tabbladen sluiten?</string>
     <string name="dialog_close_all_tabs_desc">Weet u zeker dat u alle actieve tabbladen wilt sluiten?</string>
-    <string name="legal_agreement_full">%1$s gaat u akkoord met onze %2$s en erkent u dat u onze %3$s hebt gelezen.</string>
-    <string name="legal_terms_of_service">Servicevoorwaarden</string>
     <string name="legal_privacy_policy">Privacybeleid</string>
     <string name="legal_licenses">Licenties</string>
     <string name="items_selected_count">%1$d geselecteerd</string>
@@ -296,7 +294,6 @@
     <string name="action_sign_in">Inloggen</string>
     <string name="action_select_folder">Selecteer Map</string>
     <string name="action_select">Selecteer</string>
-    <string name="legal_footer_combined">Privacybeleid • Servicevoorwaarden • Licenties</string>
     <string name="error_folder_selection_unsupported">Uw apparaat ondersteunt geen mapselectie. U kunt bestanden nog steeds afzonderlijk importeren.</string>
     <string name="error_no_file_manager">Geen bestandsbeheerder gevonden. Installeer een app voor bestandsbeheer.</string>
     <string name="banner_downloaded">%1$s gedownload</string>
@@ -599,7 +596,7 @@
     <string name="about_build_code">Build %1$s</string>
     <string name="about_github_desc">Blader door de broncode, ster, fork en rapporteer problemen.</string>
     <string name="about_privacy_desc">Hoe wij met uw gegevens omgaan.</string>
-    <string name="about_terms_desc">Gebruiksvoorwaarden.</string>
+    <string name="about_doxa_license_desc">De licentie van Doxa.</string>
     <string name="about_licenses_desc">Open source-bibliotheken gebruikt.</string>
     <string name="banner_importing_multiple">%1$d-boeken importeren... Ze verschijnen binnenkort in uw bibliotheek.</string>
     <string name="dialog_external_link_title">Externe koppeling</string>

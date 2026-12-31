@@ -21,8 +21,6 @@
     <string name="close_all_tabs">सभी टैब बंद करें</string>
     <string name="dialog_close_all_tabs">सभी टैब बंद करें?</string>
     <string name="dialog_close_all_tabs_desc">क्या आप वाकई सभी सक्रिय टैब बंद करना चाहते हैं?</string>
-    <string name="legal_agreement_full">%1$s आप हमारी %2$s से सहमत हैं और पुष्टि करते हैं कि आपने हमारी %3$s पढ़ ली है।</string>
-    <string name="legal_terms_of_service">सेवा की शर्तें</string>
     <string name="legal_privacy_policy">गोपनीयता नीति</string>
     <string name="legal_licenses">लाइसेंस</string>
     <string name="items_selected_count">%1$d चयनित</string>
@@ -296,7 +294,6 @@
     <string name="action_sign_in">साइन इन करें</string>
     <string name="action_select_folder">फ़ोल्डर चुनें</string>
     <string name="action_select">चुनें</string>
-    <string name="legal_footer_combined">गोपनीयता नीति  •  सेवा की शर्तें  •  लाइसेंस</string>
     <string name="error_folder_selection_unsupported">आपका डिवाइस फ़ोल्डर चयन का समर्थन नहीं करता। आप फिर भी अलग-अलग फ़ाइलें आयात कर सकते हैं।</string>
     <string name="error_no_file_manager">कोई फ़ाइल मैनेजर नहीं मिला। कृपया फ़ाइल मैनेजर ऐप इंस्टॉल करें।</string>
     <string name="banner_downloaded">%1$s डाउनलोड हो गया</string>
@@ -599,7 +596,7 @@
     <string name="about_build_code">बिल्ड %1$s</string>
     <string name="about_github_desc">स्रोत कोड ब्राउज़ करें, स्टार करें, फ़ोर्क करें और समस्याएं रिपोर्ट करें।</string>
     <string name="about_privacy_desc">हम आपका डेटा कैसे संभालते हैं।</string>
-    <string name="about_terms_desc">उपयोग की शर्तें और नियम।</string>
+    <string name="about_doxa_license_desc">Doxa का लाइसेंस।</string>
     <string name="about_licenses_desc">इस्तेमाल की गई ओपन सोर्स लाइब्रेरी।</string>
     <string name="banner_importing_multiple">%1$d किताबें आयात हो रही हैं… वे जल्द ही आपकी लाइब्रेरी में दिखाई देंगी।</string>
     <string name="dialog_external_link_title">बाहरी लिंक</string>

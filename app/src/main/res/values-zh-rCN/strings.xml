@@ -21,8 +21,6 @@
     <string name="close_all_tabs">关闭所有标签页</string>
     <string name="dialog_close_all_tabs">关闭所有标签页？</string>
     <string name="dialog_close_all_tabs_desc">确定要关闭所有活动标签页吗？</string>
-    <string name="legal_agreement_full">%1$s即表示你同意我们的%2$s，并确认已阅读我们的%3$s。</string>
-    <string name="legal_terms_of_service">服务条款</string>
     <string name="legal_privacy_policy">隐私政策</string>
     <string name="legal_licenses">许可证</string>
     <string name="items_selected_count">已选择 %1$d 项</string>
@@ -296,7 +294,6 @@
     <string name="action_sign_in">登录</string>
     <string name="action_select_folder">选择文件夹</string>
     <string name="action_select">选择</string>
-    <string name="legal_footer_combined">隐私政策  •  服务条款  •  许可证</string>
     <string name="error_folder_selection_unsupported">你的设备不支持选择文件夹。你仍然可以逐个导入文件。</string>
     <string name="error_no_file_manager">未找到文件管理器。请安装文件管理器应用。</string>
     <string name="banner_downloaded">已下载 %1$s</string>
@@ -599,7 +596,7 @@
     <string name="about_build_code">构建 %1$s</string>
     <string name="about_github_desc">浏览源代码、加星、复刻并报告问题。</string>
     <string name="about_privacy_desc">了解我们如何处理你的数据。</string>
-    <string name="about_terms_desc">使用条款和条件。</string>
+    <string name="about_doxa_license_desc">Doxa 的许可证。</string>
     <string name="about_licenses_desc">使用的开源库。</string>
     <string name="banner_importing_multiple">正在导入 %1$d 本书…它们很快会出现在你的书库中。</string>
     <string name="dialog_external_link_title">外部链接</string>

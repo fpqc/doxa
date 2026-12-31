@@ -21,8 +21,6 @@
     <string name="close_all_tabs">Cerrar todas las pestañas</string>
     <string name="dialog_close_all_tabs">¿Cerrar todas las pestañas?</string>
     <string name="dialog_close_all_tabs_desc">¿Seguro que quieres cerrar todas las pestañas activas?</string>
-    <string name="legal_agreement_full">%1$s aceptas nuestros %2$s y confirmas que has leído nuestra %3$s.</string>
-    <string name="legal_terms_of_service">Términos del servicio</string>
     <string name="legal_privacy_policy">Política de privacidad</string>
     <string name="legal_licenses">Licencias</string>
     <string name="items_selected_count">%1$d seleccionados</string>
@@ -296,7 +294,6 @@
     <string name="action_sign_in">Iniciar sesión</string>
     <string name="action_select_folder">Seleccionar carpeta</string>
     <string name="action_select">Seleccionar</string>
-    <string name="legal_footer_combined">Política de privacidad  •  Términos del servicio  •  Licencias</string>
     <string name="error_folder_selection_unsupported">Tu dispositivo no permite seleccionar carpetas. Aun así puedes importar archivos individualmente.</string>
     <string name="error_no_file_manager">No se encontró ningún administrador de archivos. Instala una app de administración de archivos.</string>
     <string name="banner_downloaded">%1$s descargado</string>
@@ -599,7 +596,7 @@
     <string name="about_build_code">Compilación %1$s</string>
     <string name="about_github_desc">Explora el código fuente, marca con estrella, haz fork e informa incidencias.</string>
     <string name="about_privacy_desc">Cómo manejamos tus datos.</string>
-    <string name="about_terms_desc">Términos y condiciones de uso.</string>
+    <string name="about_doxa_license_desc">Licencia de Doxa.</string>
     <string name="about_licenses_desc">Bibliotecas de código abierto usadas.</string>
     <string name="banner_importing_multiple">Importando %1$d libros… Aparecerán pronto en tu biblioteca.</string>
     <string name="dialog_external_link_title">Enlace externo</string>

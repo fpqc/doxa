@@ -1,23 +1,14 @@
 package io.github.fpqc.doxa
 
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AndroidLegalLinksTest {
     @Test
-    fun `android oss flavor maps to oss legal pages`() {
-        val links = legalLinksForAndroidFlavor("oss")
-        org.junit.Assert.assertEquals(links, legalLinksForAndroidFlavor("libre"))
-
-        assertTrue(links.privacyPolicyUrl == "https://github.com/fpqc/doxa/blob/Doxa/docs/PRIVACY.md")
-        assertTrue(links.termsUrl.endsWith("/oss-terms-of-service.html"))
-    }
-
-    @Test
-    fun `android pro flavor maps to standard legal pages`() {
-        val links = legalLinksForAndroidFlavor("pro")
-
-        assertTrue(links.privacyPolicyUrl == "https://github.com/fpqc/doxa/blob/Doxa/docs/PRIVACY.md")
-        assertTrue(links.termsUrl.endsWith("/terms-and-conditions.html"))
+    fun `drawer and About use Doxa privacy, app license and third-party notices`() {
+        val docs = "https://github.com/fpqc/doxa/blob/Doxa/docs"
+        assertEquals("$docs/PRIVACY.md", PRIVACY_POLICY_URL)
+        assertEquals("$docs/licensing/LICENSE", TERMS_URL)
+        assertEquals("$docs/licensing/README.md", LICENSES_URL)
     }
 }

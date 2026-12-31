@@ -21,8 +21,6 @@
     <string name="close_all_tabs">Закрити всі вкладки</string>
     <string name="dialog_close_all_tabs">Закрити всі вкладки?</string>
     <string name="dialog_close_all_tabs_desc">Ви впевнені, що хочете закрити всі вкладки?</string>
-    <string name="legal_agreement_full">%1$s Ви погоджуєтеся з нашими %2$s та підтверджуєте, що ви ознайомилися з нашою %3$s.</string>
-    <string name="legal_terms_of_service">Умови надання послуг</string>
     <string name="legal_privacy_policy">Політика конфіденційності</string>
     <string name="legal_licenses">Ліцензії</string>
     <string name="items_selected_count">Вибрано %1$d</string>
@@ -334,7 +332,6 @@
     <string name="action_sign_in">Увійти</string>
     <string name="action_select_folder">Вибрати папку</string>
     <string name="action_select">Вибрати</string>
-    <string name="legal_footer_combined">Політика конфіденційності • Умови використання • Ліцензії</string>
     <string name="error_folder_selection_unsupported">Ваш пристрій не підтримує вибір папок. Ви все ще можете імпортувати файли окремо.</string>
     <string name="error_no_file_manager">Файловий менеджер не знайдено. Будь ласка, встановіть додаток для керування файлами.</string>
     <string name="banner_downloaded">Завантажено %1$s</string>
@@ -611,7 +608,7 @@
     <string name="about_build_code">Збірка %1$s</string>
     <string name="about_github_desc">Перегляньте вихідний код, позначте зірочкою, розділіть і повідомте про проблеми.</string>
     <string name="about_privacy_desc">Як ми обробляємо ваші дані.</string>
-    <string name="about_terms_desc">Умови використання.</string>
+    <string name="about_doxa_license_desc">Ліцензія Doxa.</string>
     <string name="about_licenses_desc">Використані бібліотеки з відкритим кодом.</string>
     <string name="banner_importing_multiple">Імпорт книг %1$d… Вони незабаром з’являться у вашій бібліотеці.</string>
     <string name="dialog_external_link_title">Зовнішнє посилання</string>

@@ -21,8 +21,6 @@
     <string name="close_all_tabs">Закрыць усе ўкладкі</string>
     <string name="dialog_close_all_tabs">Закрыць усе ўкладкі?</string>
     <string name="dialog_close_all_tabs_desc">Вы сапраўды хочаце закрыць усе актыўныя ўкладкі?</string>
-    <string name="legal_agreement_full">%1$s вы згаджаецеся з нашымі %2$s і пацвярджаеце, што прачыталі нашу %3$s.</string>
-    <string name="legal_terms_of_service">Умовы карыстання</string>
     <string name="legal_privacy_policy">Палітыка прыватнасці</string>
     <string name="legal_licenses">Ліцэнзіі</string>
     <string name="items_selected_count">Выбрана %1$d</string>
@@ -296,7 +294,6 @@
     <string name="action_sign_in">Увайсці</string>
     <string name="action_select_folder">Выбраць папку</string>
     <string name="action_select">Выбраць</string>
-    <string name="legal_footer_combined">Палітыка прыватнасці  •  Умовы карыстання  •  Ліцэнзіі</string>
     <string name="error_folder_selection_unsupported">Ваша прылада не падтрымлівае выбар папкі. Вы ўсё яшчэ можаце імпартаваць файлы паасобку.</string>
     <string name="error_no_file_manager">Дыспетчар файлаў не знойдзены. Усталюйце праграму-дыспетчар файлаў.</string>
     <string name="banner_downloaded">Спампавана %1$s</string>
@@ -599,7 +596,7 @@
     <string name="about_build_code">Зборка %1$s</string>
     <string name="about_github_desc">Праглядайце зыходны код, стаўце зорку, форкайце і паведамляйце пра праблемы.</string>
     <string name="about_privacy_desc">Як мы апрацоўваем вашы даныя.</string>
-    <string name="about_terms_desc">Умовы і правілы карыстання.</string>
+    <string name="about_doxa_license_desc">Ліцэнзія Doxa.</string>
     <string name="about_licenses_desc">Выкарыстаныя бібліятэкі з адкрытым кодам.</string>
     <string name="banner_importing_multiple">Імпарт %1$d кніг… Яны хутка з’явяцца ў бібліятэцы.</string>
     <string name="dialog_external_link_title">Знешняя спасылка</string>

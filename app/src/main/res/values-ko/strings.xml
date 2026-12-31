@@ -21,8 +21,6 @@
     <string name="close_all_tabs">모든 탭 닫기</string>
     <string name="dialog_close_all_tabs">모든 탭을 닫을까요?</string>
     <string name="dialog_close_all_tabs_desc">활성 탭을 모두 닫으시겠습니까?</string>
-    <string name="legal_agreement_full">%1$s 당사의 %2$s에 동의하고 %3$s를 읽었음을 인정합니다.</string>
-    <string name="legal_terms_of_service">서비스 약관</string>
     <string name="legal_privacy_policy">개인정보 처리방침</string>
     <string name="legal_licenses">라이선스</string>
     <string name="items_selected_count">%1$d개 선택됨</string>
@@ -296,7 +294,6 @@
     <string name="action_sign_in">로그인</string>
     <string name="action_select_folder">폴더 선택</string>
     <string name="action_select">선택</string>
-    <string name="legal_footer_combined">개인정보 처리방침  •  서비스 약관  •  라이선스</string>
     <string name="error_folder_selection_unsupported">이 기기는 폴더 선택을 지원하지 않습니다. 파일을 개별적으로 가져올 수는 있습니다.</string>
     <string name="error_no_file_manager">파일 관리자를 찾을 수 없습니다. 파일 관리자 앱을 설치하세요.</string>
     <string name="banner_downloaded">%1$s 다운로드됨</string>
@@ -599,7 +596,7 @@
     <string name="about_build_code">빌드 %1$s</string>
     <string name="about_github_desc">소스 코드를 보고, 별표를 누르고, 포크하고, 이슈를 보고합니다.</string>
     <string name="about_privacy_desc">데이터 처리 방식입니다.</string>
-    <string name="about_terms_desc">이용 약관 및 조건입니다.</string>
+    <string name="about_doxa_license_desc">Doxa 라이선스.</string>
     <string name="about_licenses_desc">사용된 오픈 소스 라이브러리입니다.</string>
     <string name="banner_importing_multiple">책 %1$d권 가져오는 중… 곧 라이브러리에 표시됩니다.</string>
     <string name="dialog_external_link_title">외부 링크</string>
