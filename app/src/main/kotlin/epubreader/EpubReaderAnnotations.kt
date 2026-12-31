@@ -371,8 +371,6 @@ fun PaginatedTextSelectionMenu(
     onNote: ((HighlightStyle) -> Unit)? = null,
     onDelete: (() -> Unit)?,
     onTts: (() -> Unit)?,
-    @Suppress("unused") isProUser: Boolean,
-    @Suppress("unused") isOss: Boolean,
     activeHighlightPalette: List<Int> = emptyList(),
     onOpenPaletteManager: (() -> Unit)? = null,
     existingNote: String? = null,

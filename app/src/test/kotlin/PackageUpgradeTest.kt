@@ -17,13 +17,9 @@ class PackageUpgradeTest {
         val params = mockk<WorkerParameters>(relaxed = true)
         val context = RuntimeEnvironment.getApplication()
         val names = listOf(
-            "CloudBookDeleteWorker",
-            "CloudFolderSyncWorker",
             "FolderAnnotationExportWorker",
             "FolderSyncWorker",
             "MetadataExtractionWorker",
-            "data.SyncWorker",
-            "feedback.FeedbackWorker",
             "paginatedreader.data.BookProcessingWorker",
             "pdf.ReflowWorker",
             "search.GlobalSearchIndexWorker",

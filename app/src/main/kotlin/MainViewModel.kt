@@ -31,7 +31,6 @@ import android.content.SharedPreferences
 import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Build
 import io.github.fpqc.doxa.audiobook.NowListeningHost
 import io.github.fpqc.doxa.tts.TtsController
 import android.provider.DocumentsContract
@@ -40,10 +39,7 @@ import androidx.annotation.OptIn
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
-import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
-import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.NoCredentialException
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -51,48 +47,25 @@ import androidx.media3.common.util.UnstableApi
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
-import io.github.fpqc.doxa.data.BookMetadata
 import io.github.fpqc.doxa.data.BookMetadataEdit
-import io.github.fpqc.doxa.data.CloudBookDeletePersistence
-import io.github.fpqc.doxa.data.CloudflareRepository
 import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.RecentFileDao
 import io.github.fpqc.doxa.opds.OpdsStreamVault
 import io.github.fpqc.doxa.shared.opds.OpdsStreamReference
-import io.github.fpqc.doxa.data.CloudFolderSyncRepository
-import io.github.fpqc.doxa.data.CloudFolderSafScanner
-import io.github.fpqc.doxa.data.CloudFolderLocalInventory
-import io.github.fpqc.doxa.data.CloudFolderLocalInventoryState
-import io.github.fpqc.doxa.data.DriveFile
-import io.github.fpqc.doxa.data.CustomFontEntity
-import io.github.fpqc.doxa.data.FeedbackRepository
-import io.github.fpqc.doxa.data.FirestoreRepository
-import io.github.fpqc.doxa.data.FontMetadata
-import io.github.fpqc.doxa.data.FontsRepository
 import io.github.fpqc.doxa.data.LocalSyncUtils
-import io.github.fpqc.doxa.data.PurchaseEntity
 import io.github.fpqc.doxa.data.PERSISTED_URI_GRANT_FLAGS
 import io.github.fpqc.doxa.data.RecentFileItem
-import io.github.fpqc.doxa.data.RecentFilesRepository
-import io.github.fpqc.doxa.data.RemoteConfigRepository
-import io.github.fpqc.doxa.data.ShelfMetadata
 import io.github.fpqc.doxa.data.TagEntity
-import io.github.fpqc.doxa.data.effectiveAnnotationModifiedTimestamp
 import io.github.fpqc.doxa.data.effectiveReadingPositionModifiedTimestamp
 import io.github.fpqc.doxa.data.getUri
-import io.github.fpqc.doxa.data.toBookMetadata
-import io.github.fpqc.doxa.data.toRecentFileItem
 import io.github.fpqc.doxa.epub.CalibreBundleExtractor
 import io.github.fpqc.doxa.epub.CalibreBundleResult
 import io.github.fpqc.doxa.epub.EpubBook
-import io.github.fpqc.doxa.epub.EpubParser
 import io.github.fpqc.doxa.epub.ImportedFileCache
 import io.github.fpqc.doxa.epub.MobiParser
-import io.github.fpqc.doxa.epub.SingleFileImporter
 import io.github.fpqc.doxa.search.GlobalSearchIndexRequest
 import io.github.fpqc.doxa.search.GlobalSearchIndexer
 import io.github.fpqc.doxa.search.GlobalSearchLog
-import io.github.fpqc.doxa.search.brief
 import io.github.fpqc.doxa.search.GlobalSearchSession
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchPolicy
@@ -101,7 +74,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import io.github.fpqc.doxa.epub.hasReadableExtractedContent
 import io.github.fpqc.doxa.ml.SpeechBubble
 import io.github.fpqc.doxa.paginatedreader.Locator
-import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
 import io.github.fpqc.doxa.paginatedreader.data.BookProcessingWorker
 import io.github.fpqc.doxa.pdf.PdfCoverGenerator
@@ -116,37 +88,15 @@ import io.github.fpqc.doxa.pdf.ReflowWorker
 import io.github.fpqc.doxa.pdf.pdfLayoutDebugSummary
 import io.github.fpqc.doxa.pdf.remapPdfAnnotationsForLayoutChange
 import io.github.fpqc.doxa.pdf.remapPdfBookmarksJsonForLayoutChange
-import io.github.fpqc.doxa.pdf.data.PageLayoutRepository
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
-import io.github.fpqc.doxa.pdf.data.PdfAnnotationRepository
-import io.github.fpqc.doxa.pdf.data.PdfHighlightRepository
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
-import io.github.fpqc.doxa.pdf.data.PdfTextBoxRepository
-import io.github.fpqc.doxa.pdf.data.PdfTextRepository
 import io.github.fpqc.doxa.pdf.data.VirtualPage
 import io.github.fpqc.doxa.pptx.PptxCoverGenerator
 import io.github.fpqc.doxa.shared.AnnotationExportDocument
 import io.github.fpqc.doxa.shared.AnnotationExportFormat
 import io.github.fpqc.doxa.shared.AnnotationExportFormatter
 import io.github.fpqc.doxa.shared.AndroidShareArtifactManager
-import io.github.fpqc.doxa.shared.CloudBookTombstone
-import io.github.fpqc.doxa.shared.CloudFolderDeviceBinding
-import io.github.fpqc.doxa.shared.compareNatural
 import io.github.fpqc.doxa.shared.keepNonEmptyJson
-import io.github.fpqc.doxa.shared.CloudFolderConflictResolution
-import io.github.fpqc.doxa.shared.CloudFolderConflictUiItem
-import io.github.fpqc.doxa.shared.CloudFolderIncomingChoice
-import io.github.fpqc.doxa.shared.CloudFolderIncomingFolderPrompt
-import io.github.fpqc.doxa.shared.CloudFolderMaterializationMode
-import io.github.fpqc.doxa.shared.CloudFolderPermissionState
-import io.github.fpqc.doxa.shared.CloudFolderRoot
-import io.github.fpqc.doxa.shared.CloudFolderRootStats
-import io.github.fpqc.doxa.shared.CloudFolderSyncDirection
-import io.github.fpqc.doxa.shared.CloudFolderSyncProgress
-import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
-import io.github.fpqc.doxa.shared.CloudMaintenanceCoordinator
-import io.github.fpqc.doxa.shared.CloudMaintenanceIntent
-import io.github.fpqc.doxa.shared.CloudMaintenanceResult
 import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
 import io.github.fpqc.doxa.shared.SharedFileCapabilities
 import io.github.fpqc.doxa.shared.SharedGoogleFontsDownloadOutcome
@@ -187,12 +137,6 @@ import io.github.fpqc.doxa.shared.withSyncedFolder
 import io.github.fpqc.doxa.shared.withoutSyncedFolder
 import io.github.fpqc.doxa.shared.withSyncedFolderFileTypes
 import io.github.fpqc.doxa.shared.withSyncedFolderLocalSync
-import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSidecarCodec
-import io.github.fpqc.doxa.shared.shouldApplyRemoteCloudBookMetadataUpdate
-import io.github.fpqc.doxa.shared.shouldDownloadRemoteCloudBookContent
-import io.github.fpqc.doxa.shared.shouldUploadLocalCloudBookContent
-import io.github.fpqc.doxa.shared.shouldUploadLocalCloudBookMetadataUpdate
-import io.github.fpqc.doxa.shared.sharedCloudBookContentFileName
 import io.github.fpqc.doxa.shared.DoxaThemeSeed
 import io.github.fpqc.doxa.shared.AppAction as SharedAppAction
 import io.github.fpqc.doxa.shared.LibraryAction as SharedLibraryAction
@@ -222,9 +166,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -234,7 +176,6 @@ import timber.log.Timber
 import java.io.File
 import java.util.UUID
 import android.os.Bundle
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CancellationException
 import java.util.concurrent.TimeUnit
 
@@ -246,23 +187,9 @@ import java.util.concurrent.TimeUnit
 private data class FolderBookLocation(
     val uri: Uri?,
     val canConfirmMissing: Boolean,
-    val accountId: String? = null,
 )
 
 private const val BANNER_AUTO_DISMISS_MILLIS = 3_000L
-private const val CLOUD_CONTENT_RETRY_DELAY_MILLIS = 10_000L
-private const val CLOUD_METADATA_UPLOAD_DEBOUNCE_MILLIS = 1_500L
-
-/**
- * Whether one book's local record should be flushed after its position changed.
- *
- * A folder book keeps its record in the linked folder sidecar beside the
- * file, which is the only copy a reader without an account has. That makes the
- * write local bookkeeping, so it must never wait on the cloud sync switch: the
- * OSS builds cannot even turn that switch on, and gating it there silently
- * stopped writing anything beside the books. Library books have no local copy
- * beyond Room, so they still follow the switch.
- */
 internal fun shouldFlushBookMetadataToCloud(isFolderBook: Boolean, isSyncEnabled: Boolean): Boolean =
     isFolderBook || isSyncEnabled
 
@@ -286,16 +213,11 @@ internal suspend fun <T> captureRemoteFailure(block: suspend () -> T): Result<T>
         Result.failure(error)
     }
 
-private const val LOCAL_FOLDER_INVENTORY_REFRESH_MILLIS = 5L * 60L * 1_000L
-private const val LOCAL_FOLDER_INVENTORY_RETRY_MILLIS = 30L * 1_000L
-private const val LOCAL_FOLDER_INVENTORY_STALE_MILLIS = 60L * 1_000L
-
 @kotlin.OptIn(ExperimentalSerializationApi::class)
 @UnstableApi
 open class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext: Context = application.applicationContext
     private val appGraph = AndroidAppGraph(appContext)
-    private val authRepository = appGraph.authRepository
     private val bookStore = appGraph.bookStore
     private val folderMirrorStore = appGraph.folderMirrorStore
     private val bookArtifactStore = appGraph.bookArtifactStore
@@ -317,40 +239,15 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val prefs: SharedPreferences =
         application.getSharedPreferences("reader_user_prefs", Context.MODE_PRIVATE)
-    private val cloudBookDeletePersistence = CloudBookDeletePersistence(appContext)
     private val restoredPdfSplitWorkspace = PdfSplitWorkspaceJson.decodeOrEmpty(
         prefs.getString(KEY_PDF_SPLIT_WORKSPACE, null),
     )
-    private val firestoreRepository = appGraph.firestoreRepository
-    private val googleDriveRepository = appGraph.googleDriveRepository
-
-    /**
-     * Bounds how many book uploads run at once. A library-wide sync queues one upload per
-     * book; unbounded, every in-flight upload keeps a resumable-upload buffer alive and
-     * `uploadingBookIds` (an immutable set copied on every change) grows with the library,
-     * which is how #194 died at <1% heap on a 256 MB device.
-     */
-    private val bookContentUploadGate = Semaphore(MAX_CONCURRENT_BOOK_CONTENT_UPLOADS)
-
-    private val billingClientWrapper =
-        BillingClientWrapper(appContext, viewModelScope) { purchase ->
-            verifyPurchaseWithBackend(purchase)
-        }
-    private val cloudflareRepository = appGraph.cloudflareRepository
-    private val remoteConfigRepository = appGraph.remoteConfigRepository
-    private var userProfileListener: Any? = null
-    // Uid last offered an eager legacy->USD migration (POST /v2/migrate).
-    // One attempt per sign-in; the worker is idempotent so a retry is safe,
-    // and the lazy paths still convert as a backstop.
-    private var migrationAttemptedForUid: String? = null
     private val _prefsUpdateFlow = MutableStateFlow(0L)
     private val prefsListener: SharedPreferences.OnSharedPreferenceChangeListener
-    private val feedbackRepository = appGraph.feedbackRepository
     private val libraryStateProjector = LibraryStateProjector(AndroidFolderPathResolver())
     private val libraryMutationController by lazy {
-        appGraph.libraryMutationController(::syncShelfChangeToFirestore)
+        appGraph.libraryMutationController()
     }
-    private var feedbackListener: Any? = null
     private val importMutex = Mutex()
     private val epubRecoveryMutex = Mutex()
     /** In-memory content index for library-wide inside-files search. */
@@ -370,12 +267,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private var pendingSwitchDeferred: CompletableDeferred<Boolean>? = null
     private var externalOpenedBookId: String? = null
     private var temporaryExternalSessionBookId: String? = null
-    private var cloudContentRetryJob: Job? = null
-    private val cloudMetadataUploadJobs = ConcurrentHashMap<String, Job>()
     private var startedActivityCountForFlush = 0
     private val readerWrites = ReaderStateWrites(viewModelScope)
     private val readerMetadata = ReaderMetadataFlushes(
-        viewModelScope, { sftp?.client?.dirty(it) }, ::syncDeviceLogLabel, ::flushBookMetadataToCloud
+        viewModelScope, { sftp?.client?.dirty(it) }, ::flushFolderMetadata
     )
     private val bookmarkPersistence = ReaderBookmarkPersistence(
         viewModelScope, bookStore, readerWrites, readerMetadata::schedule
@@ -398,7 +293,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     /**
      * Runs [block] on IO after the library DB emits plus [delayMillis].
-     * Keeps folder-sync sweeps, cloud fan-out, and session restore off the
+     * Keeps folder scans and session restore off the
      * first-frame critical path. Timing only — no work is skipped.
      */
     private fun launchPostLibraryReady(
@@ -441,8 +336,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         val bookmarksJson: String
     )
 
-    val proUpgradeState = billingClientWrapper.proUpgradeState
-
     // Connecting creates TtsService. Keep it lazy so browsing the app never starts
     // the user's system TTS engine; TtsController.start() connects on demand.
     private val ttsControllerDelegate = lazy { TtsController(appContext) }
@@ -453,7 +346,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     // activity, and a remembered host would come back with a disconnected controller while the
     // media service keeps playing, leaving the reader with no bar and no gate.
     private val nowListeningHostDelegate = lazy {
-        NowListeningHost(appContext) { getAuthToken() }
+        NowListeningHost(appContext)
     }
     val nowListeningHost by nowListeningHostDelegate
 
@@ -519,9 +412,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             libraryLayout = prefs.readLibraryLayout(),
             unifiedShelfListView = prefs.getBoolean(KEY_UNIFIED_LIBRARY_SHELF_LIST_VIEW, true),
             pdfSplitWorkspace = restoredPdfSplitWorkspace,
-            currentUser = authRepository.getSignedInUser(),
-            isSyncEnabled = prefs.getBoolean(KEY_SYNC_ENABLED, false),
-            isFolderSyncEnabled = prefs.getBoolean(KEY_FOLDER_SYNC_ENABLED, false),
             syncedFolders = loadSyncedFoldersFromPrefs(),
             lastFolderScanTime = if (prefs.contains(KEY_LAST_FOLDER_SCAN_TIME)) prefs.getLong(
                 KEY_LAST_FOLDER_SCAN_TIME, 0L
@@ -558,47 +448,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             )
         )
     )
-
-    /**
-     * Cloud-folder inventory is intentionally separate from the library
-     * projection. A folder may be cloud-synced while local indexing is off,
-     * so settings must source counts and prompt state from the repository.
-     */
-    private val _cloudFolderRootStats = MutableStateFlow<Map<String, CloudFolderRootStats>>(emptyMap())
-    val cloudFolderRootStats: StateFlow<Map<String, CloudFolderRootStats>> = _cloudFolderRootStats.asStateFlow()
-
-    /** Device-local SAF counts; never used as the account-level manifest stats. */
-    private val _cloudFolderLocalInventories = MutableStateFlow<Map<String, CloudFolderLocalInventory>>(emptyMap())
-    val cloudFolderLocalInventories: StateFlow<Map<String, CloudFolderLocalInventory>> =
-        _cloudFolderLocalInventories.asStateFlow()
-
-    private val activeLocalInventoryScans = ConcurrentHashMap.newKeySet<String>()
-
-    /**
-     * Account-level roots and this device's materialization state are kept as
-     * first-class UI state.  This is what lets settings show a remote
-     * cloud-only or app-managed offline root even when no local SAF folder is
-     * indexed.
-     */
-    private val _cloudFolderRoots = MutableStateFlow<List<CloudFolderRoot>>(emptyList())
-    val cloudFolderRoots: StateFlow<List<CloudFolderRoot>> = _cloudFolderRoots.asStateFlow()
-
-    private val _cloudFolderBindings = MutableStateFlow<Map<String, CloudFolderDeviceBinding>>(emptyMap())
-    val cloudFolderBindings: StateFlow<Map<String, CloudFolderDeviceBinding>> =
-        _cloudFolderBindings.asStateFlow()
-
-    /** Durable per-root transfer state used by the folder-sync surface. */
-    private val _cloudFolderSyncProgress = MutableStateFlow<Map<String, CloudFolderSyncProgress>>(emptyMap())
-    val cloudFolderSyncProgress: StateFlow<Map<String, CloudFolderSyncProgress>> =
-        _cloudFolderSyncProgress.asStateFlow()
-
-    private val _cloudFolderConflicts = MutableStateFlow<List<CloudFolderConflictUiItem>>(emptyList())
-    val cloudFolderConflicts: StateFlow<List<CloudFolderConflictUiItem>> =
-        _cloudFolderConflicts.asStateFlow()
-
-    private val _incomingCloudFolderPrompt = MutableStateFlow<CloudFolderIncomingFolderPrompt?>(null)
-    val incomingCloudFolderPrompt: StateFlow<CloudFolderIncomingFolderPrompt?> =
-        _incomingCloudFolderPrompt.asStateFlow()
 
     private suspend fun prepareBookForImport(externalUri: Uri): AndroidPreparedImport? = withContext(Dispatchers.IO) {
         val displayName = getFileNameFromUri(externalUri, appContext)
@@ -1400,8 +1249,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 val imported = fontsRepository.importFont(Uri.fromFile(tempFile))
                 imported.fold(
-                    onSuccess = { font ->
-                        if (uiState.value.isSyncEnabled) uploadNewFont(font)
+                    onSuccess = {
                         SharedGoogleFontsDownloadOutcome()
                     },
                     onFailure = { error ->
@@ -1769,83 +1617,12 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
         prefs.registerOnSharedPreferenceChangeListener(prefsListener)
 
-        // Firebase RemoteConfig init (disk + network) stays off Main; values
-        // arrive async. Remote-gated features use defaults for the first
-        // seconds after cold start.
-        viewModelScope.launch(Dispatchers.IO) {
-            delay(2000)
-            runCatching { remoteConfigRepository.init() }
-                .onFailure { Timber.e(it, "RemoteConfig init failed") }
-        }
-
-        // Cloud-folder workers run outside the Compose tree and may discover
-        // a new root while the user is on any screen.  Refresh repository
-        // state as soon as a worker commits a manifest; startup still covers
-        // emissions that happened while this process was dead.
-        viewModelScope.launch {
-            CloudFolderSyncEvents.stateChanged.collect {
-                refreshCloudFolderSyncState()
-            }
-        }
-
-        // Foreground folder-head invalidation is application-scoped, while
-        // entitlement and the main sync switch are owned by this ViewModel.
-        // Keep the two concerns separate so a stale account or a downgrade
-        // detaches the Firestore listener immediately.
-        CloudFolderHeadListenerCoordinator.install(appContext)
-        viewModelScope.launch {
-            _internalState
-                .map { state ->
-                    Triple(
-                        state.currentUser?.uid?.trim()?.takeIf { it.isNotBlank() },
-                        state.isProUser,
-                        state.isSyncEnabled,
-                    )
-                }
-                .distinctUntilChanged()
-                .collect { (accountId, isPro, syncEnabled) ->
-                    CloudFolderHeadListenerCoordinator.updateEligibility(
-                        context = appContext,
-                        accountId = accountId,
-                        isPro = isPro,
-                        syncEnabled = syncEnabled,
-                    )
-                }
-        }
-
         viewModelScope.launch {
             _internalState
                 .map { it.bannerMessage }
                 .distinctUntilChanged()
                 .collect { banner ->
                     scheduleBannerAutoDismiss(banner)
-                }
-        }
-
-        // Push-independent safety net for cloud folders. The FCM fan-out is the
-        // fast path; this bounds staleness when a push is missed, which would
-        // otherwise leave a device stale until the user next opened the app.
-        // Eligibility changes re-arm or cancel it.
-        viewModelScope.launch {
-            _internalState
-                .map { state ->
-                    Triple(
-                        state.currentUser?.uid?.trim()?.takeIf { it.isNotBlank() },
-                        state.isProUser,
-                        state.isSyncEnabled,
-                    )
-                }
-                .distinctUntilChanged()
-                .collect { (accountId, isPro, syncEnabled) ->
-                    if (accountId != null && isPro && syncEnabled) {
-                        CloudFolderSyncWorker.enqueuePeriodicReconcile(appContext, accountId)
-                    } else {
-                        accountId?.let {
-                            runCatching {
-                                CloudFolderSyncWorker.cancelPeriodicReconcile(appContext, it)
-                            }
-                        }
-                    }
                 }
         }
 
@@ -1860,39 +1637,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             launchPostLibraryReady { triggerFolderSyncWorker(metadataOnly = false, showFeedback = false) }
         }
 
-        _internalState.value.currentUser?.uid?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?.let { accountId ->
-                launchPostLibraryReady {
-                    registerLocalCloudFolders(accountId)
-                    refreshCloudFolderSyncState()
-                }
-                // A delete is an explicit durable user action and must finish
-                // even when the main sync switch is currently off.  Requeue
-                // it on process start so cancelling a worker during sign-out
-                // cannot strand the account's outbox.
-                launchPostLibraryReady {
-                    if (cloudBookDeletePersistence.pending(accountId).isNotEmpty()) {
-                        runCatching {
-                            CloudBookDeleteWorker.enqueue(appContext, accountId)
-                        }.onFailure { error ->
-                            Timber.e(error, "Unable to resume pending cloud-book deletion on startup")
-                        }
-                    }
-                }
-                if (_internalState.value.isSyncEnabled) {
-                    // Discovery is metadata-only for unbound roots and is
-                    // safe to schedule on every app start.
-                    launchPostLibraryReady {
-                        CloudFolderSyncWorker.enqueuePull(
-                            appContext,
-                            accountId = accountId,
-                            replace = false,
-                        )
-                    }
-                }
-            }
-
         // Cache sweep does a full-table scan + cacheDir walk; pending-removal
         // cleanup touches Room + files. Both wait for first paint.
         launchPostLibraryReady { sweepOrphanedCache() }
@@ -1903,129 +1647,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         // visible briefly before the reader opens.
         launchPostLibraryReady(delayMillis = 500) { restoreReaderSessionIfNeeded() }
 
-        // Play billing bind stays off the critical path; Pro status refresh
-        // arrives ~2s later than before.
-        viewModelScope.launch(Dispatchers.IO) {
-            delay(2000)
-            runCatching { billingClientWrapper.initializeConnection() }
-                .onFailure { Timber.e(it, "Billing init failed") }
-        }
-
-        viewModelScope.launch {
-            authRepository.observeAuthState().collect { newUserData ->
-                firestoreRepository.removeListener(userProfileListener)
-                firestoreRepository.removeListener(feedbackListener)
-
-                _internalState.update { it.copy(currentUser = newUserData) }
-
-                billingClientWrapper.refreshPurchasesAsync()
-
-                if (newUserData != null) {
-                    // Cloud roots and device-local bindings are account
-                    // scoped. Rehydrate registrations before any sync work so
-                    // a folder added while signed out can still be uploaded
-                    // directly without entering the library.
-                    viewModelScope.launch(Dispatchers.IO) {
-                        registerLocalCloudFolders(newUserData.uid)
-                        refreshCloudFolderSyncState()
-                    }
-                    viewModelScope.launch(Dispatchers.IO) {
-                        if (cloudBookDeletePersistence.pending(newUserData.uid).isNotEmpty()) {
-                            runCatching {
-                                CloudBookDeleteWorker.enqueue(appContext, newUserData.uid)
-                            }.onFailure { error ->
-                                Timber.e(error, "Unable to resume pending cloud-book deletion after sign-in")
-                            }
-                        }
-                    }
-                    registerOrUpdateDeviceOnSignIn(newUserData.uid)
-
-                    feedbackListener =
-                        feedbackRepository.listenForUnreadFeedback(newUserData.uid) { hasUnread ->
-                            _internalState.update { it.copy(hasUnreadFeedback = hasUnread) }
-                        }
-
-                    userProfileListener = firestoreRepository.listenToUserProfile(newUserData.uid) { isProFromBackend, creditsFromBackend, walletMicrosFromBackend, walletMigratedFromBackend ->
-                        _internalState.update { it.copy(isProUser = isProFromBackend, credits = creditsFromBackend, walletMicros = walletMicrosFromBackend, walletMigrated = walletMigratedFromBackend) }
-
-                            // Eager migration: legacy credits used to convert only
-                            // lazily on first TTS/AI use (or on top-up), so credit
-                            // holders saw a $0 wallet until then. Migrate once at
-                            // sign-in; the profile listener delivers the balance.
-                            if (creditsFromBackend > 0 && !walletMigratedFromBackend && migrationAttemptedForUid != newUserData.uid) {
-                                migrationAttemptedForUid = newUserData.uid
-                                runLegacyMigration()
-                            }
-
-                            if (!isProFromBackend) {
-                                // A profile downgrade can arrive while cloud
-                                // work is queued or while the persisted sync
-                                // switch still says "on". Stop both sources
-                                // of truth immediately; the worker also
-                                // rechecks the switch at execution time.
-                                disableCloudSyncAfterEntitlementLoss(newUserData.uid)
-                            }
-
-                            if (isProFromBackend) {
-                                verifyDeviceForProUser()
-
-                                if (_internalState.value.isSyncEnabled) {
-                                    viewModelScope.launch {
-                                        logCloudSyncTrace {
-                                            "android.startup.sync_check user=${newUserData.uid} isSyncEnabled=${_internalState.value.isSyncEnabled}"
-                                        }
-                                        Timber.tag("AnnotationSync").d(
-                                            "Startup: Pro user & Sync enabled. Initiating cloud sync."
-                                        )
-
-                                        if (googleDriveRepository.hasDrivePermissions(appContext)) {
-                                            syncWithCloud(showBanner = false)
-                                            CloudFolderSyncWorker.enqueuePull(
-                                                appContext,
-                                                accountId = newUserData.uid,
-                                                replace = true,
-                                            )
-                                            CloudFolderSyncWorker.enqueue(
-                                                appContext,
-                                                accountId = newUserData.uid,
-                                                replace = true,
-                                            )
-                                        } else {
-                                            logCloudSyncTrace { "android.startup.sync_skip reason=missing_drive_permissions user=${newUserData.uid}" }
-                                            Timber.tag("AnnotationSync").d(
-                                                "Startup: Sync skipped. Missing Drive permissions."
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                } else {
-                    _cloudFolderRootStats.value = emptyMap()
-                    _cloudFolderLocalInventories.value = emptyMap()
-                    _cloudFolderRoots.value = emptyList()
-                    _cloudFolderBindings.value = emptyMap()
-                    _cloudFolderConflicts.value = emptyList()
-                    _incomingCloudFolderPrompt.value = null
-                    _internalState.update { it.copy(isProUser = false, credits = 0, walletMicros = 0L, walletMigrated = false, isSyncEnabled = false, hasUnreadFeedback = false) }
-                }
-            }
-        }
-        viewModelScope.launch {
-            combine(
-                billingClientWrapper.proUpgradeState.map { it.activePurchases },
-                _internalState.map { it.currentUser?.uid }
-            ) { purchases, uid ->
-                Pair(purchases, uid)
-            }
-                .distinctUntilChanged()
-                .collect { (purchases, uid) ->
-                    if (uid != null && purchases.isNotEmpty()) {
-                        Timber.d("Active purchases or User changed, triggering migration check")
-                        triggerLegacyPurchaseMigration()
-                    }
-                }
-        }
     }
 
     private fun persistReaderSession(bookId: String, type: FileType) {
@@ -2405,74 +2026,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         initialValue = emptyList()
     )
 
-    private suspend fun syncFonts(userId: String) {
-        Timber.d("Starting Font Sync...")
-
-        val accessToken = googleDriveRepository.getAccessToken(appContext) ?: return
-
-        // 1. Fetch Metadata
-        val localFonts = fontsRepository.getAllFontsForSync()
-        val remoteFonts = firestoreRepository.getAllFonts(userId)
-        val localFontsMap = localFonts.associateBy { it.id }
-        val remoteFontsMap = remoteFonts.associateBy { it.id }
-        val allFontIds = (localFontsMap.keys + remoteFontsMap.keys).distinct()
-        val driveFiles =
-            googleDriveRepository.getFilesOrThrow(accessToken).files.associateBy { it.name }
-
-        allFontIds.forEach { fontId ->
-            val local = localFontsMap[fontId]
-            val remote = remoteFontsMap[fontId]
-
-            if (local != null && remote == null) {
-                if (!local.isDeleted) {
-                    val meta = FontMetadata(
-                        local.id,
-                        local.displayName,
-                        local.fileName,
-                        local.fileExtension,
-                        local.timestamp,
-                        false
-                    )
-                    firestoreRepository.syncFontMetadata(userId, meta)
-                }
-            } else if (local == null && remote != null) {
-                fontsRepository.addFontFromSync(remote)
-            } else if (local != null && remote != null) {
-                if (local.isDeleted && !remote.isDeleted) {
-                    firestoreRepository.syncFontMetadata(userId, remote.copy(isDeleted = true))
-                } else if (!local.isDeleted && remote.isDeleted) {
-                    fontsRepository.deleteFont(local.id)
-                }
-            }
-        }
-
-        val finalLocalFonts = fontsRepository.getAllFontsForSync()
-
-        finalLocalFonts.forEach { font ->
-            if (font.isDeleted) {
-                driveFiles[font.fileName]?.id?.let { fileId ->
-                    googleDriveRepository.deleteDriveFile(accessToken, fileId)
-                }
-                firestoreRepository.deleteFontMetadata(userId, font.id)
-                fontsRepository.deletePermanently(font.id)
-            } else {
-                val driveFile = driveFiles[font.fileName]
-                val localFile = fontsRepository.getFontFile(font.fileName)
-
-                if (localFile.exists() && driveFile == null) {
-                    Timber.d("Uploading font file: ${font.fileName}")
-                    googleDriveRepository.uploadFont(
-                        accessToken, font.fileName, localFile, font.fileExtension
-                    )
-                } else if (!localFile.exists() && driveFile != null) {
-                    Timber.d("Downloading font file: ${font.fileName}")
-                    googleDriveRepository.downloadFile(accessToken, driveFile.id, localFile)
-                }
-            }
-        }
-        Timber.d("Font Sync Complete.")
-    }
-
     fun importFont(uri: Uri) {
         importFonts(listOf(uri))
     }
@@ -2484,38 +2037,13 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             try {
                 uris.forEach { uri ->
                     val result = fontsRepository.importFont(uri)
-                    result.onSuccess { font ->
-                        if (uiState.value.isSyncEnabled) {
-                            uploadNewFont(font)
-                        }
-                    }.onFailure {
+                    result.onFailure {
                         showBanner(appContext.getString(R.string.error_import_font, it.message), isError = true)
                     }
                 }
             } finally {
                 _internalState.update { it.copy(isLoading = false) }
             }
-        }
-    }
-
-    private fun uploadNewFont(font: CustomFontEntity) = viewModelScope.launch {
-        try {
-            val currentUser = uiState.value.currentUser ?: return@launch
-            val accessToken = googleDriveRepository.getAccessToken(appContext) ?: return@launch
-
-            val meta = FontMetadata(
-                font.id, font.displayName, font.fileName, font.fileExtension, font.timestamp, false
-            )
-            firestoreRepository.syncFontMetadata(currentUser.uid, meta)
-
-            val file = File(font.path)
-            if (file.exists()) {
-                googleDriveRepository.uploadFont(
-                    accessToken, font.fileName, file, font.fileExtension
-                )
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to upload new font immediately")
         }
     }
 
@@ -2547,238 +2075,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
             withContext(Dispatchers.Main) {
                 onDeleted()
-            }
-        }
-    }
-
-    private fun getInstallationId(): String = CloudInstallationId.get(appContext)
-
-    /**
-     * Shared-tag record of a library-side sync decision. Emitted next to the
-     * full trace so one `logcat -s EpistemeCloudSync` line answers "which side
-     * won, and did anything actually move?".
-     */
-    private fun logLibrarySyncDecision(
-        dir: String,
-        event: String,
-        result: String,
-        bookId: String,
-        local: RecentFileItem?,
-        // Accepts either representation: the merge loop compares against a
-        // RecentFileItem, the upload path against a BookMetadata.
-        remote: Any?,
-        details: String = "",
-    ) = cloudSyncEvent(
-        plane = CloudSyncPlaneLibrary,
-        dir = dir,
-        event = event,
-        result = result,
-        scope = cloudFolderSafeId(bookId),
-        device = syncDeviceLogLabel(),
-        local = local?.cloudSyncTraceSummary("local"),
-        remote = when (remote) {
-            is io.github.fpqc.doxa.data.BookMetadata -> remote.cloudSyncTraceSummary("remote")
-            is RecentFileItem -> remote.cloudSyncTraceSummary("remote")
-            else -> null
-        },
-        details = details,
-    )
-
-    private fun getDeviceName(): String {
-        val manufacturer = Build.MANUFACTURER
-        val model = Build.MODEL
-        return if (model.startsWith(manufacturer, ignoreCase = true)) {
-            model
-        } else {
-            "$manufacturer $model"
-        }.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
-    }
-
-    fun onDrivePermissionFlowCancelled() {
-        _internalState.update {
-            it.copy(isRequestingDrivePermission = false, isSyncEnabled = false)
-        }
-        prefs.edit { putBoolean(KEY_SYNC_ENABLED, false) }
-        showBanner(appContext.getString(R.string.error_sync_drive_permission), isError = true)
-    }
-
-    private fun isTopupProduct(productId: String): Boolean {
-        return productId.startsWith("topup_")
-    }
-
-    /**
-     * One-time legacy credit -> USD wallet conversion at sign-in
-     * (POST /v2/migrate on the TTS worker). Fire-and-forget: the worker is
-     * idempotent, the profile listener picks up the new balance, and the
-     * lazy worker paths / top-up grant convert anyway as a backstop.
-     */
-    private fun runLegacyMigration() {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val token = getAuthToken() ?: return@launch
-                val base = io.github.fpqc.doxa.tts.googleCloudWorkerTtsUrl.trim().removeSuffix("/")
-                if (base.isBlank()) return@launch
-                val connection = java.net.URL("$base/v2/migrate").openConnection() as java.net.HttpURLConnection
-                try {
-                    connection.requestMethod = "POST"
-                    connection.setRequestProperty("Authorization", "Bearer $token")
-                    // Attestation (omitted when unavailable; the server logs the miss).
-                    appCheckHeaderMap().forEach { (name, value) -> connection.setRequestProperty(name, value) }
-                    connection.connectTimeout = 15000
-                    connection.readTimeout = 15000
-                    val code = connection.responseCode
-                    if (code == 200) {
-                        val body = connection.inputStream.bufferedReader().use { it.readText() }
-                        Timber.i("Legacy migration done: $body")
-                    } else {
-                        Timber.w("Legacy migration HTTP $code; lazy paths still apply")
-                    }
-                } finally {
-                    connection.disconnect()
-                }
-            } catch (e: Exception) {
-                Timber.w(e, "Legacy migration failed; lazy paths still apply")
-            }
-        }
-    }
-
-    private fun verifyPurchaseWithBackend(
-        purchase: PurchaseEntity, isSilentMigrationCheck: Boolean = false
-    ) {        viewModelScope.launch {
-            val productId = purchase.products.firstOrNull()
-
-            if (productId == null || (!isTopupProduct(productId) && !productId.startsWith("credits_") && productId != BillingClientWrapper.PRO_LIFETIME_PRODUCT_ID)) {
-                Timber.e("Purchase verification failed: Incorrect product ID.")
-                if (!isSilentMigrationCheck) {
-                    _internalState.update { it.copy(bannerMessage = BannerMessage(appContext.getString(R.string.error_purchase_general), isError = true)) }
-                }
-                billingClientWrapper.clearVerificationState()
-                return@launch
-            }
-
-            val tokenHash = PurchaseAccountObfuscator.purchaseTokenHash(purchase.purchaseToken)
-            Timber.i(
-                "Verifying purchase. productId=$productId tokenHash=$tokenHash orderId=${purchase.orderId} " +
-                        "obfuscatedAccountId=${purchase.obfuscatedAccountId} uid=${_internalState.value.currentUser?.uid} " +
-                        "silent=$isSilentMigrationCheck"
-            )
-
-            val result = cloudflareRepository.verifyPurchase(purchase.purchaseToken, productId)
-
-            if (result.isSuccess) {
-                Timber.i("Backend verification successful. Firestore will update the app.")
-                billingClientWrapper.clearAccountConflict()
-
-                if (isTopupProduct(productId) || productId.startsWith("credits_")) {
-                    billingClientWrapper.consumePurchase(purchase.purchaseToken)
-                    if (!isSilentMigrationCheck) {
-                        val addedMessage = if (isTopupProduct(productId)) {
-                            appContext.getString(R.string.banner_balance_added)
-                        } else {
-                            "Credits successfully added!"
-                        }
-                        _internalState.update { it.copy(bannerMessage = BannerMessage(addedMessage)) }
-                    }
-                } else {
-                    if (!isSilentMigrationCheck) {
-                        _internalState.update { it.copy(bannerMessage = BannerMessage(appContext.getString(R.string.banner_upgrade_success))) }
-                    }
-                    verifyDeviceForProUser()
-                }
-            } else {
-                val exception = result.exceptionOrNull()
-                if (exception?.message?.contains("already claimed") == true) {
-                    Timber.i("Migration/Refresh check: Purchase token is already claimed. Silently ignoring.")
-                    if (isTopupProduct(productId) || productId.startsWith("credits_")) {
-                        billingClientWrapper.consumePurchase(purchase.purchaseToken)
-                    } else {
-                        billingClientWrapper.markAccountConflict()
-                    }
-                } else {
-                    val errorMessage = appContext.getString(R.string.error_purchase_verification)
-                    Timber.e(exception, "Backend verification failed")
-                    if (!isSilentMigrationCheck) {
-                        _internalState.update { it.copy(bannerMessage = BannerMessage(errorMessage, isError = true)) }
-                    }
-                }
-            }
-
-            if (!isSilentMigrationCheck) {
-                billingClientWrapper.clearVerificationState()
-            }
-        }
-    }
-
-    fun verifyDeviceForProUser() {
-        if (!_internalState.value.isProUser) return
-        val currentUser = _internalState.value.currentUser ?: return
-
-        viewModelScope.launch {
-            val deviceId = getInstallationId()
-
-            when (val deviceStatus =
-                firestoreRepository.getDeviceStatus(currentUser.uid, deviceId)) {
-                is io.github.fpqc.doxa.data.DeviceStatus.Active -> {
-                    Timber.d("Device is active. Updating last seen.")
-                    firestoreRepository.updateDeviceLastSeen(currentUser.uid, deviceId)
-                }
-
-                is io.github.fpqc.doxa.data.DeviceStatus.Revoked -> {
-                    Timber.w("Device has been revoked. Signing out.")
-                    firestoreRepository.deleteDevice(currentUser.uid, deviceId) // Clean up
-                    signOut()
-                    showBanner(appContext.getString(R.string.banner_device_removed))
-                }
-
-                is io.github.fpqc.doxa.data.DeviceStatus.NotFound -> {
-                    Timber.d("Device not found during verification. Triggering full registration.")
-                    registerOrUpdateDeviceOnSignIn(currentUser.uid)
-                }
-
-                is io.github.fpqc.doxa.data.DeviceStatus.Error -> {
-                    Timber.e(deviceStatus.exception, "Error checking device status.")
-                    _internalState.update {
-                        it.copy(
-                            errorMessage = appContext.getString(R.string.error_verify_device)
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    fun replaceDevice(deviceToRemoveId: String) {
-        val currentUser = _internalState.value.currentUser ?: return
-        _internalState.update { it.copy(isReplacingDevice = true) }
-
-        viewModelScope.launch {
-            val newDeviceId = getInstallationId()
-            val newDeviceName = getDeviceName()
-
-            val success = firestoreRepository.replaceDevice(
-                userId = currentUser.uid,
-                deviceToRemoveId = deviceToRemoveId,
-                newDeviceId = newDeviceId,
-                newDeviceName = newDeviceName,
-                originDeviceId = newDeviceId
-            )
-
-            if (success) {
-                Timber.d("Device replaced successfully.")
-                _internalState.update {
-                    it.copy(
-                        deviceLimitState = DeviceLimitReachedState(isLimitReached = false),
-                        isReplacingDevice = false
-                    )
-                }
-            } else {
-                Timber.e("Failed to replace device.")
-                _internalState.update {
-                    it.copy(
-                        errorMessage = appContext.getString(R.string.error_update_devices),
-                        isReplacingDevice = false
-                    )
-                }
             }
         }
     }
@@ -3123,128 +2419,28 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         exportOriginal(appContext.contentResolver, sourceUri, destUri)
     }
 
-    private fun queueCloudMetadataUpload(bookId: String, reason: String, debounce: Boolean = true) {
-        if (!uiState.value.isSyncEnabled) return
-        cloudMetadataUploadJobs.remove(bookId)?.cancel()
-        val job = viewModelScope.launch {
-            if (debounce) delay(CLOUD_METADATA_UPLOAD_DEBOUNCE_MILLIS)
-            val latest = bookStore.getFileByBookId(bookId) ?: run {
-                logCloudSyncTrace { "android.upload.queue_skip reason=missing_local book=$bookId trigger=$reason" }
-                return@launch
-            }
-            logCloudSyncTrace {
-                "android.upload.queue_fire trigger=$reason debounce=$debounce ${latest.cloudSyncTraceSummary()}"
-            }
-            uploadSingleBookMetadata(latest)
-        }
-        cloudMetadataUploadJobs[bookId] = job
-        job.invokeOnCompletion {
-            if (cloudMetadataUploadJobs[bookId] == job) {
-                cloudMetadataUploadJobs.remove(bookId)
-            }
-        }
-    }
-
-    fun queuePdfSidecarCloudUpload(bookId: String) {
-        queueCloudMetadataUpload(bookId, reason = "pdf_sidecar")
-    }
-
-    /**
-     * Single entry point for pushing one book's metadata to its remote of
-     * record.
-     *
-     * Library books go to Firestore via [uploadSingleBookMetadata]. Folder
-     * books must NOT: that function bails out with `reason=folder_book`, which
-     * is why folder reading position historically only reached Drive when the
-     * reader was closed. Their remote is the sidecar file plus the folder
-     * manifest, so they go through [folderMirrorStore] instead.
-     */
-    private suspend fun flushBookMetadataToCloud(bookId: String, reason: String) {
-        if (!uiState.value.isSyncEnabled && bookStore.getFileByBookId(bookId)?.sourceFolderUri == null) return
-        // Cloud/sidecar reads still come from the legacy library row; copy the latest progress
-        // just before reading it. This runs on the slow flush cadence, not on every page turn.
+    private suspend fun flushFolderMetadata(bookId: String, reason: String) {
+        if (bookStore.getFileByBookId(bookId)?.sourceFolderUri == null) return
         bookStore.mirrorReadingProgressToRecentFiles(bookId)
-        val book = bookStore.getFileByBookId(bookId)
-        val isFolderBook = book?.sourceFolderUri != null
-        if (!shouldFlushBookMetadataToCloud(isFolderBook, uiState.value.isSyncEnabled)) return
-        if (book == null) {
-            logCloudSyncTrace { "android.flush.skip reason=missing_local book=$bookId trigger=$reason" }
-            cloudSyncEvent(
-                plane = CloudSyncPlaneLibrary,
-                dir = CloudSyncDirNone,
-                event = "position_flush",
-                result = "blocked:missing_local",
-                scope = cloudFolderSafeId(bookId),
-                device = syncDeviceLogLabel(),
-                details = "trigger=$reason",
+        if (bookStore.getFileByBookId(bookId)?.sourceFolderUri == null) return
+        val saved = folderMirrorStore.syncLocalMetadataToFolder(bookId, force = true)
+        if (!saved) {
+            // Re-mark so the next flush retries instead of losing the
+            // position for this book entirely.
+            readerMetadata.retry(bookId)
+            Timber.tag("FolderAnnotationSync").w(
+                "Folder metadata sidecar write failed; will retry on next flush: $bookId"
             )
-            return
         }
-        cloudSyncEvent(
-            plane = if (isFolderBook) CloudSyncPlaneFolder else CloudSyncPlaneLibrary,
-            dir = CloudSyncDirPush,
-            event = "position_flush_start",
-            scope = cloudFolderSafeId(bookId),
-            device = syncDeviceLogLabel(),
-            local = book.cloudSyncTraceSummary("local"),
-            details = "trigger=$reason target=${if (isFolderBook) "sidecar" else "firestore"}",
-        )
-        if (isFolderBook) {
-            logCloudSyncTrace { "android.flush.sidecar book=$bookId trigger=$reason" }
-            val saved = folderMirrorStore.syncLocalMetadataToFolder(bookId, force = true)
-            if (!saved) {
-                // Re-mark so the next flush retries instead of losing the
-                // position for this book entirely.
-                readerMetadata.retry(bookId)
-                Timber.tag("FolderAnnotationSync").w(
-                    "Folder metadata sidecar write failed; will retry on next flush: $bookId"
-                )
-            }
-            FolderAnnotationExportWorker.markPending(
-                context = appContext,
-                bookId = bookId,
-                reason = reason,
-                immediate = false,
-            )
-            cloudSyncEvent(
-                plane = CloudSyncPlaneFolder,
-                dir = CloudSyncDirPush,
-                event = "position_flush_end",
-                result = if (saved) "ok" else "error:sidecar_write",
-                scope = cloudFolderSafeId(bookId),
-                device = syncDeviceLogLabel(),
-                local = book.cloudSyncTraceSummary("local"),
-                details = "trigger=$reason sidecarSaved=$saved",
-            )
-            return
-        }
-        logCloudSyncTrace { "android.flush.firestore book=$bookId trigger=$reason" }
-        uploadSingleBookMetadata(book)
-        cloudSyncEvent(
-            plane = CloudSyncPlaneLibrary,
-            dir = CloudSyncDirPush,
-            event = "position_flush_end",
-            scope = cloudFolderSafeId(bookId),
-            device = syncDeviceLogLabel(),
-            local = book.cloudSyncTraceSummary("local"),
-            details = "trigger=$reason target=firestore",
+        FolderAnnotationExportWorker.markPending(
+            context = appContext,
+            bookId = bookId,
+            reason = reason,
+            immediate = false,
         )
     }
 
-    /** Cached because every log line derives a label from it. */
-    private var syncDeviceLogLabelCache: String? = null
-
-    private fun syncDeviceLogLabel(): String = syncDeviceLogLabelCache
-        ?: CloudInstallationId.get(appContext)
-            .let { cloudSyncDeviceLabel(it) }
-            .also { syncDeviceLogLabelCache = it }
-
-    /**
-     * Flush on the way to the background. `onStop` counting mirrors
-     * `CloudFolderHeadListenerCoordinator`: the last activity stopping means
-     * the process may be killed shortly after, which is the last cheap moment
-     * to make the cloud copy match Room.
-     */
+    /** Flush local sidecars when the last activity stops. */
     private fun installReadingPositionFlushOnBackground() {
         val application = getApplication<Application>() as? Application ?: return
         application.registerActivityLifecycleCallbacks(
@@ -3282,468 +2478,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 immediate = immediate,
             )
         }
-        queuePdfSidecarCloudUpload(bookId)
-    }
-
-    private fun uploadSingleBookMetadata(book: RecentFileItem) {
-        if (!uiState.value.isSyncEnabled) {
-            logCloudSyncTrace { "android.upload.skip reason=sync_disabled ${book.cloudSyncTraceSummary()}" }
-            return
-        }
-
-        if (book.uriString?.startsWith("opds-pse") == true) {
-            logCloudSyncTrace { "android.upload.skip reason=opds_stream ${book.cloudSyncTraceSummary()}" }
-            Timber.d("Skipping metadata sync for OPDS stream book: ${book.displayName}")
-            return
-        }
-
-        if (book.sourceFolderUri != null) {
-            logCloudSyncTrace { "android.upload.skip reason=folder_book ${book.cloudSyncTraceSummary()}" }
-            Timber.d("Skipping metadata sync for local folder book: ${book.displayName}")
-            return
-        }
-
-        if (book.isManualOnlyReaderFile()) {
-            logCloudSyncTrace { "android.upload.skip reason=manual_only ${book.cloudSyncTraceSummary()}" }
-            Timber.d("Skipping metadata sync for manual-only reader file: ${book.displayName}")
-            return
-        }
-        val currentUser = uiState.value.currentUser ?: run {
-            logCloudSyncTrace { "android.upload.skip reason=no_user ${book.cloudSyncTraceSummary()}" }
-            return
-        }
-
-        viewModelScope.launch {
-            try {
-                val deviceId = getInstallationId()
-                var bookForMetadata = book
-                var uploadedAnnotationPayload = false
-                var uploadedAnnotationModifiedTimestamp = 0L
-                var remoteBookLoaded = false
-                var remoteBookForUpload: BookMetadata? = null
-                var remoteAnnotationDriveTimestampLoaded = false
-                var remoteAnnotationDriveTimestamp = 0L
-                suspend fun loadRemoteBookForUpload(): BookMetadata? {
-                    if (!remoteBookLoaded) {
-                        remoteBookForUpload = firestoreRepository.getBookMetadata(currentUser.uid, book.bookId)
-                        remoteBookLoaded = true
-                    }
-                    return remoteBookForUpload
-                }
-                suspend fun loadRemoteAnnotationDriveTimestamp(): Long {
-                    if (!remoteAnnotationDriveTimestampLoaded) {
-                        val remote = loadRemoteBookForUpload()
-                        remoteAnnotationDriveTimestamp = if (remote?.hasAnnotations == true) {
-                            googleDriveRepository.getAccessToken(appContext)?.let { accessToken ->
-                                googleDriveRepository.getFilesOrThrow(accessToken)
-                                    .files
-                                    .firstOrNull { it.name == cloudPdfAnnotationDriveFileName(book.bookId) }
-                                    ?.modifiedTimeMillis
-                            } ?: 0L
-                        } else {
-                            0L
-                        }
-                        remoteAnnotationDriveTimestampLoaded = true
-                    }
-                    return remoteAnnotationDriveTimestamp
-                }
-                if (book.needsRemoteEpubAnnotationMetadataGuard()) {
-                    val remote = loadRemoteBookForUpload()
-                    val merged = bookForMetadata.mergeRemoteEpubAnnotationMetadata(remote)
-                    if (merged != bookForMetadata) {
-                        logCloudSyncTrace {
-                            "android.upload.epub_annotation_preserve book=${book.bookId} " +
-                                "local=${bookForMetadata.cloudSyncTraceSummary()} " +
-                                "remote=${remote?.cloudSyncTraceSummary() ?: "null"} " +
-                                "merged=${merged.cloudSyncTraceSummary()}"
-                        }
-                        bookStore.addRecentFile(merged)
-                        bookForMetadata = merged
-                    }
-                }
-                val remoteForContent = loadRemoteBookForUpload()?.toRecentFileItem()
-                if (shouldUploadLocalBookContent(bookForMetadata, remoteForContent)) {
-                    val accessToken = googleDriveRepository.getAccessToken(appContext) ?: run {
-                        logCloudSyncTrace { "android.upload.content_guard_skip reason=no_access_token ${bookForMetadata.cloudSyncTraceSummary()}" }
-                        return@launch
-                    }
-                    val source = bookForMetadata.getUri()?.path?.let(::File)
-                    if (source?.exists() != true) {
-                        logCloudSyncTrace {
-                            "android.upload.content_guard_skip reason=file_missing book=${bookForMetadata.bookId} " +
-                                "path=${(source?.absolutePath).cloudSyncPreview()}"
-                        }
-                        return@launch
-                    }
-                    logCloudSyncTrace {
-                        "android.upload.content_guard_start book=${bookForMetadata.bookId} " +
-                            "localContentTs=${bookForMetadata.fileContentModifiedTimestamp} " +
-                            "remoteContentTs=${remoteForContent?.fileContentModifiedTimestamp ?: 0L}"
-                    }
-                    val uploadedFile = bookContentUploadGate.withPermit {
-                        googleDriveRepository.uploadFile(
-                            accessToken,
-                            bookForMetadata.bookId,
-                            source,
-                            bookForMetadata.type
-                        )
-                    }
-                    if (uploadedFile == null) {
-                        logCloudSyncTrace { "android.upload.content_guard_failed book=${bookForMetadata.bookId}" }
-                        return@launch
-                    }
-                    val contentTimestamp = bookForMetadata.fileContentModifiedTimestamp.takeIf { it > 0L }
-                        ?: source.lastModified()
-                    bookForMetadata = bookForMetadata.copy(
-                        fileSize = source.length(),
-                        fileContentModifiedTimestamp = contentTimestamp
-                    )
-                    logCloudSyncTrace {
-                        "android.upload.content_guard_success book=${bookForMetadata.bookId} " +
-                            "driveId=${uploadedFile.id} contentTs=$contentTimestamp"
-                    }
-                }
-                logCloudSyncTrace { "android.upload.start device=$deviceId ${bookForMetadata.cloudSyncTraceSummary()}" }
-                Timber.tag("AnnotationSync").d("Preparing to sync book: ${book.bookId}")
-
-                val inkFile = pdfAnnotationRepository.getAnnotationFileForSync(book.bookId)
-                val deletedInkFile = pdfAnnotationRepository.getDeletedAnnotationsFileForSync(book.bookId)
-                val richTextFile = pdfRichTextRepository.getFileForSync(book.bookId)
-                val layoutFile = pageLayoutRepository.getLayoutFile(book.bookId)
-                val textBoxFile = pdfTextBoxRepository.getFileForSync(book.bookId)
-                val highlightFile = pdfHighlightRepository.getFileForSync(book.bookId)
-
-                val hasInk = inkFile.hasSyncableCloudAnnotationPayload()
-                val hasDeletedInk = deletedInkFile.hasSyncableCloudAnnotationPayload()
-                val hasRichText = richTextFile.hasSyncableCloudAnnotationPayload()
-                val hasLayout = layoutFile.exists()
-                val hasTextBoxes = textBoxFile.hasSyncableCloudAnnotationPayload()
-                val hasHighlights = highlightFile.hasSyncableCloudAnnotationPayload()
-                val sidecars = androidPdfCloudSidecarInventory(
-                    inkFile, deletedInkFile, richTextFile, layoutFile, textBoxFile, highlightFile
-                )
-                logCloudSyncTrace {
-                    "android.upload.sidecars book=${book.bookId} hasInk=$hasInk hasDeletedInk=$hasDeletedInk hasText=$hasRichText " +
-                        "hasLayout=$hasLayout hasTextBoxes=$hasTextBoxes hasHighlights=$hasHighlights " +
-                        "payloadTs=${sidecars.annotationPayloadTimestamp} bundleTs=${sidecars.bundleTimestamp}"
-                }
-                logCloudAnnotationSyncTrace {
-                    "android.upload.inspect book=${book.bookId} remoteHas=${remoteBookForUpload?.hasAnnotations} " +
-                        "remoteTs=${remoteBookForUpload?.lastModifiedTimestamp ?: 0L} " +
-                        "ink{exists=$hasInk bytes=${inkFile?.length() ?: 0L} ts=${sidecars.inkTimestamp}} " +
-                        "deletedInk{exists=$hasDeletedInk bytes=${deletedInkFile?.length() ?: 0L} ts=${sidecars.deletedInkTimestamp}} " +
-                        "text{exists=$hasRichText bytes=${richTextFile.length()} ts=${sidecars.richTextTimestamp}} " +
-                        "layout{exists=$hasLayout bytes=${layoutFile.length()} ts=${sidecars.layoutTimestamp}} " +
-                        "textBoxes{exists=$hasTextBoxes bytes=${textBoxFile.length()} ts=${sidecars.textBoxesTimestamp}} " +
-                        "highlights{exists=$hasHighlights bytes=${highlightFile.length()} ts=${sidecars.highlightsTimestamp}} " +
-                        "payloadTs=${sidecars.annotationPayloadTimestamp} bundleTs=${sidecars.bundleTimestamp} " +
-                        "hasPayload=${sidecars.hasAnnotationPayload}"
-                }
-                val remoteAnnotationDriveTimestampForUpload = loadRemoteAnnotationDriveTimestamp()
-                val remoteAnnotationTimestampForUpload =
-                    remoteBookForUpload?.effectiveAnnotationModifiedTimestamp(remoteAnnotationDriveTimestampForUpload) ?: 0L
-                val localAnnotationsShouldUpload = shouldUploadLocalPdfCloudAnnotations(
-                    localSidecars = sidecars,
-                    remoteHasAnnotations = remoteBookForUpload?.hasAnnotations == true,
-                    remoteAnnotationModifiedTimestamp = remoteAnnotationTimestampForUpload
-                )
-                logCloudAnnotationSyncTrace {
-                    "android.upload.annotation_decision book=${book.bookId} " +
-                        "localShouldUpload=$localAnnotationsShouldUpload remoteHas=${remoteBookForUpload?.hasAnnotations} " +
-                        "remoteAnnTs=$remoteAnnotationTimestampForUpload " +
-                        "remoteDriveAnnTs=$remoteAnnotationDriveTimestampForUpload payloadTs=${sidecars.annotationPayloadTimestamp}"
-                }
-                Timber.d(
-                    "android.cloud.export candidates book=${book.bookId} hasRichText=$hasRichText " +
-                        "richBytes=${if (hasRichText) richTextFile.length() else 0L} " +
-                        "hasAnnotationPayload=${sidecars.hasAnnotationPayload}"
-                )
-
-                if (localAnnotationsShouldUpload) {
-                    if (googleDriveRepository.hasDrivePermissions(appContext)) {
-                        val accessToken = googleDriveRepository.getAccessToken(appContext)
-
-                        if (accessToken != null) {
-                            val bundleJson = JSONObject()
-                            bundleJson.put("version", 2)
-
-                            fun putJsonSafe(key: String, file: File?) {
-                                if (file == null || !file.exists()) return
-                                try {
-                                    val content = file.readText().trim()
-                                    if (key == "text") {
-                                        Timber.d(
-                                            "android.cloud.export.readRichText book=${book.bookId} rawLen=${content.length} " +
-                                                "file=${file.absolutePath}"
-                                        )
-                                    }
-                                    if (content.startsWith("[")) {
-                                        bundleJson.put(key, JSONArray(content))
-                                    } else if (content.startsWith("{")) {
-                                        bundleJson.put(key, JSONObject(content))
-                                    }
-                                } catch (e: Exception) {
-                                    if (key == "text") {
-                                        Timber.e(e, "android.cloud.export.richTextParseFailed book=${book.bookId}")
-                                    }
-                                    Timber.e(e, "Failed to parse local $key file")
-                                }
-                            }
-
-                            if (hasInk) putJsonSafe("ink", inkFile)
-                            if (hasDeletedInk) putJsonSafe(SharedPdfAnnotationSidecarCodec.KEY_PDF_ANNOTATION_DELETIONS, deletedInkFile)
-                            if (hasRichText) putJsonSafe("text", richTextFile)
-                            if (hasLayout) putJsonSafe("layout", layoutFile)
-                            if (hasTextBoxes) putJsonSafe("textBoxes", textBoxFile)
-                            if (hasHighlights) putJsonSafe("highlights", highlightFile)
-
-                            val bundleFile =
-                                File(appContext.cacheDir, "sync_bundle_${book.bookId}.json")
-                            val canonicalBundle = SharedPdfAnnotationSidecarCodec.canonicalizeDataJson(bundleJson.toString())
-                            var uploadBundle = canonicalBundle
-                            var mergedRemoteIntoUpload = false
-                            if (remoteBookForUpload?.hasAnnotations == true) {
-                                val remoteBundleFile = File(appContext.cacheDir, "remote_sync_bundle_${book.bookId}.json")
-                                try {
-                                    val didDownloadRemote = googleDriveRepository.downloadAnnotationFile(
-                                        accessToken,
-                                        book.bookId,
-                                        remoteBundleFile
-                                    )
-                                    if (didDownloadRemote && remoteBundleFile.isFile) {
-                                        val remoteBundle = remoteBundleFile.readText()
-                                        val mergedBundle = SharedPdfAnnotationSidecarCodec.mergeAnnotationDataJson(
-                                            localDataJson = canonicalBundle,
-                                            remoteDataJson = remoteBundle,
-                                            preferRemoteOnConflict = false
-                                        )
-                                        val localCount = SharedPdfAnnotationSidecarCodec.annotationCountFromDataJson(canonicalBundle)
-                                        val remoteCount = SharedPdfAnnotationSidecarCodec.annotationCountFromDataJson(remoteBundle)
-                                        val mergedCount = SharedPdfAnnotationSidecarCodec.annotationCountFromDataJson(mergedBundle)
-                                        uploadBundle = mergedBundle
-                                        mergedRemoteIntoUpload = mergedBundle != canonicalBundle
-                                        logCloudAnnotationSyncTrace {
-                                            "android.upload.merge_remote book=${book.bookId} didDownload=true " +
-                                                "localCount=$localCount remoteCount=$remoteCount mergedCount=$mergedCount " +
-                                                "changed=$mergedRemoteIntoUpload"
-                                        }
-                                    } else {
-                                        logCloudAnnotationSyncTrace {
-                                            "android.upload.merge_remote_missing book=${book.bookId} " +
-                                                "didDownload=$didDownloadRemote tempExists=${remoteBundleFile.exists()}"
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                    logCloudAnnotationSyncError(e) {
-                                        "android.upload.merge_remote_failed book=${book.bookId}"
-                                    }
-                                } finally {
-                                    remoteBundleFile.delete()
-                                }
-                            }
-                            bundleFile.writeText(uploadBundle)
-                            logCloudAnnotationSyncTrace {
-                                "android.upload.bundle_ready book=${book.bookId} " +
-                                    "rawKeys=${bundleJson.keys().asSequence().toList()} " +
-                                    "canonicalBytes=${canonicalBundle.length} uploadBytes=${uploadBundle.length} " +
-                                    "fileBytes=${bundleFile.length()}"
-                            }
-                            if (hasRichText) {
-                                Timber.d(
-                                    "android.cloud.export.bundleReady book=${book.bookId} canonicalLen=${canonicalBundle.length} " +
-                                        "bundleFile=${bundleFile.absolutePath}"
-                                )
-                            }
-
-                            val uploaded = googleDriveRepository.uploadAnnotationFile(
-                                accessToken, book.bookId, bundleFile
-                            )
-                            bundleFile.delete()
-
-                            if (uploaded != null) {
-                                uploadedAnnotationPayload = true
-                                uploadedAnnotationModifiedTimestamp = uploaded.modifiedTimeMillis
-                                if (mergedRemoteIntoUpload) {
-                                    folderMirrorStore.importAnnotationBundle(
-                                        book.bookId,
-                                        uploadBundle,
-                                        uploadedAnnotationModifiedTimestamp
-                                    )
-                                    logCloudAnnotationSyncTrace {
-                                        "android.upload.local_apply_merged book=${book.bookId} " +
-                                            "driveTs=$uploadedAnnotationModifiedTimestamp bytes=${uploadBundle.length}"
-                                    }
-                                }
-                                markPdfCloudAnnotationSidecarsSynced(
-                                    uploadedAnnotationModifiedTimestamp,
-                                    inkFile,
-                                    richTextFile,
-                                    layoutFile,
-                                    textBoxFile,
-                                    highlightFile,
-                                    deletedInkFile
-                                )
-                                logCloudAnnotationSyncTrace {
-                                    "android.upload.sidecar_success book=${book.bookId} driveId=${uploaded.id} " +
-                                        "driveTs=$uploadedAnnotationModifiedTimestamp bytes=${uploadBundle.length}"
-                                }
-                                logCloudSyncTrace {
-                                    "android.upload.sidecar_success book=${book.bookId} driveId=${uploaded.id} " +
-                                        "driveTs=$uploadedAnnotationModifiedTimestamp bytes=${uploadBundle.length}"
-                                }
-                                if (hasRichText) {
-                                    Timber
-                                        .d("android.cloud.export.uploadSuccess book=${book.bookId} driveId=${uploaded.id}")
-                                }
-                                Timber.tag("AnnotationSync")
-                                    .d("Bundle upload SUCCESS. ID: ${uploaded.id}")
-                            } else {
-                                logCloudAnnotationSyncTrace {
-                                    "android.upload.sidecar_failed book=${book.bookId} bytes=${uploadBundle.length}"
-                                }
-                                logCloudSyncTrace { "android.upload.sidecar_failed book=${book.bookId}; aborting_metadata_upload" }
-                                if (hasRichText) {
-                                    Timber
-                                        .e("android.cloud.export.uploadFailed book=${book.bookId}")
-                                }
-                                Timber.tag("AnnotationSync")
-                                    .e("Bundle upload FAILED. Skipping Firestore sync to prevent data loss.")
-                                return@launch
-                            }
-                        } else {
-                            logCloudAnnotationSyncTrace { "android.upload.skip_sidecar reason=no_access_token book=${book.bookId}" }
-                            logCloudSyncTrace { "android.upload.sidecar_failed book=${book.bookId}; reason=no_access_token; aborting_metadata_upload" }
-                            return@launch
-                        }
-                    } else {
-                        logCloudAnnotationSyncTrace { "android.upload.skip_sidecar reason=missing_drive_permission book=${book.bookId}" }
-                        logCloudSyncTrace { "android.upload.sidecar_failed book=${book.bookId}; reason=missing_drive_permission; aborting_metadata_upload" }
-                        return@launch
-                    }
-                } else {
-                    logCloudAnnotationSyncTrace {
-                        "android.upload.skip_sidecar reason=${if (sidecars.hasAnnotationPayload) "remote_annotation_not_older" else "no_annotation_payload"} " +
-                            "book=${book.bookId} layoutOnly=$hasLayout layoutTs=${sidecars.layoutTimestamp} " +
-                            "remoteAnnTs=$remoteAnnotationTimestampForUpload payloadTs=${sidecars.annotationPayloadTimestamp}"
-                    }
-                    logCloudSyncTrace {
-                        "android.upload.sidecars_skipped book=${book.bookId} " +
-                            "reason=${if (sidecars.hasAnnotationPayload) "remote_annotation_not_older" else "no_annotation_payload"}"
-                    }
-                    Timber.tag("AnnotationSync").d(
-                        if (sidecars.hasAnnotationPayload) {
-                            "Local annotation payload is not newer than remote for ${book.bookId}"
-                        } else {
-                            "No local annotation payload (ink/text/text boxes/highlights) to upload for ${book.bookId}"
-                        }
-                    )
-                }
-
-                val latestLocalForMetadata = bookStore.getFileByBookId(bookForMetadata.bookId)
-                val refreshedBookForMetadata = bookForMetadata.withFreshLocalReadingPositionForCloudUpload(
-                    latestLocalForMetadata
-                )
-                if (refreshedBookForMetadata != bookForMetadata) {
-                    logCloudSyncTrace {
-                        "android.upload.refresh_latest book=${bookForMetadata.bookId} " +
-                            "before=${bookForMetadata.cloudSyncTraceSummary()} " +
-                            "latest=${latestLocalForMetadata?.cloudSyncTraceSummary() ?: "null"} " +
-                            "after=${refreshedBookForMetadata.cloudSyncTraceSummary()}"
-                    }
-                    bookForMetadata = refreshedBookForMetadata
-                }
-                val remoteMetadata = loadRemoteBookForUpload()
-                val localReadingTimestamp = bookForMetadata.effectiveReadingPositionModifiedTimestamp()
-                val remoteReadingTimestamp = remoteMetadata?.effectiveReadingPositionModifiedTimestamp() ?: 0L
-                val remoteAnnotationTimestamp = remoteMetadata?.effectiveAnnotationModifiedTimestamp(
-                    remoteAnnotationDriveTimestampForUpload
-                ) ?: 0L
-                val remoteReadingPositionWins = remoteMetadata != null && remoteReadingTimestamp > localReadingTimestamp
-                val remoteMetadataWins = remoteMetadata != null &&
-                    remoteMetadata.lastModifiedTimestamp > bookForMetadata.lastModifiedTimestamp
-                val metadataBase = if (remoteMetadataWins && remoteMetadata != null) {
-                    remoteMetadata.toRecentFileItem().withLocalStorageForCloudMetadata(bookForMetadata)
-                } else {
-                    bookForMetadata
-                }
-                val metadataBook = when {
-                    remoteReadingPositionWins && remoteMetadata != null -> metadataBase.withCloudReadingPosition(remoteMetadata)
-                    metadataBase != bookForMetadata -> metadataBase.withLocalReadingPosition(bookForMetadata)
-                    else -> bookForMetadata
-                }
-                val readingPositionTimestamp = if (remoteReadingPositionWins) {
-                    remoteReadingTimestamp
-                } else {
-                    localReadingTimestamp
-                }
-                if (remoteReadingPositionWins) {
-                    logCloudSyncTrace {
-                        "android.upload.preserve_remote_position book=${bookForMetadata.bookId} " +
-                            "remoteReadTs=$remoteReadingTimestamp localReadTs=$localReadingTimestamp " +
-                            "remote=${remoteMetadata?.cloudSyncTraceSummary() ?: "null"}"
-                    }
-                }
-                if (remoteMetadataWins) {
-                    logCloudSyncTrace {
-                        "android.upload.preserve_remote_metadata book=${bookForMetadata.bookId} " +
-                            "remoteTs=${remoteMetadata?.lastModifiedTimestamp ?: 0L} localTs=${bookForMetadata.lastModifiedTimestamp} " +
-                            "remoteReadTs=$remoteReadingTimestamp localReadTs=$localReadingTimestamp " +
-                            metadataBook.cloudSyncTraceSummary("metadata")
-                    }
-                }
-
-                val newTimestamp = System.currentTimeMillis()
-                val syncedAnnotationTimestamp = if (uploadedAnnotationPayload) {
-                    uploadedAnnotationModifiedTimestamp.takeIf { it > 0L }
-                        ?: maxOf(sidecars.annotationPayloadTimestamp, newTimestamp)
-                } else if (remoteMetadata?.hasAnnotations == true) {
-                    remoteAnnotationTimestamp
-                } else {
-                    0L
-                }
-                val syncedHasAnnotations = uploadedAnnotationPayload || remoteMetadata?.hasAnnotations == true
-                val metadataToSync = metadataBook.toBookMetadata().copy(
-                    lastModifiedTimestamp = newTimestamp,
-                    readingPositionModifiedTimestamp = readingPositionTimestamp,
-                    annotationModifiedTimestamp = syncedAnnotationTimestamp,
-                    hasAnnotations = syncedHasAnnotations
-                )
-
-                firestoreRepository.syncBookMetadata(currentUser.uid, metadataToSync, deviceId)
-                bookStore.addRecentFile(
-                    metadataBook.copy(
-                        lastModifiedTimestamp = newTimestamp,
-                        readingPositionModifiedTimestamp = readingPositionTimestamp
-                    )
-                )
-                logLibrarySyncDecision(
-                    dir = if (remoteReadingPositionWins) CloudSyncDirPull else CloudSyncDirPush,
-                    event = "library_metadata_publish",
-                    result = "ok",
-                    bookId = book.bookId,
-                    local = metadataBook,
-                    remote = remoteMetadata,
-                    details = "newTs=$newTimestamp readTs=$readingPositionTimestamp " +
-                        "remoteWins=${remoteMetadataWins} positionRemoteWins=$remoteReadingPositionWins",
-                )
-                logCloudAnnotationSyncTrace {
-                    "android.upload.metadata_success book=${bookForMetadata.bookId} newTs=$newTimestamp " +
-                        "readTs=$readingPositionTimestamp hasAnnotations=$syncedHasAnnotations " +
-                        "annTs=$syncedAnnotationTimestamp payloadTs=${sidecars.annotationPayloadTimestamp}"
-                }
-                logCloudSyncTrace {
-                    "android.upload.metadata_success user=${currentUser.uid} oldTs=${bookForMetadata.lastModifiedTimestamp} " +
-                        "newTs=$newTimestamp readTs=$readingPositionTimestamp annTs=$syncedAnnotationTimestamp " +
-                        "remoteReadTs=$remoteReadingTimestamp localReadTs=$localReadingTimestamp " +
-                        "hasAnnotations=$syncedHasAnnotations ${metadataBook.cloudSyncTraceSummary()}"
-                }
-                Timber.tag("AnnotationSync")
-                    .d("Firestore metadata updated for ${book.bookId} (hasAnnotationPayload=${sidecars.hasAnnotationPayload}, syncedHasAnnotations=$syncedHasAnnotations)")
-            } catch (e: Exception) {
-                logCloudSyncError(e) { "android.upload.failed ${book.cloudSyncTraceSummary()}" }
-                Timber.tag("AnnotationSync").e(e, "Failed to sync book data: ${book.bookId}")
-            }
-        }
     }
 
     fun hideItemsFromRecentsView() {
@@ -3756,47 +2490,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 bookStore.markAsNotRecent(bookIdsToHide)
                 _internalState.update { it.withClearedLibraryBookSelection() }
 
-                if (uiState.value.isSyncEnabled && googleDriveRepository.hasDrivePermissions(
-                        appContext
-                    )
-                ) {
-                    bookIdsToHide.forEach { bookId ->
-                        val updatedItem = bookStore.getFileByBookId(bookId)
-                        if (updatedItem != null) {
-                            Timber.d(
-                                "DeleteDebug: Found updated item ${updatedItem.bookId} to sync, isRecent=${updatedItem.isRecent}"
-                            )
-                            uploadSingleBookMetadata(updatedItem)
-                        } else {
-                            Timber.w(
-                                "DeleteDebug: Could not find item with bookId $bookId after marking as not recent."
-                            )
-                        }
-                    }
-                }
             }
         } else {
             Timber.w("DeleteDebug: Attempted to hide items, but none were selected.")
-        }
-    }
-
-    fun getDriveSignInIntent(context: Context): Intent {
-        return googleDriveRepository.getSignInIntent(context)
-    }
-
-    fun onDrivePermissionResult(data: Intent?) {
-        viewModelScope.launch {
-            _internalState.update { it.copy(isRequestingDrivePermission = false) }
-
-            val success = googleDriveRepository.handleSignInResult(data)
-
-            if (success) {
-                Timber.d("Drive permission granted.")
-                setSyncEnabled(true)
-            } else {
-                Timber.w("Drive permission denied or failed.")
-                onDrivePermissionFlowCancelled()
-            }
         }
     }
 
@@ -3815,14 +2511,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         val closingUri = _internalState.value.run { selectedPdfUri ?: selectedEpubUri }
         val uriString = closingUri?.toString()
         val isTemporaryExternalSession = closingBookId != null && closingBookId == temporaryExternalSessionBookId
-        logCloudSyncTrace {
-            "android.reader.close_request book=$closingBookId uri=${uriString.cloudSyncPreview()} sync=${uiState.value.isSyncEnabled}"
-        }
         cloudFolderLogD(
             "event=reader_close_start operation=${cloudFolderOperationId("reader-close", closingBookId.orEmpty(), uriString.orEmpty())} " +
                 "correlation=${cloudFolderSyncCorrelationId("reader-close", closingBookId.orEmpty(), uriString.orEmpty())} " +
-                "book=${cloudFolderSafeId(closingBookId)} source=${cloudFolderSafeUri(closingUri)} " +
-                "syncEnabled=${uiState.value.isSyncEnabled}",
+                "book=${cloudFolderSafeId(closingBookId)} source=${cloudFolderSafeUri(closingUri)}",
         )
 
         _internalState.update { current ->
@@ -3914,29 +2606,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                             "char=${it.locatorCharOffset ?: "none"} progress=${it.progressPercentage ?: "none"} " +
                             "folderBook=${it.sourceFolderUri != null}",
                     )
-                    if (uiState.value.uploadingBookIds.contains(it.bookId)) {
-                        logCloudSyncTrace { "android.reader.close_upload_skip reason=already_uploading ${it.cloudSyncTraceSummary()}" }
-                        return@launch
-                    }
-                    // Folder books flush even with cloud sync off: their
-                    // sidecar is local, and that is the only copy a reader
-                    // without an account has.
-                    if (uiState.value.isSyncEnabled || it.sourceFolderUri != null) {
-                        logCloudSyncTrace { "android.reader.close_upload_start ${it.cloudSyncTraceSummary()}" }
-                        Timber.d("Book closed, triggering metadata sync for ${it.bookId}")
-                        // One entry point for both book kinds: Firestore for
-                        // library books, sidecar + folder manifest for folder
-                        // books. Previously this called uploadSingleBookMetadata
-                        // (which no-ops for folder books) and then duplicated the
-                        // folder branch inline.
-                        flushBookMetadataToCloud(it.bookId, reason = "reader_close")
-                    } else {
-                        logCloudSyncTrace { "android.reader.close_upload_skip reason=sync_disabled ${it.cloudSyncTraceSummary()}" }
-                    }
-
                     if (it.sourceFolderUri != null) {
-                        // The sidecar commit itself is logged by
-                        // flushBookMetadataToCloud, which ran above.
+                        flushFolderMetadata(it.bookId, reason = "reader_close")
                         cloudFolderLogD(
                             "event=reader_close_sidecar_commit operation=$closeOperation correlation=$closeCorrelation " +
                                 "book=${cloudFolderSafeId(it.bookId)} result=delegated",
@@ -3949,27 +2620,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                             bookId = it.bookId,
                             reason = "reader_close",
                             immediate = true,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    private fun registerOrUpdateDeviceOnSignIn(userId: String) {
-        viewModelScope.launch {
-            Timber.d("Starting device registration/update process for user: $userId")
-            val installationId = getInstallationId()
-            val deviceName = getDeviceName()
-
-            firestoreRepository.getFcmToken { token ->
-                if (token != null) {
-                    viewModelScope.launch {
-                        firestoreRepository.registerOrUpdateDevice(
-                            userId = userId,
-                            deviceId = installationId,
-                            deviceName = deviceName,
-                            fcmToken = token
                         )
                     }
                 }
@@ -4008,15 +2658,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 remove(SyncedFolderPrefs.KEY_LEGACY_LAST_FOLDER_SCAN_TIME)
             }
         }
-        val appManagedFolders = authRepository.getSignedInUser()?.uid
-            ?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?.let { accountId ->
-                CloudFolderAppStoragePrefs.load(appContext, accountId)
-                    .map { it.toSyncedFolder(appContext.filesDir) }
-            }
-            .orEmpty()
-        return (folders + appManagedFolders).distinctBy { it.uriString }
+        return folders.distinctBy { it.uriString }
     }
 
     private fun saveSyncedFoldersToPrefs(folders: List<SyncedFolder>) {
@@ -4033,373 +2675,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    /**
-     * Cloud-folder mutations require both the Pro build and the current
-     * account entitlement. UI checks protect normal taps; these helpers are
-     * the final guard for picker/work callbacks that may outlive a session.
-     */
-    private fun activeCloudFolderSyncAccountId(): String? {
-        if (!BuildConfig.IS_PRO || !_internalState.value.isProUser) return null
-        return _internalState.value.currentUser?.uid?.trim()?.takeIf { it.isNotBlank() }
-    }
-
-    private fun isCloudFolderSyncAvailableFor(accountId: String): Boolean =
-        activeCloudFolderSyncAccountId() == accountId.trim().takeIf { it.isNotBlank() }
-
-    /** Refresh repository-backed folder counts and any durable incoming prompt. */
-    fun refreshCloudFolderSyncState() {
-        val accountId = _internalState.value.currentUser?.uid?.trim()
-            ?.takeIf { it.isNotBlank() }
-        if (accountId == null) {
-            _cloudFolderRootStats.value = emptyMap()
-            _cloudFolderLocalInventories.value = emptyMap()
-            _cloudFolderRoots.value = emptyList()
-            _cloudFolderBindings.value = emptyMap()
-            _cloudFolderSyncProgress.value = emptyMap()
-            _cloudFolderConflicts.value = emptyList()
-            _incomingCloudFolderPrompt.value = null
-            return
-        }
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val repository = CloudFolderSyncRepository(appContext, accountId)
-                val roots = repository.getRoots().filterNot { it.isDeleted }
-                val bindings = repository.getBindingsForDevice()
-                    .associateBy { it.rootId }
-                val localInventories = repository.getLocalInventoriesForDevice()
-                val syncProgress = repository.getProgressForAccount()
-                val pendingRootIds = CloudFolderSyncPrefs.pendingIncomingRootIds(appContext, accountId)
-                val promptRoot = roots
-                    .asSequence()
-                    // Pending state is authoritative until dismissal is
-                    // persisted. This deliberately also covers a partial
-                    // choice write (binding saved, preference write failed)
-                    // so the global prompt remains retryable.
-                    .filter { it.rootId in pendingRootIds }
-                    .sortedWith(
-                        Comparator { a, b ->
-                            val nameCmp = compareNatural(a.name, b.name)
-                            if (nameCmp != 0) nameCmp else a.rootId.compareTo(b.rootId)
-                        }
-                    )
-                    .firstOrNull()
-                val stats = roots.associate { it.rootId to it.stats }
-                // A sign-in transition can race this refresh. Never publish
-                // state belonging to the account that is no longer active.
-                if (_internalState.value.currentUser?.uid?.trim() != accountId) return@launch
-                // A KEEP_OFFLINE binding has no SAF URI, so its folder-tab
-                // entry is held in a separate account-scoped registry. The
-                // existence check also repairs entries created by an older
-                // build that materialized the app-private tree before the
-                // folder-tab projection existed.
-                bindings.values
-                    .filter { it.materializationMode == CloudFolderMaterializationMode.KEEP_OFFLINE }
-                    .forEach { binding ->
-                        val root = runCatching {
-                            cloudFolderAppRootDirectory(appContext.filesDir, binding.rootId)
-                        }.getOrNull()
-                        if (root?.isDirectory == true &&
-                            roots.any { it.rootId == binding.rootId } &&
-                            !CloudFolderAppStoragePrefs.contains(appContext, accountId, binding.rootId)
-                        ) {
-                            val rootName = roots.firstOrNull { it.rootId == binding.rootId }?.name
-                                ?: "Cloud folder"
-                            CloudFolderAppStoragePrefs.upsert(
-                                context = appContext,
-                                accountId = accountId,
-                                rootId = binding.rootId,
-                                name = rootName,
-                            )
-                        }
-                    }
-                val appManagedFolders = CloudFolderAppStoragePrefs.load(appContext, accountId)
-                    .map { it.toSyncedFolder(appContext.filesDir) }
-                val appManagedRootIds = appManagedFolders
-                    .mapNotNullTo(hashSetOf()) { it.cloudRootId?.trim()?.takeIf { id -> id.isNotBlank() } }
-                val userFolders = _internalState.value.syncedFolders
-                    .filterNot { it.isAppManaged || it.isCloudPlaceholder }
-                val placeholderRootIds = (
-                    CloudFolderSyncPrefs.discoveredIncomingRootIds(
-                        context = appContext,
-                        accountId = accountId,
-                    ) + pendingRootIds
-                ).distinct()
-                val placeholderFolders = placeholderRootIds.asSequence()
-                    .mapNotNull { rootId ->
-                        val root = roots.firstOrNull { it.rootId == rootId } ?: return@mapNotNull null
-                        if (rootId in appManagedRootIds || userFolders.any { it.cloudRootId == rootId }) {
-                            return@mapNotNull null
-                        }
-                        SyncedFolder(
-                            uriString = "cloud-folder-placeholder:$rootId",
-                            name = root.name,
-                            lastScanTime = 0L,
-                            allowedFileTypes = ANDROID_SYNCABLE_FILE_TYPES,
-                            localSyncEnabled = false,
-                            cloudRootId = rootId,
-                            isCloudPlaceholder = true,
-                        )
-                    }
-                    .toList()
-                val configuredFolders = (userFolders + appManagedFolders + placeholderFolders)
-                    .distinctBy { it.uriString }
-                _internalState.update { current ->
-                    if (current.currentUser?.uid?.trim() == accountId) {
-                        current.copy(syncedFolders = configuredFolders)
-                    } else {
-                        current
-                    }
-                }
-                _cloudFolderRootStats.value = stats
-                _cloudFolderLocalInventories.value = localInventories
-                _cloudFolderRoots.value = roots.sortedWith(
-                    Comparator { a, b ->
-                        val nameCmp = compareNatural(a.name, b.name)
-                        if (nameCmp != 0) nameCmp else a.rootId.compareTo(b.rootId)
-                    },
-                )
-                _cloudFolderBindings.value = bindings
-                _cloudFolderSyncProgress.value = syncProgress
-                _cloudFolderConflicts.value = repository.getConflictUiItems()
-                _incomingCloudFolderPrompt.value = promptRoot?.let {
-                    CloudFolderIncomingFolderPrompt(
-                        root = it,
-                        sourceDeviceName = it.createdByDeviceId.takeIf { device -> device.isNotBlank() },
-                    )
-                }
-                scheduleLocalCloudFolderInventories(
-                    accountId = accountId,
-                    folders = configuredFolders,
-                    roots = roots,
-                    localInventories = localInventories,
-                )
-            } catch (error: Exception) {
-                Timber.w(error, "Unable to refresh cloud-folder repository state")
-            }
-        }
-    }
-
-    /**
-     * Refresh local folder facts independently of cloud selection and library
-     * indexing. The inventory is metadata-only (no hashing or file copies),
-     * runs off the UI dispatcher, and has a durable terminal state so a
-     * failed provider does not leave the screen saying "Scanning" forever.
-     */
-    private fun scheduleLocalCloudFolderInventories(
-        accountId: String,
-        folders: List<SyncedFolder>,
-        roots: List<CloudFolderRoot>,
-        localInventories: Map<String, CloudFolderLocalInventory>,
-    ) {
-        val rootIds = roots.mapTo(hashSetOf()) { it.rootId }
-        val now = System.currentTimeMillis()
-        folders.forEach { folder ->
-            // A ghost entry is an account inventory marker only. It has no
-            // local URI and must never trigger SAF enumeration or a local
-            // inventory row before the user materializes it.
-            if (folder.isCloudPlaceholder) return@forEach
-            val rootId = folder.cloudRootId?.trim()?.takeIf { it.isNotBlank() } ?: return@forEach
-            val localUri = folder.uriString.trim().takeIf { it.isNotBlank() } ?: return@forEach
-            if (rootId !in rootIds) return@forEach
-            val existing = localInventories[rootId]
-            val shouldRefresh = when {
-                existing == null -> true
-                existing.state == CloudFolderLocalInventoryState.SCANNING ->
-                    now - existing.updatedAt > LOCAL_FOLDER_INVENTORY_STALE_MILLIS
-                existing.state == CloudFolderLocalInventoryState.FAILED ->
-                    now - existing.updatedAt > LOCAL_FOLDER_INVENTORY_RETRY_MILLIS
-                else -> now - existing.scannedAt > LOCAL_FOLDER_INVENTORY_REFRESH_MILLIS
-            }
-            if (!shouldRefresh) return@forEach
-            val key = "$accountId\u0000$rootId"
-            if (!activeLocalInventoryScans.add(key)) return@forEach
-            viewModelScope.launch(Dispatchers.IO) {
-                val repository = CloudFolderSyncRepository(appContext, accountId)
-                try {
-                    val previous = repository.getLocalInventory(rootId)
-                    val scanStartedAt = System.currentTimeMillis()
-                    repository.saveLocalInventory(
-                        CloudFolderLocalInventory(
-                            rootId = rootId,
-                            deviceId = repository.deviceId,
-                            state = CloudFolderLocalInventoryState.SCANNING,
-                            fileCount = previous?.fileCount ?: 0,
-                            directoryCount = previous?.directoryCount ?: 0,
-                            totalBytes = previous?.totalBytes ?: 0L,
-                            sizeComplete = previous?.sizeComplete ?: true,
-                            scannedAt = previous?.scannedAt ?: 0L,
-                            updatedAt = scanStartedAt,
-                        )
-                    )
-                    CloudFolderSyncEvents.notifyStateChanged()
-                    val result = if (folder.isAppManaged) {
-                        val appRoot = runCatching {
-                            cloudFolderAppRootDirectory(appContext.filesDir, rootId)
-                        }.getOrNull()
-                        if (appRoot == null) {
-                            io.github.fpqc.doxa.data.CloudFolderSafInventoryResult(
-                                fileCount = 0,
-                                directoryCount = 0,
-                                totalBytes = 0L,
-                                sizeComplete = false,
-                                complete = false,
-                                scannedAt = System.currentTimeMillis(),
-                                errorMessage = "App-private cloud folder has an invalid root ID",
-                            )
-                        } else {
-                            CloudFolderSafScanner.scanAppStorageInventory(
-                                root = appRoot,
-                                rootId = rootId,
-                                now = System.currentTimeMillis(),
-                            )
-                        }
-                    } else {
-                        CloudFolderSafScanner.scanInventory(
-                            context = appContext,
-                            rootUri = Uri.parse(localUri),
-                            rootId = rootId,
-                            now = System.currentTimeMillis(),
-                        )
-                    }
-                    val completedAt = System.currentTimeMillis()
-                    if (result.complete) {
-                        repository.saveLocalInventory(
-                            CloudFolderLocalInventory(
-                                rootId = rootId,
-                                deviceId = repository.deviceId,
-                                state = CloudFolderLocalInventoryState.READY,
-                                fileCount = result.fileCount,
-                                directoryCount = result.directoryCount,
-                                totalBytes = result.totalBytes,
-                                sizeComplete = result.sizeComplete,
-                                scannedAt = result.scannedAt,
-                                updatedAt = completedAt,
-                            )
-                        )
-                    } else {
-                        // Preserve the last known totals, but expose a
-                        // terminal failure state so the UI can offer a retry
-                        // instead of presenting an endless spinner.
-                        repository.saveLocalInventory(
-                            CloudFolderLocalInventory(
-                                rootId = rootId,
-                                deviceId = repository.deviceId,
-                                state = CloudFolderLocalInventoryState.FAILED,
-                                fileCount = previous?.fileCount ?: result.fileCount,
-                                directoryCount = previous?.directoryCount ?: result.directoryCount,
-                                totalBytes = previous?.totalBytes ?: result.totalBytes,
-                                sizeComplete = previous?.sizeComplete ?: result.sizeComplete,
-                                scannedAt = previous?.scannedAt ?: 0L,
-                                updatedAt = completedAt,
-                                errorStatus = cloudFolderErrorStatus(result.errorMessage),
-                            )
-                        )
-                    }
-                    CloudFolderSyncEvents.notifyStateChanged()
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    val previous = runCatching { repository.getLocalInventory(rootId) }.getOrNull()
-                    runCatching {
-                        repository.saveLocalInventory(
-                            CloudFolderLocalInventory(
-                                rootId = rootId,
-                                deviceId = repository.deviceId,
-                                state = CloudFolderLocalInventoryState.FAILED,
-                                fileCount = previous?.fileCount ?: 0,
-                                directoryCount = previous?.directoryCount ?: 0,
-                                totalBytes = previous?.totalBytes ?: 0L,
-                                sizeComplete = previous?.sizeComplete ?: true,
-                                scannedAt = previous?.scannedAt ?: 0L,
-                                updatedAt = System.currentTimeMillis(),
-                                errorStatus = cloudFolderErrorStatus(error),
-                            )
-                        )
-                        CloudFolderSyncEvents.notifyStateChanged()
-                    }.onFailure { persistError ->
-                        Timber.w(persistError, "Unable to persist local folder inventory failure")
-                    }
-                } finally {
-                    activeLocalInventoryScans.remove(key)
-                }
-            }
-        }
-    }
-
-    /** Hide the global prompt for now; keep an unmaterialized Folders entry. */
-    fun dismissIncomingCloudFolderPrompt(
-        rootId: String,
-        onPersisted: (Boolean) -> Unit = {},
-    ) {
-        val accountId = activeCloudFolderSyncAccountId() ?: run {
-            reportIncomingCloudFolderPersistence(onPersisted, succeeded = false)
-            return
-        }
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val repository = CloudFolderSyncRepository(appContext, accountId)
-                val root = repository.getRoot(rootId)?.takeUnless { it.isDeleted }
-                if (root == null || !isCloudFolderSyncAvailableFor(accountId) ||
-                    authRepository.getSignedInUser()?.uid?.trim() != accountId
-                ) {
-                    refreshCloudFolderSyncState()
-                    reportIncomingCloudFolderPersistence(onPersisted, succeeded = false)
-                    return@launch
-                }
-                CloudFolderSyncPrefs.snoozeIncomingPrompt(
-                    context = appContext,
-                    accountId = accountId,
-                    rootId = root.rootId,
-                    revision = root.manifestRevision,
-                )
-                CloudFolderSyncEvents.notifyStateChanged()
-                refreshCloudFolderSyncState()
-                reportIncomingCloudFolderPersistence(onPersisted, succeeded = true)
-            } catch (error: Exception) {
-                Timber.w(error, "Unable to persist incoming cloud-folder dismissal root=$rootId")
-                // Re-read the durable prompt state so a transient failure does
-                // not leave the global dialog hidden until the next app start.
-                refreshCloudFolderSyncState()
-                reportIncomingCloudFolderPersistence(onPersisted, succeeded = false)
-            }
-        }
-    }
-
-    private suspend fun registerLocalCloudFolders(accountId: String) {
-        val repository = CloudFolderSyncRepository(appContext, accountId)
-        _internalState.value.syncedFolders
-            .filterNot { it.isAppManaged || it.isCloudPlaceholder }
-            .forEach { folder ->
-            val rootId = folder.cloudRootId?.trim()?.takeIf { it.isNotBlank() } ?: return@forEach
-            try {
-                repository.registerLocalFolder(
-                    localUri = folder.uriString,
-                    name = folder.name,
-                    rootId = rootId,
-                    // A configured local source is a mirror on this device;
-                    // incoming roots choose other materialization modes.
-                    materializationMode = io.github.fpqc.doxa.shared.CloudFolderMaterializationMode.LOCAL_MIRROR,
-                )
-            } catch (error: Exception) {
-                Timber.w(error, "Unable to register local cloud-folder root=$rootId")
-            }
-        }
-    }
-
-    /**
-     * [indexInLibrary] preserves the legacy library flow by default. The
-     * cloud-folder settings flow opts out so a direct cloud upload never
-     * imports files into the Reader library as a side effect.
-     */
-    fun addSyncedFolder(folderUri: Uri, indexInLibrary: Boolean = true) {
-        // The cloud-settings picker uses indexInLibrary=false. Keep legacy
-        // local-folder setup available, but reject that cloud path if the
-        // account/build entitlement changed while the picker was open.
-        val cloudAccountId = if (!indexInLibrary) activeCloudFolderSyncAccountId() else null
-        if (!indexInLibrary && cloudAccountId == null) {
-            Timber.w("Ignoring cloud-folder add without an entitled Pro account")
-            return
-        }
+    fun addSyncedFolder(folderUri: Uri) {
         val currentFolders = _internalState.value.syncedFolders
         when (syncedFolderAddDecision(currentFolders, folderUri.toString())) {
             SyncedFolderAddDecision.LIMIT_REACHED -> {
@@ -4419,12 +2695,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
         viewModelScope.launch {
             try {
-                if (!indexInLibrary &&
-                    (cloudAccountId == null || !isCloudFolderSyncAvailableFor(cloudAccountId))
-                ) {
-                    Timber.w("Ignoring stale cloud-folder picker result")
-                    return@launch
-                }
                 appContext.contentResolver.takePersistableUriPermission(
                     folderUri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -4436,22 +2706,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     name = name,
                     lastScanTime = 0L,
                     allowedFileTypes = ANDROID_SYNCABLE_FILE_TYPES,
-                    localSyncEnabled = indexInLibrary,
+                    localSyncEnabled = true,
                     cloudRootId = cloudFolderRootId("android-root:${UUID.randomUUID()}"),
                 )
                 val newStats = currentFolders.withSyncedFolder(newFolder)
-                val accountId = if (!indexInLibrary) {
-                    cloudAccountId
-                } else {
-                    _internalState.value.currentUser?.uid?.trim()?.takeIf { it.isNotBlank() }
-                }
-                if (!indexInLibrary &&
-                    (accountId == null || !isCloudFolderSyncAvailableFor(accountId))
-                ) {
-                    Timber.w("Ignoring cloud-folder add after account entitlement changed")
-                    return@launch
-                }
-
                 saveSyncedFoldersToPrefs(newStats)
 
                 _internalState.update {
@@ -4460,61 +2718,11 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }
 
-                if (accountId != null &&
-                    (indexInLibrary || isCloudFolderSyncAvailableFor(accountId))
-                ) {
-                    try {
-                        val cloudRepository = CloudFolderSyncRepository(appContext, accountId)
-                        cloudRepository.registerLocalFolder(
-                            localUri = newFolder.uriString,
-                            name = newFolder.name,
-                            rootId = newFolder.cloudRootId,
-                            materializationMode = io.github.fpqc.doxa.shared.CloudFolderMaterializationMode.LOCAL_MIRROR,
-                        )
-                        if (!indexInLibrary) {
-                            // The cloud-folder picker is an explicit opt-in.
-                            // Select the new logical root immediately, while
-                            // converting legacy EXCLUDED/ALL values to the
-                            // new per-folder representation so the first
-                            // upload cannot be silently skipped.
-                            val newRootId = requireNotNull(newFolder.cloudRootId)
-                            val knownRootIds = cloudRepository.getRoots().map { it.rootId } + newRootId
-                            val nextSelection = CloudFolderSyncPrefs
-                                .load(appContext, accountId)
-                                .toExplicitSelection(knownRootIds)
-                                .withRootIncluded(newRootId)
-                            CloudFolderSyncPrefs.save(appContext, accountId, nextSelection)
-                            CloudFolderSyncEvents.notifyStateChanged()
-                        }
-                    } catch (error: Exception) {
-                        // Keep the local configuration usable; sign-in/startup
-                        // registration retries the account-owned binding.
-                        Timber.w(error, "Unable to register newly added cloud-folder root")
-                    }
-                    refreshCloudFolderSyncState()
-                }
-
-                if (indexInLibrary) {
-                    triggerFolderSyncWorker(
-                        metadataOnly = false,
-                        showFeedback = true,
-                        targetFolderUriString = newFolder.uriString
-                    )
-                } else if (accountId != null &&
-                    isCloudFolderSyncAvailableFor(accountId) &&
-                    uiState.value.isSyncEnabled &&
-                    newFolder.cloudRootId?.let { CloudFolderSyncPrefs.load(appContext, accountId).includes(it) } == true
-                ) {
-                    // Direct-cloud mode scans/uploads the SAF tree without
-                    // touching RecentFilesRepository or library indexing.
-                    CloudFolderSyncWorker.enqueue(
-                        appContext,
-                        accountId = accountId,
-                        rootId = newFolder.cloudRootId,
-                        replace = true,
-                    )
-                }
-
+                triggerFolderSyncWorker(
+                    metadataOnly = false,
+                    showFeedback = true,
+                    targetFolderUriString = newFolder.uriString
+                )
                 showBanner(appContext.getString(R.string.banner_folder_added, name))
 
             } catch (e: SecurityException) {
@@ -4534,18 +2742,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
             saveSyncedFoldersToPrefs(currentFolders)
             _internalState.update { it.copy(syncedFolders = currentFolders) }
-
-            folder.cloudRootId?.trim()?.takeIf { it.isNotBlank() }?.let { rootId ->
-                _internalState.value.currentUser?.uid?.trim()
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { accountId ->
-                        try {
-                            CloudFolderSyncRepository(appContext, accountId).detachLocalFolder(rootId)
-                        } catch (error: Exception) {
-                            Timber.w(error, "Unable to detach removed cloud-folder root=$rootId")
-                        }
-                    }
-            }
 
             val filesToRemove = bookStore.getFilesBySourceFolder(folder.uriString)
             folderMirrorStore.deleteFilesBySourceFolder(folder.uriString)
@@ -4609,62 +2805,11 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun syncFolderMetadata(showFeedback: Boolean = false) {
-        // The legacy folder worker updates local-library sidecars, while the
-        // account-scoped cloud-folder worker owns Drive manifests and
-        // app-managed/KEEP_OFFLINE roots. Keep this visible action useful for
-        // both kinds of folders without adding another user-facing banner.
-        enqueueCloudFolderManualRefresh(reason = "folder_metadata")
         triggerFolderSyncWorker(metadataOnly = true, showFeedback = showFeedback)
     }
 
     fun scanSyncedFolder() {
-        // A full local scan can discover file additions/deletions that must
-        // also reach Drive. The cloud worker performs its own authenticated
-        // inventory and keeps the same three-way conflict rules.
-        enqueueCloudFolderManualRefresh(reason = "folder_scan")
         triggerFolderSyncWorker(metadataOnly = false, showFeedback = true)
-    }
-
-    /**
-     * Schedule the account-level cloud-folder receive and send passes for a
-     * user-visible manual refresh. These workers have no UI banner of their
-     * own; folder status/progress remains the single cloud-folder feedback
-     * surface, while the legacy worker keeps its existing banner behavior.
-     *
-     * PULL and PUSH use distinct account/root unique-work names. Replacing a
-     * prior manual request makes an explicit refresh recover a stale/backoff
-     * request, while WorkManager still coalesces duplicate requests of the
-     * same direction and account scope.
-     */
-    private fun enqueueCloudFolderManualRefresh(reason: String) {
-        val accountId = activeCloudFolderSyncAccountId() ?: run {
-            cloudFolderLogD(
-                "event=manual_refresh_skip reason=cloud_folder_unavailable trigger=$reason",
-            )
-            return
-        }
-        if (!isCloudFolderSyncEnabled(appContext)) {
-            cloudFolderLogD(
-                "event=manual_refresh_skip account=${cloudFolderSafeId(accountId)} " +
-                    "reason=sync_disabled trigger=$reason",
-            )
-            return
-        }
-        cloudFolderLogI(
-            "event=manual_refresh_enqueue account=${cloudFolderSafeId(accountId)} " +
-                "trigger=$reason passes=pull,push",
-        )
-        CloudFolderSyncWorker.enqueuePull(
-            context = appContext,
-            accountId = accountId,
-            replace = true,
-        )
-        CloudFolderSyncWorker.enqueue(
-            context = appContext,
-            accountId = accountId,
-            direction = CloudFolderSyncDirection.LOCAL_TO_CLOUD,
-            replace = true,
-        )
     }
 
     private fun triggerFolderSyncWorker(
@@ -4856,1652 +3001,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 remove(SyncedFolderPrefs.KEY_LEGACY_SYNCED_FOLDER_URI)
             }
             _internalState.update { it.copy(syncedFolders = emptyList()) }
-        }
-    }
-
-    private fun downloadBook(item: RecentFileItem, openWhenComplete: Boolean = false): Job {
-        if (!uiState.value.isSyncEnabled) {
-            _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_enable_sync_download)) }
-            return viewModelScope.launch {}
-        }
-        if (uiState.value.downloadingBookIds.contains(item.bookId)) {
-            Timber.d("Download for ${item.bookId} is already in progress. Ignoring request.")
-            return viewModelScope.launch {}
-        }
-        return viewModelScope.launch {
-            _internalState.update { state ->
-                state.copy(downloadingBookIds = state.downloadingBookIds + item.bookId)
-            }
-            try {
-                val accessToken = googleDriveRepository.getAccessToken(appContext)
-                    ?: throw Exception("Not signed in or missing permissions")
-                val remoteFiles =
-                    googleDriveRepository.getFilesOrThrow(accessToken).files.associateBy {
-                        it.name
-                    }
-
-                val fileName = sharedCloudBookContentFileName(item.bookId, item.type)
-                    ?: throw Exception("Unsupported cloud file type: ${item.type}")
-                val driveFileId = remoteFiles[fileName]?.id
-
-                if (driveFileId != null) {
-                    val destinationFile = bookImporter.createBookFile(fileName)
-                    Timber.d("Downloading book: ${item.displayName}")
-                    if (googleDriveRepository.downloadFile(
-                            accessToken, driveFileId, destinationFile
-                        )
-                    ) {
-                        if (item.fileContentModifiedTimestamp > 0L) {
-                            destinationFile.setLastModified(item.fileContentModifiedTimestamp)
-                        }
-                        addFileToRecent(
-                            destinationFile.toUri(),
-                            item.type,
-                            item.bookId,
-                            customDisplayName = item.displayName,
-                            isRecent = true,
-                            sourceFolderUri = item.sourceFolderUri
-                        )
-                        if (openWhenComplete) {
-                            openBook(
-                                destinationFile.toUri(), item.bookId, item.type, item.displayName
-                            )
-                        }
-                    } else {
-                        throw Exception("Google Drive download failed.")
-                    }
-                } else {
-                    throw Exception("File not found in Google Drive.")
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to download book ${item.bookId}")
-                _internalState.update {
-                    it.copy(errorMessage = appContext.getString(R.string.error_download_failed, item.displayName))
-                }
-            } finally {
-                _internalState.update { state ->
-                    state.copy(downloadingBookIds = state.downloadingBookIds - item.bookId)
-                }
-            }
-        }
-    }
-
-    fun deleteAllCloudAndLocalData() {
-        if (!uiState.value.isSyncEnabled) {
-            _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_enable_sync_clear_cloud)) }
-            return
-        }
-
-        if (!googleDriveRepository.isUserSignedInToDrive(appContext)) {
-            _internalState.update {
-                it.copy(errorMessage = appContext.getString(R.string.error_not_signed_in_clear_cloud))
-            }
-            return
-        }
-
-        _internalState.update {
-            it.copy(
-                isLoading = true,
-                bannerMessage = BannerMessage(appContext.getString(R.string.banner_clearing_cloud_local_data))
-            )
-        }
-
-        viewModelScope.launch {
-            try {
-                val currentUser = uiState.value.currentUser
-                    ?: throw IllegalStateException("Missing signed-in user")
-                CloudBookSyncBarrier.withAccountLock(currentUser.uid) {
-                    val accessToken = googleDriveRepository.getAccessToken(appContext)
-                        ?: throw IllegalStateException("Missing Drive access token")
-                    // Prevent an individual-delete worker from publishing a
-                    // tombstone while the explicit clear-all transaction is
-                    // removing the account's remote data. The queue is
-                    // cleared only after the remote clear succeeds below.
-                    CloudBookDeleteWorker.cancelForAccount(appContext, currentUser.uid)
-                    val result = CloudMaintenanceCoordinator(
-                        deleteDrive = {
-                            googleDriveRepository.deleteAllFiles(accessToken)
-                        },
-                        deleteFirestore = {
-                            firestoreRepository.deleteAllUserFirestoreData(currentUser.uid)
-                        },
-                        clearLocal = {
-                            bookArtifactStore.clearAllLocalData()
-                            CloudBookDeleteWorker.cancelForAccount(appContext, currentUser.uid)
-                            cloudBookDeletePersistence.clear(currentUser.uid)
-                            prefs.edit { remove(KEY_LAST_SYNC_TIMESTAMP) }
-                        },
-                    ).clearAll(CloudMaintenanceIntent(currentUser.uid))
-
-                    if (result is CloudMaintenanceResult.Succeeded) {
-                        _internalState.update {
-                            it.copy(
-                                isLoading = false, bannerMessage = BannerMessage(appContext.getString(R.string.banner_cloud_local_data_cleared))
-                            )
-                        }
-                    } else if (result is CloudMaintenanceResult.Failed) {
-                        throw result.error
-                    }
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to delete all cloud and local user data.")
-                _internalState.update {
-                    it.copy(isLoading = false, errorMessage = appContext.getString(R.string.error_clear_all_data))
-                }
-            }
-        }
-    }
-
-    private fun triggerLegacyPurchaseMigration() {
-        val user = _internalState.value.currentUser
-        val localPurchases = billingClientWrapper.proUpgradeState.value.activePurchases
-
-        if (user != null && localPurchases.isNotEmpty()) {
-            Timber.i("Checking for unconsumed purchases or legacy pro statuses...")
-
-            localPurchases.forEach { purchase ->
-                verifyPurchaseWithBackend(purchase, isSilentMigrationCheck = true)
-            }
-        }
-    }
-
-    fun deleteAllUserData() {
-        val currentUser = _internalState.value.currentUser ?: return
-        Timber.w("DESTRUCTIVE: Starting deletion of all user data for ${currentUser.uid}")
-        _internalState.update { it.copy(isLoading = true) }
-
-        viewModelScope.launch {
-            try {
-                bookArtifactStore.clearAllLocalData()
-                clearBookCache()
-                pdfTextRepository.clearAllText()
-                pdfTextBoxRepository.clearAll()
-                prefs.edit { remove(KEY_LAST_SYNC_TIMESTAMP) }
-
-                _internalState.update {
-                    it.copy(
-                        isLoading = false, bannerMessage = BannerMessage(appContext.getString(R.string.banner_local_data_cleared))
-                    )
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to delete all user data.")
-                _internalState.update {
-                    it.copy(isLoading = false, errorMessage = appContext.getString(R.string.error_clear_all_data))
-                }
-            }
-        }
-    }
-
-    fun signIn(activityContext: Context) {
-        viewModelScope.launch {
-            _internalState.update { it.copy(isLoading = true) }
-            try {
-                val user = authRepository.signIn(activityContext)
-                if (user == null) {
-                    _internalState.update {
-                        it.copy(
-                            bannerMessage = BannerMessage(appContext.getString(R.string.error_sign_in_failed), isError = true), isLoading = false
-                        )
-                    }
-                } else {
-                    // AuthStateListener normally publishes the account, but
-                    // the sign-in repository can also enrich it with the
-                    // Google credential's profile photo before Firebase's
-                    // listener callback runs. Publish the returned snapshot
-                    // so the UI does not lose that photo during the handoff.
-                    _internalState.update {
-                        it.copy(
-                            currentUser = user,
-                            isLoading = false,
-                        )
-                    }
-                }
-            } catch (_: GetCredentialCancellationException) {
-                Timber.d("Sign-in flow was cancelled by the user.")
-                _internalState.update { it.copy(isLoading = false) }
-            } catch (_: CancellationException) {
-                Timber.d("Sign-in flow was cancelled by coroutine.")
-                _internalState.update { it.copy(isLoading = false) }
-            } catch (e: Exception) {
-                Timber.e(e, "An unexpected error occurred during sign-in.")
-                val errorMessage = if (e is NoCredentialException) {
-                    appContext.getString(R.string.error_no_google_account)
-                } else {
-                    appContext.getString(R.string.error_sign_in_internet)
-                }
-                _internalState.update {
-                    it.copy(
-                        bannerMessage = BannerMessage(errorMessage, isError = true),
-                        isLoading = false
-                    )
-                }
-            }
-        }
-    }
-
-    fun signOut() {
-        viewModelScope.launch {
-            val currentUser = _internalState.value.currentUser
-            if (currentUser != null) {
-                val accountId = currentUser.uid.trim()
-                // Cancel and clear the account's folder work before changing
-                // auth state.  This prevents a queued request from a prior
-                // account from being reused after the next sign-in, while
-                // the worker's account check remains the final safety gate.
-                CloudFolderSyncWorker.cancelForAccount(appContext, accountId)
-                try {
-                    withContext(Dispatchers.IO) {
-                        CloudFolderSyncRepository(appContext, accountId).clearAccountState()
-                    }
-                } catch (e: Exception) {
-                    Timber.e(e, "Failed to clear cloud-folder state for account $accountId")
-                }
-                CloudBookDeleteWorker.cancelForAccount(appContext, accountId)
-                val deviceId = getInstallationId()
-                try {
-                    withTimeoutOrNull(3000) {
-                        firestoreRepository.deleteDevice(currentUser.uid, deviceId)
-                    }
-                    Timber.i("Device $deviceId unregistered on sign out.")
-                } catch (e: Exception) {
-                    Timber.e(e, "Failed to unregister device on sign out.")
-                }
-            }
-            prefs.edit { remove(KEY_SYNC_ENABLED) }
-            authRepository.signOut()
-        }
-    }
-
-    fun showDeviceManagementForDebug() {
-        if (!BuildConfig.DEBUG) return
-
-        viewModelScope.launch {
-            _internalState.value.currentUser?.let { user ->
-                _internalState.update { it.copy(isLoading = true) }
-                val registeredDevices = firestoreRepository.getRegisteredDevices(user.uid)
-                val deviceItems = registeredDevices.map {
-                    DeviceItem(it.deviceId, it.deviceName, it.lastSeen)
-                }
-                _internalState.update {
-                    it.copy(
-                        isLoading = false, deviceLimitState = DeviceLimitReachedState(
-                            isLimitReached = true,
-                            registeredDevices = deviceItems.sortedByDescending { item ->
-                                item.lastSeen
-                            })
-                    )
-                }
-            } ?: run {
-                showBanner(appContext.getString(R.string.error_sign_in_device_management), isError = true)
-            }
-        }
-    }
-
-    fun launchPurchaseFlow(activity: android.app.Activity, productId: String = BillingClientWrapper.PRO_LIFETIME_PRODUCT_ID) {
-        Timber.d("Attempting to launch purchase flow for $productId. Pro state is: ${proUpgradeState.value}")
-        val currentUser = uiState.value.currentUser
-        if (currentUser == null) {
-            _internalState.update {
-                it.copy(bannerMessage = BannerMessage(appContext.getString(R.string.sign_in_to_purchase), isError = true))
-            }
-            return
-        }
-
-        billingClientWrapper.clearAccountConflict()
-        billingClientWrapper.launchPurchaseFlow(
-            activity = activity,
-            productId = productId,
-            obfuscatedAccountId = PurchaseAccountObfuscator.obfuscatedAccountId(currentUser.uid)
-        )
-    }
-
-    fun clearBillingError() {
-        billingClientWrapper.clearError()
-    }
-
-    /**
-     * Revoke cloud sync as soon as the backend says this account is no longer
-     * entitled.  This is intentionally account-scoped so a stale profile
-     * callback cannot disable a different account's persisted preference.
-     */
-    private fun disableCloudSyncAfterEntitlementLoss(accountId: String) {
-        val normalizedAccountId = accountId.trim().takeIf { it.isNotBlank() } ?: return
-        if (_internalState.value.currentUser?.uid?.trim() != normalizedAccountId) return
-
-        prefs.edit { putBoolean(KEY_SYNC_ENABLED, false) }
-        _internalState.update {
-            if (it.currentUser?.uid?.trim() == normalizedAccountId) {
-                it.copy(
-                    isProUser = false,
-                    isSyncEnabled = false,
-                    isRequestingDrivePermission = false,
-                )
-            } else {
-                it
-            }
-        }
-        CloudFolderSyncWorker.cancelForAccount(appContext, normalizedAccountId)
-    }
-
-    fun setSyncEnabled(enabled: Boolean) {
-        if (!enabled) {
-            prefs.edit { putBoolean(KEY_SYNC_ENABLED, false) }
-            _internalState.update { it.copy(isSyncEnabled = false) }
-
-            // WorkManager requests can already be queued or running when the
-            // switch changes. Cancel only the current account's cloud-folder
-            // work; the worker also re-checks the persisted switch before it
-            // touches Drive or the account database.
-            _internalState.value.currentUser?.uid?.trim()
-                ?.takeIf { it.isNotBlank() }
-                ?.let { accountId ->
-                    CloudFolderSyncWorker.cancelForAccount(appContext, accountId)
-                }
-            return
-        }
-
-        if (!BuildConfig.IS_PRO || !uiState.value.isProUser) {
-            Timber.d("Sync toggle blocked for free user.")
-            _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_sync_pro_feature)) }
-            return
-        }
-
-        prefs.edit { putBoolean(KEY_SYNC_ENABLED, true) }
-        _internalState.update { it.copy(isSyncEnabled = true) }
-
-        viewModelScope.launch {
-            if (googleDriveRepository.hasDrivePermissions(appContext)) {
-                syncWithCloud(showBanner = true)
-                _internalState.value.currentUser?.uid?.trim()
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { accountId ->
-                        CloudFolderSyncWorker.enqueue(
-                            appContext,
-                            accountId = accountId,
-                            replace = true,
-                        )
-                        CloudFolderSyncWorker.enqueuePull(
-                            appContext,
-                            accountId = accountId,
-                            replace = true,
-                        )
-                    }
-            } else {
-                Timber.d("Requesting Drive permission from user.")
-                _internalState.update { it.copy(isRequestingDrivePermission = true) }
-            }
-        }
-    }
-
-    /**
-     * Account-level folder selection is separate from the legacy local-library
-     * switch.  A newly installed device therefore remains EXCLUDED until the
-     * user explicitly selects roots in the settings dialog.
-     */
-    fun cloudFolderSyncSelection(): CloudFolderSyncSelection =
-        _internalState.value.currentUser?.uid?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?.let { accountId -> CloudFolderSyncPrefs.load(appContext, accountId) }
-            ?: CloudFolderSyncSelection.Default
-
-    fun setCloudFolderSyncSelection(selection: CloudFolderSyncSelection) {
-        val accountId = activeCloudFolderSyncAccountId() ?: run {
-            Timber.w("Ignoring cloud-folder selection without an entitled Pro account")
-            return
-        }
-        val normalized = selection.normalized()
-        CloudFolderSyncPrefs.save(appContext, accountId, normalized)
-        CloudFolderSyncEvents.notifyStateChanged()
-
-        // Re-register local folders as logical roots before scheduling. A
-        // selection must never be a no-op: after a root row was removed (for
-        // example by "Delete from Drive") the persisted folder still carries
-        // its cloud root ID, and without this re-registration the worker
-        // would find zero selected roots and upload nothing.
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching { registerLocalCloudFolders(accountId) }
-                .onFailure { error ->
-                    Timber.w(error, "Unable to register local folders for cloud selection")
-                }
-
-            // Queue a durable folder pass so the persisted policy is observed
-            // by the worker even if the process is killed after the dialog
-            // closes. The cloud-folder transfer worker consumes this same
-            // policy; the existing worker also refreshes the indexed folder
-            // inventory.
-            if (uiState.value.isSyncEnabled) {
-                CloudFolderSyncWorker.enqueue(
-                    appContext,
-                    accountId = accountId,
-                    replace = true,
-                )
-            }
-        }
-    }
-
-    /**
-     * Persist a conflict decision against its account-scoped snapshot and
-     * schedule a normal three-way sync. The worker revalidates the snapshot
-     * before applying the decision, so a newer local or cloud revision cannot
-     * be overwritten by an old settings action.
-     */
-    fun resolveCloudFolderConflict(
-        conflict: CloudFolderConflictUiItem,
-        resolution: CloudFolderConflictResolution,
-    ) {
-        val accountId = activeCloudFolderSyncAccountId() ?: return
-        val rootId = conflict.normalizedRootId.takeIf { it.isNotBlank() } ?: return
-        val conflictId = conflict.conflictId.trim().takeIf { it.isNotBlank() } ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                if (!isCloudFolderSyncAvailableFor(accountId) ||
-                    authRepository.getSignedInUser()?.uid?.trim() != accountId
-                ) return@launch
-                val repository = CloudFolderSyncRepository(appContext, accountId)
-                val persisted = repository.resolveConflict(
-                    rootId = rootId,
-                    conflictId = conflictId,
-                    resolution = resolution,
-                )
-                if (!persisted) {
-                    // The worker may have reconciled a newer snapshot while
-                    // the dialog was open. Refresh to show the new decision
-                    // state rather than reporting success for stale input.
-                    refreshCloudFolderSyncState()
-                    return@launch
-                }
-                if (isCloudFolderSyncAvailableFor(accountId) &&
-                    uiState.value.isSyncEnabled &&
-                    authRepository.getSignedInUser()?.uid?.trim() == accountId
-                ) {
-                    // NONE maps to the normal SYNC planner. It can upload
-                    // local operations, materialize cloud operations, and
-                    // consume persisted keep-local/keep-cloud/keep-both
-                    // choices in one account-scoped pass.
-                    CloudFolderSyncWorker.enqueue(
-                        appContext,
-                        accountId = accountId,
-                        rootId = rootId,
-                        direction = CloudFolderSyncDirection.NONE,
-                        replace = true,
-                    )
-                }
-                refreshCloudFolderSyncState()
-            } catch (error: Exception) {
-                Timber.e(error, "Unable to resolve cloud-folder conflict root=$rootId conflict=$conflictId")
-                refreshCloudFolderSyncState()
-            }
-        }
-    }
-
-    /**
-     * Re-open the durable incoming-folder decision from folder settings. This
-     * is intentionally a state request, not a second dialog implementation:
-     * AppNavigation remains the single owner of the prompt surface.
-     */
-    fun showIncomingCloudFolderPrompt(rootId: String) {
-        val accountId = activeCloudFolderSyncAccountId() ?: return
-        val normalizedRootId = rootId.trim().takeIf { it.isNotBlank() } ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val repository = CloudFolderSyncRepository(appContext, accountId)
-                val root = repository.getRoot(normalizedRootId)?.takeUnless { it.isDeleted }
-                    ?: return@launch
-                if (!isCloudFolderSyncAvailableFor(accountId) ||
-                    authRepository.getSignedInUser()?.uid?.trim() != accountId
-                ) return@launch
-                _incomingCloudFolderPrompt.value = CloudFolderIncomingFolderPrompt(
-                    root = root,
-                    sourceDeviceName = root.createdByDeviceId.takeIf { it.isNotBlank() },
-                )
-            } catch (error: Exception) {
-                Timber.w(error, "Unable to reopen incoming cloud-folder prompt root=$normalizedRootId")
-            }
-        }
-    }
-
-    /**
-     * Detach a synced folder from this device only. The cloud copy is left
-     * untouched, so the folder can be re-discovered and offered again through
-     * the incoming-folder prompt later.
-     */
-    fun removeCloudFolderFromDevice(rootId: String) {
-        val accountId = activeCloudFolderSyncAccountId() ?: return
-        val normalizedRootId = rootId.trim().takeIf { it.isNotBlank() } ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                if (!isCloudFolderSyncAvailableFor(accountId) ||
-                    authRepository.getSignedInUser()?.uid?.trim() != accountId
-                ) return@launch
-                val repository = CloudFolderSyncRepository(appContext, accountId)
-                val binding = repository.getBinding(normalizedRootId)
-                if (binding?.materializationMode == CloudFolderMaterializationMode.KEEP_OFFLINE) {
-                    CloudFolderSyncWorker.clearOfflineMaterialization(appContext, normalizedRootId)
-                    CloudFolderAppStoragePrefs.remove(appContext, accountId, normalizedRootId)
-                }
-                repository.removeBinding(normalizedRootId)
-                repository.clearTransferState(normalizedRootId)
-                CloudFolderSyncPrefs.save(
-                    appContext,
-                    accountId,
-                    CloudFolderSyncPrefs.load(appContext, accountId)
-                        .withoutRoot(normalizedRootId, repository.getRoots().map { it.rootId }),
-                )
-                CloudFolderSyncPrefs.forgetIncomingPrompt(appContext, accountId, normalizedRootId)
-                CloudFolderSyncEvents.notifyStateChanged()
-                refreshCloudFolderSyncState()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Timber.e(error, "Unable to remove cloud-folder binding root=$normalizedRootId")
-                CloudFolderSyncEvents.notifyStateChanged()
-                refreshCloudFolderSyncState()
-            }
-        }
-    }
-
-    /**
-     * Delete a synced folder from Drive account-wide. The worker publishes a
-     * tombstone so other devices observe the deletion, then clears this
-     * device's local copy and bookkeeping.
-     */
-    fun deleteCloudFolderFromDrive(rootId: String) {
-        val accountId = activeCloudFolderSyncAccountId() ?: return
-        val normalizedRootId = rootId.trim().takeIf { it.isNotBlank() } ?: return
-        CloudFolderSyncWorker.enqueueDeleteFolder(appContext, accountId, normalizedRootId)
-        CloudFolderSyncEvents.notifyStateChanged()
-        refreshCloudFolderSyncState()
-    }
-
-    /**
-     * Change the materialization of a remote root from the persistent folder
-     * inventory.  KEEP_OFFLINE is an explicit opt-in and schedules a pull;
-     * CLOUD_ONLY removes the root from local transfer selection while keeping
-     * its manifest available for future decisions.
-     */
-    fun setCloudFolderMaterializationMode(
-        rootId: String,
-        mode: CloudFolderMaterializationMode,
-    ) {
-        if (mode == CloudFolderMaterializationMode.LOCAL_MIRROR) {
-            // A SAF grant must come from the platform picker, so callers use
-            // the incoming prompt's bind action for LOCAL_MIRROR.
-            Timber.w("Ignoring local-mirror mode without a SAF folder root=$rootId")
-            return
-        }
-        val accountId = activeCloudFolderSyncAccountId() ?: return
-        val normalizedRootId = rootId.trim().takeIf { it.isNotBlank() } ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                if (!isCloudFolderSyncAvailableFor(accountId) ||
-                    authRepository.getSignedInUser()?.uid?.trim() != accountId
-                ) return@launch
-                val repository = CloudFolderSyncRepository(appContext, accountId)
-                val root = repository.getRoot(normalizedRootId)?.takeUnless { it.isDeleted }
-                    ?: return@launch
-                val existing = repository.getBinding(normalizedRootId)
-                if (existing?.materializationMode == CloudFolderMaterializationMode.LOCAL_MIRROR) {
-                    // Never detach an explicitly selected SAF folder from a
-                    // status button; that requires a separate destructive
-                    // unbind flow.
-                    return@launch
-                }
-                if (mode == CloudFolderMaterializationMode.CLOUD_ONLY &&
-                    existing?.materializationMode == CloudFolderMaterializationMode.KEEP_OFFLINE
-                ) {
-                    try {
-                        // The worker and this transition share a process-wide
-                        // mutex, so a running pull cannot race deletion of
-                        // the app-private tree. Keep the old binding until
-                        // cleanup succeeds; the UI then remains truthful and
-                        // offers a retry if storage removal fails.
-                        CloudFolderSyncWorker.clearOfflineMaterialization(
-                            context = appContext,
-                            rootId = normalizedRootId,
-                        )
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        val message = "Unable to remove offline copy: " +
-                            (error.message?.takeIf { it.isNotBlank() } ?: "storage error")
-                        Timber.e(error, "Unable to remove offline cloud-folder materialization root=$normalizedRootId")
-                        repository.markBindingError(normalizedRootId, message)
-                        CloudFolderSyncEvents.notifyStateChanged()
-                        refreshCloudFolderSyncState()
-                        return@launch
-                    }
-                }
-                if (!isCloudFolderSyncAvailableFor(accountId) ||
-                    authRepository.getSignedInUser()?.uid?.trim() != accountId
-                ) return@launch
-                repository.saveBinding(
-                    (existing ?: CloudFolderDeviceBinding(
-                        rootId = normalizedRootId,
-                        deviceId = repository.deviceId,
-                    )).copy(
-                        localUri = null,
-                        permissionState = CloudFolderPermissionState.UNKNOWN,
-                        materializationMode = mode,
-                        // A new KEEP_OFFLINE binding has not materialized any
-                        // bytes yet. Leave its acknowledgement behind the
-                        // remote revision so the next pull performs the
-                        // initial download before considering it complete.
-                        lastAcknowledgedRevision = if (
-                            mode == CloudFolderMaterializationMode.KEEP_OFFLINE &&
-                            existing?.materializationMode != CloudFolderMaterializationMode.KEEP_OFFLINE
-                        ) 0L else root.manifestRevision,
-                        lastError = null,
-                    )
-                )
-                val knownRootIds = repository.getRoots().map { it.rootId }
-                val currentSelection = CloudFolderSyncPrefs.load(appContext, accountId)
-                val nextSelection = when (mode) {
-                    CloudFolderMaterializationMode.KEEP_OFFLINE ->
-                        currentSelection.withRootIncluded(normalizedRootId)
-                    CloudFolderMaterializationMode.CLOUD_ONLY ->
-                        currentSelection.withoutRoot(normalizedRootId, knownRootIds)
-                    CloudFolderMaterializationMode.LOCAL_MIRROR -> currentSelection
-                }
-                CloudFolderSyncPrefs.save(appContext, accountId, nextSelection)
-                CloudFolderSyncPrefs.dismissIncomingPrompt(
-                    context = appContext,
-                    accountId = accountId,
-                    rootId = normalizedRootId,
-                    revision = root.manifestRevision,
-                )
-                CloudFolderSyncEvents.notifyStateChanged()
-                if (mode == CloudFolderMaterializationMode.KEEP_OFFLINE && uiState.value.isSyncEnabled) {
-                    CloudFolderSyncWorker.enqueuePull(
-                        appContext,
-                        accountId = accountId,
-                        rootId = normalizedRootId,
-                        replace = true,
-                    )
-                }
-                refreshCloudFolderSyncState()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Timber.e(error, "Unable to change incoming cloud-folder materialization root=$normalizedRootId")
-                runCatching {
-                    CloudFolderSyncRepository(appContext, accountId).markBindingError(
-                        normalizedRootId,
-                        "Unable to change folder materialization: " +
-                            (error.message?.takeIf { it.isNotBlank() } ?: "unknown error"),
-                    )
-                }
-                CloudFolderSyncEvents.notifyStateChanged()
-                refreshCloudFolderSyncState()
-            }
-        }
-    }
-
-    /**
-     * Persist device 2's materialization choice without ever uploading its
-     * local SAF URI.  A bind choice is completed by the caller after the SAF
-     * picker returns [localFolderUri]; cloud-only/download-all remain local
-     * binding records and are safe to retry.
-     */
-    fun recordIncomingCloudFolderChoice(
-        prompt: CloudFolderIncomingFolderPrompt,
-        choice: CloudFolderIncomingChoice,
-        localFolderUri: Uri? = null,
-        onPersisted: (Boolean) -> Unit = {},
-    ) {
-        if (choice == CloudFolderIncomingChoice.BIND_LOCAL_FOLDER && localFolderUri == null) {
-            Timber.w("Ignoring bind choice without a local folder URI root=${prompt.rootId}")
-            reportIncomingCloudFolderPersistence(onPersisted, succeeded = false)
-            return
-        }
-        val accountId = activeCloudFolderSyncAccountId() ?: run {
-            Timber.w("Ignoring incoming cloud-folder choice without an entitled Pro account")
-            reportIncomingCloudFolderPersistence(onPersisted, succeeded = false)
-            return
-        }
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                if (!isCloudFolderSyncAvailableFor(accountId) ||
-                    authRepository.getSignedInUser()?.uid?.trim() != accountId
-                ) {
-                    Timber.i("Ignoring stale incoming cloud-folder choice for account $accountId")
-                    reportIncomingCloudFolderPersistence(onPersisted, succeeded = false)
-                    return@launch
-                }
-                val localUri = localFolderUri?.toString()
-                if (localFolderUri != null) {
-                    appContext.contentResolver.takePersistableUriPermission(
-                        localFolderUri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                    )
-                }
-                val materialization = choice.materializationMode
-                if (!isCloudFolderSyncAvailableFor(accountId) ||
-                    authRepository.getSignedInUser()?.uid?.trim() != accountId
-                ) {
-                    Timber.i("Ignoring account-switched incoming cloud-folder choice for $accountId")
-                    reportIncomingCloudFolderPersistence(onPersisted, succeeded = false)
-                    return@launch
-                }
-                val repository = CloudFolderSyncRepository(appContext, accountId)
-                repository.saveBinding(
-                    CloudFolderDeviceBinding(
-                        rootId = prompt.rootId,
-                        deviceId = repository.deviceId,
-                        localUri = localUri,
-                        permissionState = if (localUri == null) {
-                            CloudFolderPermissionState.UNKNOWN
-                        } else {
-                            CloudFolderPermissionState.GRANTED
-                        },
-                        materializationMode = materialization,
-                        // CLOUD_ONLY needs no local transfer. Both
-                        // materializing choices must acknowledge only after
-                        // their first complete pull succeeds.
-                        lastAcknowledgedRevision = if (
-                            materialization == CloudFolderMaterializationMode.CLOUD_ONLY
-                        ) prompt.root.manifestRevision else 0L,
-                    )
-                )
-                if (choice.shouldIncludeInLocalSyncSelection) {
-                    // DOWNLOAD_ALL is intentionally an explicit opt-in: the
-                    // worker will otherwise leave the incoming root cloud
-                    // only because folder selection defaults to EXCLUDED.
-                    CloudFolderSyncPrefs.save(
-                        appContext,
-                        accountId,
-                        CloudFolderSyncPrefs.load(appContext, accountId).withRootIncluded(prompt.rootId),
-                    )
-                }
-                CloudFolderSyncPrefs.dismissIncomingPrompt(
-                    context = appContext,
-                    accountId = accountId,
-                    rootId = prompt.rootId,
-                    revision = prompt.root.manifestRevision,
-                )
-                CloudFolderSyncEvents.notifyStateChanged()
-                if (choice.shouldIncludeInLocalSyncSelection &&
-                    isCloudFolderSyncAvailableFor(accountId) &&
-                    authRepository.getSignedInUser()?.uid?.trim() == accountId &&
-                    uiState.value.isSyncEnabled
-                ) {
-                    // An incoming choice is a pull. Using the default
-                    // LOCAL_TO_CLOUD direction here would only scan a local
-                    // mirror and would never materialize DOWNLOAD_ALL (which
-                    // intentionally has no local URI).
-                    CloudFolderSyncWorker.enqueuePull(
-                        appContext,
-                        accountId = accountId,
-                        rootId = prompt.rootId,
-                        replace = true,
-                    )
-                }
-                refreshCloudFolderSyncState()
-                reportIncomingCloudFolderPersistence(onPersisted, succeeded = true)
-            } catch (error: SecurityException) {
-                Timber.e(error, "Unable to persist incoming cloud-folder permission root=${prompt.rootId}")
-                refreshCloudFolderSyncState()
-                reportIncomingCloudFolderPersistence(onPersisted, succeeded = false)
-            } catch (error: Exception) {
-                Timber.e(error, "Unable to persist incoming cloud-folder choice root=${prompt.rootId}")
-                refreshCloudFolderSyncState()
-                reportIncomingCloudFolderPersistence(onPersisted, succeeded = false)
-            }
-        }
-    }
-
-    /** Deliver persistence results on the ViewModel's normal (main) scope. */
-    private fun reportIncomingCloudFolderPersistence(
-        onPersisted: (Boolean) -> Unit,
-        succeeded: Boolean,
-    ) {
-        viewModelScope.launch {
-            onPersisted(succeeded)
-        }
-    }
-
-    private fun shouldDownloadRemoteBookContent(local: RecentFileItem, remote: RecentFileItem): Boolean {
-        val localFile = local.getUri()?.path?.let(::File)
-        val localContentTimestamp = local.fileContentModifiedTimestamp.takeIf { it > 0L }
-            ?: localFile?.takeIf { it.isFile }?.lastModified()
-            ?: 0L
-        return local.sourceFolderUri == null &&
-            !local.isDeleted &&
-            local.type == remote.type &&
-            sharedCloudBookContentFileName(local.bookId, local.type) != null &&
-            shouldDownloadRemoteCloudBookContent(
-                localFileAvailable = local.isAvailable && localFile?.isFile != false,
-                localContentModifiedTimestamp = localContentTimestamp,
-                remoteContentModifiedTimestamp = remote.fileContentModifiedTimestamp,
-                remoteDeleted = remote.isDeleted
-            )
-    }
-
-    private fun shouldUploadLocalBookContent(local: RecentFileItem, remote: RecentFileItem?): Boolean {
-        val localFile = local.getUri()?.path?.let(::File)
-        val localContentTimestamp = local.fileContentModifiedTimestamp.takeIf { it > 0L }
-            ?: localFile?.takeIf { it.isFile }?.lastModified()
-            ?: 0L
-        return local.sourceFolderUri == null &&
-            sharedCloudBookContentFileName(local.bookId, local.type) != null &&
-            shouldUploadLocalCloudBookContent(
-                localFileAvailable = local.isAvailable && localFile?.isFile == true,
-                localContentModifiedTimestamp = localContentTimestamp,
-                remoteContentModifiedTimestamp = remote?.fileContentModifiedTimestamp
-            )
-    }
-
-    private suspend fun downloadCloudBookFile(accessToken: String, remote: RecentFileItem): Boolean {
-        val fileName = sharedCloudBookContentFileName(remote.bookId, remote.type) ?: return false
-        val driveFileId = googleDriveRepository.getFilesOrThrow(accessToken)
-            .files
-            .firstOrNull { it.name == fileName }
-            ?.id
-            ?: return false
-
-        val destinationFile = bookImporter.createBookFile(fileName)
-        if (!googleDriveRepository.downloadFile(accessToken, driveFileId, destinationFile)) {
-            destinationFile.delete()
-            return false
-        }
-
-        if (remote.fileContentModifiedTimestamp > 0L) {
-            destinationFile.setLastModified(remote.fileContentModifiedTimestamp)
-        }
-        cleanupBookDataLocally(remote.bookId)
-        addFileToRecent(
-            destinationFile.toUri(),
-            remote.type,
-            remote.bookId,
-            customDisplayName = remote.displayName,
-            isRecent = remote.isRecent,
-            sourceFolderUri = null
-        )
-        return true
-    }
-
-    private fun scheduleCloudContentRetry(bookIds: Set<String>) {
-        if (bookIds.isEmpty() || cloudContentRetryJob?.isActive == true) return
-        cloudContentRetryJob = viewModelScope.launch {
-            delay(CLOUD_CONTENT_RETRY_DELAY_MILLIS)
-            if (uiState.value.isSyncEnabled) {
-                logCloudSyncTrace { "android.full_sync.content_retry books=${bookIds.joinToString()}" }
-                syncWithCloud(showBanner = false).join()
-            }
-        }
-    }
-
-    fun setFolderSyncEnabled(enabled: Boolean) {
-        prefs.edit { putBoolean(KEY_FOLDER_SYNC_ENABLED, enabled) }
-        _internalState.update { it.copy(isFolderSyncEnabled = enabled) }
-
-        if (enabled && uiState.value.isSyncEnabled) {
-            viewModelScope.launch { syncWithCloud(showBanner = false) }
-        }
-    }
-
-    private fun syncWithCloud(showBanner: Boolean = false) = viewModelScope.launch {
-        val accountId = _internalState.value.currentUser?.uid?.trim()?.takeIf { it.isNotBlank() }
-            ?: return@launch
-        CloudBookSyncBarrier.withAccountLock(accountId) {
-            syncWithCloudLocked(accountId, showBanner)
-        }
-    }
-
-    private suspend fun syncWithCloudLocked(accountId: String, showBanner: Boolean = false) {
-        coroutineScope {
-        val hasPermissions = googleDriveRepository.hasDrivePermissions(appContext)
-        val currentUser = _internalState.value.currentUser
-
-        if (!hasPermissions || currentUser == null || currentUser.uid.trim() != accountId ||
-            authRepository.getSignedInUser()?.uid?.trim() != accountId
-        ) {
-            logCloudSyncTrace {
-                "android.full_sync.skip reason=${when {
-                    !hasPermissions -> "missing_drive_permissions"
-                    currentUser == null -> "no_user"
-                    else -> "account_changed"
-                }} " +
-                    "showBanner=$showBanner"
-            }
-            if (showBanner) _internalState.update {
-                it.copy(errorMessage = appContext.getString(R.string.error_not_signed_in_sync))
-            }
-            return@coroutineScope
-        }
-
-        logCloudSyncTrace {
-            "android.full_sync.start user=${currentUser.uid} showBanner=$showBanner " +
-                "folderSync=${_internalState.value.isFolderSyncEnabled}"
-        }
-        if (showBanner) {
-            _internalState.update {
-                it.copy(bannerMessage = BannerMessage(appContext.getString(R.string.banner_cloud_sync_checking)))
-            }
-        }
-
-        try {
-            // Deletions are durable intents completed by a background worker.
-            // Keep those IDs out of this merge so an older active document
-            // cannot resurrect a book, but continue syncing every unrelated
-            // book instead of blocking Home on a large delete queue.
-            val pendingDeleteBookIds = cloudBookDeletePersistence.pending(currentUser.uid)
-                .mapTo(mutableSetOf()) { it.bookId }
-            if (pendingDeleteBookIds.isNotEmpty()) {
-                runCatching {
-                    CloudBookDeleteWorker.enqueue(appContext, currentUser.uid)
-                }.onFailure { error ->
-                    Timber.e(error, "Unable to schedule pending cloud-book deletion")
-                }
-                logCloudSyncTrace {
-                    "android.full_sync.delete_queue user=${currentUser.uid} books=${pendingDeleteBookIds.size}"
-                }
-            }
-
-            val accessToken = googleDriveRepository.getAccessToken(appContext)
-            if (accessToken == null) {
-                logCloudSyncTrace { "android.full_sync.skip reason=no_access_token user=${currentUser.uid}" }
-                return@coroutineScope
-            }
-
-            val deviceId = getInstallationId()
-            // A failed remote read must be reported to the catch below, not
-            // cancel this scope: an `async` failure inside `coroutineScope` is
-            // rethrown at the scope boundary, after that catch.
-            val remoteBooksDeferred = async(Dispatchers.IO) {
-                captureRemoteFailure { firestoreRepository.getAllBooks(currentUser.uid) }
-            }
-            val remoteShelvesDeferred = async(Dispatchers.IO) {
-                captureRemoteFailure { firestoreRepository.getAllShelves(currentUser.uid) }
-            }
-            val localBooks = withContext(Dispatchers.IO) {
-                val allFiles = bookStore.getAllFilesForSync()
-                val filtered = if (_internalState.value.isFolderSyncEnabled) {
-                    allFiles
-                } else {
-                    allFiles.filter { it.sourceFolderUri == null }
-                }
-                filtered
-                    .filterNot { it.uriString?.startsWith("opds-pse") == true }
-                    .filterNot { it.isManualOnlyReaderFile() }
-            }
-
-            val remoteBooks = remoteBooksDeferred.await().getOrThrow()
-                .filterNot { it.isManualOnlyReaderFile() }
-            val rawRemoteShelves = remoteShelvesDeferred.await().getOrThrow()
-            val initialDriveFiles = withContext(Dispatchers.IO) {
-                googleDriveRepository.getFilesOrThrow(accessToken).files.associateBy { it.name }
-            }
-            logCloudSyncTrace {
-                "android.full_sync.loaded user=${currentUser.uid} device=$deviceId " +
-                    "localBooks=${localBooks.size} remoteBooks=${remoteBooks.size} " +
-                    "remoteShelves=${rawRemoteShelves.size} driveFiles=${initialDriveFiles.size}"
-            }
-            val syncableBookIds = (localBooks.map { it.bookId } + remoteBooks.map { it.bookId })
-                .filterNot { it in pendingDeleteBookIds }
-                .toSet()
-            val shelfDao = AppDatabase.getDatabase(appContext).shelfDao()
-            val localShelfEntities = shelfDao.getAllUserShelvesForSync()
-            val localShelfIdByName = localShelfEntities.associate { it.name to it.id }
-            val localShelves = localShelfEntities.map { shelf ->
-                val bookIds = shelfDao.getCrossRefsForShelf(shelf.id)
-                    .map { it.bookId }.filter { it in syncableBookIds }
-                ShelfMetadata(
-                    shelfId = shelf.id,
-                    name = shelf.name,
-                    bookIds = bookIds,
-                    lastModifiedTimestamp = shelf.updatedAt,
-                    isDeleted = shelf.isDeleted
-                )
-            }
-            val remoteShelfNamesWithStableIds = rawRemoteShelves
-                .filter { it.shelfId.isNotBlank() }
-                .mapTo(mutableSetOf()) { it.name }
-            rawRemoteShelves
-                .filter { it.shelfId.isBlank() && it.name in remoteShelfNamesWithStableIds }
-                .forEach { legacy ->
-                    runCatching {
-                        firestoreRepository.deleteShelfDocument(currentUser.uid, legacy.legacyDocumentId)
-                    }.onFailure { error ->
-                        Timber.w(error, "Unable to remove superseded legacy shelf ${legacy.name}")
-                    }
-                }
-            val remoteShelves = rawRemoteShelves
-                .filter { it.shelfId.isNotBlank() || it.name !in remoteShelfNamesWithStableIds }
-                .map { remote ->
-                    if (remote.shelfId.isNotBlank()) remote else remote.copy(
-                        shelfId = localShelfIdByName[remote.name]
-                            ?: "legacy_${remote.legacyDocumentId.hashCode().toUInt().toString(16)}"
-                    )
-                }
-
-            // 3. Merge Books
-            val localBooksMap = localBooks.associateBy { it.bookId }
-            val remoteBooksMap = remoteBooks.associateBy { it.bookId }
-            val allBookIds = (localBooksMap.keys + remoteBooksMap.keys)
-                .filterNot { it in pendingDeleteBookIds }
-                .distinct()
-            val pendingContentDownloads = mutableSetOf<String>()
-
-            allBookIds.forEach { bookId ->
-                val local = localBooksMap[bookId]
-                val remote = remoteBooksMap[bookId]
-
-                if (local?.sourceFolderUri != null) {
-                    logCloudSyncTrace { "android.full_sync.book_skip reason=folder_book ${local.cloudSyncTraceSummary()}" }
-                    Timber.d("Skipping cloud book metadata merge for local folder book: ${local.displayName}")
-                    return@forEach
-                }
-
-                if (local != null && remote != null) {
-                    logCloudSyncTrace {
-                        "android.full_sync.compare book=$bookId ${local.cloudSyncTraceSummary()} " +
-                            "${remote.cloudSyncTraceSummary()} "
-                    }
-                    Timber.tag("AnnotationSync").d(
-                        "Checking $bookId. LocalTS: ${local.lastModifiedTimestamp}, RemoteTS: ${remote.lastModifiedTimestamp}, RemoteHasAnn: ${remote.hasAnnotations}"
-                    )
-                }
-
-                when {
-                    local != null && remote == null -> {
-                        if (local.isDeleted) {
-                            logCloudSyncTrace { "android.full_sync.decision action=upload_deleted_metadata ${local.cloudSyncTraceSummary()}" }
-                            uploadSingleBookMetadata(local)
-                        } else {
-                            logCloudSyncTrace { "android.full_sync.decision action=upload_new_book ${local.cloudSyncTraceSummary()}" }
-                            uploadNewBookAndMetadata(local)
-                        }
-                    }
-
-                    local == null && remote != null -> {
-                        if (remote.isDeleted) {
-                            logCloudSyncTrace { "android.full_sync.decision action=skip_deleted_remote_only ${remote.cloudSyncTraceSummary()}" }
-                            return@forEach
-                        }
-                        logCloudSyncTrace { "android.full_sync.decision action=apply_remote_new ${remote.cloudSyncTraceSummary()}" }
-                        bookStore.addRecentFile(remote.toRecentFileItem())
-                        if (remote.hasAnnotations) {
-                            val remoteAnnotationDriveTimestamp =
-                                initialDriveFiles[cloudPdfAnnotationDriveFileName(bookId)]?.modifiedTimeMillis ?: 0L
-                            val remoteAnnotationTimestamp = remote.effectiveAnnotationModifiedTimestamp(remoteAnnotationDriveTimestamp)
-                            logCloudAnnotationSyncTrace {
-                                "android.full_sync.remote_only_download book=$bookId remoteTs=${remote.lastModifiedTimestamp} " +
-                                    "remoteAnnTs=$remoteAnnotationTimestamp remoteDriveAnnTs=$remoteAnnotationDriveTimestamp " +
-                                    "remoteHasAnnotations=${remote.hasAnnotations}"
-                            }
-                            downloadAnnotationsForBook(accessToken, bookId, remoteAnnotationTimestamp)
-                        }
-                    }
-
-                    local != null && remote != null -> {
-                        val remoteItem = remote.toRecentFileItem()
-                        val inkFile = pdfAnnotationRepository.getAnnotationFileForSync(bookId)
-                        val deletedInkFile = pdfAnnotationRepository.getDeletedAnnotationsFileForSync(bookId)
-                        val richTextFile = pdfRichTextRepository.getFileForSync(bookId)
-                        val layoutFile = pageLayoutRepository.getLayoutFile(bookId)
-                        val textBoxFile = pdfTextBoxRepository.getFileForSync(bookId)
-                        val highlightFile = pdfHighlightRepository.getFileForSync(bookId)
-                        val localSidecars = androidPdfCloudSidecarInventory(
-                            inkFile, deletedInkFile, richTextFile, layoutFile, textBoxFile, highlightFile
-                        )
-                        val fileLastModified = localSidecars.annotationPayloadTimestamp
-                        val remoteAnnotationDriveTimestamp =
-                            initialDriveFiles[cloudPdfAnnotationDriveFileName(bookId)]?.modifiedTimeMillis ?: 0L
-                        val remoteAnnotationTimestamp = remote.effectiveAnnotationModifiedTimestamp(remoteAnnotationDriveTimestamp)
-                        val localAnnotationsShouldUpload = shouldUploadLocalPdfCloudAnnotations(
-                            localSidecars = localSidecars,
-                            remoteHasAnnotations = remote.hasAnnotations,
-                            remoteAnnotationModifiedTimestamp = remoteAnnotationTimestamp
-                        )
-                        logCloudAnnotationSyncTrace {
-                            "android.full_sync.inspect book=$bookId remoteHas=${remote.hasAnnotations} " +
-                                "remoteTs=${remote.lastModifiedTimestamp} remoteAnnTs=$remoteAnnotationTimestamp " +
-                                "remoteDriveAnnTs=$remoteAnnotationDriveTimestamp " +
-                                "localTs=${local.lastModifiedTimestamp} " +
-                                "remoteReadTs=${remote.effectiveReadingPositionModifiedTimestamp()} " +
-                                "localReadTs=${local.effectiveReadingPositionModifiedTimestamp()} " +
-                                "localPayload=${localSidecars.hasAnnotationPayload} " +
-                                "localPayloadTs=${localSidecars.annotationPayloadTimestamp} " +
-                                "layoutExists=${localSidecars.hasLayout} layoutTs=${localSidecars.layoutTimestamp} " +
-                                "shouldUploadLocal=$localAnnotationsShouldUpload"
-                        }
-                        if (remote.isDeleted) {
-                            val localWinsDeletedRemote = shouldUploadLocalCloudBookMetadataUpdate(
-                                localModifiedTimestamp = local.lastModifiedTimestamp,
-                                remoteModifiedTimestamp = remote.lastModifiedTimestamp
-                            )
-                            val remoteDeleteWins = shouldApplyRemoteCloudBookMetadataUpdate(
-                                localModifiedTimestamp = local.lastModifiedTimestamp,
-                                remoteModifiedTimestamp = remote.lastModifiedTimestamp
-                            )
-                            when {
-                                localWinsDeletedRemote -> {
-                                    logCloudSyncTrace {
-                                        "android.full_sync.decision action=resurrect_upload_local book=$bookId " +
-                                            "localTs=${local.lastModifiedTimestamp} remoteTs=${remote.lastModifiedTimestamp} payloadSidecarTs=$fileLastModified"
-                                    }
-                                    if (shouldUploadLocalBookContent(local, null)) {
-                                        uploadNewBookAndMetadata(local)
-                                    } else {
-                                        uploadSingleBookMetadata(local)
-                                    }
-                                }
-
-                                remoteDeleteWins -> {
-                                    logCloudSyncTrace {
-                                        "android.full_sync.decision action=apply_remote_delete book=$bookId " +
-                                            "localTs=${local.lastModifiedTimestamp} remoteTs=${remote.lastModifiedTimestamp} payloadSidecarTs=$fileLastModified"
-                                    }
-                                    bookStore.deleteFilePermanently(listOf(bookId))
-                                }
-
-                                else -> {
-                                    logCloudSyncTrace {
-                                        "android.full_sync.decision action=skip_equal_delete book=$bookId " +
-                                            "localTs=${local.lastModifiedTimestamp} remoteTs=${remote.lastModifiedTimestamp} payloadSidecarTs=$fileLastModified"
-                                    }
-                                }
-                            }
-                            return@forEach
-                        }
-                        val localWithRemoteEpubAnnotations = local.mergeRemoteEpubAnnotationMetadata(remote)
-                        val effectiveLocal = if (localWithRemoteEpubAnnotations != local) {
-                            logCloudSyncTrace {
-                                "android.full_sync.decision action=merge_remote_epub_annotations book=$bookId " +
-                                    "local=${local.cloudSyncTraceSummary()} ${remote.cloudSyncTraceSummary()} " +
-                                    "merged=${localWithRemoteEpubAnnotations.cloudSyncTraceSummary()}"
-                            }
-                            bookStore.addRecentFile(localWithRemoteEpubAnnotations)
-                            localWithRemoteEpubAnnotations
-                        } else {
-                            local
-                        }
-                        val localReadingTimestamp = effectiveLocal.effectiveReadingPositionModifiedTimestamp()
-                        val remoteReadingTimestamp = remote.effectiveReadingPositionModifiedTimestamp()
-                        val localReadingPositionShouldUpload = localReadingTimestamp > remoteReadingTimestamp
-                        val shouldDownloadContent = shouldDownloadRemoteBookContent(effectiveLocal, remoteItem)
-                        val downloadedRemoteContent = if (shouldDownloadContent) {
-                            logCloudSyncTrace {
-                                "android.full_sync.content_download_start book=$bookId " +
-                                    "localContentTs=${effectiveLocal.fileContentModifiedTimestamp} remoteContentTs=${remote.fileContentModifiedTimestamp}"
-                            }
-                            downloadCloudBookFile(accessToken, remoteItem.copy(displayName = remoteItem.displayName.ifBlank { effectiveLocal.displayName }))
-                        } else {
-                            false
-                        }
-                        logCloudSyncTrace {
-                            "android.full_sync.content_decision book=$bookId shouldDownload=$shouldDownloadContent " +
-                                "downloaded=$downloadedRemoteContent localPayloadSidecarTs=$fileLastModified " +
-                                "localLayoutTs=${localSidecars.layoutTimestamp.takeIf { localSidecars.hasLayout } ?: 0L}"
-                        }
-                        if (shouldDownloadContent && !downloadedRemoteContent) {
-                            pendingContentDownloads += bookId
-                        }
-
-                        logLibrarySyncDecision(
-                            dir = CloudSyncDirNone,
-                            event = "library_merge_decision",
-                            result = "compared",
-                            bookId = bookId,
-                            local = effectiveLocal,
-                            remote = remoteItem,
-                            details = "localTs=${effectiveLocal.lastModifiedTimestamp} " +
-                                "remoteTs=${remote.lastModifiedTimestamp} " +
-                                "localReadTs=$localReadingTimestamp remoteReadTs=$remoteReadingTimestamp",
-                        )
-                        if (shouldUploadLocalCloudBookMetadataUpdate(
-                                localModifiedTimestamp = effectiveLocal.lastModifiedTimestamp,
-                                remoteModifiedTimestamp = remote.lastModifiedTimestamp
-                            )
-                        ) {
-                            logLibrarySyncDecision(
-                                dir = CloudSyncDirPush,
-                                event = "library_merge_decision",
-                                result = "push",
-                                bookId = bookId,
-                                local = effectiveLocal,
-                                remote = remoteItem,
-                                details = "reason=local_newer",
-                            )
-                            logCloudSyncTrace {
-                                "android.full_sync.decision action=upload_local book=$bookId " +
-                                    "localTs=${effectiveLocal.lastModifiedTimestamp} remoteTs=${remote.lastModifiedTimestamp} " +
-                                    "localReadTs=$localReadingTimestamp remoteReadTs=$remoteReadingTimestamp payloadSidecarTs=$fileLastModified " +
-                                    "uploadContent=${shouldUploadLocalBookContent(effectiveLocal, remoteItem)}"
-                            }
-                            if (shouldUploadLocalBookContent(effectiveLocal, remoteItem)) {
-                                uploadNewBookAndMetadata(effectiveLocal)
-                            } else {
-                                uploadSingleBookMetadata(effectiveLocal)
-                            }
-                        } else {
-                            val isMetadataNewer =
-                                shouldApplyRemoteCloudBookMetadataUpdate(
-                                    localModifiedTimestamp = effectiveLocal.lastModifiedTimestamp,
-                                    remoteModifiedTimestamp = remote.lastModifiedTimestamp
-                                )
-
-                            if (isMetadataNewer) {
-                                logCloudSyncTrace {
-                                    "android.full_sync.decision action=apply_remote_metadata book=$bookId " +
-                                        "localTs=${effectiveLocal.lastModifiedTimestamp} remoteTs=${remote.lastModifiedTimestamp} payloadSidecarTs=$fileLastModified " +
-                                        "downloadedContent=$downloadedRemoteContent"
-                                }
-                                val remoteForLocalDb = if (shouldDownloadContent && !downloadedRemoteContent) {
-                                    remote.toRecentFileItem().copy(
-                                        fileContentModifiedTimestamp = effectiveLocal.fileContentModifiedTimestamp
-                                    )
-                                } else {
-                                    remote.toRecentFileItem()
-                                }
-                                bookStore.addRecentFile(
-                                    remoteForLocalDb
-                                )
-                                if (localAnnotationsShouldUpload || localReadingPositionShouldUpload) {
-                                    bookStore.getFileByBookId(bookId)?.let { merged ->
-                                        logCloudAnnotationSyncTrace {
-                                            "android.full_sync.upload_local_annotations book=$bookId reason=remote_metadata_newer " +
-                                                "remoteTs=${remote.lastModifiedTimestamp} localPayloadTs=$fileLastModified " +
-                                                "localReadTs=$localReadingTimestamp remoteReadTs=$remoteReadingTimestamp " +
-                                                "uploadReadingPosition=$localReadingPositionShouldUpload"
-                                        }
-                                        logCloudSyncTrace {
-                                            "android.full_sync.decision action=upload_local_supplement book=$bookId " +
-                                                "remoteMetadataTs=${remote.lastModifiedTimestamp} payloadSidecarTs=$fileLastModified " +
-                                                "uploadAnnotations=$localAnnotationsShouldUpload uploadReadingPosition=$localReadingPositionShouldUpload"
-                                        }
-                                        uploadSingleBookMetadata(merged)
-                                    }
-                                }
-                            } else {
-                                logCloudSyncTrace {
-                                    "android.full_sync.decision action=metadata_noop book=$bookId " +
-                                        "localTs=${effectiveLocal.lastModifiedTimestamp} remoteTs=${remote.lastModifiedTimestamp} " +
-                                        "localReadTs=$localReadingTimestamp remoteReadTs=$remoteReadingTimestamp payloadSidecarTs=$fileLastModified"
-                                }
-                                if (localAnnotationsShouldUpload || localReadingPositionShouldUpload) {
-                                    logCloudAnnotationSyncTrace {
-                                        "android.full_sync.upload_local_annotations book=$bookId reason=metadata_noop " +
-                                            "remoteTs=${remote.lastModifiedTimestamp} localPayloadTs=$fileLastModified " +
-                                            "localReadTs=$localReadingTimestamp remoteReadTs=$remoteReadingTimestamp"
-                                    }
-                                    logCloudSyncTrace {
-                                        "android.full_sync.decision action=upload_local_supplement book=$bookId " +
-                                            "metadataEqual=${effectiveLocal.lastModifiedTimestamp == remote.lastModifiedTimestamp} " +
-                                            "uploadAnnotations=$localAnnotationsShouldUpload uploadReadingPosition=$localReadingPositionShouldUpload " +
-                                            "payloadSidecarTs=$fileLastModified"
-                                    }
-                                    uploadSingleBookMetadata(effectiveLocal)
-                                }
-                            }
-
-                            val shouldDownloadRemoteAnnotations = shouldDownloadRemotePdfCloudAnnotations(
-                                localSidecars = localSidecars,
-                                localAnnotationsShouldUpload = localAnnotationsShouldUpload,
-                                remoteHasAnnotations = remote.hasAnnotations,
-                                remoteAnnotationModifiedTimestamp = remoteAnnotationTimestamp
-                            )
-
-                            if (shouldDownloadRemoteAnnotations) {
-                                logCloudAnnotationSyncTrace {
-                                    "android.full_sync.download_remote_annotations book=$bookId " +
-                                        "metadataNewer=$isMetadataNewer localPayloadMissing=${!localSidecars.hasAnnotationPayload} " +
-                                        "remoteTs=${remote.lastModifiedTimestamp} remoteAnnTs=$remoteAnnotationTimestamp " +
-                                        "localPayloadTs=$fileLastModified " +
-                                        "layoutTs=${localSidecars.layoutTimestamp.takeIf { localSidecars.hasLayout } ?: 0L}"
-                                }
-                                logCloudSyncTrace {
-                                    "android.full_sync.sidecar_download_start book=$bookId reason=" +
-                                        "metadataNewer=$isMetadataNewer localPayloadMissing=${!localSidecars.hasAnnotationPayload} " +
-                                        "remoteTs=${remote.lastModifiedTimestamp} remoteAnnTs=$remoteAnnotationTimestamp " +
-                                        "localPayloadSidecarTs=$fileLastModified " +
-                                        "localLayoutTs=${localSidecars.layoutTimestamp.takeIf { localSidecars.hasLayout } ?: 0L}"
-                                }
-                                Timber.tag("AnnotationSync").d("Triggering download for $bookId.")
-                                downloadAnnotationsForBook(accessToken, bookId, remoteAnnotationTimestamp)
-                            } else {
-                                logCloudAnnotationSyncTrace {
-                                    "android.full_sync.skip_remote_annotations book=$bookId " +
-                                        "remoteHas=${remote.hasAnnotations} localShouldUpload=$localAnnotationsShouldUpload " +
-                                        "metadataNewer=$isMetadataNewer localPayload=${localSidecars.hasAnnotationPayload} " +
-                                        "remoteTs=${remote.lastModifiedTimestamp} remoteAnnTs=$remoteAnnotationTimestamp " +
-                                        "localPayloadTs=$fileLastModified"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            val localShelvesMap = localShelves.associateBy { it.shelfId }
-            val remoteShelvesMap = remoteShelves.associateBy { it.shelfId }
-            val allShelfIds = (localShelvesMap.keys + remoteShelvesMap.keys).distinct()
-
-            allShelfIds.forEach { shelfId ->
-                val local = localShelvesMap[shelfId]
-                val remote = remoteShelvesMap[shelfId]
-
-                when {
-                    local != null && remote == null -> firestoreRepository.syncShelf(
-                        currentUser.uid, local, deviceId
-                    )
-
-                    local == null && remote != null -> {
-                        val applied = libraryStore.applyRemoteShelf(
-                            remote.shelfId, remote.name, remote.bookIds.filter { it in syncableBookIds },
-                            remote.lastModifiedTimestamp, remote.isDeleted
-                        )
-                        if (applied && remote.legacyDocumentId != remote.shelfId) {
-                            firestoreRepository.syncShelf(currentUser.uid, remote, deviceId)
-                        }
-                    }
-
-                    local != null && remote != null -> {
-                        if (local.lastModifiedTimestamp > remote.lastModifiedTimestamp) {
-                            firestoreRepository.syncShelf(
-                                currentUser.uid,
-                                local.copy(legacyDocumentId = remote.legacyDocumentId),
-                                deviceId
-                            )
-                        } else if (remote.lastModifiedTimestamp > local.lastModifiedTimestamp) {
-                            val applied = libraryStore.applyRemoteShelf(
-                                remote.shelfId, remote.name, remote.bookIds.filter { it in syncableBookIds },
-                                remote.lastModifiedTimestamp, remote.isDeleted
-                            )
-                            if (applied && remote.legacyDocumentId != remote.shelfId) {
-                                firestoreRepository.syncShelf(currentUser.uid, remote, deviceId)
-                            }
-                        }
-                    }
-                }
-            }
-
-            val finalMergedBooks = withContext(Dispatchers.IO) {
-                bookStore.getAllFilesForSync()
-            }.filterNot { it.isManualOnlyReaderFile() }
-                .filterNot { it.bookId in pendingDeleteBookIds }
-            val remoteFiles = withContext(Dispatchers.IO) {
-                googleDriveRepository.getFilesOrThrow(accessToken).files.associateBy { it.name }
-            }
-
-            finalMergedBooks.forEach { book ->
-                if (book.sourceFolderUri != null) return@forEach
-                val fileName = sharedCloudBookContentFileName(book.bookId, book.type) ?: return@forEach
-                if (book.isDeleted) {
-                    remoteFiles[fileName]?.id?.let { fileId ->
-                        Timber.d("Deleting from Drive: $fileName")
-                        googleDriveRepository.deleteDriveFile(accessToken, fileId)
-                    }
-                    remoteFiles[cloudPdfAnnotationDriveFileName(book.bookId)]?.id?.let { fileId ->
-                        Timber.d("Deleting annotation bundle from Drive: ${book.bookId}")
-                        googleDriveRepository.deleteDriveFile(accessToken, fileId)
-                    }
-                    bookStore.deleteFilePermanently(listOf(book.bookId))
-                } else if (
-                    book.sourceFolderUri == null &&
-                    book.isAvailable &&
-                    !remoteFiles.containsKey(fileName)
-                ) {
-                    val remoteItem = remoteBooksMap[book.bookId]?.toRecentFileItem()
-                    if (remoteItem == null || shouldUploadLocalBookContent(book, remoteItem)) {
-                        book.getUri()?.path?.let { path ->
-                            val file = File(path)
-                            if (file.exists()) {
-                                Timber.d("Uploading book: ${book.displayName}")
-                                val uploadedFile = googleDriveRepository.uploadFile(
-                                    accessToken, book.bookId, file, book.type
-                                )
-                                if (uploadedFile != null) {
-                                    val contentTimestamp = book.fileContentModifiedTimestamp.takeIf { it > 0L }
-                                        ?: file.lastModified()
-                                    uploadSingleBookMetadata(
-                                        book.copy(
-                                            fileSize = file.length(),
-                                            fileContentModifiedTimestamp = contentTimestamp
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        pendingContentDownloads += book.bookId
-                        logCloudSyncTrace {
-                            "android.full_sync.content_wait_missing_remote book=${book.bookId} " +
-                                "file=$fileName localContentTs=${book.fileContentModifiedTimestamp} " +
-                                "remoteContentTs=${remoteItem.fileContentModifiedTimestamp}"
-                        }
-                    }
-                } else if (!book.isAvailable && remoteFiles.containsKey(fileName)) {
-                    Timber.d("Sync: Triggering auto-download for ${book.displayName}")
-                    val remoteItem = remoteBooksMap[book.bookId]
-                        ?.toRecentFileItem()
-                        ?.copy(displayName = book.displayName)
-                        ?: book
-                    val downloaded = downloadCloudBookFile(accessToken, remoteItem)
-                    if (!downloaded) {
-                        pendingContentDownloads += book.bookId
-                    }
-                } else if (!book.isAvailable) {
-                    pendingContentDownloads += book.bookId
-                }
-            }
-
-            if (pendingContentDownloads.isNotEmpty()) {
-                logCloudSyncTrace {
-                    "android.full_sync.content_pending books=${pendingContentDownloads.joinToString()}"
-                }
-                scheduleCloudContentRetry(pendingContentDownloads)
-            } else {
-                cloudContentRetryJob?.cancel()
-                cloudContentRetryJob = null
-            }
-            syncFonts(currentUser.uid)
-
-            logCloudSyncTrace { "android.full_sync.complete user=${currentUser.uid}" }
-            if (showBanner) {
-                _internalState.update {
-                    it.copy(
-                        isLoading = false, bannerMessage = BannerMessage(appContext.getString(R.string.banner_cloud_sync_complete))
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            if (isCloudFolderTransferFailure(e)) {
-                // Folder transfers own their durable progress/error state. Do
-                // not turn a background folder problem into a misleading
-                // global "Library sync failed" banner; the folder settings
-                // surface and the common cloud-folder log tag are the source
-                // of truth for that pipeline.
-                cloudFolderLogError(
-                    event = "library_sync_error_suppressed",
-                    error = e,
-                    details = "reason=cloud_folder_transfer",
-                )
-                if (showBanner) {
-                    _internalState.update { it.copy(isLoading = false) }
-                }
-                refreshCloudFolderSyncState()
-            } else {
-                logCloudSyncError(e) { "android.full_sync.failed user=${currentUser.uid}" }
-                Timber.tag("AnnotationSync").e(e, "Error during cloud sync")
-                if (showBanner) {
-                    _internalState.update {
-                        it.copy(isLoading = false, errorMessage = appContext.getString(R.string.error_sync_library_failed))
-                    }
-                }
-            }
-        }
-        }
-    }
-
-    private suspend fun downloadAnnotationsForBook(
-        accessToken: String,
-        bookId: String,
-        annotationModifiedTimestamp: Long
-    ) {
-        // We download to a temp location first to inspect the content
-        val tempDownloadFile = File(appContext.cacheDir, "temp_download_${bookId}.json")
-
-        logCloudSyncTrace {
-            "android.sidecar_download.start book=$bookId remoteAnnTs=$annotationModifiedTimestamp temp=${tempDownloadFile.name}"
-        }
-        logCloudAnnotationSyncTrace {
-            "android.download.start book=$bookId remoteAnnTs=$annotationModifiedTimestamp temp=${tempDownloadFile.name}"
-        }
-        Timber.tag("AnnotationSync").d("Attempting download of bundle for $bookId.")
-
-        val didDownload =
-            googleDriveRepository.downloadAnnotationFile(accessToken, bookId, tempDownloadFile)
-
-        if (didDownload && tempDownloadFile.exists()) {
-            logCloudAnnotationSyncTrace {
-                "android.download.success book=$bookId remoteAnnTs=$annotationModifiedTimestamp bytes=${tempDownloadFile.length()}"
-            }
-            logCloudSyncTrace {
-                "android.sidecar_download.success book=$bookId remoteAnnTs=$annotationModifiedTimestamp bytes=${tempDownloadFile.length()}"
-            }
-            Timber.tag("AnnotationSync")
-                .d("Download SUCCESS. Size: ${tempDownloadFile.length()}. Unpacking...")
-
-            try {
-                val jsonString = tempDownloadFile.readText()
-                val appliedAnnotationTimestamp =
-                    annotationModifiedTimestamp.takeIf { it > 0L }
-                        ?: tempDownloadFile.lastModified().takeIf { it > 0L }
-                        ?: 0L
-                Timber.d(
-                    "android.cloud.import.downloaded book=$bookId rawLen=${jsonString.length}"
-                )
-
-                // Determine format
-                val isBundle = try {
-                    val obj = JSONObject(jsonString)
-                    obj.has("version") ||
-                        obj.has(SharedPdfAnnotationSidecarCodec.KEY_PDF_ANNOTATIONS) ||
-                        obj.has("ink") ||
-                        obj.has("text") ||
-                        obj.has("layout") ||
-                        obj.has("textBoxes") ||
-                        obj.has("highlights")
-                } catch (_: Exception) {
-                    false
-                }
-                logCloudAnnotationSyncTrace {
-                    "android.download.inspect book=$bookId isBundle=$isBundle rawBytes=${jsonString.length} " +
-                        "appliedAnnTs=$appliedAnnotationTimestamp rawPreview=${jsonString.take(80).replace('\n', ' ')}"
-                }
-
-                val inkFile = pdfAnnotationRepository.getAnnotationFilePath(bookId)
-                val deletedInkFile = pdfAnnotationRepository.getDeletedAnnotationsFilePath(bookId)
-                val richTextFile = pdfRichTextRepository.getFileForSync(bookId)
-                val layoutFile = pageLayoutRepository.getLayoutFile(bookId)
-                val textBoxFile = pdfTextBoxRepository.getFileForSync(bookId)
-                val highlightFile = pdfHighlightRepository.getFileForSync(bookId)
-
-                inkFile.parentFile?.mkdirs()
-                deletedInkFile.parentFile?.mkdirs()
-                richTextFile.parentFile?.mkdirs()
-                layoutFile.parentFile?.mkdirs()
-                textBoxFile.parentFile?.mkdirs()
-                highlightFile.parentFile?.mkdirs()
-
-                if (isBundle) {
-                    val bundle = JSONObject(
-                        SharedPdfAnnotationSidecarCodec.legacyAndroidDataJsonFromCanonical(jsonString)
-                    )
-                    Timber.d(
-                        "android.cloud.import.bundle book=$bookId hasRichText=${bundle.has("text")} keys=${bundle.keys().asSequence().toList()}"
-                    )
-                    logCloudAnnotationSyncTrace {
-                        "android.download.bundle_keys book=$bookId keys=${bundle.keys().asSequence().toList()} " +
-                            "hasInk=${bundle.has("ink")} hasText=${bundle.has("text")} " +
-                            "hasLayout=${bundle.has("layout")} hasTextBoxes=${bundle.has("textBoxes")} " +
-                            "hasHighlights=${bundle.has("highlights")} " +
-                            "hasDeletedInk=${bundle.has(SharedPdfAnnotationSidecarCodec.KEY_PDF_ANNOTATION_DELETIONS)}"
-                    }
-
-                    fun writeSafe(key: String, file: File) {
-                        if (bundle.has(key)) {
-                            file.parentFile?.mkdirs()
-                            val content = bundle.get(key).toString()
-                            file.writeText(content)
-                            appliedAnnotationTimestamp.takeIf { it > 0L }?.let(file::setLastModified)
-                            logCloudAnnotationSyncTrace {
-                                "android.download.write key=$key book=$bookId bytes=${content.length} " +
-                                    "path=${file.absolutePath.cloudSyncPreview(140)} ts=${file.lastModified()}"
-                            }
-                            if (key == "text") {
-                                Timber.d(
-                                    "android.cloud.import.writeRichText book=$bookId rawLen=${content.length} file=${file.absolutePath}"
-                                )
-                            }
-                        } else {
-                            if (key == "layout") {
-                                logCloudAnnotationSyncTrace {
-                                    "android.download.preserve_missing key=layout book=$bookId " +
-                                        "path=${file.absolutePath.cloudSyncPreview(140)} exists=${file.exists()}"
-                                }
-                                Timber.d(
-                                    "android.cloud.import.preserveMissingLayout book=$bookId file=${file.absolutePath}"
-                                )
-                                return
-                            }
-                            if (key == "text" && file.exists()) {
-                                Timber.d(
-                                    "android.cloud.import.deleteMissingRichText book=$bookId file=${file.absolutePath}"
-                                )
-                            }
-                            if (file.exists()) {
-                                val deleted = file.delete()
-                                logCloudAnnotationSyncTrace {
-                                    "android.download.delete_missing key=$key book=$bookId deleted=$deleted " +
-                                        "path=${file.absolutePath.cloudSyncPreview(140)}"
-                                }
-                            } else {
-                                logCloudAnnotationSyncTrace {
-                                    "android.download.missing_key key=$key book=$bookId path=${file.absolutePath.cloudSyncPreview(140)}"
-                                }
-                            }
-                        }
-                    }
-
-                    writeSafe("ink", inkFile)
-                    writeSafe(SharedPdfAnnotationSidecarCodec.KEY_PDF_ANNOTATION_DELETIONS, deletedInkFile)
-                    writeSafe("text", richTextFile)
-                    writeSafe("layout", layoutFile)
-                    writeSafe("textBoxes", textBoxFile)
-                    writeSafe("highlights", highlightFile)
-
-                    logCloudSyncTrace {
-                        "android.sidecar_download.applied_bundle book=$bookId remoteAnnTs=$annotationModifiedTimestamp " +
-                            "keys=${bundle.keys().asSequence().toList()}"
-                    }
-                    Timber.tag("AnnotationSync").d("Unpacked unified bundle.")
-                } else {
-                    Timber.tag("AnnotationSync").d("Detected legacy format (Ink only).")
-                    inkFile.writeText(jsonString)
-                    appliedAnnotationTimestamp.takeIf { it > 0L }?.let(inkFile::setLastModified)
-                    logCloudAnnotationSyncTrace {
-                        "android.download.write_legacy_ink book=$bookId bytes=${jsonString.length} " +
-                            "path=${inkFile.absolutePath.cloudSyncPreview(140)} ts=${inkFile.lastModified()}"
-                    }
-                    logCloudSyncTrace { "android.sidecar_download.applied_legacy book=$bookId remoteAnnTs=$annotationModifiedTimestamp" }
-                }
-            } catch (e: Exception) {
-                logCloudAnnotationSyncError(e) { "android.download.apply_failed book=$bookId remoteAnnTs=$annotationModifiedTimestamp" }
-                logCloudSyncError(e) { "android.sidecar_download.apply_failed book=$bookId remoteAnnTs=$annotationModifiedTimestamp" }
-                Timber.e(e, "Error unpacking synced annotation data")
-            } finally {
-                tempDownloadFile.delete()
-            }
-        } else {
-            logCloudAnnotationSyncTrace {
-                "android.download.missing book=$bookId remoteAnnTs=$annotationModifiedTimestamp didDownload=$didDownload " +
-                    "tempExists=${tempDownloadFile.exists()} tempBytes=${tempDownloadFile.length()}"
-            }
-            logCloudSyncTrace { "android.sidecar_download.missing book=$bookId remoteAnnTs=$annotationModifiedTimestamp" }
-            Timber.tag("AnnotationSync")
-                .d("FAILURE: No bundle found on Drive for $bookId (or download failed)")
         }
     }
 
@@ -6808,9 +3307,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
-        if (isNewBook) {
-            uploadNewBookAndMetadata(newItem)
-        }
     }
 
     fun setSortOrder(sortOrder: SortOrder) {
@@ -8208,46 +4704,12 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun refreshLibrary() {
-        val syncEnabled = _internalState.value.isSyncEnabled
-        // Cloud placeholders/app-managed roots are reconciled by the
-        // account-scoped worker and must not make the legacy folder worker
-        // show a misleading "no enabled folder" banner.
-        val hasFolder = _internalState.value.syncedFolders.any {
-            it.localSyncEnabled && !it.isCloudPlaceholder
-        }
-
-        if (!syncEnabled && !hasFolder) {
-            Timber.d("Refresh skipped: No sync methods active.")
+        if (_internalState.value.syncedFolders.none { it.localSyncEnabled && !it.isCloudPlaceholder }) {
             _internalState.update { it.copy(isRefreshing = false) }
             return
         }
-
-        viewModelScope.launch {
-            _internalState.update { it.copy(isRefreshing = true) }
-
-            try {
-                if (syncEnabled) {
-                    syncWithCloud(showBanner = false).join()
-                    if (!hasFolder) {
-                        // If no legacy folder worker will be started below,
-                        // still refresh selected/bound cloud-folder roots and
-                        // discover deferred incoming roots from Drive.
-                        enqueueCloudFolderManualRefresh(reason = "library_refresh")
-                    }
-                }
-
-                if (hasFolder) {
-                    syncFolderMetadata(showFeedback = true)
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Refresh failed")
-                _internalState.update { it.copy(isRefreshing = false) }
-            } finally {
-                if (!hasFolder) {
-                    _internalState.update { it.copy(isRefreshing = false) }
-                }
-            }
-        }
+        _internalState.update { it.copy(isRefreshing = true) }
+        syncFolderMetadata(showFeedback = true)
     }
 
     fun clearBookCache() {
@@ -8282,15 +4744,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         resolveFolderBookLocation(item)
                     }
 
-                    if (location.accountId != null &&
-                        (authRepository.getSignedInUser()?.uid?.trim() != location.accountId ||
-                            _internalState.value.currentUser?.uid?.trim() != location.accountId)
-                    ) {
-                        Timber.tag(CLOUD_FOLDER_SYNC_LOG_TAG)
-                            .w("event=book_open_blocked reason=account_changed")
-                        return@launch
-                    }
-
                     if (location.uri == null && location.canConfirmMissing) {
                         Timber.tag("FolderSync")
                             .i("LazyCleanup: File ${item.displayName} missing. Removing.")
@@ -8311,7 +4764,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     if (item.isAvailable) {
                         openBook(location.uri, item.bookId, item.type, item.displayName)
                     } else {
-                        downloadBook(item, openWhenComplete = true)
+                        _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found)) }
                     }
                 }
                 return
@@ -8326,7 +4779,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     return
                 }
             } else {
-                downloadBook(item, openWhenComplete = true)
+                _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found)) }
             }
         }
     }
@@ -8356,7 +4809,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 if (item.isAvailable) {
                     openLibrarySearchHitAtUri(location.uri, item, hit, query)
                 } else {
-                    downloadBook(item, openWhenComplete = true)
+                    _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found)) }
                 }
                 return@launch
             }
@@ -8368,7 +4821,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     return@launch
                 }
             } else {
-                downloadBook(item, openWhenComplete = true)
+                _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found)) }
             }
         }
     }
@@ -8440,31 +4893,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             ?: return FolderBookLocation(null, true)
 
         if (sourceFolderUri.scheme.equals("file", ignoreCase = true)) {
-            val accountId = authRepository.getSignedInUser()?.uid?.trim()
-                ?.takeIf { it.isNotBlank() }
-                ?: return FolderBookLocation(null, false)
-            // A file-backed source folder is an app-private cloud root. If it
-            // is not registered for the active account, do not fall through to
-            // an arbitrary File/DocumentFile path and do not delete the row.
-            if (CloudFolderAppStoragePrefs.rootIdForUri(appContext, accountId, sourceFolderUriString) == null) {
-                return FolderBookLocation(null, false)
-            }
-            val managedFile = CloudFolderAppStoragePrefs.resolveManagedFile(
-                context = appContext,
-                accountId = accountId,
-                sourceFolderUri = sourceFolderUriString,
-                fileUriString = fileUriString,
-            ) ?: return FolderBookLocation(null, false)
-            if (managedFile.exists() && !managedFile.isFile) {
-                // A path-type mismatch is not proof that the indexed book was
-                // deleted. Keep the row so a later repair can report/fix it.
-                return FolderBookLocation(null, false)
-            }
-            return FolderBookLocation(
-                uri = managedFile.takeIf { it.isFile }?.toUri(),
-                canConfirmMissing = true,
-                accountId = accountId,
-            )
+            // An old private root cannot be verified. Keep the row and refuse arbitrary paths.
+            return FolderBookLocation(null, false)
         }
 
         val fileUri = runCatching { fileUriString.toUri() }.getOrNull()
@@ -8494,84 +4924,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         val readerPath = runCatching { File(uri.path!!).canonicalPath }.getOrNull() ?: return null
         val storedPath = runCatching { File(candidateUri.path!!).canonicalPath }.getOrNull() ?: return null
         return candidate.takeIf { readerPath == storedPath }
-    }
-
-    private fun uploadNewBookAndMetadata(book: RecentFileItem) {
-        if (!uiState.value.isSyncEnabled) {
-            logCloudSyncTrace { "android.upload_content.skip reason=sync_disabled ${book.cloudSyncTraceSummary()}" }
-            return
-        }
-
-        if (book.uriString?.startsWith("opds-pse") == true) {
-            logCloudSyncTrace { "android.upload_content.skip reason=opds_stream ${book.cloudSyncTraceSummary()}" }
-            Timber.d("Skipping book content sync for OPDS stream book: ${book.displayName}")
-            return
-        }
-
-        if (book.sourceFolderUri != null) {
-            logCloudSyncTrace { "android.upload_content.skip reason=folder_book ${book.cloudSyncTraceSummary()}" }
-            Timber.d("Skipping book content sync for local folder book: ${book.displayName}")
-            return
-        }
-
-        if (book.isManualOnlyReaderFile()) {
-            logCloudSyncTrace { "android.upload_content.skip reason=manual_only ${book.cloudSyncTraceSummary()}" }
-            Timber.d("Skipping book content sync for manual-only reader file: ${book.displayName}")
-            return
-        }
-
-        viewModelScope.launch {
-            bookContentUploadGate.withPermit {
-                _internalState.update { it.copy(uploadingBookIds = it.uploadingBookIds + book.bookId) }
-                try {
-                    uploadBookContent(book)
-                } finally {
-                    _internalState.update {
-                        it.copy(uploadingBookIds = it.uploadingBookIds - book.bookId)
-                    }
-                }
-            }
-        }
-    }
-
-    private suspend fun uploadBookContent(book: RecentFileItem) {
-        try {
-            logCloudSyncTrace { "android.upload_content.start ${book.cloudSyncTraceSummary()}" }
-            val accessToken = googleDriveRepository.getAccessToken(appContext) ?: run {
-                logCloudSyncTrace { "android.upload_content.skip reason=no_access_token ${book.cloudSyncTraceSummary()}" }
-                return
-            }
-
-            book.getUri()?.path?.let { path ->
-                val file = File(path)
-                if (file.exists()) {
-                    logCloudSyncTrace { "android.upload_content.file book=${book.bookId} path=${path.cloudSyncPreview()} bytes=${file.length()}" }
-                    Timber.d("Uploading newly added book content: ${book.displayName}")
-                    val uploadedFile = googleDriveRepository.uploadFile(
-                        accessToken, book.bookId, file, book.type
-                    )
-                    if (uploadedFile != null) {
-                        logCloudSyncTrace { "android.upload_content.success book=${book.bookId} driveId=${uploadedFile.id}" }
-                        Timber.d("Upload successful, now syncing metadata for ${book.bookId}")
-                        val latestBookState = bookStore.getFileByBookId(book.bookId)
-                        if (latestBookState != null) {
-                            uploadSingleBookMetadata(latestBookState)
-                        } else {
-                            uploadSingleBookMetadata(book)
-                        }
-                    } else {
-                        logCloudSyncTrace { "android.upload_content.failed_null book=${book.bookId}" }
-                        Timber.e("Google Drive upload returned null for ${book.bookId}")
-                    }
-                } else {
-                    logCloudSyncTrace { "android.upload_content.skip reason=file_missing book=${book.bookId} path=${path.cloudSyncPreview()}" }
-                    Timber.w("File for new book upload does not exist at path: $path")
-                }
-            }
-        } catch (e: Exception) {
-            logCloudSyncError(e) { "android.upload_content.failed ${book.cloudSyncTraceSummary()}" }
-            Timber.e(e, "Failed to upload new book content for bookId: ${book.bookId}")
-        }
     }
 
     fun onRecentItemLongPress(item: RecentFileItem) {
@@ -8993,34 +5345,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         persistLibraryLandingState()
     }
 
-    private fun syncShelfChangeToFirestore(shelfId: String) {
-        if (!uiState.value.isSyncEnabled) return
-        val currentUser = uiState.value.currentUser ?: return
-
-        viewModelScope.launch(Dispatchers.IO) {
-            val db = io.github.fpqc.doxa.data.AppDatabase.getDatabase(appContext)
-            val shelf = db.shelfDao().getShelfById(shelfId) ?: return@launch
-            if (shelf.isSmart) return@launch
-            val crossRefs = db.shelfDao().getCrossRefsForShelf(shelfId)
-            val manualOnlyBookIds = bookStore.getAllFilesForSync()
-                .filter { it.isManualOnlyReaderFile() }
-                .mapTo(mutableSetOf()) { it.bookId }
-            val bookIds = crossRefs.map { it.bookId }
-                .filterNot { it in manualOnlyBookIds }
-
-            val shelfMetadata = ShelfMetadata(
-                shelfId = shelf.id,
-                name = shelf.name,
-                bookIds = bookIds,
-                isDeleted = shelf.isDeleted,
-                lastModifiedTimestamp = shelf.updatedAt
-            )
-
-            val deviceId = getInstallationId()
-            firestoreRepository.syncShelf(currentUser.uid, shelfMetadata, deviceId)
-        }
-    }
-
     fun dismissAddBooksToShelf() {
         _internalState.update {
             it.copy(shelfState = it.shelfState.reduce(AppShelfAction.AddBooksDismissed))
@@ -9074,20 +5398,11 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     fun deleteContextualItemsPermanently() {
         val requestState = _internalState.value
         val itemsToRemove = requestState.contextualActionItems
-        // Capture the account at click time. Reading currentUser only after
-        // launching work can associate an old selection with a newly signed-in
-        // account.
-        val requestedSyncEnabled = requestState.isSyncEnabled
-        val requestedAccountId = requestState.currentUser?.uid?.trim()
-            ?.takeIf { it.isNotBlank() }
         if (itemsToRemove.isNotEmpty()) {
             _internalState.update { it.withClearedLibraryBookSelection() }
 
             viewModelScope.launch {
                 val (folderBooks, managedBooks) = itemsToRemove.partition { it.sourceFolderUri != null }
-                var managedDeletionSucceeded = true
-                var remoteDeletionQueued = false
-
                 withContext(Dispatchers.IO) {
                     if (folderBooks.isNotEmpty()) {
                         Timber.d("Processing ${folderBooks.size} folder books for deletion.")
@@ -9141,114 +5456,16 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     }
 
                     if (managedBooks.isNotEmpty()) {
-                        val cloudRequestStillValid = requestedSyncEnabled &&
-                            requestedAccountId != null &&
-                            _internalState.value.isSyncEnabled &&
-                            _internalState.value.currentUser?.uid?.trim() == requestedAccountId &&
-                            authRepository.getSignedInUser()?.uid?.trim() == requestedAccountId
-
-                        if (requestedSyncEnabled && !cloudRequestStillValid) {
-                            managedDeletionSucceeded = false
-                            _internalState.update {
-                                it.copy(
-                                    isLoading = false,
-                                    errorMessage = appContext.getString(R.string.error_clear_all_data),
-                                )
-                            }
-                        } else if (cloudRequestStillValid) {
-                            _internalState.update {
-                                it.copy(
-                                    bannerMessage = BannerMessage(appContext.getString(R.string.banner_deleting_all_devices))
-                                )
-                            }
-                            try {
-                                // Revalidate after waiting for the account
-                                // barrier; a sign-out/account switch while a
-                                // full sync was in progress must not retarget
-                                // this selection.
-                                val accountId = requireNotNull(requestedAccountId)
-                                CloudBookSyncBarrier.withAccountLock(accountId) {
-                                    check(
-                                        _internalState.value.isSyncEnabled &&
-                                            _internalState.value.currentUser?.uid?.trim() == requestedAccountId &&
-                                            authRepository.getSignedInUser()?.uid?.trim() == requestedAccountId
-                                    ) { "Account changed while deleting cloud books" }
-
-                                    val cloudItems = managedBooks.filterNot(RecentFileItem::isManualOnlyReaderFile)
-                                    val localOnlyItems = managedBooks.filter(RecentFileItem::isManualOnlyReaderFile)
-                                    if (localOnlyItems.isNotEmpty()) {
-                                        localOnlyItems.forEach { item ->
-                                            cleanupBookDataLocally(item.bookId)
-                                            bookStore.deleteFilePermanently(listOf(item.bookId))
-                                        }
-                                    }
-                                    if (cloudItems.isNotEmpty()) {
-                                        // Persist before touching the local rows. A
-                                        // crash, process death, or missing token
-                                        // leaves these account-scoped intents for
-                                        // the WorkManager retry path.
-                                        check(
-                                            cloudBookDeletePersistence.enqueue(
-                                                accountId,
-                                                cloudItems.map { item ->
-                                                    CloudBookTombstone(
-                                                        bookId = item.bookId,
-                                                        type = item.type.name,
-                                                        deletedAt = System.currentTimeMillis(),
-                                                    )
-                                                },
-                                            )
-                                        ) { "Unable to persist cloud-book deletion intent" }
-                                        remoteDeletionQueued = true
-                                        // Local visibility is intentionally
-                                        // finalized immediately while the
-                                        // remote worker runs asynchronously.
-                                        bookStore.deleteFilePermanently(cloudItems.map { it.bookId })
-
-                                        runCatching {
-                                            CloudBookDeleteWorker.enqueue(appContext, accountId)
-                                        }.onFailure { error ->
-                                            // The queue remains durable; the
-                                            // next sync/startup pass schedules it.
-                                            Timber.e(error, "Unable to schedule cloud-book deletion worker")
-                                        }
-                                    }
-                                }
-
-                                _internalState.update {
-                                    it.copy(
-                                        bannerMessage = BannerMessage(appContext.getString(R.string.banner_deleting_all_devices))
-                                    )
-                                }
-                            } catch (e: Exception) {
-                                Timber.e(e, "Error during permanent deletion")
-                                managedDeletionSucceeded = false
-                                _internalState.update {
-                                    it.copy(
-                                        errorMessage = appContext.getString(R.string.error_cloud_delete_pending)
-                                    )
-                                }
-                            }
-                        } else {
-                            bookStore.deleteFilePermanently(managedBooks.map { it.bookId })
-                            managedBooks.forEach { item ->
-                                cleanupBookDataLocally(item.bookId)
-                            }
-                        }
+                        bookStore.deleteFilePermanently(managedBooks.map { it.bookId })
+                        managedBooks.forEach { cleanupBookDataLocally(it.bookId) }
                     }
                 }
 
-                if (managedDeletionSucceeded) {
-                    val totalRemoved = folderBooks.size + managedBooks.size
-                    _internalState.update {
-                        it.copy(
-                            bannerMessage = if (remoteDeletionQueued) {
-                                BannerMessage(appContext.getString(R.string.banner_deleting_all_devices))
-                            } else {
-                                BannerMessage(appContext.resources.getQuantityString(R.plurals.banner_books_removed_library, totalRemoved, totalRemoved))
-                            }
-                        )
-                    }
+                val count = itemsToRemove.size
+                _internalState.update {
+                    it.copy(bannerMessage = BannerMessage(appContext.resources.getQuantityString(
+                        R.plurals.banner_books_removed_library, count, count
+                    )))
                 }
             }
         } else {
@@ -9265,9 +5482,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     override fun onCleared() {
         super.onCleared()
-        CloudFolderHeadListenerCoordinator.clearEligibility(appContext)
         prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
-        firestoreRepository.removeListener(feedbackListener)
         comics.close()
 
         if (ttsControllerDelegate.isInitialized()) ttsController.release()
@@ -9481,10 +5696,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         "savedUri=${savedItem?.uriString}"
                 )
 
-                if (uiState.value.isSyncEnabled && savedItem != null) {
-                    uploadSingleBookMetadata(savedItem)
-                }
-
                 if (savedItem?.sourceFolderUri != null) {
                     launch(Dispatchers.IO) {
                         val metadataSaved = folderMirrorStore.syncLocalMetadataToFolder(bookId, force = true)
@@ -9675,10 +5886,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         prefs.edit { putString(KEY_CUSTOM_APP_THEMES, jsonArray.toString()) }
     }
 
-    suspend fun getAuthToken(): String? {
-        return authRepository.getIdToken()
-    }
-
     suspend fun detectComicPanels(bitmap: Bitmap, context: Context) = comics.detectComicPanels(bitmap, context)
 
     suspend fun detectSpeechBubbles(bitmap: Bitmap, context: Context) = comics.detectSpeechBubbles(bitmap, context)
@@ -9699,8 +5906,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         internal const val KEY_SHELF_TIMESTAMP_PREFIX = "shelf_timestamp_"
         internal const val KEY_SHELF_DELETED_PREFIX = "shelf_deleted_"
         private const val KEY_ADD_BOOKS_SOURCE = "add_books_source"
-        private const val KEY_LAST_SYNC_TIMESTAMP = "last_sync_timestamp"
-        private const val KEY_INSTALLATION_ID = "installation_id"
         private const val KEY_APP_OPEN_COUNT = "app_open_count"
         internal const val KEY_SYNCED_FOLDER_URI = "synced_folder_uri"
         internal const val KEY_LAST_FOLDER_SCAN_TIME = "last_folder_scan_time"
@@ -9728,19 +5933,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         private const val KEY_APP_FONT_CUSTOM_ID = "app_font_custom_id"
         private const val KEY_CUSTOM_APP_THEMES = "custom_app_themes"
 
-        private const val MAX_CONCURRENT_BOOK_CONTENT_UPLOADS = 2
 
         /** Cache-dir prefix of an OPDS stream extraction; must match the creation sites. */
         private const val OPDS_STREAM_CACHE_PREFIX = "opds_stream_"
 
         val SUPPORTED_MIME_TYPES = SharedFileCapabilities.androidFilePickerMimeTypes.toTypedArray()
     }
-}
-
-private fun RecentFileItem.isManualOnlyReaderFile(): Boolean {
-    return isManualOnlyReaderFileName(displayName)
-}
-
-private fun BookMetadata.isManualOnlyReaderFile(): Boolean {
-    return isManualOnlyReaderFileName(displayName)
 }

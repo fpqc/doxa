@@ -93,17 +93,11 @@ class MyApplication : Application(), SingletonImageLoader.Factory, Configuration
         }
         io.github.fpqc.doxa.shared.AnnotationIds.install(installation.readText())
         registerSharedAndroidMobileApplicationContext(this)
-        // Pro installs Play Integrity (debug: debug provider); OSS is a no-op.
-        installAppCheck()
         installSharedAndroidMobileEpubTtsFactory(
             SharedAndroidMobileEpubTtsFactory(::SharedMobileEpubTtsAdapter)
         )
         installSharedAndroidPdfOcrAdapter(SharedMobilePdfOcrAdapter)
         AndroidBackupRestoreCoordinator.start(this)
-        // The coordinator uses application lifecycle callbacks only; it never
-        // retains an Activity.  MainViewModel supplies the signed-in Pro and
-        // sync-enabled eligibility once Firebase entitlement is known.
-        CloudFolderHeadListenerCoordinator.install(this)
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }

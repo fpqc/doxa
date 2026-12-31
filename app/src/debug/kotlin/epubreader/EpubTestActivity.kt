@@ -24,7 +24,6 @@ class EpubTestActivity : ComponentActivity() {
                 initialLocator = null,
                 initialCfi = null,
                 initialBookmarksJson = null,
-                isProUser = false,
                 onNavigateBack = {},
                 onOpenAppSettings = {},
                 onSavePosition = { _, _, _, _ -> },

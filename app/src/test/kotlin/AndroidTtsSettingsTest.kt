@@ -25,26 +25,9 @@ class AndroidTtsSettingsTest {
     )
 
     @Test
-    fun `an OSS build without a BYOK key has no cloud engine`() {
-        assertTrue(androidTtsSettingsDeviceOnly(isOssFlavor = true, byokCloudTtsAvailable = false))
-    }
-
-    @Test
-    fun `an OSS build with a BYOK key keeps the cloud tabs`() {
-        assertFalse(androidTtsSettingsDeviceOnly(isOssFlavor = true, byokCloudTtsAvailable = true))
-    }
-
-    @Test
-    fun `pro builds always keep the cloud tabs`() {
-        assertFalse(androidTtsSettingsDeviceOnly(isOssFlavor = false, byokCloudTtsAvailable = false))
-        assertFalse(androidTtsSettingsDeviceOnly(isOssFlavor = false, byokCloudTtsAvailable = true))
-    }
-
-    @Test
     fun `only BYOK Gemini falls back to the prebuilt voice list`() {
         assertTrue(androidTtsCloudCatalogIsStaticGemini(CloudTtsBackend.GEMINI_BYOK))
         assertFalse(androidTtsCloudCatalogIsStaticGemini(CloudTtsBackend.FISH_BYOK))
-        assertFalse(androidTtsCloudCatalogIsStaticGemini(CloudTtsBackend.WORKER))
         assertFalse(androidTtsCloudCatalogIsStaticGemini(CloudTtsBackend.UNAVAILABLE))
     }
 

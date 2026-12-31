@@ -25,12 +25,11 @@ class StartupDeferralPolicyTest {
     }
 
     @Test
-    fun `remote config and billing init are deferred off main`() {
+    fun `retired account services are absent from startup`() {
         val source = readMainViewModelSource()
-        val initBody = source.substringAfter("init {").substringBefore("private fun persistReaderSession")
-        assertTrue(initBody.contains("remoteConfigRepository.init()"))
-        assertTrue(initBody.contains("billingClientWrapper.initializeConnection()"))
-        assertTrue(initBody.contains("delay(2000)"))
+        for (service in listOf("remoteConfigRepository", "billingClientWrapper", "firestoreRepository", "authRepository")) {
+            assertFalse(service, source.contains(service))
+        }
     }
 
     @Test
@@ -51,14 +50,12 @@ class StartupDeferralPolicyTest {
     }
 
     @Test
-    fun `update check is deferred off activity creation`() {
+    fun `activity gates the splash screen on startup readiness`() {
         val source = File("src/main/kotlin/MainActivity.kt")
             .takeIf { it.isFile }
             ?.readText()
             ?: File("app/src/main/kotlin/MainActivity.kt").readText()
-        assertTrue(source.contains("delay(3000)"))
-        assertTrue(source.contains("checkForUpdates"))
-        assertTrue(source.contains("setKeepOnScreenCondition"))
+        assertTrue(source.contains("setKeepOnScreenCondition { !viewModel.startupGatePassed.value }"))
     }
 
     private fun readMainViewModelSource(): String {

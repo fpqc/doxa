@@ -8948,9 +8948,9 @@ private fun ReaderIosApp(
                                     "Pick the voice used for read aloud. The model above decides which engine speaks.",
                                 ),
                                 keySavedMessage = readerString("ai_settings_key_saved", "key saved."),
-                                backendStatusSignedIn = bridge.accountState.uid != null,
-                                backendStatusHasToken = !bridge.accountState.authToken.isNullOrBlank(),
-                                backendStatusHasWorkerUrl = IOS_READER_AI_WORKER_URL.isNotBlank(),
+                                fallbackVoiceStatus = if (bridge.accountState.uid != null &&
+                                    !bridge.accountState.authToken.isNullOrBlank() && IOS_TTS_WORKER_URL.isNotBlank()
+                                ) "No key for this model, so your wallet pays per chunk." else null,
                             ),
                             onBackClick = { utilityScreen = null },
                             onSaveKey = { provider, key ->

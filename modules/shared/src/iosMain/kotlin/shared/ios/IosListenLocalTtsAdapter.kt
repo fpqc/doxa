@@ -86,7 +86,6 @@ internal class IosListenLocalTtsAdapter(
         playbackSource: String?,
         totalChapters: Int,
         continueSession: Boolean,
-        authToken: String?,
     ) = unsupported("start")
 
     override fun pause() = unsupported("pause")

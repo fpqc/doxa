@@ -40,12 +40,14 @@ class ReaderMetadataPersistenceTest {
 
     @Test fun intervalBatchesRepeatedChangesAndSkipsClosedBooks() = runTest {
         val sent = mutableListOf<String>()
-        val batch = ReaderMetadataFlushes(this, {}, { "test" }) { id, reason -> sent.add("$id/$reason") }
+        val dirty = mutableListOf<String>()
+        val batch = ReaderMetadataFlushes(this, { dirty.add(it) }) { id, reason -> sent.add("$id/$reason") }
         batch.schedule("one", "bookmarks")
         batch.schedule("two", "highlights")
         batch.remove("two")
         testScheduler.advanceTimeBy(CLOUD_READING_POSITION_FLUSH_INTERVAL_MILLIS / 2)
         batch.schedule("one", "position")
+        assertEquals(listOf("one", "two", "one"), dirty)
         testScheduler.advanceTimeBy(CLOUD_READING_POSITION_FLUSH_INTERVAL_MILLIS / 2)
         assertTrue(sent.isEmpty())
         testScheduler.runCurrent()
@@ -55,7 +57,7 @@ class ReaderMetadataPersistenceTest {
     @Test fun overlappingFlushLeavesNewEditsAndRetriesForTheNextBatch() = runTest {
         val release = CompletableDeferred<Unit>()
         val sent = mutableListOf<String>()
-        val batch = ReaderMetadataFlushes(this, {}, { "test" }) { id, reason ->
+        val batch = ReaderMetadataFlushes(this, {}) { id, reason ->
             sent.add("$id/$reason")
             release.await()
         }

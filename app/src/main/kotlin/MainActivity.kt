@@ -27,7 +27,6 @@ import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Box
@@ -45,14 +44,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
-import io.github.fpqc.doxa.data.PlatformFeaturesRepository
 import io.github.fpqc.doxa.shared.EInkAppearance
 import io.github.fpqc.doxa.shared.readAndroidEInkDisplayProfile
 import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
 import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
 import io.github.fpqc.doxa.ui.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -68,12 +65,6 @@ import androidx.compose.ui.Alignment
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
-import io.github.fpqc.doxa.tts.ACTION_OPEN_TTS_SESSION
-import io.github.fpqc.doxa.tts.EXTRA_TTS_BOOK_ID
-import io.github.fpqc.doxa.tts.EXTRA_TTS_CHAPTER_INDEX
-import io.github.fpqc.doxa.tts.EXTRA_TTS_PAGE_INDEX
-import io.github.fpqc.doxa.tts.EXTRA_TTS_SOURCE_CFI
-import io.github.fpqc.doxa.tts.EXTRA_TTS_START_OFFSET
 import io.github.fpqc.doxa.tts.toMobileTtsHandoffRequest
 import io.github.fpqc.doxa.shared.ExternalDocumentIntakeRequest
 import io.github.fpqc.doxa.shared.ExternalDocumentOpenMode
@@ -85,17 +76,8 @@ import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
 open class MainActivity : AppCompatActivity() {
 
     private val viewModel: MainViewModel by viewModels()
-    private lateinit var platformFeaturesRepository: PlatformFeaturesRepository
     private val isTemporaryExternalOpen: Boolean
         get() = intent?.getBooleanExtra(EXTRA_TEMPORARY_EXTERNAL_OPEN, false) == true
-
-    private val updateLauncher = registerForActivityResult(
-        ActivityResultContracts.StartIntentSenderForResult()
-    ) { result ->
-        if (result.resultCode != RESULT_OK) {
-            Timber.e("Update flow failed! Result code: ${result.resultCode}")
-        }
-    }
 
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
@@ -124,15 +106,8 @@ open class MainActivity : AppCompatActivity() {
             io.github.fpqc.doxa.epubreader.TurnTrial.configure(intent.getStringExtra("doxaTurnTrial"))
         }
 
-        platformFeaturesRepository = PlatformFeaturesRepository(this)
         DebugFpsStore.init(applicationContext)
         DebugMarketingThemeStore.init(applicationContext)
-
-        lifecycleScope.launch {
-            viewModel.reviewRequestEvent.collect {
-                platformFeaturesRepository.requestReview(this@MainActivity)
-            }
-        }
 
         lifecycleScope.launch {
             viewModel.temporaryExternalOpenFinished.collect {
@@ -144,16 +119,6 @@ open class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState == null) {
             handleIntent(intent)
-        }
-
-        // Play update IPC stays off the critical path: first paint happens
-        // first, then the update check runs. Users see the update dialog a
-        // few seconds later instead of racing startup.
-        lifecycleScope.launch(Dispatchers.IO) {
-            delay(3000)
-            runCatching {
-                platformFeaturesRepository.checkForUpdates(this@MainActivity, updateLauncher)
-            }
         }
 
         setContent {

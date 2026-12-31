@@ -261,8 +261,6 @@ internal fun PdfPageComposable(
     // bitmap-space coords when a tap lands inside page content. Return true
     // to consume (bars stay put while editing). Null everywhere else.
     onRichTextTap: ((pageIndex: Int, xInBitmapPx: Float, yInBitmapPx: Float, bitmapWidthPx: Float, bitmapHeightPx: Float) -> Boolean)? = null,
-    isProUser: Boolean,
-    onShowDictionaryUpsellDialog: () -> Unit,
     onWordSelectedForAiDefinition: (String) -> Unit,
     onTranslateText: (String) -> Unit,
     onSearchText: (String) -> Unit,
@@ -4540,22 +4538,6 @@ internal fun PdfPageComposable(
                                 }
                             }
                         },
-                        onShowUpsellDialog = {
-                            onShowDictionaryUpsellDialog()
-                            customMenuState = null
-                            selectionCharRange.value = null
-                            coroutineScope.launch {
-                                updateSelectionVisuals(
-                                    pdfDocumentItem,
-                                    pdfPageIndex,
-                                    null,
-                                    actualBitmapWidthPx,
-                                    actualBitmapHeightPx,
-                                    currentPageRotation
-                                )
-                            }
-                        },
-                        isProUser = isProUser,
                         isBookmarked = isBookmarked,
                         onBookmarkClick = onBookmarkClick,
                         centeringPaddingTop = centeringPaddingTop,

@@ -4,7 +4,6 @@ package io.github.fpqc.doxa
 
 import io.github.fpqc.doxa.shared.ReaderAiByokSettings as AiByokSettings
 
-import io.github.fpqc.doxa.shared.hasByokModel
 import io.github.fpqc.doxa.shared.isFishVoiceListCacheFresh
 
 import io.github.fpqc.doxa.shared.ReaderAiModelOption as AiModelOption
@@ -33,14 +32,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-
-const val aiServerBasePath = BuildConfig.AI_WORKER_URL
-const val summarizeEndpoint = "/summarize"
-const val summarizationUrl = aiServerBasePath + summarizeEndpoint
-const val defineEndpoint = "/define"
-const val aiDefinitionUrl = aiServerBasePath + defineEndpoint
-const val recapEndpoint = "/recap"
-const val recapUrl = aiServerBasePath + recapEndpoint
 
 const val PREF_NATIVE_TTS_VOICE = "native_tts_voice_name"
 internal const val AI_PREFS_NAME = "ai_byok_prefs"
@@ -246,36 +237,16 @@ fun hasAiByokKey(context: Context): Boolean {
     return settings.geminiKey.isNotBlank() || settings.groqKey.isNotBlank() || settings.fishKey.isNotBlank()
 }
 
-/**
- * iOS parity: a configured BYOK model+key overrides the credited worker
- * for that feature, even on Pro builds.
- */
-internal fun isByokModelReady(context: Context, feature: AiFeature): Boolean {
-    return loadAiByokSettings(context).hasByokModel(feature)
-}
-
 @Suppress("KotlinConstantConditions")
 fun areReaderAiFeaturesEnabled(context: Context): Boolean {
     if (loadHideReaderAiFeatures(context)) return false
-    if (BuildConfig.IS_PRO) return true
     return !BuildConfig.IS_OFFLINE && hasAiByokKey(context)
 }
 
 @Suppress("KotlinConstantConditions")
 fun isByokCloudTtsAvailable(context: Context): Boolean {
     val settings = loadAiByokSettings(context)
-    return !BuildConfig.IS_PRO &&
-            !BuildConfig.IS_OFFLINE &&
-            settings.isAnyByokTtsAvailable
-}
-
-/**
- * True when the user's own key covers cloud TTS (key + TTS model picked),
- * on any flavor. TtsService already prefers BYOK over the credited worker,
- * so callers use this to skip credit upsells the user will never hit.
- */
-internal fun isByokTtsReady(context: Context): Boolean {
-    return loadAiByokSettings(context).isAnyByokTtsAvailable
+    return !BuildConfig.IS_OFFLINE && settings.isAnyByokTtsAvailable
 }
 
 fun aiModelById(id: String): AiModelOption? {
@@ -483,55 +454,5 @@ internal fun fishLanguages(array: org.json.JSONArray?): List<String> {
         for (i in 0 until array.length()) {
             array.optString(i).takeIf { it.isNotBlank() }?.let(::add)
         }
-    }
-}
-
-/**
- * Fetches the server-pinned Fish voice catalog for credited Cloud TTS
- * (worker GET /v2/voices). Empty when the worker URL is unset or the call fails.
- */
-suspend fun fetchCloudFishVoices(workerBaseUrl: String, firebaseToken: String?): List<FishVoice> {
-    val base = workerBaseUrl.trim().removeSuffix("/")
-    if (base.isBlank() || firebaseToken.isNullOrBlank()) return emptyList()
-    // The worker response carries no per-user data (auth only gates access),
-    // so it is cached by base URL, not by token. Empty results are never cached.
-    val cacheKey = "worker:$base"
-    cachedFishVoices(cacheKey)?.let { return it }
-    return try {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val client = okhttp3.OkHttpClient.Builder()
-                .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-                .build()
-            val requestBuilder = okhttp3.Request.Builder()
-                .url("$base/v2/voices")
-                .header("Authorization", "Bearer $firebaseToken")
-                .get()
-            // Attestation (omitted when unavailable; the server logs the miss).
-            appCheckHeaderMap().forEach { (name, value) -> requestBuilder.header(name, value) }
-            val response = client.newCall(requestBuilder.build()).execute()
-            response.use {
-                if (!it.isSuccessful) return@withContext emptyList()
-                val voices = org.json.JSONObject(it.body?.string().orEmpty()).optJSONArray("voices")
-                    ?: return@withContext emptyList()
-                val out = mutableListOf<FishVoice>()
-                for (i in 0 until voices.length()) {
-                    val item = voices.optJSONObject(i) ?: continue
-                    val referenceId = item.optString("reference_id").ifBlank { item.optString("id") }
-                    if (referenceId.isBlank()) continue
-                    out += FishVoice(
-                        id = item.optString("id").ifBlank { referenceId },
-                        referenceId = referenceId,
-                        title = item.optString("name").ifBlank { item.optString("title").ifBlank { referenceId } },
-                        description = item.optString("description"),
-                        languages = fishLanguages(item.optJSONArray("languages")),
-                        sampleAudioUrl = item.optString("sample_audio")
-                    )
-                }
-                out.also { if (it.isNotEmpty()) storeFishVoices(cacheKey, it) }
-            }
-        }
-    } catch (e: Exception) {
-        Timber.w(e, "Failed to fetch cloud Fish voices")
-        emptyList()
     }
 }

@@ -1127,43 +1127,19 @@ class ReaderExtrasModelsTest {
     }
 
     @Test
-    fun `backend resolution prefers a byok key over spending credits`() {
-        val worker = mapOf(true to true, false to false)
-        for (signedIn in worker.keys) for (token in worker.keys) {
-            val available = signedIn && token
-            val signedInArg = signedIn
-            val tokenArg = token
-            // Fish key wins over a Gemini key and over the worker.
-            assertEquals(
-                CloudTtsBackend.FISH_BYOK,
-                resolveCloudTtsBackend(
-                    settings = ReaderAiByokSettings(fishKey = "f", geminiKey = "g", ttsModel = FISH_TTS_MODEL_ID),
-                    isSignedIn = signedInArg,
-                    hasAuthToken = tokenArg,
-                    hasWorkerUrl = true,
-                ),
-            )
-            // Gemini key next.
-            assertEquals(
-                CloudTtsBackend.GEMINI_BYOK,
-                resolveCloudTtsBackend(
-                    settings = ReaderAiByokSettings(geminiKey = "g", ttsModel = GEMINI_TTS_MODEL_LITE_ID),
-                    isSignedIn = signedInArg,
-                    hasAuthToken = tokenArg,
-                    hasWorkerUrl = true,
-                ),
-            )
-            // No keys: the wallet-backed worker, and nothing without auth.
-            assertEquals(
-                if (available) CloudTtsBackend.WORKER else CloudTtsBackend.UNAVAILABLE,
-                resolveCloudTtsBackend(
-                    settings = ReaderAiByokSettings(ttsModel = FISH_TTS_MODEL_ID),
-                    isSignedIn = signedInArg,
-                    hasAuthToken = tokenArg,
-                    hasWorkerUrl = true,
-                ),
-            )
-        }
+    fun `cloud speech requires a key matching the selected model`() {
+        assertEquals(
+            CloudTtsBackend.FISH_BYOK,
+            resolveCloudTtsBackend(ReaderAiByokSettings(fishKey = "f", geminiKey = "g", ttsModel = FISH_TTS_MODEL_ID)),
+        )
+        assertEquals(
+            CloudTtsBackend.GEMINI_BYOK,
+            resolveCloudTtsBackend(ReaderAiByokSettings(geminiKey = "g", ttsModel = GEMINI_TTS_MODEL_LITE_ID)),
+        )
+        assertEquals(
+            CloudTtsBackend.UNAVAILABLE,
+            resolveCloudTtsBackend(ReaderAiByokSettings(ttsModel = FISH_TTS_MODEL_ID)),
+        )
     }
 
     @Test
@@ -1172,24 +1148,16 @@ class ReaderExtrasModelsTest {
             CloudTtsBackend.GEMINI_BYOK,
             resolveCloudTtsBackend(
                 settings = ReaderAiByokSettings(geminiKey = "g", ttsModel = GEMINI_CLOUD_TTS_MODEL_ID),
-                isSignedIn = false,
-                hasAuthToken = false,
-                hasWorkerUrl = false,
             ),
         )
     }
 
     @Test
     fun `a model with no matching key is not treated as byok`() {
-        // Fish model selected but only a Gemini key saved: Android falls
-        // through to the worker, it does not synthesize with the wrong key.
         assertEquals(
             CloudTtsBackend.UNAVAILABLE,
             resolveCloudTtsBackend(
                 settings = ReaderAiByokSettings(geminiKey = "g", ttsModel = FISH_TTS_MODEL_ID),
-                isSignedIn = false,
-                hasAuthToken = false,
-                hasWorkerUrl = false,
             ),
         )
     }

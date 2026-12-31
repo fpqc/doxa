@@ -360,7 +360,6 @@ fun AiDefinitionPopup(
     onDismiss: () -> Unit,
     isMainTtsActive: Boolean = false,
     onOpenExternalDictionary: () -> Unit,
-    getAuthToken: suspend () -> String?
 ) {
     val ttsController = rememberTtsController()
     val ttsState by ttsController.ttsState.collectAsState()
@@ -453,7 +452,6 @@ fun AiDefinitionPopup(
                                         }
                                         if (chunks.isNotEmpty()) {
                                             scope.launch {
-                                                val token = getAuthToken()
                                                 ttsController.start(
                                                     chunks = chunks,
                                                     bookTitle = aiDefinitionTitle,
@@ -461,7 +459,6 @@ fun AiDefinitionPopup(
                                                     coverImageUri = null,
                                                     ttsMode = loadTtsMode(context),
                                                     playbackSource = "POPUP",
-                                                    authToken = token
                                                 )
                                             }
                                         }

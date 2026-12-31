@@ -122,7 +122,6 @@ const val KEY_TTS_MODE = "KEY_TTS_MODE"
 const val KEY_WORD_TIMESTAMPS = "KEY_WORD_TIMESTAMPS"
 const val KEY_WORD_OFFSETS = "KEY_WORD_OFFSETS"
 const val KEY_PLAYBACK_SOURCE = "KEY_PLAYBACK_SOURCE"
-const val KEY_AUTH_TOKEN = "KEY_AUTH_TOKEN"
 const val KEY_CHAPTER_INDEX = "KEY_CHAPTER_INDEX"
 const val KEY_TOTAL_CHAPTERS = "KEY_TOTAL_CHAPTERS"
 const val KEY_CONTINUE_SESSION = "KEY_CONTINUE_SESSION"
@@ -195,7 +194,7 @@ internal fun estimateTtsNotificationDurationMs(
 class TtsPlaybackManager(
     context: Context,
     private val player: Player,
-    private val generateAudioChunk: suspend (bookTitle: String, chapterTitle: String?, chunkIndex: Int, totalChunks: Int, textChunk: String, speakerId: String, mode: TtsMode, authToken: String?) -> TtsAudioData,
+    private val generateAudioChunk: suspend (bookTitle: String, chapterTitle: String?, chunkIndex: Int, totalChunks: Int, textChunk: String, speakerId: String, mode: TtsMode) -> TtsAudioData,
     private val onResetContext: () -> Unit,
     // The continuation flag lets the service skip the "preparing" notification swap on a chapter
     // hand-off: the media notification is already up, and replacing it there is what makes OEM
@@ -218,7 +217,6 @@ class TtsPlaybackManager(
         NO_DEFERRED_TRANSITION_PREFETCH_GENERATION
     )
     private var lastPrefetchIndex = -1
-    private var currentAuthToken: String? = null
     private val loadedChunks: MutableSet<Int> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
     private val chunkStreamIds = java.util.concurrent.ConcurrentHashMap<Int, String>()
     private val skippedChunks: MutableSet<Int> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
@@ -269,9 +267,6 @@ class TtsPlaybackManager(
         val ttsMode: String = TtsMode.CLOUD.name,
         val transcriptStartIndex: Int = 0,
         val transcriptChunks: List<String> = emptyList(),
-        // USD session spend (credited Cloud TTS only; BYOK/native stay 0).
-        // Accumulated from the worker's X-Tts-Cost-Micros header per chunk.
-        val cloudSessionSpendMicros: Long = 0L
     )
 
     private val initialSpeakerId = loadTtsSpeaker(appContext)
@@ -348,13 +343,11 @@ class TtsPlaybackManager(
         pitch: Float,
         ttsMode: TtsMode,
         speakerId: String,
-        authToken: String?
     ) {
         val args = Bundle().apply {
             putBoolean(KEY_CONTINUE_SESSION, continueSession)
             putFloat("playback_speed", speechRate)
             putFloat("playback_pitch", pitch)
-            authToken?.takeIf { it.isNotBlank() }?.let { putString(KEY_AUTH_TOKEN, it) }
         }
         handleStartTts(
             chunks = content.chunks,
@@ -561,8 +554,6 @@ class TtsPlaybackManager(
                 val playbackSource = args.getString(KEY_PLAYBACK_SOURCE)
                 val ttsMode = resolveTtsModeForCurrentBuild(appContext, ttsModeName)
 
-                val authToken = args.getString(KEY_AUTH_TOKEN)
-                Timber.tag("TTS_CLOUD_DIAG").d("TtsPlaybackManager received START. Token present: ${!authToken.isNullOrBlank()}")
                 handleStartTts(chunks, speakerId, bookId, bookTitle, chapterTitle, coverImageUri, chapterIndex, totalChapters, pageIndex, startChunkIndex, ttsMode, playbackSource, args)
             }
             STOP_TTS_COMMAND -> {
@@ -1584,7 +1575,6 @@ class TtsPlaybackManager(
         ReaderSpeechRequests.sessionStarting(bookId, playbackSource, args.containsKey(KEY_READER_REQUEST))
         MediaButtonRouting.recordPlaybackService(appContext, TtsService::class.java.name)
 
-        val authToken = args.getString(KEY_AUTH_TOKEN)
         val continueSession = args.getBoolean(KEY_CONTINUE_SESSION, false)
         val speed = args.getFloat("playback_speed", 1f)
         val pitch = args.getFloat("playback_pitch", 1f)
@@ -1599,7 +1589,6 @@ class TtsPlaybackManager(
             }
         }
 
-        Timber.tag("TTS_CLOUD_DIAG").d("TtsPlaybackManager received START. Token present: ${!authToken.isNullOrBlank()}")
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
             "handleStartTts. continueSession=$continueSession, chunks=${chunks.size}, startChunkIndex=$startChunkIndex, book='${bookTitle.orEmpty().take(60)}', chapter='${chapterTitle.orEmpty().take(60)}', chapterIndex=$chapterIndex, totalChapters=$totalChapters, mode=$ttsMode, playbackSource=$playbackSource"
         )
@@ -1660,8 +1649,6 @@ class TtsPlaybackManager(
             bookStream = chunks.first().sentenceId != null,
             completionCount = if (continueSession) previousState.completionCount else 0L,
             completionRequest = if (continueSession) previousState.completionRequest else null,
-            // New listen keeps its own spend line; chapter continuations accrue.
-            cloudSessionSpendMicros = if (continueSession) previousState.cloudSessionSpendMicros else 0L
         )
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
             "TTS state set to loading. bookProgress=${_ttsState.value.bookProgressPercent}, currentTextRetained=${_ttsState.value.currentText != null}"
@@ -1677,7 +1664,6 @@ class TtsPlaybackManager(
             clearPlaylistForContinuation()
         }
 
-        currentAuthToken = authToken
         val resolvedStartChunkIndex = resolveTtsStartChunkIndex(startChunkIndex, chunks.size)
         val startPaused = args.getBoolean(KEY_START_PAUSED, false) || readerSuppressesPlayback()
         preparingIndex = resolvedStartChunkIndex
@@ -1971,7 +1957,7 @@ class TtsPlaybackManager(
         )
 
         val spokenText = firstChunk.spokenText.ifBlank { firstChunk.text }
-        val ttsAudioData = generateAudioChunk(bookTitle ?: appContext.getString(R.string.tts_unknown_book), chapterTitle, startAtIndex, textChunks.size, spokenText, currentSpeakerId, currentTtsMode, currentAuthToken)
+        val ttsAudioData = generateAudioChunk(bookTitle ?: appContext.getString(R.string.tts_unknown_book), chapterTitle, startAtIndex, textChunks.size, spokenText, currentSpeakerId, currentTtsMode)
         val generateElapsedMs = System.currentTimeMillis() - chunkStartTime
         Timber.tag("TTS_CLOUD_DIAG").i("generateAudioChunk returned in ${generateElapsedMs}ms")
         if (currentTtsMode == TtsMode.BASE) {
@@ -1985,14 +1971,6 @@ class TtsPlaybackManager(
             "prepare-first-generated",
             "chunk=$startAtIndex elapsedMs=$generateElapsedMs audioFile=${ttsAudioData.audioFile?.name} streamUri=${ttsAudioData.streamUri} error=${ttsAudioData.error}"
         )
-        if (ttsAudioData.costMicros > 0) {
-            val currentError = _ttsState.value.errorMessage
-            _ttsState.update { it.copy(
-                cloudSessionSpendMicros = it.cloudSessionSpendMicros + ttsAudioData.costMicros,
-                // A successful chunk clears a stale rate/spend notice (e.g. after auto-retry).
-                errorMessage = if (parseSpendGuardSentinel(currentError) != null) null else currentError
-            ) }
-        }
         if (!isPlaybackGenerationActive(generation)) {
             Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
                 "Ignoring stale prepared TTS chunk. chunk=$startAtIndex, generation=$generation, currentGeneration=${currentPlaybackGeneration()}"
@@ -2006,10 +1984,10 @@ class TtsPlaybackManager(
         }
 
         val spendGuard = parseSpendGuardSentinel(ttsAudioData.error)
-        if (ttsAudioData.error == "INSUFFICIENT_CREDITS" || spendGuard != null) {
-            // RATE_LIMITED retries once automatically after the worker's window;
+        if (spendGuard != null) {
+            // RATE_LIMITED retries once automatically after the provider's window;
             // the overlay notice (ttsState.errorMessage) shows the countdown.
-            if (spendGuard?.first == "RATE_LIMITED" && !retriedAfterRateLimit) {
+            if (spendGuard.first == "RATE_LIMITED" && !retriedAfterRateLimit) {
                 _ttsState.update { it.copy(isLoading = true, errorMessage = ttsAudioData.error) }
                 delay(spendGuard.second.coerceIn(1, 120) * 1000L)
                 if (isPlaybackGenerationActive(generation)) {
@@ -2658,7 +2636,7 @@ class TtsPlaybackManager(
                         )
 
                         val spokenText = nextChunk.spokenText.ifBlank { nextChunk.text }
-                        val ttsAudioData = generateAudioChunk(bookTitle ?: appContext.getString(R.string.tts_unknown_book), chapterTitle, targetIndex, textChunks.size, spokenText, currentSpeakerId, currentTtsMode, currentAuthToken)
+                        val ttsAudioData = generateAudioChunk(bookTitle ?: appContext.getString(R.string.tts_unknown_book), chapterTitle, targetIndex, textChunks.size, spokenText, currentSpeakerId, currentTtsMode)
 
                         val prefetchElapsedMs = System.currentTimeMillis() - prefetchStartTime
                         Timber.tag("TTS_CLOUD_DIAG").i("Prefetch audio setup for chunk $targetIndex took ${prefetchElapsedMs}ms")
@@ -2685,16 +2663,7 @@ class TtsPlaybackManager(
                             return@launch
                         }
 
-                        if (ttsAudioData.costMicros > 0) {
-                            _ttsState.update { current ->
-                                val currentError = current.errorMessage
-                                current.copy(
-                                    cloudSessionSpendMicros = current.cloudSessionSpendMicros + ttsAudioData.costMicros,
-                                    errorMessage = if (parseSpendGuardSentinel(currentError) != null) null else currentError
-                                )
-                            }
-                        }
-                        if (ttsAudioData.error == "INSUFFICIENT_CREDITS" || parseSpendGuardSentinel(ttsAudioData.error) != null) {
+                        if (parseSpendGuardSentinel(ttsAudioData.error) != null) {
                             withContext(Dispatchers.Main) {
                                 if (!isPlaybackGenerationActive(generation) || stale()) return@withContext
                                 _ttsState.update { it.copy(isLoading = false, isPlaying = false, errorMessage = ttsAudioData.error) }

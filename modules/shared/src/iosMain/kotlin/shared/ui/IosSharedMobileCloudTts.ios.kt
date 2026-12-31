@@ -195,7 +195,7 @@ internal class IosSharedMobileCloudTts : SharedMobileEpubCloudTts {
         seedCachedVoiceSamples()
     }
 
-    override fun configure(
+    fun configure(
         settings: ReaderAiByokSettings,
         isSignedIn: Boolean,
         isProUser: Boolean,
@@ -1644,7 +1644,7 @@ internal class IosSharedMobileCloudTts : SharedMobileEpubCloudTts {
         // stay surface-independent.
         if (!cloudModeAsserted && !cloudTtsModeEnabled()) return "Choose Cloud TTS in AI settings first."
         val backend = resolveBackend()
-        if (backend == CloudTtsBackend.UNAVAILABLE) {
+        if (backend == CloudTtsBackend.UNAVAILABLE && !workerAvailable()) {
             // Name the actual reason: this gate used to report the same generic
             // message for "no key" and "key saved for a different provider",
             // which is what made a silently misconfigured setup undebuggable.
@@ -1658,7 +1658,7 @@ internal class IosSharedMobileCloudTts : SharedMobileEpubCloudTts {
         }
         // Android benchmark parity: no Pro free pass — everyone spends the
         // wallet (migrated) or legacy credits. The worker enforces the same.
-        if (backend == CloudTtsBackend.WORKER && !hasSpendableBalance(credits, walletMicros)) {
+        if (backend == CloudTtsBackend.UNAVAILABLE && !hasSpendableBalance(credits, walletMicros)) {
             return if (walletMigrated) "Cloud TTS needs balance. Top up your wallet to continue."
             else "Cloud TTS needs credits."
         }
@@ -1671,16 +1671,7 @@ internal class IosSharedMobileCloudTts : SharedMobileEpubCloudTts {
         else -> "provider"
     }
 
-    /**
-     * Android benchmark priority (`TtsService.audioGenerator`): a saved BYOK key
-     * always wins over spending credits, and Fish is checked before Gemini.
-     */
-    private fun resolveBackend(): CloudTtsBackend = resolveCloudTtsBackend(
-        settings = settings,
-        isSignedIn = isSignedIn,
-        hasAuthToken = !authToken.isNullOrBlank(),
-        hasWorkerUrl = workerUrl.isNotBlank(),
-    )
+    private fun resolveBackend(): CloudTtsBackend = resolveCloudTtsBackend(settings)
 
     private fun byokAvailable(): Boolean = settings.isByokCloudTtsAvailable
 
@@ -1699,7 +1690,7 @@ internal class IosSharedMobileCloudTts : SharedMobileEpubCloudTts {
 
     /** Fish REST covers Fish BYOK and the credited worker (both are Fish-backed). */
     private fun useFishRest(): Boolean = sessionCloudMode() &&
-        (resolveBackend() == CloudTtsBackend.FISH_BYOK || resolveBackend() == CloudTtsBackend.WORKER)
+        (resolveBackend() == CloudTtsBackend.FISH_BYOK || (resolveBackend() == CloudTtsBackend.UNAVAILABLE && workerAvailable()))
 
     /** Gemini REST BYOK: the user's own key against :generateContent (no credits). */
     private fun useGeminiRest(): Boolean = sessionCloudMode() && resolveBackend() == CloudTtsBackend.GEMINI_BYOK
@@ -1707,8 +1698,7 @@ internal class IosSharedMobileCloudTts : SharedMobileEpubCloudTts {
     private fun cloudBackendName(): String = when (resolveBackend()) {
         CloudTtsBackend.FISH_BYOK -> "fish-byok"
         CloudTtsBackend.GEMINI_BYOK -> "gemini-byok"
-        CloudTtsBackend.WORKER -> "fish-worker"
-        CloudTtsBackend.UNAVAILABLE -> "none"
+        CloudTtsBackend.UNAVAILABLE -> if (workerAvailable()) "fish-worker" else "none"
     }
 
     /** Fish `model` request header for the selected TTS model (free tier aware). */

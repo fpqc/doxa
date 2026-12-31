@@ -149,8 +149,6 @@ import coil3.imageLoader
 import coil3.request.ImageRequest.Builder
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.loadReaderTextureBitmap
-import io.github.fpqc.doxa.countWords
-import io.github.fpqc.doxa.shouldOfferSmartDictionaryUpsell
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.plainTextCharacterCount
 import io.github.fpqc.doxa.epubreader.HighlightColor
@@ -255,9 +253,6 @@ internal fun NativeVerticalReaderScreen(
     onProgressChanged: (pageIndex: Int, totalPages: Int, progressPercent: Float) -> Unit = { _, _, _ -> },
     onLocationChanged: (NativeVerticalLocation) -> Unit = {},
     onTap: (Offset?) -> Unit,
-    isProUser: Boolean,
-    isOss: Boolean = false,
-    onShowDictionaryUpsellDialog: () -> Unit,
     onWordSelectedForAiDefinition: (String) -> Unit,
     onTranslate: (String) -> Unit,
     onSearch: (String) -> Unit,
@@ -1437,11 +1432,7 @@ internal fun NativeVerticalReaderScreen(
                             },
                             onSelectAll = null,
                             onDictionary = {
-                                if (!shouldOfferSmartDictionaryUpsell(isProUser, isOss, countWords(sel.text))) {
-                                    onWordSelectedForAiDefinition(sel.text)
-                                } else {
-                                    onShowDictionaryUpsellDialog()
-                                }
+                                onWordSelectedForAiDefinition(sel.text)
                                 activeSelection = null
                             },
                             onTranslate = {
@@ -1522,8 +1513,6 @@ internal fun NativeVerticalReaderScreen(
                                 activeSelection = null
                             },
                             onDelete = null,
-                            isProUser = isProUser,
-                            isOss = isOss,
                             activeHighlightPalette = activeHighlightPalette,
                             onOpenPaletteManager = onOpenPaletteManager,
                             selectedColorArgb = highlightUnderSelection?.effectiveArgb,

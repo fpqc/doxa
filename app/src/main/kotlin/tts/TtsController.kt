@@ -69,8 +69,6 @@ internal fun resolveTtsModeForCurrentBuild(
     return resolveTtsModeForBuild(
         requestedModeName = requestedModeName,
         isOfflineBuild = BuildConfig.IS_OFFLINE,
-        isProBuild = BuildConfig.IS_PRO,
-        workerUrl = BuildConfig.TTS_WORKER_URL,
         byokCloudAvailable = isByokCloudTtsAvailable(context)
     )
 }
@@ -79,8 +77,6 @@ internal fun resolveTtsModeForCurrentBuild(
 internal fun resolveTtsModeForBuild(
     requestedModeName: String?,
     isOfflineBuild: Boolean,
-    isProBuild: Boolean,
-    workerUrl: String,
     byokCloudAvailable: Boolean
 ): TtsPlaybackManager.TtsMode {
     val requestedMode = try {
@@ -95,27 +91,11 @@ internal fun resolveTtsModeForBuild(
         return requestedMode
     }
 
-    return if (isCloudTtsAllowedForBuild(
-            isOfflineBuild = isOfflineBuild,
-            isProBuild = isProBuild,
-            workerUrl = workerUrl,
-            byokCloudAvailable = byokCloudAvailable
-        )
-    ) {
+    return if (!isOfflineBuild && byokCloudAvailable) {
         TtsPlaybackManager.TtsMode.CLOUD
     } else {
         TtsPlaybackManager.TtsMode.BASE
     }
-}
-
-internal fun isCloudTtsAllowedForBuild(
-    isOfflineBuild: Boolean,
-    isProBuild: Boolean,
-    workerUrl: String,
-    byokCloudAvailable: Boolean
-): Boolean {
-    if (isOfflineBuild) return false
-    return (isProBuild && workerUrl.isNotBlank()) || byokCloudAvailable
 }
 
 internal fun ttsControllerApplicationLooper(): Looper {
@@ -219,7 +199,6 @@ class TtsController(context: Context) : Player.Listener {
         continueSession: Boolean = false,
         ttsMode: TtsPlaybackManager.TtsMode,
         playbackSource: String = "READER",
-        authToken: String? = null,
         startPaused: Boolean = false,
         readerRequest: Long? = null
     ) {
@@ -250,7 +229,6 @@ class TtsController(context: Context) : Player.Listener {
             putBoolean(KEY_CONTINUE_SESSION, continueSession)
             putString(KEY_TTS_MODE, effectiveTtsMode.name)
             putString(KEY_PLAYBACK_SOURCE, playbackSource)
-            putString(KEY_AUTH_TOKEN, authToken)
             putFloat("playback_speed", loadTtsSpeechRate(context))
             putFloat("playback_pitch", loadTtsPitch(context))
         }
@@ -524,8 +502,7 @@ class TtsController(context: Context) : Player.Listener {
     private fun sendStartCommand(controller: MediaController, args: Bundle) {
         Timber.tag("TTS_CLOUD_DIAG").d(
             "TtsController sending START. Mode: ${args.getString(KEY_TTS_MODE)}, " +
-                "Chunks: ${args.speechInput?.units?.size ?: 0}, " +
-                "Token present: ${!args.getString(KEY_AUTH_TOKEN).isNullOrBlank()}"
+                "Chunks: ${args.speechInput?.units?.size ?: 0}"
         )
         val result = controller.sendCustomCommand(START_TTS_COMMAND, args)
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(

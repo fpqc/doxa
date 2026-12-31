@@ -32,7 +32,6 @@ import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.RecentFileEntity
 import io.github.fpqc.doxa.shared.SharedBookTtsListenState
 import io.github.fpqc.doxa.shared.toSharedBookTtsListenState
-import io.github.fpqc.doxa.shared.calculateSharedTtsAudiobookProgress
 import io.github.fpqc.doxa.shared.SharedListenAudioSource
 import io.github.fpqc.doxa.shared.SharedListenMediaOverlayInfo
 import io.github.fpqc.doxa.shared.isOverlay
@@ -77,7 +76,6 @@ import io.github.fpqc.doxa.tts.ACTION_BOOK_TTS_NEXT_CHAPTER
 import io.github.fpqc.doxa.tts.ACTION_BOOK_TTS_SELECT_CHAPTER
 import io.github.fpqc.doxa.tts.ACTION_BOOK_TTS_SLEEP_TIMER
 import io.github.fpqc.doxa.tts.ACTION_BOOK_TTS_CANCEL_SLEEP_TIMER
-import io.github.fpqc.doxa.tts.EXTRA_BOOK_TTS_AUTH_TOKEN
 import io.github.fpqc.doxa.tts.EXTRA_BOOK_TTS_BOOK_ID
 import io.github.fpqc.doxa.tts.EXTRA_BOOK_TTS_START_POLICY
 import io.github.fpqc.doxa.tts.EXTRA_BOOK_TTS_CHAPTER_INDEX
@@ -425,9 +423,6 @@ class BookTtsSessionCoordinator(
     private var transitionJob: Job? = null
     private var persistJob: Job? = null
     private var lastPersistedPosition: Pair<Int, Int>? = null
-    // Fresh Firebase token per session start; reused for chapter hops inside
-    // the same session so cloud synthesis keeps working throughout.
-    private var cachedAuthToken: String? = null
 
     init {
         scope.launch {
@@ -439,10 +434,8 @@ class BookTtsSessionCoordinator(
         bookId: String,
         startPolicy: String = START_RESUME,
         selectedChapterIndex: Int? = null,
-        authToken: String? = null
     ) {
         val policy = SharedTtsListenStartPolicyWire.decode(startPolicy)
-        authToken?.takeIf { it.isNotBlank() }?.let { cachedAuthToken = it }
         val playback = playbackManager.ttsState.value
         if (
             policy == SharedTtsListenStartPolicy.RESUME &&
@@ -568,7 +561,6 @@ class BookTtsSessionCoordinator(
             // must use the Listen prefs, never its Reader-synced state.
             ttsMode = io.github.fpqc.doxa.tts.loadListenTtsMode(appContext),
             speakerId = io.github.fpqc.doxa.tts.loadListenTtsSpeaker(appContext),
-            authToken = cachedAuthToken
         )
         Timber.tag(TAG).i("Playing book=${book.bookId} chapter=$playableChapterIndex chunk=${progress.chunkIndex}")
     }
@@ -715,7 +707,6 @@ data class BookTtsAudiobookUiState(
 
 class BookTtsAudiobookController(
     context: Context,
-    private val authTokenProvider: (suspend () -> String?)? = null
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
@@ -876,15 +867,11 @@ class BookTtsAudiobookController(
         // sheet only calls this in TTS mode, so stopping here cannot surprise.
         overlayHost.stop()
         scope.launch {
-            // Fresh token per session so worker-credited cloud synthesis works
-            // for Listen exactly like it does for the Reader path.
-            val token = runCatching { authTokenProvider?.invoke() }.getOrNull()
             val intent = Intent(appContext, TtsService::class.java).apply {
                 action = ACTION_START_BOOK_TTS
                 putExtra(EXTRA_BOOK_TTS_BOOK_ID, bookId)
                 putExtra(EXTRA_BOOK_TTS_START_POLICY, policy)
                 chapterIndex?.let { putExtra(EXTRA_BOOK_TTS_CHAPTER_INDEX, it) }
-                token?.takeIf { it.isNotBlank() }?.let { putExtra(EXTRA_BOOK_TTS_AUTH_TOKEN, it) }
             }
             ContextCompat.startForegroundService(appContext, intent)
         }

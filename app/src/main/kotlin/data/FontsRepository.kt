@@ -53,29 +53,7 @@ class FontsRepository(private val context: Context) {
         .map { fonts -> fonts.map(files::transferredFont) }
         .flowOn(Dispatchers.IO)
 
-    suspend fun getAllFontsForSync(): List<CustomFontEntity> =
-        fontDao.getAllFontsIncludingDeleted().map(files::transferredFont)
-
     suspend fun getFontById(id: String): CustomFontEntity? = fontDao.getFontById(id)?.let(files::transferredFont)
-
-    // Used when downloading from cloud
-    fun getFontFile(fileName: String): File {
-        return File(fontsDir, fileName)
-    }
-
-    suspend fun addFontFromSync(metadata: FontMetadata) = withContext(Dispatchers.IO) {
-        val fontFile = File(fontsDir, metadata.fileName)
-        val entity = CustomFontEntity(
-            id = metadata.id,
-            displayName = metadata.displayName,
-            fileName = metadata.fileName,
-            fileExtension = metadata.fileExtension,
-            path = fontFile.absolutePath,
-            timestamp = metadata.timestamp,
-            isDeleted = metadata.isDeleted
-        )
-        fontDao.insertFont(entity)
-    }
 
     suspend fun importFont(uri: Uri): Result<CustomFontEntity> = withContext(Dispatchers.IO) {
         try {

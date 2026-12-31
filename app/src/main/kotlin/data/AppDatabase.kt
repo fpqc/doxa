@@ -74,7 +74,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun mediaOverlayNarrationProgressDao(): MediaOverlayNarrationProgressDao
     abstract fun pendingFolderAnnotationExportDao(): PendingFolderAnnotationExportDao
     abstract fun cloudFolderSyncDao(): CloudFolderSyncDao
-    abstract fun cloudBookDeleteDao(): CloudBookDeleteDao
 
     companion object {
         @Volatile

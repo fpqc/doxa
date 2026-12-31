@@ -39,12 +39,11 @@ internal fun ReadingModePicker(
 }
 
 @Composable
-internal fun ReaderLookupSettings(dictTools: EpubReaderDictionaryToolsState, isProUser: Boolean, close: () -> Unit) {
+internal fun ReaderLookupSettings(dictTools: EpubReaderDictionaryToolsState, close: () -> Unit) {
     val context = LocalContext.current
     DictionarySettingsDialog(
         isVisible = true,
         onDismiss = close,
-        isProUser = isProUser,
         useOnlineDictionary = dictTools.useOnlineDictionary,
         onToggleOnlineDictionary = { newState ->
             dictTools.useOnlineDictionary = newState
@@ -74,7 +73,6 @@ internal fun ReaderSettingsPage(
     mode: RenderMode,
     setMode: (RenderMode) -> Unit,
     modeLocked: Boolean,
-    isProUser: Boolean,
     bookId: String?,
     title: String?,
     speech: ReaderTtsReplacementPreferences,
@@ -109,7 +107,7 @@ internal fun ReaderSettingsPage(
         Destination.VISUAL_OPTIONS, Destination.PERCEPTION_LINES -> {
             EpubDisplaySheets(prefs, true, page = destination)
         }
-        Destination.DICTIONARY_APPS -> ReaderLookupSettings(rememberEpubReaderDictionaryToolsState(context), isProUser, close)
+        Destination.DICTIONARY_APPS -> ReaderLookupSettings(rememberEpubReaderDictionaryToolsState(context), close)
         Destination.TEXT_REPLACEMENTS, Destination.GLOBAL_TTS_REPLACEMENTS -> {
             val text = remember { loadBookReplacementPreferences(context) }
             ReplacementsDrawer(Place.BOTTOM, bookId.orEmpty(), title, text, speech,

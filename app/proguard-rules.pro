@@ -20,15 +20,10 @@
 # hide the original source file name.
 -renamesourcefileattribute SourceFile
 
-# Fix for Firestore crash in release builds.
-# This prevents ProGuard from removing the default constructor and fields
-# that Firestore needs for data serialization and deserialization.
 -keepattributes Signature
--keep class com.google.firebase.firestore.** { *; }
 -keepnames class com.google.protobuf.** { *; }
 
-# IMPORTANT: Keep all your data model classes that you use with Firestore.
-# The following rule covers all classes in your 'data' package.
+# Preserve existing model names for serialized local data.
 -keep class io.github.fpqc.doxa.data.** {
     <init>();
     *;
@@ -42,13 +37,7 @@
     *;
 }
 
-# Keep classes for Google Sign In and Credential Manager
--keep class com.google.android.libraries.identity.googleid.** { *; }
--keep class com.google.android.gms.auth.api.identity.** { *; }
 -keep class androidx.credentials.** { *; }
-
-# Keep classes for Firebase Auth
--keep class com.google.firebase.auth.** { *; }
 
 # These rules can help prevent gRPC-related issues in release builds.
 -keep class io.grpc.** { *; }

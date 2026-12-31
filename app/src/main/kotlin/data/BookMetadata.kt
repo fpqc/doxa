@@ -1,0 +1,33 @@
+package io.github.fpqc.doxa.data
+
+data class BookMetadata(
+    val bookId: String = "",
+    val title: String? = null,
+    val author: String? = null,
+    val displayName: String = "",
+    val type: String = "",
+    val lastPositionCfi: String? = null,
+    val lastChapterIndex: Int? = null,
+    val locatorBlockIndex: Int? = null,
+    val locatorCharOffset: Int? = null,
+    val lastPage: Int? = null,
+    val progressPercentage: Float? = null,
+    var isRecent: Boolean = true,
+    var isDeleted: Boolean = false,
+    val lastModifiedTimestamp: Long = 0L,
+    val readingPositionModifiedTimestamp: Long = 0L,
+    val annotationModifiedTimestamp: Long = 0L,
+    val bookmarksJson: String? = null,
+    val hasAnnotations: Boolean = false,
+    val fileContentModifiedTimestamp: Long = 0L,
+    val customName: String? = null,
+    val highlightsJson: String? = null,
+    val seriesName: String? = null,
+    val seriesIndex: Double? = null,
+    val description: String? = null,
+    val originalTitle: String? = null,
+    val originalAuthor: String? = null,
+    val originalSeriesName: String? = null,
+    val originalSeriesIndex: Double? = null,
+    val originalDescription: String? = null
+)

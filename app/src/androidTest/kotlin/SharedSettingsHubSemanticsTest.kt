@@ -68,7 +68,7 @@ class SharedSettingsHubSemanticsTest {
                             isVisible = true, onDismiss = {},
                             currentMode = io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.BASE,
                             onModeChange = {}, currentSpeakerId = "", onSpeakerChange = {},
-                            getAuthToken = { null }, bookTitle = "", showParagraphSpeech = true,
+                            bookTitle = "", showParagraphSpeech = true,
                         )
                     },
                 )

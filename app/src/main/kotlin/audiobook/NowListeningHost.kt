@@ -30,7 +30,6 @@ import kotlinx.coroutines.flow.stateIn
  */
 class NowListeningHost(
     context: Context,
-    authTokenProvider: suspend () -> String? = { null },
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -51,7 +50,7 @@ class NowListeningHost(
      * its "preparing" notification at app start. One instance, connected by the sheet when a
      * session actually starts, keeps the reader's view of Listen free of side effects.
      */
-    val listenTtsController = BookTtsAudiobookController(appContext, authTokenProvider = authTokenProvider)
+    val listenTtsController = BookTtsAudiobookController(appContext)
 
     private val listenTts = listenTtsController.playbackState.map { it.toSharedTtsPlaybackSnapshot() }
 

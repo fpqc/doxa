@@ -62,7 +62,7 @@ class PdfLandscapeTest {
             val uri = Uri.fromFile(file)
             compose.setContent {
                 if (show.value) MaterialTheme(colorScheme = darkColorScheme()) {
-                    PdfViewerScreen(uri, 0, null, false, {}, { _, _, _, _, _ -> }, {}, viewModel<MainViewModel>())
+                    PdfViewerScreen(uri, 0, null, {}, { _, _, _, _, _ -> }, {}, viewModel<MainViewModel>())
                 }
             }
             val root = compose.onRoot()

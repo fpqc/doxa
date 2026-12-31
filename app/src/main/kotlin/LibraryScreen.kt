@@ -19,10 +19,8 @@ package io.github.fpqc.doxa
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,16 +28,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +61,6 @@ import io.github.fpqc.doxa.opds.OpdsCatalog
 import io.github.fpqc.doxa.opds.OpdsEntry
 import io.github.fpqc.doxa.opds.OpdsRepository
 import io.github.fpqc.doxa.opds.OpdsViewModel
-import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
 import io.github.fpqc.doxa.shared.LEGACY_LOCAL_FOLDER_SYNC_DATA_DIR
 import io.github.fpqc.doxa.shared.LOCAL_FOLDER_SYNC_DATA_DIR
 import io.github.fpqc.doxa.shared.Tag
@@ -188,11 +182,6 @@ internal fun FolderSyncScreen(
     onScanNowClick: () -> Unit,
     onSyncMetadataClick: () -> Unit,
     isLoading: Boolean,
-    cloudFolderSelection: CloudFolderSyncSelection? = null,
-    cloudSyncEnabled: Boolean = false,
-    isProUser: Boolean = false,
-    onCloudFolderSettingsClick: (() -> Unit)? = null,
-    onIncomingCloudFolderClick: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val dateFormat = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
@@ -258,11 +247,6 @@ internal fun FolderSyncScreen(
         onSyncMetadata = onSyncMetadataClick,
         formatLastScan = { dateFormat.format(Date(it)) },
         syncIcon = { Icon(painterResource(R.drawable.sync), null, Modifier.size(18.dp)) },
-        cloudFolderSelection = cloudFolderSelection,
-        cloudSyncEnabled = cloudSyncEnabled,
-        isProUser = isProUser,
-        onCloudFolderSettingsClick = onCloudFolderSettingsClick,
-        onOpenIncomingCloudFolder = onIncomingCloudFolderClick,
     )
 }
 

@@ -39,7 +39,6 @@ import io.github.fpqc.doxa.shared.ui.toggleSharedMobileTtsVoiceFavorite
 import io.github.fpqc.doxa.tts.AndroidSharedMobileEpubCloudTts
 import io.github.fpqc.doxa.tts.SharedMobileEpubTtsAdapter
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
-import io.github.fpqc.doxa.tts.googleCloudWorkerTtsUrl
 import io.github.fpqc.doxa.tts.loadCloudVoiceLanguage
 import io.github.fpqc.doxa.tts.loadTtsFavoriteVoices
 import io.github.fpqc.doxa.tts.saveCloudVoiceLanguage
@@ -56,7 +55,7 @@ import timber.log.Timber
  *
  * - the engines: [SharedMobileEpubTtsAdapter] (Media3 TTS service, device voices) and
  *   [AndroidSharedMobileEpubCloudTts] (cloud cache browser and voice samples),
- * - the Fish catalog loader ([fetchFishVoices] / [fetchCloudFishVoices], BYOK-aware),
+ * - the Fish catalog loader ([fetchFishVoices], BYOK-aware),
  * - Android's own strings, through [androidSharedStringResolver] — shared copy is keyed by Android
  *   resource name, so the sheet renders the app's translations instead of its English fallbacks,
  * - the per-surface voice prefs ([loadDeviceVoiceName] / [saveDeviceVoiceName] /
@@ -72,7 +71,6 @@ fun TtsSettingsSheet(
     currentSpeakerId: String,
     onSpeakerChange: (String) -> Unit,
     onDeviceVoiceChanged: () -> Unit = {},
-    getAuthToken: suspend () -> String?,
     bookTitle: String,
     // Listen binds these to its independent prefs; Reader uses the defaults.
     loadDeviceVoiceName: (Context) -> String? = ::loadNativeVoice,
@@ -83,12 +81,7 @@ fun TtsSettingsSheet(
 ) {
     if (!isVisible) return
     val context = LocalContext.current
-    // Android benchmark (TtsSettingsSheet): an OSS build without a usable BYOK key has no cloud
-    // engine at all, so the sheet drops the engine switcher and the tabs entirely.
-    val cloudAvailable = !androidTtsSettingsDeviceOnly(
-        isOssFlavor = !BuildConfig.IS_PRO,
-        byokCloudTtsAvailable = isByokCloudTtsAvailable(context),
-    )
+    val cloudAvailable = isByokCloudTtsAvailable(context)
     val localTts = remember(context) { SharedMobileEpubTtsAdapter(context) }
     DisposableEffect(localTts) {
         onDispose { localTts.release() }
@@ -123,11 +116,7 @@ fun TtsSettingsSheet(
             return@LaunchedEffect
         }
         fishVoicesLoading = true
-        fishVoices = if (backend == CloudTtsBackend.FISH_BYOK) {
-            fetchFishVoices(byok.fishKey)
-        } else {
-            fetchCloudFishVoices(googleCloudWorkerTtsUrl, getAuthToken())
-        }
+        fishVoices = fetchFishVoices(byok.fishKey)
         fishVoicesLoading = false
     }
     var favoriteVoiceIds by remember(context) { mutableStateOf(loadTtsFavoriteVoices(context)) }
@@ -139,7 +128,6 @@ fun TtsSettingsSheet(
         } else {
             AndroidSharedMobileEpubCloudTts(
                 context = context,
-                getAuthToken = getAuthToken,
                 // The shared panel selects a voice through this *and* `onCloudTtsVoiceChange`; the
                 // surface's own callback is the command, so this only records the display name that
                 // overlays show instead of a raw Fish reference id.
@@ -271,21 +259,10 @@ private fun SpeechSwitch(enabled: Boolean, name: String, selected: Boolean, labe
 private const val TTS_SETTINGS_TRACE_TAG = "TTS_DIAGNOSE"
 
 /**
- * Android benchmark (`TtsSettingsSheet`): an OSS build with no usable BYOK TTS key has no cloud
- * engine at all, so the sheet drops the engine switcher and the tabs and shows the device voices
- * alone. Pro builds always have the credited worker; OSS gains the cloud branch once a BYOK key with
- * a TTS model is saved.
- */
-internal fun androidTtsSettingsDeviceOnly(
-    isOssFlavor: Boolean,
-    byokCloudTtsAvailable: Boolean,
-): Boolean = isOssFlavor && !byokCloudTtsAvailable
-
-/**
  * Whether the cloud-voices tab lists the prebuilt Gemini voices instead of the Fish catalog.
  *
  * A BYOK Gemini key means there is no Fish catalog to fetch, so the shared panel renders its static
- * Gemini list; every other backend lists Fish, credited worker included.
+ * Gemini list; every other backend lists Fish.
  */
 internal fun androidTtsCloudCatalogIsStaticGemini(backend: CloudTtsBackend): Boolean =
     backend == CloudTtsBackend.GEMINI_BYOK

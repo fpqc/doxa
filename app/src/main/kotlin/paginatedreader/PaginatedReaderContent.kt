@@ -123,8 +123,6 @@ import coil3.request.ImageRequest.Builder
 import coil3.request.crossfade
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.R
-import io.github.fpqc.doxa.countWords
-import io.github.fpqc.doxa.shouldOfferSmartDictionaryUpsell
 import io.github.fpqc.doxa.epubreader.HighlightColor
 import io.github.fpqc.doxa.epubreader.PaginatedTextSelectionMenu
 import io.github.fpqc.doxa.epubreader.UserHighlight
@@ -243,9 +241,6 @@ internal fun PaginatedReaderContent(
     onLinkClick: (currentChapterPath: String, href: String, onNavComplete: (Int) -> Unit) -> Unit,
     onInternalLinkNavigated: (Int, Locator?) -> Unit,
     onTap: (Offset?) -> Unit,
-    isProUser: Boolean,
-    isOss: Boolean,
-    onShowDictionaryUpsellDialog: () -> Unit,
     onWordSelectedForAiDefinition: (String) -> Unit,
     onTranslate: (String) -> Unit,
     onSearch: (String) -> Unit,
@@ -2282,11 +2277,7 @@ internal fun PaginatedReaderContent(
                                 },
                                 onSelectAll = null,
                                 onDictionary = {
-                                    if (!shouldOfferSmartDictionaryUpsell(isProUser, isOss, countWords(sel.text))) {
-                                        onWordSelectedForAiDefinition(sel.text)
-                                    } else {
-                                        onShowDictionaryUpsellDialog()
-                                    }
+                                    onWordSelectedForAiDefinition(sel.text)
                                     activeSelection = null
                                 },
                                 onTranslate = {
@@ -2373,8 +2364,6 @@ internal fun PaginatedReaderContent(
                                     activeSelection = null
                                 },
                                 onDelete = null,
-                                isProUser = isProUser,
-                                isOss = isOss,
                                 activeHighlightPalette = activeHighlightPalette,
                                 selectedColorArgb = highlightUnderSelection?.effectiveArgb,
                                 selectedStyle = highlightUnderSelection?.style,

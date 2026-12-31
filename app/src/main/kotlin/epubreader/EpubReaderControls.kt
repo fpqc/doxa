@@ -8,7 +8,6 @@ import io.github.fpqc.doxa.shared.ui.*
 
 import io.github.fpqc.doxa.shared.readerTtsChunkLabel
 import androidx.annotation.StringRes
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -26,21 +25,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Switch
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -48,23 +41,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.NavigateBefore
-import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
@@ -76,23 +58,16 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -103,11 +78,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import io.github.fpqc.doxa.ReaderScreenOrientationMode
@@ -117,23 +88,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.zIndex
 import androidx.media3.common.util.UnstableApi
-import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import io.github.fpqc.doxa.shared.SharedReaderTtsAvailability
-import io.github.fpqc.doxa.shared.formatMicrosUsd
-import io.github.fpqc.doxa.shared.formatSpendGuardCountdown
-import io.github.fpqc.doxa.shared.parseSpendGuardSentinel
-import io.github.fpqc.doxa.shared.spendableDisplayText
 import io.github.fpqc.doxa.shared.ReaderSearchState as SearchState
 import io.github.fpqc.doxa.SearchTopBar
-import io.github.fpqc.doxa.TooltipIconButton
 import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
 import io.github.fpqc.doxa.androidSharedStringResolver
 import androidx.compose.runtime.CompositionLocalProvider
@@ -141,15 +102,12 @@ import androidx.compose.runtime.mutableStateOf
 import io.github.fpqc.doxa.shared.ReaderHiddenToolsDefaultsVersion
 import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
 import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
-import io.github.fpqc.doxa.shared.ui.SharedMobileEpubBottomBar
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLocalTtsState
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubToolbarTools
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubTopBar
 import io.github.fpqc.doxa.shared.ui.SharedReaderIcons
 import io.github.fpqc.doxa.shared.ui.SharedReaderBarEdge
 import io.github.fpqc.doxa.shared.ui.SharedReaderBarVisibility
-import io.github.fpqc.doxa.shared.ui.SharedReaderToolbarPlacement
-import io.github.fpqc.doxa.shared.ui.sharedEpubToolbarTools
 import io.github.fpqc.doxa.loadNativeVoice
 import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
 import io.github.fpqc.doxa.paginatedreader.PaginationProgress
@@ -958,9 +916,6 @@ fun TtsOverlayControls(
     onOpenTtsSettings: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    credits: Int,
-    walletMicros: Long = 0L,
-    walletMigrated: Boolean = false,
     readerMotionPolicy: ReaderMotionPolicy = ReaderMotionPolicy(),
 ) {
     val context = LocalContext.current
@@ -1204,20 +1159,6 @@ fun TtsOverlayControls(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp).widthIn(max = 90.dp)
                                 )
                             }
-
-                            if (BuildConfig.IS_PRO && activeMode == io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text(
-                                        spendableDisplayText(credits, walletMicros, walletMigrated),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
                         }
 
                         Spacer(Modifier.width(8.dp))
@@ -1255,41 +1196,7 @@ fun TtsOverlayControls(
 
                     Spacer(Modifier.height(6.dp))
 
-                    // Spend-guard notice (rate-limit countdown / daily cap) and the
-                    // live session-spend line for the USD wallet. Compact by design:
-                    // one caption row, no extra sections.
-                    val isCloudSpendable = BuildConfig.IS_PRO && activeMode == io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD
-                    val spendGuard = remember(ttsState.errorMessage) { parseSpendGuardSentinel(ttsState.errorMessage) }
-                    if (spendGuard != null && isCloudSpendable) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = if (spendGuard.first == "RATE_LIMITED") {
-                                    stringResource(R.string.tts_notice_rate_limited, formatSpendGuardCountdown(spendGuard.second))
-                                } else {
-                                    stringResource(R.string.tts_notice_spend_limit, formatSpendGuardCountdown(spendGuard.second))
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    } else if (isCloudSpendable && walletMigrated && ttsState.cloudSessionSpendMicros > 0) {
-                        Text(
-                            text = stringResource(R.string.tts_session_spend, formatMicrosUsd(ttsState.cloudSessionSpendMicros)),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(8.dp))
-                    } else {
-                        Spacer(Modifier.height(8.dp))
-                    }
+                    Spacer(Modifier.height(8.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),

@@ -19,12 +19,9 @@
  */
 package io.github.fpqc.doxa
 
-import android.content.ActivityNotFoundException
 import android.os.Build
 import timber.log.Timber
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -48,7 +45,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
-import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,13 +75,10 @@ import io.github.fpqc.doxa.pdf.PdfViewerScreen
 import io.github.fpqc.doxa.pdf.PdfSplitPdfPicker
 import io.github.fpqc.doxa.pdf.PdfSplitReaderScreen
 import io.github.fpqc.doxa.shared.ReaderFeatureSurface
-import io.github.fpqc.doxa.shared.CloudFolderIncomingChoice
-import io.github.fpqc.doxa.shared.CloudFolderIncomingFolderPrompt
 import io.github.fpqc.doxa.shared.PdfSplitPaneState
 import io.github.fpqc.doxa.shared.TTS_PLAYBACK_SOURCE_AUDIOBOOK
 import io.github.fpqc.doxa.shared.samePdfDocument
 import io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination
-import io.github.fpqc.doxa.shared.SharedReaderTtsMiniBarState
 import io.github.fpqc.doxa.tts.toSharedReaderTtsMiniBarState
 import io.github.fpqc.doxa.shared.sharedReaderTtsMiniBarBottomPaddingDp
 import io.github.fpqc.doxa.shared.shouldShowSharedReaderTtsMiniBar
@@ -173,9 +166,6 @@ private suspend fun NavHostController.syncRouteTo(destination: SharedMobileAppDe
     }
 }
 
-private fun incomingPromptKey(prompt: CloudFolderIncomingFolderPrompt): String =
-    "${prompt.rootId}:${prompt.root.manifestRevision}"
-
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class)
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
@@ -187,7 +177,6 @@ fun AppNavigation(
 ) {
     Timber.d("AppNavigation composable invoked.")
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val incomingFolderPrompt by viewModel.incomingCloudFolderPrompt.collectAsStateWithLifecycle()
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
     val ttsController = viewModel.ttsController
@@ -200,53 +189,6 @@ fun AppNavigation(
     val nowListeningHost = viewModel.nowListeningHost
     val nowListening by nowListeningHost.state.collectAsStateWithLifecycle()
     var showPdfSplitPicker by remember { mutableStateOf(false) }
-    var pendingIncomingBindPrompt by remember {
-        mutableStateOf<CloudFolderIncomingFolderPrompt?>(null)
-    }
-    var dismissedIncomingFolderKey by remember { mutableStateOf<String?>(null) }
-    var processingIncomingFolderKey by remember { mutableStateOf<String?>(null) }
-    val incomingCloudFolderLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree(),
-    ) { uri ->
-        val prompt = pendingIncomingBindPrompt
-        pendingIncomingBindPrompt = null
-        if (prompt == null) {
-            processingIncomingFolderKey = null
-            return@rememberLauncherForActivityResult
-        }
-        if (uri == null) {
-            // Picker cancellation is not a persisted decision. Leave the
-            // prompt visible so the user can retry the binding.
-            processingIncomingFolderKey = null
-            return@rememberLauncherForActivityResult
-        }
-
-        viewModel.recordIncomingCloudFolderChoice(
-            prompt = prompt,
-            choice = CloudFolderIncomingChoice.BIND_LOCAL_FOLDER,
-            localFolderUri = uri,
-            onPersisted = { persisted ->
-                processingIncomingFolderKey = null
-                if (persisted) {
-                    dismissedIncomingFolderKey = incomingPromptKey(prompt)
-                } else {
-                    dismissedIncomingFolderKey = null
-                    viewModel.refreshCloudFolderSyncState()
-                }
-            },
-        )
-    }
-    LaunchedEffect(incomingFolderPrompt?.rootId, incomingFolderPrompt?.root?.manifestRevision) {
-        // A newer manifest revision is a new decision.  A cancellation of the
-        // SAF picker leaves the current prompt visible and retryable. Keep an
-        // active picker association across a metadata refresh so a worker
-        // discovering a newer revision cannot orphan the user's URI result.
-        dismissedIncomingFolderKey = null
-        if (incomingFolderPrompt == null) {
-            pendingIncomingBindPrompt = null
-            processingIncomingFolderKey = null
-        }
-    }
     val currentDestination = SharedMobileAppDestination.fromRoute(currentRoute)
     val isOnReaderRoute = currentDestination?.isReader == true
     val ttsMiniBarState = remember(ttsState) { ttsState.toSharedReaderTtsMiniBarState() }
@@ -380,7 +322,6 @@ fun AppNavigation(
                             availablePdfs = uiState.rawLibraryFiles.filter {
                                 it.type == FileType.PDF && !it.isDeleted && it.isAvailable
                             },
-                            isProUser = uiState.isProUser,
                             usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
                             viewModel = viewModel,
                             onFocusPane = { pane, sessionId ->
@@ -420,7 +361,6 @@ fun AppNavigation(
                             pdfUri = pdfUri,
                             initialPage = initialPage,
                             initialBookmarksJson = initialBookmarksJson,
-                            isProUser = uiState.isProUser,
                             onNavigateBack = {
                                 Timber.d("Back action triggered from PDF Viewer.")
                                 viewModel.clearSelectedFile()
@@ -527,7 +467,6 @@ fun AppNavigation(
                                 initialLocator = initialLocator,
                                 initialCfi = initialCfi,
                                 initialBookmarksJson = initialBookmarksJson,
-                                isProUser = uiState.isProUser,
                                 coverImagePath = coverPath,
                                 onNavigateBack = {
                                     Timber.d("Back action from EPUB Reader. Clearing selected file to navigate home.")
@@ -638,21 +577,6 @@ fun AppNavigation(
                 onBackClick = { navController.popBackStackIfReady() },
             )
         }
-        composable(route = SharedMobileAppDestination.FOLDER_SYNC_SETTINGS.route) {
-            if (uiState.canUseCloudFolderSync()) {
-                CloudFolderSyncSettingsScreen(
-                    viewModel = viewModel,
-                    onBackClick = { navController.popBackStackIfReady() },
-                )
-            } else {
-                // A stale/deep-linked route must not expose cloud-folder
-                // mutations after sign-out or entitlement loss.
-                LaunchedEffect(Unit) {
-                    navController.awaitReadyForBackStackChange()
-                    navController.popBackStackIfReady()
-                }
-            }
-        }
         }
 
         // TTS-audiobook notification taps are application-scoped.  Keeping
@@ -673,76 +597,8 @@ fun AppNavigation(
                 item = playerItem,
                 onBeforePlay = {},
                 onDismiss = { viewModel.dismissAudiobookTtsPlayerTarget(target.bookId) },
-                getAuthToken = viewModel::getAuthToken,
             )
         }
-
-        // Incoming folder decisions are application-scoped.  Keeping this
-        // overlay outside Settings means device 2 is prompted on the home,
-        // reader, and settings routes alike, with exactly one dialog owner.
-        incomingFolderPrompt
-            ?.takeUnless { incomingPromptKey(it) == dismissedIncomingFolderKey }
-            ?.let { prompt ->
-                CloudFolderIncomingFolderPromptDialog(
-                    prompt = prompt,
-                    onChoice = { choice ->
-                        if (choice != CloudFolderIncomingChoice.BIND_LOCAL_FOLDER) {
-                            val key = incomingPromptKey(prompt)
-                            if (processingIncomingFolderKey != key) {
-                                processingIncomingFolderKey = key
-                                viewModel.recordIncomingCloudFolderChoice(
-                                    prompt = prompt,
-                                    choice = choice,
-                                    onPersisted = { persisted ->
-                                        processingIncomingFolderKey = null
-                                        if (persisted) {
-                                            dismissedIncomingFolderKey = key
-                                        } else {
-                                            dismissedIncomingFolderKey = null
-                                            viewModel.refreshCloudFolderSyncState()
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                    },
-                    onBindLocalFolder = {
-                        val key = incomingPromptKey(prompt)
-                        if (processingIncomingFolderKey != key) {
-                            processingIncomingFolderKey = key
-                            pendingIncomingBindPrompt = prompt
-                            try {
-                                incomingCloudFolderLauncher.launch(null)
-                            } catch (_: ActivityNotFoundException) {
-                                pendingIncomingBindPrompt = null
-                                processingIncomingFolderKey = null
-                                viewModel.showBanner(
-                                    context.getString(R.string.error_folder_selection_unsupported),
-                                    isError = true,
-                                )
-                            }
-                        }
-                    },
-                    onDismiss = {
-                        val key = incomingPromptKey(prompt)
-                        if (processingIncomingFolderKey != key) {
-                            processingIncomingFolderKey = key
-                            viewModel.dismissIncomingCloudFolderPrompt(
-                                prompt.rootId,
-                                onPersisted = { persisted ->
-                                    processingIncomingFolderKey = null
-                                    if (persisted) {
-                                        dismissedIncomingFolderKey = key
-                                    } else {
-                                        dismissedIncomingFolderKey = null
-                                        viewModel.refreshCloudFolderSyncState()
-                                    }
-                                },
-                            )
-                        }
-                    },
-                )
-            }
 
         AnimatedVisibility(
             visible = showTtsMiniBar,

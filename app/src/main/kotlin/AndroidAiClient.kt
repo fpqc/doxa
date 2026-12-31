@@ -20,7 +20,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.commonmark.node.AbstractVisitor
@@ -45,7 +44,6 @@ private const val AI_DEFINE_SYSTEM_INSTRUCTION = "You are an AI-powered dictiona
 suspend fun fetchAiDefinition(
     text: String,
     context: Context,
-    authToken: String?,
     onUpdate: (String) -> Unit,
     onError: (String) -> Unit,
     onFinish: () -> Unit
@@ -57,132 +55,24 @@ suspend fun fetchAiDefinition(
     }
     Timber.d("Fetching AI definition for: '$text'")
 
-    @Suppress("KotlinConstantConditions")
-    if (!BuildConfig.IS_PRO) {
-        if (BuildConfig.IS_OFFLINE) {
-            onError(context.getString(R.string.error_network_check_connection))
-            onFinish()
-            return
-        }
-        val systemInstruction = AI_DEFINE_SYSTEM_INSTRUCTION
-        callByokTextAi(
-            context = context,
-            feature = AiFeature.DEFINE,
-            systemInstruction = systemInstruction,
-            userPrompt = "Define: \"$text\"",
-            temperature = 0.1,
-            maxTokens = 256,
-            onUpdate = onUpdate,
-            onError = onError
-        )
+    if (BuildConfig.IS_OFFLINE) {
+        onError(context.getString(R.string.error_network_check_connection))
         onFinish()
         return
     }
-
-    // Pro parity with iOS: a configured BYOK model+key for definitions
-    // bypasses the credited worker for this request.
-    if (isByokModelReady(context, AiFeature.DEFINE)) {
-        callByokTextAi(
-            context = context,
-            feature = AiFeature.DEFINE,
-            systemInstruction = AI_DEFINE_SYSTEM_INSTRUCTION,
-            userPrompt = "Define: \"$text\"",
-            temperature = 0.1,
-            maxTokens = 256,
-            onUpdate = onUpdate,
-            onError = onError
-        )
-        onFinish()
-        return
-    }
-
-    withContext(Dispatchers.IO) {
-        var connection: HttpURLConnection? = null
-        try {
-            val url = URL(aiDefinitionUrl)
-            connection = url.openConnection() as HttpURLConnection
-            connection.requestMethod = "POST"
-            connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-            connection.setRequestProperty("Accept", "application/json")
-            if (authToken != null) {
-                connection.setRequestProperty("Authorization", "Bearer $authToken")
-            }
-            // Attestation (omitted when unavailable; the server logs the miss).
-            appCheckHeaderMap().forEach { (name, value) -> connection.setRequestProperty(name, value) }
-            connection.connectTimeout = 10000
-            connection.readTimeout = 30000
-            connection.doOutput = true
-            connection.doInput = true
-
-            val jsonPayload = JSONObject().apply { put("text", text) }
-            connection.outputStream.use { os ->
-                os.write(jsonPayload.toString().toByteArray(Charsets.UTF_8))
-            }
-
-            val responseCode = connection.responseCode
-            if (responseCode == 402 || responseCode == 429) {
-                val errorBody = try {
-                    connection.errorStream?.bufferedReader()?.use { it.readText() }
-                } catch (_: Exception) { null }
-                onError(
-                    io.github.fpqc.doxa.epubreader.mapAiHttpError(responseCode, errorBody)
-                        ?: "INSUFFICIENT_CREDITS"
-                )
-                onFinish()
-                return@withContext
-            }
-            Timber.d("Definition: Got response code $responseCode")
-            if (responseCode == HttpURLConnection.HTTP_OK) {
-                var hasReceivedData = false
-                connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                    var line: String?
-                    while (reader.readLine().also { line = it } != null) {
-                        Timber.d("Definition: Received line: $line")
-                        try {
-                            val jsonResponse = JSONObject(line!!)
-                            jsonResponse.optString("chunk").takeIf { it.isNotEmpty() }?.let {
-                                Timber.d("Definition: Parsed chunk, calling onUpdate.")
-                                onUpdate(it)
-                                hasReceivedData = true
-                            }
-                            jsonResponse.optString("error").takeIf { it.isNotEmpty() }?.let {
-                                onError(io.github.fpqc.doxa.epubreader.mapAiStreamError(jsonResponse))
-                            }
-                        } catch (e: Exception) {
-                            Timber.w(e, "Could not parse stream line: $line")
-                        }
-                    }
-                }
-                Timber.d("Definition: Finished reading stream.")
-                if (!hasReceivedData) {
-                    onError(context.getString(R.string.error_ai_empty_definition))
-                }
-            } else {
-                val errorBody = try { connection.errorStream?.bufferedReader()?.use { it.readText() } } catch (_: Exception) { null }
-                val errorDetail = try { errorBody?.let { JSONObject(it).getString("detail") } } catch (_: Exception) { context.getString(R.string.error_could_not_get_definition) }
-                onError(context.getString(R.string.error_response_code_with_detail, responseCode, errorDetail ?: context.getString(R.string.error_unknown_server)))
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Network error fetching AI definition: ${e.message}")
-            onError(context.getString(R.string.error_network_check_connection))
-        } finally {
-            connection?.disconnect()
-            onFinish()
-        }
-    }
+    val systemInstruction = AI_DEFINE_SYSTEM_INSTRUCTION
+    callByokTextAi(
+        context = context,
+        feature = AiFeature.DEFINE,
+        systemInstruction = systemInstruction,
+        userPrompt = "Define: \"$text\"",
+        temperature = 0.1,
+        maxTokens = 256,
+        onUpdate = onUpdate,
+        onError = onError
+    )
+    onFinish()
 }
-
-/**
- * Whether a selection's dictionary action should advertise Smart Dictionary instead of looking the
- * selection up.
- *
- * Only the paid build has the feature to sell, and only for a multi-word selection: a single word is
- * an ordinary dictionary lookup in both builds. In an OSS build there is nothing behind the upsell —
- * Pro cannot be bought there — so showing it only stands between the reader and the lookup, and the
- * whole selection has to reach the dictionary exactly as a single word does.
- */
-fun shouldOfferSmartDictionaryUpsell(isProUser: Boolean, isOss: Boolean, wordCount: Int): Boolean =
-    !isOss && !isProUser && wordCount > 1
 
 fun countWords(text: String): Int {
     var count = 0
@@ -631,9 +521,7 @@ suspend fun fetchRecap(
     pastSummaries: List<String>,
     currentText: String,
     context: Context,
-    authToken: String?,
     onUpdate: (String) -> Unit,
-    onCostReceived: (Double) -> Unit = {},
     onError: (String) -> Unit,
     onFinish: () -> Unit
 ) {
@@ -643,118 +531,21 @@ suspend fun fetchRecap(
         return
     }
 
-    @Suppress("KotlinConstantConditions")
-    if (!BuildConfig.IS_PRO) {
-        if (BuildConfig.IS_OFFLINE) {
-            onError(context.getString(R.string.error_network_recap))
-            onFinish()
-            return
-        }
-        val (systemInstruction, promptContext) = recapByokPrompts(pastSummaries, currentText)
-        callByokTextAi(
-            context = context,
-            feature = AiFeature.RECAP,
-            systemInstruction = systemInstruction,
-            userPrompt = promptContext,
-            temperature = 0.3,
-            maxTokens = 4096,
-            onUpdate = onUpdate,
-            onError = onError
-        )
+    if (BuildConfig.IS_OFFLINE) {
+        onError(context.getString(R.string.error_network_recap))
         onFinish()
         return
     }
-
-    // Pro parity with iOS: a configured BYOK model+key for recaps
-    // bypasses the credited worker for this request.
-    if (isByokModelReady(context, AiFeature.RECAP)) {
-        val (systemInstruction, promptContext) = recapByokPrompts(pastSummaries, currentText)
-        callByokTextAi(
-            context = context,
-            feature = AiFeature.RECAP,
-            systemInstruction = systemInstruction,
-            userPrompt = promptContext,
-            temperature = 0.3,
-            maxTokens = 4096,
-            onUpdate = onUpdate,
-            onError = onError
-        )
-        onFinish()
-        return
-    }
-
-    withContext(Dispatchers.IO) {
-        var connection: HttpURLConnection? = null
-        try {
-            val url = URL(recapUrl)
-            connection = url.openConnection() as HttpURLConnection
-            connection.requestMethod = "POST"
-            connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-            connection.setRequestProperty("Accept", "application/json")
-            if (authToken != null) {
-                connection.setRequestProperty("Authorization", "Bearer $authToken")
-            }
-            // Attestation (omitted when unavailable; the server logs the miss).
-            appCheckHeaderMap().forEach { (name, value) -> connection.setRequestProperty(name, value) }
-            connection.connectTimeout = 15000
-            connection.readTimeout = 120000
-            connection.doOutput = true
-            connection.doInput = true
-
-            val jsonPayload = JSONObject().apply {
-                put("past_summaries", JSONArray(pastSummaries))
-                put("current_text", currentText)
-            }
-
-            connection.outputStream.use { os ->
-                os.write(jsonPayload.toString().toByteArray(Charsets.UTF_8))
-            }
-
-            val responseCode = connection.responseCode
-            if (responseCode == 402 || responseCode == 429) {
-                val errorBody = try {
-                    connection.errorStream?.bufferedReader()?.use { it.readText() }
-                } catch (_: Exception) { null }
-                onError(
-                    io.github.fpqc.doxa.epubreader.mapAiHttpError(responseCode, errorBody)
-                        ?: "INSUFFICIENT_CREDITS"
-                )
-                onFinish()
-                return@withContext
-            }
-            if (responseCode == HttpURLConnection.HTTP_OK) {
-                var hasReceivedData = false
-                connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                    var line: String?
-                    while (reader.readLine().also { line = it } != null) {
-                        try {
-                            val jsonResponse = JSONObject(line!!)
-
-                            jsonResponse.optDouble("cost_deducted", -1.0).takeIf { it > -1.0 }?.let { onCostReceived(it) }
-
-                            jsonResponse.optString("chunk").takeIf { it.isNotEmpty() }?.let {
-                                onUpdate(it)
-                                hasReceivedData = true
-                            }
-                            jsonResponse.optString("error").takeIf { it.isNotEmpty() }?.let {
-                                onError(io.github.fpqc.doxa.epubreader.mapAiStreamError(jsonResponse))
-                            }
-                        } catch (e: Exception) {
-                            Timber.w(e, "Could not parse stream line: $line")
-                        }
-                    }
-                }
-                if (!hasReceivedData) onError(context.getString(R.string.error_parse_recap))
-            } else {
-                val errorBody = try { connection.errorStream?.bufferedReader()?.use { it.readText() } } catch (_: Exception) { null }
-                onError(context.getString(R.string.error_response_code_with_detail, responseCode, errorBody.orEmpty()))
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Recap error: ${e.message}")
-            onError(context.getString(R.string.error_network_recap))
-        } finally {
-            connection?.disconnect()
-            onFinish()
-        }
-    }
+    val (systemInstruction, promptContext) = recapByokPrompts(pastSummaries, currentText)
+    callByokTextAi(
+        context = context,
+        feature = AiFeature.RECAP,
+        systemInstruction = systemInstruction,
+        userPrompt = promptContext,
+        temperature = 0.3,
+        maxTokens = 4096,
+        onUpdate = onUpdate,
+        onError = onError
+    )
+    onFinish()
 }

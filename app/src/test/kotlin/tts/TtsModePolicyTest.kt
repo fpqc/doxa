@@ -16,8 +16,6 @@ class TtsModePolicyTest {
         val mode = resolveTtsModeForBuild(
             requestedModeName = TtsPlaybackManager.TtsMode.CLOUD.name,
             isOfflineBuild = true,
-            isProBuild = true,
-            workerUrl = "https://example.com/tts",
             byokCloudAvailable = true
         )
 
@@ -25,12 +23,10 @@ class TtsModePolicyTest {
     }
 
     @Test
-    fun `oss builds ignore server backed cloud tts without byok`() {
+    fun `cloud tts requires a user key`() {
         val mode = resolveTtsModeForBuild(
             requestedModeName = TtsPlaybackManager.TtsMode.CLOUD.name,
             isOfflineBuild = false,
-            isProBuild = false,
-            workerUrl = "https://example.com/tts",
             byokCloudAvailable = false
         )
 
@@ -38,25 +34,10 @@ class TtsModePolicyTest {
     }
 
     @Test
-    fun `pro builds can use configured cloud tts`() {
+    fun `online builds can use byok cloud tts`() {
         val mode = resolveTtsModeForBuild(
             requestedModeName = TtsPlaybackManager.TtsMode.CLOUD.name,
             isOfflineBuild = false,
-            isProBuild = true,
-            workerUrl = "https://example.com/tts",
-            byokCloudAvailable = false
-        )
-
-        assertEquals(TtsPlaybackManager.TtsMode.CLOUD, mode)
-    }
-
-    @Test
-    fun `oss builds can use byok cloud tts when online`() {
-        val mode = resolveTtsModeForBuild(
-            requestedModeName = TtsPlaybackManager.TtsMode.CLOUD.name,
-            isOfflineBuild = false,
-            isProBuild = false,
-            workerUrl = "",
             byokCloudAvailable = true
         )
 
@@ -68,8 +49,6 @@ class TtsModePolicyTest {
         val mode = resolveTtsModeForBuild(
             requestedModeName = "REMOTE",
             isOfflineBuild = false,
-            isProBuild = true,
-            workerUrl = "https://example.com/tts",
             byokCloudAvailable = false
         )
 

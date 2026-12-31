@@ -30,7 +30,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
 import org.junit.After
@@ -54,7 +53,6 @@ class MainViewModelTest {
     private lateinit var mockEditor: SharedPreferences.Editor
     private val prefsStringSets = mutableMapOf<String, Set<String>>()
 
-    private val billingStateFlow = MutableStateFlow(ProUpgradeState())
     private val customFontsFlow = MutableStateFlow<List<CustomFontEntity>>(emptyList())
     private val ttsStateFlow = MutableStateFlow(TtsPlaybackManager.TtsState())
     private val recentFilesFlow = MutableStateFlow<List<RecentFileItem>>(emptyList())
@@ -108,7 +106,6 @@ class MainViewModelTest {
         shelfRefsFlow.value = emptyList()
         tagsFlow.value = emptyList()
         tagRefsFlow.value = emptyList()
-        billingStateFlow.value = ProUpgradeState()
         customFontsFlow.value = emptyList()
         ttsStateFlow.value = TtsPlaybackManager.TtsState()
         prefsStringSets.clear()
@@ -171,30 +168,12 @@ class MainViewModelTest {
         every { WorkManager.getInstance(any()) } returns mockWorkManager
         mockkObject(CredentialManager.Companion)
         every { CredentialManager.create(any()) } returns mockk(relaxed = true)
-        mockkConstructor(AuthRepository::class)
         mockkConstructor(RecentFilesRepository::class)
-        mockkConstructor(BillingClientWrapper::class)
-        mockkConstructor(RemoteConfigRepository::class)
-        mockkConstructor(FirestoreRepository::class)
-        mockkConstructor(FeedbackRepository::class)
         mockkConstructor(FontsRepository::class)
         mockkConstructor(TtsController::class)
         mockkConstructor(BookImporter::class)
         mockkConstructor(AndroidLibraryMutationStore::class)
 
-        every { anyConstructed<BillingClientWrapper>().proUpgradeState } returns billingStateFlow
-        every { anyConstructed<BillingClientWrapper>().initializeConnection() } just Runs
-        every { anyConstructed<BillingClientWrapper>().refreshPurchasesAsync() } just Runs
-        every { anyConstructed<BillingClientWrapper>().clearVerificationState() } just Runs
-        every { anyConstructed<BillingClientWrapper>().clearAccountConflict() } just Runs
-        every { anyConstructed<BillingClientWrapper>().markAccountConflict() } just Runs
-        every { anyConstructed<BillingClientWrapper>().clearError() } just Runs
-        every { anyConstructed<BillingClientWrapper>().consumePurchase(any()) } just Runs
-        every { anyConstructed<BillingClientWrapper>().launchPurchaseFlow(any(), any(), any()) } just Runs
-        every { anyConstructed<AuthRepository>().getSignedInUser() } returns null
-        every { anyConstructed<AuthRepository>().observeAuthState() } returns flowOf(null)
-        every { anyConstructed<FirestoreRepository>().removeListener(any()) } just Runs
-        every { anyConstructed<RemoteConfigRepository>().init() } just Runs
         every { anyConstructed<TtsController>().ttsState } returns ttsStateFlow
         every { anyConstructed<TtsController>().connect() } just Runs
         every { anyConstructed<TtsController>().release() } just Runs

@@ -15,7 +15,6 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.RecentFilesRepository
-import io.github.fpqc.doxa.data.CloudFolderSyncRepository
 import io.github.fpqc.doxa.pdf.PdfiumCoreProvider
 import io.github.fpqc.doxa.pdf.PdfiumEngineProvider
 import io.github.fpqc.doxa.shared.ReaderPlatform
@@ -43,12 +42,10 @@ class MetadataExtractionWorker(
 
     private val recentFilesRepository = RecentFilesRepository(appContext)
     private val contentThumbnailGenerator = ContentThumbnailGenerator(appContext)
-    private val authRepository = AuthRepository(appContext)
 
     companion object {
         const val WORK_NAME = "MetadataExtractionWorker"
         const val KEY_SOURCE_FOLDER_URI = "key_source_folder_uri"
-        const val KEY_CLOUD_ROOT_ID = "key_cloud_root_id"
         const val KEY_PROGRESS_PROCESSED = "key_progress_processed"
         const val KEY_PROGRESS_TOTAL = "key_progress_total"
         private const val METADATA_DB_BATCH_SIZE = 100
@@ -79,76 +76,18 @@ class MetadataExtractionWorker(
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val workerStart = ReaderPerfLog.nowNanos()
         val sourceFolderUri = inputData.getString(KEY_SOURCE_FOLDER_URI)
-        val requestedRootId = inputData.getString(KEY_CLOUD_ROOT_ID)?.trim()
-            ?.takeIf { it.isNotBlank() }
         val prefs = appContext.getSharedPreferences("reader_user_prefs", Context.MODE_PRIVATE)
 
         val linkedFolders = SyncedFolderPrefs.decodeSyncedFolders(
             jsonString = prefs.getString(SyncedFolderPrefs.KEY_SYNCED_FOLDERS_JSON, null),
             legacyUri = prefs.getString(SyncedFolderPrefs.KEY_LEGACY_SYNCED_FOLDER_URI, null)
         )
-        // App-managed KEEP_OFFLINE folders deliberately live outside the
-        // legacy SAF preference. Include only the records for the currently
-        // signed-in account so a stale Room row from another account can
-        // never make an arbitrary app-private path eligible for extraction.
-        val accountId = authRepository.getSignedInUser()?.uid
-            ?.trim()
-            ?.takeIf { it.isNotBlank() }
-        val appManagedFolders = accountId?.let { id ->
-            CloudFolderAppStoragePrefs.load(appContext, id)
-                .map { it.toSyncedFolder(appContext.filesDir) }
-        }.orEmpty()
-        val enabledFolderUris = metadataExtractionEnabledFolderUris(linkedFolders + appManagedFolders)
-        val discoveredRootId = accountId?.let { id ->
-            sourceFolderUri?.let { folderUri ->
-                CloudFolderAppStoragePrefs.rootIdForUri(
-                    context = appContext,
-                    accountId = id,
-                    uriString = folderUri,
-                ) ?: try {
-                    CloudFolderSyncRepository(appContext, id)
-                        .findBindingForLocalUri(folderUri)
-                        ?.rootId
-                } catch (_: Exception) {
-                    null
-                }
-            }
-        }
-        val resolvedRootId = requestedRootId ?: discoveredRootId
-        val operation = cloudFolderOperationId(
-            "metadata-extraction",
-            accountId.orEmpty(),
-            resolvedRootId ?: sourceFolderUri.orEmpty(),
-            runAttemptCount,
-        )
-        val correlation = cloudFolderSyncCorrelationId(
-            "metadata-extraction",
-            accountId.orEmpty(),
-            resolvedRootId ?: sourceFolderUri.orEmpty(),
-        )
-        val traceFields = "operation=$operation correlation=$correlation " +
-            "account=${cloudFolderSafeId(accountId)} root=${cloudFolderSafeId(resolvedRootId)} " +
-            "folder=${cloudFolderSafeUri(sourceFolderUri?.toUri())}"
-        cloudFolderLogD("event=metadata_extract_worker_start $traceFields attempt=$runAttemptCount")
-
-        if (requestedRootId != null && discoveredRootId != null && requestedRootId != discoveredRootId) {
-            cloudFolderLogW(
-                "event=metadata_extract_gate $traceFields result=skipped reason=root_mismatch",
-            )
-            return@withContext Result.success()
-        }
-
+        val enabledFolderUris = metadataExtractionEnabledFolderUris(linkedFolders)
         if (enabledFolderUris.isEmpty()) {
-            cloudFolderLogD(
-                "event=metadata_extract_gate $traceFields result=skipped reason=no_enabled_folders",
-            )
             ReaderPerfLog.d("MetadataWorker skipped: no linked folders with sync enabled")
             return@withContext Result.success()
         }
         if (!sourceFolderUri.isNullOrBlank() && sourceFolderUri !in enabledFolderUris) {
-            cloudFolderLogD(
-                "event=metadata_extract_gate $traceFields result=skipped reason=folder_disabled",
-            )
             ReaderPerfLog.d("MetadataWorker skipped: folder sync disabled folder=$sourceFolderUri")
             return@withContext Result.success()
         }
@@ -162,9 +101,6 @@ class MetadataExtractionWorker(
             }
 
             if (filesToProcess.isEmpty()) {
-                cloudFolderLogD(
-                    "event=metadata_extract_start $traceFields result=empty",
-                )
                 ReaderPerfLog.d("MetadataWorker skipped: no metadata pending folder=${sourceFolderUri ?: "ALL"}")
                 return@withContext Result.success()
             }
@@ -172,9 +108,6 @@ class MetadataExtractionWorker(
             ReaderPerfLog.i(
                 "MetadataWorker start mode=metadata books=${filesToProcess.size} " +
                     "batchLimit=$METADATA_WORKER_BOOK_BATCH_SIZE folder=${sourceFolderUri ?: "ALL"}"
-            )
-            cloudFolderLogI(
-                "event=metadata_extract_start $traceFields candidates=${filesToProcess.size}",
             )
 
             val pendingUpdates = mutableListOf<RecentFileItem>()
@@ -217,23 +150,13 @@ class MetadataExtractionWorker(
                 var needsContentThumbnail = false
 
                 try {
-                    val uri = resolveVerifiedSourceUri(item, accountId, enabledFolderUris)
+                    val uri = resolveVerifiedSourceUri(item, enabledFolderUris)
                         ?: run {
                             failed++
-                            cloudFolderLogW(
-                                "event=metadata_extract_item result=skipped reason=source_unavailable " +
-                                    "book=${cloudFolderSafeId(item.bookId)} " +
-                                    "folder=${cloudFolderSafeUri(item.sourceFolderUri.toUri())}"
-                            )
                             continue
                         }
                     if (!isReadableSource(uri)) {
                         failed++
-                        cloudFolderLogW(
-                            "event=metadata_extract_item result=skipped reason=source_unavailable " +
-                                "book=${cloudFolderSafeId(item.bookId)} " +
-                                "folder=${cloudFolderSafeUri(item.sourceFolderUri.toUri())}"
-                        )
                         continue
                     }
                     val fileSize = item.fileSize.takeIf { it > 0L } ?: queryFileSize(uri)
@@ -244,12 +167,6 @@ class MetadataExtractionWorker(
                     needsContentThumbnail = item.type in CONTENT_THUMBNAIL_TYPES &&
                         !item.folderCoverMetadataParsed &&
                         !existingCoverIsAvailable
-                    cloudFolderLogD(
-                        "event=metadata_extract_item_start $traceFields " +
-                            "book=${cloudFolderSafeId(item.bookId)} type=${item.type.name} size=$fileSize " +
-                            "textPending=$needsTextMetadata embeddedCoverPending=$needsEmbeddedCover " +
-                            "thumbnailPending=$needsContentThumbnail",
-                    )
 
                     val metadata = when (item.type) {
                         FileType.EPUB,
@@ -312,7 +229,7 @@ class MetadataExtractionWorker(
                     } else {
                         null
                     } ?: if (needsContentThumbnail) {
-                        // Use the canonical, account/root-validated URI here
+                        // Use the canonical, folder-validated URI here
                         // as well. Passing the original Room URI would allow
                         // a symlink/alternate spelling to bypass the same
                         // source validation used by text extraction.
@@ -371,20 +288,8 @@ class MetadataExtractionWorker(
                             "MetadataWorker progress mode=metadata processed=$processed updated=$updated covers=$coversUpdated failed=$failed"
                         )
                     }
-                    cloudFolderLogD(
-                        "event=metadata_extract_item_end $traceFields " +
-                            "result=success book=${cloudFolderSafeId(item.bookId)} " +
-                            "text=${needsTextMetadata} cover=${needsEmbeddedCover || needsContentThumbnail} " +
-                            "coverUpdated=${coverChanged} " +
-                            "roomUpdate=${needsTextMetadata || needsEmbeddedCover || needsContentThumbnail || sizeChanged || titleChanged || authorChanged || descriptionChanged || seriesChanged || seriesIndexChanged || coverChanged}",
-                    )
                 } catch (e: Exception) {
                     failed++
-                    cloudFolderLogW(
-                        "event=metadata_extract_item_end $traceFields result=failure " +
-                            "book=${cloudFolderSafeId(item.bookId)} " +
-                            "errorClass=${cloudFolderErrorClass(e)} errorStatus=${cloudFolderErrorStatus(e)}",
-                    )
                     Timber.tag("MetadataWorker").e(e, "Failed metadata extraction for ${item.displayName}")
                     // Leave parsed flags unchanged so a transient read/parser failure can retry.
                 }
@@ -399,7 +304,7 @@ class MetadataExtractionWorker(
             val nextBatchEnqueued = !isStopped && madeProgress &&
                 recentFilesRepository.hasFolderBooksNeedingTextMetadata(sourceFolderUri)
             if (nextBatchEnqueued) {
-                enqueueNextBatch(sourceFolderUri, resolvedRootId)
+                enqueueNextBatch(sourceFolderUri)
             }
             if (budgetReached && !nextBatchEnqueued) {
                 ReaderPerfLog.d("MetadataWorker stopped early processed=$processed failed=$failed")
@@ -408,12 +313,6 @@ class MetadataExtractionWorker(
             ReaderPerfLog.i(
                 "MetadataWorker finished mode=metadata processed=$processed updated=$updated covers=$coversUpdated failed=$failed " +
                     "nextBatch=$nextBatchEnqueued elapsed=${ReaderPerfLog.elapsedMs(workerStart)}ms folder=${sourceFolderUri ?: "ALL"}"
-            )
-            cloudFolderLogI(
-                "event=metadata_extract_end $traceFields " +
-                    "result=${if (failed == 0) "success" else "partial"} processed=$processed " +
-                    "updated=$updated covers=$coversUpdated failed=$failed nextBatch=$nextBatchEnqueued " +
-                    "durationMs=${ReaderPerfLog.elapsedMs(workerStart)}",
             )
 
             // A chained batch already covers the remaining work; retrying on top of it would
@@ -425,41 +324,23 @@ class MetadataExtractionWorker(
                     "MetadataWorker scheduling retry attempt=${runAttemptCount + 1} failed=$failed " +
                         "folder=${sourceFolderUri ?: "ALL"}"
                 )
-                cloudFolderLogW(
-                    "event=metadata_extract_retry $traceFields attempt=${runAttemptCount + 1} failed=$failed",
-                )
                 Result.retry()
             } else {
                 Result.success()
             }
         } catch (e: Exception) {
-            cloudFolderLogW(
-                "event=metadata_extract_end $traceFields result=failure " +
-                    "errorClass=${cloudFolderErrorClass(e)} errorStatus=${cloudFolderErrorStatus(e)}",
-            )
             Timber.tag("MetadataWorker").e(e, "Metadata extraction failed")
             return@withContext Result.failure()
         }
     }
 
-    /**
-     * Resolve a folder book only from a currently linked folder. App-private
-     * files additionally have to be descendants of the account-scoped root;
-     * this prevents a stale/malformed Room URI from making extraction read an
-     * unrelated file after an account switch.
+    /** Only use sources inside the linked folder, including canonical paths for file URIs.
      */
     private fun resolveVerifiedSourceUri(
         item: RecentFileItem,
-        accountId: String?,
         enabledFolderUris: Set<String>,
     ): Uri? {
         val sourceFolderUri = item.sourceFolderUri?.trim()?.takeIf { it.isNotBlank() } ?: return null
-        if (accountId != null) {
-            val activeAccount = authRepository.getSignedInUser()?.uid
-                ?.trim()
-                ?.takeIf { it.isNotBlank() }
-            if (activeAccount != accountId) return null
-        }
         if (sourceFolderUri !in enabledFolderUris) return null
         val itemUri = item.uriString?.trim()?.takeIf { it.isNotBlank() }?.toUri() ?: return null
         val sourceUri = sourceFolderUri.toUri()
@@ -468,17 +349,7 @@ class MetadataExtractionWorker(
             return itemUri
         }
 
-        val managedFile = if (accountId != null) {
-            CloudFolderAppStoragePrefs.resolveManagedFile(
-                context = appContext,
-                accountId = accountId,
-                sourceFolderUri = sourceFolderUri,
-                fileUriString = itemUri.toString(),
-            )
-        } else {
-            null
-        }
-        val file = managedFile ?: run {
+        val file = run {
             val sourceRoot = fileFromUri(sourceUri) ?: return null
             val candidate = fileFromUri(itemUri) ?: return null
             val root = runCatching { sourceRoot.canonicalFile }.getOrNull() ?: return null
@@ -553,13 +424,10 @@ class MetadataExtractionWorker(
         }.getOrNull()
     }
 
-    private fun enqueueNextBatch(sourceFolderUri: String?, rootId: String?) {
+    private fun enqueueNextBatch(sourceFolderUri: String?) {
         val data = androidx.work.Data.Builder().apply {
             if (!sourceFolderUri.isNullOrBlank()) {
                 putString(KEY_SOURCE_FOLDER_URI, sourceFolderUri)
-            }
-            if (!rootId.isNullOrBlank()) {
-                putString(KEY_CLOUD_ROOT_ID, rootId)
             }
         }.build()
         val request = OneTimeWorkRequestBuilder<MetadataExtractionWorker>()
@@ -575,9 +443,6 @@ class MetadataExtractionWorker(
             WORK_NAME,
             ExistingWorkPolicy.APPEND_OR_REPLACE,
             request
-        )
-        cloudFolderLogD(
-            "event=metadata_extract_next_batch folder=${cloudFolderSafeUri(sourceFolderUri?.toUri())}",
         )
         ReaderPerfLog.d("MetadataWorker enqueued next metadata batch folder=${sourceFolderUri ?: "ALL"}")
     }
@@ -698,7 +563,7 @@ internal fun shouldRetryMetadataExtraction(failedCount: Int, runAttemptCount: In
 
 /**
  * Return the folder roots that are currently eligible for local metadata
- * extraction. Keep this as a small pure helper so the worker's account/folder
+ * extraction. Keep this as a small pure helper so the folder
  * gate remains easy to verify without constructing WorkManager.
  */
 internal fun metadataExtractionEnabledFolderUris(

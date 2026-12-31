@@ -130,7 +130,6 @@ internal class SharedMobileEpubTtsAdapter(context: Context) : SharedMobileEpubLo
         playbackSource: String?,
         totalChapters: Int,
         continueSession: Boolean,
-        authToken: String?,
     ) {
         val readable = chunks.filter { it.spokenText.isNotBlank() }
         if (readable.isEmpty()) return

@@ -61,13 +61,6 @@ class WorkerStabilityPolicyTest {
         assertFalse(folderSync.contains("setRequiresBatteryNotLow"))
     }
 
-    @Test
-    fun `workmanager state queries are time-bounded`() {
-        val source = readMain("CloudFolderSyncWorker.kt")
-        assertTrue(source.contains(".getWorkInfosForUniqueWork(workName).get(2, TimeUnit.SECONDS)"))
-        assertFalse(source.contains("getWorkInfosForUniqueWork(workName).get()"))
-    }
-
     private fun readMain(relativePath: String): String = readFile(relativePath)
 
     private fun readFile(relativePath: String): String {

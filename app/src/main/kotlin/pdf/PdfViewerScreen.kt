@@ -24,7 +24,6 @@
 
 package io.github.fpqc.doxa.pdf
 
-import io.github.fpqc.doxa.shared.AnnotationIdentity
 import io.github.fpqc.doxa.shared.AnnotationIds
 import io.github.fpqc.doxa.shared.afterEdit
 import android.Manifest
@@ -40,7 +39,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.print.PrintManager
-import io.github.fpqc.doxa.appCheckHeaderMap
 import android.util.Base64
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -107,14 +105,11 @@ import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -193,11 +188,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -248,10 +241,6 @@ import io.github.fpqc.doxa.shared.ReaderTabKind
 import io.github.fpqc.doxa.shared.ReaderTheme
 import io.github.fpqc.doxa.shared.readerTabKind
 import io.github.fpqc.doxa.shared.SummarizationResult
-import io.github.fpqc.doxa.shared.formatSpendGuardCountdown
-import io.github.fpqc.doxa.shared.hasSpendableBalance
-import io.github.fpqc.doxa.shared.parseSpendGuardSentinel
-import io.github.fpqc.doxa.shared.spendableDisplayText
 import io.github.fpqc.doxa.shared.ui.animatedPadding
 import io.github.fpqc.doxa.shared.ui.rememberAnimatedDpState
 import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
@@ -264,8 +253,6 @@ import io.github.fpqc.doxa.data.CustomFontEntity
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
 import io.github.fpqc.doxa.callByokGeminiInlineAi
-import io.github.fpqc.doxa.isByokModelReady
-import io.github.fpqc.doxa.isByokTtsReady
 import io.github.fpqc.doxa.cardTitle
 import io.github.fpqc.doxa.epubreader.AutoScrollControls
 import io.github.fpqc.doxa.epubreader.DictionarySettingsDialog
@@ -390,7 +377,6 @@ import io.github.fpqc.doxa.shared.ui.SharedMobileDocumentFormatDialog
 import io.github.fpqc.doxa.shared.ui.SharedPdfAndroidAnnotationDock
 import io.github.fpqc.doxa.shared.pdf.SharedPdfInkToolMapping
 import io.github.fpqc.doxa.shouldRenderReaderSlider
-import io.github.fpqc.doxa.summarizationUrl
 import io.github.fpqc.doxa.tts.ReaderTtsOverlaySize
 import io.github.fpqc.doxa.tts.SpeakerSamplePlayer
 import io.github.fpqc.doxa.tts.TtsController
@@ -417,8 +403,6 @@ import org.json.JSONObject
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -442,7 +426,6 @@ fun PdfViewerScreen(
     pdfUri: Uri,
     initialPage: Int?,
     initialBookmarksJson: String?,
-    isProUser: Boolean,
     onNavigateBack: () -> Unit,
     onSavePosition: suspend (bookId: String, uri: Uri, page: Int, totalPages: Int, progressPercentage: Float) -> Unit,
     onBookmarksChanged: (bookmarksJson: String) -> Unit,
@@ -495,7 +478,6 @@ fun PdfViewerScreen(
     val documentCache = remember { DocumentCache(3) }
     val summaryCacheManager = remember(context) { SummaryCacheManager(context) }
     val tabStateMap = remember { mutableStateMapOf<String, Int>() }
-    var showInsufficientCreditsDialog by remember { mutableStateOf(false) }
     var poppedUpPanelBitmap by remember { mutableStateOf<Bitmap?>(null) }
     val debugMarketingThemeEnabled by DebugMarketingThemeState.enabled.collectAsStateWithLifecycle()
 
@@ -663,7 +645,6 @@ fun PdfViewerScreen(
             pendingPaginationSpreadRestorePage = pdfViewerMutableValue({ pendingPaginationSpreadRestorePage }, { pendingPaginationSpreadRestorePage = it }),
             pendingRestorePage = pdfViewerMutableValue({ pendingRestorePage }, { pendingRestorePage = it }),
             showBars = pdfViewerMutableValue({ showBars }, { showBars = it }),
-            showInsufficientCreditsDialog = pdfViewerMutableValue({ showInsufficientCreditsDialog }, { showInsufficientCreditsDialog = it }),
             showTopTabStrip = pdfViewerMutableValue({ showTopTabStrip }, { showTopTabStrip = it }),
             isTopToolbarEnabled = pdfViewerMutableValue({ showTopToolbar }, { showTopToolbar = it }),
             isBottomToolbarEnabled = pdfViewerMutableValue({ showBottomToolbar }, { showBottomToolbar = it }),
@@ -708,7 +689,6 @@ fun PdfViewerScreen(
             isPaneFocused = isPaneFocused,
             isPasswordError = pdfViewerMutableValue({ isPasswordError }, { isPasswordError = it }),
             isPdfDarkMode = isPdfDarkMode,
-            isProUser = isProUser,
             isScrollLocked = pdfViewerMutableValue({ isScrollLocked }, { isScrollLocked = it }),
             isSplitPane = isSplitPane,
             keyboardController = keyboardController,
@@ -736,7 +716,6 @@ fun PdfViewerScreen(
             searchHighlightMode = pdfViewerMutableValue({ searchHighlightMode }, { searchHighlightMode = it }),
             showBars = pdfViewerMutableValue({ showBars }, { showBars = it }),
             showCustomizeToolsSheet = pdfViewerMutableValue({ showCustomizeToolsSheet }, { showCustomizeToolsSheet = it }),
-            showInsufficientCreditsDialog = pdfViewerMutableValue({ showInsufficientCreditsDialog }, { showInsufficientCreditsDialog = it }),
             showOcrLanguageDialog = pdfViewerMutableValue({ showOcrLanguageDialog }, { showOcrLanguageDialog = it }),
             showPageNumberOverlay = pdfViewerMutableValue({ showPageNumberOverlay }, { showPageNumberOverlay = it }),
             showPasswordDialog = pdfViewerMutableValue({ showPasswordDialog }, { showPasswordDialog = it }),
@@ -795,7 +774,6 @@ private class PdfViewerScreenContentInputs(
     val isPaneFocused: Boolean,
     val isPasswordError: PdfViewerMutableValue<Boolean>,
     val isPdfDarkMode: Boolean,
-    val isProUser: Boolean,
     val isScrollLocked: PdfViewerMutableValue<Boolean>,
     val isSplitPane: Boolean,
     val keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?,
@@ -823,7 +801,6 @@ private class PdfViewerScreenContentInputs(
     val searchHighlightMode: PdfViewerMutableValue<SearchHighlightMode>,
     val showBars: PdfViewerMutableValue<Boolean>,
     val showCustomizeToolsSheet: PdfViewerMutableValue<Boolean>,
-    val showInsufficientCreditsDialog: PdfViewerMutableValue<Boolean>,
     val showOcrLanguageDialog: PdfViewerMutableValue<Boolean>,
     val showPageNumberOverlay: PdfViewerMutableValue<Boolean>,
     val showPasswordDialog: PdfViewerMutableValue<Boolean>,
@@ -1001,7 +978,6 @@ private fun PdfViewerScreenContent(
     val isPaneFocused = inputs.isPaneFocused
     var isPasswordError by inputs.isPasswordError
     val isPdfDarkMode = inputs.isPdfDarkMode
-    val isProUser = inputs.isProUser
     var isScrollLocked by inputs.isScrollLocked
     val isSplitPane = inputs.isSplitPane
     val keyboardController = inputs.keyboardController
@@ -1028,7 +1004,6 @@ private fun PdfViewerScreenContent(
     var searchHighlightMode by inputs.searchHighlightMode
     var showBars by inputs.showBars
     var showCustomizeToolsSheet by inputs.showCustomizeToolsSheet
-    var showInsufficientCreditsDialog by inputs.showInsufficientCreditsDialog
     var showOcrLanguageDialog by inputs.showOcrLanguageDialog
     var showPageNumberOverlay by inputs.showPageNumberOverlay
     var showPasswordDialog by inputs.showPasswordDialog
@@ -1407,8 +1382,6 @@ private fun PdfViewerScreenContent(
     }
 
     var flatTableOfContents by remember { mutableStateOf<List<TocEntry>>(emptyList()) }
-    var showDictionaryUpsellDialog by remember { mutableStateOf(false) }
-    var showSummarizationUpsellDialog by remember { mutableStateOf(false) }
     var showAiDefinitionPopup by remember { mutableStateOf(false) }
     var selectedTextForAi by remember { mutableStateOf<String?>(null) }
     var aiDefinitionResult by remember { mutableStateOf<AiDefinitionResult?>(null) }
@@ -2846,7 +2819,6 @@ private fun PdfViewerScreenContent(
         SpeakerSamplePlayer(
             context = context,
             scope = coroutineScope,
-            getAuthToken = { viewModel.getAuthToken() }
         )
     }
 
@@ -2915,71 +2887,30 @@ private fun PdfViewerScreenContent(
         { isLoading: Boolean -> isHighlightingLoading = isLoading }
     }
 
-    val onShowDictionaryUpsellDialogStable = remember(useOnlineDictionary, ownsPaneGlobals) {
-        {
-            if (ownsPaneGlobals && useOnlineDictionary) {
-                showDictionaryUpsellDialog = true
-            }
-        }
-    }
-
-    val onDictionaryLookupStable = remember(executeWithOcrCheck, useOnlineDictionary, selectedDictPackage, uiState.credits, uiState.walletMicros, isProUser, ownsPaneGlobals) {
+    val onDictionaryLookupStable = remember(executeWithOcrCheck, useOnlineDictionary, selectedDictPackage, ownsPaneGlobals) {
         { text: String ->
             if (ownsPaneGlobals) {
                 executeWithOcrCheck {
                     val effectiveUseOnline = areReaderAiFeaturesEnabled(context) && useOnlineDictionary
 
                     if (effectiveUseOnline) {
-                        // Smart Dictionary is Pro-only (worker enforces it
-                        // too). No upsell when the user's own key covers
-                        // definitions: the request routes through BYOK and
-                        // never touches credits.
-                        if (BuildConfig.IS_PRO && !isProUser && !isByokModelReady(context, AiFeature.DEFINE)) {
-                            showDictionaryUpsellDialog = true
-                        } else {
-                            selectedTextForAi = text
-                            showAiDefinitionPopup = true
-                            coroutineScope.launch {
-                                val token = viewModel.getAuthToken()
-                                isAiDefinitionLoading = true
-                                aiDefinitionResult = null
-                                fetchAiDefinition(
-                                    text = text,
-                                    authToken = token,
-                                    onUpdate = { chunk ->
-                                        val currentDefinition = aiDefinitionResult?.definition ?: ""
-                                        aiDefinitionResult = AiDefinitionResult(definition = currentDefinition + chunk)
-                                    },
-                                    onError = { error ->
-                                        if (error == "INSUFFICIENT_CREDITS") {
-                                            showInsufficientCreditsDialog = true
-                                            showAiDefinitionPopup = false
-                                            isAiDefinitionLoading = false
-                                        } else {
-                                            val guard = parseSpendGuardSentinel(error)
-                                            if (guard != null) {
-                                                surfaceState.spendNotice = guard
-                                                isAiDefinitionLoading = false
-                                                if (guard.first == "DAILY_SPEND_LIMIT") {
-                                                    showAiDefinitionPopup = false
-                                                } else {
-                                                    surfaceState.showBanner(
-                                                        context.getString(
-                                                            R.string.snackbar_rate_limited_retry,
-                                                            formatSpendGuardCountdown(guard.second)
-                                                        ),
-                                                        isError = true
-                                                    )
-                                                }
-                                            } else {
-                                                aiDefinitionResult = AiDefinitionResult(error = error)
-                                            }
-                                        }
-                                    },
-                                    onFinish = { isAiDefinitionLoading = false },
-                                    context = context
-                                )
-                            }
+                        selectedTextForAi = text
+                        showAiDefinitionPopup = true
+                        coroutineScope.launch {
+                            isAiDefinitionLoading = true
+                            aiDefinitionResult = null
+                            fetchAiDefinition(
+                                text = text,
+                                onUpdate = { chunk ->
+                                    val currentDefinition = aiDefinitionResult?.definition ?: ""
+                                    aiDefinitionResult = AiDefinitionResult(definition = currentDefinition + chunk)
+                                },
+                                onError = { error ->
+                                    aiDefinitionResult = AiDefinitionResult(error = error)
+                                },
+                                onFinish = { isAiDefinitionLoading = false },
+                                context = context
+                            )
                         }
                     } else {
                         if (!selectedDictPackage.isNullOrEmpty()) {
@@ -3059,7 +2990,6 @@ private fun PdfViewerScreenContent(
     }
 
     suspend fun summarizeCurrentPage(
-        authToken: String?,
         onUpdate: (SummarizationResult) -> Unit, onFinish: () -> Unit
     ) {
         val currentPageIndex = currentPage
@@ -3108,7 +3038,6 @@ private fun PdfViewerScreenContent(
 
         withContext(Dispatchers.IO) {
             var pageBitmap: Bitmap? = null
-            var connection: HttpURLConnection? = null
             try {
                 pageBitmap = renderPageToBitmap(doc, pdfPageIndex)
                 if (pageBitmap == null) {
@@ -3122,129 +3051,12 @@ private fun PdfViewerScreenContent(
                 pageBitmap.recycle()
                 pageBitmap = null
 
-                @Suppress("KotlinConstantConditions")
-                if (!BuildConfig.IS_PRO) {
-                    summarizeImageViaByok(base64Image)
-                    return@withContext
-                }
-
-                // Pro parity with iOS: a configured BYOK model+key for
-                // summaries bypasses the credited worker for this request.
-                if (isByokModelReady(context, AiFeature.SUMMARIZE)) {
-                    summarizeImageViaByok(base64Image)
-                    return@withContext
-                }
-
-                val url = URL(summarizationUrl)
-                connection = url.openConnection() as HttpURLConnection
-                connection.requestMethod = "POST"
-                connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                connection.setRequestProperty("Accept", "application/json")
-                connection.connectTimeout = 15000
-                connection.readTimeout = 180000
-                connection.doOutput = true
-                connection.doInput = true
-
-                val jsonPayload = JSONObject().apply {
-                    put("content_type", "image")
-                    put("data", base64Image)
-                }
-                if (authToken != null) {
-                    connection.setRequestProperty("Authorization", "Bearer $authToken")
-                }
-                // Attestation (omitted when unavailable; the server logs the miss).
-                appCheckHeaderMap().forEach { (name, value) -> connection.setRequestProperty(name, value) }
-                connection.outputStream.use { os ->
-                    os.write(jsonPayload.toString().toByteArray(Charsets.UTF_8))
-                }
-
-                val responseCode = connection.responseCode
-                Timber.d("Summarization API response code: $responseCode")
-                if (responseCode == 402 || responseCode == 429) {
-                    val errorBody = try {
-                        connection.errorStream?.bufferedReader()?.use { it.readText() }
-                    } catch (_: Exception) { null }
-                    onUpdate(
-                        SummarizationResult(
-                            error = io.github.fpqc.doxa.epubreader.mapAiHttpError(responseCode, errorBody)
-                                ?: "INSUFFICIENT_CREDITS"
-                        )
-                    )
-                    onFinish()
-                    return@withContext
-                }
-
-                if (responseCode == HttpURLConnection.HTTP_OK) {
-                    val fullText = StringBuilder()
-                    var lastResult: SummarizationResult? = null
-                    var currentCost: Double? = null
-                    var currentFreeRemaining: Int? = null
-
-                    connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                        var line: String?
-                        while (reader.readLine().also { line = it } != null) {
-                            try {
-                                val jsonResponse = JSONObject(line!!)
-
-                                val cost = if (jsonResponse.has("cost_deducted")) jsonResponse.optDouble("cost_deducted", -1.0) else -1.0
-                                val freeRemaining = jsonResponse.optInt("free_summaries_remaining", -1)
-
-                                if (cost > -1.0 || freeRemaining > -1) {
-                                    if (cost > -1.0) currentCost = cost
-                                    if (freeRemaining > -1) currentFreeRemaining = freeRemaining
-                                    lastResult = SummarizationResult(summary = fullText.toString(), cost = currentCost, freeRemaining = currentFreeRemaining)
-                                    onUpdate(lastResult)
-                                }
-
-                                jsonResponse.optString("chunk").takeIf { it.isNotEmpty() }?.let {
-                                    fullText.append(it)
-                                    lastResult = SummarizationResult(summary = fullText.toString(), cost = currentCost, freeRemaining = currentFreeRemaining)
-                                    onUpdate(lastResult!!)
-                                }
-                                jsonResponse.optString("error").takeIf { it.isNotEmpty() }?.let {
-                                    lastResult = SummarizationResult(error = io.github.fpqc.doxa.epubreader.mapAiStreamError(jsonResponse), cost = currentCost, freeRemaining = currentFreeRemaining)
-                                    onUpdate(lastResult)
-                                }
-                            } catch (e: Exception) {
-                                Timber.w(e, "Could not parse stream line: $line")
-                            }
-                        }
-                    }
-                    if (fullText.isEmpty() && lastResult?.error == null) {
-                        onUpdate(
-                            SummarizationResult(
-                                error = context.getString(R.string.ai_error_parse_summary)
-                            )
-                        )
-                    }
-                } else {
-                    val errorBody = try {
-                        connection.errorStream?.bufferedReader()?.use { it.readText() }
-                    } catch (_: Exception) {
-                        null
-                    }
-                    Timber.e("Summarization API error: $responseCode. Body: $errorBody")
-                    val errorDetail = try {
-                        errorBody?.let { JSONObject(it).getString("detail") }
-                    } catch (_: Exception) {
-                        context.getString(R.string.ai_error_fetch_summary)
-                    }
-                    onUpdate(
-                        SummarizationResult(
-                            error = context.getString(
-                                R.string.ai_error_with_code,
-                                responseCode,
-                                errorDetail ?: context.getString(R.string.error_unknown_server)
-                            )
-                        )
-                    )
-                }
+                summarizeImageViaByok(base64Image)
             } catch (e: Exception) {
                 Timber.e(e, "Exception during PDF page summarization: ${e.message}")
                 onUpdate(SummarizationResult(error = context.getString(R.string.error_occurred_format, e.localizedMessage)))
             } finally {
                 pageBitmap?.recycle()
-                connection?.disconnect()
                 onFinish()
             }
         }
@@ -3332,18 +3144,11 @@ private fun PdfViewerScreenContent(
         if (isSplitPane && !isPaneFocused) {
             return
         }
-        // BYOK TTS never spends credits, so it bypasses the balance gate.
-        if (BuildConfig.IS_PRO && currentTtsMode == TtsPlaybackManager.TtsMode.CLOUD && !hasSpendableBalance(uiState.credits, uiState.walletMicros) && !isByokTtsReady(context)) {
-            showInsufficientCreditsDialog = true
-            return
-        }
-
         Timber.d("TTS button clicked: Starting TTS for current page/selection")
         if (pdfDocument == null || totalPages == 0) {
             return
         }
         coroutineScope.launch {
-            val token = viewModel.getAuthToken()
             // Live read: startTts can be reached through long-lived remembered callbacks
             // whose captured snapshot predates the document load.
             val requestedDisplayPage = pageToReadOverride ?: surfaceState.currentPage
@@ -3467,7 +3272,6 @@ private fun PdfViewerScreenContent(
                     continueSession = continueSession,
                     ttsMode = currentTtsMode,
                     playbackSource = "READER",
-                    authToken = token
                 )
 
                 if (isAutoPagingForTts) {
@@ -4457,9 +4261,9 @@ private fun PdfViewerScreenContent(
                 richTextEditing = isEditMode,
                 aiHubVisible = showAiHubSheet,
                 permissionRationaleVisible = showPermissionRationaleDialog,
-                summarizationUpsellVisible = showSummarizationUpsellDialog,
+                summarizationUpsellVisible = false,
                 aiDefinitionVisible = showAiDefinitionPopup,
-                dictionaryUpsellVisible = showDictionaryUpsellDialog,
+                dictionaryUpsellVisible = false,
                 toolCustomizationVisible = showCustomizeToolsSheet,
                 searchActive = searchState.isSearchActive,
                 ttsSettingsVisible = showTtsSettingsSheet,
@@ -4485,9 +4289,9 @@ private fun PdfViewerScreenContent(
             }
             MobilePdfReaderBackAction.CLOSE_AI_HUB -> showAiHubSheet = false
             MobilePdfReaderBackAction.CLOSE_PERMISSION_RATIONALE -> showPermissionRationaleDialog = false
-            MobilePdfReaderBackAction.CLOSE_SUMMARIZATION_UPSELL -> showSummarizationUpsellDialog = false
+            MobilePdfReaderBackAction.CLOSE_SUMMARIZATION_UPSELL -> Unit
             MobilePdfReaderBackAction.CLOSE_AI_DEFINITION -> showAiDefinitionPopup = false
-            MobilePdfReaderBackAction.CLOSE_DICTIONARY_UPSELL -> showDictionaryUpsellDialog = false
+            MobilePdfReaderBackAction.CLOSE_DICTIONARY_UPSELL -> Unit
             MobilePdfReaderBackAction.CLOSE_TOOL_CUSTOMIZATION -> showCustomizeToolsSheet = false
             MobilePdfReaderBackAction.CLOSE_SEARCH -> {
                 searchState.isSearchActive = false
@@ -4533,7 +4337,6 @@ private fun PdfViewerScreenContent(
         surfaceState.showPageNumberOverlay = pdfViewerMutableValue({ showPageNumberOverlay }, { showPageNumberOverlay = it })
         surfaceState.resetZoomTrigger = pdfViewerMutableValue({ resetZoomTrigger }, { resetZoomTrigger = it })
         surfaceState.lockedState = pdfViewerMutableValue({ lockedState }, { lockedState = it })
-        surfaceState.showDictionaryUpsellDialog = pdfViewerMutableValue({ showDictionaryUpsellDialog }, { showDictionaryUpsellDialog = it })
         surfaceState.clickedLinkUrl = pdfViewerMutableValue({ clickedLinkUrl }, { clickedLinkUrl = it })
         surfaceState.poppedUpPanelBitmap = pdfViewerMutableValue({ poppedUpPanelBitmap }, { poppedUpPanelBitmap = it })
         surfaceState.ocrLanguage = pdfViewerMutableValue({ ocrLanguage }, { ocrLanguage = it })
@@ -4543,10 +4346,8 @@ private fun PdfViewerScreenContent(
         surfaceState.showThemePanel = pdfViewerMutableValue({ showThemePanel }, { showThemePanel = it })
         surfaceState.showVisualOptionsSheet = pdfViewerMutableValue({ showVisualOptionsSheet }, { showVisualOptionsSheet = it })
         surfaceState.showScreenOrientationSheet = pdfViewerMutableValue({ showScreenOrientationSheet }, { showScreenOrientationSheet = it })
-        surfaceState.showSummarizationUpsellDialog = pdfViewerMutableValue({ showSummarizationUpsellDialog }, { showSummarizationUpsellDialog = it })
         surfaceState.showAiHubSheet = pdfViewerMutableValue({ showAiHubSheet }, { showAiHubSheet = it })
         surfaceState.showPermissionRationaleDialog = pdfViewerMutableValue({ showPermissionRationaleDialog }, { showPermissionRationaleDialog = it })
-        surfaceState.showInsufficientCreditsDialog = pdfViewerMutableValue({ showInsufficientCreditsDialog }, { showInsufficientCreditsDialog = it })
 
     }
 
@@ -4604,7 +4405,6 @@ private fun PdfViewerScreenContent(
         surfaceState.calculateSnappedPoint = calculateSnappedPoint
         surfaceState.dynamicBeyondViewportPageCount = dynamicBeyondViewportPageCount
         surfaceState.visibleUserHighlightsByPage = visibleUserHighlightsByPage
-        surfaceState.isProUser = isProUser
         surfaceState.onDictionaryLookupStable = onDictionaryLookupStable
         surfaceState.onTranslateTextStable = onTranslateTextStable
     }
@@ -4622,7 +4422,6 @@ private fun PdfViewerScreenContent(
         surfaceState.isPdfDarkMode = isPdfDarkMode
         surfaceState.onZoomChangeStable = onZoomChangeStable
         surfaceState.onHighlightLoadingStable = onHighlightLoadingStable
-        surfaceState.onShowDictionaryUpsellDialogStable = onShowDictionaryUpsellDialogStable
         surfaceState.onLinkClickedStable = onLinkClickedStable
         surfaceState.onInternalLinkNavStable = onInternalLinkNavStable
         surfaceState.onBookmarkClickStable = onBookmarkClickStable
@@ -4688,8 +4487,8 @@ private fun PdfViewerScreenContent(
         surfaceState.isBottomToolbarEnabled = pdfViewerMutableValue({ isBottomToolbarEnabled }, { isBottomToolbarEnabled = it })
         surfaceState.summarizationResult = pdfViewerMutableValue({ summarizationResult }, { summarizationResult = it })
         surfaceState.summaryCacheManager = summaryCacheManager
-        surfaceState.summarizeCurrentPage = { authToken, onUpdate, onFinish ->
-            summarizeCurrentPage(authToken, onUpdate, onFinish)
+        surfaceState.summarizeCurrentPage = { onUpdate, onFinish ->
+            summarizeCurrentPage(onUpdate, onFinish)
         }
         surfaceState.uriHandler = uriHandler
     }
@@ -4731,7 +4530,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     var displayMode by surfaceState.displayMode
     var showVerticalPageGap by surfaceState.showVerticalPageGap
     val pdfTextRepository = surfaceState.pdfTextRepository
-    val isProUser = surfaceState.isProUser
     val onDictionaryLookupStable = surfaceState.onDictionaryLookupStable
     val onTranslateTextStable = surfaceState.onTranslateTextStable
     val onSearchTextStable = surfaceState.onSearchTextStable
@@ -4747,7 +4545,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     var customHighlightColors by surfaceState.customHighlightColors
     var showPageNumberOverlay by surfaceState.showPageNumberOverlay
     var useOnlineDictionary by surfaceState.useOnlineDictionary
-    var showDictionaryUpsellDialog by surfaceState.showDictionaryUpsellDialog
     var clickedLinkUrl by surfaceState.clickedLinkUrl
     var highlightColorPickerInitialSlot by surfaceState.highlightColorPickerInitialSlot
     var showHighlightColorPicker by surfaceState.showHighlightColorPicker
@@ -4762,10 +4559,8 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
     var showTtsReplacementsSheet by surfaceState.showTtsReplacementsSheet
     var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
-    var showSummarizationUpsellDialog by surfaceState.showSummarizationUpsellDialog
     var showAiHubSheet by surfaceState.showAiHubSheet
     var showPermissionRationaleDialog by surfaceState.showPermissionRationaleDialog
-    var showInsufficientCreditsDialog by surfaceState.showInsufficientCreditsDialog
     var showBubbleZoomDownloadDialog by surfaceState.showBubbleZoomDownloadDialog
     var showNewTabSheet by surfaceState.showNewTabSheet
     var showFileInfoDialog by surfaceState.showFileInfoDialog
@@ -4980,65 +4775,34 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
             isSummarizationLoading = isSummarizationLoading,
             onClearSummary = { summarizationResult = null },
             onGenerateSummary = { force ->
-                // No upsell when the user's own key covers summaries: the
-                // request routes through BYOK and never touches credits.
-                if (BuildConfig.IS_PRO && !isProUser && !hasSpendableBalance(uiState.credits, uiState.walletMicros) && !isByokModelReady(context, AiFeature.SUMMARIZE)) {
-                    showInsufficientCreditsDialog = true
-                    showAiHubSheet = false
-                } else {
-                    coroutineScope.launch {
-                        isSummarizationLoading = true
-                        summarizationResult = null
+                coroutineScope.launch {
+                    isSummarizationLoading = true
+                    summarizationResult = null
 
-                        val cached = if (!force) summaryCacheManager.getSummary(bookTitle, currentPageForDisplay) else null
-                        if (cached != null) {
-                            summarizationResult = SummarizationResult(summary = cached, isCacheHit = true)
-                            isSummarizationLoading = false
-                            return@launch
-                        }
-
-                        val token = viewModel.getAuthToken()
-                        summarizeCurrentPage(
-                            token,
-                            { result ->
-                                if (result.error == "INSUFFICIENT_CREDITS") {
-                                    showInsufficientCreditsDialog = true
-                                    showAiHubSheet = false
-                                    isSummarizationLoading = false
-                                } else {
-                                    val guard = parseSpendGuardSentinel(result.error)
-                                    if (guard != null) {
-                                        surfaceState.spendNotice = guard
-                                        showAiHubSheet = false
-                                        isSummarizationLoading = false
-                                        if (guard.first == "RATE_LIMITED") {
-                                            surfaceState.showBanner(
-                                                context.getString(
-                                                    R.string.snackbar_rate_limited_retry,
-                                                    formatSpendGuardCountdown(guard.second)
-                                                ),
-                                                isError = true
-                                            )
-                                        }
-                                    } else {
-                                        summarizationResult = result
-                                    }
-                                }
-                            },
-                            {
-                                isSummarizationLoading = false
-                                val finalSummary = summarizationResult?.summary
-                                if (!finalSummary.isNullOrBlank() && summarizationResult?.error == null) {
-                                    summaryCacheManager.saveSummary(
-                                        bookTitle,
-                                        currentPageForDisplay,
-                                        context.getString(R.string.pdf_page_short, currentPageForDisplay + 1),
-                                        finalSummary
-                                    )
-                                }
-                            }
-                        )
+                    val cached = if (!force) summaryCacheManager.getSummary(bookTitle, currentPageForDisplay) else null
+                    if (cached != null) {
+                        summarizationResult = SummarizationResult(summary = cached, isCacheHit = true)
+                        isSummarizationLoading = false
+                        return@launch
                     }
+
+                    summarizeCurrentPage(
+                        { result ->
+                            summarizationResult = result
+                        },
+                        {
+                            isSummarizationLoading = false
+                            val finalSummary = summarizationResult?.summary
+                            if (!finalSummary.isNullOrBlank() && summarizationResult?.error == null) {
+                                summaryCacheManager.saveSummary(
+                                    bookTitle,
+                                    currentPageForDisplay,
+                                    context.getString(R.string.pdf_page_short, currentPageForDisplay + 1),
+                                    finalSummary
+                                )
+                            }
+                        }
+                    )
                 }
             },
             recapResult = null,
@@ -5046,11 +4810,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
             onGenerateRecap = null,
             onDismiss = { showAiHubSheet = false },
             isMainTtsActive = isTtsSessionActive,
-            getAuthToken = { viewModel.getAuthToken() },
-            credits = uiState.credits,
-            walletMicros = uiState.walletMicros,
-            walletMigrated = uiState.walletMigrated,
-            isProUser = isProUser
         )
     }
 
@@ -5071,23 +4830,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
             },
         )
     }
-    if (surfaceState.spendNotice?.first == "DAILY_SPEND_LIMIT") {
-        val retryAfter = surfaceState.spendNotice?.second ?: 0
-        SharedMobileInfoConfirmationDialog(
-            title = stringResource(R.string.dialog_daily_spend_limit_title),
-            body = stringResource(
-                R.string.dialog_daily_spend_limit_desc,
-                spendableDisplayText(uiState.credits, uiState.walletMicros, uiState.walletMigrated),
-                formatSpendGuardCountdown(retryAfter)
-            ),
-            confirmLabel = stringResource(R.string.action_ok),
-            dismissLabel = stringResource(R.string.action_cancel),
-            icon = { Icon(painterResource(id = R.drawable.crown), contentDescription = null) },
-            onConfirm = { surfaceState.spendNotice = null },
-            onDismiss = { surfaceState.spendNotice = null },
-        )
-    }
-
     // --- PANEL POPUP ---
     if (poppedUpPanelBitmap != null) {
         val sourcePanelBitmap = poppedUpPanelBitmap
@@ -5267,7 +5009,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
                     }
                 }
             },
-            getAuthToken = { viewModel.getAuthToken() }
         )
     }
     showReindexDialog?.let { newLanguage ->
@@ -5368,7 +5109,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
                 ttsController.changeSpeaker(newSpeaker)
             },
             onDeviceVoiceChanged = ttsController::changeDeviceVoice,
-            getAuthToken = { viewModel.getAuthToken() },
             bookTitle = bookTitle
         )
     }
@@ -5386,7 +5126,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
         DictionarySettingsDialog(
             isVisible = true,
             onDismiss = { showDictionarySettingsSheet = false },
-            isProUser = isProUser,
             useOnlineDictionary = useOnlineDictionary,
             onToggleOnlineDictionary = { newState ->
                 useOnlineDictionary = newState
@@ -5815,7 +5554,6 @@ private class PdfViewerDocumentSetupInputs(
     val pendingPaginationSpreadRestorePage: PdfViewerMutableValue<Int?>,
     val pendingRestorePage: PdfViewerMutableValue<Int?>,
     val showBars: PdfViewerMutableValue<Boolean>,
-    val showInsufficientCreditsDialog: PdfViewerMutableValue<Boolean>,
     val showTopTabStrip: PdfViewerMutableValue<Boolean>,
     val isTopToolbarEnabled: PdfViewerMutableValue<Boolean>,
     val isBottomToolbarEnabled: PdfViewerMutableValue<Boolean>,
@@ -5861,7 +5599,6 @@ private fun PdfViewerDocumentSetup(
     var showBars by setup.showBars
     var isTopToolbarEnabled by setup.isTopToolbarEnabled
     var isBottomToolbarEnabled by setup.isBottomToolbarEnabled
-    var showInsufficientCreditsDialog by setup.showInsufficientCreditsDialog
     var showTopTabStrip by setup.showTopTabStrip
     var systemUiMode by setup.systemUiMode
 
@@ -6419,20 +6156,7 @@ private fun PdfViewerDocumentSetup(
     LaunchedEffect(ttsState.errorMessage, isTtsPlaybackForThisPane, isPaneFocused) {
         if (isSplitPane && (!isPaneFocused || !isTtsPlaybackForThisPane)) return@LaunchedEffect
         ttsState.errorMessage?.let { message ->
-            if (message == "INSUFFICIENT_CREDITS") {
-                showInsufficientCreditsDialog = true
-                ttsController.stop()
-            } else {
-                val guard = parseSpendGuardSentinel(message)
-                if (guard != null) {
-                    surfaceState.spendNotice = guard
-                    // Spend cap halts like an empty wallet; rate limit auto-retries
-                    // once in the playback manager and shows in the TTS overlay.
-                    if (guard.first == "DAILY_SPEND_LIMIT") ttsController.stop()
-                } else {
-                    showBanner(message, isError = true)
-                }
-            }
+        showBanner(message, isError = true)
         }
     }
 
@@ -7087,9 +6811,6 @@ private class PdfViewerSurfaceState {
     lateinit var bookId: String
     lateinit var ttsController: TtsController
     var isTtsPlayingOrLoading: Boolean by androidx.compose.runtime.mutableStateOf(false)
-    // Worker spend-guard notice: ("RATE_LIMITED"|"DAILY_SPEND_LIMIT", retryAfterSeconds).
-    // Single source of truth for the PDF AI/TTS surfaces; cleared on dismiss.
-    var spendNotice: Pair<String, Int>? by androidx.compose.runtime.mutableStateOf(null)
     lateinit var context: Context
     var totalDisplayPages: Int by androidx.compose.runtime.mutableStateOf(0)
     lateinit var paginationSpreadStarts: List<Int>
@@ -7175,7 +6896,6 @@ private class PdfViewerSurfaceState {
         emptyMap()
     )
     val textBoxSurfaceState = PdfViewerTextBoxSurfaceState()
-    var isProUser: Boolean by androidx.compose.runtime.mutableStateOf(false)
     lateinit var onDictionaryLookupStable: (String) -> Unit
     lateinit var onTranslateTextStable: (String) -> Unit
     lateinit var onSearchTextStable: (String) -> Unit
@@ -7234,7 +6954,6 @@ private class PdfViewerSurfaceState {
     lateinit var isAutoScrollPlaying: PdfViewerMutableValue<Boolean>
     lateinit var isBubbleZoomModeActive: PdfViewerMutableValue<Boolean>
     lateinit var useOnlineDictionary: PdfViewerMutableValue<Boolean>
-    lateinit var showDictionaryUpsellDialog: PdfViewerMutableValue<Boolean>
     lateinit var clickedLinkUrl: PdfViewerMutableValue<String?>
     lateinit var undoStack: androidx.compose.runtime.snapshots.SnapshotStateList<HistoryAction>
     lateinit var redoStack: androidx.compose.runtime.snapshots.SnapshotStateList<HistoryAction>
@@ -7253,7 +6972,6 @@ private class PdfViewerSurfaceState {
     var verticalFooterHeight: androidx.compose.runtime.MutableState<androidx.compose.ui.unit.Dp> = mutableStateOf(0.dp)
     lateinit var onZoomChangeStable: (Float) -> Unit
     lateinit var onHighlightLoadingStable: (Boolean) -> Unit
-    lateinit var onShowDictionaryUpsellDialogStable: () -> Unit
     lateinit var onLinkClickedStable: (String) -> Unit
     lateinit var onInternalLinkNavStable: (Int) -> Unit
     lateinit var onBookmarkClickStable: (Int) -> Unit
@@ -7286,10 +7004,8 @@ private class PdfViewerSurfaceState {
     lateinit var showTtsSettingsSheet: PdfViewerMutableValue<Boolean>
     lateinit var showTtsReplacementsSheet: PdfViewerMutableValue<Boolean>
     lateinit var showDictionarySettingsSheet: PdfViewerMutableValue<Boolean>
-    lateinit var showSummarizationUpsellDialog: PdfViewerMutableValue<Boolean>
     lateinit var showAiHubSheet: PdfViewerMutableValue<Boolean>
     lateinit var showPermissionRationaleDialog: PdfViewerMutableValue<Boolean>
-    lateinit var showInsufficientCreditsDialog: PdfViewerMutableValue<Boolean>
     lateinit var showBubbleZoomDownloadDialog: PdfViewerMutableValue<Boolean>
     lateinit var showNewTabSheet: PdfViewerMutableValue<Boolean>
     lateinit var showFileInfoDialog: PdfViewerMutableValue<Boolean>
@@ -7452,7 +7168,7 @@ private class PdfViewerSurfaceState {
     lateinit var ttsReplacementPreferences: PdfViewerMutableValue<ReaderTtsReplacementPreferences>
     lateinit var updateReaderBrightness: (io.github.fpqc.doxa.ReaderBrightnessSettings) -> Unit
     lateinit var updateTtsReplacementPreferences: (ReaderTtsReplacementPreferences) -> Unit
-    lateinit var summarizeCurrentPage: suspend (String?, (SummarizationResult) -> Unit, () -> Unit) -> Unit
+    lateinit var summarizeCurrentPage: suspend ((SummarizationResult) -> Unit, () -> Unit) -> Unit
     lateinit var uriHandler: androidx.compose.ui.platform.UriHandler
     lateinit var userHighlights: androidx.compose.runtime.snapshots.SnapshotStateList<PdfUserHighlight>
     var activity: Activity? = null
@@ -7634,7 +7350,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val visibleUserHighlightsByPage = surfaceState.visibleUserHighlightsByPage
     val textBoxSurfaceData = surfaceState.textBoxSurfaceState.data.value
     val visibleTextBoxesByPage = textBoxSurfaceData.byPage
-    val isProUser = surfaceState.isProUser
     val onDictionaryLookupStable = surfaceState.onDictionaryLookupStable
     val onTranslateTextStable = surfaceState.onTranslateTextStable
     val onSearchTextStable = surfaceState.onSearchTextStable
@@ -7692,7 +7407,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val verticalFooterHeight = surfaceState.verticalFooterHeight.value
     val onZoomChangeStable = surfaceState.onZoomChangeStable
     val onHighlightLoadingStable = surfaceState.onHighlightLoadingStable
-    val onShowDictionaryUpsellDialogStable = surfaceState.onShowDictionaryUpsellDialogStable
     val onLinkClickedStable = surfaceState.onLinkClickedStable
     val onInternalLinkNavStable = surfaceState.onInternalLinkNavStable
     val onBookmarkClickStable = surfaceState.onBookmarkClickStable
@@ -8314,8 +8028,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                 searchQuery = searchState.searchQuery,
                                 searchHighlightMode = searchHighlightMode,
                                 searchResultToHighlight = searchHighlightTarget,
-                                isProUser = isProUser,
-                                onShowDictionaryUpsellDialog = onShowDictionaryUpsellDialogStable,
                                 onWordSelectedForAiDefinition = onDictionaryLookupStable,
                                 onTranslateText = onTranslateTextStable,
                                 onSearchText = onSearchTextStable,
@@ -8890,7 +8602,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         var searchHighlightMode by surfaceState.searchHighlightMode
         var showAllTextHighlights by surfaceState.showAllTextHighlights
         var isAutoScrollPlaying by surfaceState.isAutoScrollPlaying
-        var showDictionaryUpsellDialog by surfaceState.showDictionaryUpsellDialog
         val undoStack = surfaceState.undoStack
         val redoStack = surfaceState.redoStack
         var isMusicianMode by surfaceState.isMusicianMode
@@ -8908,10 +8619,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
         var showTtsReplacementsSheet by surfaceState.showTtsReplacementsSheet
         var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
-        var showSummarizationUpsellDialog by surfaceState.showSummarizationUpsellDialog
         var showAiHubSheet by surfaceState.showAiHubSheet
         var showPermissionRationaleDialog by surfaceState.showPermissionRationaleDialog
-        var showInsufficientCreditsDialog by surfaceState.showInsufficientCreditsDialog
         var showBubbleZoomDownloadDialog by surfaceState.showBubbleZoomDownloadDialog
         var showNewTabSheet by surfaceState.showNewTabSheet
         var showFileInfoDialog by surfaceState.showFileInfoDialog
@@ -9115,11 +8824,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             showTtsSettingsSheet = false
             showTtsReplacementsSheet = false
             showDictionarySettingsSheet = false
-            showDictionaryUpsellDialog = false
-            showSummarizationUpsellDialog = false
             showAiHubSheet = false
             showPermissionRationaleDialog = false
-            showInsufficientCreditsDialog = false
             showBubbleZoomDownloadDialog = false
             showNewTabSheet = false
             showFileInfoDialog = false
@@ -11424,9 +11130,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                 ttsController.stop()
                 isAutoPagingForTts = false
             },
-            credits = uiState.credits,
-            walletMicros = uiState.walletMicros,
-            walletMigrated = uiState.walletMigrated
         )
     }
 
@@ -11606,7 +11309,6 @@ private fun PdfViewerPaginationPage(
     val pdfTextRepository = surfaceState.pdfTextRepository
     val visibleUserHighlightsByPage = surfaceState.visibleUserHighlightsByPage
     val visibleTextBoxesByPage = surfaceState.textBoxSurfaceState.data.value.byPage
-    val isProUser = surfaceState.isProUser
     val onDictionaryLookupStable = surfaceState.onDictionaryLookupStable
     val onTranslateTextStable = surfaceState.onTranslateTextStable
     val onSearchTextStable = surfaceState.onSearchTextStable
@@ -11651,7 +11353,6 @@ private fun PdfViewerPaginationPage(
     var isAutoScrollPlaying by surfaceState.isAutoScrollPlaying
     var isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
     var useOnlineDictionary by surfaceState.useOnlineDictionary
-    var showDictionaryUpsellDialog by surfaceState.showDictionaryUpsellDialog
     var clickedLinkUrl by surfaceState.clickedLinkUrl
     val undoStack = surfaceState.undoStack
     val redoStack = surfaceState.redoStack
@@ -12560,12 +12261,6 @@ private fun PdfViewerPaginationPage(
         },
         onSingleTap = { _ -> onSingleTapStable() },
         onRichTextTap = onRichTextTapForBoxes,
-        isProUser = isProUser,
-        onShowDictionaryUpsellDialog = {
-            if (useOnlineDictionary) {
-                showDictionaryUpsellDialog = true
-            }
-        },
         onWordSelectedForAiDefinition = onDictionaryLookupStable,
         onTranslateText = onTranslateTextStable,
         onSearchText = onSearchTextStable,

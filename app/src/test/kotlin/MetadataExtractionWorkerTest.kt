@@ -8,20 +8,12 @@ import org.junit.Test
 class MetadataExtractionWorkerTest {
 
     @Test
-    fun `metadata extraction includes enabled app managed roots and excludes disabled folders`() {
+    fun `metadata extraction includes enabled linked roots and excludes disabled folders`() {
         val enabledSafFolder = SyncedFolder(
             uriString = "content://provider/tree/books",
             name = "Books",
             lastScanTime = 0L,
             localSyncEnabled = true,
-        )
-        val enabledAppFolder = SyncedFolder(
-            uriString = "file:///data/user/0/io.github.fpqc.doxa/files/cloud-folder-sync/root-1",
-            name = "Synced books",
-            lastScanTime = 0L,
-            localSyncEnabled = true,
-            cloudRootId = "root-1",
-            isAppManaged = true,
         )
         val disabledFolder = enabledSafFolder.copy(
             uriString = "content://provider/tree/disabled",
@@ -29,9 +21,9 @@ class MetadataExtractionWorkerTest {
         )
 
         assertEquals(
-            setOf(enabledSafFolder.uriString, enabledAppFolder.uriString),
+            setOf(enabledSafFolder.uriString),
             metadataExtractionEnabledFolderUris(
-                listOf(enabledSafFolder, enabledAppFolder, disabledFolder)
+                listOf(enabledSafFolder, disabledFolder)
             )
         )
     }

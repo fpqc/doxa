@@ -5,7 +5,7 @@
  * neighbours still call, so the name no longer describes the contents.
  *
  * Live callers, for anyone re-homing these:
- * - `SettingsScreen` — the dialogs, `DeviceManagementScreen`, `AppThemeBottomSheet`,
+ * - `SettingsScreen` — the dialogs, `AppThemeBottomSheet`,
  *   `LanguageSelectionDialog`
  * - `UnifiedLibraryScreen` — `AppDrawerContent`
  * - `DebugFpsOverlay` — `FpsMonitor`
@@ -23,56 +23,32 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.FolderSpecial
-import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.VerifiedUser
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
@@ -81,17 +57,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.navigation.NavHostController
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.shared.MobileStartupBehavior
-import io.github.fpqc.doxa.shared.ui.SharedDrawerAccountFooter
 import io.github.fpqc.doxa.shared.ui.SharedDrawerGroupDivider
 import io.github.fpqc.doxa.shared.ui.SharedDrawerHeader
 import io.github.fpqc.doxa.shared.ui.SharedDrawerItem
@@ -99,15 +71,10 @@ import io.github.fpqc.doxa.shared.ui.SharedDrawerLayout
 import io.github.fpqc.doxa.shared.ui.readerString
 import io.github.fpqc.doxa.shared.ui.SharedDrawerLegalLinks
 import io.github.fpqc.doxa.shared.ui.SharedDrawerSectionLabel
-import io.github.fpqc.doxa.shared.ui.SharedDrawerSwitchRow
-import io.github.fpqc.doxa.shared.ui.SharedSpacing
-import io.github.fpqc.doxa.shared.formatMicrosUsd
 import io.github.fpqc.doxa.shared.ui.AppIcon
 import io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination
 import io.github.fpqc.doxa.shared.ui.SharedMobileLanguageSelectionList
 import io.github.fpqc.doxa.shared.ui.SharedAppThemeBottomSheet
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 internal fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -273,131 +240,6 @@ internal fun AppDrawerContent(
 
         }
     }
-}
-
-@Composable
-fun UpgradeDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.VerifiedUser, contentDescription = null) },
-        title = { Text(stringResource(R.string.dialog_unlock_pro)) },
-        text = { Text(stringResource(R.string.dialog_unlock_pro_desc)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_upgrade)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        })
-}
-
-@Composable
-fun SignOutConfirmationDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.dialog_confirm_sign_out)) },
-        text = { Text(stringResource(R.string.dialog_confirm_sign_out_desc)) },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-            ) {
-                Text(stringResource(R.string.drawer_sign_out))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        })
-}
-
-@Composable
-fun DeviceManagementScreen(
-    devices: List<DeviceItem>, onRemoveDevice: (String) -> Unit, isReplacing: Boolean
-) {
-    val dateFormatter = remember {
-        SimpleDateFormat("MMM d, yyyy 'at' h:mm a", Locale.getDefault())
-    }
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background.copy(alpha = 0.98f)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = stringResource(R.string.device_limit_reached),
-                style = MaterialTheme.typography.headlineMedium,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.device_limit_reached_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(24.dp))
-
-            if (isReplacing) {
-                CircularProgressIndicator()
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(devices, key = { it.deviceId }) { device ->
-                        OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Default.PhoneAndroid, contentDescription = stringResource(R.string.content_desc_device))
-                                Spacer(modifier = Modifier.width(16.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(device.deviceName, fontWeight = FontWeight.SemiBold)
-                                    device.lastSeen?.let {
-                                        Text(
-                                            stringResource(R.string.last_seen, dateFormatter.format(it)),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                TextButton(onClick = { onRemoveDevice(device.deviceId) }) {
-                                    Text(stringResource(R.string.action_remove))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun ClearAllDataConfirmationDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Info, contentDescription = null) },
-        title = { Text(stringResource(R.string.dialog_destructive_action)) },
-        text = { Text(stringResource(R.string.dialog_destructive_action_desc)) },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-            ) {
-                Text(stringResource(R.string.action_delete))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        })
 }
 
 @Deprecated("Use DebugFpsOverlay (global, Choreographer-based). Kept for binary compat only.")

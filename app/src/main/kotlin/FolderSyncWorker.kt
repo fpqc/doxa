@@ -148,77 +148,7 @@ class FolderSyncWorker(
         const val WORK_NAME_ONETIME = "FolderSyncWorker_OneTime"
         const val KEY_METADATA_ONLY = "key_metadata_only"
         const val KEY_TARGET_FOLDER_URI = "key_target_folder_uri"
-        private const val KEY_CLOUD_ACCOUNT_ID = "key_cloud_account_id"
-        private const val CLOUD_INDEX_WORK_PREFIX = "FolderSyncWorker_CloudIndex"
-        private const val WORK_RETRY_BACKOFF_SECONDS = 30L
         private val syncMutex = Mutex()
-
-        /** Index a completed app-private cloud materialization after download. */
-        fun enqueueCloudFolderIndex(
-            context: Context,
-            accountId: String,
-            rootId: String,
-            metadataOnly: Boolean = false,
-            localUri: String? = null,
-        ) {
-            val normalizedAccount = accountId.trim().takeIf { it.isNotBlank() } ?: return
-            val normalizedRoot = rootId.trim().takeIf { it.isNotBlank() } ?: return
-            val targetUri = localUri?.trim()?.takeIf { it.isNotBlank() }
-                ?: runCatching {
-                    cloudFolderAppStorageFolderUriString(
-                        cloudFolderAppRootDirectory(context.applicationContext.filesDir, normalizedRoot),
-                    )
-                }.getOrNull()
-                ?: return
-            val request = OneTimeWorkRequestBuilder<FolderSyncWorker>()
-                .setInputData(
-                    androidx.work.Data.Builder()
-                        .putBoolean(KEY_METADATA_ONLY, metadataOnly)
-                        .putString(KEY_TARGET_FOLDER_URI, targetUri)
-                        .putString(KEY_CLOUD_ACCOUNT_ID, normalizedAccount)
-                        .build()
-                )
-                // Retry timing only: no constraints, because local SAF
-                // indexing is explicitly offline-capable.
-                .setBackoffCriteria(
-                    BackoffPolicy.EXPONENTIAL,
-                    WORK_RETRY_BACKOFF_SECONDS,
-                    TimeUnit.SECONDS
-                )
-                .build()
-            SafeWorkManager.enqueueUniqueWork(
-                context.applicationContext,
-                "$CLOUD_INDEX_WORK_PREFIX:$normalizedRoot",
-                ExistingWorkPolicy.REPLACE,
-                request,
-            )
-        }
-
-        /**
-         * Resolve a cloud index target URI to its root ID.
-         *
-         * Legacy enqueues encoded the app-storage root with File.toURI()
-         * ("file:/...") while the folder list registers Uri.fromFile
-         * ("file:///..."). Canonicalize through the registered entries so
-         * both spellings match their folder; SAF targets (content URIs)
-         * resolve to null and fall back to exact URI matching.
-         */
-        fun resolveCloudIndexTargetRootId(
-            context: Context,
-            targetFolderUri: String?,
-            accountId: String?,
-        ): String? {
-            val normalizedUri = targetFolderUri?.trim()?.takeIf { it.isNotBlank() } ?: return null
-            if (!normalizedUri.startsWith("file:", ignoreCase = true)) return null
-            val account = accountId?.trim()?.takeIf { it.isNotBlank() } ?: return null
-            return runCatching {
-                CloudFolderAppStoragePrefs.rootIdForUri(
-                    context = context.applicationContext,
-                    accountId = account,
-                    uriString = normalizedUri,
-                )
-            }.getOrNull()
-        }
     }
 
     override suspend fun doWork(): Result {
@@ -228,81 +158,31 @@ class FolderSyncWorker(
         val prefs = appContext.getSharedPreferences("reader_user_prefs", Context.MODE_PRIVATE)
 
         val jsonString = prefs.getString(SyncedFolderPrefs.KEY_SYNCED_FOLDERS_JSON, null)
-        val requestedCloudAccount = inputData.getString(KEY_CLOUD_ACCOUNT_ID)?.trim()
-            ?.takeIf { it.isNotBlank() }
-        val currentAccount = AuthRepository(appContext).getSignedInUser()?.uid?.trim()
-            ?.takeIf { it.isNotBlank() }
-        if (requestedCloudAccount != null && requestedCloudAccount != currentAccount) {
-            ReaderPerfLog.w("FolderSync cloud index aborted: account changed")
-            return Result.success()
-        }
-        val configuredFolders = SyncedFolderPrefs.decodeSyncedFolders(
+        val folders = SyncedFolderPrefs.decodeSyncedFolders(
             jsonString = jsonString,
             legacyUri = prefs.getString(SyncedFolderPrefs.KEY_LEGACY_SYNCED_FOLDER_URI, null),
             syncableTypes = ANDROID_SYNCABLE_FILE_TYPES
         )
-        val accountId = requestedCloudAccount ?: currentAccount
-        val workerOperation = cloudFolderOperationId(
-            "folder-index-worker",
-            accountId.orEmpty(),
-            targetFolderUri.orEmpty(),
-            isMetadataOnly,
-            runAttemptCount,
-        )
-        val workerCorrelation = cloudFolderSyncCorrelationId(
-            "folder-index-worker",
-            accountId.orEmpty(),
-            targetFolderUri.orEmpty(),
-        )
-        cloudFolderLogD(
-            "event=folder_index_worker_start operation=$workerOperation correlation=$workerCorrelation " +
-                "account=${cloudFolderSafeId(accountId)} target=${cloudFolderSafeUri(targetFolderUri?.toUri())} " +
-                "metadataOnly=$isMetadataOnly attempt=$runAttemptCount",
-        )
-        val appManagedFolders = accountId?.let { id ->
-            CloudFolderAppStoragePrefs.load(appContext, id)
-                .map { it.toSyncedFolder(appContext.filesDir) }
-        }.orEmpty()
-        val folders = configuredFolders + appManagedFolders
-        // Snapshot for the in-loop guards below (app-managed entries resolve
-        // localSyncEnabled=true, so one enabled-filter covers both kinds).
         linkedUriSnapshot = folders
             .filter { it.localSyncEnabled }
             .mapTo(mutableSetOf()) { it.uriString }
 
         if (folders.isEmpty()) {
-            cloudFolderLogD(
-                "event=folder_index_worker_end operation=$workerOperation correlation=$workerCorrelation " +
-                    "result=skipped reason=no_folders",
-            )
             ReaderPerfLog.w("FolderSync worker aborted: no linked folders")
             return Result.success()
         }
 
         val enabledFolders = folders.filter { it.localSyncEnabled }
-        val targetRootId = resolveCloudIndexTargetRootId(appContext, targetFolderUri, accountId)
-        val foldersToProcess = if (targetRootId != null) {
-            enabledFolders.filter { it.cloudRootId == targetRootId }
-        } else if (targetFolderUri.isNullOrBlank()) {
+        val foldersToProcess = if (targetFolderUri.isNullOrBlank()) {
             enabledFolders
         } else {
             enabledFolders.filter { it.uriString == targetFolderUri }
         }
 
         if (foldersToProcess.isEmpty()) {
-            cloudFolderLogD(
-                "event=folder_index_worker_end operation=$workerOperation correlation=$workerCorrelation " +
-                    "result=skipped reason=no_target_folder",
-            )
             ReaderPerfLog.w("FolderSync worker aborted: target folder not linked or disabled target=$targetFolderUri")
             return Result.success()
         }
-
-        cloudFolderLogI(
-            "event=folder_index_start operation=$workerOperation correlation=$workerCorrelation " +
-                "account=${cloudFolderSafeId(accountId)} folders=${foldersToProcess.size} " +
-                "metadataOnly=$isMetadataOnly",
-        )
 
         ReaderPerfLog.d(
             "FolderSync worker start folders=${foldersToProcess.size}/${folders.size} " +
@@ -336,32 +216,10 @@ class FolderSyncWorker(
                         prefs.edit { putString(SyncedFolderPrefs.KEY_SYNCED_FOLDERS_JSON, array.toString()) }
                     } catch (_: Exception) {}
                 }
-                val completedAppRoots = foldersToProcess
-                    .filter { it.isAppManaged && it.uriString in completedScanUris }
-                if (completedAppRoots.isNotEmpty() && accountId != null) {
-                    val now = System.currentTimeMillis()
-                    completedAppRoots.forEach { folder ->
-                        folder.cloudRootId?.let { rootId ->
-                            CloudFolderAppStoragePrefs.updateLastScanTime(
-                                context = appContext,
-                                accountId = accountId,
-                                rootId = rootId,
-                                timestamp = now,
-                            )
-                        }
-                    }
-                    CloudFolderSyncEvents.notifyStateChanged()
-                }
-
                 val elapsed = ReaderPerfLog.elapsedMs(workerStart)
                 ReaderPerfLog.i(
                     "FolderSync worker finished status=${if (allSuccess) "success" else "failure"} " +
                         "folders=${foldersToProcess.size} elapsed=${elapsed}ms"
-                )
-                cloudFolderLogI(
-                    "event=folder_index_end operation=$workerOperation correlation=$workerCorrelation " +
-                        "result=${if (allSuccess) "success" else "retry"} folders=${foldersToProcess.size} " +
-                        "elapsedMs=$elapsed",
                 )
 
                 // A provider outage/partial enumeration is transient from the
@@ -386,31 +244,6 @@ class FolderSyncWorker(
         val allowedFileTypes = folderConfig.allowedFileTypes
         if (folderUriString.isBlank()) return FolderSyncOutcome(success = true, completedScan = false)
         val folderUri = folderUriString.toUri()
-        val safeRoot = cloudFolderSafeId(folderConfig.cloudRootId ?: folderUriString)
-        val operation = cloudFolderOperationId(
-            "folder-index",
-            inputData.getString(KEY_CLOUD_ACCOUNT_ID).orEmpty(),
-            folderConfig.cloudRootId ?: folderUriString,
-            metadataOnly,
-        )
-        val correlation = cloudFolderSyncCorrelationId(
-            "folder-index",
-            inputData.getString(KEY_CLOUD_ACCOUNT_ID).orEmpty(),
-            folderConfig.cloudRootId ?: folderUriString,
-        )
-        cloudFolderLogD(
-            "event=folder_index_folder_start operation=$operation correlation=$correlation " +
-                "root=$safeRoot folder=${cloudFolderSafeUri(folderUri)} metadataOnly=$metadataOnly " +
-                "appManaged=${folderConfig.isAppManaged}",
-        )
-        val appStorageRoot = if (folderConfig.isAppManaged) {
-            val rootId = folderConfig.cloudRootId?.trim()?.takeIf { it.isNotBlank() }
-                ?: return FolderSyncOutcome(success = false, completedScan = false)
-            runCatching { cloudFolderAppRootDirectory(appContext.filesDir, rootId) }.getOrNull()
-                ?: return FolderSyncOutcome(success = false, completedScan = false)
-        } else {
-            null
-        }
         val folderStart = ReaderPerfLog.nowNanos()
         var dirsScanned = 0
         var filesSeen = 0
@@ -425,34 +258,17 @@ class FolderSyncWorker(
                 return FolderSyncOutcome(success = true, completedScan = false)
             }
 
-            val documentTree = if (appStorageRoot == null) {
-                try {
-                    appContext.contentResolver.takePersistableUriPermission(
-                        folderUri,
-                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                } catch (_: SecurityException) {
-                    return FolderSyncOutcome(success = false, completedScan = false)
-                }
-                DocumentFile.fromTreeUri(appContext, folderUri)
-                    ?.takeIf { it.isDirectory }
-                    ?: return FolderSyncOutcome(success = false, completedScan = false)
-            } else {
-                if (!appStorageRoot.isDirectory) {
-                    // A registry entry is created only after a complete cloud
-                    // materialization. A missing directory is therefore a
-                    // transient recovery condition, not an empty folder that
-                    // should reconcile and delete indexed books.
-                    return FolderSyncOutcome(success = false, completedScan = false)
-                }
-                null
+            try {
+                appContext.contentResolver.takePersistableUriPermission(
+                    folderUri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                return FolderSyncOutcome(success = false, completedScan = false)
             }
-
-            ReaderPerfLog.d(
-                "FolderSync phase legacy-sidecar-migration mapped-to-shared " +
-                    "appManaged=${folderConfig.isAppManaged}"
-            )
-
+            val documentTree = DocumentFile.fromTreeUri(appContext, folderUri)
+                ?.takeIf { it.isDirectory }
+                ?: return FolderSyncOutcome(success = false, completedScan = false)
             // Rows load before the sidecars so the sidecar read can skip books whose metadata the
             // DB already holds (see LocalSyncUtils.getAllFolderMetadata).
             val existingFolderBooks = ReaderPerfLog.measureSuspend(
@@ -468,17 +284,13 @@ class FolderSyncWorker(
                 minLogMs = 25L,
                 details = { "metadataOnly=$metadataOnly" }
             ) {
-                if (appStorageRoot != null) {
-                    LocalSyncUtils.getAllFolderMetadataFromAppStorage(appStorageRoot).toMutableMap()
-                } else {
-                    LocalSyncUtils.getAllFolderMetadata(
-                        context = appContext,
-                        sourceFolderUri = folderUri,
-                        knownLocalTimestamps = existingFolderBooks.associate {
-                            it.bookId to it.lastModifiedTimestamp
-                        },
-                    ).toMutableMap()
-                }
+                LocalSyncUtils.getAllFolderMetadata(
+                    context = appContext,
+                    sourceFolderUri = folderUri,
+                    knownLocalTimestamps = existingFolderBooks.associate {
+                        it.bookId to it.lastModifiedTimestamp
+                    },
+                ).toMutableMap()
             }
             ReaderPerfLog.d(
                 "FolderSync metadata-sidecars records=${folderMetadataMap.size} metadataOnly=$metadataOnly folder=$folderUriString"
@@ -491,19 +303,11 @@ class FolderSyncWorker(
                     name = "FolderSync phase scan-folder",
                     minLogMs = 25L
                 ) {
-                    if (appStorageRoot != null) {
-                        scanAppStorageFiles(
-                            root = appStorageRoot,
-                            folderUriString = folderUriString,
-                            allowedFileTypes = allowedFileTypes,
-                        )
-                    } else {
-                        scanFolderFiles(
-                            folderUri = folderUri,
-                            folderUriString = folderUriString,
-                            allowedFileTypes = allowedFileTypes
-                        )
-                    }
+                    scanFolderFiles(
+                        folderUri = folderUri,
+                        folderUriString = folderUriString,
+                        allowedFileTypes = allowedFileTypes
+                    )
                 }
             }
             dirsScanned = scanResult.dirsScanned
@@ -554,12 +358,10 @@ class FolderSyncWorker(
             val nowMillis = System.currentTimeMillis()
             val folder = SyncedFolder(
                 uriString = folderUriString,
-                name = documentTree?.name ?: folderConfig.name,
+                name = documentTree.name ?: folderConfig.name,
                 lastScanTime = folderConfig.lastScanTime,
                 allowedFileTypes = allowedFileTypes,
                 localSyncEnabled = true,
-                cloudRootId = folderConfig.cloudRootId,
-                isAppManaged = folderConfig.isAppManaged,
             )
             val sharedState = SharedReaderScreenState(
                 rawLibraryBooks = existingFolderBooks.map { it.toFolderSyncSharedBookItem() },
@@ -574,13 +376,6 @@ class FolderSyncWorker(
                 metadataOnly = metadataOnly,
                 scanStatus = scanResult.scanStatus
             )
-            cloudFolderLogD(
-                "event=folder_index_apply operation=$operation correlation=$correlation root=$safeRoot " +
-                    "result=success metadataOnly=$metadataOnly scanStatus=${scanResult.scanStatus.name} " +
-                    "scanned=${scanResult.files.size} new=${syncResult.stats.newBooks} " +
-                    "updated=${syncResult.stats.updatedBooks} remoteMetadataUpdates=${syncResult.stats.remoteMetadataUpdates} " +
-                    "removed=${syncResult.stats.removedBooks} migrations=${syncResult.idMigrations.size}",
-            )
 
             if (syncResult.idMigrations.isNotEmpty()) {
                 val migration = ReaderPerfLog.measureSuspend(
@@ -588,7 +383,7 @@ class FolderSyncWorker(
                     minLogMs = 25L
                 ) {
                     LocalSyncUtils.readMigrationSidecars(
-                        appContext, folderUri, appStorageRoot,
+                        appContext, folderUri, null,
                         syncResult.idMigrations.keys + syncResult.idMigrations.values,
                     )
                 }
@@ -603,7 +398,6 @@ class FolderSyncWorker(
                         folderMetadataMap = folderMetadataMap,
                         preloadedSidecars = preloadedSidecars,
                         existingItemsMap = existingItemsMap,
-                        appStorageRoot = appStorageRoot,
                     )
                 }
                 if (!migrationsSucceeded) {
@@ -633,23 +427,6 @@ class FolderSyncWorker(
                     appliedMetadata = metadata,
                     scannedFile = scannedFilesById[book.id],
                     nowMillis = nowMillis
-                )
-            }
-            syncedItems.forEach { after ->
-                val metadata = folderMetadataMap[after.bookId] ?: return@forEach
-                val bookId = after.bookId
-                val before = existingItemsMap[bookId]
-                cloudFolderLogD(
-                    "event=folder_metadata_apply operation=$operation correlation=$correlation " +
-                        "root=$safeRoot book=${cloudFolderSafeId(bookId)} " +
-                        "remoteTs=${metadata.lastModifiedTimestamp} " +
-                        "beforeReadTs=${before?.effectiveReadingPositionModifiedTimestamp() ?: 0L} " +
-                        "afterReadTs=${after.effectiveReadingPositionModifiedTimestamp()} " +
-                        "beforePage=${before?.lastPage ?: "none"} afterPage=${after.lastPage ?: "none"} " +
-                        "beforeChapter=${before?.lastChapterIndex ?: "none"} afterChapter=${after.lastChapterIndex ?: "none"} " +
-                        "beforeProgress=${before?.progressPercentage ?: "none"} afterProgress=${after.progressPercentage ?: "none"} " +
-                        "beforeBookmarks=${before?.bookmarksJson?.let { "present(${it.length})" } ?: "none"} " +
-                        "afterBookmarks=${after.bookmarksJson?.let { "present(${it.length})" } ?: "none"}",
                 )
             }
             val changedItems = syncedItems.filter { item -> existingItemsMap[item.bookId] != item }
@@ -687,23 +464,12 @@ class FolderSyncWorker(
             // Clean stale Syncthing/app conflict copies even for books that are not saved again.
             // Without this sweep a conflict file can stay in the folder indefinitely, and its
             // stale payload is merged back on every scan.
-            val conflictGroupsReconciled = if (appStorageRoot != null) {
-                LocalSyncUtils.reconcileSidecarConflictsFromAppStorage(appStorageRoot)
-            } else {
-                LocalSyncUtils.reconcileSidecarConflicts(appContext, folderUri)
-            }
+            LocalSyncUtils.reconcileSidecarConflicts(appContext, folderUri)
             sidecarsImported += importAnnotationSidecarsForBooks(
                 folderUri = folderUri,
                 folderUriString = folderUriString,
                 books = booksForAnnotationSync,
                 phase = if (metadataOnly) "metadata-only" else "post-scan",
-                appStorageRoot = appStorageRoot,
-                rootId = folderConfig.cloudRootId,
-            )
-            cloudFolderLogD(
-                "event=folder_index_sidecars operation=$operation correlation=$correlation root=$safeRoot " +
-                    "phase=${if (metadataOnly) "metadata_only" else "post_scan"} " +
-                    "imported=$sidecarsImported conflictsReconciled=$conflictGroupsReconciled",
             )
 
             val elapsed = ReaderPerfLog.elapsedMs(folderStart)
@@ -724,10 +490,6 @@ class FolderSyncWorker(
                         .setInputData(
                             androidx.work.Data.Builder()
                                 .putString(MetadataExtractionWorker.KEY_SOURCE_FOLDER_URI, folderUriString)
-                                .putString(
-                                    MetadataExtractionWorker.KEY_CLOUD_ROOT_ID,
-                                    folderConfig.cloudRootId.orEmpty(),
-                                )
                                 .build()
                         )
                         .setBackoffCriteria(
@@ -742,10 +504,6 @@ class FolderSyncWorker(
                         ExistingWorkPolicy.APPEND_OR_REPLACE,
                         metaRequest
                     )
-                    cloudFolderLogI(
-                        "event=metadata_extraction_enqueue operation=$operation correlation=$correlation " +
-                            "root=$safeRoot result=queued reason=folder_index",
-                    )
                 } else {
                     ReaderPerfLog.d("FolderSync metadata extraction skipped: no pending books folder=$folderUriString")
                 }
@@ -757,12 +515,6 @@ class FolderSyncWorker(
             )
 
         } catch (e: Exception) {
-            cloudFolderLogError(
-                event = "folder_index_folder_end",
-                error = e,
-                details = "operation=$operation correlation=$correlation root=$safeRoot result=failure " +
-                    "metadataOnly=$metadataOnly",
-            )
             Timber.tag("FolderSync").e(e, "Error during folder sync worker execution.")
             return FolderSyncOutcome(success = false, completedScan = false)
         }
@@ -773,17 +525,8 @@ class FolderSyncWorker(
         folderUriString: String,
         books: List<RecentFileItem>,
         phase: String,
-        appStorageRoot: File? = null,
-        rootId: String? = null,
     ): Int {
-        val safeRoot = cloudFolderSafeId(rootId ?: folderUriString)
-        val operation = cloudFolderOperationId("annotation-import", rootId ?: folderUriString, phase)
-        val correlation = cloudFolderSyncCorrelationId("annotation-import", rootId ?: folderUriString)
         if (books.isEmpty()) {
-            cloudFolderLogD(
-                "event=annotation_sidecar_import operation=$operation correlation=$correlation " +
-                    "root=$safeRoot phase=${phase.replace('-', '_')} result=skipped reason=no_books",
-            )
             ReaderPerfLog.d("FolderSync phase annotation-sidecars skipped phase=$phase reason=no-books folder=$folderUriString")
             return 0
         }
@@ -796,11 +539,7 @@ class FolderSyncWorker(
             minLogMs = 25L,
             details = { "phase=$phase" }
         ) {
-            if (appStorageRoot != null) {
-                LocalSyncUtils.preloadAnnotationSidecarIndexFromAppStorage(appContext, appStorageRoot)
-            } else {
-                LocalSyncUtils.preloadAnnotationSidecarIndex(appContext, folderUri)
-            }
+            LocalSyncUtils.preloadAnnotationSidecarIndex(appContext, folderUri)
         }
 
         ReaderPerfLog.d(
@@ -808,11 +547,6 @@ class FolderSyncWorker(
         )
 
         if (preloadedSidecars.isEmpty()) {
-            cloudFolderLogD(
-                "event=annotation_sidecar_import_end operation=$operation correlation=$correlation " +
-                    "root=$safeRoot phase=${phase.replace('-', '_')} imported=0 records=0 books=${books.size} " +
-                    "result=success",
-            )
             return 0
         }
 
@@ -824,11 +558,6 @@ class FolderSyncWorker(
             val sidecarData = preloadedSidecars[book.bookId] ?: continue
             val pendingLocal = pendingAnnotationExports.get(book.bookId)
             if (pendingLocal != null) {
-                cloudFolderLogW(
-                    "event=annotation_sidecar_import operation=$operation correlation=$correlation " +
-                        "root=$safeRoot book=${cloudFolderSafeId(book.bookId)} phase=${phase.replace('-', '_')} " +
-                        "result=deferred reason=local_export_pending revision=${pendingLocal.revision}",
-                )
                 ReaderPerfLog.w(
                     "FolderSync annotation import deferred: local revision pending " +
                         "book=${book.bookId} revision=${pendingLocal.revision} phase=$phase"
@@ -876,11 +605,6 @@ class FolderSyncWorker(
             if (remoteTs > localTs) {
                 val jsonPayload = LocalSyncUtils.readAnnotationSidecarPayload(appContext, sidecarData)
                     ?: continue
-                cloudFolderLogD(
-                    "event=annotation_sidecar_import operation=$operation correlation=$correlation " +
-                        "root=$safeRoot book=${cloudFolderSafeId(book.bookId)} phase=${phase.replace('-', '_')} " +
-                        "result=applied remoteTs=$remoteTs localTs=$localTs bytes=${jsonPayload.length}",
-                )
                 Timber.tag("FolderAnnotationSync").i(">>> Newer sidecar found for ${book.displayName}. Importing.")
                 recentFilesRepository.importAnnotationBundle(
                     bookId = book.bookId,
@@ -889,20 +613,9 @@ class FolderSyncWorker(
                 )
                 imported++
             } else {
-                cloudFolderLogD(
-                    "event=annotation_sidecar_import operation=$operation correlation=$correlation " +
-                        "root=$safeRoot book=${cloudFolderSafeId(book.bookId)} phase=${phase.replace('-', '_')} " +
-                        "result=skipped reason=not_newer remoteTs=$remoteTs localTs=$localTs",
-                )
                 Timber.tag("FolderAnnotationSync").v("Sidecar for ${book.displayName} is not newer. Skipping.")
             }
         }
-
-        cloudFolderLogI(
-            "event=annotation_sidecar_import_end operation=$operation correlation=$correlation " +
-                "root=$safeRoot phase=${phase.replace('-', '_')} imported=$imported " +
-                "records=${preloadedSidecars.size} books=${books.size}",
-        )
 
         ReaderPerfLog.i(
             "FolderSync annotation-sidecars imported=$imported records=${preloadedSidecars.size} phase=$phase folder=$folderUriString"
@@ -919,116 +632,6 @@ class FolderSyncWorker(
         val stoppedForUnlinkedFolder: Boolean = false,
         val scanStatus: LocalFolderScanStatus = LocalFolderScanStatus.COMPLETE
     )
-
-    /**
-     * Scan a completed DOWNLOAD_ALL tree using java.io. App-private roots do
-     * not have a DocumentsProvider tree URI, so sending them through the SAF
-     * scanner would produce an empty/unavailable result and could reconcile
-     * away valid indexed books.
-     */
-    private fun scanAppStorageFiles(
-        root: File,
-        folderUriString: String,
-        allowedFileTypes: Set<FileType>,
-    ): AndroidFolderScanResult {
-        val scannedFiles = mutableListOf<SharedFolderScannedFile>()
-        val audiobookFiles = mutableListOf<FolderAudioFile>()
-        val directories = ArrayDeque<Pair<File, String>>()
-        directories.add(root to "")
-        var dirsScanned = 0
-        var filesSeen = 0
-        var stoppedForUnlinkedFolder = false
-        var scanStatus = LocalFolderScanStatus.COMPLETE
-
-        while (directories.isNotEmpty()) {
-            if (isStopped) {
-                scanStatus = LocalFolderScanStatus.PARTIAL
-                break
-            }
-            if (!isFolderStillLinkedByUri(folderUriString)) {
-                stoppedForUnlinkedFolder = true
-                scanStatus = LocalFolderScanStatus.PARTIAL
-                break
-            }
-            val (directory, parentPath) = directories.removeFirst()
-            dirsScanned++
-            val children = directory.listFiles()
-            if (children == null) {
-                scanStatus = LocalFolderScanStatus.PARTIAL
-                Timber.tag("FolderSync").w("App-private folder could not be listed: ${directory.path}")
-                continue
-            }
-            for (child in children) {
-                if (isStopped || stoppedForUnlinkedFolder) break
-                filesSeen++
-                val name = child.name.orEmpty()
-                if (name.isBlank()) {
-                    scanStatus = LocalFolderScanStatus.PARTIAL
-                    continue
-                }
-                val relativePath = if (parentPath.isBlank()) name else "$parentPath/$name"
-                when {
-                    child.isDirectory -> {
-                        if (!name.startsWith(".") && !LocalFolderSidecars.isSyncDirName(name)) {
-                            directories.add(child to relativePath)
-                        }
-                    }
-                    child.isFile -> {
-                        if (
-                            !name.startsWith(".") &&
-                            AudiobookImporter.isSupportedAudiobookFileName(name)
-                        ) {
-                            audiobookFiles += FolderAudioFile(
-                                uri = android.net.Uri.fromFile(child),
-                                relativePath = relativePath,
-                                rootFolderUri = folderUriString,
-                            )
-                            continue
-                        }
-                        val type = getFileType(name, null)
-                        if (
-                            type == null ||
-                            type !in allowedFileTypes ||
-                            !isLocalFolderSyncEligibleFile(name, null) ||
-                            name.endsWith(".json", ignoreCase = true) ||
-                            name.startsWith(".")
-                        ) {
-                            continue
-                        }
-                        scannedFiles += SharedFolderScannedFile(
-                            name = name,
-                            // Canonical androidx file URI. File.toURI() emits a
-                            // different encoding (single slash + percent-escape)
-                            // than Uri.fromFile, which the reader uses when
-                            // opening a managed book; URI-keyed Room writes
-                            // (reading position on close) must match that form.
-                            path = android.net.Uri.fromFile(child).toString(),
-                            sourceFolder = folderUriString,
-                            relativePath = relativePath,
-                            type = type,
-                            size = child.length().coerceAtLeast(0L),
-                            lastModified = child.lastModified().coerceAtLeast(0L),
-                        )
-                    }
-                    else -> scanStatus = LocalFolderScanStatus.PARTIAL
-                }
-            }
-            if (!isFolderStillLinkedByUri(folderUriString)) {
-                stoppedForUnlinkedFolder = true
-                scanStatus = LocalFolderScanStatus.PARTIAL
-            }
-        }
-
-        if (isStopped || stoppedForUnlinkedFolder) scanStatus = LocalFolderScanStatus.PARTIAL
-        return AndroidFolderScanResult(
-            files = scannedFiles,
-            audiobookFiles = audiobookFiles,
-            dirsScanned = dirsScanned,
-            filesSeen = filesSeen,
-            stoppedForUnlinkedFolder = stoppedForUnlinkedFolder,
-            scanStatus = scanStatus,
-        )
-    }
 
     private fun scanFolderFiles(
         folderUri: android.net.Uri,
@@ -1396,12 +999,7 @@ class FolderSyncWorker(
         // Per-folder gates (before scans / before DB writes) stay exact:
         // unlinking cancels the run via isStopped, and this fresh read is the
         // backstop, so it must never serve a stale snapshot.
-        if (!folder.isAppManaged) return isFolderStillLinked(folder.uriString, useSnapshot = false)
-        val accountId = AuthRepository(appContext).getSignedInUser()?.uid?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?: return false
-        val rootId = folder.cloudRootId?.trim()?.takeIf { it.isNotBlank() } ?: return false
-        return CloudFolderAppStoragePrefs.contains(appContext, accountId, rootId)
+        return isFolderStillLinked(folder.uriString, useSnapshot = false)
     }
 
     private fun isFolderStillLinkedByUri(folderUriString: String): Boolean {
@@ -1416,17 +1014,12 @@ class FolderSyncWorker(
             linkedUriSnapshot?.let { return folderUriString in it }
         }
         val prefs = appContext.getSharedPreferences("reader_user_prefs", Context.MODE_PRIVATE)
-        if (SyncedFolderPrefs.isLocalSyncEnabled(
+        return SyncedFolderPrefs.isLocalSyncEnabled(
             jsonString = prefs.getString(SyncedFolderPrefs.KEY_SYNCED_FOLDERS_JSON, null),
             legacyUri = prefs.getString(SyncedFolderPrefs.KEY_LEGACY_SYNCED_FOLDER_URI, null),
             folderUriString = folderUriString,
             syncableTypes = ANDROID_SYNCABLE_FILE_TYPES
-        )) return true
-        val accountId = AuthRepository(appContext).getSignedInUser()?.uid?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?: return false
-        return CloudFolderAppStoragePrefs.load(appContext, accountId)
-            .any { it.toSyncedFolder(appContext.filesDir).uriString == folderUriString }
+        )
     }
 
     private fun getFileType(name: String, mimeType: String?): FileType? {
@@ -1452,7 +1045,6 @@ class FolderSyncWorker(
         folderMetadataMap: MutableMap<String, FolderBookMetadata>,
         preloadedSidecars: MutableMap<String, Pair<Long, String>>,
         existingItemsMap: MutableMap<String, RecentFileItem>,
-        appStorageRoot: File? = null,
     ): Boolean {
         if (oldId == newId) return true
 
@@ -1467,11 +1059,7 @@ class FolderSyncWorker(
 
         if (oldMetadata != null && newId !in folderMetadataMap) {
             val migratedMetadata = oldMetadata.copy(bookId = newId)
-            val saved = if (appStorageRoot != null) {
-                LocalSyncUtils.saveMetadataToAppStorage(appStorageRoot, migratedMetadata)
-            } else {
-                LocalSyncUtils.saveMetadataToFolder(appContext, folderUriString.toUri(), migratedMetadata)
-            }
+            val saved = LocalSyncUtils.saveMetadataToFolder(appContext, folderUriString.toUri(), migratedMetadata)
             if (!saved) {
                 Timber.tag("FolderSync").w("Failed to migrate metadata sidecar $oldId -> $newId")
                 return false
@@ -1480,22 +1068,13 @@ class FolderSyncWorker(
         }
 
         if (oldSidecar != null && newId !in preloadedSidecars) {
-            val saved = if (appStorageRoot != null) {
-                LocalSyncUtils.saveAnnotationSidecarToAppStorage(
-                    root = appStorageRoot,
-                    bookId = newId,
-                    jsonPayload = oldSidecar.second,
-                    timestamp = oldSidecar.first,
-                )
-            } else {
-                LocalSyncUtils.saveAnnotationSidecar(
-                    context = appContext,
-                    sourceFolderUri = folderUriString.toUri(),
-                    bookId = newId,
-                    jsonPayload = oldSidecar.second,
-                    timestamp = oldSidecar.first,
-                )
-            }
+            val saved = LocalSyncUtils.saveAnnotationSidecar(
+                context = appContext,
+                sourceFolderUri = folderUriString.toUri(),
+                bookId = newId,
+                jsonPayload = oldSidecar.second,
+                timestamp = oldSidecar.first,
+            )
             if (!saved) {
                 Timber.tag("FolderSync").w("Failed to migrate annotation sidecar $oldId -> $newId")
                 return false
@@ -1506,7 +1085,7 @@ class FolderSyncWorker(
         val copiedSidecars = oldMetadata != null || oldSidecar != null
         if (copiedSidecars) {
             val readBack = LocalSyncUtils.readMigrationSidecars(
-                appContext, folderUriString.toUri(), appStorageRoot, setOf(oldId, newId),
+                appContext, folderUriString.toUri(), null, setOf(oldId, newId),
             )
             if (!readBack.confirmsCopy(oldId, newId, oldMetadata, oldSidecar)) {
                 Timber.tag("FolderSync").w("Folder data changed or the new copy is incomplete. Keeping the original.")
@@ -1518,11 +1097,7 @@ class FolderSyncWorker(
         folderMetadataMap.remove(oldId)
         preloadedSidecars.remove(oldId)
         if (copiedSidecars) {
-            if (appStorageRoot != null) {
-                LocalSyncUtils.deleteBookSidecarsFromAppStorage(appStorageRoot, oldId)
-            } else {
-                LocalSyncUtils.deleteBookSidecars(appContext, folderUriString.toUri(), oldId)
-            }
+            LocalSyncUtils.deleteBookSidecars(appContext, folderUriString.toUri(), oldId)
         }
 
         existingItemsMap.remove(oldId)

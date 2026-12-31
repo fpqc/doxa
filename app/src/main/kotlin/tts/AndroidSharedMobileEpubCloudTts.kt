@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.media3.common.util.UnstableApi
 import io.github.fpqc.doxa.isByokCloudTtsAvailable
 import io.github.fpqc.doxa.paginatedreader.TtsChunk
-import io.github.fpqc.doxa.shared.ReaderAiByokSettings
+import io.github.fpqc.doxa.loadAiByokSettings
 import io.github.fpqc.doxa.shared.ReaderCloudTtsState
 import io.github.fpqc.doxa.shared.ReaderTtsCacheChapter
 import io.github.fpqc.doxa.shared.ReaderTtsCacheSummary
@@ -48,7 +48,6 @@ internal class AndroidSharedMobileEpubCloudTts(
      * owning it: [release] only releases the private one.
      */
     private val hostController: TtsController? = null,
-    private val getAuthToken: suspend () -> String? = { null },
     /**
      * Host hook for cloud voice selection. The shared sheet calls this *and* its own
      * `onCloudTtsVoiceChange`; on Android the latter is the surface's real command (Listen persists
@@ -78,12 +77,6 @@ internal class AndroidSharedMobileEpubCloudTts(
     /** The cache browser calls this voice "current": the surface's pick, else the service's. */
     private fun currentVoice(): String? = currentVoiceId() ?: ttsState.speakerId
 
-    private var authTokenOverride: String? = null
-    private var workerUrlOverride: String = ""
-    private var byokSettingsOverride: ReaderAiByokSettings? = null
-    private var sessionCredits: Int = 0
-    private var walletMicros: Long = 0L
-    private var walletMigrated: Boolean = false
 
     private var samplePlayer: SpeakerSamplePlayer? = null
     private var sampleCacheRevision by mutableStateOf(0)
@@ -109,31 +102,10 @@ internal class AndroidSharedMobileEpubCloudTts(
         )
 
     private val cloudAvailable: Boolean
-        get() = workerUrlOverride.isNotBlank() || isByokCloudTtsAvailable(appContext)
+        get() = isByokCloudTtsAvailable(appContext)
 
     /** The chunk list the running session was started with, for the shared progress model. */
     private var activeChunks: List<ReaderTtsChunk> = emptyList()
-
-    override fun configure(
-        settings: ReaderAiByokSettings,
-        isSignedIn: Boolean,
-        isProUser: Boolean,
-        credits: Int,
-        authToken: String?,
-        workerUrl: String,
-        walletMicros: Long,
-        walletMigrated: Boolean,
-    ) {
-        byokSettingsOverride = settings
-        sessionCredits = credits
-        authTokenOverride = authToken
-        workerUrlOverride = workerUrl
-        this.walletMicros = walletMicros
-        this.walletMigrated = walletMigrated
-        extraState = extraState.copy(
-            cloudSessionSpendMicros = if (walletMigrated) walletMicros else 0L
-        )
-    }
 
     override fun start(
         chunks: List<ReaderTtsChunk>,
@@ -154,7 +126,6 @@ internal class AndroidSharedMobileEpubCloudTts(
         sessionBookTitle = bookTitle
         activeChunks = chunks
         scope.launch {
-            val token = authTokenOverride ?: getAuthToken()
             val firstChunk = chunks.getOrNull(startChunkIndex) ?: chunks.first()
             controller.start(
                 chunks = chunks.map { it.toAndroidChunk() },
@@ -169,7 +140,6 @@ internal class AndroidSharedMobileEpubCloudTts(
                 // Null means the in-book reader, matching the shared local engine.
                 playbackSource = playbackSource ?: PLAYBACK_SOURCE_READER,
                 totalChapters = totalChapters,
-                authToken = token
             )
         }
     }
@@ -298,7 +268,7 @@ internal class AndroidSharedMobileEpubCloudTts(
     // --- voice samples (Android SpeakerSamplePlayer parity) ---
 
     private fun requireSamplePlayer(): SpeakerSamplePlayer =
-        samplePlayer ?: SpeakerSamplePlayer(appContext, scope, getAuthToken).also { samplePlayer = it }
+        samplePlayer ?: SpeakerSamplePlayer(appContext, scope).also { samplePlayer = it }
 
     override val voiceSampleState: ReaderVoiceSampleState
         get() {
@@ -325,9 +295,7 @@ internal class AndroidSharedMobileEpubCloudTts(
                     voiceRef = fishReferenceId,
                     displayId = voiceId,
                     sampleText = sampleText.orEmpty(),
-                    workerBaseUrl = workerUrlOverride.ifBlank { null },
-                    authToken = authTokenOverride ?: getAuthToken(),
-                    fishByokKey = byokSettingsOverride?.fishKey,
+                    fishByokKey = loadAiByokSettings(appContext).fishKey,
                     sampleAudioUrl = sampleAudioUrl
                 )
             }

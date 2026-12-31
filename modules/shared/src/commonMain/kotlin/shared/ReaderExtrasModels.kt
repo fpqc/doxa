@@ -168,42 +168,18 @@ data class ReaderAiByokSettings(
     val isCloudTtsAvailable: Boolean get() = serverBackedCloudTts || isAnyByokTtsAvailable
 }
 
-/**
- * Which backend should actually synthesize a cloud-TTS chunk.
- *
- * Android benchmark (`TtsService.audioGenerator`, `AndroidTtsSettings`):
- * a BYOK key always wins over spending credits, and between the two keys Fish
- * is checked first:
- *
- *  1. Fish BYOK  — Fish key saved and a Fish model selected.
- *  2. Gemini BYOK — Gemini key saved and a Gemini TTS model selected.
- *  3. Worker     — signed in with a token, synthesis is billed to the wallet.
- *  4. Unavailable — nothing configured; the caller must surface a real error
- *     instead of falling back to device speech silently.
- *
- * Kept in commonMain so the iOS engine, the Android engine, and the settings UI
- * all resolve the same backend for the same settings and cannot drift.
- */
 enum class CloudTtsBackend {
     FISH_BYOK,
     GEMINI_BYOK,
-    WORKER,
     UNAVAILABLE,
 }
 
-fun resolveCloudTtsBackend(
-    settings: ReaderAiByokSettings,
-    isSignedIn: Boolean = false,
-    hasAuthToken: Boolean = false,
-    hasWorkerUrl: Boolean = false,
-): CloudTtsBackend {
-    val workerAvailable = isSignedIn && hasAuthToken && hasWorkerUrl
+fun resolveCloudTtsBackend(settings: ReaderAiByokSettings): CloudTtsBackend {
     val useByokFish = settings.isFishByokTtsAvailable
     val useByokGemini = !useByokFish && (settings.isGeminiRestByokTtsAvailable || settings.isByokCloudTtsAvailable)
     return when {
         useByokFish -> CloudTtsBackend.FISH_BYOK
         useByokGemini -> CloudTtsBackend.GEMINI_BYOK
-        workerAvailable -> CloudTtsBackend.WORKER
         else -> CloudTtsBackend.UNAVAILABLE
     }
 }

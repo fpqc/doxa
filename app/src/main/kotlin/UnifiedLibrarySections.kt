@@ -3,7 +3,6 @@ package io.github.fpqc.doxa
 import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,11 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,7 +37,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.data.RecentFileItem
-import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
 import io.github.fpqc.doxa.shared.SortOrder
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
@@ -82,11 +76,6 @@ internal fun UnifiedFoldersSection(
     onToggleLocalSync: (SyncedFolder, Boolean, Boolean) -> Unit,
     onEditFolderFilters: (SyncedFolder, Set<FileType>) -> Unit,
     onRemove: (SyncedFolder) -> Unit,
-    cloudFolderSelection: CloudFolderSyncSelection? = null,
-    cloudSyncEnabled: Boolean = false,
-    isProUser: Boolean = false,
-    onCloudFolderSettings: (() -> Unit)? = null,
-    onIncomingCloudFolder: ((String) -> Unit)? = null,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         FolderSyncScreen(
@@ -99,11 +88,6 @@ internal fun UnifiedFoldersSection(
             onScanNowClick = onScan,
             onSyncMetadataClick = onSyncMetadata,
             isLoading = isLoading,
-            cloudFolderSelection = cloudFolderSelection,
-            cloudSyncEnabled = cloudSyncEnabled,
-            isProUser = isProUser,
-            onCloudFolderSettingsClick = onCloudFolderSettings,
-            onIncomingCloudFolderClick = onIncomingCloudFolder,
         )
     }
 }
@@ -227,7 +211,7 @@ internal fun UnifiedLibraryTopBar(
         onAccount = if (section == UnifiedLibrarySection.HOME && demo != null) {
             rememberHomeLogoClick(demo, onAccountClick)
         } else onAccountClick,
-        accountAvatar = { UnifiedProfileAvatar(uiState) },
+        accountAvatar = { UnifiedProfileAvatar() },
         searchQuery = searchQuery,
         searchPlaceholder = stringResource(R.string.unified_library_search_books),
         clearSearchDescription = stringResource(R.string.content_desc_clear_query),
@@ -280,26 +264,12 @@ internal fun UnifiedLibraryTopBar(
 }
 
 @Composable
-internal fun UnifiedProfileAvatar(uiState: ReaderScreenState) {
-    val user = uiState.currentUser
-    when {
-        BuildConfig.FLAVOR != "pro" -> AppIcon(
-            contentDescription = stringResource(R.string.content_desc_app_icon),
-            size = 32.dp,
-            shape = CircleShape,
-        )
-        user != null -> AndroidAccountAvatar(
-            user = user,
-            modifier = Modifier.size(32.dp),
-            contentDescription = stringResource(R.string.content_desc_profile_picture),
-        )
-        else -> Icon(
-            Icons.Outlined.AccountCircle,
-            contentDescription = stringResource(R.string.content_desc_profile),
-            modifier = Modifier.size(32.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
+internal fun UnifiedProfileAvatar() {
+    AppIcon(
+        contentDescription = stringResource(R.string.content_desc_app_icon),
+        size = 32.dp,
+        shape = CircleShape,
+    )
 }
 
 internal fun UnifiedLibraryFilter.readStatus(): ReadStatusFilter = when (this) {

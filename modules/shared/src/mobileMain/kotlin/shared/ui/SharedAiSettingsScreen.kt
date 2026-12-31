@@ -105,11 +105,7 @@ data class SharedAiSettingsStrings(
     val voicesSectionTitle: String = "Read aloud voice",
     val voicesSectionDescription: String = "Pick the voice used for read aloud.",
     val keySavedMessage: String = "Key saved.",
-    // Account reachability, so the backend line can say whether the wallet is
-    // actually available. Hosts pass the live values.
-    val backendStatusSignedIn: Boolean = false,
-    val backendStatusHasToken: Boolean = false,
-    val backendStatusHasWorkerUrl: Boolean = false,
+    val fallbackVoiceStatus: String? = null,
 )
 
 /** Android-parity AI/BYOK settings UI. Secure storage and persistence stay platform-owned. */
@@ -310,15 +306,9 @@ fun SharedAiSettingsScreen(
                     (ttsModelOptions + currentSettings.ttsModel.toTtsOptionIfKnown()).distinctBy { it.id },
                     strings,
                 ) { updateSettings(currentSettings.copy(ttsModel = it)) }
-                // Backend line: which key (if any) will actually pay for the
-                // audio, per the Android priority (a saved key beats credits).
                 CloudTtsBackendStatusLine(
-                    backend = resolveCloudTtsBackend(
-                        settings = currentSettings,
-                        isSignedIn = strings.backendStatusSignedIn,
-                        hasAuthToken = strings.backendStatusHasToken,
-                        hasWorkerUrl = strings.backendStatusHasWorkerUrl,
-                    ),
+                    backend = resolveCloudTtsBackend(currentSettings),
+                    fallbackStatus = strings.fallbackVoiceStatus,
                     modelLabel = currentSettings.ttsModel,
                 )
 
@@ -598,26 +588,17 @@ private fun String.toTtsOptionIfKnown(): List<ReaderAiModelOption> {
     return listOf(ReaderAiModelOption(provider, name))
 }
 
-/**
- * One-line readout of which backend the current model + keys will actually use.
- *
- * Android parity: a BYOK key always wins over spending credits, Fish before
- * Gemini (`TtsService.audioGenerator`). The previous screen said nothing about
- * this, so a misconfigured setup (e.g. a Fish model selected with only a Gemini
- * key saved) looked configured while quietly spending credits — or, with no
- * credits, silently doing nothing.
- */
 @Composable
 private fun CloudTtsBackendStatusLine(
     backend: CloudTtsBackend,
+    fallbackStatus: String?,
     modelLabel: String,
 ) {
     val (text, isError) = when (backend) {
-        CloudTtsBackend.FISH_BYOK -> "Uses your Fish Audio key — no credits spent." to false
-        CloudTtsBackend.GEMINI_BYOK -> "Uses your Gemini key — no credits spent." to false
-        CloudTtsBackend.WORKER -> "No key for this model, so your wallet pays per chunk." to false
-        CloudTtsBackend.UNAVAILABLE ->
-            "Not ready: this model has no matching saved key. Save a ${if (modelLabel.startsWith("fish")) "Fish Audio" else "Gemini"} key, or sign in to use the wallet." to true
+        CloudTtsBackend.FISH_BYOK -> "Uses your Fish Audio key." to false
+        CloudTtsBackend.GEMINI_BYOK -> "Uses your Gemini key." to false
+        CloudTtsBackend.UNAVAILABLE -> fallbackStatus?.let { it to false } ?:
+            ("Not ready: this model has no matching saved key. Save a ${if (modelLabel.startsWith("fish")) "Fish Audio" else "Gemini"} key." to true)
     }
     Text(
         text = text,

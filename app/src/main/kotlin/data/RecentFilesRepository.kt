@@ -36,16 +36,9 @@ import io.github.fpqc.doxa.logCloudSyncTrace
 import io.github.fpqc.doxa.scaledToCanvasLimit
 import timber.log.Timber
 import io.github.fpqc.doxa.BookImporter
-import io.github.fpqc.doxa.AuthRepository
-import io.github.fpqc.doxa.CloudFolderAppStoragePrefs
-import io.github.fpqc.doxa.CloudFolderMetadataSyncScheduler
-import io.github.fpqc.doxa.cloudFolderAppRootDirectory
 import io.github.fpqc.doxa.cloudFolderLogD
 import io.github.fpqc.doxa.cloudFolderSafeId
-import io.github.fpqc.doxa.cloudFolderSafeUri
-import io.github.fpqc.doxa.cloudFolderSidecarPayloadInfo
 import io.github.fpqc.doxa.cloudFolderLogW
-import io.github.fpqc.doxa.toLogFields
 import io.github.fpqc.doxa.cloudSyncAnnotationSummary
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
@@ -129,7 +122,6 @@ class RecentFilesRepository(
     private val pdfHighlightRepository = io.github.fpqc.doxa.pdf.data.PdfHighlightRepository(context)
     private val pdfTextRepository by lazy { PdfTextRepository(context) }
     private val bookCacheDao by lazy { BookCacheDatabase.getDatabase(context).bookCacheDao() }
-    private val authRepository by lazy { AuthRepository(context) }
 
     init {
         if (!coverCacheDir.exists()) {
@@ -433,8 +425,7 @@ class RecentFilesRepository(
         val folderUriString = entity.sourceFolderUri
 
         if (folderUriString != null) {
-            val appStorageRoot = appStorageRootForFolderUri(folderUriString)
-            if (appStorageRoot == null && !isLocalFolderSyncEnabled(folderUriString)) {
+            if (!isLocalFolderSyncEnabled(folderUriString)) {
                 Timber.d("SyncDebug: Folder sync disabled for $folderUriString. Skipping metadata sidecar.")
                 return@withContext true
             }
@@ -477,51 +468,10 @@ class RecentFilesRepository(
                 originalSeriesIndex = entity.originalSeriesIndex,
                 originalDescription = entity.originalDescription
             )
-            // Keep the exact canonical bytes available for the durable cloud
-            // wake-up diagnostics.  The sidecar writer still owns the atomic
-            // commit; this value is never uploaded directly from here.
-            val metadataJson = metadata.toJsonString()
-            val accountId = authRepository.getSignedInUser()?.uid?.trim()
-                ?.takeIf { it.isNotBlank() }
-            // Resolve the sync root exactly like the post-commit scheduler
-            // (app-managed registry first, then SAF-mirror bindings) so the
-            // write log carries the same root ID as the commit log.
-            val rootId = accountId?.let { id ->
-                CloudFolderAppStoragePrefs.rootIdForUri(context, id, folderUriString)
-                    ?: runCatching {
-                        CloudFolderSyncRepository(context, id)
-                            .findBindingForLocalUri(folderUriString)?.rootId
-                    }.getOrNull()
-            }
-            cloudFolderLogD(
-                "event=metadata_sidecar_write_start root=${cloudFolderSafeId(rootId ?: folderUriString)} " +
-                    "book=${cloudFolderSafeId(bookId)} source=${cloudFolderSafeUri(folderUriString.toUri())} " +
-                    "schema=${metadata.schemaVersion} bytes=${metadataJson.toByteArray(Charsets.UTF_8).size} " +
-                    "hash=${cloudFolderSidecarPayloadInfo(metadataJson)?.sha256 ?: "none"} force=$force",
-            )
-
-            val saved = if (appStorageRoot != null) {
-                LocalSyncUtils.saveMetadataToAppStorage(appStorageRoot, metadata)
-            } else {
-                LocalSyncUtils.saveMetadataToFolder(
-                    context = context,
-                    sourceFolderUri = folderUriString.toUri(),
-                    metadata = metadata,
-                )
-            }
-            if (saved) {
-                CloudFolderMetadataSyncScheduler.onSidecarCommitted(
-                    context = context,
-                    sourceFolderUri = folderUriString,
-                    bookId = bookId,
-                    kind = CloudFolderMetadataSyncScheduler.METADATA_KIND,
-                    payload = metadataJson,
-                )
-            }
-            cloudFolderLogD(
-                "event=metadata_sidecar_write_end root=${cloudFolderSafeId(rootId ?: folderUriString)} " +
-                    "book=${cloudFolderSafeId(bookId)} result=${if (saved) "success" else "failure"} " +
-                    "source=${cloudFolderSafeUri(folderUriString.toUri())}",
+            val saved = LocalSyncUtils.saveMetadataToFolder(
+                context = context,
+                sourceFolderUri = folderUriString.toUri(),
+                metadata = metadata,
             )
             return@withContext saved
         }
@@ -538,8 +488,7 @@ class RecentFilesRepository(
             Timber.tag("FolderAnnotationSync").w("sourceFolderUri is null for bookId: $bookId")
             return@withContext false
         }
-        val appStorageRoot = appStorageRootForFolderUri(folderUriString)
-        if (appStorageRoot == null && !isLocalFolderSyncEnabled(folderUriString)) {
+        if (!isLocalFolderSyncEnabled(folderUriString)) {
             Timber.tag("FolderAnnotationSync").d("Folder sync disabled for $folderUriString. Skipping annotation sidecar.")
             return@withContext false
         }
@@ -632,58 +581,20 @@ class RecentFilesRepository(
             )
         }
 
-        val annotationPayloadInfo = cloudFolderSidecarPayloadInfo(canonicalBundleJson)
-        val annotationRootId = authRepository.getSignedInUser()?.uid?.trim()
-            ?.takeIf { it.isNotBlank() }
-            ?.let { id -> CloudFolderAppStoragePrefs.rootIdForUri(context, id, folderUriString) }
-        cloudFolderLogD(
-            "event=annotation_sidecar_write_start root=${cloudFolderSafeId(annotationRootId ?: folderUriString)} " +
-                "book=${cloudFolderSafeId(bookId)} source=${cloudFolderSafeUri(folderUriString.toUri())} " +
-                "${annotationPayloadInfo.toLogFields()} finalTs=$finalTs",
-        )
-
-        val saved = if (appStorageRoot != null) {
-            LocalSyncUtils.saveAnnotationSidecarToAppStorage(
-                root = appStorageRoot,
-                bookId = bookId,
-                jsonPayload = canonicalBundleJson,
-                timestamp = finalTs,
-            )
-        } else {
-            LocalSyncUtils.saveAnnotationSidecar(
-                context = context,
-                sourceFolderUri = folderUriString.toUri(),
-                bookId = bookId,
-                jsonPayload = canonicalBundleJson,
-                timestamp = finalTs,
-            )
-        }
-
-        cloudFolderLogD(
-            "event=annotation_sidecar_write_end root=${cloudFolderSafeId(annotationRootId ?: folderUriString)} " +
-                "book=${cloudFolderSafeId(bookId)} result=${if (saved) "success" else "failure"} " +
-                "source=${cloudFolderSafeUri(folderUriString.toUri())} " +
-                "${annotationPayloadInfo.toLogFields()}",
+        val saved = LocalSyncUtils.saveAnnotationSidecar(
+            context = context,
+            sourceFolderUri = folderUriString.toUri(),
+            bookId = bookId,
+            jsonPayload = canonicalBundleJson,
+            timestamp = finalTs,
         )
         if (!saved) return@withContext false
 
-        CloudFolderMetadataSyncScheduler.onSidecarCommitted(
+        val savedSidecar = LocalSyncUtils.getAnnotationSidecar(
             context = context,
-            sourceFolderUri = folderUriString,
+            sourceFolderUri = folderUriString.toUri(),
             bookId = bookId,
-            kind = CloudFolderMetadataSyncScheduler.ANNOTATIONS_KIND,
-            payload = canonicalBundleJson,
         )
-
-        val savedSidecar = if (appStorageRoot != null) {
-            LocalSyncUtils.getAnnotationSidecarFromAppStorage(appStorageRoot, bookId)
-        } else {
-            LocalSyncUtils.getAnnotationSidecar(
-                context = context,
-                sourceFolderUri = folderUriString.toUri(),
-                bookId = bookId,
-            )
-        }
         if (savedSidecar != null && savedSidecar.second != canonicalBundleJson) {
             importAnnotationBundle(
                 bookId = bookId,
@@ -909,19 +820,6 @@ class RecentFilesRepository(
         )
     }
 
-    private fun appStorageRootForFolderUri(folderUriString: String): File? {
-        val accountId = authRepository.getSignedInUser()?.uid?.trim()
-            ?.takeIf { it.isNotBlank() } ?: return null
-        val rootId = CloudFolderAppStoragePrefs.rootIdForUri(
-            context = context,
-            accountId = accountId,
-            uriString = folderUriString,
-        ) ?: return null
-        return runCatching { cloudFolderAppRootDirectory(context.filesDir, rootId) }
-            .getOrNull()
-            ?.takeIf { it.isDirectory }
-    }
-
     override suspend fun updateBookmarks(bookId: String, bookmarksJson: String) = withContext(Dispatchers.IO) {
         val currentTime = System.currentTimeMillis()
         val before = recentFileDao.getFileByBookId(bookId)
@@ -1050,109 +948,6 @@ class RecentFilesRepository(
             } else {
                 Timber.w("DeleteDebug: DAO - Files not found for permanent deletion.")
             }
-        }
-    }
-
-    /**
-     * Finalize a worker-owned deletion only when the claimed local generation
-     * is still present. The conditional claim/DELETE prevents a concurrent
-     * re-import or edit from being removed by a stale worker completion.
-     */
-    internal suspend fun deleteFilePermanentlyIfCloudDeleteGenerationMatches(
-        bookId: String,
-        generation: CloudBookLocalGeneration,
-    ): Boolean = withContext(Dispatchers.IO) {
-        val current = recentFileDao.getFileByBookId(bookId) ?: return@withContext true
-        if (!current.toRecentFileItem().matchesCloudBookLocalGeneration(generation)) {
-            return@withContext false
-        }
-        if (
-            recentFileDao.claimForCloudDelete(
-                bookId = bookId,
-                lastModifiedTimestamp = generation.lastModifiedTimestamp,
-                timestamp = generation.timestamp,
-                fileContentModifiedTimestamp = generation.fileContentModifiedTimestamp,
-                fileSize = generation.fileSize,
-                uriString = generation.uriString,
-            ) == 0
-        ) {
-            return@withContext false
-        }
-
-        // Re-read after the conditional claim. If an edit/re-import replaced
-        // the row, do not touch its physical URI or cached artifacts.
-        val claimed = recentFileDao.getFileByBookId(bookId)
-            ?: return@withContext true
-        if (!claimed.toRecentFileItem().matchesCloudBookLocalGeneration(generation)) {
-            return@withContext false
-        }
-        try {
-            claimed.uriString?.let { uri ->
-                try {
-                    bookImporter.deleteBookByUriString(uri)
-                } catch (error: Exception) {
-                    Timber.w(
-                        error,
-                        "Cloud-delete physical file cleanup failed (likely already gone) for $bookId",
-                    )
-                }
-            }
-            cleanupLocalBookArtifacts(claimed, "cloud-delete finalization")
-        } catch (error: Exception) {
-            Timber.e(error, "Cloud-delete artifact cleanup failed for $bookId")
-            return@withContext false
-        }
-        recentFileDao.deleteCloudDeleteClaimedGeneration(
-            bookId = bookId,
-            lastModifiedTimestamp = generation.lastModifiedTimestamp,
-            timestamp = generation.timestamp,
-            fileContentModifiedTimestamp = generation.fileContentModifiedTimestamp,
-            fileSize = generation.fileSize,
-            uriString = generation.uriString,
-        ) == 1
-    }
-
-    /**
-     * Finalize a cloud-delete recovery without touching user-owned storage.
-     *
-     * A WorkManager retry can race a re-import between a generation read and
-     * physical URI cleanup. Keep this operation entirely inside one Room
-     * transaction: the row is hidden and removed only when every generation
-     * field still matches the worker's claim. The source file and derived
-     * artifacts are intentionally left in place; a later orphan sweeper or
-     * manual cleanup can reclaim them once no newer local incarnation uses
-     * the URI.
-     */
-    internal suspend fun removeCloudDeleteGenerationFromDatabase(
-        bookId: String,
-        generation: CloudBookLocalGeneration,
-    ): Boolean = withContext(Dispatchers.IO) {
-        database.withTransaction {
-            val current = recentFileDao.getFileByBookId(bookId)
-                ?: return@withTransaction true
-            if (!current.toRecentFileItem().matchesCloudBookLocalGeneration(generation)) {
-                return@withTransaction false
-            }
-            if (
-                recentFileDao.claimForCloudDelete(
-                    bookId = bookId,
-                    lastModifiedTimestamp = generation.lastModifiedTimestamp,
-                    timestamp = generation.timestamp,
-                    fileContentModifiedTimestamp = generation.fileContentModifiedTimestamp,
-                    fileSize = generation.fileSize,
-                    uriString = generation.uriString,
-                ) != 1
-            ) {
-                return@withTransaction false
-            }
-            recentFileDao.deleteCloudDeleteClaimedGeneration(
-                bookId = bookId,
-                lastModifiedTimestamp = generation.lastModifiedTimestamp,
-                timestamp = generation.timestamp,
-                fileContentModifiedTimestamp = generation.fileContentModifiedTimestamp,
-                fileSize = generation.fileSize,
-                uriString = generation.uriString,
-            ) == 1
         }
     }
 

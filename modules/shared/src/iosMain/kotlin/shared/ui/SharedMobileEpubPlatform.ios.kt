@@ -657,10 +657,7 @@ private class IosSharedMobileEpubLocalTts : SharedMobileEpubLocalTts {
         playbackSource: String?,
         totalChapters: Int,
         continueSession: Boolean,
-        authToken: String?,
     ) {
-        // The local engine never spends credits, so continueSession/authToken are accepted
-        // only to keep one signature across engines.
         val readableChunks = chunks.filter { it.spokenText.isNotBlank() }
         if (readableChunks.isEmpty()) {
             iosTtsStartLog("local.start empty", "chunks=${chunks.size}")

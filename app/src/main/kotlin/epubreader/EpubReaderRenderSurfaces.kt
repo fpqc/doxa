@@ -88,7 +88,6 @@ internal class EpubRenderState(
     val paginatedExplicitNavigationEpochState: MutableState<Long>,
     val paginatorState: MutableState<IPaginator?>,
     val showBarsState: MutableState<Boolean>,
-    val showDictionaryUpsellDialogState: MutableState<Boolean>,
 )
 
 @Suppress("UNUSED_PARAMETER", "LargeClass", "UnusedVariable")
@@ -119,7 +118,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     userHighlights: SnapshotStateList<UserHighlight>,
     epubBook: EpubBook,
     isDarkTheme: Boolean,
-    isProUser: Boolean,
     currentChapterInPaginatedMode: () -> Int?,
     ttsState: TtsPlaybackManager.TtsState,
     liveSpeech: androidx.compose.runtime.State<TtsPlaybackManager.TtsState>,
@@ -183,7 +181,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     var paginator by paginatorState
     val searchState = searchSession.state
     var showBars by showBarsState
-    var showDictionaryUpsellDialog by showDictionaryUpsellDialogState
     fun currentEpubJumpLocator() = currentEpubJumpLocatorFn()
     fun paginatedJumpLocatorForPage(pageIndex: Int, targetLocator: Locator? = null, fallbackChapterIndex: Int? = null, allowPageFallback: Boolean = false) = paginatedJumpLocatorForPageFn(pageIndex, targetLocator, fallbackChapterIndex, allowPageFallback)
     fun recordEpubJump(target: SharedReaderLocator?, currentLocator: SharedReaderLocator? = currentEpubJumpLocator()) = recordEpubJumpFn(target, currentLocator)
@@ -374,11 +371,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             showBars = true
                                         }
                                     },
-                                    isProUser = isProUser,
-                                    isOss = !BuildConfig.IS_PRO,
-                                    onShowDictionaryUpsellDialog = {
-                                        showDictionaryUpsellDialog = true
-                                    },
                                     onWordSelectedForAiDefinition = { text ->
                                         onDictionaryLookup(text)
                                     },
@@ -561,11 +553,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             }
                                         }
                                     }
-                                },
-                                isProUser = isProUser,
-                                isOss = !BuildConfig.IS_PRO,
-                                onShowDictionaryUpsellDialog = {
-                                    showDictionaryUpsellDialog = true
                                 },
                                 onWordSelectedForAiDefinition = { text ->
                                     onDictionaryLookup(text)

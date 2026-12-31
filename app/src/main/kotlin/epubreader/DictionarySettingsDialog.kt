@@ -27,7 +27,6 @@ import io.github.fpqc.doxa.shared.ui.SharedExternalAppOption
 fun DictionarySettingsDialog(
     isVisible: Boolean,
     onDismiss: () -> Unit,
-    isProUser: Boolean,
     useOnlineDictionary: Boolean,
     onToggleOnlineDictionary: (Boolean) -> Unit,
     selectedDictionaryPackageName: String?,

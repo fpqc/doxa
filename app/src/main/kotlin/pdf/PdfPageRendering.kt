@@ -1088,8 +1088,6 @@ internal fun PdfPageRenderer(
     onTranslate: (String) -> Unit,
     onSearch: (String) -> Unit,
     onSelectAll: () -> Unit,
-    onShowUpsellDialog: () -> Unit,
-    isProUser: Boolean,
     isBookmarked: Boolean,
     onBookmarkClick: () -> Unit,
     centeringPaddingTop: Dp,

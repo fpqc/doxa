@@ -135,10 +135,7 @@ private class AndroidSharedMobileEpubLocalTts(
         playbackSource: String?,
         totalChapters: Int,
         continueSession: Boolean,
-        authToken: String?,
     ) {
-        // The local engine never spends credits, so continueSession/authToken are accepted
-        // only to keep one signature across engines.
         val readable = chunks.filter { it.spokenText.isNotBlank() }
         if (readable.isEmpty() || released) return
         generation += 1

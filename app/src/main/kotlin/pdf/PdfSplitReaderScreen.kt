@@ -116,7 +116,6 @@ private const val PdfSplitDoubleTapTimeoutMillis = 300L
 fun PdfSplitReaderScreen(
     workspace: PdfSplitWorkspaceState,
     availablePdfs: List<RecentFileItem>,
-    isProUser: Boolean,
     usePdfFileNameAsDisplayName: Boolean,
     viewModel: MainViewModel,
     onFocusPane: (PdfSplitPane, Long) -> Unit,
@@ -212,7 +211,6 @@ fun PdfSplitReaderScreen(
                     document = primary,
                     availablePdfs = availablePdfs,
                     isFocused = workspace.focusedPane == PdfSplitPane.PRIMARY,
-                    isProUser = isProUser,
                     viewModel = viewModel,
                     isAppActive = isAppActive,
                     ttsController = ttsController,
@@ -233,7 +231,6 @@ fun PdfSplitReaderScreen(
                             document = primary,
                             availablePdfs = availablePdfs,
                             isFocused = workspace.focusedPane == PdfSplitPane.PRIMARY,
-                            isProUser = isProUser,
                             viewModel = viewModel,
                             isAppActive = isAppActive,
                             ttsController = ttsController,
@@ -248,7 +245,6 @@ fun PdfSplitReaderScreen(
                             document = secondary,
                             availablePdfs = availablePdfs,
                             isFocused = workspace.focusedPane == PdfSplitPane.SECONDARY,
-                            isProUser = isProUser,
                             viewModel = viewModel,
                             isAppActive = isAppActive,
                             ttsController = ttsController,
@@ -815,7 +811,6 @@ private fun PdfSplitDocumentPane(
     document: PdfSplitPaneState,
     availablePdfs: List<RecentFileItem>,
     isFocused: Boolean,
-    isProUser: Boolean,
     viewModel: MainViewModel,
     isAppActive: Boolean,
     ttsController: TtsController,
@@ -887,7 +882,6 @@ private fun PdfSplitDocumentPane(
                         pdfUri = resolvedPdfUri,
                         initialPage = item.lastPage,
                         initialBookmarksJson = effectiveBookmarksJson,
-                        isProUser = isProUser,
                         // The pane's reader back arrow removes the pane from the
                         // split workspace (the pane header was removed to give
                         // its space to content).

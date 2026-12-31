@@ -21,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -48,7 +47,6 @@ import io.github.fpqc.doxa.pdf.loadPdfVerticalPageGapVisible
 import io.github.fpqc.doxa.pdf.loadPdfPageNumberOverlayVisible
 import io.github.fpqc.doxa.loadPdfReverseColorMode
 import io.github.fpqc.doxa.shared.BuiltInPdfReaderThemes
-import io.github.fpqc.doxa.shared.CloudFolderSyncSelection
 import io.github.fpqc.doxa.epubreader.SettingsControlEditor
 import io.github.fpqc.doxa.epubreader.placedCount
 import io.github.fpqc.doxa.epubreader.rememberReaderControls
@@ -92,14 +90,7 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val stringResolver = io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver.current
-    val scope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val cloudFolderRootStats by viewModel.cloudFolderRootStats.collectAsStateWithLifecycle()
-    val cloudFolderLocalInventories by viewModel.cloudFolderLocalInventories.collectAsStateWithLifecycle()
-    val cloudFolderRoots by viewModel.cloudFolderRoots.collectAsStateWithLifecycle()
-    val cloudFolderBindings by viewModel.cloudFolderBindings.collectAsStateWithLifecycle()
-    val cloudFolderSyncProgress by viewModel.cloudFolderSyncProgress.collectAsStateWithLifecycle()
-    val cloudFolderConflicts by viewModel.cloudFolderConflicts.collectAsStateWithLifecycle()
     val fromReader = remember(navController) {
         navController.previousBackStackEntry?.destination?.route == io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.EPUB_READER.route
     }
@@ -116,11 +107,8 @@ fun SettingsScreen(
     var showStrictFilterDialog by remember { mutableStateOf(false) }
     var showClearBookCacheDialog by remember { mutableStateOf(false) }
     var showClearReflowCacheDialog by remember { mutableStateOf(false) }
-    var showClearAllDataDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
-    var showSignOutConfirmDialog by remember { mutableStateOf(false) }
-    var showCloudFolderSyncDialog by remember { mutableStateOf(false) }
     var hideReaderAi by remember { mutableStateOf(loadHideReaderAiFeatures(context)) }
     // Home > More owned the FPS toggle before that screen was retired; the store is
     // process-wide so Settings reads it to render the same switch state.
@@ -136,23 +124,6 @@ fun SettingsScreen(
         mutableStateOf(loadTtsReplacementPreferences(context))
     }
     var ttsMode by remember(context) { mutableStateOf(loadTtsMode(context)) }
-    var cloudFolderSelection by remember(context, uiState.currentUser?.uid) {
-        mutableStateOf(
-            uiState.currentUser?.uid?.trim()
-                ?.takeIf { it.isNotBlank() }
-                ?.let { accountId -> CloudFolderSyncPrefs.load(context, accountId) }
-                ?: CloudFolderSyncSelection.Default
-        )
-    }
-
-    LaunchedEffect(uiState.currentUser?.uid, showCloudFolderSyncDialog) {
-        if (showCloudFolderSyncDialog) {
-            // Counts come from the repository manifest/scan, not only from
-            // indexed library rows, so direct-cloud folders remain visible.
-            viewModel.refreshCloudFolderSyncState()
-        }
-    }
-
     LaunchedEffect(uiState.renderMode) {
         epubReaderDefaults = loadAndroidEpubReaderDefaultSettings(context, uiState.renderMode)
     }
@@ -218,26 +189,6 @@ fun SettingsScreen(
     }
     val settingsPage = remember(settingsModel, settingsDestination) {
         settingsModel.page(settingsDestination)
-    }
-
-    val cloudFolderOptions = remember(
-        uiState.syncedFolders,
-        uiState.rawLibraryFiles,
-        cloudFolderRootStats,
-        cloudFolderLocalInventories,
-        cloudFolderRoots,
-        cloudFolderBindings,
-        cloudFolderSyncProgress,
-    ) {
-        cloudFolderSyncFolderOptions(
-            folders = uiState.syncedFolders,
-            indexedFiles = uiState.rawLibraryFiles,
-            repositoryStats = cloudFolderRootStats,
-            localInventories = cloudFolderLocalInventories,
-            repositoryRoots = cloudFolderRoots,
-            deviceBindings = cloudFolderBindings,
-            syncProgress = cloudFolderSyncProgress,
-        )
     }
 
     fun navigateBackFromSettings() {
@@ -340,7 +291,6 @@ fun SettingsScreen(
                             currentSpeakerId = ttsState.speakerId,
                             onSpeakerChange = viewModel.ttsController::changeSpeaker,
                             onDeviceVoiceChanged = viewModel.ttsController::changeDeviceVoice,
-                            getAuthToken = { viewModel.getAuthToken() },
                             bookTitle = context.getString(R.string.reader_defaults)
                         )
                         ReaderPlaybackSettings { rate, pitch ->
@@ -348,7 +298,7 @@ fun SettingsScreen(
                         }
                     }
                     else -> ReaderSettingsPage(
-                        destination, uiState.renderMode, viewModel::setRenderMode, modeLocked, uiState.isProUser,
+                        destination, uiState.renderMode, viewModel::setRenderMode, modeLocked,
                         formatBook, book?.title, ttsReplacementPreferences,
                         { ttsReplacementPreferences = it; saveTtsReplacementPreferences(context, it) },
                     ) { navigateBackFromSettings() }
@@ -370,23 +320,16 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize(),
             reduceMotion = reduceMotion,
             onAction = { action ->
-                // Folder sync is a secondary settings surface now.  Do not
-                // toggle the legacy local-indexing switch merely by opening
-                // the cloud-folder selection dialog.
-                val portableMutation = if (action == SharedSettingsAction.FOLDER_SYNC) {
-                    null
-                } else {
-                    planMobileSettingsMutation(
-                        action = action,
-                        state = MobileSettingsMutationState(
-                            tabsEnabled = uiState.isTabsEnabled,
-                            strictFileFilterEnabled = uiState.useStrictFileFilter,
-                            pdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                            folderSyncEnabled = uiState.isFolderSyncEnabled,
-                            hideReaderAi = hideReaderAi,
-                        ),
-                    )
-                }
+                val portableMutation = planMobileSettingsMutation(
+                    action = action,
+                    state = MobileSettingsMutationState(
+                        tabsEnabled = uiState.isTabsEnabled,
+                        strictFileFilterEnabled = uiState.useStrictFileFilter,
+                        pdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
+                        folderSyncEnabled = false,
+                        hideReaderAi = hideReaderAi,
+                    ),
+                )
                 when (portableMutation) {
                     is MobileSettingsMutation.SetTabsEnabled ->
                         viewModel.setTabsEnabled(portableMutation.enabled)
@@ -396,8 +339,7 @@ fun SettingsScreen(
                     }
                     is MobileSettingsMutation.SetPdfFileNameAsDisplayName ->
                         viewModel.setUsePdfFileNameAsDisplayName(portableMutation.enabled)
-                    is MobileSettingsMutation.SetFolderSyncEnabled ->
-                        viewModel.setFolderSyncEnabled(portableMutation.enabled)
+                    is MobileSettingsMutation.SetFolderSyncEnabled -> Unit
                     is MobileSettingsMutation.SetHideReaderAi -> {
                         saveHideReaderAiFeatures(context, portableMutation.hidden)
                         hideReaderAi = portableMutation.hidden
@@ -420,27 +362,16 @@ fun SettingsScreen(
                         viewModel.showBanner(context.getString(messageRes))
                     }
                     SharedSettingsAction.CUSTOM_FONTS -> navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FONTS)
-                    SharedSettingsAction.SIGN_IN -> {
-                        scope.launch {
-                            context.findActivity()?.let { activity -> viewModel.signIn(activity) }
-                        }
-                    }
-                    SharedSettingsAction.SIGN_OUT -> showSignOutConfirmDialog = true
-                    // iOS-only for now: the shared model never emits this on
-                    // Android (includeAccountDeletion defaults to false).
-                    SharedSettingsAction.DELETE_ACCOUNT -> Unit
-                    SharedSettingsAction.CLOUD_SYNC -> Unit
-                    SharedSettingsAction.FOLDER_SYNC -> {
-                        cloudFolderSelection = viewModel.cloudFolderSyncSelection()
-                        showCloudFolderSyncDialog = true
-                    }
-                    SharedSettingsAction.DEVICE_MANAGEMENT -> viewModel.showDeviceManagementForDebug()
+                    // These shared actions are unavailable on Android.
+                    SharedSettingsAction.SIGN_IN, SharedSettingsAction.SIGN_OUT,
+                    SharedSettingsAction.DELETE_ACCOUNT, SharedSettingsAction.CLOUD_SYNC,
+                    SharedSettingsAction.FOLDER_SYNC, SharedSettingsAction.DEVICE_MANAGEMENT,
+                    SharedSettingsAction.CLEAR_CLOUD_LOCAL_DATA -> Unit
                     SharedSettingsAction.AI_SETTINGS -> navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
                     SharedSettingsAction.HIDE_READER_AI -> Unit
                     SharedSettingsAction.TTS_SETTINGS -> settingsDestination = SharedSettingsDestination.VOICE_SPEECH
                     SharedSettingsAction.CLEAR_BOOK_CACHE -> showClearBookCacheDialog = true
                     SharedSettingsAction.CLEAR_REFLOW_CACHE -> showClearReflowCacheDialog = true
-                    SharedSettingsAction.CLEAR_CLOUD_LOCAL_DATA -> showClearAllDataDialog = true
                     SharedSettingsAction.TEST_PANEL_DETECTION -> viewModel.testPanelDetection(context)
                     SharedSettingsAction.TEST_SPEECH_BUBBLE_DETECTION -> viewModel.testSpeechBubbleDetection(context)
                     SharedSettingsAction.EXPORT_LOGS -> viewModel.exportLogsToFile(context)
@@ -461,21 +392,6 @@ fun SettingsScreen(
                     SharedSettingsAction.PDF_FILENAME_DISPLAY_NAME -> Unit
                 }
             }
-        )
-    }
-
-    if (showCloudFolderSyncDialog) {
-        CloudFolderSyncSettingsDialog(
-            folders = cloudFolderOptions,
-            selection = cloudFolderSelection,
-            conflicts = cloudFolderConflicts,
-            onSelectionChange = { selection ->
-                val normalized = selection.normalized()
-                cloudFolderSelection = normalized
-                viewModel.setCloudFolderSyncSelection(normalized)
-            },
-            onConflictResolution = viewModel::resolveCloudFolderConflict,
-            onDismiss = { showCloudFolderSyncDialog = false },
         )
     }
 
@@ -529,16 +445,6 @@ fun SettingsScreen(
         )
     }
 
-    if (showClearAllDataDialog) {
-        ClearAllDataConfirmationDialog(
-            onConfirm = {
-                viewModel.deleteAllCloudAndLocalData()
-                showClearAllDataDialog = false
-            },
-            onDismiss = { showClearAllDataDialog = false }
-        )
-    }
-
     if (showLanguageDialog) {
         LanguageSelectionDialog(onDismiss = { showLanguageDialog = false })
     }
@@ -547,23 +453,6 @@ fun SettingsScreen(
         AboutDialog(onDismiss = { showAboutDialog = false })
     }
 
-    if (showSignOutConfirmDialog) {
-        SignOutConfirmationDialog(
-            onConfirm = {
-                viewModel.signOut()
-                showSignOutConfirmDialog = false
-            },
-            onDismiss = { showSignOutConfirmDialog = false }
-        )
-    }
-
-    if (uiState.deviceLimitState.isLimitReached) {
-        DeviceManagementScreen(
-            devices = uiState.deviceLimitState.registeredDevices,
-            onRemoveDevice = { deviceId -> viewModel.replaceDevice(deviceId) },
-            isReplacing = uiState.isReplacingDevice
-        )
-    }
 }
 
 private fun loadAndroidEpubReaderDefaultSettings(

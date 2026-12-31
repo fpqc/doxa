@@ -14,10 +14,8 @@ import io.github.fpqc.doxa.shared.reconcileAvailableBooks
 import io.github.fpqc.doxa.shared.reduce
 import io.github.fpqc.doxa.shared.toggleSelection
 import io.github.fpqc.doxa.shared.PdfSplitWorkspaceState
-import java.util.Date
 
 typealias BannerMessage = io.github.fpqc.doxa.shared.BannerMessage
-typealias UserData = io.github.fpqc.doxa.shared.UserData
 typealias AppThemeMode = io.github.fpqc.doxa.shared.AppThemeMode
 typealias AppContrastOption = io.github.fpqc.doxa.shared.AppContrastOption
 typealias AppFontPreference = io.github.fpqc.doxa.shared.AppFontPreference
@@ -29,13 +27,6 @@ typealias AppTabState = io.github.fpqc.doxa.shared.AppTabState
 typealias AppShelfState = io.github.fpqc.doxa.shared.AppShelfState
 typealias AppPinState = io.github.fpqc.doxa.shared.AppPinState
 typealias LibraryState = io.github.fpqc.doxa.shared.LibraryState
-
-data class DeviceItem(val deviceId: String, val deviceName: String, val lastSeen: Date?)
-
-data class DeviceLimitReachedState(
-    val isLimitReached: Boolean = false,
-    val registeredDevices: List<DeviceItem> = emptyList()
-)
 
 data class ReaderScreenState(
     val selectedPdfUri: Uri? = null,
@@ -85,24 +76,11 @@ data class ReaderScreenState(
     val unifiedShelfListView: Boolean = true,
     val booksAvailableForAdding: List<RecentFileItem> = emptyList(),
     val contextualActionShelfIds: Set<String> = emptySet(),
-    val currentUser: UserData? = null,
-    val isAuthMenuExpanded: Boolean = false,
-    val isProUser: Boolean = false,
-    val credits: Int = 0,
-    /** USD wallet balance in micro-dollars (new). Legacy `credits` kept for old flows. */
-    val walletMicros: Long = 0L,
-    val walletMigrated: Boolean = false,
-    val isSyncEnabled: Boolean = false,
-    val isFolderSyncEnabled: Boolean = false,
     val bannerMessage: BannerMessage? = null,
-    val deviceLimitState: DeviceLimitReachedState = DeviceLimitReachedState(),
-    val isReplacingDevice: Boolean = false,
-    val isRequestingDrivePermission: Boolean = false,
     val downloadingBookIds: Set<String> = emptySet(),
     val uploadingBookIds: Set<String> = emptySet(),
     val syncedFolders: List<SyncedFolder> = emptyList(),
     val lastFolderScanTime: Long? = null,
-    val hasUnreadFeedback: Boolean = false,
     val isSearchActive: Boolean = false,
     val isRefreshing: Boolean = false,
     val reflowProgress: Float? = null,

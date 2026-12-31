@@ -110,10 +110,6 @@ android {
         }
         buildConfigField("boolean", "IS_PRO", "false")
         buildConfigField("boolean", "IS_OFFLINE", "false")
-        buildConfigField("String", "AI_WORKER_URL", "\"\"")
-        buildConfigField("String", "VERIFIER_WORKER_URL", "\"\"")
-        buildConfigField("String", "FEEDBACK_WORKER_URL", "\"\"")
-        buildConfigField("String", "TTS_WORKER_URL", "\"\"")
     }
 
     flavorDimensions += "version"
@@ -190,7 +186,6 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
             buildConfigField("boolean", "IS_OFFLINE", "true")
-            buildConfigField("String", "TTS_WORKER_URL", "\"\"")
             isShrinkResources = true
         }
     }

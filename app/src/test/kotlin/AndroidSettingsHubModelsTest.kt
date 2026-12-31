@@ -18,7 +18,6 @@ class AndroidSettingsHubModelsTest {
         val model = sharedSettingsHubModel(
             androidSettingsHubInput(
                 uiState = ReaderScreenState(),
-                isOssBuild = true,
                 isOfflineBuild = true,
                 isDebugBuild = false
             )
@@ -39,18 +38,7 @@ class AndroidSettingsHubModelsTest {
     @Test
     fun `oss online settings hide sync rows but keep oss ai key settings`() {
         val input = androidSettingsHubInput(
-            uiState = ReaderScreenState(
-                currentUser = UserData(
-                    uid = "user-id",
-                    displayName = "Reader",
-                    photoUrl = null,
-                    email = "reader@example.com"
-                ),
-                isProUser = true,
-                isSyncEnabled = true,
-                isFolderSyncEnabled = true
-            ),
-            isOssBuild = true,
+            uiState = ReaderScreenState(),
             isOfflineBuild = false,
             isDebugBuild = true
         )
@@ -73,33 +61,10 @@ class AndroidSettingsHubModelsTest {
     }
 
     @Test
-    fun `non oss settings expose ai keys and models like ios`() {
-        val model = sharedSettingsHubModel(
-            androidSettingsHubInput(
-                uiState = ReaderScreenState(isProUser = true),
-                isOssBuild = false,
-                isOfflineBuild = false,
-                isDebugBuild = false
-            )
-        )
-        val actions = model.visibleNestedActions()
-
-        assertTrue(SharedSettingsAction.AI_SETTINGS in actions)
-        assertTrue(SharedSettingsAction.HIDE_READER_AI in actions)
-        assertTrue(SharedSettingsAction.CLOUD_SYNC in actions)
-        assertFalse(SharedSettingsAction.SUPPORT in actions)
-        assertEquals(
-            "Speech & AI",
-            model.rootCategories.single { it.destination == SharedSettingsDestination.TTS_AI }.title.fallback
-        )
-    }
-
-    @Test
     fun `android settings expose debug-only storage actions only in debug`() {
         val releaseActions = sharedSettingsHubModel(
             androidSettingsHubInput(
                 uiState = ReaderScreenState(),
-                isOssBuild = false,
                 isOfflineBuild = false,
                 isDebugBuild = false
             )
@@ -107,7 +72,6 @@ class AndroidSettingsHubModelsTest {
         val debugActions = sharedSettingsHubModel(
             androidSettingsHubInput(
                 uiState = ReaderScreenState(),
-                isOssBuild = false,
                 isOfflineBuild = false,
                 isDebugBuild = true
             )
@@ -151,7 +115,6 @@ class AndroidSettingsHubModelsTest {
                     usePdfFileNameAsDisplayName = true,
                     isScreenCaptureProtectionEnabled = true
                 ),
-                isOssBuild = false,
                 isOfflineBuild = false,
                 isDebugBuild = false
             )
@@ -169,7 +132,6 @@ class AndroidSettingsHubModelsTest {
         val model = sharedSettingsHubModel(
             androidSettingsHubInput(
                 uiState = ReaderScreenState(),
-                isOssBuild = false,
                 isOfflineBuild = false,
                 isDebugBuild = true
             )
@@ -187,59 +149,24 @@ class AndroidSettingsHubModelsTest {
         // Cache maintenance belongs to storage, not to a generic overflow page.
         assertTrue(SharedSettingsAction.CLEAR_BOOK_CACHE in storageActions)
         assertTrue(SharedSettingsAction.CLEAR_REFLOW_CACHE in storageActions)
-        assertTrue(SharedSettingsAction.CLEAR_CLOUD_LOCAL_DATA in storageActions)
+        assertFalse(SharedSettingsAction.CLEAR_CLOUD_LOCAL_DATA in storageActions)
         // Debug diagnostics are grouped under Developer in Help & About.
         assertTrue(SharedSettingsAction.TEST_PANEL_DETECTION in helpActions)
         assertTrue(SharedSettingsAction.TEST_SPEECH_BUBBLE_DETECTION in helpActions)
     }
 
     @Test
-    fun `android never exposes account deletion while account and sync share one page`() {
-        val model = sharedSettingsHubModel(
-            androidSettingsHubInput(
-                uiState = ReaderScreenState(
-                    currentUser = UserData(
-                        uid = "user-id",
-                        displayName = "Reader",
-                        photoUrl = null,
-                        email = "reader@example.com"
-                    ),
-                    isProUser = true
-                ),
-                isOssBuild = false,
-                isOfflineBuild = false,
-                isDebugBuild = false
-            )
-        )
-
-        assertFalse(SharedSettingsAction.DELETE_ACCOUNT in model.visibleNestedActions())
-        val syncAccountActions = model.page(SharedSettingsDestination.SYNC_ACCOUNT).items.map { it.action }
-        assertTrue(SharedSettingsAction.SIGN_OUT in syncAccountActions)
-        assertTrue(SharedSettingsAction.CLOUD_SYNC in syncAccountActions)
-    }
-
-    @Test
-    fun `cloud sync row remains actionable for free users so settings can open upgrade`() {
-        val freeSync = sharedSettingsHubModel(
-            androidSettingsHubInput(
-                uiState = ReaderScreenState(isProUser = false),
-                isOssBuild = false,
-                isOfflineBuild = false,
-                isDebugBuild = false
-            )
-        ).visibleNestedItems().single { it.action == SharedSettingsAction.CLOUD_SYNC }
-        val proSync = sharedSettingsHubModel(
-            androidSettingsHubInput(
-                uiState = ReaderScreenState(isProUser = true),
-                isOssBuild = false,
-                isOfflineBuild = false,
-                isDebugBuild = false
-            )
-        ).visibleNestedItems().single { it.action == SharedSettingsAction.CLOUD_SYNC }
-
-        assertTrue(freeSync.enabled)
-        assertTrue(freeSync.summary.fallback.contains("Pro"))
-        assertTrue(proSync.enabled)
+    fun `android never exposes retired account or sync actions`() {
+        val retired = setOf(SharedSettingsAction.SIGN_IN, SharedSettingsAction.SIGN_OUT,
+            SharedSettingsAction.CLOUD_SYNC, SharedSettingsAction.FOLDER_SYNC,
+            SharedSettingsAction.DELETE_ACCOUNT, SharedSettingsAction.DEVICE_MANAGEMENT,
+            SharedSettingsAction.CLEAR_CLOUD_LOCAL_DATA)
+        for (debug in listOf(false, true)) {
+            val actions = sharedSettingsHubModel(androidSettingsHubInput(
+                ReaderScreenState(), isDebugBuild = debug
+            )).visibleNestedActions()
+            assertTrue(actions.none { it in retired })
+        }
     }
 }
 

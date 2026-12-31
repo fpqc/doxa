@@ -65,10 +65,14 @@ Build a small benchmark around Doxa’s production parser and paginator so we ca
 
 The Pixel 8 Pro reference at `7f25d63f` was **9.848 seconds** for cold pagination of 2,210 pages at the original font size (median of three runs, excluding import). Warm reopen took 162 ms.
 
+## Provider isolation
+
+Keep any future Google Drive integration in an optional module. That module owns sign-in, tokens, SDK calls, retries and background jobs. Map provider records to local library data at the boundary. Opening a local book or browsing a shelf must work offline without initializing any provider.
+
 ## Deferred Kotlin refactoring
 
 Once Cloud Library is working reliably, revisit these temporary [CI line limits](../gradle/root.gradle.kts).
-Each new limit matches the file at `6b1d1526`. Keep the 1,500-line default for new files.
+The initial limits came from `6b1d1526`. Keep the 1,500-line default for new files.
 Move one responsibility at a time, cover it with tests and lower the limit after each extraction.
 Consider the largest reader screens and `MainViewModel` first.
 
@@ -77,14 +81,11 @@ Consider the largest reader screens and `MainViewModel` first.
 | `SharedMobileAudiobooksUi.kt` | 2,841 | 2,977 | Sleep timer dialog |
 | `HtmlParser.kt` | 1,881 | 1,977 | Image layout |
 | `Paginator.kt` | 2,399 | 2,440 | Table cell measurements |
-| `FolderSyncWorker.kt` | 1,500 | 1,534 | Sidecar migration and merge rules |
 | `SharedMobileEpubReader.kt` | 4,832 | 4,843 | Reader state snapshots |
 | `AudiobooksUi.kt` | 1,865 | 1,875 | Audiobook list models and filtering |
-| `CloudFolderSyncWorker.kt` | 4,505 | 4,515 | Metadata work scheduling |
 | `TtsPlaybackManager.kt` | 3,272 | 3,281 | Retry and completion rules |
 | `CssParser.kt` | 2,195 | 2,203 | CSS tokenization |
 | `SharedMobilePdfReaderScreen.kt` | 7,097 | 7,104 | PDF reader state and actions |
 | `ReaderExtrasModels.kt` | 1,698 | 1,704 | Auto-scroll settings |
-| `TtsService.kt` | 1,817 | 1,821 | Audio data and errors |
-| `MainViewModel.kt` | 10,608 | 9,746 | Extracted reading position merges, write queues, EPUB/PDF persistence, bookmark saves, metadata batching and comic detection. |
+| `MainViewModel.kt` | 10,608 | 5,942 | Retired the account backend. Separate local file imports from reader navigation next. |
 | `PdfVerticalReader.kt` | 3,798 | 3,800 | Page visibility calculations |

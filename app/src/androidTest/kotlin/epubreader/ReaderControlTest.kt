@@ -59,7 +59,7 @@ class ReaderControlTest {
                 CompositionLocalProvider(io.github.fpqc.doxa.shared.ui.LocalSettingsPage provides true) {
                     androidx.compose.foundation.lazy.LazyColumn {
                         item { key(page) {
-                            ReaderSettingsPage(page, io.github.fpqc.doxa.RenderMode.PAGINATED, {}, false, false,
+                            ReaderSettingsPage(page, io.github.fpqc.doxa.RenderMode.PAGINATED, {}, false,
                                 null, null, ReaderTtsReplacementPreferences(), {}) {}
                         } }
                     }
@@ -79,7 +79,7 @@ class ReaderControlTest {
         ui.setContent {
             MaterialTheme {
                 key(destination) {
-                    ReaderSettingsPage(destination, io.github.fpqc.doxa.RenderMode.PAGINATED, {}, false, false,
+                    ReaderSettingsPage(destination, io.github.fpqc.doxa.RenderMode.PAGINATED, {}, false,
                         null, null, io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences(), {}) {}
                 }
             }
@@ -174,7 +174,7 @@ class ReaderControlTest {
         ui.setContent {
             MaterialTheme {
                 ReaderSettingsPage(SharedSettingsDestination.READER_SCREEN, io.github.fpqc.doxa.RenderMode.PAGINATED,
-                    {}, false, false, null, null, ReaderTtsReplacementPreferences(), {}) {}
+                    {}, false, null, null, ReaderTtsReplacementPreferences(), {}) {}
             }
         }
         ui.onNodeWithText(context.getString(R.string.reader_brightness_system)).assertExists()

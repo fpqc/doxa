@@ -3,7 +3,6 @@
 package io.github.fpqc.doxa
 
 import io.github.fpqc.doxa.shared.SummarizationResult
-import io.github.fpqc.doxa.shared.spendableDisplayText
 
 import androidx.compose.material3.ExperimentalMaterial3Api
 
@@ -104,11 +103,6 @@ fun AiHubBottomSheet(
     onClearRecap: () -> Unit = {},
     onDismiss: () -> Unit,
     isMainTtsActive: Boolean,
-    getAuthToken: suspend () -> String?,
-    credits: Int,
-    walletMicros: Long = 0L,
-    walletMigrated: Boolean = false,
-    isProUser: Boolean
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTabIndex by remember { mutableIntStateOf(0) }
@@ -148,22 +142,7 @@ fun AiHubBottomSheet(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(2f)
                 )
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    if (BuildConfig.IS_PRO) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.tertiaryContainer,
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = spendableDisplayText(credits, walletMicros, walletMigrated),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
+                Spacer(modifier = Modifier.weight(1f))
             }
 
             val summaryTab = stringResource(R.string.ai_tab_summary)
@@ -214,9 +193,7 @@ fun AiHubBottomSheet(
                             isMainTtsActive = isMainTtsActive,
                             ttsController = ttsController,
                             ttsState = ttsState,
-                            getAuthToken = getAuthToken,
                             onRegenerate = { onGenerateSummary(true) },
-                            walletMigrated = walletMigrated
                         )
                     }
                 }
@@ -247,10 +224,8 @@ fun AiHubBottomSheet(
                             isMainTtsActive = isMainTtsActive,
                             ttsController = ttsController,
                             ttsState = ttsState,
-                            getAuthToken = getAuthToken,
                             onRegenerate = { onGenerateRecap?.invoke() },
                             onClear = onClearRecap,
-                            walletMigrated = walletMigrated
                         )
                     }
                 }
@@ -276,10 +251,8 @@ fun AiResultContentView(
     isMainTtsActive: Boolean,
     ttsController: io.github.fpqc.doxa.tts.TtsController,
     ttsState: TtsPlaybackManager.TtsState,
-    getAuthToken: suspend () -> String?,
     onRegenerate: (() -> Unit)? = null,
     onClear: (() -> Unit)? = null,
-    walletMigrated: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -295,38 +268,12 @@ fun AiResultContentView(
                 modifier = Modifier.weight(1f).padding(end = 8.dp)
             )
 
-            val showUsageBadge = result?.isCacheHit == true || (BuildConfig.IS_PRO && (result?.cost != null || isLoading))
-            if (result != null && showUsageBadge && (!result.summary.isNullOrBlank() || isLoading)) {
-                val cost = result.cost
-                val freeRemaining = result.freeRemaining
-                val isFreeGeneratedResult = cost == 0.0 && freeRemaining != null
-                Surface(
-                    color = if (result.isCacheHit || isFreeGeneratedResult) Color(
-                        0xFF4CAF50
-                    ).copy(alpha = 0.2f) else MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(12.dp)
-                ) {
+                if (result?.isCacheHit == true && (!result.summary.isNullOrBlank() || isLoading)) {
+                Surface(color = Color(0xFF4CAF50).copy(alpha = 0.2f), shape = RoundedCornerShape(12.dp)) {
                     Text(
-                        text = if (result.isCacheHit) {
-                            stringResource(R.string.ai_cache_hit_free)
-                        } else if (cost != null) {
-                            if (isFreeGeneratedResult) {
-                                safeStringResource(R.string.ai_generated_free_remaining,
-                                    freeRemaining
-                                )
-                            } else {
-                                safeStringResource(
-                                    R.string.ai_generated_cost,
-                                    io.github.fpqc.doxa.shared.formatAiCostDeducted(cost, walletMigrated)
-                                )
-                            }
-                        } else {
-                            stringResource(R.string.ai_generating_cost_calculating)
-                        },
+                        text = stringResource(R.string.ai_cache_hit_free),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (result.isCacheHit || isFreeGeneratedResult) Color(
-                            0xFF388E3C
-                        ) else MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = Color(0xFF388E3C),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -386,7 +333,6 @@ fun AiResultContentView(
                                 val chunks = splitTextIntoChunks(textToUse).map { TtsChunk(it, "", -1) }
                                 if (chunks.isNotEmpty()) {
                                     scope.launch {
-                                        val token = getAuthToken()
                                         ttsController.start(
                                             chunks = chunks,
                                             bookTitle = title,
@@ -394,7 +340,6 @@ fun AiResultContentView(
                                             coverImageUri = null,
                                             ttsMode = loadTtsMode(context),
                                             playbackSource = "POPUP",
-                                            authToken = token
                                         )
                                     }
                                 }

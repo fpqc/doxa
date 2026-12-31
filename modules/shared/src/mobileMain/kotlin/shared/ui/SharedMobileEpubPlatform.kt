@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import io.github.fpqc.doxa.shared.BookItem
-import io.github.fpqc.doxa.shared.ReaderAiByokSettings
 import io.github.fpqc.doxa.shared.ReaderCloudTtsState
 import io.github.fpqc.doxa.shared.ReaderTtsCacheChapter
 import io.github.fpqc.doxa.shared.ReaderTtsChunk
@@ -313,11 +312,7 @@ interface SharedMobileEpubLocalTts {
         // Total chapters in the book, when the caller knows it. Listen needs this for
         // whole-book progress; the reader's page-based sessions leave it 0.
         totalChapters: Int = 0,
-        // Resume an in-flight cloud session (keeps the USD session spend) rather than
-        // starting a fresh one. Android benchmark: `KEY_CONTINUE_SESSION`.
         continueSession: Boolean = false,
-        // Signed-in credential for credited cloud synthesis, when the caller has one.
-        authToken: String? = null,
     )
     fun pause()
     fun resume()
@@ -372,19 +367,6 @@ internal expect fun rememberSharedMobileEpubLocalTts(): SharedMobileEpubLocalTts
  */
 interface SharedMobileEpubCloudTts {
     val state: ReaderCloudTtsState
-
-    fun configure(
-        settings: ReaderAiByokSettings,
-        isSignedIn: Boolean,
-        isProUser: Boolean,
-        credits: Int,
-        authToken: String?,
-        workerUrl: String,
-        // USD wallet (Android benchmark parity). Defaulted so existing
-        // call sites keep compiling; iOS passes live values.
-        walletMicros: Long = 0L,
-        walletMigrated: Boolean = false,
-    )
 
     fun start(
         chunks: List<ReaderTtsChunk>,

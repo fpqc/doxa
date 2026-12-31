@@ -1,7 +1,6 @@
 package io.github.fpqc.doxa
 
 import io.github.fpqc.doxa.data.toSharedAudiobook
-import io.github.fpqc.doxa.shared.calculateSharedTtsAudiobookProgress
 import io.github.fpqc.doxa.shared.chapterAt
 import io.github.fpqc.doxa.shared.compareByNatural
 import io.github.fpqc.doxa.shared.compareNatural
@@ -19,10 +18,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,34 +29,22 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -71,18 +54,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -90,23 +67,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -128,10 +100,6 @@ import io.github.fpqc.doxa.tts.saveListenNativeVoice
 import io.github.fpqc.doxa.tts.saveListenTtsMode
 import io.github.fpqc.doxa.tts.saveListenTtsSpeaker
 import io.github.fpqc.doxa.tts.saveListenTtsSpeakerName
-import io.github.fpqc.doxa.data.AudiobookChapterEntity
-import io.github.fpqc.doxa.data.AudiobookEntity
-import io.github.fpqc.doxa.data.AudiobookImporter
-import io.github.fpqc.doxa.data.AudiobookPartEntity
 import io.github.fpqc.doxa.data.AudiobookWithParts
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.epubreader.loadTtsPitch
@@ -582,11 +550,10 @@ internal fun AudiobookAddSheet(
     item: AudiobookUiItem,
     onBeforePlay: () -> Unit,
     onDismiss: () -> Unit,
-    getAuthToken: suspend () -> String? = { null },
     listenTtsController: BookTtsAudiobookController? = null,
 ) {
     if (item.isTts) {
-        BookTtsPlayerSheet(item, onDismiss, getAuthToken, listenTtsController)
+        BookTtsPlayerSheet(item, onDismiss, listenTtsController)
         return
     }
     val context = LocalContext.current
@@ -664,7 +631,6 @@ internal fun AudiobookAddSheet(
 private fun BookTtsPlayerSheet(
     item: AudiobookUiItem,
     onDismiss: () -> Unit,
-    getAuthToken: suspend () -> String? = { null },
     listenTtsController: BookTtsAudiobookController? = null,
 ) {
     val context = LocalContext.current
@@ -673,7 +639,7 @@ private fun BookTtsPlayerSheet(
     // The app-scoped controller is shared with the host that keeps the session audible after the
     // sheet closes; a sheet-local fallback keeps previews and tests working without a host.
     val controller = listenTtsController ?: remember(sourceBook.bookId) {
-        BookTtsAudiobookController(context, authTokenProvider = getAuthToken)
+        BookTtsAudiobookController(context)
     }
     val ownsController = listenTtsController == null
     val prepared by controller.uiState.collectAsStateWithLifecycle()
@@ -795,7 +761,6 @@ private fun BookTtsPlayerSheet(
                 saveListenTtsSpeaker(context, newSpeaker)
                 listenSpeaker = loadListenTtsSpeaker(context)
             },
-            getAuthToken = getAuthToken,
             // Canonical cache title so the Cache tab lists the same files the
             // service reads/writes (shared with Reader for identical chunks).
             bookTitle = prepared.book?.cacheTitle ?: item.title,

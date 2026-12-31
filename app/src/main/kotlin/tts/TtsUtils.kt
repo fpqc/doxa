@@ -27,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
-import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.shared.ui.sanitizeSharedMobileTtsSampleText
 import io.github.fpqc.doxa.shared.readerTtsSentenceBoundary
@@ -40,18 +39,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
-import java.io.RandomAccessFile
 import java.security.MessageDigest
 import kotlin.math.ln
 import kotlin.math.pow
 
-const val googleCloudWorkerTtsUrl = BuildConfig.TTS_WORKER_URL
-
-// Fish Cloud TTS (v2 worker routes + direct BYOK). Audio is mp3; the local
-// cache layout mirrors the legacy wav layout, only the extension differs.
-const val fishWorkerTtsPath = "/v2/tts"
-const val fishWorkerTtsSamplePath = "/v2/tts/sample"
-const val fishWorkerVoicesPath = "/v2/voices"
 const val fishDirectTtsUrl = "https://api.fish.audio/v1/tts"
 const val FISH_BYOK_MODEL_HEADER = "s2.1-pro"
 /** Maps a stored TTS model id to the Fish `model` request header. */
@@ -104,8 +95,7 @@ val GEMINI_TTS_SPEAKERS = listOf(
 internal fun normalizeTtsSpeakerId(speakerId: String?): String {
     val cleanSpeakerId = speakerId?.trim()?.takeIf { it.isNotBlank() } ?: return DEFAULT_SPEAKER_ID
     if (GEMINI_TTS_SPEAKERS.any { it.id == cleanSpeakerId }) return cleanSpeakerId
-    // Fish voices: BYOK reference_ids are UUID-shaped, worker catalog aliases
-    // use the documented `fish-` prefix (see worker/tts-worker.js).
+
     if (cleanSpeakerId.length <= 64 &&
         (isFishReferenceId(cleanSpeakerId) || cleanSpeakerId.startsWith("fish-"))
     ) {
@@ -489,7 +479,6 @@ private fun findSmartTtsSplitIndex(text: String, maxLength: Int): Int {
 class SpeakerSamplePlayer(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val getAuthToken: suspend () -> String?
 ) {
     private val sampleMediaPlayer = MediaPlayer()
     var loadingSpeakerId by mutableStateOf<String?>(null)
@@ -498,8 +487,6 @@ class SpeakerSamplePlayer(
     val cachedSpeakers = androidx.compose.runtime.mutableStateListOf<String>()
 
     private val httpClient = okhttp3.OkHttpClient()
-    @OptIn(UnstableApi::class)
-    private val liveClient = TtsService.GeminiLiveClient(httpClient)
 
     init {
         // Read initially existing files
@@ -528,7 +515,6 @@ class SpeakerSamplePlayer(
 
     fun playOrStop(speakerId: String) {
         scope.launch {
-            liveClient.close()
             when {
                 playingSpeakerId == speakerId -> {
                     sampleMediaPlayer.stop()
@@ -613,17 +599,12 @@ class SpeakerSamplePlayer(
     /**
      * Plays a short Fish voice preview. Priority: the voice's free
      * pre-generated sample ([sampleAudioUrl], costs nobody anything), then
-     * direct Fish BYOK when the user provided a key, otherwise the worker
-     * sample endpoint. Billing matches production synthesis for the
-     * synthesized paths; a failed free download surfaces an error instead
-     * of silently spending.
+     * synthesis with the user's Fish key when no sample is available.
      */
     fun playFishSample(
         voiceRef: String,
         displayId: String,
         sampleText: String,
-        workerBaseUrl: String?,
-        authToken: String?,
         fishByokKey: String?,
         sampleAudioUrl: String? = null
     ) {
@@ -651,10 +632,6 @@ class SpeakerSamplePlayer(
                         val result = if (!fishByokKey.isNullOrBlank()) {
                             TtsService.FishRestTtsClient(httpClient).synthesizeViaByok(
                                 fishByokKey, sampleText, voiceRef
-                            )
-                        } else if (!workerBaseUrl.isNullOrBlank() && !authToken.isNullOrBlank()) {
-                            TtsService.FishRestTtsClient(httpClient).synthesizeSampleViaWorker(
-                                workerBaseUrl, authToken, sampleText, voiceRef
                             )
                         } else {
                             throw Exception("No Fish backend configured")
@@ -696,7 +673,6 @@ class SpeakerSamplePlayer(
     @OptIn(UnstableApi::class)
     fun release() {
         sampleMediaPlayer.release()
-        liveClient.close()
     }
 }
 

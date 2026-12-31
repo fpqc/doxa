@@ -20,7 +20,6 @@
 package io.github.fpqc.doxa.tts
 
 import android.Manifest
-import io.github.fpqc.doxa.appCheckHeaderMap
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -51,7 +50,6 @@ import io.github.fpqc.doxa.providerHttpError
 import io.github.fpqc.doxa.isPlaybackNotificationPinned
 import io.github.fpqc.doxa.shouldIgnoreDismissedTransportStop
 import io.github.fpqc.doxa.isServiceNotificationChannelBlocked
-import io.github.fpqc.doxa.GEMINI_CLOUD_TTS_MODEL
 import io.github.fpqc.doxa.loadAiByokSettings
 import io.github.fpqc.doxa.logMediaTransport
 import io.github.fpqc.doxa.pinPostedPlaybackNotification
@@ -71,15 +69,7 @@ import timber.log.Timber
 import java.io.File
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -96,10 +86,9 @@ data class TtsAudioData(
     val wordTimings: List<WordTimingInfo>?,
     val error: String? = null,
     val streamUri: String? = null,
-    val costMicros: Long = 0L
 )
 
-/** Carries a stable cloud error (e.g. INSUFFICIENT_CREDITS) through catch blocks. */
+/** Carries a stable cloud error (e.g. RATE_LIMITED) through catch blocks. */
 class TtsCloudException(val ttsError: String) : Exception(ttsError)
 
 data class PageCharacterRange(
@@ -284,7 +273,6 @@ const val EXTRA_BOOK_TTS_BOOK_ID = "book_tts_book_id"
 const val EXTRA_BOOK_TTS_START_POLICY = "book_tts_start_policy"
 const val EXTRA_BOOK_TTS_CHAPTER_INDEX = "book_tts_chapter_index"
 const val EXTRA_BOOK_TTS_SLEEP_MINUTES = "book_tts_sleep_minutes"
-const val EXTRA_BOOK_TTS_AUTH_TOKEN = "book_tts_auth_token"
 private const val TTS_NOTIFICATION_PREVIOUS_REQUEST_CODE = 4208
 private const val TTS_NOTIFICATION_NEXT_REQUEST_CODE = 4209
 
@@ -746,7 +734,6 @@ class TtsService : MediaSessionService() {
                         startPolicy = intent.getStringExtra(EXTRA_BOOK_TTS_START_POLICY)
                             ?: BookTtsSessionCoordinator.START_RESUME,
                         selectedChapterIndex = intent.getIntExtra(EXTRA_BOOK_TTS_CHAPTER_INDEX, -1).takeIf { it >= 0 },
-                        authToken = intent.getStringExtra(EXTRA_BOOK_TTS_AUTH_TOKEN)
                     )
                 }
                 return START_STICKY
@@ -1052,16 +1039,6 @@ class TtsService : MediaSessionService() {
         }
     }
 
-    private val okHttpClient = OkHttpClient.Builder().build()
-    private val liveClient by lazy {
-        GeminiLiveClient(okHttpClient) { errorMsg ->
-            if (::playbackManager.isInitialized) {
-                playbackManager.forceStopWithError(errorMsg)
-            }
-        }
-    }
-
-    // Stateless REST clients for the current (non-Live) Cloud TTS paths.
     // Longer read timeout: one request synthesizes a whole chunk.
     private val restHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -1076,16 +1053,12 @@ class TtsService : MediaSessionService() {
     }
 
     /**
-     * Fish Audio synthesis over plain HTTP. Two modes share the wire format:
-     * - credited Cloud TTS via the worker (POST {worker}/v2/tts, Firebase token)
-     * - BYOK via api.fish.audio directly (user's Fish key, `model` header)
      * Returns raw mp3 bytes; callers run on Dispatchers.IO (blocking calls).
      */
     class FishRestTtsClient(private val client: OkHttpClient) {
         data class Synthesis(
             val audioBytes: ByteArray?,
             val error: String?,
-            val costMicros: Long = 0L,
             val retryAfterSeconds: Int = 0
         )
 
@@ -1106,21 +1079,6 @@ class TtsService : MediaSessionService() {
             val builder = Request.Builder().url(url).post(body)
             headers.forEach { (name, value) -> builder.header(name, value) }
             client.newCall(builder.build()).execute().use { response ->
-                if (response.code == 402) {
-                    val detail = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
-                    if (detail.isBlank()) return Synthesis(null, "INSUFFICIENT_CREDITS")
-                    // 402 is either an empty wallet (legacy INSUFFICIENT_CREDITS)
-                    // or the daily spend fraud cap (DAILY_SPEND_LIMIT).
-                    val parsed = io.github.fpqc.doxa.shared.parseSpendGuardError(detail)
-                    if (parsed != null && parsed.first == "DAILY_SPEND_LIMIT") {
-                        return Synthesis(
-                            null,
-                            io.github.fpqc.doxa.shared.spendGuardSentinel(parsed.first, parsed.second),
-                            retryAfterSeconds = parsed.second
-                        )
-                    }
-                    return Synthesis(null, "INSUFFICIENT_CREDITS")
-                }
                 if (response.code == 429) {
                     val detail = runCatching { response.body?.string().orEmpty() }.getOrDefault("")
                     return spendGuardSynthesis(429, detail.ifBlank { "{\"error\":\"RATE_LIMITED\",\"retry_after_seconds\":30}" })
@@ -1130,34 +1088,10 @@ class TtsService : MediaSessionService() {
                     Timber.tag("TTS_CLOUD_DIAG").e("Fish TTS failed HTTP ${response.code}: $detail")
                     return Synthesis(null, "Fish TTS error ${response.code}")
                 }
-                // Per-chunk USD cost for the overlay session-spend line.
-                val costMicros = response.header("X-Tts-Cost-Micros")?.toLongOrNull() ?: 0L
                 val bytes = response.body?.bytes()
                 if (bytes == null || bytes.isEmpty()) return Synthesis(null, "Empty audio response")
-                return Synthesis(bytes, null, costMicros = costMicros)
+                return Synthesis(bytes, null)
             }
-        }
-
-        fun synthesizeViaWorker(baseUrl: String, firebaseToken: String, text: String, voiceId: String): Synthesis {
-            val url = baseUrl.trimEnd('/') + fishWorkerTtsPath
-            val json = JSONObject().apply {
-                put("text", text)
-                put("voiceId", voiceId)
-                put("format", "mp3")
-                put("latency", "normal")
-            }.toString()
-            return post(url, json, mapOf("Authorization" to "Bearer $firebaseToken") + appCheckHeaderMap())
-        }
-
-        fun synthesizeSampleViaWorker(baseUrl: String, firebaseToken: String, text: String, voiceId: String): Synthesis {
-            val url = baseUrl.trimEnd('/') + fishWorkerTtsSamplePath
-            val json = JSONObject().apply {
-                put("text", text)
-                put("voiceId", voiceId)
-                put("format", "mp3")
-                put("latency", "balanced")
-            }.toString()
-            return post(url, json, mapOf("Authorization" to "Bearer $firebaseToken") + appCheckHeaderMap())
         }
 
         fun synthesizeViaByok(fishKey: String, text: String, referenceId: String, model: String = FISH_BYOK_MODEL_HEADER): Synthesis {
@@ -1240,293 +1174,8 @@ class TtsService : MediaSessionService() {
         }
     }
 
-    class GeminiLiveClient(
-        private val client: OkHttpClient,
-        private val onAsyncError: (String) -> Unit = {}
-    ) {
-        private var webSocket: WebSocket? = null
-
-        private val connectionMutex = Mutex()
-        private val generationMutex = Mutex()
-        private var clientScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-
-        private var audioChannel = Channel<GeminiWsEvent>(Channel.UNLIMITED)
-        private var setupDeferred = CompletableDeferred<Boolean>().apply { complete(false) }
-
-        var connectedSpeaker: String? = null
-
-        sealed class GeminiWsEvent {
-            data class Audio(val bytes: ByteArray) : GeminiWsEvent()
-            object TurnComplete : GeminiWsEvent()
-            data class Error(val message: String) : GeminiWsEvent()
-        }
-
-        suspend fun ensureConnected(
-            serverUrl: String,
-            speaker: String,
-            authToken: String?,
-            directGeminiApiKey: String? = null
-        ) = connectionMutex.withLock {
-            if (webSocket != null) {
-                if (connectedSpeaker == speaker) {
-                    val isSetup = try { setupDeferred.await() } catch(_: Exception) { false }
-                    if (isSetup) return@withLock
-                }
-                Timber.tag("TTS_CLOUD_DIAG").d("Closing existing WS. Speaker changed or setup failed.")
-                webSocket?.close(1000, "Reconnecting")
-                webSocket = null
-            }
-
-            val url = if (!directGeminiApiKey.isNullOrBlank()) {
-                "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=$directGeminiApiKey"
-            } else {
-                val sanitizedUrl = serverUrl.removeSuffix("/")
-                val wsUrlStr = sanitizedUrl.replace("https://", "wss://").replace("http://", "ws://")
-                "$wsUrlStr/live?speaker=$speaker&token=${authToken ?: ""}"
-            }
-
-            Timber.tag("TTS_CLOUD_DIAG").d("Connecting to WS: ${if (!directGeminiApiKey.isNullOrBlank()) "Gemini BYOK" else url}")
-            val request = Request.Builder().url(url).build()
-            val connectedDeferred = CompletableDeferred<Boolean>()
-
-            var connectionError: String? = null
-
-            setupDeferred = CompletableDeferred()
-            connectedSpeaker = speaker
-
-            webSocket = client.newWebSocket(request, object : WebSocketListener() {
-                override fun onOpen(webSocket: WebSocket, response: Response) {
-                    Timber.tag("TTS_CLOUD_DIAG").d("WS Opened. Sending Setup configuration to Gemini...")
-
-                    val systemPrompt = """
-                        You are a professional audiobook narrator. 
-                        Your ONLY task is to read the exact text provided to you, word for word, neutral emotion, and with good pacing. 
-                        Do NOT add any conversational filler, acknowledgments, or extra words (e.g., do not say "Sure, here is the text"). 
-                        Do NOT skip any parts or summarize. Output ONLY the audio reading of the provided text. If you encounter unreadable, non-verbal, or non-linguistic content (e.g., symbols like "※▼◆", raw formatting markers, broken characters, or pure punctuation clusters with no readable words), silently skip it and continue reading.
-                    """.trimIndent()
-
-                    val setupMsg = JSONObject().apply {
-                        put("setup", JSONObject().apply {
-                            put("model", "models/$GEMINI_CLOUD_TTS_MODEL")
-                            put("systemInstruction", JSONObject().apply {
-                                put("parts", org.json.JSONArray().apply {
-                                    put(JSONObject().apply {
-                                        put("text", systemPrompt)
-                                    })
-                                })
-                            })
-                            put("generationConfig", JSONObject().apply {
-                                put("responseModalities", org.json.JSONArray().apply { put("AUDIO") })
-                                put("speechConfig", JSONObject().apply {
-                                    put("voiceConfig", JSONObject().apply {
-                                        put("prebuiltVoiceConfig", JSONObject().apply {
-                                            put("voiceName", speaker)
-                                        })
-                                    })
-                                })
-                            })
-                        })
-                    }.toString()
-
-                    webSocket.send(setupMsg)
-                    connectedDeferred.complete(true)
-                }
-
-                override fun onMessage(webSocket: WebSocket, text: String) {
-                    try {
-                        val json = JSONObject(text)
-                        if (json.has("error")) {
-                            val errObj = json.opt("error")
-                            val errMsg = if (errObj is JSONObject) errObj.toString() else errObj?.toString() ?: "Unknown API Error"
-                            Timber.tag("TTS_CLOUD_DIAG").e("API ERROR RETURNED: $errMsg")
-                            audioChannel.trySend(GeminiWsEvent.Error(errMsg))
-                            setupDeferred.complete(false)
-                            return
-                        }
-                        if (json.has("setupComplete")) {
-                            setupDeferred.complete(true)
-                        }
-
-                        val serverContent = json.optJSONObject("serverContent")
-                        if (serverContent != null) {
-                            val turnComplete = serverContent.optBoolean("turnComplete", false)
-                            val modelTurn = serverContent.optJSONObject("modelTurn")
-                            val parts = modelTurn?.optJSONArray("parts")
-
-                            if (parts != null) {
-                                for (i in 0 until parts.length()) {
-                                    val part = parts.getJSONObject(i)
-                                    val inlineData = part.optJSONObject("inlineData")
-                                    if (inlineData != null) {
-                                        val b64 = inlineData.optString("data")
-                                        if (b64.isNotEmpty()) {
-                                            val bytes = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
-                                            audioChannel.trySend(GeminiWsEvent.Audio(bytes))
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (turnComplete) {
-                                audioChannel.trySend(GeminiWsEvent.TurnComplete)
-                            }
-                        }
-                    } catch (e: Exception) {
-                        Timber.tag("TTS_CLOUD_DIAG").e(e, "Error parsing WS message text")
-                    }
-                }
-
-                override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
-                    onMessage(webSocket, bytes.utf8())
-                }
-
-                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    connectionError = if (response?.code == 402) {
-                        "INSUFFICIENT_CREDITS"
-                    } else {
-                        "WS Failure: ${t.message} | Response: ${response?.code}"
-                    }
-                    Timber.tag("TTS_CLOUD_DIAG").e(t)
-                    audioChannel.trySend(GeminiWsEvent.Error(connectionError))
-                    this@GeminiLiveClient.webSocket = null
-                    connectedDeferred.complete(false)
-                    setupDeferred.complete(false)
-                }
-
-                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    audioChannel.trySend(GeminiWsEvent.Error("Connection Closed: $reason"))
-                    this@GeminiLiveClient.webSocket = null
-                    setupDeferred.complete(false)
-                }
-            })
-
-            val isConnected = connectedDeferred.await()
-            if (!isConnected) throw IllegalStateException(connectionError ?: "Failed to connect to proxy WebSocket")
-
-            val isSetup = try {
-                kotlinx.coroutines.withTimeout(10000L.milliseconds) { setupDeferred.await() }
-            } catch (_: Exception) { false }
-
-            if (!isSetup) {
-                webSocket?.close(1000, "Setup failed")
-                webSocket = null
-                connectedSpeaker = null
-                throw IllegalStateException("Failed to complete Gemini setup")
-            } else {
-                Timber.tag("TTS_CLOUD_DIAG").d("Gemini setup complete")
-            }
-        }
-
-        fun generateChunk(text: String, cacheFile: File?): TtsAudioData {
-            if (text.isBlank()) return TtsAudioData(null, null, null, "Text is blank")
-
-            val streamId = java.util.UUID.randomUUID().toString()
-            val concurrentStream = ConcurrentInputStream()
-            StreamRegistry.register(streamId, concurrentStream)
-            val header = createWavHeaderUnknownLength(24000)
-            concurrentStream.write(header)
-
-            clientScope.launch {
-                generationMutex.withLock {
-                    var fileOutputStream: java.io.FileOutputStream? = null
-                    var tempFile: File? = null
-
-                    try {
-                        if (!isActive) return@launch
-
-                        // Prepare cache temp file
-                        if (cacheFile != null) {
-                            tempFile = File(cacheFile.absolutePath + ".tmp")
-                            fileOutputStream = java.io.FileOutputStream(tempFile)
-                            fileOutputStream.write(header)
-                        }
-
-                        Timber.tag("TTS_CLOUD_DIAG").d("Starting API generation task for chunk: ${text.take(15)}...")
-
-                        audioChannel = Channel(Channel.UNLIMITED)
-                        val chunkGenStartTime = System.currentTimeMillis()
-                        var firstByteTime = -1L
-
-                        val payload = JSONObject().apply {
-                            put("realtimeInput", JSONObject().apply {
-                                put("text", text)
-                            })
-                        }.toString()
-
-                        val sent = webSocket?.send(payload) ?: false
-                        if (!sent) {
-                            Timber.tag("TTS_CLOUD_DIAG").e("Failed to send text payload over WS")
-                            return@launch
-                        }
-
-                        var receivedAudioBytes = 0
-                        kotlinx.coroutines.withTimeout(30000L.milliseconds) {
-                            for (event in audioChannel) {
-                                when (event) {
-                                    is GeminiWsEvent.Audio -> {
-                                        if (firstByteTime == -1L) {
-                                            firstByteTime = System.currentTimeMillis()
-                                            Timber.tag("TTS_CLOUD_DIAG").i("TTFB: ${firstByteTime - chunkGenStartTime}ms")
-                                        }
-                                        concurrentStream.write(event.bytes)
-                                        fileOutputStream?.write(event.bytes)
-                                        receivedAudioBytes += event.bytes.size
-                                    }
-                                    is GeminiWsEvent.TurnComplete -> {
-                                        Timber.tag("TTS_CLOUD_DIAG").i("Chunk generation complete. Bytes: $receivedAudioBytes")
-                                        StreamRegistry.markFinished(streamId, receivedAudioBytes.toLong() + 44)
-
-                                        fileOutputStream?.close()
-                                        fileOutputStream = null
-                                        if (tempFile != null && cacheFile != null && receivedAudioBytes > 0) {
-                                            patchWavHeader(tempFile, receivedAudioBytes)
-                                            tempFile.renameTo(cacheFile)
-                                            Timber.tag("TTS_CLOUD_DIAG").d("Successfully cached chunk to ${cacheFile.name}")
-                                        }
-                                        break
-                                    }
-                                    is GeminiWsEvent.Error -> {
-                                        Timber.tag("TTS_CLOUD_DIAG").e("WS Error received: ${event.message}")
-                                        onAsyncError(event.message)
-                                        break
-                                    }
-                                }
-                            }
-                        }
-                    } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                        Timber.tag("TTS_CLOUD_DIAG").e(e, "Timeout waiting for audio/TurnComplete")
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        Timber.tag("TTS_CLOUD_DIAG").i(e, "Streaming job cancelled due to user skip/flush")
-                    } catch (e: Exception) {
-                        Timber.tag("TTS_CLOUD_DIAG").e(e, "Exception piping audio")
-                    } finally {
-                        Timber.tag("TTS_CLOUD_DIAG").d("Closing stream for ${text.take(15)}")
-                        concurrentStream.close()
-                        fileOutputStream?.close()
-                        if (cacheFile != null && !cacheFile.exists()) {
-                            tempFile?.delete()
-                        }
-                    }
-                }
-            }
-
-            return TtsAudioData(null, text, emptyList(), streamUri = "ttsstream://$streamId")
-        }
-
-        fun close() {
-            clientScope.cancel()
-            clientScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-
-            webSocket?.close(1000, "Context Reset")
-            webSocket = null
-            connectedSpeaker = null
-            setupDeferred = CompletableDeferred<Boolean>().apply { complete(false) }
-            StreamRegistry.clear()
-        }
-    }
-
-    val audioGenerator: suspend (bookTitle: String, chapterTitle: String?, chunkIndex: Int, totalChunks: Int, text: String, speaker: String, mode: TtsMode, authToken: String?) -> TtsAudioData =
-        { bookTitle, chapterTitle, chunkIndex, totalChunks, text, speaker, mode, authToken ->
+    val audioGenerator: suspend (bookTitle: String, chapterTitle: String?, chunkIndex: Int, totalChunks: Int, text: String, speaker: String, mode: TtsMode) -> TtsAudioData =
+        { bookTitle, chapterTitle, chunkIndex, totalChunks, text, speaker, mode ->
             cacheManager.saveTotalChunks(bookTitle, chapterTitle, totalChunks)
             when (mode) {
                 TtsMode.CLOUD -> {
@@ -1542,7 +1191,7 @@ class TtsService : MediaSessionService() {
                     } else {
                         // Fish accepts UUID reference_ids and `fish-` catalog
                         // aliases; anything else (e.g. a stale Gemini voice
-                        // name) falls back to the worker's default voice.
+                        // name) falls back to the default voice.
                         speaker.takeIf { voice ->
                             isFishReferenceId(voice) || voice.startsWith("fish-")
                         } ?: "default"
@@ -1557,11 +1206,9 @@ class TtsService : MediaSessionService() {
                         TtsAudioData(audioFile = cachedFile, serverText = text, wordTimings = emptyList(), error = null, streamUri = null)
                     } else {
                         try {
-                            val hasCreditBackend = googleCloudWorkerTtsUrl.isNotBlank()
-                            if (!useByokFish && !useByokGemini && !hasCreditBackend) {
+                            if (!useByokFish && !useByokGemini) {
                                 TtsAudioData(audioFile = null, serverText = null, wordTimings = null, error = getString(R.string.tts_error_cloud_not_configured))
                             } else {
-                                var chunkCostMicros = 0L
                                 val synthesisBytes: ByteArray? = withContext(Dispatchers.IO) {
                                     when {
                                         useByokFish -> {
@@ -1577,22 +1224,13 @@ class TtsService : MediaSessionService() {
                                             if (result.error != null) throw TtsCloudException(result.error)
                                             result.audioBytes
                                         }
-                                        useByokGemini -> {
+                                        else -> {
                                             val result = geminiRestClient.synthesize(
                                                 byok.geminiKey, byok.ttsModel.substringAfter(':'),
                                                 effectiveVoice, text
                                             )
                                             if (result.error != null) throw TtsCloudException(result.error)
                                             result.wavBytes
-                                        }
-                                        else -> {
-                                            val result = fishRestClient.synthesizeViaWorker(
-                                                googleCloudWorkerTtsUrl, authToken.orEmpty(),
-                                                text, effectiveVoice
-                                            )
-                                            if (result.error != null) throw TtsCloudException(result.error)
-                                            chunkCostMicros = result.costMicros
-                                            result.audioBytes
                                         }
                                     }
                                 }
@@ -1611,7 +1249,7 @@ class TtsService : MediaSessionService() {
                                     if (tempFile.renameTo(cachedFile)) {
                                         Timber.tag("TTS_CLOUD_DIAG").d("Cached chunk $chunkIndex to ${cachedFile.name}")
                                     }
-                                    TtsAudioData(audioFile = cachedFile, serverText = text, wordTimings = emptyList(), error = null, streamUri = null, costMicros = chunkCostMicros)
+                                    TtsAudioData(audioFile = cachedFile, serverText = text, wordTimings = emptyList(), error = null, streamUri = null)
                                 }
                             }
                         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1703,7 +1341,7 @@ class TtsService : MediaSessionService() {
             context = this,
             player = player,
             generateAudioChunk = audioGenerator,
-            onResetContext = { liveClient.close() },
+            onResetContext = { StreamRegistry.clear() },
             onPlaybackSessionPreparing = { bookTitle, chapterTitle, continuation ->
                 runOnApplicationThread { onPlaybackSessionPreparing(bookTitle, chapterTitle, continuation) }
             },
