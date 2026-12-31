@@ -113,11 +113,8 @@ class K5ReadingTest {
         val bookmark = event(b, 1, "bookmark", 27)
         val hide = event(b, 2, "visibility", 0)
         val positions = listOf(slot(a, 1, 14), slot(b, 1, 28))
-        val segments = listOf(StreamState(book, a).next(listOf(highlight)),
-            StreamState(book, b).next(listOf(bookmark, hide))).map { it.canonical() }
-        val view = Journal(book, segments.map { decode(it) }).history().project()
+        val view = EventHistory(book, listOf(highlight, bookmark, hide)).project()
         check(view.items.size == 2 && view.hidden == true && view.pending.isEmpty() && view.quarantined.isEmpty())
-        val v3 = segments.sumOf { it.size } + positions.sumOf { it.canonical().size }
 
         fun LibraryEvent.body() = decode(row()).getValue("event").jsonObject
         fun ProfileSync.flush(files: Collection<ProfileFile> = pending()) {
@@ -154,7 +151,7 @@ class K5ReadingTest {
             check(client.shelves(setOf(book)).single() == Shelves.Shelf(shelf, "Travel", 1, setOf(book)))
         }
         check(store.writes == writes + 1 && store.files.size == 4)
-        println("K5 mixed devices=2 v3WrittenRetained=$v3 v4Written=$written v4Retained=$retained " +
+        println("K5 mixed devices=2 v4Written=$written v4Retained=$retained " +
             "v4Writes=$writes unchangedWrites=0 extraShelfBytes=${store.written - written}")
     }
 }

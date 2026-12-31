@@ -44,7 +44,7 @@ tasks.register<Test>("checkCatalogInterop") {
     classpath = sourceSets["test"].runtimeClasspath
     filter {
         includeTestsMatching("*.CatalogInteropTest.personalRecordsAndGate")
-        includeTestsMatching("*.RemoteSetupTest.canonicalFramesMatchHelperVectors")
+        includeTestsMatching("*.RemoteSetupTest")
         includeTestsMatching("*.OwnerBootstrapTest")
         includeTestsMatching("*.AdministratorInstallationTest")
         includeTestsMatching("*.PasswordProvisioningTest")

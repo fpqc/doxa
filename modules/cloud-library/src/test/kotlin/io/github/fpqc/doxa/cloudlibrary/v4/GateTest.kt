@@ -104,7 +104,11 @@ class GateTest {
         mismatch = ""
         GateProvider.open(host, grant).use { client ->
             val connected = calls
-            assertThrows(SetupFailure::class.java) { client.request(Command.EVENT_LIST) }
+            assertEquals(setOf("stat", "list", "scan", "hash", "read", "status", "stage", "commit", "delete"),
+                Command.entries.map { it.wire }.toSet())
+            assertThrows(SetupFailure::class.java) {
+                client.request(Command.READ, buildJsonObject { put("kind", "segment") })
+            }
             assertThrows(SetupFailure::class.java) {
                 client.request(Command.STAGE, buildJsonObject { put("kind", "catalog") }, id(), byteArrayOf().inputStream())
             }

@@ -527,7 +527,6 @@ internal class GateProvider private constructor(
                     else -> false
                 }
             }
-            else -> false
         }
         if (!allowed) throw SetupFailure("This operation is unavailable on the current Cloud Librarian.")
         val result = shell.call(command.wire, args, binding, operation, input, output,

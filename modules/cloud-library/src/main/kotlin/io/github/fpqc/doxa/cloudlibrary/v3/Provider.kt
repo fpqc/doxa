@@ -10,8 +10,8 @@ class CloudConnectionLost(cause: Throwable? = null) : IOException("SSH connectio
 
 enum class Command(val wire:String,val writes:Boolean=false) {
     STAT("stat"), LIST("list"), SCAN("scan"), HASH("hash"), READ("read"), STATUS("status"),
-    EVENT_LIST("event list"),STAGE("stage",true),COMMIT("commit",true),
-    APPEND("event append",true),DELETE("delete",true),CLEANUP("cleanup",true)
+    STAGE("stage",true),COMMIT("commit",true),
+    DELETE("delete",true)
 }
 
 /** Blocking transport boundary. The caller owns the temporary download until verification succeeds. */
@@ -91,6 +91,7 @@ internal fun Shell.scanRecords(binding: Binding, rev: Long, accept: (JsonObject)
     rows.forEach(accept)
 }
 
+// Keep the historical spellings for saved transfer queues. These are not wire commands.
 @Serializable enum class Work { DOWNLOAD, UPLOAD, POSITION, EVENTS, DELETE, CLEANUP }
 @Serializable data class Pending(
     val libraryId:String,val bookHash:String,val generationId:String,val localId:String,

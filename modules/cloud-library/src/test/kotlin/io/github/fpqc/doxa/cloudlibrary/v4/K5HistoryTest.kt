@@ -39,21 +39,6 @@ class K5HistoryTest {
             assertEquals(count, expected.items.size)
             for (batch in listOf(1, 64)) {
                 val pushes = streams.map { it.chunked(batch) }
-                val encoded = mutableListOf<ByteArray>()
-                for (events in streams) {
-                    val state = StreamState(book, events.first().device)
-                    while (state.sequence < events.size) {
-                        val i = state.sequence.toInt()
-                        val envelope = state.next(events.subList(i, minOf(i + batch, events.size)))
-                        state.accept(envelope)
-                        encoded += envelope.canonical()
-                    }
-                }
-                var start = System.nanoTime()
-                val prior = Journal(book, encoded.map { decode(it) }).history().project()
-                val v3Ms = (System.nanoTime() - start) / 1_000_000
-                assertEquals(expected, prior)
-
                 // Only the old whole-history control needs a size formula. Encode the
                 // actual delta, chunks and head, using a fixed-width digest for sizing.
                 val rows = mutableListOf<JsonElement>()
@@ -89,7 +74,7 @@ class K5HistoryTest {
                 val merged = notes.merge(library, emptyPayload, JsonArray(rows))
                 val final = notes.encode(library, profile, revision, merged)
                 assertEquals(size, final.size.toLong())
-                start = System.nanoTime()
+                val start = System.nanoTime()
                 val value = notes.decode(library, profile, final)
                 notes.validate(library, value)
                 val view = ReadingData.project(book, value.payload.jsonArray, emptyPayload, emptyPayload)
@@ -106,7 +91,6 @@ class K5HistoryTest {
                 assertTrue(gateUpload < wholeUpload)
                 if (full) assertTrue(ownerUpload < wholeUpload)
                 println("K5 history events=$count devices=$devices batch=$batch " +
-                    "v3Files=${encoded.size} v3Bytes=${encoded.sumOf { it.size }} v3Ms=$v3Ms " +
                     "v4Writes=$revision v4ModeledUpload=$wholeUpload v4Bytes=$size v4Ms=$v4Ms " +
                     "gateUpload=$gateUpload ownerUpload=$ownerUpload headUpload=$headUpload " +
                     "chunks=${chunks.size} chunkBytes=$chunkBytes headBytes=$headSize retained=$retained")
