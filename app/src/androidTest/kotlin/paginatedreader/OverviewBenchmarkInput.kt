@@ -27,7 +27,7 @@ class OverviewBenchmarkInput {
             else -> error("Expected overviewTarget to be libre or fast")
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        check(context.packageName == "io.github.fpqc.doxa.debug")
+        check(context.packageName in setOf("io.github.fpqc.doxa.debug", "io.github.fpqc.doxa.libre.debug"))
         val input = File(context.cacheDir, "shared_files/$name")
         check(input.isFile)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", input)
@@ -38,6 +38,8 @@ class OverviewBenchmarkInput {
             Intent(context, ComponentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         try {
+            // Match this temporary input to the signed reader’s DoxaPagination log on the same clock.
+            android.util.Log.i("DoxaFixture", "launch $name")
             sender.startActivity(Intent(Intent.ACTION_VIEW).apply {
                 setClassName(reader, "io.github.fpqc.doxa.MainActivity")
                 setDataAndType(uri, "application/epub+zip")
