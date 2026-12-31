@@ -1,0 +1,1 @@
+Doxa 1.0 lets you read offline, listen with Read Aloud and browse page previews. Tap the bottom of a page to switch between chapter progress, page numbers and a clear page. With an optional self-hosted Cloud Library, you can shelve books before downloading, share a collection and keep each reader’s notes and progress separate. Requires Android 15 or newer.
