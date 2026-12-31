@@ -54,6 +54,8 @@ Yeah just check out the [careful spec](docs/specs/doxa-remote-v4.md) or look at 
 
 Yeah this was pretty sick. Totally stolen from Android 16's delightful quick settings editor, but in your e-reader. This is where I got tired and let an AI write the rest. Sorry for the decline in style and substance, but I wanted to put this up on [F-Droid](docs/reference/fdroid.md) already.  Just trust me though, Doxa is freaking crazily good.
 
+![I'm just saying why should I have to write like an asshole so people will use our free as in beer software?](docs/art/free-as-in-beer.png)
+
 * [Arrange your controls](docs/guides/settings-guide.md), load your own fonts and choose how pages turn or scroll.
 * [Organize books on shelves](docs/guides/library.md#using-the-library), link a folder or browse an OPDS catalog.
 * Open PDFs in tabs, reflow text and annotate with ink or text.
