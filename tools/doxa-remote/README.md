@@ -35,6 +35,18 @@ python3 reproduce.py
 
 The fault feature accepts test-only process barriers. Never package this build. The reproduction script makes two temporary clean source, home, registry and output trees on the same host. It checks archive hashes and license expressions, assembles dependency notices in the temporary tree, compares static ELF binaries and generated manifests, and prints the manifest. The build ID hashes the compiled inputs so uncommitted source is distinguishable. Distribution packaging and persisted notices belong to the later app gate.
 
+## Reading and deletion coverage
+
+The gate suites use disposable libraries. Run the quick checks with the fault-test helper to include interruptions.
+
+| Guarantee | Executable check |
+|---|---|
+| A writer cannot discard earlier facts, change an event, omit a tombstone or roll back a position. Corrupt chunks or truncated files stop replacement without blocking independent files. | [Profile tests](gate_test.py) cover stale revisions and digests, conflicting per-device positions, sealed notes, delta limits, cross-chunk references and damaged files. |
+| Concurrent edits survive a stale write and a reread. Revoking one of three grants preserves the shared profile for the other two. | [Reading history](gate_delete_test.py) pauses an actual transfer, publishes its peer, checks rejection, resubmits both versions and resolves the conflict after revocation. It also checks duplicate IDs, missing versions and cycles. |
+| Removal is fenced before unlink. Re-adding the same bytes starts fresh without overwriting the old profile. | [Deletion tests](gate_delete_test.py) run the interruption matrix, confirm the exact scope and check progress and note isolation across generations. |
+
+Standalone-only expectations end with the legacy protocol. These include per-device segment ordinals, contiguous batches and seal chains, event-list cursors, the raw position slot and its prior-sequence field, remote catalog slot replacement, external deletion manifests, retained-generation writes and scoped cleanup. Gated clients instead exchange revisioned envelopes and use inline deletion scopes. Personal SFTP has separate client-side coverage.
+
 ## Standalone test protocol
 
 See the [current Cloud Library contract](../../docs/specs/doxa-remote-v4.md). The examples below describe the original test harness. The executable takes one framed request on stdin and requires EOF. The test client in test.py is the executable wire example. Use lowercase UUIDs, an existing empty absolute root directory and operation IDs for init and stage. A failed partial initialization needs inspection. No helper command deletes existing files to retry.

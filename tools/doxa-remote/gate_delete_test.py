@@ -8,7 +8,7 @@ import subprocess as sp
 import sys
 import tempfile
 
-from gate_test import call, device, stage
+from gate_test import call, device, grant, interrupted_replace, stage
 from link_test import Fixture, public
 import remote_fixture as book
 from remote_fixture import encode, sha, uid, v7
@@ -96,6 +96,90 @@ def setup(base, keys, role, extra=False):
 
 def delete(f, key, args, **kw):
     return call(f.gate, f.root, key, "delete", args, operation=f.op, **kw)
+
+
+def reading_history(f):
+    """Concurrent edits, subsequent grant revocation and generation isolation."""
+    a = f.owner
+    b, c = grant(f.profile), grant(f.profile)
+    for actor in (b, c):
+        assert f.admin("grant", **actor)["active"]
+    binding = dict(bookHash=book.h, generationId=book.generation)
+    address = dict(binding, kind="notes")
+    directory = f.root / "profiles" / f.profile / "books" / book.h / book.generation
+    item = v7()
+    devices = {actor["grantId"]: uid() for actor in (a, b, c)}
+
+    def note(actor, text, parents=(), sequence=1):
+        eid = v7()
+        payload = dict(text=text, versionId=eid, supersedes=sorted(parents))
+        return dict(binding, schema=3, libraryId=book.library, kind="note", eventId=eid,
+                    itemId=item, deviceId=devices[actor["grantId"]], sequence=sequence, createdAtMillis=1,
+                    updatedAtMillis=2 if parents else 1, payload=payload)
+
+    def proposed(old, *events):
+        rows = sorted(old.get("payload", []) + list(events), key=lambda e: e["eventId"])
+        revision = old.get("revision", 0)
+        data = dict(address, schema=4, libraryId=book.library, profileId=f.profile,
+                    payload=rows, payloadDigest=sha(encode(rows)), revision=revision + 1)
+        raw = encode(data)
+        args = dict(address, **descriptor(raw), expectedRevision=revision,
+                    expectedDigest=old.get("payloadDigest"))
+        return data, args, raw
+
+    def write(actor, args, raw):
+        result = call(f.gate, f.root, actor, "replace", args, body=raw)
+        assert result == descriptor(raw)
+
+    def read(actor, raw):
+        assert call(f.gate, f.root, actor, "read", address, raw=raw) == descriptor(raw)
+
+    parent = note(a, "first")
+    initial, args, raw = proposed({}, parent)
+    write(a, args, raw)
+    for actor in (b, c):
+        read(actor, raw)
+    left = note(b, "left", [parent["eventId"]])
+    right = note(c, "right", [parent["eventId"]])
+    # Check cross-version references in a complete proposal, including a cycle.
+    cyclic = [dict(row, payload=dict(row["payload"], supersedes=[other["eventId"]]))
+              for row, other in ((left, right), (right, left))]
+    for invalid in (cyclic, [note(b, "missing", [v7()])], [left, left]):
+        _, args, bad = proposed(initial, *invalid)
+        call(f.gate, f.root, b, "replace", args, body=bad, deny=True)
+        read(a, raw)
+    _, args, delayed = proposed(initial, left)
+    current, winner_args, winner = proposed(initial, right)
+    # Both edits are based on revision 1. Publish C while B is still uploading.
+    interrupted_replace(f.gate, f.root, b, directory, args, delayed,
+                        lambda: write(c, winner_args, winner), "STALE")
+    read(b, winner)
+    joined, args, merged = proposed(current, left)
+    write(b, args, merged)
+    for actor in (a, b, c):
+        read(actor, merged)
+
+    assert not f.admin("revoke", grantId=c["grantId"], fingerprint=c["fingerprint"])["active"]
+    resolved = note(b, "combined", [left["eventId"], right["eventId"]], sequence=2)
+    _, args, final = proposed(joined, resolved)
+    call(f.gate, f.root, c, "read", address, deny="DENIED")
+    call(f.gate, f.root, c, "replace", args, body=final, deny="DENIED")
+    read(a, merged)
+    write(b, args, final)
+    read(a, final)
+    assert call(f.gate, f.root, f.other, "read", address) == descriptor(b"")
+
+    # Shared removal cannot clear private notes or attach them to the new generation.
+    saved = snapshot(directory)
+    assert delete(f, f.writer, f.args)["state"] == "tombstoned"
+    newer = v7()
+    publish(f, f.writer, newer, f.scope["expectedRevision"] + 2, sha(encode(f.scope["tombstone"])))
+    call(f.gate, f.root, a, "read", address, deny="TOMBSTONED")
+    call(f.gate, f.root, b, "replace", args, body=final, deny="TOMBSTONED")
+    for actor in (a, b):
+        assert call(f.gate, f.root, actor, "read", dict(address, generationId=newer)) == descriptor(b"")
+    assert snapshot(directory) == saved
+    print("Three grants, concurrent notes, revocation and re-add isolation OK")
 
 
 def parity(f):
@@ -232,6 +316,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         keys = [public(base, role) for role in ("manager", "friend", "guest")]
+        reading_history(setup(base / "reading-history", keys, "owner"))
         for role in ("owner", "manager"):
             parity(setup(base / ("library-" + role), keys, role, extra=True))
         print("Cloud 3.5 owner and manager deletion, profile preservation and re-add OK")

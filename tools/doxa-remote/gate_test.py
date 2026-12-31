@@ -402,6 +402,38 @@ def profile_files(gate, root, a, b):
     assert not list(owner.rglob(".pending-*"))
 
 
+def interrupted_replace(gate, root, a, directory, args, body, during, code):
+    # Withhold the final byte until a second operation has completed.
+    header = encode(dict(protocol="1.0", requestId=uid(), libraryId=book.library, expectedAccessRevision=1, command="replace", args=args))
+    with sp.Popen([gate, *device(root, a)], stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
+                  env={**os.environ, "SSH_ORIGINAL_COMMAND": "false"}) as proc:
+        try:
+            proc.stdin.write(book.frame(header, body[:-1]))
+            proc.stdin.flush()
+            deadline = time.monotonic() + 5
+            while not any(directory.glob(".pending-*")):
+                assert proc.poll() is None and time.monotonic() < deadline, "replace failed to reach staging"
+                time.sleep(0.01)
+            # The pending file is created immediately before the first lock drops.
+            with (root / "lock").open() as held:
+                while True:
+                    try:
+                        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        assert time.monotonic() < deadline, "replace held publication lock during transfer"
+                        time.sleep(0.01)
+            during()
+            out, err = proc.communicate(body[-1:], timeout=10)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+    assert proc.returncode == 1 and len(out) == 4 + int.from_bytes(out[:4], "big")
+    reply = json.loads(out[4:])
+    assert not reply["ok"] and reply["code"] == code and "result" not in reply, reply
+    assert b"secret" not in out + err and not any(directory.glob(".pending-*"))
+
+
 def revoke_during_replace(gate, root, a, b, target):
     # Withhold one byte until the helper has authorized the write and released its lock.
     path = root / "profiles" / a["profileId"] / "bookshelves.json"
@@ -415,32 +447,11 @@ def revoke_during_replace(gate, root, a, b, target):
     body = encode(dict(before, payload=rows, payloadDigest=sha(encode(rows)), revision=before["revision"] + 1))
     args = dict(kind="bookshelves", expectedRevision=before["revision"], expectedDigest=before["payloadDigest"],
                 length=len(body), sha256=sha(body))
-    header = encode(dict(protocol="1.0", requestId=uid(), libraryId=book.library, expectedAccessRevision=1, command="replace", args=args))
-    with sp.Popen([gate, *device(root, a)], stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.PIPE,
-                  env={**os.environ, "SSH_ORIGINAL_COMMAND": "false"}) as proc:
-        try:
-            proc.stdin.write(book.frame(header, body[:-1]))
-            proc.stdin.flush()
-            deadline = time.monotonic() + 5
-            while not any(path.parent.glob(".pending-*")):
-                assert proc.poll() is None and time.monotonic() < deadline, "replace failed to reach staging"
-                time.sleep(0.01)
-            # The pending file is created immediately before the first lock drops.
-            with (root / "lock").open() as held:
-                while True:
-                    try:
-                        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                        break
-                    except BlockingIOError:
-                        assert time.monotonic() < deadline, "replace held publication lock during transfer"
-                        time.sleep(0.01)
-            assert not call(gate, root, None, "revoke", target)["active"]
-            out, err = proc.communicate(body[-1:], timeout=10)
-        finally:
-            if proc.poll() is None:
-                proc.kill()
-    assert proc.returncode and json.loads(out[4:])["code"] == "DENIED"
-    assert b"secret" not in out + err and not any(path.parent.glob(".pending-*"))
+
+    def revoke_grant():
+        assert not call(gate, root, None, "revoke", target)["active"]
+
+    interrupted_replace(gate, root, a, path.parent, args, body, revoke_grant, "DENIED")
     call(gate, root, a, "read", dict(kind="bookshelves"), deny="DENIED")
     call(gate, root, a, "replace", args, body=body, deny="DENIED")
     call(gate, root, b, "read", dict(kind="bookshelves"), raw=original)
