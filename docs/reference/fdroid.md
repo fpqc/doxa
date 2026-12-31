@@ -40,7 +40,16 @@ python3 -B tools/scripts/fdroid_recipe.py --release
 
 Review both files under `build/fdroid-release/<commit>/` for the fdroiddata submission. The build’s [binary](https://f-droid.org/en/docs/Build_Metadata_Reference/#Builds.binary) URL uses the GitHub tag and asset name without the Android version suffix. The Android version name retains `-libre`. [AllowedAPKSigningKeys](https://f-droid.org/en/docs/Build_Metadata_Reference/#AllowedAPKSigningKeys) pins the project certificate. Keep both fields when adding new releases. The separate `build/fdroid-draft/` output is for unsigned experiments only.
 
-F-Droid still has to accept the metadata and verify the release on its own infrastructure. Keep the [final hardware check](../roadmap.md#before-10) last before submission.
+F-Droid still has to accept the metadata and verify the release on its own infrastructure.
+
+## Doxa 1.0.0
+
+The [optimized build](https://github.com/fpqc/doxa/actions/runs/52918044269) and [independent rebuild](https://github.com/fpqc/doxa/actions/runs/52918067155) of `438c65e3` produced identical unsigned APKs. Copying the release signature onto the independent build reproduced the [published APK](https://github.com/fpqc/doxa/releases/tag/v1.0.0) byte for byte. The Pixel 8 Pro accepted an in-place update from an earlier project-signed test build. Cross-channel installation still needs testing once F-Droid distributes the app.
+
+| APK | SHA-256 |
+| --- | --- |
+| Unsigned | `24ec5535292dac3e61bf73b0b4cb4972e30032d3a361a055a40fb9a51bff3ea9` |
+| Signed | `d596eb386d7f4b0ba9690934906457fef80435ff09c6d2d160436180e7974771` |
 
 ## Rehearsal evidence
 
@@ -52,6 +61,6 @@ At [16df169b](https://github.com/fpqc/doxa/commit/16df169bed969f72b443cb878a0b39
 | Buildserver trixie image | `dee12d536b891127ee984a699ce6542486f652b740f9f8ed56a9fa5b9c8a2bf2` |
 | Unsigned Libre | `c8d2f9d823f9fc8ff3bf321ea0e28170d5bcda1f5362b03608d3e9c558ee0742` |
 
-With a disposable signing identity and preserved alignment, fdroidserver verified the GitHub signature against the independent APK and the reconstructed file matched byte for byte. Repeat this check with the actual release certificate on the next authorized release.
+With a disposable signing identity and preserved alignment, fdroidserver verified the GitHub signature against the independent APK and the reconstructed file matched byte for byte.
 
 The published RC1 at `f061ada7` remains a valid Android release. Its original signing step changed ZIP entry offsets, so signature copying failed even against the original unsigned artifact. Keep RC1 as published. Start F-Droid distribution with a later version code using the same certificate.

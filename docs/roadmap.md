@@ -16,18 +16,18 @@ Release a dependable reader on Android 15 and later. Local reading must work wit
 | 4 | Close [standalone Cloud Librarian entry points](specs/doxa-remote-v3-retirement.md) and require a grant for device storage (R1–R2). | Reproduce all three targets, rehearse the previous-build handoff and verify the packaged command surface (V1–V2). |
 | 5 | Freeze dependencies and repeat the [performance measurements](guides/reader-performance.md) on the signed optimized candidate. Include one large single-file book and a book with hundreds of small files. | Record cold import, pagination completion, warm reopen, peak memory and repeated overview swipes against the same reference. Repeat the held-scrub memory comparison with matched gestures. |
 | 6 | Finish [F-Droid preparation](#f-droid-preparation) and freeze the candidate. | Retain the exact source revisions, signing choice, APK and helper digests, build log and test record. |
-| 7 | **Last before submission**, run the Raspberry Pi 4 check once on each OS width. | Record target detection, install, hash, stage, commit, byte-identical read and kill-during-commit recovery on 64-bit and 32-bit systems. Use disposable libraries. |
+| 7 | Physical Raspberry Pi 4 testing was waived for 1.0.0. | The [helper checks](specs/doxa-remote-v3-retirement.md) include ARM emulation. Neither 32-bit nor 64-bit Raspberry Pi OS was tested on hardware. |
 
 ### Release order
 
-RC1 uses version code **77**. RC2 (`v1.0.0-rc2`) uses **78**. RC3 uses **79**. Give every subsequent candidate a higher code. Publish `v1.0.0` as **Latest** with a code higher than every candidate (**80** if RC3 is the last). Keep the Libre package and signing identity unchanged for in-place upgrades. The `-libre` suffix belongs to the Android build label only.
+[Doxa 1.0.0](https://github.com/fpqc/doxa/releases/tag/v1.0.0) shipped with version code **80**, following RC1 (77), RC2 (78) and the internal RC3 (79). Keep the Libre package and signing identity unchanged for in-place upgrades. The `-libre` suffix belongs to the Android build label only.
 
 ### F-Droid preparation
 
 - Use **Libre**, package `io.github.fpqc.doxa.libre`. Check the package, minimum SDK, version and changelog against the built manifest. Verify the listing screenshots show only original sample books and current Libre controls.
 - Rehearse an unsigned Libre build from a clean source checkout using the [manual build check](../.github/workflows/android-libre-fdroid-check.yml). This check has no publishing step. Pin the matching Compose Content revision and build the Office bridge and all three helper binaries from source. Check native licenses, scanner findings, bundled digests and the actual ARM payload.
 - Keep the [GitHub signing identity on F-Droid](reference/fdroid.md). Verify the complete APK by copying the upstream signature onto an independent rebuild. Test updates in both directions without uninstalling.
-- Review the [submission guide](https://f-droid.org/en/docs/Submitting_to_F-Droid_Quick_Start_Guide/), [inclusion policy](https://f-droid.org/en/docs/Inclusion_Policy/) and [reproducible build requirements](https://f-droid.org/en/docs/Reproducible_Builds/). Finish the Pi check above and obtain explicit approval before submission.
+- Review the [submission guide](https://f-droid.org/en/docs/Submitting_to_F-Droid_Quick_Start_Guide/), [inclusion policy](https://f-droid.org/en/docs/Inclusion_Policy/) and [reproducible build requirements](https://f-droid.org/en/docs/Reproducible_Builds/). Obtain explicit approval before submission.
 
 ## Cloud Library checkpoints
 
