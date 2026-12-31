@@ -65,7 +65,7 @@ class SharedEpubPaginationCache(
         // ProtoBuf cannot encode explicit nulls for optional fields. Semantic blocks carry
         // nullable elementId/cfi values, so encodeDefaults = true makes every measured-page save
         // throw "'null' is not supported for optional properties in ProtoBuf" and the cache is
-        // silently never written. SharedBookLoadCache uses the same setting for the same reason.
+        // silently never written.
         encodeDefaults = false
     }
 

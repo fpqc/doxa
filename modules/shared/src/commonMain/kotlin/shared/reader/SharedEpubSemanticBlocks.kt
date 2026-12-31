@@ -93,7 +93,7 @@ internal data class SharedSemanticCssSnapshot(
  * deterministic order (user-agent, manifest stylesheets, embedded chapter
  * styles). Metric-sensitive values (% of viewport, em of the reader size)
  * resolve against the passed metrics, so callers choose the baseline:
- * nominal (18sp, density 1, 980x720, like `SharedJvmBookLoader.chapterFromHtml`)
+ * nominal (18sp, density 1, 980x720)
  * for load-time blocks, or the live reader size / density / viewport for
  * pagination (like `BookPaginator`, which re-parses per pagination config).
  */
@@ -130,11 +130,11 @@ internal fun parseSharedSemanticCss(
     return SharedSemanticCssSnapshot(rules, fontFaces)
 }
 
-// Nominal styling baseline, mirroring `SharedJvmBookLoader.chapterFromHtml`
+// Nominal styling baseline
 // (18sp, density 1, 980x720). dp/em values resolve against the live reader
 // settings at paginate/render time, so load-time parsing stays viewport
 // independent; only px-absolute and container-% values bake the nominal
-// baseline, exactly like the JVM loader.
+// baseline.
 private const val SharedSemanticCssBaseFontSizeSp = 18f
 private const val SharedSemanticCssDensity = 1f
 private val SharedSemanticCssConstraints = Constraints(maxWidth = 980, maxHeight = 720)

@@ -1,107 +1,13 @@
 package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
-import io.github.fpqc.doxa.shared.BookItem
 import io.github.fpqc.doxa.shared.ReaderCloudTtsState
 import io.github.fpqc.doxa.shared.ReaderTtsCacheChapter
 import io.github.fpqc.doxa.shared.ReaderTtsChunk
 import io.github.fpqc.doxa.shared.ReaderTtsProgress
 import io.github.fpqc.doxa.shared.ReaderVoiceSampleState
 import io.github.fpqc.doxa.shared.ReaderExternalLookupAction
-import io.github.fpqc.doxa.shared.reader.SharedEpubBook
-import io.github.fpqc.doxa.shared.ReaderLocator
 import io.github.fpqc.doxa.shared.ReaderPageInfoCornerClearance
-
-internal data class SharedMobileEpubLoadState(
-    val isLoading: Boolean = true,
-    val book: SharedEpubBook? = null,
-    val errorMessage: String? = null
-)
-
-/**
- * Position boundary for the platform WebView reader.
- *
- * Normal scroll reports travel through the JavaScript bridge and therefore
- * cannot be assumed to have reached Compose when a jump control is tapped.
- * The platform may provide a direct JavaScript query; the last observed
- * locator remains a safe fallback while the document is loading or being
- * released.
- */
-class SharedMobileEpubWebViewController {
-    private var requestCurrentPosition: (((String?) -> Unit) -> Unit)? = null
-    private var latestObservedLocator: ReaderLocator? = null
-
-    internal fun attach(requester: ((String?) -> Unit) -> Unit) {
-        requestCurrentPosition = requester
-    }
-
-    internal fun detach() {
-        requestCurrentPosition = null
-    }
-
-    internal fun updateObservedLocator(locator: ReaderLocator) {
-        latestObservedLocator = locator
-    }
-
-    fun captureCurrentLocator(onResult: (ReaderLocator?) -> Unit) {
-        val requester = requestCurrentPosition
-        if (requester == null) {
-            onResult(latestObservedLocator)
-            return
-        }
-        requester { rawPayload ->
-            val queried = rawPayload?.sharedMobileEpubLocatorOrNull()
-            if (queried != null) latestObservedLocator = queried
-            onResult(queried ?: latestObservedLocator)
-        }
-    }
-}
-
-data class SharedMobileEpubStreamPageResponse(
-    val bytes: ByteArray,
-    val mimeType: String,
-)
-
-/**
- * Optional platform resource boundary for authenticated remote OPDS-PSE pages.
- * The URL passed here is a credential-free reader-opds-page resource URI; the
- * platform implementation resolves credentials from its persisted catalog store.
- */
-interface SharedMobileEpubStreamPageLoader {
-    suspend fun loadPage(resourceUrl: String): SharedMobileEpubStreamPageResponse?
-}
-
-@Composable
-internal expect fun rememberSharedMobileEpubLoadState(book: BookItem): SharedMobileEpubLoadState
-
-@Composable
-internal expect fun SharedMobileEpubWebView(
-    html: String,
-    contentChunks: List<String>,
-    appearanceScript: String,
-    navigationScript: String?,
-    navigationRequestId: Long,
-    highlightsApplyScript: String,
-    /**
-     * The live playback band's paint, pushed whenever it changes.
-     *
-     * Deliberately its own channel rather than part of [navigationScript]: a band advances several
-     * times a second and none of those advances are navigations, so a band that rode the navigation
-     * script was painted once per chapter load and never again. Push it on its own hash, the way
-     * [highlightsApplyScript] is pushed, and re-apply it after a document load.
-     */
-    playbackBandScript: String?,
-    /** Reports the request id whose navigation script was handed to the WebView. */
-    onNavigationApplied: (requestId: Long) -> Unit,
-    onBridgeMessage: (method: String, payload: String) -> Unit,
-    positionController: SharedMobileEpubWebViewController? = null,
-    streamPageLoader: SharedMobileEpubStreamPageLoader? = null,
-    streamPageUnavailableLabel: String,
-    contentBackgroundArgb: Long,
-    modifier: Modifier = Modifier
-)
 
 internal expect fun openSharedMobileEpubExternalLink(url: String): Boolean
 
