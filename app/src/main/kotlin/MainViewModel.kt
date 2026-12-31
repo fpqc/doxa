@@ -203,7 +203,6 @@ import io.github.fpqc.doxa.shared.LibraryTagPolicy
 import io.github.fpqc.doxa.shared.NavigationEvent
 import io.github.fpqc.doxa.shared.reduce
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -418,17 +417,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private var readingPositionFlushJob: Job? = null
     private val readingPositionFlushLock = Mutex()
     private var startedActivityCountForFlush = 0
-    /**
-     * Reader callbacks are intentionally fire-and-forget, but closing a
-     * reader must take a durable snapshot only after the final Room write has
-     * committed.  Lazy jobs are registered before starting so close cannot
-     * race the bookkeeping itself.
-     */
-    private val pendingReaderStateSaveJobs = ConcurrentHashMap<String, Job>()
+    private val readerWrites = ReaderStateWrites(viewModelScope)
     internal val annotationWrites = io.github.fpqc.doxa.epubreader.AnnotationWrites(viewModelScope)
-    private val pendingBookmarkSaveJobs = ConcurrentHashMap<String, Job>()
-    private val bookmarkSaveMutex = Mutex()
-    private val bookmarkSaveRevisions = mutableMapOf<String, Long>()
 
     private var panelDetector: io.github.fpqc.doxa.ml.IPanelDetector? = null
     private var speechBubbleDetector: ISpeechBubbleDetector? = null
@@ -1091,7 +1081,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             ReaderTabKind.TEXT -> viewModelScope.launch {
                 // Page saves touch only reading_progress. A text tab reopens from recent_files,
                 // so publish the outgoing position once, after the queued capture has landed.
-                awaitAllPendingReaderStateWrites()
+                annotationWrites.drain()
+                readerWrites.awaitAll()
                 if (projectedState.selectedEpubBook != null) {
                     projectedState.selectedBookId?.let { bookStore.mirrorReadingProgressToRecentFiles(it) }
                 }
@@ -4261,7 +4252,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 // position saved moments before closing cannot be re-pushed
                 // by the interval ticker afterwards.
                 closingBookId?.let { pendingReadingPositionFlushes.remove(it) }
-                awaitReaderStateWrites(uriString, closingBookId)
+                annotationWrites.drain()
+                readerWrites.awaitBook(uriString, closingBookId)
                 // One library-row write per close, not one per page turn.
                 closingBookId?.let { bookStore.mirrorReadingProgressToRecentFiles(it) }
                 cloudFolderLogD(
@@ -8516,7 +8508,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         toStoredPosition: suspend (Locator) -> Locator = { it },
         captured: CapturedPosition? = null
     ) {
-        enqueueReaderStateSave(uri.toString()) {
+        readerWrites.position(uri.toString()) {
             // Resolve only the primary key: the old full 33-column read existed solely to log
             // book metadata that this hot, per-page-turn path never used.
             val bookId = bookStore.getBookIdByUri(uri.toString())
@@ -8534,7 +8526,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         "book=${cloudFolderSafeId(it)} kind=epub " +
                         "chapter=${locator.chapterIndex} block=${locator.blockIndex} char=${locator.charOffset} progress=$progress",
                 )
-                val point = captured?.let { snapshot -> snapshot.point() ?: return@enqueueReaderStateSave }
+                val point = captured?.let { snapshot -> snapshot.point() ?: return@position }
                 val record = if (point == null) SourceResume(toStoredPosition(locator), positionCfi)
                     else SourceResume.authored(point)
                 val positionWritten = bookStore.updateEpubReadingPosition(
@@ -8559,58 +8551,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 scheduleReaderMetadataFlush(it, reason = "epub_position")
             }
         }
-    }
-
-    /**
-     * Reader engines report position/bookmark changes from callbacks whose
-     * jobs are not awaited by the close action. Chain writes by stable URI so
-     * the final close snapshot cannot read Room before the last callback has
-     * committed. The chain is deliberately in-memory; Room remains the
-     * durable source of truth if the process is killed before a callback runs.
-     */
-    private fun enqueueReaderStateSave(
-        uriString: String,
-        block: suspend () -> Unit,
-    ): Job {
-        val stableUri = uriString.trim()
-        if (stableUri.isBlank()) return viewModelScope.launch { }
-        val previous = pendingReaderStateSaveJobs[stableUri]
-        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
-            previous?.join()
-            block()
-        }
-        pendingReaderStateSaveJobs[stableUri] = job
-        job.invokeOnCompletion {
-            if (pendingReaderStateSaveJobs[stableUri] == job) {
-                pendingReaderStateSaveJobs.remove(stableUri)
-            }
-        }
-        job.start()
-        return job
-    }
-
-    private suspend fun awaitReaderStateWrites(uriString: String?, bookId: String?) {
-        annotationWrites.drain()
-        uriString?.trim()?.takeIf { it.isNotBlank() }?.let { stableUri ->
-            pendingReaderStateSaveJobs[stableUri]?.join()
-        }
-        bookId?.trim()?.takeIf { it.isNotBlank() }?.let { stableBookId ->
-            pendingBookmarkSaveJobs[stableBookId]?.join()
-        }
-    }
-
-    /**
-     * Waits for every queued reader-state write to reach the store.
-     *
-     * A tab switch reopens the target book by reading its stored row, so any position write still
-     * in flight for the outgoing book would lose that race — the reopen would restore a position
-     * older than the one the reader just captured. Joining the whole queue before reopening is
-     * cheap: the writes are short single-row updates, and the queue is usually empty or one job.
-     */
-    private suspend fun awaitAllPendingReaderStateWrites() {
-        annotationWrites.drain()
-        val jobs = pendingReaderStateSaveJobs.values.toList() + pendingBookmarkSaveJobs.values.toList()
-        jobs.forEach { it.join() }
     }
 
     fun saveBookmarks(bookId: String, bookmarksJson: String, documentUri: Uri? = null) {
@@ -8666,59 +8606,26 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         documentUri: Uri?,
         wipeProtection: Boolean = true,
     ) {
-        val revision = synchronized(bookmarkSaveRevisions) {
-            val nextRevision = (bookmarkSaveRevisions[bookId] ?: 0L) + 1L
-            bookmarkSaveRevisions[bookId] = nextRevision
-            nextRevision
-        }
-
-        Timber.d(
-            "Queueing bookmark save bookId=$bookId revision=$revision " +
-                "documentUri=${documentUri?.toString()}"
-        )
-        val previous = pendingBookmarkSaveJobs[bookId]
-        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
-            // Serialize callbacks for one book. The revision check below
-            // still coalesces rapid edits, while the chain makes close() able
-            // to await every callback that was queued before it.
-            previous?.join()
-            bookmarkSaveMutex.withLock {
-                val latestRevision = synchronized(bookmarkSaveRevisions) {
-                    bookmarkSaveRevisions[bookId]
+        Timber.d("Queueing bookmark save bookId=$bookId documentUri=$documentUri")
+        readerWrites.bookmark(bookId) {
+            // Last line of defense against tab-switch wipes: a stale empty
+            // snapshot must never overwrite persisted bookmarks. Matches the
+            // highlights noop guard (shared BookmarkPersistencePolicy).
+            // Fail open: only skip on positive knowledge, so a transient read
+            // failure can never swallow a real user edit. Explicit user edits
+            // bypass this via saveBookmarksUserEdit (delete-all must persist).
+            if (wipeProtection) {
+                val existingResult = runCatching { bookStore.getFileByBookId(bookId)?.bookmarksJson }
+                if (existingResult.isSuccess &&
+                    io.github.fpqc.doxa.shared.shouldSkipBookmarkSave(existingResult.getOrNull(), bookmarksJson)
+                ) {
+                    Timber.d("Skipping bookmark save bookId=$bookId")
+                    return@bookmark
                 }
-                if (revision != latestRevision) {
-                    Timber.d(
-                        "Skipping stale bookmark save bookId=$bookId revision=$revision " +
-                            "latest=$latestRevision"
-                    )
-                    return@withLock
-                }
-                // Last line of defense against tab-switch wipes: a stale empty
-                // snapshot must never overwrite persisted bookmarks. Matches the
-                // highlights noop guard (shared BookmarkPersistencePolicy).
-                // Fail open: only skip on positive knowledge, so a transient read
-                // failure can never swallow a real user edit. Explicit user edits
-                // bypass this via saveBookmarksUserEdit (delete-all must persist).
-                if (wipeProtection) {
-                    val existingResult = runCatching { bookStore.getFileByBookId(bookId)?.bookmarksJson }
-                    if (existingResult.isSuccess &&
-                        io.github.fpqc.doxa.shared.shouldSkipBookmarkSave(existingResult.getOrNull(), bookmarksJson)
-                    ) {
-                        Timber.d("Skipping bookmark save bookId=$bookId")
-                        return@withLock
-                    }
-                }
-                bookStore.updateBookmarks(bookId, bookmarksJson)
-                scheduleReaderMetadataFlush(bookId, reason = "bookmarks")
             }
+            bookStore.updateBookmarks(bookId, bookmarksJson)
+            scheduleReaderMetadataFlush(bookId, reason = "bookmarks")
         }
-        pendingBookmarkSaveJobs[bookId] = job
-        job.invokeOnCompletion {
-            if (pendingBookmarkSaveJobs[bookId] == job) {
-                pendingBookmarkSaveJobs.remove(bookId)
-            }
-        }
-        job.start()
     }
 
     suspend fun savePdfReadingPosition(bookId: String, uri: Uri, page: Int, totalPages: Int, progressPercentage: Float) {
@@ -8726,7 +8633,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         Timber.tag("PdfPositionDebug").i(
             "ViewModel: Save request triggered | Page: $page | Total: $totalPages | Progress: $progress | URI: ${uri.lastPathSegment}"
         )
-        val job = enqueueReaderStateSave(uri.toString()) {
+        val job = readerWrites.position(uri.toString()) {
             val existing = bookStore.pdfPositionRow(bookId, uri)
             existing?.let { book ->
                 logCloudSyncTrace {

@@ -54,7 +54,9 @@ class EpubReaderPositionDurabilityTest {
         val switch = source.substringAfter("ReaderTabKind.TEXT -> viewModelScope.launch {")
             .substringBefore("openBook(")
 
-        val drained = switch.indexOf("awaitAllPendingReaderStateWrites()")
+        val converted = switch.indexOf("annotationWrites.drain()")
+        val drained = switch.indexOf("readerWrites.awaitAll()")
+        assertTrue(converted >= 0 && converted < drained)
         assertTrue(drained >= 0)
         assertTrue(switch.indexOf("projectedState.selectedBookId?.let { bookStore.mirrorReadingProgressToRecentFiles(it) }") > drained)
     }
