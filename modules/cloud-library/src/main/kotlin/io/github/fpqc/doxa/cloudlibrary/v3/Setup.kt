@@ -65,30 +65,20 @@ internal fun Host.requireHelperAbsent() {
     if (helperFiles().isNotEmpty()) throw SetupFailure("Doxa helper detected. Reconnect to use Shell. Pending changes are kept.")
 }
 
-internal fun Host.storeHeader(root:String, profiles:Boolean, fallback:Boolean=false):JsonObject? {
+internal fun Host.storeHeader(root:String, fallback:Boolean=false):JsonObject? {
     checkDirectory(root)
     val names=list(root).toSet()
     if(names.isEmpty()) return null
-    require(!fallback || profiles)
-    val required=requiredDirs+requiredFiles+(if(profiles) setOf("profiles") else emptySet())+
+    val required=requiredDirs+requiredFiles+"profiles"+
         (if(fallback) setOf("users", "grants", "handoffs") else emptySet())
     val allowed=required+"catalog"+(if(fallback) setOf("links") else emptySet())
     if(!names.containsAll(required)||!allowed.containsAll(names))
-        throw SetupFailure("Expected an empty directory or an unmixed Doxa v${if(profiles) 4 else 3} library. No files were changed.")
+        throw SetupFailure("Expected an empty directory or an unmixed Doxa v4 library. No files were changed.")
     for(name in names) {
         val a=stat("$root/$name") ?: throw SetupFailure("Incomplete library")
         require(if(name in requiredFiles) a.regular else a.directory)
     }
     return decode(get("$root/library.json").use { it.bounded(65536) })
-}
-
-internal fun Host.inspect(root:String):String? {
-    val meta = storeHeader(root, profiles = false) ?: return null
-    if(meta.long("schema")!=3L||meta.long("encoding")!=1L)
-        throw SetupFailure("Only Doxa library schema 3 is supported.")
-    if(meta["layout"]!=JsonPrimitive("bundle1")) throw SetupFailure("Unsupported pre-release library layout. Select a new empty folder. No files were changed.")
-    require(meta.keys==setOf("schema","encoding","libraryId","createdAtMillis","layout")&&meta.long("createdAtMillis")>=0)
-    return meta.text("libraryId").also { require(uuidName.matches(it)) }
 }
 
 enum class Approval { INSTALL, EXECUTE, SFTP_ONLY }

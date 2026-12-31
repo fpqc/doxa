@@ -353,6 +353,25 @@ class RemoteSetupTest {
         assertEquals(Publication.LOCAL_ONLY, client.publishRecords(first))
     }
 
+    @Test fun lostRecordSlotReplyLeavesAReadableSnapshot() {
+        val disk = Fixture()
+        val client = sftp(object : Host by disk {
+            override fun rename(from: String, to: String) {
+                disk.rename(from, to)
+                if (to.endsWith("/current")) throw IOException("lost reply")
+            }
+        })
+        val original = client.publish(record(), id(), null, testBytes::inputStream) {}
+        assertEquals(Publication.UNCONFIRMED, client.publishRecords(original))
+        val reopened = sftp(object : Host by disk {
+            override fun list(path: String): List<String> {
+                check(path != "/books/objects")
+                return disk.list(path)
+            }
+        })
+        assertEquals(original.books, reopened.ownerRecords(false).books)
+    }
+
     @Test fun recordCacheExcludesPersonalViewsAndValidatesBindingAndBytes() {
         val base = sftp(Fixture()).inventory()
         val book = record()

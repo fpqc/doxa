@@ -23,7 +23,7 @@ internal data class OwnerIdentity(val binding: Binding, val profileId: String) {
 
     companion object {
         fun inspect(host: Host, endpoint: Binding): OwnerIdentity {
-            val header = host.storeHeader(endpoint.root, profiles = true)
+            val header = host.storeHeader(endpoint.root)
                 ?: throw SetupFailure("No library found. Check the folder or create a library first.")
             if (header.keys != setOf("schema", "encoding", "layout", "libraryId", "createdAtMillis",
                     "ownerProfileId", "access") || header.long("schema") != 4L ||

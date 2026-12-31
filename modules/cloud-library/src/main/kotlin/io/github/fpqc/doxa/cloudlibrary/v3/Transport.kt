@@ -14,7 +14,6 @@ internal interface Host : Closeable {
     val home:String
     fun stat(path:String): Entry?
     fun list(path:String): List<String>
-    fun recent(path:String): List<String> = list(path)
     fun bundles(paths:List<String>): Map<String,BundleRead> = paths.associateWith { dir ->
         checkDirectory(dir)
         val content=stat("$dir/content")
@@ -65,10 +64,6 @@ internal class JschHost(private val session:Session): Host {
         null
     }
     override fun list(path:String)=channel.ls(path).map { it.filename }.filterNot { it=="."||it==".." }
-    override fun recent(path:String) = channel.ls(path).asSequence()
-        .filter { it.filename!="." && it.filename!=".." }
-        .sortedByDescending { it.attrs.mTime.toUInt() }.map { it.filename }.toList()
-
     // Keep the subsystem separate from the ordinary JSch channel. Never
     // reuse a stream after a short read, cancellation or protocol error.
     private var pipeline:SftpBatch?=null

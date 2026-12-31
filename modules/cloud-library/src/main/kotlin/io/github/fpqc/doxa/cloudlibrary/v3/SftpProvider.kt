@@ -12,18 +12,15 @@ import java.util.UUID
 
 /** No exec channel, including on errors. One writing device is a precondition of this transport. */
 internal class SftpProvider(
-    host: Host, state: ConnectionState, private val owner: OwnerIdentity? = null,
+    host: Host, state: ConnectionState, private val owner: OwnerIdentity,
     private val fallback: OwnerFallback? = null
 ) : BoundProvider(host, state, false), StreamingInventory {
     init {
-        require(owner == null || owner.binding == binding && state.mode == Mode.SFTP)
+        require(owner.binding == binding && state.mode == Mode.SFTP)
         require(fallback == null || host is FallbackHost && fallback.plan.owner == owner)
     }
 
-    internal val personal get() = owner != null
-
     private fun recheckWriter(expectedRevision: Long) {
-        if (owner == null) return
         checkStore()
         host.requireHelperAbsent()
         check(revision() == expectedRevision)
@@ -31,12 +28,11 @@ internal class SftpProvider(
 
     private fun checkStore() {
         if (fallback != null) fallback.checkStore(host)
-        else if (owner != null) owner.checkStore(host)
-        else check(host.inspect(root) == binding.libraryId)
+        else owner.checkStore(host)
     }
 
     internal fun checkLive(book: BookGeneration): String {
-        require(owner != null && binding.libraryId == book.libraryId)
+        require(binding.libraryId == book.libraryId)
         val life = chain(book.bookHash)
         if (life.active != book.generationId) throw SetupFailure("Book generation changed. Refresh the library.")
         val path = "$root/objects/${book.bookHash}.${book.generationId}"
@@ -54,29 +50,25 @@ internal class SftpProvider(
         check(fallback == null)
         host.requireHelperAbsent()
         check(state.sftpWarningAccepted)
-        if (host.storeHeader(root, profiles = personal) != null)
+        if (host.storeHeader(root) != null)
             throw SetupFailure("This folder already contains a library. Open it or choose an empty folder.")
         for (file in listOf("lock", "revision")) {
             require(host.stat("$root/$file") == null)
             host.put("$root/$file", byteArrayOf().inputStream())
         }
         for (name in requiredDirs) host.mkdir("$root/$name")
-        if (owner != null) {
-            host.mkdir("$root/profiles")
-            host.mkdir(owner.directory)
-            host.mkdir("${owner.directory}/books")
-            host.requireHelperAbsent()
-        }
+        host.mkdir("$root/profiles")
+        host.mkdir(owner.directory)
+        host.mkdir("${owner.directory}/books")
+        host.requireHelperAbsent()
         publish("$root/library.json", buildJsonObject {
-            put("schema", if (owner == null) 3 else 4)
+            put("schema", 4)
             put("encoding", 1)
             put("layout", "bundle1")
             put("libraryId", binding.libraryId)
             put("createdAtMillis", System.currentTimeMillis())
-            if (owner != null) {
-                put("ownerProfileId", owner.profileId)
-                put("access", "personal")
-            }
+            put("ownerProfileId", owner.profileId)
+            put("access", "personal")
         })
         checkStore()
     }
@@ -218,99 +210,6 @@ internal class SftpProvider(
         return Chain(removed, head, live.singleOrNull())
     }
 
-    // A directory mtime only orders candidates. Use the last valid projection
-    // and require proof for every revision transition before accepting a patch.
-    @Synchronized
-    internal fun repair(base:Inventory, rev:Long, checkpoint:()->Unit):Inventory? {
-        if (closed || !base.projected || base.library!=binding.libraryId ||
-            base.revision<0 || base.revision%2!=0L || rev-base.revision !in 2..16 ||
-            base.problems.isNotEmpty() || base.recoverable.isNotEmpty()) return null
-        val folder="$root/operations"
-        host.checkDirectory(folder)
-        val names=host.recent(folder)
-        val missing=(base.revision until rev step 2).toMutableSet()
-        val changes=sortedMapOf<Long,Pair<JsonObject,JsonObject>>()
-        for (op in names.take(32)) {
-            checkpoint()
-            require(uuidName.matches(op))
-            val dir="$folder/$op"
-            host.checkDirectory(dir)
-            if(host.stat("$dir/intent.json")==null) continue
-            val intent=json("$dir/intent.json")
-            require(intent.size==3 && intent.text("libraryId")==binding.libraryId && intent.text("operationId")==op)
-            val scope=intent.getValue("scope").jsonObject
-            val before=scope.long("expectedRevision")
-            if(before<base.revision) continue
-            val proof=json("$dir/receipt.json")
-            require(proof.text("operationId")==op && (proof.text("state")=="complete" ||
-                (scope.text("action")=="delete" && proof.text("state")=="tombstoned")))
-            require(missing.remove(before))
-            changes[before]=scope to proof
-            if(missing.isEmpty()) break
-        }
-        if(missing.isNotEmpty()) return null
-
-        val books=base.books.toMutableMap()
-        val retired=base.retired.toMutableSet()
-        val views=base.views.toMutableMap()
-        val empty=base.withoutSidecars.toMutableSet()
-        val groups=generations()
-        val journals=mutableMapOf<BookGeneration,Journal>()
-        for ((scope,proof) in changes.values) {
-            checkpoint()
-            val k=BookGeneration(binding.libraryId,scope.text("sha256"),scope.text("generationId"))
-            val h=k.bookHash
-            val g=k.generationId
-            val op=proof.text("operationId")
-            val life=chain(h,groups[h].orEmpty())
-            val dir="$root/objects/$h.$g"
-            if (scope.text("action")=="delete") {
-                val old=books.getValue(h)
-                require(old.scope==k && life.active==null && g in life.removed)
-                require(proof["scopeDigest"]==scope["manifestDigest"] && hashName.matches(proof.text("scopeDigest")))
-                val digest=life.head.jsonPrimitive.content
-                val tomb=json("$root/lifecycle/$h/$digest.json")
-                require(tomb.canonical().sha()==digest && tomb.text("generationId")==g &&
-                    tomb.text("operationId")==op && tomb.text("recordDigest")==old.digest &&
-                    tomb["predecessorTombstoneDigest"]==old.data["predecessorTombstoneDigest"])
-                require(!hasRetiredFiles(dir) && !hasRetiredFiles(streamRoot(k)))
-                books.remove(h)
-                views.remove(h)
-                empty.remove(h)
-                retired.add(h)
-                continue
-            }
-            require(life.active==g && proof.text("scopeDigest")==scope.canonical().sha())
-            val live=EntryRecord(k,record(dir,h,g,life.head))
-            val content=requireNotNull(host.stat("$dir/content"))
-            require(content.regular && content.size==live.length)
-            when(scope.text("action")) {
-                "publish" -> {
-                    require(h !in books && scope==live.publication(scope.long("expectedRevision")).getValue("scope"))
-                    require(proof==publicationProof(op,scope))
-                    books[h]=live
-                    empty.add(h)
-                }
-                "append" -> {
-                    require(books[h]==live)
-                    val journal=journals.getOrPut(k) { pull(k) }
-                    require(proof["segmentDigest"]==scope["segmentDigest"] && journal.segments.any {
-                        it["deviceId"]==scope["deviceId"] && it.canonical().sha()==scope.text("segmentDigest")
-                    })
-                    val projected=journal.history().project(live.metadata)
-                    require(projected.pending.isEmpty() && projected.quarantined.isEmpty())
-                    views[h]=CatalogView(projected.metadata,projected.hidden==true)
-                    empty.remove(h)
-                }
-                else -> return null
-            }
-        }
-        checkpoint()
-        check(cleanRevision()==rev)
-        return base.copy(books=books,retired=retired,views=views,withoutSidecars=empty,
-            revision=rev,checked=System.currentTimeMillis())
-    }
-
     private fun record(path: String, hash: String, gen: String, head: JsonElement): JsonObject {
         host.checkDirectory(path)
         return validateRecord(json("$path/record.json"),hash,gen,head)
@@ -331,7 +230,7 @@ internal class SftpProvider(
     private var remainder: Triple<Long,String,java.util.TreeMap<String,JsonObject>>? = null
     private fun sidecarNames(): Set<String> {
         val sidecars=children("$root/sidecars").toSet()
-        if (owner != null) for (name in sidecars) {
+        for (name in sidecars) {
             if (name.startsWith(".pending-")) {
                 val suffix = name.removePrefix(".pending-")
                 if (uuidName.matches(suffix) || suffix.matches(Regex("[0-9a-f]{32}"))) continue
@@ -366,7 +265,6 @@ internal class SftpProvider(
 
     /** Invoked only with a freshly confirmed publication or a complete explicit rebuild. */
     @Synchronized internal fun publishRecords(snapshot: Inventory): Publication {
-        check(personal)
         if (fallback != null || !state.sftpWarningAccepted || snapshot.library != binding.libraryId ||
             snapshot.problems.isNotEmpty() || snapshot.recoverable.isNotEmpty())
             return Publication.LOCAL_ONLY
@@ -375,15 +273,9 @@ internal class SftpProvider(
             val bytes = CatalogCodec.encodeRecords(snapshot)
             val op = UUID.randomUUID().toString()
             val rev = snapshot.revision
-            val args = buildJsonObject {
-                put("length", bytes.size); put("sha256", bytes.sha()); put("expectedRevision", rev)
-            }
             withConnection {
                 recheckWriter(rev)
-                catalog(Command.STAGE, args, op, rev, bytes.inputStream(), null)
-                recheckWriter(rev)
-                committing = true
-                catalog(Command.COMMIT, args, op, rev, null, null)
+                installRecords(op, rev, bytes) { committing = true }
                 recheckWriter(rev)
                 Publication.PUBLISHED
             }
@@ -395,7 +287,6 @@ internal class SftpProvider(
     }
 
     @Synchronized internal fun ownerRecords(rebuild: Boolean): Inventory {
-        check(personal)
         if (!rebuild) {
             val rev = cleanRevision() // Also validates the current owner and any fallback interval.
             val prior = bundlesForRefresh ?: withConnection { savedRecords(rev) }
@@ -484,7 +375,7 @@ internal class SftpProvider(
                 add("conflict/$hash",buildJsonObject { put("kind","conflict");put("sha256",hash) })
                 continue
             }
-            if (personal) for (generation in chain.removed) {
+            for (generation in chain.removed) {
                 val file = "$hash.$generation.json"
                 if (file in sidecars) add("sidecars/$file", buildJsonObject {
                     put("kind", "leftover"); put("sha256", hash); put("generationId", generation)
@@ -524,8 +415,7 @@ internal class SftpProvider(
                     put("kind", kind); put("sha256", hash); put("generationId", g)
                     if (records) inline?.let {
                         put("record", it)
-                        if (personal) put("hasMetadata", "$hash.$g.json" in sidecars)
-                        else put("sidecars", hash in sidecars)
+                        put("hasMetadata", "$hash.$g.json" in sidecars)
                     }
                 })
             }
@@ -595,7 +485,7 @@ internal class SftpProvider(
         return buildJsonObject { put("sequence", seq); put("sha256", bytes.sha()) }
     }
     private fun advance(expected: Long) {
-        if (personal) recheckWriter(expected) else check(revision() == expected)
+        recheckWriter(expected)
         host.put("$root/revision", byteArrayOf(1).inputStream(), append = true)
         check(revision() == expected + 1)
     }
@@ -658,7 +548,7 @@ internal class SftpProvider(
     }
 
     internal fun resumePersonal(op: String, args: JsonObject) {
-        require(personal && fallback == null && uuidName.matches(op) && args.keys == setOf("scope"))
+        require(fallback == null && uuidName.matches(op) && args.keys == setOf("scope"))
         val scope = args.getValue("scope").jsonObject
         require(scope.keys == setOf("action", "expectedRevision", "sha256", "generationId",
             "recordDigest", "length", "predecessorTombstoneDigest"))
@@ -741,7 +631,7 @@ internal class SftpProvider(
             host.stat(staged) != null -> "staging"
             else -> "absent"
         })
-        val interrupted = resume && personal && begun
+        val interrupted = resume && begun
         require((rev == expected || (interrupted && rev == expected + 1)) &&
             chain.active == null && (!begun || interrupted))
         val rec = record(staged, h, g, chain.head)
@@ -929,46 +819,28 @@ internal class SftpProvider(
         val info=stream(k,dev).descriptors.single { it["sha256"]==args["segmentDigest"] }
         return transfer(segmentPath(streamRoot(k)+"/$dev",info),output).also { check(it["sha256"]==info["sha256"]) }
     }
-    private fun catalog(command: Command, args: JsonObject, op: String?, rev: Long,
-                        input: InputStream?, output: OutputStream?): JsonObject {
-        val folder = "$root/catalog"
-        if (command == Command.READ) {
-            val slot = args.text("slot")
-            require(slot in catalogSlots && args.long("expectedRevision") == rev)
-            host.checkDirectory(folder)
-            val path = "$folder/$slot"
-            val entry = host.stat(path) ?: throw SetupFailure("Missing catalog")
-            require(entry.regular && entry.size in 1L..CATALOG_LIMIT.toLong())
-            return transfer(path, output)
-        }
-        require(command == Command.STAGE || command == Command.COMMIT)
-        require(op != null && uuidName.matches(op))
-        val length = args.long("length")
-        val digest = args.text("sha256")
-        require(length in 1L..CATALOG_LIMIT.toLong() && hashName.matches(digest))
-        directory(folder)
+
+    private fun installRecords(op: String, rev: Long, body: ByteArray, onCommit: () -> Unit) {
+        require(body.size in 1..CATALOG_LIMIT)
+        val folder = directory("$root/catalog")
         val pending = "$folder/.pending-$op"
         val ready = "$folder/.ready-$op"
-        val evidence = buildJsonObject { put("length",length); put("sha256",digest) }
-        if (command == Command.STAGE) {
-            check(host.stat(pending) == null && host.stat(ready) == null)
-            val body = requireNotNull(input).bounded(length.toInt())
-            require(body.size.toLong() == length && body.sha() == digest)
-            host.put(pending, body.inputStream())
-            check(transfer(pending,null) == evidence)
-            recheckWriter(rev)
-            host.rename(pending,ready)
-            return evidence
-        }
-        require(rev == args.long("expectedRevision"))
-        val reply = JsonObject(evidence + ("revision" to JsonPrimitive(rev)))
+        val length = body.size.toLong()
+        val evidence = buildJsonObject { put("length", length); put("sha256", body.sha()) }
+        check(host.stat(pending) == null && host.stat(ready) == null)
+        host.put(pending, body.inputStream())
+        check(transfer(pending, null) == evidence)
+        recheckWriter(rev)
+        host.rename(pending, ready)
+        recheckWriter(rev)
+        onCommit()
         val temporary = host.stat(ready)
         if (temporary == null) {
             check(catalogSlots.any { slot ->
                 val path = "$folder/$slot"
                 host.stat(path)?.size == length && transfer(path,null) == evidence
             })
-            return reply
+            return
         }
         require(temporary.regular && temporary.size == length && transfer(ready,null) == evidence)
         // A transport failure while inspecting either existing slot aborts publication.
@@ -981,9 +853,8 @@ internal class SftpProvider(
             check(bytes.size.toLong() == entry.size)
             val data = try {
                 CatalogCodec.readRecords(bytes, binding.libraryId)
-            }
-                catch (_: IllegalArgumentException) { return -1 }
-                catch (_: NoSuchElementException) { return -1 }
+            } catch (_: IllegalArgumentException) { return -1 }
+              catch (_: NoSuchElementException) { return -1 }
             check(data.revision <= rev)
             return data.revision
         }
@@ -1002,23 +873,21 @@ internal class SftpProvider(
         recheckWriter(rev)
         host.rename(ready,path)
         check(transfer(path,null) == evidence)
-        return reply
     }
 
     override fun exchange(command: Command, args: JsonObject, operation: String?,
                           input: InputStream?, output: OutputStream?): JsonObject {
-        if (owner != null) {
-            // Keep mixed v3 event, position, deletion and catalog codecs out of a v4 store.
-            val allowed = when (command) {
-                Command.STAT, Command.LIST, Command.SCAN -> true
-                Command.STAGE, Command.READ, Command.HASH ->
-                    args["kind"]?.jsonPrimitive?.content in setOf("record", "content", "cover", "membership")
-                Command.COMMIT, Command.STATUS -> "kind" !in args && args["scope"]?.jsonObject?.get("action") == JsonPrimitive("publish")
-                else -> false
-            }
-            if (!allowed || args["kind"] == JsonPrimitive("catalog")) throw SetupFailure("This operation needs a profile-aware Cloud Library client.")
-            checkStore()
+        val allowed = when (command) {
+            Command.STAT, Command.LIST, Command.SCAN -> "kind" !in args
+            Command.STAGE, Command.READ, Command.HASH ->
+                args["kind"]?.jsonPrimitive?.content in setOf("record", "content", "cover") ||
+                    command == Command.HASH && args["kind"] == JsonPrimitive("membership")
+            Command.COMMIT, Command.STATUS -> "kind" !in args &&
+                args["scope"]?.jsonObject?.get("action") == JsonPrimitive("publish")
+            else -> false
         }
+        if (!allowed) throw SetupFailure("This operation is unavailable over personal SFTP.")
+        checkStore()
         if (command.writes) host.requireHelperAbsent()
         val rev = revision()
         if (command == Command.STAT) return buildJsonObject {
@@ -1027,12 +896,6 @@ internal class SftpProvider(
         }
         val finalize = command == Command.COMMIT && "scope" in args && args["finalizeOnly"] == JsonPrimitive(true)
         check(rev % 2 == 0L || command == Command.STATUS || finalize)
-        if (owner == null) checkStore()
-        if(args["kind"]==JsonPrimitive("catalog")) {
-            val result=catalog(command,args,operation,rev,input,output)
-            check(revision()==rev)
-            return result
-        }
         if (command == Command.HASH && args["kind"] == JsonPrimitive("membership"))
             return membership(key(args),rev)
         if(command==Command.APPEND) return appendEvents(requireNotNull(operation),args.getValue("scope").jsonObject,rev)

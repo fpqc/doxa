@@ -30,7 +30,7 @@ class HandoffReview internal constructor(
 /** Also works from a second paired Owner phone. The live header must authorize the receipt. */
 internal fun Host.withdrawnInterval(device: OwnerDevice): OwnerFallback {
     val root = device.binding.root
-    val header = requireNotNull(storeHeader(root, profiles = true, fallback = true))
+    val header = requireNotNull(storeHeader(root, fallback = true))
     require(header.text("access") == "fallback")
     val id = header.text("handoffId")
     require(uuidName.matches(id) && id[14] == '4')

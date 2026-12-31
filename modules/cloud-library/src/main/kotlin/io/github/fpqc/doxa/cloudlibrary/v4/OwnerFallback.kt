@@ -42,7 +42,7 @@ internal data class OwnerFallback(val plan: Withdrawal, val gateId: String) {
     // A withdrawn gate may still exist during an explicitly approved uninstall or reinstall.
     fun checkEvidence(host: Host) {
         val root = plan.owner.binding.root
-        val header = host.storeHeader(root, profiles = true, fallback = true)
+        val header = host.storeHeader(root, fallback = true)
             ?: throw SetupFailure("The shared library is missing. Check the server before reconnecting.")
         val allowed = setOf("schema", "encoding", "layout", "libraryId", "createdAtMillis",
             "ownerProfileId", "access", "rootId", "gateId", "authorityId", "lastHandoffId",
