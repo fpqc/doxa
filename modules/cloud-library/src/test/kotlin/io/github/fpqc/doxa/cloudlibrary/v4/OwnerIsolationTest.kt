@@ -110,7 +110,6 @@ class OwnerIsolationTest {
             owner.publish(entry, id(), null, { content.inputStream() }) {}
             val current = CatalogCodec.readRecords(slot.readBytes(), endpoint.libraryId, 2L)
             assertEquals(entry, current.books.getValue(key.bookHash))
-            assertThrows(IllegalArgumentException::class.java) { CatalogCodec.read(slot.readBytes(), endpoint.libraryId) }
             val privateView = current.copy(projected = true, withoutSidecars = emptySet(),
                 views = mapOf(key.bookHash to CatalogView(buildJsonObject { put("title", "private") }, true)))
             val stripped = CatalogCodec.encodeRecords(privateView)
@@ -131,7 +130,10 @@ class OwnerIsolationTest {
             }
         }
         fresh(false)
-        slot.writeBytes(CatalogCodec.encode(records.copy(projected = true)))
+        // Even a correctly checksummed legacy slot must force a records scan.
+        val legacy = valid.copyOf(valid.size - 64).decodeToString()
+            .replace("\"schema\":4", "\"schema\":3").encodeToByteArray()
+        slot.writeBytes(legacy + legacy.sha().encodeToByteArray())
         fresh(true)
         slot.writeBytes(CatalogCodec.encodeRecords(records.copy(revision = 0)))
         fresh(true)

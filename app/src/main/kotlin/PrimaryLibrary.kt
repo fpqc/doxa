@@ -279,11 +279,7 @@ internal class PrimaryLibrary(
             libraryId=data.library,books=rows,verified=verified,covers=covers,hidden=invisible)
     }
 
-    private var toPublish: Inventory? = null
-    var catalogMessage by mutableStateOf<String?>(null)
-        private set
-
-    internal suspend fun accept(data: Inventory, publish: Boolean) {
+    internal suspend fun accept(data: Inventory) {
         check(data.projected && data.library == library)
         val edit = prefs.edit()
         val restored = restoreReaderBooks(data, edit) { hash(it) }
@@ -299,8 +295,6 @@ internal class PrimaryLibrary(
         retired.forEach { transfers.forget(localId(it)) }
         display(data)
         confirmedProvider = remote
-        toPublish = data.takeIf { publish && !remote.readOnly && remote.profileReader == null }
-        catalogMessage = null
     }
 
     var recovery by mutableStateOf<Pair<RecoveryPlan,RecentFileItem>?>(null)
@@ -369,10 +363,6 @@ internal class PrimaryLibrary(
         val provider = remote
         val result = try { provider.discover(index,force,inspect) { job.ensureActive() } }
         catch (e: Exception) { confirmedProvider = null; throw e }
-        if (result.source==Discovery.LOCAL) {
-            confirmedProvider = provider
-            return
-        }
         confirmedProvider = null
         val data=result.inventory
         rejectedRevision?.let { (id, revision) ->
@@ -398,21 +388,7 @@ internal class PrimaryLibrary(
         }
         val restored = data.copy(books=books)
         if (index == null) restoreVerified(restored)
-        accept(restored,result.source==Discovery.SCAN || result.source==Discovery.REPAIRED)
-    }
-
-    // Coalesce a batch into one publication. A failed write cannot revoke local acceptance.
-    private suspend fun publishPending() {
-        val snapshot = toPublish ?: return
-        toPublish = null
-        if (snapshot !== index || manager.provider == null || library != snapshot.library) return
-        val job = currentCoroutineContext().job
-        val result = remote.publishCatalog(snapshot) { job.ensureActive() }
-        catalogMessage = when (result) {
-            Publication.PUBLISHED -> cloudText(R.string.cl_lib_shared_catalog_updated)
-            Publication.LOCAL_ONLY -> cloudText(R.string.cl_lib_shared_catalog_not_updated_local_catalog_kept)
-            Publication.UNCONFIRMED -> cloudText(R.string.cl_lib_shared_catalog_update_unconfirmed_local_catalog_kept)
-        }
+        accept(restored)
     }
 
     // Keep discovery independent of the number of covers. Cancel off-screen work.
@@ -460,7 +436,6 @@ internal class PrimaryLibrary(
                 try {
                     if (session?.state?.readerRole != null) session.checkUserAccess()
                     action()
-                    publishPending()
                     status=null
                 } catch(e:CancellationException) {
                     transfers.stop(cloudText(R.string.cl_lib_cancelled_ready_to_resume))
@@ -501,8 +476,6 @@ internal class PrimaryLibrary(
                         ui.message = reason
                     } else transfers.stop(reason, failed = true)
                 } finally {
-                    // Never carry a write from a failed or cancelled action into Verify library.
-                    toPublish=null
                     working=false
                     task=null
                     transfers.stop(cloudText(R.string.cl_lib_waiting_to_resume))
@@ -686,8 +659,6 @@ internal class PrimaryLibrary(
         diagnostics = null
         recovery = null
         checkDamage = false
-        toPublish = null
-        catalogMessage = null
         validLocal.clear()
         reading.current = null
         reading.offer = null
@@ -753,16 +724,14 @@ internal class PrimaryLibrary(
             }
             if(force) {
                 refreshNow(true,inspectDamage)
-                publishPending()
                 val data=requireNotNull(index)
-                ui.message=cloudText(R.string.cl_lib_catalog_rebuilt_on_this_phone_books_issues, data.books.size, data.problems.size, catalogMessage ?: cloudText(R.string.cl_lib_read_only_no_remote_files_changed))
+                ui.message=cloudText(R.string.cl_lib_catalog_rebuilt_on_this_phone_books_issues, data.books.size, data.problems.size, "").trimEnd()
 
                 return@launch
             }
             drain()
             refreshNow()
             reading.refresh()
-            if (remote.profileReader == null) refreshNow()
             display(requireNotNull(index))
         }
     }
@@ -1102,7 +1071,7 @@ internal class PrimaryLibrary(
                                 }
                             }
                         }, previous = index, allowLargeSftp = approved?.covers(provider.state, work) == true) { args->check(prefs.edit().putString(receipt,args.toString()).commit()) }
-                        accept(updated,true)
+                        accept(updated)
                     } else if(!pending[i].uncertain) ui.message=cloudText(R.string.cl_lib_already_in_cloud_library)
                     val actual=index!!.books.getValue(digest)
                     if(actual.length!=len) throw IntegrityFailure(cloudText(R.string.cl_lib_length_mismatch))
@@ -1417,7 +1386,7 @@ internal class PrimaryLibrary(
         if(result=="complete" && before.revision+2==revision && before.books[hash]==r)
             accept(before.copy(books=before.books-hash,views=before.views-hash,
                 retired=before.retired+hash,withoutSidecars=before.withoutSidecars-hash,
-                revision=revision,checked=System.currentTimeMillis()),true)
+                revision=revision,checked=System.currentTimeMillis()))
         else refreshNow(true)
         return result == "complete"
     }
