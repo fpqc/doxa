@@ -390,7 +390,11 @@ class ReaderLibraryAccessTest : CloudTextFixture() {
             every { profile.annotationsAvailable } returns true
             every { profile.metadataAvailable } returns true
             every { profile.metadataPending } returns false
-            every { profile.checkpoint() } returns "{}"
+            every { profile.checkpoint() } returns buildJsonObject {
+                put("key", requireNotNull(friend.state.profileKey))
+                put("book", Json.encodeToJsonElement(friend.book.scope))
+                putJsonArray("rows") {}
+            }.toString()
             every { profile.warning } returns null
             every { setup.provider } returns friend
             client.reading.sync(id, false)
