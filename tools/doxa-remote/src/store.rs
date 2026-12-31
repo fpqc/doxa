@@ -35,14 +35,9 @@ fn check_file(f: &File, h: &str, n: u64) -> Result<()> {
 }
 fn stage(root: &Dir, op: &str, a: &V, r: &mut impl Read) -> Result<V> {
     fields(a, &["kind", "length", "sha256"])?;
-    let k = if a["kind"] == "manifest" {
-        "manifest"
-    } else {
-        part(&a["kind"])?
-    };
+    let k = part(&a["kind"])?;
     let n = number(&a["length"])?;
     let h = sha(&a["sha256"])?;
-    ensure(k != "manifest" || n <= 16 * 1024 * 1024, "LIMIT")?;
     ensure(k != "record.json" || n <= MAX as u64, "LIMIT")?;
     let journal = root.sub("operations")?.dir(op)?;
     journal.lock_operation()?;
@@ -727,11 +722,9 @@ pub fn run(q: &V, r: &mut impl Read, grant: &gate::Grant) -> Result<Reply> {
             ensure(rev % 2 == 0, "BUSY")?;
             stage(&root, op, a, r)?
         }
-        "delete" | "cleanup" => lifecycle::destructive(&root, id, op, a, cmd, Some(grant))?,
-        "commit" | "status"
-            if a["scope"].get("files").is_some() || a.get("manifestDigest").is_some() =>
-        {
-            lifecycle::destructive(&root, id, op, a, cmd, Some(grant))?
+        "delete" => lifecycle::destructive(&root, id, op, a, cmd, grant)?,
+        "commit" | "status" if a["scope"].get("files").is_some() => {
+            lifecycle::destructive(&root, id, op, a, cmd, grant)?
         }
         "commit" | "status" => {
             fields(a, &["scope", "finalizeOnly"])?;

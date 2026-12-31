@@ -164,153 +164,80 @@ pub(super) fn membership(root: &Dir, id: &str, h: &str, g: &str) -> Result<V> {
     Ok(evidence)
 }
 
-pub(super) fn readable(root: &Dir, id: &str, h: &str, g: &str) -> Result<()> {
-    if live(root, id, h, g).is_err() {
-        ensure(
-            membership(root, id, h, g)?["state"] == "complete",
-            "CONFLICT",
-        )?;
-    }
-    Ok(())
-}
-
-fn recognized(parts: &[&str]) -> bool {
-    let decimal = |s: &str| s.parse::<u64>().is_ok_and(|n| n.to_string() == s);
-    let hashed = |s: &str, count: usize| {
-        let Some(s) = s.strip_suffix(".json") else {
-            return false;
-        };
-        let mut fields = s.split('-');
-        (0..count).all(|_| fields.next().is_some_and(decimal))
-            && fields.next().is_some_and(|x| sha(&json!(x)).is_ok())
-            && fields.next().is_none()
-    };
-    match parts {
-        ["objects", "record.json" | "content" | "cover"] => true,
-        ["sidecars", dev, rest @ ..] if uuid(&json!(dev)).is_ok() => match rest {
-            ["position.json"] => true,
-            ["sealed", k] => hashed(k, 1),
-            ["tails", ord, k] => decimal(ord) && hashed(k, 2),
-            _ => false,
-        },
-        _ => false,
-    }
-}
-fn walk(d: &Dir, path: &str, out: &mut BTreeMap<String, V>) -> Result<()> {
-    ensure(path.split('/').count() <= 5, "UNSAFE_PATH")?;
-    for e in d.entries()? {
-        let name = e?;
-        let p = format!("{path}/{name}");
-        if recognized(&p.split('/').collect::<Vec<_>>()) {
-            let (hash, n) = transfer(d.file(&name)?, io::sink())?;
-            ensure(out.len() < 65536, "LIMIT")?;
-            out.insert(p, json!({"sha256":hash,"length":n}));
-        } else {
-            walk(&d.sub(&name)?, &p, out)?;
-        }
-    }
-    Ok(())
-}
 // Gated stores have one shared metadata envelope per generation. The manifest
 // names its logical part, never a client-selected path or a profile directory.
 const METADATA: &str = "sidecars/metadata.json";
-fn inventory(root: &Dir, h: &str, g: &str, gated: bool) -> Result<BTreeMap<String, V>> {
+fn inventory(root: &Dir, h: &str, g: &str) -> Result<BTreeMap<String, V>> {
     let mut map = BTreeMap::new();
-    for ns in ["objects", "sidecars"] {
-        if gated && ns == "sidecars" {
-            let sidecars = root.sub(ns)?;
-            let name = format!("{h}.{g}.json");
-            if sidecars.exists(&name)? {
-                let (hash, n) = transfer(sidecars.file(&name)?, io::sink())?;
-                map.insert(METADATA.to_owned(), json!({"sha256":hash,"length":n}));
-            }
-            continue;
+    let key = format!("{h}.{g}");
+    let objects = root.sub("objects")?;
+    if objects.exists(&key)? {
+        let dir = objects.sub(&key)?;
+        for entry in dir.entries()? {
+            let name = entry?;
+            ensure(
+                matches!(name.as_str(), "content" | "cover" | "record.json"),
+                "UNSAFE_PATH",
+            )?;
+            let (hash, n) = transfer(dir.file(&name)?, io::sink())?;
+            map.insert(format!("objects/{name}"), json!({"sha256":hash,"length":n}));
         }
-        let dir = if ns == "objects" {
-            root.descend(&[ns, &format!("{h}.{g}")], false)
-        } else {
-            root.descend(&[ns, h, g], false)
-        };
-        match dir {
-            Ok(d) => walk(&d, ns, &mut map)?,
-            Err(Fault("NOT_FOUND")) => {}
-            Err(e) => return Err(e),
-        }
+    }
+    let sidecars = root.sub("sidecars")?;
+    let name = format!("{key}.json");
+    if sidecars.exists(&name)? {
+        let (hash, n) = transfer(sidecars.file(&name)?, io::sink())?;
+        map.insert(METADATA.to_owned(), json!({"sha256":hash,"length":n}));
     }
     Ok(map)
 }
+
 fn remove(root: &Dir, h: &str, g: &str, paths: &BTreeMap<String, V>) -> Result<()> {
+    let key = format!("{h}.{g}");
+    let metadata = format!("{key}.json");
     for (path, v) in paths {
-        let mut p: Vec<_> = path.split('/').collect();
-        let mut file = p.pop().ok_or(Fault("BAD_JSON"))?;
-        let key = format!("{h}.{g}");
-        let metadata;
-        if path == METADATA {
-            metadata = format!("{key}.json");
-            file = &metadata;
-        } else if p[0] == "objects" {
-            p.insert(1, &key);
-        } else {
-            p.splice(1..1, [h, g]);
-        }
-        let d = root.descend(&p, false)?;
+        let (d, file) = match path.as_str() {
+            METADATA => (root.sub("sidecars")?, metadata.as_str()),
+            "objects/content" | "objects/cover" | "objects/record.json" => (
+                root.descend(&["objects", &key], false)?,
+                &path["objects/".len()..],
+            ),
+            _ => return Err(Fault("UNSAFE_PATH")),
+        };
         check_file(&d.file(file)?, sha(&v["sha256"])?, number(&v["length"])?)?;
         d.unlink_confirmed(file)?;
     }
     Ok(())
 }
+
 pub(super) fn destructive(
     root: &Dir,
     id: &str,
     op: &str,
     a: &V,
     cmd: &str,
-    grant: Option<&gate::Grant>,
+    grant: &gate::Grant,
 ) -> Result<V> {
-    if grant.is_some() {
-        // Four shared parts at most, so the complete scope always fits inline.
-        match cmd {
-            "delete" => fields(a, &["scope", "confirmation"])?,
-            "status" => fields(a, &["scope"])?,
-            "commit" if a["finalizeOnly"] == true => fields(a, &["scope", "finalizeOnly"])?,
-            _ => return Err(Fault("DENIED")),
-        }
-        ensure(
-            a["scope"]["action"] == "delete" && a["scope"]["retained"] == json!([]),
-            "DENIED",
-        )?;
-        let local = a["scope"]["localEffects"]
-            .as_array()
-            .ok_or(Fault("BAD_JSON"))?;
-        ensure(
-            local.len() <= 1 && local.iter().all(|v| sha(v).is_ok()),
-            "BAD_JSON",
-        )?;
-        ensure(!root.sub("staging")?.exists(op)?, "CONFLICT")?;
-    } else {
-        fields(
-            a,
-            &["scope", "manifestDigest", "confirmation", "finalizeOnly"],
-        )?;
+    // Four shared parts at most, so the complete scope always fits inline.
+    match cmd {
+        "delete" => fields(a, &["scope", "confirmation"])?,
+        "status" => fields(a, &["scope"])?,
+        "commit" if a["finalizeOnly"] == true => fields(a, &["scope", "finalizeOnly"])?,
+        _ => return Err(Fault("DENIED")),
     }
-    let staged;
-    let scope = if let Some(v) = a.get("manifestDigest") {
-        ensure(a.get("scope").is_none(), "BAD_JSON")?;
-        let hash = sha(v)?;
-        let j = root.descend(&["operations", op], false)?;
-        ensure(j.json("manifest.verified")?["sha256"] == hash, "CONFLICT")?;
-        let mut b = Vec::new();
-        let limit = 16 * 1024 * 1024;
-        root.descend(&["staging", op], false)?
-            .file("manifest")?
-            .take(limit + 1)
-            .read_to_end(&mut b)?;
-        ensure(digest(&b) == hash, "HASH_MISMATCH")?;
-        staged = parse_limit(&b, limit as usize)?;
-        &staged
-    } else {
-        &a["scope"]
-    };
+    ensure(
+        a["scope"]["action"] == "delete" && a["scope"]["retained"] == json!([]),
+        "DENIED",
+    )?;
+    let local = a["scope"]["localEffects"]
+        .as_array()
+        .ok_or(Fault("BAD_JSON"))?;
+    ensure(
+        local.len() <= 1 && local.iter().all(|v| sha(v).is_ok()),
+        "BAD_JSON",
+    )?;
+    ensure(!root.sub("staging")?.exists(op)?, "CONFLICT")?;
+    let scope = &a["scope"];
     fields(
         scope,
         &[
@@ -332,8 +259,6 @@ pub(super) fn destructive(
     let g = uuid(&scope["generationId"])?;
     let expected = number(&scope["expectedRevision"])?;
     let rev = root.revision()?;
-    let deleting = scope["action"] == "delete";
-    ensure(deleting || scope["action"] == "cleanup", "BAD_JSON")?;
     ensure(
         scope["libraryId"] == id
             && scope["operationId"] == op
@@ -341,7 +266,7 @@ pub(super) fn destructive(
         "CONFLICT",
     )?;
     let hash = digest(&canonical(scope));
-    if grant.is_some() && cmd == "delete" {
+    if cmd == "delete" {
         ensure(a["confirmation"] == hash, "CONFIRM_REQUIRED")?;
     }
     let ops = root.sub("operations")?;
@@ -361,11 +286,7 @@ pub(super) fn destructive(
                 return Ok(v);
             }
         } else {
-            let marker = if grant.is_some() {
-                "issuer.json"
-            } else {
-                "manifest.verified"
-            };
+            let marker = "issuer.json";
             ensure(
                 !inspect && !finalize && j.entries()?.all(|k| k.is_ok_and(|name| name == marker)),
                 "CONFLICT",
@@ -377,25 +298,14 @@ pub(super) fn destructive(
     let c = chain(root, id, h)?;
     let t = &scope["tombstone"];
     let retired = c.retired.get(g);
-    let files = inventory(root, h, g, grant.is_some())?;
+    let files = inventory(root, h, g)?;
     // Recheck the issuing device after hashing the generation and before any
     // journal, fence, or revision change, including a recovery-only command.
-    if let Some(grant) = grant {
-        grant.authorize(root, id)?;
-    }
+    grant.authorize(root, id)?;
     let approved = scope["files"].as_object().ok_or(Fault("BAD_JSON"))?;
-    // Recovery retires exactly one damaged generation. No path is approved for unlink.
-    let retain = deleting && scope["retained"] == json!(["generation"]);
-    let same = if retain {
-        approved.is_empty() && scope["localEffects"] == json!([])
-    } else {
-        files.len() == approved.len() && files.iter().all(|(p, v)| approved.get(p) == Some(v))
-    };
-    let committed = if deleting {
-        retired == Some(t)
-    } else {
-        files.is_empty()
-    };
+    let same =
+        files.len() == approved.len() && files.iter().all(|(p, v)| approved.get(p) == Some(v));
+    let committed = retired == Some(t);
     if inspect {
         return Ok(
             json!({"state":if committed{"published"}else{"indeterminate"},"scopeDigest":hash}),
@@ -410,10 +320,7 @@ pub(super) fn destructive(
                 // still clean. Only abort the original intent. Never extend its
                 // confirmation to the new metadata or enter the unlink path.
                 ensure(
-                    grant.is_some()
-                        && deleting
-                        && !retain
-                        && rev % 2 == 0
+                    rev % 2 == 0
                         && retired.is_none()
                         && files.contains_key(METADATA)
                         && files
@@ -443,17 +350,11 @@ pub(super) fn destructive(
         )?;
         unique_intent(&ops, op, expected)?;
         ensure(
-            // Retirement preserves the complete generation. Finalization only reconciles
-            // the exact fence and receipt and must never enter the unlink path.
-            ((retain && same) || files.iter().all(|(p, v)| approved.get(p) == Some(v)))
-                && (if deleting {
-                    committed || (retired.is_none() && same)
-                } else {
-                    retired == Some(t)
-                }),
+            files.iter().all(|(p, v)| approved.get(p) == Some(v))
+                && (committed || (retired.is_none() && same)),
             "INDETERMINATE",
         )?;
-        if deleting && committed {
+        if committed {
             root.descend(&["lifecycle", h], false)?.sync()?;
         }
     } else {
@@ -462,110 +363,81 @@ pub(super) fn destructive(
             "CONFIRM_REQUIRED",
         )?;
         ensure(expected == rev && rev % 2 == 0, "STALE")?;
+        ensure(same && !files.is_empty(), "CONFLICT")?;
+        let record = sha(&scope["recordDigest"])?;
+        let rec = live(root, id, h, g)?;
+        let cover = rec
+            .get("cover")
+            .map(|c| json!({"sha256":c["sha256"],"length":c["length"]}));
+        ensure(files.get("objects/cover") == cover.as_ref(), "CONFLICT")?;
         ensure(
-            scope["localEffects"].is_array()
-                && (retain || scope["retained"] == json!([]))
-                && same
-                && !files.is_empty(),
+            digest(&canonical(&rec)) == record
+                && files
+                    .get("objects/content")
+                    .is_some_and(|v| v["sha256"] == h),
             "CONFLICT",
         )?;
-        let record = sha(&scope["recordDigest"])?;
-        if deleting {
-            if retain {
-                let evidence = membership(root, id, h, g)?;
-                ensure(
-                    evidence["state"] == "missingReceipt" && evidence["recordDigest"] == record,
-                    "CONFLICT",
-                )?;
-            } else {
-                let rec = live(root, id, h, g)?;
-                if grant.is_some() {
-                    let cover = rec
-                        .get("cover")
-                        .map(|c| json!({"sha256":c["sha256"],"length":c["length"]}));
-                    ensure(files.get("objects/cover") == cover.as_ref(), "CONFLICT")?;
-                }
-                ensure(
-                    digest(&canonical(&rec)) == record && files["objects/content"]["sha256"] == h,
-                    "CONFLICT",
-                )?;
-            }
-            fields(
-                t,
-                &[
-                    "libraryId",
-                    "generationId",
-                    "sha256",
-                    "operationId",
-                    "recordDigest",
-                    "deviceId",
-                    "eventId",
-                    "acceptedAtMillis",
-                    "predecessorTombstoneDigest",
-                ],
-            )?;
-            ensure(
-                t["libraryId"] == id
-                    && t["sha256"] == h
-                    && t["generationId"] == g
-                    && t["operationId"] == op
-                    && t["recordDigest"] == record
-                    && t.get("predecessorTombstoneDigest") == Some(&c.head),
-                "CONFLICT",
-            )?;
-            number(&t["acceptedAtMillis"])?;
-            uuid(&t["deviceId"])?;
-            uuid(&t["eventId"])?;
-        } else {
-            let dead = retired.ok_or(Fault("CONFLICT"))?;
-            ensure(dead["recordDigest"] == record && t == dead, "CONFLICT")?;
-        }
+        fields(
+            t,
+            &[
+                "libraryId",
+                "generationId",
+                "sha256",
+                "operationId",
+                "recordDigest",
+                "deviceId",
+                "eventId",
+                "acceptedAtMillis",
+                "predecessorTombstoneDigest",
+            ],
+        )?;
+        ensure(
+            t["libraryId"] == id
+                && t["sha256"] == h
+                && t["generationId"] == g
+                && t["operationId"] == op
+                && t["recordDigest"] == record
+                && t.get("predecessorTombstoneDigest") == Some(&c.head),
+            "CONFLICT",
+        )?;
+        number(&t["acceptedAtMillis"])?;
+        uuid(&t["deviceId"])?;
+        uuid(&t["eventId"])?;
         unique_intent(&ops, op, expected)?;
         // Invalid or stale confirmations must leave no journal. The root
         // lock spans this check, issuer binding, and the entire deletion.
-        if let Some(grant) = grant
-            && !ops.exists(op)?
-        {
+        if !ops.exists(op)? {
             grant.bind_delete(root, op, &intent)?;
         }
         let j = ops.dir(op)?;
         j.lock_operation()?;
-        if grant.is_some() {
-            // Stage drops the publication lock before it receives bytes. Check
-            // again under the operation lock before reserving this operation.
-            ensure(!root.sub("staging")?.exists(op)?, "CONFLICT")?;
-        }
+        // Stage drops the publication lock before it receives bytes. Check
+        // again under the operation lock before reserving this operation.
+        ensure(!root.sub("staging")?.exists(op)?, "CONFLICT")?;
         if !j.exists("intent.json")? {
             j.put("intent.json", &canonical(&intent))?;
         }
         root.advance(expected)?;
-        if deleting {
-            let d = root.descend(&["lifecycle", h], true)?;
-            let bytes = canonical(t);
-            point("tombstone")?;
-            d.put(&format!("{}.json", digest(&bytes)), &bytes)?;
-            ensure(
-                chain(root, id, h)?.retired.get(g) == Some(t),
-                "INDETERMINATE",
-            )?;
-            point("tombstoned")?;
-        }
-        // Partial failure never rolls back the retirement. Explicit cleanup must
-        // enumerate remaining names again and obtain a new confirmation.
-        if !retain && remove(root, h, g, &files).is_err() {
+        let d = root.descend(&["lifecycle", h], true)?;
+        let bytes = canonical(t);
+        point("tombstone")?;
+        d.put(&format!("{}.json", digest(&bytes)), &bytes)?;
+        ensure(
+            chain(root, id, h)?.retired.get(g) == Some(t),
+            "INDETERMINATE",
+        )?;
+        point("tombstoned")?;
+        // Partial failure never rolls back the retirement.
+        if remove(root, h, g, &files).is_err() {
             return finish(root, op, expected, &hash, "removalPending");
         }
     }
-    let state = if finalize && deleting && !committed {
+    let state = if finalize && !committed {
         "aborted"
-    } else if retain {
-        "retained"
     } else if finalize && !files.is_empty() {
         "removalPending"
-    } else if deleting {
-        "tombstoned"
     } else {
-        "complete"
+        "tombstoned"
     };
     finish(root, op, expected, &hash, state)
 }

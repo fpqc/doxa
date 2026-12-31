@@ -190,7 +190,14 @@ def parity(f):
         delete(f, f.roles[role], f.args, deny=True)
     denied = [dict(scope=f.scope), dict(f.args, confirmation="0" * 64)]
     parts = f.scope["files"]
-    for wrong in (dict(f.scope, expectedRevision=0), dict(f.scope, rootId="0-0"),
+    unexpected = f.bundle / "unexpected"
+    unexpected.mkdir()
+    try:
+        delete(f, f.writer, f.args, deny=True)
+        assert unexpected.is_dir()
+    finally:
+        unexpected.rmdir()
+    for wrong in (dict(f.scope, expectedRevision=0), dict(f.scope, retained=["generation"]), dict(f.scope, rootId="0-0"),
                   dict(f.scope, files={k: v for k, v in parts.items() if k != "sidecars/metadata.json"}),
                   dict(f.scope, files={**parts, "profiles/progress.json": descriptor(b"")}),
                   dict(f.scope, tombstone=dict(f.scope["tombstone"], generationId=v7()))):
