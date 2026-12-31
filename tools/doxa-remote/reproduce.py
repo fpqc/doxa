@@ -103,6 +103,7 @@ def build(base, identity, test=True):
             sp.run([*prefix,binary,"--version"],check=True,stdout=sp.DEVNULL)
             sp.run(["python3","test.py",*prefix,binary],check=True)
             sp.run(["python3","events_test.py",*prefix,binary],check=True)
+            sp.run(["python3","gate_smoke.py",target,binary],check=True)
         files[target] = dict(sha256=digest(binary),length=binary.stat().st_size)
     manifest = dict(sourceDigest=identity, compiler=rust, protocol="1.0", version="0.1.0", targets=files)
     (base/"manifest.json").write_text(json.dumps(manifest,sort_keys=True,indent=2)+"\n")

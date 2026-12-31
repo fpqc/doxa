@@ -54,6 +54,15 @@ jobs:
           ./gradlew -I tools/scripts/ci_repositories.gradle --continue --max-workers=2 \
             :compose-content:testDebugUnitTest :shared:testAndroidHostTest :app:testLibreDebugUnitTest \
             :cloud-library:checkCatalogInterop :cloud-library:test
+      - name: Exercise the packaged Cloud Librarian on x86-64, ARM64 and ARMv7
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --no-install-recommends -y qemu-system-arm cpio
+          bash tools/doxa-remote/prepare-gate-vm.sh
+          assets=app/build/generated/doxaRemote/assets/doxa-remote
+          for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf; do
+            python3 -B tools/doxa-remote/gate_smoke.py "$target" "$assets/$target"
+          done
       - &reports
         name: Upload failure reports
         if: failure()

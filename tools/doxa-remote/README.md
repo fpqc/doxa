@@ -10,6 +10,21 @@ Libre packages the schema 4 gate from the checked-out compiler inputs. `reproduc
 
 Run `:cloud-library:checkCatalogInterop` on x86-64 Linux to exercise the packaged executable with a disposable v4 gate, enrollment and the existing catalog fixture.
 
+## Check all three gate executables
+
+Full reproduction and CI run [the gate smoke test](gate_smoke.py) on x86-64 Linux and in two disposable, networkless ARM Linux guests. Each run checks a pending grant refusal, activation, publication, revision and an exact read-back. ARMv7 runs in the ARM64 kernel’s 32-bit compatibility mode. These tests do not cover physical Raspberry Pi hardware. User-mode QEMU can report the emulator’s inode for `/proc/self/exe`, which fails the helper’s executable identity check.
+
+Before full reproduction, put `qemu-system-aarch64` (Ubuntu package `qemu-system-arm`) and `cpio` on PATH. Run `bash prepare-gate-vm.sh` once with curl and dpkg-deb. This verifies two Ubuntu ARM64 package hashes and extracts a kernel and static BusyBox into `$DOXA_GATE_VM` (default `~/.doxa-2a/gate-vm`). No guest files go into Doxa. Ordinary Android packaging stays offline and requires no VM.
+
+To repeat the CI check after packaging, run from this directory.
+
+```sh
+assets=../../app/build/generated/doxaRemote/assets/doxa-remote
+for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl armv7-unknown-linux-musleabihf; do
+  python3 -B gate_smoke.py "$target" "$assets/$target" || exit 1
+done
+```
+
 ## Reproduce the helper build
 
 Use an x86-64 Linux host with Python 3.11+, a working host C linker, readelf and qemu-arm and qemu-aarch64 with openat2 support (tested with QEMU 10.2.1). Keep build outputs and temporary directories on a Linux filesystem. Check space on the volume holding the WSL virtual disk too. Run here, without root. The current compiler commit is checked in reproduce.py. Use a dedicated Cargo home.
