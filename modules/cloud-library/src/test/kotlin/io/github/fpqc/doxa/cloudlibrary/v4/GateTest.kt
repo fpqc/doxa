@@ -107,7 +107,9 @@ class GateTest {
             assertEquals(setOf("stat", "list", "scan", "hash", "read", "status", "stage", "commit", "delete"),
                 Command.entries.map { it.wire }.toSet())
             assertThrows(SetupFailure::class.java) {
-                client.request(Command.READ, buildJsonObject { put("kind", "segment") })
+                client.request(Command.READ, buildJsonObject {
+                    put("kind", "segment"); put("sha256", "a".repeat(64)); put("generationId", Uuid.generateV7().toString())
+                }, output = ByteArrayOutputStream())
             }
             assertThrows(SetupFailure::class.java) {
                 client.request(Command.STAGE, buildJsonObject { put("kind", "catalog") }, id(), byteArrayOf().inputStream())
