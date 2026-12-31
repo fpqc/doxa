@@ -85,3 +85,21 @@ tasks.register("preparePixelSftp") {
     val target = layout.buildDirectory.file("stage4-classpath")
     doLast { target.get().asFile.writeText(pixelClasspath.asPath) }
 }
+
+// Explicit Linux release rehearsal. Keep the previous verified assets before staging a new helper.
+tasks.test { exclude("**/PreviousHandoff*.class") }
+tasks.register<Test>("checkPreviousHandoff") {
+    description = "Rehearse Owner withdrawal with the previous bundle and reactivation with the current bundle"
+    dependsOn(":app:stageLibreRemote")
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    filter { includeTestsMatching("*.PreviousHandoff") }
+    val previous = rootProject.file(providers.gradleProperty("previousHelperAssets").getOrElse("build/handoffV1/previous"))
+    val current = rootProject.file("app/build/generated/doxaRemote/assets/doxa-remote")
+    inputs.dir(previous)
+    inputs.dir(current)
+    systemProperty("doxa.previous.assets", previous.absolutePath)
+    systemProperty("doxa.catalog.fixture.assets", current.absolutePath)
+    environment("DOXA_GATE_BINARY", current.resolve("x86_64-unknown-linux-musl").absolutePath)
+    outputs.upToDateWhen { false }
+}
