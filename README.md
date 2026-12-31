@@ -57,7 +57,9 @@ To update Libre, install the newer APK over your existing copy. Uninstalling fir
 
 ## Why Doxa?
 
-Doxa began as a fork of [Episteme Reader](https://github.com/Aryan-Raj3112/episteme). Plato had a much higher opinion of **epistēmē** (knowledge) than of **doxa** (what ordinary people think). Frankly though, we think Plato was useless and don't care about his terrible ideas, whence came the name of our humble software.
+Doxa began as a fork of [Episteme Reader](https://github.com/Aryan-Raj3112/episteme).
+
+Plato loved to talk up what the ancient Greeks called **Epistēmē**, justified true belief, that is to say knowledge, while doing down what the ancients called **Doxa**, conventional wisdom and popular belief, in other words, the opinions of the ordinary people.  Frankly though, we think Plato was useless and don't care about his terrible ideas, whence came the name of our humble software. Current builds require Android 15 (API 35) or later.
 
 ---
 
