@@ -83,7 +83,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1582,268 +1581,24 @@ internal fun PaginatedReaderContent(
                                             )
                                         }
 
-                                        is TableBlock -> {
-                                            Column(modifier = paddingModifier) {
-                                                val stackRows = block.shouldStackRowsForNarrowPagination()
-                                                val rowsForLayout = if (stackRows) {
-                                                    block.rowsForNarrowPaginationLayout()
-                                                } else {
-                                                    block.rows
-                                                }
-                                                rowsForLayout.forEachIndexed { rowIndex, tableRow ->
-                                                    val rowTextChars = tableRow.sumOf { rowCell ->
-                                                        rowCell.content.sumOf { it.androidEpubTextCharCount() }
-                                                    }
-                                                    val rowDiagnosticModifier =
-                                                        if (cutoffDiagnosticsEnabled) {
-                                                            Modifier.onGloballyPositioned { coordinates ->
-                                                                logAndroidEpubRenderedTablePartIfNeeded(
-                                                                    pageIndex = bookPageIndex,
-                                                                    tableBlockIndex = block.blockIndex,
-                                                                    partKind = "row",
-                                                                    rowIndex = rowIndex,
-                                                                    cellIndex = null,
-                                                                    coordinates = coordinates,
-                                                                    pageContentBounds = pageContentBoundsProvider(),
-                                                                    stackRows = stackRows,
-                                                                    tableExpectedHeightPx = block.expectedHeight,
-                                                                    rowCount = rowsForLayout.size,
-                                                                    textChars = rowTextChars,
-                                                                    paddingTopPx = 0,
-                                                                    paddingBottomPx = 0,
-                                                                    isLikelySpeakerCell = false,
-                                                                    diagnosticsContext = cutoffDiagnosticsContext,
-                                                                    signatureAlreadyLogged = { signature ->
-                                                                        cutoffLogSignatures[signature] == true
-                                                                    },
-                                                                    markSignatureLogged = { signature ->
-                                                                        cutoffLogSignatures[signature] = true
-                                                                    }
-                                                                )
-                                                            }
-                                                        } else {
-                                                            Modifier
-                                                        }
-                                                    ReaderTableRow(tableRow, stackRows, rowDiagnosticModifier) {
-                                                        tableRow.forEachIndexed { cellIndex, cell ->
-                                                            val cellStyle = cell.style.blockStyle
-                                                            val alignment =
-                                                                if (stackRows) {
-                                                                    Alignment.Start
-                                                                } else {
-                                                                    when (cell.style.paragraphStyle.textAlign) {
-                                                                        TextAlign.Center -> Alignment.CenterHorizontally
-                                                                        TextAlign.End -> Alignment.End
-                                                                        else -> Alignment.Start
-                                                                    }
-                                                                }
-
-                                                            val stackedCellTopPadding = cellStyle.padding.top.coerceAtLeast(0.dp)
-                                                            val cellTextChars = cell.content.sumOf { it.androidEpubTextCharCount() }
-                                                            val cellPaddingTopPx = with(density) { cellStyle.padding.top.coerceAtLeast(0.dp).roundToPx() }
-                                                            val cellPaddingBottomPx = with(density) { cellStyle.padding.bottom.coerceAtLeast(0.dp).roundToPx() }
-                                                            val cellDiagnosticModifier =
-                                                                if (cutoffDiagnosticsEnabled) {
-                                                                    Modifier.onGloballyPositioned { coordinates ->
-                                                                        logAndroidEpubRenderedTablePartIfNeeded(
-                                                                            pageIndex = bookPageIndex,
-                                                                            tableBlockIndex = block.blockIndex,
-                                                                            partKind = "cell",
-                                                                            rowIndex = rowIndex,
-                                                                            cellIndex = cellIndex,
-                                                                            coordinates = coordinates,
-                                                                            pageContentBounds = pageContentBoundsProvider(),
-                                                                            stackRows = stackRows,
-                                                                            tableExpectedHeightPx = block.expectedHeight,
-                                                                            rowCount = rowsForLayout.size,
-                                                                            textChars = cellTextChars,
-                                                                            paddingTopPx = cellPaddingTopPx,
-                                                                            paddingBottomPx = cellPaddingBottomPx,
-                                                                            isLikelySpeakerCell = cell.isLikelyDramaSpeakerCell(),
-                                                                            diagnosticsContext = cutoffDiagnosticsContext,
-                                                                            signatureAlreadyLogged = { signature ->
-                                                                                cutoffLogSignatures[signature] == true
-                                                                            },
-                                                                            markSignatureLogged = { signature ->
-                                                                                cutoffLogSignatures[signature] = true
-                                                                            }
-                                                                        )
-                                                                    }
-                                                                } else {
-                                                                    Modifier
-                                                                }
-                                                            val cellModifier =
-                                                                Modifier
-                                                                    .then(
-                                                                        if (cellStyle.backgroundColor.isSpecified) {
-                                                                            Modifier.background(
-                                                                                cellStyle.backgroundColor
-                                                                            )
-                                                                        } else {
-                                                                            Modifier
-                                                                        }
-                                                                    )
-                                                                    .drawCssBorders(
-                                                                        cellStyle,
-                                                                        density
-                                                                    ).padding(
-                                                                        start = if (stackRows) 0.dp else cellStyle.padding.left.coerceAtLeast(
-                                                                            0.dp
-                                                                        ),
-                                                                        top = if (stackRows) stackedCellTopPadding else cellStyle.padding.top.coerceAtLeast(
-                                                                            0.dp
-                                                                        ),
-                                                                        end = if (stackRows) 0.dp else cellStyle.padding.right.coerceAtLeast(
-                                                                            0.dp
-                                                                        ),
-                                                                        bottom = if (stackRows) 0.dp else cellStyle.padding.bottom.coerceAtLeast(
-                                                                            0.dp
-                                                                        )
-                                                                    )
-                                                                    .then(cellDiagnosticModifier)
-
-                                                            Column(
-                                                                modifier = cellModifier.wrapContentHeight(Alignment.Top),
-                                                                horizontalAlignment = alignment
-                                                            ) {
-                                                                val cellTextStyle =
-                                                                    if (cell.isHeader) {
-                                                                        textStyle.copy(
-                                                                            fontWeight = FontWeight.Bold
-                                                                        )
-                                                                    } else {
-                                                                        textStyle
-                                                                    }
-                                                                val renderedCellTextStyle = if (stackRows) {
-                                                                    cellTextStyle.copy(textAlign = TextAlign.Left)
-                                                                } else {
-                                                                    cellTextStyle
-                                                                }
-                                                                val cellContentForRender = if (stackRows) {
-                                                                    cell.contentForStackedPaginationMeasurement()
-                                                                } else {
-                                                                    cell.content
-                                                                }
-
-                                                                cellContentForRender.forEach { blockInCell ->
-                                                                    when (blockInCell) {
-                                                                        is ParagraphBlock -> {
-                                                                            LinkAwareText(
-                                                                                text = if (stackRows) blockInCell.content.withParagraphTextAlignStart() else blockInCell.content,
-                                                                                style = renderedCellTextStyle,
-                                                                                modifier = Modifier.fillMaxWidth(),
-                                                                                isDarkTheme = isDarkTheme,
-                                                                                themeBackgroundColor = effectiveBg,
-                                                                                themeTextColor = effectiveText,
-                                                                                onLinkClick = onLinkClickCallback,
-                                                                                onGeneralTap = onGeneralTapCallback,
-                                                                                wrapDiagnosticsContext = "page=${bookPageIndex + 1} source=table_cell tableBlock=${block.blockIndex} row=$rowIndex cell=$cellIndex cellBlock=${blockInCell.blockIndex}"
-                                                                            )
-                                                                        }
-
-                                                                        is HeaderBlock -> {
-                                                                            LinkAwareText(
-                                                                                text = if (stackRows) blockInCell.content.withParagraphTextAlignStart() else blockInCell.content,
-                                                                                style = renderedCellTextStyle.copy(
-                                                                                    fontWeight = FontWeight.Bold
-                                                                                ),
-                                                                                modifier = Modifier.fillMaxWidth(),
-                                                                                isDarkTheme = isDarkTheme,
-                                                                                themeBackgroundColor = effectiveBg,
-                                                                                themeTextColor = effectiveText,
-                                                                                onLinkClick = onLinkClickCallback,
-                                                                                onGeneralTap = onGeneralTapCallback,
-                                                                                wrapDiagnosticsContext = "page=${bookPageIndex + 1} source=table_cell tableBlock=${block.blockIndex} row=$rowIndex cell=$cellIndex cellBlock=${blockInCell.blockIndex}"
-                                                                            )
-                                                                        }
-
-                                                                        is ListItemBlock -> {
-                                                                            Row(
-                                                                                verticalAlignment = Alignment.Top
-                                                                            ) {
-                                                                                val itemMarker = blockInCell.itemMarker
-                                                                                if (itemMarker != null) {
-                                                                                    Text(
-                                                                                        text = itemMarker,
-                                                                                        style = renderedCellTextStyle,
-                                                                                        modifier = Modifier.padding(
-                                                                                            end = 4.dp
-                                                                                        )
-                                                                                    )
-                                                                                }
-                                                                                LinkAwareText(
-                                                                                    text = if (stackRows) blockInCell.content.withParagraphTextAlignStart() else blockInCell.content,
-                                                                                    style = renderedCellTextStyle,
-                                                                                    modifier = Modifier.weight(
-                                                                                        1f
-                                                                                    ),
-                                                                                    isDarkTheme = isDarkTheme,
-                                                                                    themeBackgroundColor = effectiveBg,
-                                                                                    themeTextColor = effectiveText,
-                                                                                    onLinkClick = onLinkClickCallback,
-                                                                                    onGeneralTap = onGeneralTapCallback,
-                                                                                    wrapDiagnosticsContext = "page=${bookPageIndex + 1} source=table_cell tableBlock=${block.blockIndex} row=$rowIndex cell=$cellIndex cellBlock=${blockInCell.blockIndex}"
-                                                                                )
-                                                                            }
-                                                                        }
-
-                                                                        is SpacerBlock -> {
-                                                                            Spacer(
-                                                                                modifier = Modifier.fillMaxWidth()
-                                                                                    .height(
-                                                                                        blockInCell.height
-                                                                                    )
-                                                                                    .drawCssBorders(
-                                                                                        blockInCell.style,
-                                                                                        density
-                                                                                    )
-                                                                            )
-                                                                        }
-
-                                                                        is ImageBlock -> if (!hideImages) {
-                                                                            AsyncImage(
-                                                                                model = Builder(
-                                                                                    LocalContext.current
-                                                                                ).data(
-                                                                                    File(
-                                                                                        blockInCell.path
-                                                                                    )
-                                                                                )
-                                                                                    .build(),
-                                                                                contentDescription = blockInCell.altText,
-                                                                                contentScale = imageContentScale(blockInCell.style),
-                                                                                modifier = tableCellImageModifier(
-                                                                                    block = blockInCell,
-                                                                                    density = density,
-                                                                                    imageSizeMultiplier = imageSizeMultiplier
-                                                                                ),
-                                                                                colorFilter = LocalEInkImageColorFilter.current
-                                                                            )
-                                                                        }
-
-                                                                        is TextContentBlock -> {
-                                                                            LinkAwareText(
-                                                                                text = if (stackRows) blockInCell.content.withParagraphTextAlignStart() else blockInCell.content,
-                                                                                style = renderedCellTextStyle,
-                                                                                modifier = Modifier.fillMaxWidth(),
-                                                                                isDarkTheme = isDarkTheme,
-                                                                                themeBackgroundColor = effectiveBg,
-                                                                                themeTextColor = effectiveText,
-                                                                                onLinkClick = onLinkClickCallback,
-                                                                                onGeneralTap = onGeneralTapCallback,
-                                                                                wrapDiagnosticsContext = "page=${bookPageIndex + 1} source=table_cell tableBlock=${block.blockIndex} row=$rowIndex cell=$cellIndex cellBlock=${blockInCell.blockIndex}"
-                                                                            )
-                                                                        }
-
-                                                                        else -> {}
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
+                                        is TableBlock -> PaginatedTable(
+                                            block = block,
+                                            modifier = paddingModifier,
+                                            placement = TablePlacement.PAGE,
+                                            pageIndex = bookPageIndex,
+                                            textStyle = textStyle,
+                                            density = density,
+                                            imageSizeMultiplier = imageSizeMultiplier,
+                                            hideImages = hideImages,
+                                            isDarkTheme = isDarkTheme,
+                                            background = effectiveBg,
+                                            foreground = effectiveText,
+                                            onLinkClick = onLinkClickCallback,
+                                            onGeneralTap = onGeneralTapCallback,
+                                            diagnostics = if (cutoffDiagnosticsEnabled) {
+                                                TableCutoffDiagnostics(pageContentBoundsProvider, cutoffDiagnosticsContext, cutoffLogSignatures)
+                                            } else null
+                                        )
                                     }
                                 }
                             }
@@ -2819,103 +2574,21 @@ internal fun RenderFlexChildBlock(
             )
         }
 
-        is TableBlock -> {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                val stackRows = childBlock.shouldStackRowsForNarrowPagination()
-                val rowsForLayout = if (stackRows) {
-                    childBlock.rowsForNarrowPaginationLayout()
-                } else {
-                    childBlock.rows
-                }
-                rowsForLayout.forEachIndexed { rowIndex, tableRow ->
-                    ReaderTableRow(tableRow, stackRows) {
-                        tableRow.forEachIndexed { cellIndex, cell ->
-                            val cellStyle = cell.style.blockStyle
-                            val stackedCellTopPadding = cellStyle.padding.top.coerceAtLeast(0.dp)
-                            val cellModifier = Modifier
-                                .then(
-                                    if (cellStyle.backgroundColor.isSpecified) Modifier.background(
-                                        cellStyle.backgroundColor
-                                    )
-                                    else Modifier
-                                )
-                                .drawCssBorders(cellStyle, density)
-                                .padding(
-                                    start = if (stackRows) 0.dp else cellStyle.padding.left.coerceAtLeast(
-                                        0.dp
-                                    ),
-                                    top = if (stackRows) stackedCellTopPadding else cellStyle.padding.top.coerceAtLeast(0.dp),
-                                    end = if (stackRows) 0.dp else cellStyle.padding.right.coerceAtLeast(
-                                        0.dp
-                                    ),
-                                    bottom = if (stackRows) 0.dp else cellStyle.padding.bottom.coerceAtLeast(
-                                        0.dp
-                                    )
-                                )
-
-                            val alignment = if (stackRows) {
-                                Alignment.Start
-                            } else {
-                                when (cell.style.paragraphStyle.textAlign) {
-                                    TextAlign.Center -> Alignment.CenterHorizontally
-                                    TextAlign.End -> Alignment.End
-                                    else -> Alignment.Start
-                                }
-                            }
-
-                            Column(
-                                modifier = cellModifier.wrapContentHeight(Alignment.Top),
-                                horizontalAlignment = alignment
-                            ) {
-                                val cellTextStyle =
-                                    if (cell.isHeader) textStyle.copy(fontWeight = FontWeight.Bold)
-                                    else textStyle
-                                val renderedCellTextStyle = if (stackRows) {
-                                    cellTextStyle.copy(textAlign = TextAlign.Left)
-                                } else {
-                                    cellTextStyle
-                                }
-                                val cellContentForRender = if (stackRows) {
-                                    cell.contentForStackedPaginationMeasurement()
-                                } else {
-                                    cell.content
-                                }
-
-                                cellContentForRender.forEach { blockInCell ->
-                                    if (blockInCell is TextContentBlock) {
-                                        LinkAwareText(
-                                            text = if (stackRows) blockInCell.content.withParagraphTextAlignStart() else blockInCell.content,
-                                            style = renderedCellTextStyle,
-                                            modifier = Modifier.fillMaxWidth(),
-                                            isDarkTheme = isDarkTheme,
-                                            themeBackgroundColor = themeBackgroundColor,
-                                            themeTextColor = themeTextColor,
-                                            onLinkClick = onLinkClickCallback,
-                                            onGeneralTap = onGeneralTapCallback,
-                                            wrapDiagnosticsContext = "page=${pageIndex + 1} source=flex_table_cell tableBlock=${childBlock.blockIndex} row=$rowIndex cell=$cellIndex cellBlock=${blockInCell.blockIndex}"
-                                        )
-                                    } else if (blockInCell is ImageBlock && !hideImages) {
-                                        AsyncImage(
-                                            model = Builder(LocalContext.current).data(
-                                                nativeVerticalImageModelData(blockInCell.path)
-                                            ).build(),
-                                            contentDescription = blockInCell.altText,
-                                            contentScale = imageContentScale(blockInCell.style),
-                                            modifier = tableCellImageModifier(
-                                                block = blockInCell,
-                                                density = density,
-                                                imageSizeMultiplier = imageSizeMultiplier
-                                            ),
-                                            colorFilter = LocalEInkImageColorFilter.current
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        is TableBlock -> PaginatedTable(
+            block = childBlock,
+            modifier = Modifier.fillMaxWidth(),
+            placement = TablePlacement.FLEX,
+            pageIndex = pageIndex,
+            textStyle = textStyle,
+            density = density,
+            imageSizeMultiplier = imageSizeMultiplier,
+            hideImages = hideImages,
+            isDarkTheme = isDarkTheme,
+            background = themeBackgroundColor,
+            foreground = themeTextColor,
+            onLinkClick = onLinkClickCallback,
+            onGeneralTap = onGeneralTapCallback
+        )
 
         is FlexContainerBlock -> {
             val content: @Composable () -> Unit = {
@@ -2958,35 +2631,6 @@ internal fun RenderFlexChildBlock(
             Timber.w(
                 "FlexContainerBlock child type still not supported: ${childBlock::class.simpleName}"
             )
-        }
-    }
-}
-
-/** Measure each cell once at the width the paginator used. Intrinsic height
- * queries cannot measure subcomposed children such as asynchronously loaded images. */
-@Composable
-private fun ReaderTableRow(
-    row: List<TableCell>,
-    stacked: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
-) {
-    Layout(content = content, modifier = modifier.fillMaxWidth()) { cells, constraints ->
-        val widths = if (constraints.hasBoundedWidth) {
-            tableCellWidthsPx(row, constraints.maxWidth, this, stacked)
-        } else null
-        val cellsOnPage = cells.mapIndexed { index, cell ->
-            val width = widths?.get(index)
-            cell.measure(constraints.copy(minWidth = width ?: 0, maxWidth = width ?: constraints.maxWidth, minHeight = 0))
-        }
-        val height = (cellsOnPage.maxOfOrNull { it.height } ?: 0).coerceIn(constraints.minHeight, constraints.maxHeight)
-        val width = if (widths == null) cellsOnPage.sumOf { it.width } else constraints.maxWidth
-        layout(width.coerceAtLeast(constraints.minWidth), height) {
-            var x = 0
-            cellsOnPage.forEach { cell ->
-                cell.placeRelative(x, 0)
-                x += cell.width
-            }
         }
     }
 }
