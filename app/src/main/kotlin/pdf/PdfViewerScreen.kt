@@ -8704,6 +8704,19 @@ private fun androidx.compose.foundation.layout.BoxScope.LegacyTextConversion(
     }
 }
 
+// A text edit replaces an element in the same snapshot list, often with the same ID.
+// The style, font label and paragraph controls must all read that replacement.
+internal class PdfTextDockSelection(boxes: List<PdfTextBox>, id: String?, defaults: TextStyleConfig) {
+    val box by derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) {
+        if (id == null) null else boxes.find { it.id == id }
+    }
+    val fontName by derivedStateOf {
+        val selected = box
+        if (id == null) defaults.fontName ?: defaults.fontPath?.let { File(it).nameWithoutExtension }
+        else selected?.fontName ?: selected?.fontPath?.let { File(it).nameWithoutExtension }
+    }
+}
+
 @Composable
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfTextDockLayer(
@@ -8806,9 +8819,12 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfTextDo
 
         // Page rich text is retired: the dock edits text boxes only. With no
         // box selected it shows the default style new boxes are created with.
-        val effectiveStyle by remember(selectedTextBoxId, textBoxes, toolSettings.textStyle, displayPageRatios, boxMaxWidthFloat) {
+        val selection = remember(selectedTextBoxId, textBoxes, toolSettings.textStyle) {
+            PdfTextDockSelection(textBoxes, selectedTextBoxId, toolSettings.textStyle)
+        }
+        val effectiveStyle by remember(selection, displayPageRatios, boxMaxWidthFloat, currentDensity) {
             derivedStateOf {
-                val box = textBoxes.find { it.id == selectedTextBoxId }
+                val box = selection.box
                 if (box != null) {
                     val pageRatio = displayPageRatios[box.pageIndex]
                     val estimatedPageHeightPx = if (pageRatio > 0) boxMaxWidthFloat / pageRatio else boxMaxWidthFloat
@@ -9135,23 +9151,14 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfTextDo
                         }
                     }
                 },
-                currentFontName = remember(selectedTextBoxId, textBoxes, toolSettings.textStyle) {
-                    if (selectedTextBoxId != null) {
-                        val box = textBoxes.find { it.id == selectedTextBoxId }
-                        box?.fontName ?: box?.fontPath?.let { File(it).nameWithoutExtension }
-                    } else {
-                        toolSettings.textStyle.fontName ?: toolSettings.textStyle.fontPath?.let { File(it).nameWithoutExtension }
-                    }
-                },
+                currentFontName = selection.fontName,
                 popupsBelowBar = popupsBelowBar,
                 dockLocation = textRenderLocation,
                 spinEnabled = !isTextDockDragging,
                 // Page rich text is retired: the paragraph row belongs to the
                 // selected text box only; hidden when nothing is selected.
-                paragraphState = selectedTextBoxId?.let { id ->
-                    textBoxes.find { it.id == id }?.let { box ->
-                        sharedPdfTextBoxDockState(box.text, box.paragraphs, surfaceState.textBoxSurfaceState.selectionFor(box))
-                    }
+                paragraphState = selection.box?.let { box ->
+                    sharedPdfTextBoxDockState(box.text, box.paragraphs, surfaceState.textBoxSurfaceState.selectionFor(box))
                 },
                 onNumberedListClick = {
                     surfaceState.textBoxSurfaceState.applyTextBoxListType(textBoxes, selectedTextBoxId, SharedPdfRichListType.NUMBERED)
