@@ -166,8 +166,6 @@ private data class FolderBookLocation(
     val canConfirmMissing: Boolean,
 )
 
-private const val BANNER_AUTO_DISMISS_MILLIS = 3_000L
-
 @kotlin.OptIn(ExperimentalSerializationApi::class)
 @UnstableApi
 open class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -203,8 +201,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val epubRecoveryMutex = Mutex()
     private val _temporaryExternalOpenFinished = Channel<Unit>(Channel.BUFFERED)
     val temporaryExternalOpenFinished = _temporaryExternalOpenFinished.receiveAsFlow()
-    private var bannerDismissJob: Job? = null
-    private var bannerDismissGeneration = 0L
     private var externalOpenedBookId: String? = null
     private var temporaryExternalSessionBookId: String? = null
     private val readerWrites = ReaderStateWrites(viewModelScope)
@@ -1101,14 +1097,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             }
         }
 
-        viewModelScope.launch {
-            _internalState
-                .map { it.bannerMessage }
-                .distinctUntilChanged()
-                .collect { banner ->
-                    scheduleBannerAutoDismiss(banner)
-                }
-        }
+        viewModelScope.launch { _internalState.expireBanners() }
 
         // Flush a pending reading position when the app leaves the foreground.
         // Without this, a process killed from the background would keep the
@@ -1469,7 +1458,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
         viewModelScope.launch {
             _internalState.update {
-                it.copy(isLoading = true, bannerMessage = BannerMessage(appContext.getString(R.string.banner_saving_pdf)))
+                it.copy(isLoading = true, bannerDelivery = BannerDelivery(appContext.getString(R.string.banner_saving_pdf)))
             }
             try {
                 withContext(Dispatchers.IO) {
@@ -1500,7 +1489,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     fun saveOriginalPdf(sourceUri: Uri, destUri: Uri) {
         viewModelScope.launch {
             _internalState.update {
-                it.copy(isLoading = true, bannerMessage = BannerMessage(appContext.getString(R.string.banner_saving_original_pdf)))
+                it.copy(isLoading = true, bannerDelivery = BannerDelivery(appContext.getString(R.string.banner_saving_original_pdf)))
             }
             try {
                 withContext(Dispatchers.IO) {
@@ -1547,7 +1536,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             annotationExports.prepare {
                 _internalState.update {
-                    it.copy(isLoading = true, bannerMessage = BannerMessage(appContext.getString(R.string.banner_exporting_annotations)))
+                    it.copy(isLoading = true, bannerDelivery = BannerDelivery(appContext.getString(R.string.banner_exporting_annotations)))
                 }
                 try {
                     val latestItem = bookStore.getFileByBookId(item.bookId) ?: item
@@ -1576,7 +1565,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     fun saveAnnotationExport(contents: String, destUri: Uri) {
         viewModelScope.launch {
             _internalState.update {
-                it.copy(isLoading = true, bannerMessage = BannerMessage(appContext.getString(R.string.banner_exporting_annotations)))
+                it.copy(isLoading = true, bannerDelivery = BannerDelivery(appContext.getString(R.string.banner_exporting_annotations)))
             }
             try {
                 if (contents.isBlank()) {
@@ -1627,7 +1616,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     fun saveOriginalFile(sourceUri: Uri, destUri: Uri) {
         viewModelScope.launch {
             _internalState.update {
-                it.copy(isLoading = true, bannerMessage = BannerMessage(appContext.getString(R.string.banner_saving_original_file)))
+                it.copy(isLoading = true, bannerDelivery = BannerDelivery(appContext.getString(R.string.banner_saving_original_file)))
             }
             try {
                 withContext(Dispatchers.IO) {
@@ -2512,34 +2501,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         prefs.saveSortOrder(sortOrder)
     }
 
-    fun bannerMessageShown() {
-        _internalState.update { it.copy(bannerMessage = null) }
-        scheduleBannerAutoDismiss(null)
-    }
-
     fun showBanner(message: String, isError: Boolean = false, isPersistent: Boolean = false) {
-        val banner = BannerMessage(message, isError, isPersistent)
-        _internalState.update { it.copy(bannerMessage = banner) }
-        scheduleBannerAutoDismiss(banner)
-    }
-
-    private fun scheduleBannerAutoDismiss(banner: BannerMessage?) {
-        if (_internalState.value.bannerMessage != banner) return
-        bannerDismissJob?.cancel()
-        bannerDismissJob = null
-        val generation = ++bannerDismissGeneration
-        if (banner == null || banner.isPersistent) return
-
-        bannerDismissJob = viewModelScope.launch {
-            delay(BANNER_AUTO_DISMISS_MILLIS)
-            _internalState.update { state ->
-                if (generation == bannerDismissGeneration && state.bannerMessage == banner) {
-                    state.copy(bannerMessage = null)
-                } else {
-                    state
-                }
-            }
-        }
+        val delivery = BannerDelivery(message, isError, isPersistent)
+        _internalState.update { it.copy(bannerDelivery = delivery) }
     }
 
     fun errorMessageShown() {
@@ -2662,7 +2626,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             _internalState.update {
                 it.copy(
-                    bannerMessage = BannerMessage(
+                    bannerDelivery = BannerDelivery(
                         message = appContext.resources.getQuantityString(
                             R.plurals.banner_importing_books_count,
                             uris.size,
@@ -2734,7 +2698,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     failedMessage = appContext.getString(R.string.error_import_file_failed)
                 )
                 it.copy(
-                    bannerMessage = BannerMessage(
+                    bannerDelivery = BannerDelivery(
                         message = feedback.message,
                         isError = feedback.isError,
                         isPersistent = false
@@ -3822,7 +3786,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
                 val count = itemsToRemove.size
                 _internalState.update {
-                    it.copy(bannerMessage = BannerMessage(appContext.resources.getQuantityString(
+                    it.copy(bannerDelivery = BannerDelivery(appContext.resources.getQuantityString(
                         R.plurals.banner_books_removed_library, count, count
                     )))
                 }

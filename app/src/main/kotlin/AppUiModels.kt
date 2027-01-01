@@ -72,7 +72,7 @@ data class ReaderScreenState(
     val unifiedShelfListView: Boolean = true,
     val booksAvailableForAdding: List<RecentFileItem> = emptyList(),
     val contextualActionShelfIds: Set<String> = emptySet(),
-    val bannerMessage: BannerMessage? = null,
+    internal val bannerDelivery: BannerDelivery? = null,
     val downloadingBookIds: Set<String> = emptySet(),
     val uploadingBookIds: Set<String> = emptySet(),
     val syncedFolders: List<SyncedFolder> = emptyList(),
@@ -100,6 +100,7 @@ data class ReaderScreenState(
     // A seamless switch reserves readerOpenId before replacing the visible PDF.
     internal val fixedDocumentOpenId: Long = 0L,
 ) {
+    val bannerMessage: BannerMessage? get() = bannerDelivery?.content
     val selectedBookId: String? get() = readerSession.bookId
     val selectedFileType: FileType? get() = readerSession.fileType
     val isTabsEnabled: Boolean get() = tabState.isEnabled

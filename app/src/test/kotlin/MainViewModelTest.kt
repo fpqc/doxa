@@ -1659,28 +1659,32 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `banner message logic works correctly`() = runTest(testDispatcher) {
+    fun `transient banner expires after three seconds without UI acknowledgement`() = runTest(testDispatcher) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
         }
 
-        viewModel.showBanner("Test Message", isError = true)
-
-        // Library projection runs on Dispatchers.Default. Pump Main without letting
-        // virtual time jump to auto-dismiss while the initial projection is in flight.
-        val deadline = System.nanoTime() + 10_000_000_000L
-        while (viewModel.uiState.value.bannerMessage?.message != "Test Message") {
-            runCurrent()
-            check(System.nanoTime() < deadline) { "Timed out waiting for projected banner" }
-            Thread.sleep(1)
+        // Wait for Dispatchers.Default to publish both projections without advancing
+        // virtual time beyond the deadline being tested.
+        fun awaitBanner(expected: String?) {
+            val deadline = System.nanoTime() + 10_000_000_000L
+            while (true) {
+                runCurrent()
+                if (viewModel.uiState.value.bannerMessage?.message == expected) return
+                check(System.nanoTime() < deadline) { "Timed out waiting for projected banner: $expected" }
+                Thread.sleep(1)
+            }
         }
-        val currentBanner = viewModel.uiState.value.bannerMessage
-        assertEquals("Test Message", currentBanner?.message)
-        assertTrue(currentBanner?.isError == true)
 
-        viewModel.bannerMessageShown()
-        val clearedState = viewModel.uiState.first { it.bannerMessage == null }
-        assertEquals(null, clearedState.bannerMessage)
+        viewModel.showBanner("Test Message", isError = true)
+        awaitBanner("Test Message")
+        assertTrue(viewModel.uiState.value.bannerMessage?.isError == true)
+        advanceTimeBy(2_999L)
+        runCurrent()
+        assertEquals("Test Message", viewModel.uiState.value.bannerMessage?.message)
+        advanceTimeBy(1L)
+        awaitBanner(null)
+        assertEquals(null, viewModel.uiState.value.bannerMessage)
     }
 
     @Test

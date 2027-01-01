@@ -41,8 +41,11 @@ internal class FolderScanFeedback(private val state: MutableStateFlow<ReaderScre
     @Synchronized
     fun running(id: UUID, message: String) {
         if (id != current || !visible) return
+        val progress = BannerDelivery(message, isPersistent = true)
         state.update {
-            it.copy(isLoading = false, isRefreshing = true, bannerMessage = BannerMessage(message, isPersistent = true))
+            // ENQUEUED and RUNNING commonly report the same persistent notice.
+            if (it.isRefreshing && !it.isLoading && it.bannerMessage == progress.content) it
+            else it.copy(isLoading = false, isRefreshing = true, bannerDelivery = progress)
         }
     }
 
@@ -56,7 +59,7 @@ internal class FolderScanFeedback(private val state: MutableStateFlow<ReaderScre
             it.copy(
                 isLoading = false,
                 isRefreshing = false,
-                bannerMessage = if (notify) BannerMessage(message) else it.bannerMessage,
+                bannerDelivery = if (notify) BannerDelivery(message) else it.bannerDelivery,
                 lastFolderScanTime = now,
                 syncedFolders = folders,
             )
@@ -73,7 +76,7 @@ internal class FolderScanFeedback(private val state: MutableStateFlow<ReaderScre
 
     private fun reportFailure(message: String) {
         state.update {
-            it.copy(isLoading = false, isRefreshing = false, errorMessage = message, bannerMessage = null)
+            it.copy(isLoading = false, isRefreshing = false, errorMessage = message, bannerDelivery = null)
         }
     }
 }

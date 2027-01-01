@@ -92,7 +92,7 @@ class FolderScanFeedbackTest {
     @Test fun silentWorkAfterCompletionPreservesUnrelatedBanner() {
         feedback.replace(a, true, "refused") { true }
         feedback.succeeded(a, emptyList(), 10L, "done")
-        state.value = state.value.copy(bannerMessage = BannerMessage("other"))
+        state.value = state.value.copy(bannerDelivery = BannerDelivery("other"))
         val unrelated = state.value
         feedback.replace(b, false, "refused") { true }
         feedback.running(b, "silent")
