@@ -773,35 +773,10 @@ internal fun EpubReaderHost(
 
     BindSpeechProjection(bookId, paginator as? BookPaginator, speechBook, replacements.speech)
 
-    suspend fun startNativeSpeech(request: Long, destinationPage: Int? = null, startPaused: Boolean = false, wholeVisibleChunk: Boolean = false) = syncController.prepareStart(request) {
-        val bookPaginator = awaitSpeechLayout(request) { paginator as? BookPaginator } ?: return@prepareStart false
-        val nativeStartLocator = if (isNativeVerticalMode) viewport.currentNativeVerticalLocator() else null
-        val currentPage = if (syncSpeechOnTurn && currentRenderMode == RenderMode.PAGINATED) {
-            val page = destinationPage ?: viewport.currentSpreadFirstBookPage()
-            val active = { ReaderSpeechRequests.valid(request) && paginator === bookPaginator }
-            speechLanding(viewport.bookPageToSpread(page), viewport.spreads().spreadCount(bookPaginator.totalPageCount, isTwoPageSpread),
-                destinationPage == null, active, { bookPaginator.firstSpeechOnSpread(it, isTwoPageSpread) },
-                paginatedJump::toSpread) ?: run {
-                if (active()) syncController.waitForText(request, page)
-                return@prepareStart false
-            }
-        } else destinationPage ?: nativeStartLocator
-            ?.let { locator -> bookPaginator.findStablePageForLocator(locator) }
-            ?: if (isNativeVerticalMode) {
-                nativeVerticalCurrentPage
-            } else {
-                viewport.currentSpreadFirstBookPage()
-            }
-        val chapterIndex = nativeStartLocator?.chapterIndex
-            ?: bookPaginator.findChapterIndexForPage(currentPage)
-            ?: return@prepareStart false
-        val cfi = nativeStartLocator?.let { locatorConverter.getCfiFromLocator(epubBook, it, bookId) }
-        speechSession.submit(
-            request, bookPaginator, chapterIndex, currentPage, cfi, nativeStartLocator?.charOffset ?: 0,
-            wholeVisibleChunk, replacements.speech, prefs.currentTtsMode, epubBook, coverImagePath,
-            ttsController, paused = startPaused,
-        )
-    }
+    val speechStarts = EpubSpeechStarts(
+        speechSession, speechFollow, viewport, paginatedJump, locatorConverter,
+        epubBook, coverImagePath, replacements, prefs, ttsController,
+    )
 
     fun startTts() {
         scrollSession.stop()
@@ -811,7 +786,7 @@ internal fun EpubReaderHost(
 
         val request = requestReaderSpeech()
         speechSession.begin(request, if (syncSpeechOnTurn) visibleSpeechPosition() else null)
-        scope.launch { startNativeSpeech(request) }
+        scope.launch { speechStarts.page(request) }
     }
 
     val permissionStart = speechSession.permission
@@ -826,32 +801,15 @@ internal fun EpubReaderHost(
         wholeChunk: Boolean = false,
         retarget: Boolean = false,
     ) {
-        requestSpeechPermission {
+        val passage = selectedSpeechPassage(baseCfi, startOffset, chapterIndexOverride, wholeChunk) {
+            if (isNativeVerticalMode) currentChapterIndex else currentChapterInPaginatedMode
+        }
+        if (passage != null) requestSpeechPermission {
             if (retarget && !PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return@requestSpeechPermission
             speechFollow.start()
             val request = if (retarget) ReaderSpeechRequests.next() else requestReaderSpeech()
-            val target = if (syncSpeechOnTurn) {
-                enterSyncedReading()
-                SpeechPosition.Passage(chapterIndexOverride ?: currentChapterInPaginatedMode ?: currentChapterIndex,
-                    baseCfi, startOffset, wholeChunk)
-            } else null
-            speechSession.begin(request, target)
-            scope.launch {
-                syncController.prepareStart(request) {
-                    val bookPaginator = paginator as? BookPaginator ?: return@prepareStart false
-                    val chapterIndex = if (wholeChunk) {
-                        chapterIndexOverride ?: return@prepareStart false
-                    } else if (isNativeVerticalMode) {
-                        chapterIndexOverride ?: currentChapterIndex
-                    } else {
-                        chapterIndexOverride ?: currentChapterInPaginatedMode ?: return@prepareStart false
-                    }
-                    speechSession.submit(
-                        request, bookPaginator, chapterIndex, null, baseCfi, startOffset, wholeChunk,
-                        replacements.speech, prefs.currentTtsMode, epubBook, coverImagePath, ttsController,
-                    )
-                }
-            }
+            enterSyncedReading()
+            speechStarts.selection(scope, request, passage)
         }
 
         scrollSession.stop()
@@ -860,7 +818,7 @@ internal fun EpubReaderHost(
     val applySync = rememberEpubSyncCommands(
         bookId, epubBook.title, syncController, permissionStart, speechFollow.syncState,
         syncLifecycle, ttsController, speechState, ::readerVisible, ::controlsVisible,
-        ::visibleSpeechPosition, ::enterSyncedReading, ::startNativeSpeech,
+        ::visibleSpeechPosition, ::enterSyncedReading, speechStarts::page,
     ) { passage ->
         startTtsFromSelectionPaginated(
             passage.cfi, passage.offset, passage.chapter, passage.wholeChunk, retarget = true,
