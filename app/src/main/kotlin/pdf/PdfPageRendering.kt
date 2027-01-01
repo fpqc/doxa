@@ -1147,34 +1147,21 @@ internal fun PdfPageRenderer(
         showMagnifier || (isBubbleZoomModeActive && bubbleExpansionProgress > 0f)
     ) staticData.reverseColorMode else PdfReverseColorMode.RGB
     // Magnifier rendering has one source bitmap/filter for the whole sample, so
-    // Preserve Image Colors must be baked into its base/tile copies instead of
+    // Preserve Image Colors must be baked into the base bitmap instead of
     // relying on the main page's draw-time restoration pass.
-    val popupProtectedRects = if (staticData.excludeImages) staticData.imageRects.item else emptyList()
-    val popupNeedsBakedRgb = popupMode == PdfReverseColorMode.RGB && popupProtectedRects.isNotEmpty()
+    val popupNeedsBakedRgb = popupMode == PdfReverseColorMode.RGB && mainProtectedRects.isNotEmpty()
     val popupSharesMainTransform =
         popupMode == staticData.reverseColorMode &&
-            popupNeedsBakedRgb.not() &&
-            popupProtectedRects == mainProtectedRects
+            !popupNeedsBakedRgb
     val popupBitmap = if (popupSharesMainTransform) {
         renderedMainBitmap
     } else {
         rememberPdfReverseBitmap(
             bitmap = staticData.bitmap.item,
             mode = popupMode,
-            protectedRects = popupProtectedRects,
+            protectedRects = mainProtectedRects,
             targetWidth = staticData.targetWidth,
             targetHeight = staticData.targetHeight,
-            forceBitmapTransform = popupNeedsBakedRgb,
-            transformGeneration = pageTransformGeneration,
-        )
-    }
-    val popupTiles = if (popupSharesMainTransform) {
-        if (showMagnifier) renderedMainTiles else emptyList()
-    } else {
-        rememberPdfReverseTiles(
-            tiles = if (showMagnifier) staticData.tiles.item else emptyList(),
-            mode = popupMode,
-            protectedRects = popupProtectedRects,
             forceBitmapTransform = popupNeedsBakedRgb,
             transformGeneration = pageTransformGeneration,
         )
@@ -1355,7 +1342,7 @@ internal fun PdfPageRenderer(
                                 Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onDragEnd[ID: ${box.id}]")
                                 onTextBoxDragEnd()
                             },
-                            onParagraphUiStateChanged = { _, selection ->
+                            onSelectionChanged = { selection ->
                                 if (box.id == selectedTextBoxId) {
                                     textBoxState.reportSelection(box.id, selection)
                                 }
@@ -1530,7 +1517,13 @@ internal fun PdfPageRenderer(
                     MagnifierComposable(
                         sourceBitmap = (popupBitmap ?: requireNotNull(staticData.bitmap.item)).asImageBitmap(),
                         tiles = if (staticData.shouldDrawHighResTiles) {
-                            if (staticData.reverseColorMode == PdfReverseColorMode.RGB) staticData.tiles.item else popupTiles
+                            // RGB samples raw tiles. Other modes use the same transform
+                            // and protected image regions as the visible page.
+                            if (staticData.reverseColorMode == PdfReverseColorMode.RGB) {
+                                staticData.tiles.item
+                            } else {
+                                renderedMainTiles
+                            }
                         } else emptyList(),
                         currentScale = effectiveScale,
                         magnifierCenterOnBitmap = magnifierCenterTarget,

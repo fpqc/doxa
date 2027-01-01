@@ -88,12 +88,10 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
-import io.github.fpqc.doxa.shared.pdf.RichParagraphUiState
 import io.github.fpqc.doxa.shared.pdf.SharedPdfRichListType
 import io.github.fpqc.doxa.shared.pdf.SharedPdfRichParagraph
 import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign
 import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxAnnotatedString
-import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxDockState
 import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxKeystroke
 import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxParagraphCount
 import io.github.fpqc.doxa.shared.pdf.toComposeTextAlign
@@ -150,10 +148,6 @@ internal fun pdfTextBoxTraceParagraphs(paragraphs: List<SharedPdfRichParagraph>)
             "$index:${paragraph.alignment.name.first()}/${paragraph.listType.name.first()}"
         }.joinToString(prefix = "[", postfix = "]")
     }
-
-/** Compact dock-state summary for trace logs. */
-internal fun pdfTextBoxTraceDockState(state: RichParagraphUiState): String =
-    "${state.alignment} b=${state.isBulleted} n=${state.isNumbered}"
 
 /** Compact per-box action menu entries shown above a selected text box. */
 enum class PdfTextBoxMenuAction { DELETE, DUPLICATE, LOCK }
@@ -254,7 +248,7 @@ fun ResizableTextBox(
     modifier: Modifier = Modifier,
     onDragCancel: () -> Unit = {},
     handlePosition: HandlePosition = HandlePosition.AUTO,
-    onParagraphUiStateChanged: (RichParagraphUiState, TextRange) -> Unit = { _, _ -> },
+    onSelectionChanged: (TextRange) -> Unit = {},
     // One-shot post-toggle cursor from the parent (e.g. list markers
     // inserted around the field): adopted once on the next external sync
     // so the caret lands AFTER "• "/"1. " instead of staying at its stale
@@ -306,7 +300,7 @@ fun ResizableTextBox(
             }
         }
     }
-    val currentOnParagraphUiStateChanged by rememberUpdatedState(onParagraphUiStateChanged)
+    val currentOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
     // Box-level style as the AnnotatedString base; per-paragraph alignment
     // and list tags come from shared helpers (same model as rich text).
     val boxSpanStyle = SpanStyle(
@@ -420,27 +414,10 @@ fun ResizableTextBox(
             "synced id=${box.id} sel=$wantedSelection compositionKept=${composition != null}"
         )
     }
-    // Report dock state for the selected box (alignment + list actives).
-    // Stored-aware: empty paragraphs report their stored alignment, which
-    // the anchor-free buffer alone cannot represent.
+    // The dock derives formatting from the selected box and this cursor.
+    // Report again on text/paragraph changes even if the cursor did not move.
     LaunchedEffect(fieldValue.text, fieldParagraphs, fieldValue.selection, isSelected) {
-        if (isSelected) {
-            val dockState = sharedPdfTextBoxDockState(fieldValue.text, fieldParagraphs, fieldValue.selection)
-            Timber.tag(TEXT_BOX_TRACE_TAG).d(
-                "dock_report id=${box.id} state=${pdfTextBoxTraceDockState(dockState)} " +
-                    "sel=${fieldValue.selection} textLen=${fieldValue.text.length} " +
-                    "paras=${pdfTextBoxTraceParagraphs(fieldParagraphs)} " +
-                    "emptyFallback=${if (fieldValue.text.isEmpty()) {
-                        fieldParagraphs.getOrElse(0) { SharedPdfRichParagraph() }.alignment
-                    } else {
-                        "n/a"
-                    }}"
-            )
-            currentOnParagraphUiStateChanged(
-                dockState,
-                fieldValue.selection
-            )
-        }
+        if (isSelected) currentOnSelectionChanged(fieldValue.selection)
     }
     androidx.compose.runtime.SideEffect {
         Timber.tag("PdfTextBoxDebug").v("ResizableTextBox Recompose [ID: ${box.id}] | isSelected=$isSelected | scale=$scale | pagePx=${pageWidthPx}x${pageHeightPx} | bounds=${box.relativeBounds}")
