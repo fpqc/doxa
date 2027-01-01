@@ -484,7 +484,6 @@ fun PdfViewerScreen(
     var screenOrientationMode by remember { mutableStateOf(loadReaderScreenOrientationMode(context)) }
     var rightToLeftPagination by remember { mutableStateOf(loadPdfRightToLeftPagination(context)) }
     var showScreenOrientationSheet by remember { mutableStateOf(false) }
-    var pendingRestorePage by rememberSaveable { mutableStateOf(initialPage) }
     var isScrollLocked by remember { mutableStateOf(false) }
     var lockedState by remember { mutableStateOf<Triple<Float, Float, Float>?>(null) }
     var currentActiveScale by remember { mutableFloatStateOf(1f) }
@@ -543,6 +542,13 @@ fun PdfViewerScreen(
     var backgroundIndexingProgress by remember { mutableFloatStateOf(0f) }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val mount = rememberPdfDocumentMount(
+        pane?.pdfUri ?: uiState.selectedPdfUri ?: pdfUri,
+        pane?.bookId ?: uiState.selectedBookId,
+        pane?.bookId,
+        pane?.initialPage ?: initialPage,
+    )
+    var pendingRestorePage by mount.pendingPage
     val customFonts by viewModel.customFonts.collectAsStateWithLifecycle()
     val bubbleZoomDownloadProgress by viewModel.comics.speechBubbleModelDownloadProgress.collectAsStateWithLifecycle()
     val annotationSettingsRepo = remember(context) { AnnotationSettingsRepository(context) }
@@ -551,8 +557,8 @@ fun PdfViewerScreen(
     val ttsState by ttsController.ttsState.readerPlayback()
     val surfaceState = remember(coroutineScope) { PdfViewerSurfaceState(coroutineScope) }
     val documentSetup = remember(
+        mount,
         uiState,
-        pdfUri,
         initialPage,
         initialBookmarksJson,
         onBookmarksChanged,
@@ -573,7 +579,6 @@ fun PdfViewerScreen(
     ) {
         PdfViewerDocumentSetupInputs(
             uiState = uiState,
-            pdfUri = pdfUri,
             initialPage = initialPage,
             initialBookmarksJson = initialBookmarksJson,
             onBookmarksChanged = onBookmarksChanged,
@@ -599,7 +604,7 @@ fun PdfViewerScreen(
             pdfFirstPageStandaloneInSpread = pdfViewerMutableValue({ pdfFirstPageStandaloneInSpread }, { pdfFirstPageStandaloneInSpread = it }),
             pdfPageSpreadMode = pdfViewerMutableValue({ pdfPageSpreadMode }, { pdfPageSpreadMode = it }),
             pendingPaginationSpreadRestorePage = pdfViewerMutableValue({ pendingPaginationSpreadRestorePage }, { pendingPaginationSpreadRestorePage = it }),
-            pendingRestorePage = pdfViewerMutableValue({ pendingRestorePage }, { pendingRestorePage = it }),
+            mount = mount,
             showBars = pdfViewerMutableValue({ showBars }, { showBars = it }),
             showTopTabStrip = pdfViewerMutableValue({ showTopTabStrip }, { showTopTabStrip = it }),
             isTopToolbarEnabled = pdfViewerMutableValue({ showTopToolbar }, { showTopToolbar = it }),
@@ -1068,7 +1073,7 @@ private fun PdfViewerScreenContent(
     var ttsPageData by remember { mutableStateOf<TtsPageData?>(null) }
     var ttsDisplayPageIndex by remember { mutableStateOf<Int?>(null) }
     var ttsHighlightData by remember { mutableStateOf<TtsHighlightData?>(null) }
-    var isLoadingDocument by remember { mutableStateOf(true) }
+    var isLoadingDocument by remember(effectivePdfUri, selectedBookIdForPane) { mutableStateOf(true) }
 
     val displayPageRatios = remember { PdfDisplayRatios({ pageAspectRatios }, { virtualPages }) }
 
@@ -2199,7 +2204,6 @@ private fun PdfViewerScreenContent(
         Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
             "ui.sidecarLoad.reset bookId=$loadingBookId virtualCleared=true loadedLayoutBookId=$loadedPageLayoutBookId"
         )
-        selectedTextBoxId = null
         inkSelection = PdfInkSelection()
         selectionTransformSnapshot = null
         selectionStyleSnapshot = null
@@ -2225,6 +2229,9 @@ private fun PdfViewerScreenContent(
 
         allAnnotations = loaded
         textBoxes.addAll(loadedBoxes)
+        selectedTextBoxId?.let { id ->
+            if (loadedBoxes.none { it.id == id }) selectedTextBoxId = null
+        }
         userHighlights.addAll(loadedHighlights)
         readerPersistence.recordLoadedSidecars(loadingBookId, loaded, loadedBoxes, loadedHighlights)
         annotationSession = annotationSession.reduce(
@@ -2835,7 +2842,7 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    LaunchedEffect(effectivePdfUri, surfaceState.paneBookId, effectiveFileType, pdfiumCore, documentPassword) {
+    LaunchedEffect(effectivePdfUri, selectedBookIdForPane, effectiveFileType, pdfiumCore, documentPassword) {
         // No core means Pdfium's native libraries failed to load on this install (broken or
         // partial split APK, or a linker namespace that refuses the platform fallback — see
         // docs/crashlytics-triage.md#90). Opening a document with it would throw out of
@@ -2923,7 +2930,6 @@ private fun PdfViewerScreenContent(
             allAnnotations = emptyMap()
             textBoxes.clear()
             userHighlights.clear()
-            selectedTextBoxId = null
             undoStack.clear()
             redoStack.clear()
             erasedAnnotationsFromStroke.clear()
@@ -4513,7 +4519,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
 }
 private class PdfViewerDocumentSetupInputs(
     val uiState: ReaderScreenState,
-    val pdfUri: Uri,
     val initialPage: Int?,
     val initialBookmarksJson: String?,
     val onBookmarksChanged: (String) -> Unit,
@@ -4539,7 +4544,7 @@ private class PdfViewerDocumentSetupInputs(
     val pdfFirstPageStandaloneInSpread: PdfViewerMutableValue<Boolean>,
     val pdfPageSpreadMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode>,
     val pendingPaginationSpreadRestorePage: PdfViewerMutableValue<Int?>,
-    val pendingRestorePage: PdfViewerMutableValue<Int?>,
+    val mount: PdfDocumentMount,
     val showBars: PdfViewerMutableValue<Boolean>,
     val showTopTabStrip: PdfViewerMutableValue<Boolean>,
     val isTopToolbarEnabled: PdfViewerMutableValue<Boolean>,
@@ -4555,7 +4560,6 @@ private fun PdfViewerDocumentSetup(
     setup: PdfViewerDocumentSetupInputs,
 ) {
     val uiState = setup.uiState
-    val pdfUri = setup.pdfUri
     val initialPage = setup.initialPage
     val initialBookmarksJson = setup.initialBookmarksJson
     val onBookmarksChanged = setup.onBookmarksChanged
@@ -4581,7 +4585,8 @@ private fun PdfViewerDocumentSetup(
     var pdfFirstPageStandaloneInSpread by setup.pdfFirstPageStandaloneInSpread
     var pdfPageSpreadMode by setup.pdfPageSpreadMode
     var pendingPaginationSpreadRestorePage by setup.pendingPaginationSpreadRestorePage
-    var pendingRestorePage by setup.pendingRestorePage
+    val mount = setup.mount
+    var pendingRestorePage by mount.pendingPage
     var showBars by setup.showBars
     var isTopToolbarEnabled by setup.isTopToolbarEnabled
     var isBottomToolbarEnabled by setup.isBottomToolbarEnabled
@@ -4591,17 +4596,17 @@ private fun PdfViewerDocumentSetup(
     val paneBookId = pane?.bookId
     val paneInitialPage = pane?.initialPage
     val paneInitialBookmarksJson = pane?.initialBookmarksJson
-    val selectedBookIdForPane = paneBookId ?: uiState.selectedBookId
-    val effectivePdfUri = pane?.pdfUri ?: uiState.selectedPdfUri ?: pdfUri
+    val selectedBookIdForPane = mount.requestedId
+    val effectivePdfUri = mount.uri
     // The pane survives a tab change. Only speed preferences can cross documents.
-    DisposableEffect(effectivePdfUri, surfaceState.autoScroll) {
+    DisposableEffect(mount, surfaceState.autoScroll) {
         onDispose { surfaceState.autoScroll.stop() }
     }
     val effectiveFileType = if (pane != null) FileType.PDF else uiState.selectedFileType ?: FileType.PDF
     val effectiveInitialPage = paneInitialPage ?: initialPage
     val effectiveInitialBookmarksJson = paneInitialBookmarksJson ?: initialBookmarksJson
-    var documentPassword by rememberSaveable(effectivePdfUri.toString()) { mutableStateOf<String?>(null) }
-    var isPrintBlockedForPasswordProtectedPdf by rememberSaveable(effectivePdfUri.toString()) { mutableStateOf(false) }
+    var documentPassword by mount.password
+    var isPrintBlockedForPasswordProtectedPdf by mount.printBlocked
     val isComicFile = effectiveFileType in COMIC_ARCHIVE_FILE_TYPES
 
     var showNewTabSheet by remember { mutableStateOf(false) }
@@ -4640,11 +4645,11 @@ private fun PdfViewerDocumentSetup(
                 ?: readerDisplayTitle
         }
     }
-    var currentBookId by remember(paneBookId, effectivePdfUri) { mutableStateOf(paneBookId) }
+    var currentBookId by mount.resolvedId
     val bookId = currentBookId ?: effectivePdfUri.toString().hashCode().toString()
     val activeDocumentRenderKey = currentBookId ?: effectivePdfUri.toString()
     val view = LocalView.current
-    var initialScrollDone by remember { mutableStateOf(false) }
+    var initialScrollDone by mount.restored
 
     LaunchedEffect(
         activeLibraryItem,
@@ -4755,7 +4760,7 @@ private fun PdfViewerDocumentSetup(
     var showZoomIndicator by remember { mutableStateOf(false) }
     // Restore cached bookmarks for the selected book when returning to a tab;
     // otherwise a stale snapshot would wipe good in-memory state (#556).
-    var bookmarks by remember(effectivePdfUri) {
+    var bookmarks by remember(mount) {
         val cachedForSelected = (selectedBookIdForPane ?: paneBookId)?.let { surfaceState.bookmarkCache[it] }
         mutableStateOf(cachedForSelected ?: loadPdfBookmarksFromJson(effectiveInitialBookmarksJson))
     }
@@ -5000,19 +5005,19 @@ private fun PdfViewerDocumentSetup(
         )
         else null
     }
-    var pdfDocument by remember { mutableStateOf<ReaderDocument?>(null) }
-    var totalPages by remember { mutableIntStateOf(0) }
+    var pdfDocument by remember(mount) { mutableStateOf<ReaderDocument?>(null) }
+    var totalPages by remember(mount) { mutableIntStateOf(0) }
     var currentPageScale by remember { mutableFloatStateOf(1f) }
     val textBoxes = remember { mutableStateListOf<PdfTextBox>() }
-    var selectedTextBoxId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTextBoxId by mount.selectedBox
     val userHighlights = remember { mutableStateListOf<PdfUserHighlight>() }
     val drawingState = remember { PdfDrawingState() }
     val pdfiumCore = remember { PdfiumCoreProvider.coreOrNull }
     val verticalReaderState = rememberVerticalPdfReaderState()
-    var virtualPages by remember { mutableStateOf<List<VirtualPage>>(emptyList()) }
+    var virtualPages by remember(mount) { mutableStateOf<List<VirtualPage>>(emptyList()) }
     var loadedPageLayoutBookId by remember { mutableStateOf<String?>(null) }
     var pageLayoutMutationVersion by remember(currentBookId) { mutableLongStateOf(0L) }
-    val totalDisplayPages by remember(virtualPages, totalPages) {
+    val totalDisplayPages by remember(mount, virtualPages, totalPages) {
         derivedStateOf { if (virtualPages.isNotEmpty()) virtualPages.size else totalPages }
     }
     val resolvedSpread = pdfPageSpreadMode.forReaderWindow()
@@ -5111,7 +5116,7 @@ private fun PdfViewerDocumentSetup(
         }
         pendingPaginationSpreadRestorePage = null
     }
-    var isDocumentReady by remember { mutableStateOf(false) }
+    var isDocumentReady by mount.ready
 
     suspend fun renderSpeechBubblePrefetchBitmap(
         document: ReaderDocument,
@@ -5432,7 +5437,7 @@ private fun PdfViewerDocumentSetup(
     surfaceState.totalPages = pdfViewerMutableValue({ totalPages }, { totalPages = it })
     surfaceState.currentPageScale = pdfViewerMutableValue({ currentPageScale }, { currentPageScale = it })
     surfaceState.textBoxes = textBoxes
-    val textBoxState = remember(effectivePdfUri, paneBookId) { PdfViewerTextBoxSurfaceState() }
+    val textBoxState = mount.textBoxState
     surfaceState.textBoxSurfaceState = textBoxState
     surfaceState.selectedTextBoxId = pdfViewerMutableValue({ selectedTextBoxId }, { id ->
         if (id != selectedTextBoxId) textBoxState.clearSelection()
