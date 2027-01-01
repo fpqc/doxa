@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -79,18 +80,6 @@ internal class ComicDetection(
         return speechBubbleDetector
     }
 
-    suspend fun detectComicPanels(bitmap: Bitmap, context: Context): List<android.graphics.RectF> {
-        return withContext(mlDispatcher) {
-            try {
-                val detector = getOrInitDetector(context)
-                detector?.detectPanels(bitmap) ?: emptyList()
-            } catch (e: Exception) {
-                Timber.e(e, "Error during panel detection")
-                emptyList()
-            }
-        }
-    }
-
     private suspend fun runSpeechBubbleDetection(
         bitmap: Bitmap,
         context: Context,
@@ -111,23 +100,17 @@ internal class ComicDetection(
         }
     }
 
-    suspend fun detectSpeechBubbles(bitmap: Bitmap, context: Context): List<SpeechBubble> {
-        Timber.tag("BubbleZoom").d("ViewModel: detectSpeechBubbles called")
-        val bubbles = runSpeechBubbleDetection(bitmap, context)
-        Timber.tag("BubbleZoom").d("ViewModel: detectSpeechBubbles returning ${bubbles.size} bubbles")
-        return bubbles
-    }
-
-    val speechBubbleModelDownloadProgress = MutableStateFlow<Float?>(null)
+    private val downloadProgress = MutableStateFlow<Float?>(null)
+    val speechBubbleModelDownloadProgress = downloadProgress.asStateFlow()
 
     fun isSpeechBubbleModelAvailable(context: Context): Boolean {
         return File(context.getExternalFilesDir(null), "manga_speech_bubble_v3.ort").exists()
     }
 
     fun downloadSpeechBubbleModel(context: Context) {
-        if (speechBubbleModelDownloadProgress.value != null) return
+        if (downloadProgress.value != null) return
         scope.launch(Dispatchers.IO) {
-            speechBubbleModelDownloadProgress.value = 0f
+            downloadProgress.value = 0f
             var success = false
             val modelFile = File(context.getExternalFilesDir(null), "manga_speech_bubble_v3.ort")
             val tempFile = File(context.getExternalFilesDir(null), "manga_speech_bubble_v3.ort.tmp")
@@ -171,7 +154,7 @@ internal class ComicDetection(
                         output.write(data, 0, count)
                         downloadedBytes += count
                         if (totalFileLength > 0) {
-                            speechBubbleModelDownloadProgress.value = (downloadedBytes.toFloat() / totalFileLength).coerceIn(0f, 1f)
+                            downloadProgress.value = (downloadedBytes.toFloat() / totalFileLength).coerceIn(0f, 1f)
                         }
                     }
                     output.flush()
@@ -195,7 +178,7 @@ internal class ComicDetection(
                 }
             }
 
-            speechBubbleModelDownloadProgress.value = null
+            downloadProgress.value = null
             withContext(Dispatchers.Main) {
                 if (success) {
                     showBanner("Bubble Zoom model downloaded successfully!")

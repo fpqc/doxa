@@ -28,7 +28,6 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.Bitmap
 import android.net.Uri
 import io.github.fpqc.doxa.audiobook.NowListeningHost
 import io.github.fpqc.doxa.tts.TtsController
@@ -63,7 +62,6 @@ import io.github.fpqc.doxa.epub.ImportedFileCache
 import io.github.fpqc.doxa.search.LibraryContentSearch
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
 import io.github.fpqc.doxa.epub.hasReadableExtractedContent
-import io.github.fpqc.doxa.ml.SpeechBubble
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
 import io.github.fpqc.doxa.paginatedreader.data.BookProcessingWorker
@@ -273,7 +271,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private val comics = ComicDetection(
+    internal val comics = ComicDetection(
         viewModelScope,
         testBook = {
             uiState.value.contextualActionItems.firstOrNull { it.type == FileType.CBZ }
@@ -281,15 +279,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         },
         banner = { text, error -> showBanner(text, isError = error) },
     )
-    val speechBubbleModelDownloadProgress = comics.speechBubbleModelDownloadProgress
-
-    fun hasCachedSpeechBubbles(documentId: String, pageIndex: Int) =
-        comics.hasCachedSpeechBubbles(documentId, pageIndex)
-
-    fun testSpeechBubbleDetection(context: Context) = comics.testSpeechBubbleDetection(context)
-    fun testPanelDetection(context: Context) = comics.testPanelDetection(context)
-    fun isSpeechBubbleModelAvailable(context: Context) = comics.isSpeechBubbleModelAvailable(context)
-    fun downloadSpeechBubbleModel(context: Context) = comics.downloadSpeechBubbleModel(context)
 
     data class PageModificationResult(
         val layout: List<VirtualPage>,
@@ -5134,19 +5123,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     fun setAppSeedColor(color: androidx.compose.ui.graphics.Color?) = changeAppearance(SharedAppAction.AppSeedColorChanged(color))
     fun addCustomAppTheme(theme: CustomAppTheme) = changeAppearance(SharedAppAction.CustomAppThemeAdded(theme))
     fun deleteCustomAppTheme(themeId: String) = changeAppearance(SharedAppAction.CustomAppThemeDeleted(themeId))
-
-    suspend fun detectComicPanels(bitmap: Bitmap, context: Context) = comics.detectComicPanels(bitmap, context)
-
-    suspend fun detectSpeechBubbles(bitmap: Bitmap, context: Context) = comics.detectSpeechBubbles(bitmap, context)
-
-    suspend fun detectSpeechBubblesCached(
-        documentId: String,
-        pageIndex: Int,
-        bitmap: Bitmap,
-        context: Context
-    ): List<SpeechBubble> {
-        return comics.detectSpeechBubblesCached(documentId, pageIndex, bitmap, context)
-    }
 
     companion object {
         internal const val KEY_SHELVES = "shelf_names"

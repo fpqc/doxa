@@ -567,7 +567,7 @@ fun PdfViewerScreen(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val customFonts by viewModel.customFonts.collectAsStateWithLifecycle()
-    val bubbleZoomDownloadProgress by viewModel.speechBubbleModelDownloadProgress.collectAsStateWithLifecycle()
+    val bubbleZoomDownloadProgress by viewModel.comics.speechBubbleModelDownloadProgress.collectAsStateWithLifecycle()
     val annotationSettingsRepo = remember(context) { AnnotationSettingsRepository(context) }
     val toolSettings by annotationSettingsRepo.settings.collectAsStateWithLifecycle()
     val ttsController = ttsControllerOverride ?: rememberTtsController()
@@ -4710,7 +4710,7 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
             dismissLabel = stringResource(R.string.action_cancel),
             onConfirm = {
                 showBubbleZoomDownloadDialog = false
-                viewModel.downloadSpeechBubbleModel(context)
+                viewModel.comics.downloadSpeechBubbleModel(context)
             },
             onDismiss = { showBubbleZoomDownloadDialog = false },
         )
@@ -6110,7 +6110,7 @@ private fun PdfViewerDocumentSetup(
         val document = pdfDocument
         val prefetchDocument = document?.takeIf {
             allowHighQualityFallback &&
-                !viewModel.hasCachedSpeechBubbles(bookId, sourcePageIndex)
+                !viewModel.comics.hasCachedSpeechBubbles(bookId, sourcePageIndex)
         }
         val detectionBitmap = prefetchDocument
             ?.let { renderSpeechBubblePrefetchBitmap(it, sourcePageIndex) }
@@ -6118,14 +6118,14 @@ private fun PdfViewerDocumentSetup(
         val ownsBitmap = detectionBitmap !== fallbackBitmap
 
         return try {
-            val detected = viewModel.detectSpeechBubblesCached(
+            val detected = viewModel.comics.detectSpeechBubblesCached(
                 documentId = bookId,
                 pageIndex = sourcePageIndex,
                 bitmap = detectionBitmap,
                 context = context
             )
             if (ownsBitmap) {
-                viewModel.detectSpeechBubblesCached(
+                viewModel.comics.detectSpeechBubblesCached(
                     documentId = bookId,
                     pageIndex = sourcePageIndex,
                     bitmap = fallbackBitmap,
@@ -6164,7 +6164,7 @@ private fun PdfViewerDocumentSetup(
                 else -> continue
             }
 
-            if (viewModel.hasCachedSpeechBubbles(bookId, sourcePageIndex)) {
+            if (viewModel.comics.hasCachedSpeechBubbles(bookId, sourcePageIndex)) {
                 continue
             }
 
@@ -9229,7 +9229,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                     "Bubble Zoom is only available in Playstore version of Doxa",
                     isError = true
                 )
-            } else if (!isBubbleZoomModeActive && !viewModel.isSpeechBubbleModelAvailable(context)) {
+            } else if (!isBubbleZoomModeActive && !viewModel.comics.isSpeechBubbleModelAvailable(context)) {
                 showBubbleZoomDownloadDialog = true
             } else {
                 isBubbleZoomModeActive = !isBubbleZoomModeActive

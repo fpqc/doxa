@@ -372,8 +372,8 @@ fun SettingsScreen(
                     SharedSettingsAction.TTS_SETTINGS -> settingsDestination = SharedSettingsDestination.VOICE_SPEECH
                     SharedSettingsAction.CLEAR_BOOK_CACHE -> showClearBookCacheDialog = true
                     SharedSettingsAction.CLEAR_REFLOW_CACHE -> showClearReflowCacheDialog = true
-                    SharedSettingsAction.TEST_PANEL_DETECTION -> viewModel.testPanelDetection(context)
-                    SharedSettingsAction.TEST_SPEECH_BUBBLE_DETECTION -> viewModel.testSpeechBubbleDetection(context)
+                    SharedSettingsAction.TEST_PANEL_DETECTION -> viewModel.comics.testPanelDetection(context)
+                    SharedSettingsAction.TEST_SPEECH_BUBBLE_DETECTION -> viewModel.comics.testSpeechBubbleDetection(context)
                     SharedSettingsAction.EXPORT_LOGS -> viewModel.exportLogsToFile(context)
                     SharedSettingsAction.FPS_OVERLAY ->
                         DebugFpsStore.setEnabled(context, !fpsOverlayEnabled)
