@@ -53,6 +53,7 @@ internal class NarrationLoads {
     fun finishAttachment(load: Load, success: Boolean): Boolean {
         if (load !== current) return false
         attached = load.file.takeIf { success }
+        if (!success) active = null
         return true
     }
 

@@ -205,7 +205,10 @@ class AndroidSharedMediaOverlayPlayback(
             // from a book the service never opened.
             if (released || !loads.finishAttachment(next, failure == null)) return@addListener
             if (failure != null) {
-                publish { it.copy(isLoading = false, error = failure) }
+                // The service retains the previous archive if the replacement fails.
+                // We already stopped observing that playlist. Stop its audio on main too.
+                clearPlaylist()
+                publishLoadFailure(failure)
                 return@addListener
             }
             load(controller, next)
@@ -484,7 +487,9 @@ class AndroidSharedMediaOverlayPlayback(
         }
     }
 
-    override fun onStopRequested() = commands.dispatch {
+    override fun onStopRequested() = commands.dispatch { clearPlaylist() }
+
+    private fun clearPlaylist() {
         loaded = null
         mainHandler.removeCallbacks(positionPoll)
         runs = emptyList()

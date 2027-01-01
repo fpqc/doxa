@@ -91,6 +91,8 @@ class NarrationLoadsTest {
     fun currentFailureAllowsRetry() {
         val first = begin(a)
         assertTrue(loads.finishAttachment(first, false))
+        assertNull(loads.current)
+        assertFalse(loads.finishAttachment(first, true))
         assertTrue(loads.needsAttachment(begin(a)))
     }
 

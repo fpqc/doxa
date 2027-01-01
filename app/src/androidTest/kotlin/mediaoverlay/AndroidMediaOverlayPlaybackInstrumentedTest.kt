@@ -154,6 +154,27 @@ class AndroidMediaOverlayPlaybackInstrumentedTest {
         assertEquals("a disposed reader must not advance the chapter", 0, continuations)
     }
 
+    @Test
+    fun missingReplacementStopsThePreviousPlaylistAndAllowsRetry() {
+        val document = parseSharedMediaOverlayXml(smilBody(), "OEBPS/mo/chapter1.smil", spineItemIndex = 0)!!
+        val plan = sharedMediaOverlayPlaybackPlan(document)
+        val engine = startEngine()
+        val chapter = request(plan.entries).copy(playWhenReady = false)
+        engine.play(chapter)
+        assertTrue("first archive did not load", awaitClipIndex(engine, 0))
+
+        engine.attachBook(File(epubFile.absolutePath + ".missing"))
+        engine.play(chapter)
+        assertTrue("missing archive was not reported", awaitState(engine) { it.error != null })
+        val failed = engineState(engine)
+        assertEquals("Book file is missing", failed.error)
+        assertTrue("previous playlist remained active", !failed.hasBook && !failed.isPlaying && !failed.isLoading)
+
+        engine.attachBook(epubFile)
+        engine.play(chapter)
+        assertTrue("retry did not load", awaitState(engine) { it.hasBook && it.error == null })
+    }
+
     private fun startEngine(): AndroidSharedMediaOverlayPlayback {
         val created = AndroidSharedMediaOverlayPlayback(context)
         created.attachBook(epubFile)

@@ -135,6 +135,16 @@ abstract class SharedMediaOverlayPlaybackBase : SharedMediaOverlayPlayback {
     protected var released: Boolean = false
         private set
 
+    /**
+     * The platform discarded the playlist after a failed attachment. Forget the previous
+     * clips without firing chapter completion or cancelling a newer start waiting on progress.
+     */
+    protected fun publishLoadFailure(error: String) {
+        request = null
+        lastNotifiedClip = null
+        mutableState.value = SharedMediaOverlayPlaybackState(speed = mutableState.value.speed, error = error)
+    }
+
     /** The loaded clips, or an empty list before anything is loaded. */
     protected val clips: List<SharedMediaOverlayClip> get() = request?.clips.orEmpty()
 

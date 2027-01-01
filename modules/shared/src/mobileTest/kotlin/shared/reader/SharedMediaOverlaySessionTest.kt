@@ -477,6 +477,24 @@ class SharedMediaOverlaySessionTest {
         assertNull(session.project(2, 0))
     }
 
+    @Test
+    fun `failed archive replacement drops old clips without advancing and preserves speed`() = runTest {
+        val session = session(projector(clip(0, 0, 1_000), clip(1, 1_000, 2_000)))
+        assertTrue(session.start(1, null))
+        engine.setSpeed(1.25f)
+        val speed = engine.state.value.speed
+        var continuations = 0
+        engine.onChapterFinished = { continuations++ }
+        engine.failLoad("missing")
+        engine.skipNext()
+        engine.skipNext()
+        assertEquals(0, continuations)
+        assertEquals(SharedMediaOverlayPlaybackState(speed = speed, error = "missing"), engine.state.value)
+        assertTrue(session.start(1, null))
+        assertTrue(engine.state.value.isPlaying)
+        assertNull(engine.state.value.error)
+    }
+
     // --- fixtures ---------------------------------------------------------------------------
 
     /**
@@ -486,6 +504,8 @@ class SharedMediaOverlaySessionTest {
      * machine the real engines do, so a session under test sees the same state a real one would.
      */
     private class RecordingEngine : SharedMediaOverlayPlaybackBase() {
+        fun failLoad(error: String) = publishLoadFailure(error)
+
         val played = mutableListOf<SharedMediaOverlayPlaybackRequest>()
 
         override fun play(request: SharedMediaOverlayPlaybackRequest) {
