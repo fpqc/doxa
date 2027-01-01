@@ -208,8 +208,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val restoredPdfSplitWorkspace = PdfSplitWorkspaceJson.decodeOrEmpty(
         prefs.getString(KEY_PDF_SPLIT_WORKSPACE, null),
     )
-    private val _prefsUpdateFlow = MutableStateFlow(0L)
-    private val prefsListener: SharedPreferences.OnSharedPreferenceChangeListener
     private val libraryStateProjector = LibraryStateProjector(AndroidFolderPathResolver())
     private val libraryMutationController by lazy {
         appGraph.libraryMutationController()
@@ -1447,14 +1445,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
         val currentOpenCount = prefs.getInt(KEY_APP_OPEN_COUNT, 0)
         prefs.edit { putInt(KEY_APP_OPEN_COUNT, currentOpenCount + 1) }
-
-        prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == KEY_SHELVES || key?.startsWith(KEY_SHELF_CONTENT_PREFIX) == true) {
-                Timber.d("Shelf preference changed ($key), triggering UI refresh.")
-                _prefsUpdateFlow.value = System.currentTimeMillis()
-            }
-        }
-        prefs.registerOnSharedPreferenceChangeListener(prefsListener)
 
         viewModelScope.launch {
             _internalState
@@ -4483,7 +4473,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     override fun onCleared() {
         super.onCleared()
-        prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         comics.close()
 
         if (ttsControllerDelegate.isInitialized()) ttsController.release()
@@ -4787,10 +4776,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     fun deleteCustomAppTheme(themeId: String) = changeAppearance(SharedAppAction.CustomAppThemeDeleted(themeId))
 
     companion object {
-        internal const val KEY_SHELVES = "shelf_names"
-        internal const val KEY_SHELF_CONTENT_PREFIX = "shelf_content_"
-        internal const val KEY_SHELF_TIMESTAMP_PREFIX = "shelf_timestamp_"
-        internal const val KEY_SHELF_DELETED_PREFIX = "shelf_deleted_"
         private const val KEY_APP_OPEN_COUNT = "app_open_count"
         internal const val KEY_SYNCED_FOLDER_URI = "synced_folder_uri"
         internal const val KEY_LAST_FOLDER_SCAN_TIME = "last_folder_scan_time"
