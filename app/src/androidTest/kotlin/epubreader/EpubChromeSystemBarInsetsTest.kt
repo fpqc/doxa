@@ -133,8 +133,6 @@ class EpubChromeSystemBarInsetsTest {
                                 sheets = sheets,
                                 onNavigateBack = {},
                                 onOpenAppSettings = {},
-                                isKeepScreenOn = false,
-                                onToggleKeepScreenOn = {},
                                 onChangeRenderMode = {},
                                 onToggleBookmark = {},
                                 onStartAutoScroll = {},

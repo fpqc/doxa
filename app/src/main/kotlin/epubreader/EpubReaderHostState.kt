@@ -8,6 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.ReaderBrightnessSettings
+import io.github.fpqc.doxa.loadReaderBrightnessSettings
+import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.isByokCloudTtsAvailable
 import io.github.fpqc.doxa.loadEpubRightToLeftPagination
 import io.github.fpqc.doxa.saveEpubRightToLeftPagination
@@ -46,6 +49,10 @@ internal fun rememberEpubReaderDictionaryToolsState(
  * [EpubReaderHost] for ART verifier-size reasons.
  */
 internal class EpubReaderReadingPrefsState(private val context: Context) {
+    var brightness by mutableStateOf(loadReaderBrightnessSettings(context))
+        private set
+    var keepScreenOn by mutableStateOf(loadKeepScreenOn(context))
+        private set
     var systemUiMode by mutableStateOf(loadSystemUiMode(context))
         private set
     var pageInfoMode by mutableStateOf(loadPageInfoMode(context))
@@ -77,6 +84,16 @@ internal class EpubReaderReadingPrefsState(private val context: Context) {
     var perceptionLines by mutableStateOf(loadPerceptionLinesSettings(context))
         private set
     var showPerceptionLinesSheet by mutableStateOf(false)
+
+    fun changeBrightness(settings: ReaderBrightnessSettings) {
+        brightness = settings
+        saveReaderBrightnessSettings(context, settings)
+    }
+
+    fun changeKeepScreenOn(enabled: Boolean) {
+        keepScreenOn = enabled
+        saveKeepScreenOn(context, enabled)
+    }
 
     fun changePerceptionLines(value: ReaderPerceptionLinesSettings) {
         val sanitized = value.sanitized()

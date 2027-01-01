@@ -249,13 +249,9 @@ internal fun EpubReaderTopBar(
     isMediaOverlayActive: Boolean = false,
     onNavigateBack: () -> Unit,
     onOpenAppSettings: () -> Unit,
-    isKeepScreenOn: Boolean,
-    onToggleKeepScreenOn: (Boolean) -> Unit,
     onChangeRenderMode: (RenderMode) -> Unit,
     onToggleBookmark: () -> Unit,
     onStartAutoScroll: () -> Unit,
-    brightness: io.github.fpqc.doxa.ReaderBrightnessSettings = io.github.fpqc.doxa.ReaderBrightnessSettings(),
-    onBrightnessChange: (io.github.fpqc.doxa.ReaderBrightnessSettings) -> Unit = {},
     onOpenDrawer: () -> Unit,
     onToggleFormat: () -> Unit,
     onToggleSearch: () -> Unit,
@@ -332,8 +328,8 @@ internal fun EpubReaderTopBar(
         add(ReaderAction(gesturesControl, context.getString(R.string.reader_gestures), gesturesControl.editorIcon()) {
             picker = gesturesControl
         })
-        addTool(ReaderTool.KEEP_SCREEN_ON, checked = isKeepScreenOn) {
-            onToggleKeepScreenOn(!isKeepScreenOn)
+        addTool(ReaderTool.KEEP_SCREEN_ON, checked = prefs.keepScreenOn) {
+            prefs.changeKeepScreenOn(!prefs.keepScreenOn)
         }
         addTool(ReaderTool.BOOKMARK, if (isBookmarked) Icons.Filled.Bookmark else ReaderTool.BOOKMARK.control.editorIcon(),
             checked = isBookmarked, click = onToggleBookmark)
@@ -381,7 +377,7 @@ internal fun EpubReaderTopBar(
         QuickShade(panel, extras, topInset + SharedReaderEpubTopBarHeight,
             readerMotionPolicy.durationMillis(210), { showShade = false }, { dictTools.showCustomizeToolsSheet = true }, onOpenAppSettings,
             brightnessTile = {
-                ShadeBrightness(brightness, onBrightnessChange) { showShade = false; sheets.open(EpubSheet.Brightness) }
+                ShadeBrightness(prefs.brightness, prefs::changeBrightness) { showShade = false; sheets.open(EpubSheet.Brightness) }
             })
     }
     EpubTopBarVisibility(

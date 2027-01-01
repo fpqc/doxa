@@ -4,8 +4,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.ReaderBrightnessSheet
-import io.github.fpqc.doxa.loadReaderBrightnessSettings
-import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.loadBookReplacementPreferences
 import io.github.fpqc.doxa.saveBookReplacementPreferences
@@ -88,15 +86,9 @@ internal fun ReaderSettingsPage(
             prefs::changeRightToLeft, close,
         )
         Destination.READER_SCREEN -> {
-            var brightness by remember { mutableStateOf(loadReaderBrightnessSettings(context)) }
-            var awake by remember { mutableStateOf(loadKeepScreenOn(context)) }
-            ReaderBrightnessSheet(brightness, {
-                brightness = it
-                saveReaderBrightnessSettings(context, it)
-            }, close) {
-                ReaderPreferenceSwitch(R.string.menu_keep_screen_on, awake) {
-                    awake = it
-                    saveKeepScreenOn(context, it)
+            ReaderBrightnessSheet(prefs.brightness, prefs::changeBrightness, close) {
+                ReaderPreferenceSwitch(R.string.menu_keep_screen_on, prefs.keepScreenOn) {
+                    prefs.changeKeepScreenOn(it)
                 }
             }
         }

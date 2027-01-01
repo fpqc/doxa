@@ -29,7 +29,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.fpqc.doxa.MainViewModel
-import io.github.fpqc.doxa.ReaderBrightnessSettings
 import io.github.fpqc.doxa.ReaderBrightnessSheet
 import io.github.fpqc.doxa.ReaderFileInfoDialogs
 import io.github.fpqc.doxa.ReaderScreenState
@@ -70,8 +69,6 @@ internal class EpubReaderSheets {
         paginated: Boolean,
         ttsController: TtsController,
         speechState: State<TtsState>,
-        brightness: ReaderBrightnessSettings,
-        updateBrightness: (ReaderBrightnessSettings) -> Unit,
         dictTools: EpubReaderDictionaryToolsState,
         highlightPalette: EpubHighlightPalette,
         styles: StyleEditor,
@@ -129,8 +126,8 @@ internal class EpubReaderSheets {
 
         request(EpubSheet.Brightness)?.let { sheet ->
             ReaderBrightnessSheet(
-                settings = brightness,
-                onSettingsChange = updateBrightness,
+                settings = prefs.brightness,
+                onSettingsChange = prefs::changeBrightness,
                 onDismiss = sheet::dismiss
             )
         }

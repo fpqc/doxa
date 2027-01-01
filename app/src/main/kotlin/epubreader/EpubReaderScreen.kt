@@ -122,7 +122,6 @@ import io.github.fpqc.doxa.data.CustomFontEntity
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.ReaderDocuments
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderLoadingIndicator
-import io.github.fpqc.doxa.loadReaderBrightnessSettings
 import io.github.fpqc.doxa.loadReaderTextureBitmap
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
@@ -130,7 +129,6 @@ import io.github.fpqc.doxa.paginatedreader.LocatorConverter
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
 import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
 import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
-import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -318,14 +316,6 @@ internal fun EpubReaderHost(
     val window = (view.context as? Activity)?.window
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
-    var readerBrightnessSettings by remember { mutableStateOf(loadReaderBrightnessSettings(context)) }
-    ReaderBrightnessEffect(window, readerBrightnessSettings)
-
-    val updateReaderBrightness: (io.github.fpqc.doxa.ReaderBrightnessSettings) -> Unit = { settings ->
-        readerBrightnessSettings = settings
-        saveReaderBrightnessSettings(context, settings)
-    }
-
     fun showBanner(message: String, isError: Boolean = false, isPersistent: Boolean = false) {
         viewModel.showBanner(message, isError, isPersistent)
     }
@@ -338,6 +328,7 @@ internal fun EpubReaderHost(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val prefs = rememberEpubReaderReadingPrefsState(context)
+    ReaderBrightnessEffect(window, prefs.brightness)
     ReaderScreenOrientationEffect(prefs.screenOrientationMode)
 
     val dictTools = rememberEpubReaderDictionaryToolsState(context)
@@ -618,8 +609,7 @@ internal fun EpubReaderHost(
     val rsvpBook = paginator as? BookPaginator
     val rsvpSession = rememberReaderRsvp(readerCacheBookId, rsvpBook)
     val rsvpPages = rsvpSession.pages(rsvpBook, isNativeVerticalMode, isTwoPageSpread, paginatedPagerState, viewport)
-    var isKeepScreenOn by remember { mutableStateOf(loadKeepScreenOn(context)) }
-    ReaderWakePolicy(isKeepScreenOn, rsvpSession)
+    ReaderWakePolicy(prefs.keepScreenOn, rsvpSession)
     val scrollSession = rememberAutoScroll(
         bookId, isNativeVerticalMode, autoScroll, verticalScrollRequests, nativeVerticalLocationState,
     )
@@ -1528,11 +1518,6 @@ internal fun EpubReaderHost(
                     },
                     onNavigateBack = { triggerSaveAndExit() },
                     onOpenAppSettings = onOpenAppSettings,
-                    isKeepScreenOn = isKeepScreenOn,
-                    onToggleKeepScreenOn = { enabled ->
-                        isKeepScreenOn = enabled
-                        saveKeepScreenOn(context, enabled)
-                    },
                     bookSearch = {
                         EpubSearchField(search, searchFocusRequester, searchActions::collapse, searchActions.takeIf { inlineMatches })
                     },
@@ -1558,8 +1543,6 @@ internal fun EpubReaderHost(
                     topInset = stableChromeTopPadding,
                     hostTopInset = effectiveTopPadding,
                     modifier = Modifier.align(Alignment.TopCenter),
-                    brightness = readerBrightnessSettings,
-                    onBrightnessChange = updateReaderBrightness,
                     onOpenAiHub = ai::open,
                     onOpenDrawer = openChapters,
                     onToggleFormat = {
@@ -1691,7 +1674,7 @@ internal fun EpubReaderHost(
         sheets.Present(
             uiState, viewModel, uiState.selectedBookId ?: stableBookId, epubBook.title, annotations,
             prefs, currentRenderMode == RenderMode.PAGINATED, ttsController, speechState,
-            readerBrightnessSettings, updateReaderBrightness, dictTools, highlightPalette,
+            dictTools, highlightPalette,
             styles, customFonts, onImportFonts, selectReaderTab = ::selectReaderTab,
         )
     }
