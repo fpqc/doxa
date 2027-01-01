@@ -11,7 +11,7 @@ import timber.log.Timber
 internal class EpubBookPosition(
     initial: Locator?,
     initialCfi: String?,
-    private val progress: EpubBookProgress,
+    val progress: EpubBookProgress,
     private val save: (Locator, String?, Float, CapturedPosition?) -> Unit,
 ) {
     val locator = mutableStateOf(initial)

@@ -509,7 +509,6 @@ internal fun EpubReaderHost(
     val nativeVerticalTotalPagesState = remember { mutableIntStateOf(0) }
     var nativeVerticalTotalPages by nativeVerticalTotalPagesState
     val nativeVerticalProgressState = remember { mutableFloatStateOf(0f) }
-    var nativeVerticalProgress by nativeVerticalProgressState
     val nativeVerticalLocationState = remember { mutableStateOf<NativeVerticalLocation?>(null) }
     var nativeVerticalLocation by nativeVerticalLocationState
     val verticalScrollRequests = rememberEpubReaderVerticalScrollRequests()
@@ -712,29 +711,11 @@ internal fun EpubReaderHost(
         browseAway()
     }
 
-    suspend fun saveResolvedLocatorPosition(locator: Locator, sourceCfi: String?) =
-        bookPosition.resolve(layoutSession, locator, sourceCfi) { locatorConverter.getTextOffset(epubBook, locator) }
-
-    fun flushInMemoryReadingPosition(reason: String) {
-        val point = if (isNativeVerticalMode) viewport.currentNativeVerticalLocator() else lastKnownLocator
-        bookPosition.flush(layoutSession, point, reason)
-    }
-
-    val pages = EpubPageTracking(viewport, bookPosition, navigation)
+    val pages = EpubPageTracking(viewport, bookPosition, navigation, epubBook, locatorConverter)
     suspend fun captureLiveReadingPosition(reason: String) {
         annotations.capture()
         viewModel.annotationWrites.drain()
-        if (isNativeVerticalMode) {
-            val locator = viewport.currentNativeVerticalLocator()
-            if (locator == null) flushInMemoryReadingPosition(reason)
-            else saveResolvedLocatorPosition(locator, null)
-            return
-        }
-
-        // The pager is not a source of truth until it has restored its page: querying it
-        // mid-restore reports spread 0 and would persist the chapter start over the
-        // position the user left the tab at.
-        if (!pages.saveCurrent()) flushInMemoryReadingPosition(reason)
+        pages.capture(reason)
     }
 
     fun selectReaderTab(target: String, dismissPicker: (suspend () -> Unit)? = null) {
@@ -915,7 +896,7 @@ internal fun EpubReaderHost(
         syncLifecycle, scope,
         ReaderLifecycleActions(
             followsSpeech = followsSpeech && isActiveReaderTtsForCurrentBook(),
-            flush = ::flushInMemoryReadingPosition,
+            flush = pages::flush,
             saveSpeech = { reason -> speechTracking.save(layoutSession, reason) },
             locateSpeech = speechFollow::resume,
             cancelAutoScrollResume = scrollSession::stop
@@ -995,26 +976,7 @@ internal fun EpubReaderHost(
     val activeSection = readingSection.section
 
     fun triggerSaveAndExit() {
-        readerExit.request(scope, onNavigateBack) {
-            val book = paginator as? BookPaginator
-            val position = when (currentRenderMode) {
-                RenderMode.PAGINATED -> bookProgress.pagedPosition(
-                    book, viewport.currentSpreadFirstBookPage(),
-                    lastSpread = pageWaitState == PageWait.NONE && paginatedPagerState.currentPage == paginatedPagerState.pageCount - 1,
-                    restoring = navigation.isPaginatedReconfigurationRestoring,
-                    fallback = navigation.paginatedReconfigurationAnchor ?: lastKnownLocator,
-                )
-                RenderMode.VERTICAL_SCROLL -> bookProgress.verticalPosition(
-                    book, viewport.currentNativeVerticalLocator(), nativeVerticalLocation?.progressPercent,
-                    nativeVerticalCurrentPage, nativeVerticalTotalPages, nativeVerticalProgress,
-                )
-            }
-            when {
-                position == null -> Timber.w("No location available on reader exit")
-                position.percent == null -> saveResolvedLocatorPosition(position.locator, null)
-                else -> bookPosition.emit(layoutSession, position.locator, null, position.percent)
-            }
-        }
+        readerExit.request(scope, onNavigateBack) { pages.saveForExit(pageWaitState) }
     }
 
     val jumps = EpubBookJumps(

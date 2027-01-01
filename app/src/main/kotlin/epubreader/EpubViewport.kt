@@ -32,6 +32,8 @@ internal class EpubViewport(
     var showBars by state.showBarsState
     val nativeVerticalTotalPages by state.nativeVerticalTotalPagesState
     private val nativeVerticalLocation by state.nativeVerticalLocationState
+    val nativeVerticalPercent get() = nativeVerticalLocation?.progressPercent
+    val nativeVerticalProgress by state.nativeVerticalProgressState
     val nativeVerticalCurrentPage by state.nativeVerticalCurrentPageState
     private var lastKnownLocator by state.lastKnownLocatorState
     var currentChapterIndex by state.currentChapterIndexState

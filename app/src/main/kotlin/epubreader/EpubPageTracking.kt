@@ -4,7 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.LocatorConverter
 import io.github.fpqc.doxa.paginatedreader.EpubSpreadBlinkTag
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -15,6 +18,8 @@ internal class EpubPageTracking(
     private val viewport: EpubViewport,
     private val position: EpubBookPosition,
     private val navigation: EpubReaderNavigationState,
+    private val epubBook: EpubBook,
+    private val converter: LocatorConverter,
 ) {
     private val layout = viewport.layout
     private val pager = viewport.paginatedPagerState
@@ -46,7 +51,47 @@ internal class EpubPageTracking(
         layout.paginator === book && viewport.currentRenderMode == RenderMode.PAGINATED &&
             canTurnPaginatedPage(layout.initialized, navigation.isPaginatedReconfigurationRestoring)
 
-    fun saveCurrent(): Boolean {
+    private suspend fun resolve(point: Locator) =
+        position.resolve(layout, point, null) { converter.getTextOffset(epubBook, point) }
+
+    fun flush(reason: String) {
+        val point = when (viewport.currentRenderMode) {
+            RenderMode.VERTICAL_SCROLL -> viewport.currentNativeVerticalLocator()
+            RenderMode.PAGINATED -> position.locator.value
+        }
+        position.flush(layout, point, reason)
+    }
+
+    suspend fun capture(reason: String) {
+        when (viewport.currentRenderMode) {
+            RenderMode.VERTICAL_SCROLL -> viewport.currentNativeVerticalLocator()?.let { resolve(it) } ?: flush(reason)
+            // During restore spread zero is provisional. Keep the last observed locator.
+            RenderMode.PAGINATED -> if (!saveCurrent()) flush(reason)
+        }
+    }
+
+    suspend fun saveForExit(wait: PageWait) {
+        val book = layout.paginator as? BookPaginator
+        val exit = when (viewport.currentRenderMode) {
+            RenderMode.PAGINATED -> position.progress.pagedPosition(
+                book, viewport.currentSpreadFirstBookPage(),
+                lastSpread = wait == PageWait.NONE && pager.currentPage == pager.pageCount - 1,
+                restoring = navigation.isPaginatedReconfigurationRestoring,
+                fallback = navigation.paginatedReconfigurationAnchor ?: position.locator.value,
+            )
+            RenderMode.VERTICAL_SCROLL -> position.progress.verticalPosition(
+                book, viewport.currentNativeVerticalLocator(), viewport.nativeVerticalPercent,
+                viewport.nativeVerticalCurrentPage, viewport.nativeVerticalTotalPages, viewport.nativeVerticalProgress,
+            )
+        }
+        when {
+            exit == null -> Timber.w("No location available on reader exit")
+            exit.percent == null -> resolve(exit.locator)
+            else -> position.emit(layout, exit.locator, null, exit.percent)
+        }
+    }
+
+    private fun saveCurrent(): Boolean {
         val spread = pager.currentPage
         val count = pager.pageCount
         val book = layout.paginator as? BookPaginator ?: return false

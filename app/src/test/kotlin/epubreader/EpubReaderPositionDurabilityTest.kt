@@ -10,7 +10,7 @@ class EpubReaderPositionDurabilityTest {
     fun screenBindsCurrentPositionAndSpeechToTheReaderLifecycle() {
         val screen = readEpubReaderScreenSource()
         val binding = screen.substringAfter("ReaderPositionEffects(").substringBefore("LaunchedEffect(currentChapterIndex, bookReplacementSignature)")
-        assertTrue(binding.contains("flush = ::flushInMemoryReadingPosition"))
+        assertTrue(binding.contains("flush = pages::flush"))
         assertTrue(binding.contains("followsSpeech = followsSpeech && isActiveReaderTtsForCurrentBook()"))
         val effects = readSource("epubreader/EpubReaderLifecycle.kt")
         assertTrue(effects.contains("lifecycle.addObserver(observer)"))
@@ -42,15 +42,12 @@ class EpubReaderPositionDurabilityTest {
     }
 
     @Test
-    fun nativeCaptureUsesTheViewportAndGuardsAnUnrestoredPager() {
-        val capture = readEpubReaderScreenSource().substringAfter("suspend fun captureLiveReadingPosition")
-            .substringBefore("fun selectReaderTab")
-        assertTrue(capture.contains("currentNativeVerticalLocator()"))
-        assertTrue(capture.contains("if (!pages.saveCurrent()) flushInMemoryReadingPosition(reason)"))
-        val save = readSource("epubreader/EpubPageTracking.kt").substringAfter("fun saveCurrent()")
-        assertTrue(save.substringBefore("position.savePage(").contains("shouldSavePaginatedOpenPosition("))
-        assertTrue(capture.contains("flushInMemoryReadingPosition(reason)"))
-        assertTrue(capture.contains("saveResolvedLocatorPosition"))
+    fun tabSwitchDrainsAnnotationsBeforeTakingThePositionAndExitUsesTheSameTracker() {
+        val screen = readEpubReaderScreenSource()
+        val capture = screen.substringAfter("suspend fun captureLiveReadingPosition").substringBefore("fun selectReaderTab")
+        assertTrue(capture.substringAfter("annotations.capture()", "")
+            .substringAfter("viewModel.annotationWrites.drain()", "").contains("pages.capture(reason)"))
+        assertTrue(screen.contains("readerExit.request(scope, onNavigateBack) { pages.saveForExit(pageWaitState) }"))
     }
 
     @Test
