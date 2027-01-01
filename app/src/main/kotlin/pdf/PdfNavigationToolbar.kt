@@ -1,0 +1,352 @@
+package io.github.fpqc.doxa.pdf
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.epubreader.savePageTurnAnimationSetting
+import io.github.fpqc.doxa.epubreader.saveTapToNavigateSetting
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
+import io.github.fpqc.doxa.pdf.data.VirtualPage
+import io.github.fpqc.doxa.readerSliderToggleState
+import io.github.fpqc.doxa.savePdfRightToLeftPagination
+import io.github.fpqc.doxa.shared.ui.animatedPadding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import timber.log.Timber
+
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+internal fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfNavigationToolbar(
+    surfaceState: PdfViewerSurfaceState,
+    showTopBar: Boolean,
+    topInset: State<Dp>,
+) = with(surfaceState) {
+    val isTtsPlayingOrLoading = surfaceState.speech.playingOrLoading
+    var isPageSliderVisible by surfaceState.isPageSliderVisible
+    var isEditMode by surfaceState.isEditMode
+    val isTtsSessionActive = surfaceState.speech.sessionActive
+    val statusBarHeightDp = surfaceState.statusBarHeightDp.value
+    val isPdfTabStripVisible = surfaceState.isPdfTabStripVisible.value
+    var showPenPlayground by surfaceState.showPenPlayground
+    val isLoadingDocument by surfaceState.isLoadingDocument
+    val errorMessage by surfaceState.errorMessage
+    val pdfDocument by surfaceState.pdfDocument
+    val totalPages by surfaceState.totalPages
+    var displayMode by surfaceState.displayMode
+    var tapToNavigateEnabled by surfaceState.tapToNavigateEnabled
+    var pageTurnAnimationEnabled by surfaceState.pageTurnAnimationEnabled
+    var isScrollLocked by surfaceState.isScrollLocked
+    var rightToLeftPagination by surfaceState.rightToLeftPagination
+    val virtualPages by surfaceState.virtualPages
+    var showAllTextHighlights by surfaceState.showAllTextHighlights
+    val isMusicianMode by surfaceState.isMusicianMode
+    val systemUiMode by surfaceState.systemUiMode
+    var showThemePanel by surfaceState.showThemePanel
+    var showVisualOptionsSheet by surfaceState.showVisualOptionsSheet
+    var showBrightnessSheet by surfaceState.showBrightnessSheet
+    var showScreenOrientationSheet by surfaceState.showScreenOrientationSheet
+    var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
+    var showTtsReplacementsSheet by surfaceState.showTtsReplacementsSheet
+    var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
+    var showAiHubSheet by surfaceState.showAiHubSheet
+    var showNewTabSheet by surfaceState.showNewTabSheet
+    var showFileInfoDialog by surfaceState.showFileInfoDialog
+    var showCustomizeToolsSheet by surfaceState.showCustomizeToolsSheet
+    var showBars by surfaceState.showBars
+    var isHighlightingLoading by surfaceState.isHighlightingLoading
+    var isKeepScreenOn by surfaceState.isKeepScreenOn
+    val isPrintBlockedForPasswordProtectedPdf by surfaceState.isPrintBlockedForPasswordProtectedPdf
+
+    PdfTopBar(
+        modifier = Modifier.align(Alignment.TopCenter),
+        showStandardBars = showTopBar,
+        systemUiMode = systemUiMode,
+        // The workspace toolbar already pads the status bar in split view;
+        // adding it again double-pads the pane's own toolbar.
+        statusBarHeightDp = if (isSplitPane) 0.dp else statusBarHeightDp,
+        searchState = searchState,
+        focusRequester = focusRequester,
+        onCloseSearch = {
+            searchState.isSearchActive = false
+            searchState.onQueryChange("")
+            keyboardController?.hide()
+            focusManager.clearFocus()
+        },
+        isLoadingDocument = isLoadingDocument,
+        errorMessage = errorMessage,
+        currentPageForDisplay = displayPage(),
+        currentPageLabel = pdfPageRangeLabel(
+            pageIndex = currentPage,
+            pageCount = totalDisplayPages,
+            displayMode = displayMode,
+            settings = pdfSpreadSettings
+        ),
+        totalPages = totalPages,
+        pagerStatePageCount = pagerState.pageCount,
+        hiddenTools = hiddenTools,
+        toolOrder = toolOrder,
+        bottomTools = bottomTools,
+        isScrollLocked = isScrollLocked,
+        isEditMode = isEditMode,
+        displayMode = displayMode,
+        isRightToLeftPagination = rightToLeftPagination,
+        isKeepScreenOn = isKeepScreenOn,
+        isTtsSessionActive = isTtsSessionActive,
+        isSliderActive = isPageSliderVisible,
+        isBookmarked = isBookmarked,
+        canDeletePage = virtualPages.getOrNull(currentPage) is VirtualPage.BlankPage,
+        isReflowingThisBook = isReflowingThisBook,
+        hasReflowFile = hasReflowFile,
+        isPdfDocumentLoaded = pdfDocument != null,
+        canPrintDocument = !isPrintBlockedForPasswordProtectedPdf,
+        isTabsEnabled = isPdfTabStripVisible,
+        openTabs = openTabs,
+        activeTabBookId = activeTabBookId,
+        usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
+        effectiveFileType = effectiveFileType,
+        onNavigateBack = { if (ownsPaneGlobals) saveStateAndExit() },
+        onOpenSplit = if (!isSplitPane) onOpenSplit else null,
+        onShowThemePanel = { if (ownsPaneGlobals) showThemePanel = true },
+        onShowBrightnessControl = { if (ownsPaneGlobals) showBrightnessSheet = true },
+        onToggleScrollLock = { toggleScrollLock() },
+        onShowDictionarySettings = { if (ownsPaneGlobals) showDictionarySettingsSheet = true },
+        onShowPenPlayground = { if (ownsPaneGlobals) showPenPlayground = true },
+        onImportSvg = { importDemoSvg() },
+        onShowCustomizeTools = { if (ownsPaneGlobals) showCustomizeToolsSheet = true },
+        onShowVisualOptions = { if (ownsPaneGlobals) showVisualOptionsSheet = true },
+        onShowScreenOrientation = { if (ownsPaneGlobals) showScreenOrientationSheet = true },
+        isTtsPlayingOrLoading = isTtsPlayingOrLoading,
+        showAllTextHighlights = showAllTextHighlights,
+        isHighlightingLoading = isHighlightingLoading,
+        onShowSlider = { togglePageSlider() },
+        onShowToc = { if (ownsPaneGlobals) coroutineScope.launch { drawerState.open() } },
+        onSearchClick = { if (ownsPaneGlobals) { searchState.isSearchActive = true; showBars = true } },
+        onToggleHighlights = { toggleHighlights() },
+        onShowAiHub = { if (ownsPaneGlobals) showAiHubSheet = true },
+        onToggleEditMode = { toggleEditing() },
+        onToggleTts = { toggleSpeech() },
+        tapToNavigateEnabled = tapToNavigateEnabled,
+        onToggleTapToNavigate = {
+            if (ownsPaneGlobals) {
+                tapToNavigateEnabled = !tapToNavigateEnabled
+                saveTapToNavigateSetting(context, tapToNavigateEnabled)
+            }
+        },
+        pageTurnAnimationEnabled = pageTurnAnimationEnabled,
+        onTogglePageTurnAnimation = {
+            if (ownsPaneGlobals) {
+                pageTurnAnimationEnabled = !pageTurnAnimationEnabled
+                savePageTurnAnimationSetting(context, pageTurnAnimationEnabled)
+            }
+        },
+        onChangeDisplayMode = { if (ownsPaneGlobals) displayMode = it },
+        onSetRightToLeftPagination = { enabled ->
+            if (ownsPaneGlobals) {
+                rightToLeftPagination = enabled
+                savePdfRightToLeftPagination(context, enabled)
+            }
+        },
+        onToggleKeepScreenOn = {
+            if (ownsPaneGlobals) {
+                isKeepScreenOn = !isKeepScreenOn
+                saveKeepScreenOn(context, isKeepScreenOn)
+            }
+        },
+        onStartAutoScroll = {
+            if (ownsPaneGlobals) {
+                surfaceState.autoScroll.start()
+                showBars = !isMusicianMode
+            }
+        },
+        onShowTtsSettings = { if (ownsPaneGlobals) showTtsSettingsSheet = true },
+        onShowTtsReplacements = { if (ownsPaneGlobals) showTtsReplacementsSheet = true },
+        onToggleBookmark = onBookmarkClick,
+        onShowFileInfo = { if (ownsPaneGlobals) showFileInfoDialog = true },
+        onInsertPage = onInsertPage,
+        onDeletePage = onDeletePage,
+        onReflowAction = { reflow() },
+        onShare = requestShare,
+        onSaveCopy = requestSaveCopy,
+        onPrint = onPrintDocument,
+        onTabClick = { changeTab(it, close = false) },
+        onTabClose = { changeTab(it, close = true) },
+        onNewTabClick = { if (ownsPaneGlobals) showNewTabSheet = true },
+        onGenerateDemoAnnotations = { generateDemoInk() },
+    )
+
+    ReflowProgressOverlay(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .animatedPadding(top = topInset)
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp),
+        showStandardBars = showTopBar,
+        isReflowingThisBook = isReflowingThisBook,
+        reflowProgressValue = reflowProgressValue
+    )
+}
+
+private fun PdfViewerSurfaceState.toggleScrollLock() {
+    var isScrollLocked by this.isScrollLocked
+    if (ownsPaneGlobals) {
+        val nextLocked = !isScrollLocked
+        isScrollLocked = nextLocked
+        savePdfScrollLocked(context, bookId, nextLocked)
+        // The camera is recorded by the debounced lock saver once the locked view has reported
+        // it. Saving here captured the host mirror a frame before the vertical reader started
+        // reporting, so locking itself moved the document to page one.
+    }
+}
+
+private fun PdfViewerSurfaceState.togglePageSlider() {
+    var isPageSliderVisible by this.isPageSliderVisible
+    var displayMode by this.displayMode
+    var showBars by this.showBars
+    if (ownsPaneGlobals) {
+        val currentPageForSlider = if (displayMode == DisplayMode.PAGINATION) currentPaginationDisplayPage() else verticalReaderState.currentPage
+        val nextState = readerSliderToggleState(
+            isCurrentlyToggledOn = isPageSliderVisible,
+            currentPage = currentPageForSlider
+        )
+        pageScrub.sync(nextState.bookmarkPosition.currentPage)
+        isPageSliderVisible = nextState.isToggledOn
+        showBars = true
+    }
+}
+
+private fun PdfViewerSurfaceState.toggleHighlights() {
+    var showAllTextHighlights by this.showAllTextHighlights
+    var isHighlightingLoading by this.isHighlightingLoading
+    if (ownsPaneGlobals) {
+        if (!showAllTextHighlights && !isHighlightingLoading) {
+            showAllTextHighlights = true
+            isHighlightingLoading = true
+        } else if (showAllTextHighlights) {
+            showAllTextHighlights = false
+            isHighlightingLoading = false
+        }
+    }
+}
+
+private fun PdfViewerSurfaceState.toggleEditing() {
+    var isEditMode by this.isEditMode
+    var showBars by this.showBars
+    if (ownsPaneGlobals) {
+        val newEditMode = !isEditMode
+        if (!newEditMode) keyboardController?.hide()
+        isEditMode = newEditMode
+        if (!newEditMode) showBars = true
+    }
+}
+
+private fun PdfViewerSurfaceState.toggleSpeech() {
+    if (ownsPaneGlobals) {
+        if (speech.sessionActive) {
+            Timber.d("TTS button clicked: Stopping TTS")
+            ttsController.stop()
+            speechAdvance.cancel()
+        } else {
+            startTtsWithPermissionCheck(null, null)
+        }
+    }
+}
+
+private fun PdfViewerSurfaceState.displayPage(): Int {
+    val mode by displayMode
+    return if (mode == DisplayMode.PAGINATION) currentPaginationDisplayPage() else verticalReaderState.currentPage
+}
+
+internal fun PdfViewerSurfaceState.appendDemoInk(
+    saves: PdfDocumentSaves,
+    pages: List<VirtualPage>,
+    page: Int,
+    strokes: List<PdfAnnotation>,
+): Boolean {
+    val layout by virtualPages
+    if (!ownsPaneGlobals || saves !== documentSaves || layout !== pages || page !in pages.indices) return false
+    if (strokes.isEmpty()) return false
+    var ink by allAnnotations
+    ink = ink + (page to (ink[page].orEmpty() + strokes))
+    strokes.forEach { undoStack.add(HistoryAction.Add(page, it)) }
+    redoStack.clear()
+    return true
+}
+
+private fun PdfViewerSurfaceState.importDemoSvg() {
+    if (!ownsPaneGlobals) return
+    val page = displayPage()
+    val saves = documentSaves
+    val layout by virtualPages
+    val pages = layout
+    val app = context
+    coroutineScope.launch {
+        val strokes = withContext(Dispatchers.IO) {
+            SvgToAnnotationConverter.importSvgFromAssets(app, "demo_art.svg", page)
+        }
+        if (!ownsPaneGlobals || documentSaves !== saves || layout !== pages) return@launch
+        if (appendDemoInk(saves, pages, page, strokes)) {
+            showBanner(context.getString(R.string.msg_imported_svg_strokes))
+        } else {
+            showBanner(context.getString(R.string.error_import_svg_failed), isError = true)
+        }
+    }
+}
+
+private fun PdfViewerSurfaceState.generateDemoInk() {
+    if (!ownsPaneGlobals) return
+    val page = displayPage()
+    val layout by virtualPages
+    appendDemoInk(documentSaves, layout, page, DemoAnnotationGenerator.generateDemoAnnotations(page))
+}
+
+internal fun PdfViewerSurfaceState.reflowTargetPage(): Int {
+    val restored by initialScrollDone
+    val pending by pendingRestorePage
+    val layout by virtualPages
+    return textPageForDisplay(layout, if (!restored && currentPage == 0) pending ?: 0 else currentPage)
+}
+
+private fun PdfViewerSurfaceState.reflow() {
+    if (!ownsPaneGlobals) return
+    val saves = documentSaves
+    val target = reflowTargetPage()
+    coroutineScope.launch {
+        if (!ownsPaneGlobals || documentSaves !== saves) return@launch
+        saveAllData(true).join()
+        if (!ownsPaneGlobals || documentSaves !== saves) return@launch
+        val item = if (hasReflowFile) uiState.allRecentFiles.find { it.bookId == reflowBookId } else null
+        if (item != null) viewModel.switchToFileSeamlessly(item, target)
+        else viewModel.generateAndImportReflowFile(bookId, effectivePdfUri, originalFileName, target)
+    }
+}
+
+internal fun PdfViewerSurfaceState.changeTab(tabBookId: String, close: Boolean) {
+    if (!ownsPaneGlobals) return
+    val saves = documentSaves
+    coroutineScope.launch {
+        if (!ownsPaneGlobals || documentSaves !== saves) return@launch
+        val selected = tabBookId == activeTabBookId
+        if (!close) {
+            val active by currentBookId
+            active?.let { tabStateMap[it] = currentPage }
+        }
+        if (!close || selected) saveAllData(true).join()
+        if (!ownsPaneGlobals || documentSaves !== saves || openTabs.none { it.bookId == tabBookId }) return@launch
+        if (close) {
+            val last = selected && openTabs.size == 1
+            viewModel.closeTab(tabBookId)
+            if (last) onNavigateBack()
+        } else {
+            viewModel.switchTab(tabBookId)
+        }
+    }
+}
