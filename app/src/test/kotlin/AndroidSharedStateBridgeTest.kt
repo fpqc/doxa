@@ -14,10 +14,13 @@ import io.github.fpqc.doxa.shared.LibraryAction as SharedLibraryAction
 import io.github.fpqc.doxa.shared.AppReaderSessionPhase
 import io.github.fpqc.doxa.shared.AppTabGroup
 import io.github.fpqc.doxa.shared.ReaderTabKind
+import io.github.fpqc.doxa.shared.canOpenMobileTab
+import io.github.fpqc.doxa.shared.reconcileAvailableBooks
 import io.github.fpqc.doxa.shared.reduce
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class AndroidLibraryProjectionAdapterTest {
 
@@ -223,6 +226,41 @@ class AndroidLibraryProjectionAdapterTest {
         assertTrue(opened.isEnabled)
         assertEquals(listOf("new"), opened.fixedLayout.openBookIds)
         assertEquals("new", opened.fixedLayout.activeBookId)
+    }
+
+    @Test
+    fun `bounded admission matches full inventory reconciliation for persisted tab groups`() {
+        repeat(50) { seed ->
+            val random = Random(seed)
+            fun group(): AppTabGroup {
+                val ids = List(random.nextInt(70)) {
+                    val id = "b${random.nextInt(90)}"
+                    when (random.nextInt(5)) {
+                        0 -> ""
+                        1 -> " $id "
+                        else -> id
+                    }
+                }
+                return AppTabGroup(ids, ids.randomOrNull(random))
+            }
+            val tabs = AppTabState(true, group(), group())
+            val books = List(random.nextInt(100)) { recentFile("b$it") }.shuffled(random)
+            val inventory = books.mapTo(mutableSetOf()) { it.bookId }
+            // The old path reconciled before the capacity check, then again before reducing.
+            val once = tabs.reconcileAvailableBooks(inventory)
+            val twice = once.reconcileAvailableBooks(inventory)
+            val actual = tabs.forTabAction(books)
+            assertEquals("seed $seed", once, actual.tabs)
+            for (kind in ReaderTabKind.entries) {
+                for (id in listOf("new", "b1", " b3 ", "")) {
+                    val message = "seed $seed, $kind, '$id'"
+                    val admitted = canOpenMobileTab(once.group(kind).openBookIds, id)
+                    val expected = if (admitted) twice.reduce(SharedAppAction.BookTabOpened(kind, id)) else null
+                    assertEquals(message, expected, actual.open(kind, id))
+                    assertEquals(message, twice.reduce(SharedAppAction.BookTabClosed(kind, id)), actual.close(kind, id))
+                }
+            }
+        }
     }
 
     @Test
