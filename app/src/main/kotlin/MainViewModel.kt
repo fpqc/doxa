@@ -59,7 +59,6 @@ import io.github.fpqc.doxa.pdf.LegacyPdfSidecars
 import io.github.fpqc.doxa.pdf.PdfHighlightColor
 import io.github.fpqc.doxa.pdf.PdfUserHighlight
 import io.github.fpqc.doxa.pdf.toSharedPdfHighlightAnnotation
-import io.github.fpqc.doxa.pdf.PdfiumAnnotationExporter
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import io.github.fpqc.doxa.pdf.data.VirtualPage
@@ -855,6 +854,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private val exports = ReaderFileExports(appContext, viewModelScope, _internalState)
+
     fun savePdfWithAnnotations(
         sourceUri: Uri,
         destUri: Uri,
@@ -864,114 +865,22 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         highlights: List<PdfUserHighlight>? = null,
         customHighlightColors: Map<PdfHighlightColor, Color> = emptyMap(),
         virtualPages: List<VirtualPage>
-    ) {
-        viewModelScope.launch {
-            _internalState.update {
-                it.copy(isLoading = true, bannerDelivery = BannerDelivery(appContext.getString(R.string.banner_saving_pdf)))
-            }
-            try {
-                withContext(Dispatchers.IO) {
-                    PdfiumAnnotationExporter.openNewCopy(appContext, sourceUri, destUri).use { outputStream ->
-                        PdfiumAnnotationExporter.exportAnnotatedPdf(
-                            context = appContext,
-                            sourceUri = sourceUri,
-                            destStream = outputStream,
-                            virtualPages = virtualPages,
-                            inkAnnotations = annotations,
-                            richTextPageLayouts = richTextPageLayouts,
-                            textBoxes = textBoxes,
-                            highlights = highlights,
-                            customHighlightColors = customHighlightColors
-                        )
-                    }
-                }
-                showBanner(appContext.getString(R.string.banner_pdf_saved))
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to save annotated PDF")
-                showBanner(appContext.getString(R.string.error_saving_pdf, e.localizedMessage), isError = true)
-            } finally {
-                _internalState.update { it.copy(isLoading = false) }
-            }
-        }
-    }
+    ) = exports.savePdf(
+        sourceUri, destUri,
+        PdfExportEdits(annotations, richTextPageLayouts, textBoxes, highlights, customHighlightColors, virtualPages),
+    )
 
-    fun saveOriginalPdf(sourceUri: Uri, destUri: Uri) {
-        viewModelScope.launch {
-            _internalState.update {
-                it.copy(isLoading = true, bannerDelivery = BannerDelivery(appContext.getString(R.string.banner_saving_original_pdf)))
-            }
-            try {
-                withContext(Dispatchers.IO) {
-                    PdfiumAnnotationExporter.openNewCopy(appContext, sourceUri, destUri).use { out ->
-                        requireNotNull(appContext.contentResolver.openInputStream(sourceUri)).use { it.copyTo(out) }
-                    }
-                }
-                showBanner(appContext.getString(R.string.banner_original_pdf_saved))
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to save original PDF")
-                showBanner(appContext.getString(R.string.error_saving_pdf, e.localizedMessage), isError = true)
-            } finally {
-                _internalState.update { it.copy(isLoading = false) }
-            }
-        }
-    }
+    fun saveOriginalPdf(sourceUri: Uri, destUri: Uri) = exports.savePdf(sourceUri, destUri)
 
-    internal val annotationExports = LibraryAnnotationExports()
+    internal val annotationExports get() = exports.annotations
 
     internal fun prepareAnnotationExport(item: RecentFileItem, format: AnnotationExportFormat) {
-        viewModelScope.launch {
-            annotationExports.prepare {
-                _internalState.update {
-                    it.copy(isLoading = true, bannerDelivery = BannerDelivery(appContext.getString(R.string.banner_exporting_annotations)))
-                }
-                try {
-                    val latestItem = bookStore.getFileByBookId(item.bookId) ?: item
-                    val document = buildAnnotationExportDocument(latestItem)
-                    val text = AnnotationExportFormatter.render(document, format)
-                    if (text.isBlank()) {
-                        showBanner(appContext.getString(R.string.banner_no_annotations_to_export), isError = true)
-                        return@prepare null
-                    }
-                    LibraryAnnotationExports.Snapshot(
-                        format, AnnotationExportFormatter.suggestedFileName(document.bookTitle, format), text
-                    )
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (e: Exception) {
-                    Timber.e(e, "Failed to prepare annotation export")
-                    showBanner(appContext.getString(R.string.error_exporting_annotations, e.localizedMessage ?: e.message.orEmpty()), isError = true)
-                    null
-                } finally {
-                    _internalState.update { it.copy(isLoading = false) }
-                }
-            }
+        exports.prepareAnnotations(format) {
+            buildAnnotationExportDocument(bookStore.getFileByBookId(item.bookId) ?: item)
         }
     }
 
-    fun saveAnnotationExport(contents: String, destUri: Uri) {
-        viewModelScope.launch {
-            _internalState.update {
-                it.copy(isLoading = true, bannerDelivery = BannerDelivery(appContext.getString(R.string.banner_exporting_annotations)))
-            }
-            try {
-                if (contents.isBlank()) {
-                    showBanner(appContext.getString(R.string.banner_no_annotations_to_export), isError = true)
-                    return@launch
-                }
-                withContext(Dispatchers.IO) {
-                    appContext.contentResolver.openOutputStream(destUri)?.use { output ->
-                        output.write(contents.toByteArray(Charsets.UTF_8))
-                    } ?: error("Could not open destination file.")
-                }
-                showBanner(appContext.getString(R.string.banner_annotations_exported))
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to export annotations")
-                showBanner(appContext.getString(R.string.error_exporting_annotations, e.localizedMessage ?: e.message.orEmpty()), isError = true)
-            } finally {
-                _internalState.update { it.copy(isLoading = false) }
-            }
-        }
-    }
+    fun saveAnnotationExport(contents: String, destUri: Uri) = exports.saveAnnotations(contents, destUri)
 
     private suspend fun buildAnnotationExportDocument(item: RecentFileItem): AnnotationExportDocument {
         val title = item.cardTitle(uiState.value.usePdfFileNameAsDisplayName)
@@ -999,25 +908,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun saveOriginalFile(sourceUri: Uri, destUri: Uri) {
-        viewModelScope.launch {
-            _internalState.update {
-                it.copy(isLoading = true, bannerDelivery = BannerDelivery(appContext.getString(R.string.banner_saving_original_file)))
-            }
-            try {
-                withContext(Dispatchers.IO) {
-                    require(sourceUri != destUri)
-                    copyUriBytes(sourceUri, destUri)
-                }
-                showBanner(appContext.getString(R.string.banner_original_file_saved))
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to save original file")
-                showBanner(appContext.getString(R.string.error_saving_file, e.localizedMessage ?: e.message.orEmpty()), isError = true)
-            } finally {
-                _internalState.update { it.copy(isLoading = false) }
-            }
-        }
-    }
+    fun saveOriginalFile(sourceUri: Uri, destUri: Uri) = exports.saveOriginal(sourceUri, destUri)
 
     fun togglePinForContextualItems(isHome: Boolean) {
         if (_internalState.value.contextualActionItems.isEmpty()) return
@@ -1056,86 +947,19 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         includeAnnotations: Boolean,
         filename: String,
         virtualPages: List<VirtualPage>? = null
-    ) {
-        withContext(Dispatchers.IO) {
-            try {
-                val artifact = AndroidShareArtifactManager.createSuspending(appContext, filename, write = { outputStream ->
-                    if (includeAnnotations) {
-                        PdfiumAnnotationExporter.exportAnnotatedPdf(
-                            context = appContext,
-                            sourceUri = sourceUri,
-                            destStream = outputStream,
-                            virtualPages = virtualPages,
-                            inkAnnotations = annotations,
-                            richTextPageLayouts = richTextPageLayouts,
-                            textBoxes = textBoxes,
-                            highlights = highlights,
-                            customHighlightColors = customHighlightColors
-                        )
-                    } else {
-                        appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
-                            input.copyTo(outputStream)
-                        }
-                    }
-                })
-
-                val shareIntent = AndroidShareArtifactManager.buildShareIntent(
-                    artifact = artifact,
-                    mimeType = "application/pdf",
-                    title = artifact.fileName,
-                    subject = appContext.getString(R.string.share_subject, artifact.fileName),
-                )
-
-                val chooser = Intent.createChooser(shareIntent, appContext.getString(R.string.share_chooser_title))
-
-                if (activityContext !is android.app.Activity) {
-                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-
-                withContext(Dispatchers.Main) { activityContext.startActivity(chooser) }
-            } catch (e: Exception) {
-                Timber.e(e, "Share failed")
-                showBanner(appContext.getString(R.string.error_share_failed, e.localizedMessage), isError = true)
-            }
-        }
-    }
+    ) = exports.share(
+        activityContext, sourceUri, filename, FileType.PDF, R.string.share_chooser_title,
+        if (includeAnnotations) {
+            PdfExportEdits(annotations, richTextPageLayouts, textBoxes, highlights, customHighlightColors, virtualPages)
+        } else null,
+    )
 
     suspend fun shareOriginalFile(
         activityContext: Context,
         sourceUri: Uri,
         fileType: FileType,
         filename: String
-    ) {
-        withContext(Dispatchers.IO) {
-            try {
-                val artifact = AndroidShareArtifactManager.create(appContext, filename, write = { output ->
-                    appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
-                        input.copyTo(output)
-                    } ?: error("Could not open source file.")
-                })
-
-                val mimeType = SharedFileCapabilities.mimeTypeFor(fileType) ?: "application/octet-stream"
-                val shareIntent = AndroidShareArtifactManager.buildShareIntent(
-                    artifact = artifact,
-                    mimeType = mimeType,
-                    title = artifact.fileName,
-                    subject = appContext.getString(R.string.share_subject, artifact.fileName),
-                )
-                val chooser = Intent.createChooser(shareIntent, appContext.getString(R.string.share_file_chooser_title))
-                if (activityContext !is android.app.Activity) {
-                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                withContext(Dispatchers.Main) { activityContext.startActivity(chooser) }
-            } catch (e: Exception) {
-                Timber.e(e, "Share original file failed")
-                showBanner(appContext.getString(R.string.error_share_failed, e.localizedMessage ?: e.message.orEmpty()), isError = true)
-            }
-        }
-    }
-
-    private fun copyUriBytes(sourceUri: Uri, destUri: Uri) {
-        exportOriginal(appContext.contentResolver, sourceUri, destUri)
-    }
+    ) = exports.share(activityContext, sourceUri, filename, fileType, R.string.share_file_chooser_title)
 
     private suspend fun flushFolderMetadata(bookId: String, reason: String) {
         if (bookStore.getFileByBookId(bookId)?.sourceFolderUri == null) return

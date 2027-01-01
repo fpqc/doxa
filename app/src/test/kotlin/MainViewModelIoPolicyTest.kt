@@ -8,15 +8,17 @@ class MainViewModelIoPolicyTest {
 
     @Test
     fun `saveOriginalPdf copies bytes on IO dispatcher`() {
-        val source = readSource("MainViewModel.kt")
-        val functionBody = source.substringAfter("fun saveOriginalPdf(sourceUri: Uri, destUri: Uri)")
-            .substringBefore("internal val annotationExports")
-
-        assertTrue(functionBody.contains("withContext(Dispatchers.IO)"))
-        val io = functionBody.substringAfter("withContext(Dispatchers.IO)")
-        assertTrue(io.contains("openNewCopy(appContext, sourceUri, destUri)"))
-        assertTrue(io.contains("openInputStream(sourceUri)"))
-        assertTrue(io.contains("it.copyTo(out)"))
+        val viewModel = readSource("MainViewModel.kt")
+        assertTrue(viewModel.contains("fun saveOriginalPdf(sourceUri: Uri, destUri: Uri) = exports.savePdf(sourceUri, destUri)"))
+        val source = readSource("ReaderFileExports.kt")
+        val save = source.substringAfter("private fun save(").substringBefore("fun savePdf(")
+        assertTrue(save.contains("withContext(Dispatchers.IO) { write() }"))
+        val pdf = source.substringAfter("fun savePdf(").substringBefore("fun saveOriginal(")
+        assertTrue(pdf.contains("save("))
+        assertTrue(pdf.contains("openNewCopy(context, source, destination).use"))
+        assertTrue(pdf.contains("writeDocument(source, output, true, edits)"))
+        val write = source.substringAfter("private suspend fun writeDocument(").substringBefore("suspend fun share(")
+        assertTrue(write.contains("copyExportSource(context.contentResolver.openInputStream(source), output, pdf)"))
     }
 
 
