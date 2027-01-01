@@ -4872,30 +4872,16 @@ private fun PdfViewerDocumentSetup(
     val canShowPdfTabs = isTabsEnabled && openTabs.isNotEmpty() &&
         effectiveFileType.readerTabKind() == ReaderTabKind.FIXED_LAYOUT
     val isPdfTabStripVisible = canShowPdfTabs && showTopTabStrip
-    val originalFileName by remember(uiState.allRecentFiles, uiState.rawLibraryFiles, uiState.recentFiles, selectedBookIdForPane, effectivePdfUri) {
-        derivedStateOf {
-            (selectedBookIdForPane?.let { selectedId ->
-                uiState.allRecentFiles.find { it.bookId == selectedId }
-                    ?: uiState.rawLibraryFiles.find { it.bookId == selectedId }
-                    ?: uiState.recentFiles.find { it.bookId == selectedId }
-            } ?: uiState.allRecentFiles.find { it.uriString == effectivePdfUri.toString() }
-                ?: uiState.rawLibraryFiles.find { it.uriString == effectivePdfUri.toString() }
-                ?: uiState.recentFiles.find { it.uriString == effectivePdfUri.toString() })?.displayName
-                ?: effectivePdfUri.lastPathSegment ?: "Document.pdf"
-        }
+    val activeLibraryItem = remember(
+        uiState.allRecentFiles, uiState.rawLibraryFiles, uiState.recentFiles, selectedBookIdForPane, effectivePdfUri,
+    ) {
+        pdfActiveFile(
+            uiState.allRecentFiles, uiState.rawLibraryFiles, uiState.recentFiles,
+            selectedBookIdForPane, effectivePdfUri.toString(),
+        )
     }
+    val originalFileName = activeLibraryItem?.displayName ?: effectivePdfUri.lastPathSegment ?: "Document.pdf"
     var documentMetadataTitle by remember { mutableStateOf<String?>(null) }
-    val activeLibraryItem by remember(uiState.allRecentFiles, uiState.rawLibraryFiles, uiState.recentFiles, selectedBookIdForPane, effectivePdfUri) {
-        derivedStateOf {
-            selectedBookIdForPane?.let { selectedId ->
-                uiState.allRecentFiles.find { it.bookId == selectedId }
-                    ?: uiState.rawLibraryFiles.find { it.bookId == selectedId }
-                    ?: uiState.recentFiles.find { it.bookId == selectedId }
-            } ?: uiState.allRecentFiles.find { it.uriString == effectivePdfUri.toString() }
-                ?: uiState.rawLibraryFiles.find { it.uriString == effectivePdfUri.toString() }
-                ?: uiState.recentFiles.find { it.uriString == effectivePdfUri.toString() }
-        }
-    }
     val readerDisplayTitle by remember(activeLibraryItem, uiState.usePdfFileNameAsDisplayName, originalFileName) {
         derivedStateOf {
             activeLibraryItem

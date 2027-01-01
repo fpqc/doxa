@@ -13,21 +13,6 @@ class PdfActiveFileTest {
     private val raw = recent.copy(bookId = "raw", displayName = "raw.pdf")
     private val last = recent.copy(bookId = "last", displayName = "last.pdf")
 
-    private fun pdfActiveFile(
-        allRecentFiles: List<RecentFileItem>,
-        rawLibraryFiles: List<RecentFileItem>,
-        recentFiles: List<RecentFileItem>,
-        selectedBookIdForPane: String?,
-        uri: String,
-    ): RecentFileItem? =
-        selectedBookIdForPane?.let { selectedId ->
-            allRecentFiles.find { it.bookId == selectedId }
-                ?: rawLibraryFiles.find { it.bookId == selectedId }
-                ?: recentFiles.find { it.bookId == selectedId }
-        } ?: allRecentFiles.find { it.uriString == uri }
-            ?: rawLibraryFiles.find { it.uriString == uri }
-            ?: recentFiles.find { it.uriString == uri }
-
     @Test fun identityInAnyListBeatsUriEvenWhenTheMatchingBookMoved() {
         val moved = last.copy(uriString = "file:///other.pdf", customName = "my title")
         val found = pdfActiveFile(listOf(recent), listOf(raw), listOf(moved), "last", uri)
