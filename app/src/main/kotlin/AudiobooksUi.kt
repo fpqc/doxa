@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.shared.forListenSheet
 import io.github.fpqc.doxa.data.toSharedAudiobook
 import io.github.fpqc.doxa.shared.chapterAt
 import io.github.fpqc.doxa.shared.compareByNatural
@@ -624,20 +625,24 @@ internal fun BookTtsPlayerSheet(
         BookTtsAudiobookController(context)
     }
     val ownsController = listenTtsController == null
-    val prepared by controller.uiState.collectAsStateWithLifecycle()
-    val playback by controller.listenPlaybackState.collectAsStateWithLifecycle()
+    val preparation by controller.uiState.collectAsStateWithLifecycle()
+    val prepared = if (preparation.book?.bookId?.let { it != sourceBook.bookId } == true) {
+        io.github.fpqc.doxa.audiobook.BookTtsAudiobookUiState(loading = true)
+    } else preparation
+    val live by controller.listenPlaybackState.collectAsStateWithLifecycle()
+    val playback = live.forListenSheet(sourceBook.bookId)
     val overlayInfo by controller.overlayInfo.collectAsStateWithLifecycle()
     val listenSource by controller.listenSource.collectAsStateWithLifecycle()
     val overlaySpeed by controller.overlaySpeed.collectAsStateWithLifecycle()
     val inOverlayMode = listenSource.isOverlay() && overlayInfo.hasNarration
     // Listen voice is independent from the Reader voice: bound to the Listen
     // prefs, with the full Reader sheet feature set (cloud/device/cache tabs).
-    var showListenVoiceSettings by remember { mutableStateOf(false) }
+    var showListenVoiceSettings by remember(sourceBook.bookId) { mutableStateOf(false) }
     var listenMode by remember(context) { mutableStateOf(loadListenTtsMode(context)) }
     var listenSpeaker by remember(context) { mutableStateOf(loadListenTtsSpeaker(context)) }
     // Listen applies its independent voice choice when the picker closes.
-    var adapterRate by remember { mutableFloatStateOf(prepared.savedProgress?.speechRate ?: loadTtsSpeechRate(context)) }
-    var adapterPitch by remember { mutableFloatStateOf(prepared.savedProgress?.pitch ?: loadTtsPitch(context)) }
+    var adapterRate by remember(sourceBook.bookId) { mutableFloatStateOf(prepared.savedProgress?.speechRate ?: loadTtsSpeechRate(context)) }
+    var adapterPitch by remember(sourceBook.bookId) { mutableFloatStateOf(prepared.savedProgress?.pitch ?: loadTtsPitch(context)) }
     val sharedItem = remember(sourceBook, prepared.savedProgress, overlayInfo) {
         io.github.fpqc.doxa.shared.SharedTtsListenItem(
             book = sourceBook.toSharedBookItem(),
@@ -668,7 +673,7 @@ internal fun BookTtsPlayerSheet(
         val preparation = controller.connect(sourceBook.bookId, item.autoStart)
         onDispose { preparation.cancel() }
     }
-    LaunchedEffect(prepared.savedProgress?.updatedAt) {
+    LaunchedEffect(sourceBook.bookId, prepared.savedProgress?.updatedAt) {
         prepared.savedProgress?.let { progress ->
             adapterRate = progress.speechRate
             adapterPitch = progress.pitch

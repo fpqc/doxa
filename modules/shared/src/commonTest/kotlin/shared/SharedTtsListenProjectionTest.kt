@@ -12,6 +12,14 @@ import kotlin.test.assertTrue
  * The projector is shared now, so both platforms are held to the same expectations.
  */
 class SharedTtsListenProjectionTest {
+    @Test fun changingBooksDropsTranscriptAndTimerUntilPreparationCompletes() {
+        val old = SharedBookTtsListenState(bookId = "a", connected = true, transcriptChunks = listOf("a"),
+            chunkIndex = 5, sleepTimerRemainingMs = 30000, error = "old error")
+        assertEquals(SharedBookTtsListenState(), old.forListenSheet("b"))
+        assertEquals(old, old.forListenSheet("a"))
+        assertEquals(SharedBookTtsListenState(), old.copy(bookId = null).forListenSheet("b"))
+    }
+
     private fun audiobookSnapshot(
         playbackSource: String? = SHARED_TTS_PLAYBACK_SOURCE_AUDIOBOOK,
     ) = SharedTtsPlaybackSnapshot(

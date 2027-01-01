@@ -112,3 +112,7 @@ fun SharedTtsPlaybackSnapshot.toSharedBookTtsListenState(
  */
 fun isReaderOwnedTtsSession(isSessionActive: Boolean, playbackSource: String?): Boolean =
     isSessionActive && playbackSource != SHARED_TTS_PLAYBACK_SOURCE_AUDIOBOOK
+
+/** The service may still be reading another book while the selected book prepares. */
+fun SharedBookTtsListenState.forListenSheet(requestedBookId: String): SharedBookTtsListenState =
+    if (bookId == requestedBookId) this else SharedBookTtsListenState()
