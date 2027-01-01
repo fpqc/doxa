@@ -43,10 +43,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -82,8 +79,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.util.UnstableApi
@@ -109,9 +104,6 @@ import io.github.fpqc.doxa.shared.ui.SharedMobileReaderScaffold
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderRecoveryGate
 import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
 import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesOverlay
-import io.github.fpqc.doxa.shared.ui.SharedEpubSliderMarkerHeight
-import io.github.fpqc.doxa.shared.ui.SharedEpubSliderRowHeight
-import io.github.fpqc.doxa.shared.ui.SharedReaderEpubBottomBarHeight
 import io.github.fpqc.doxa.paginatedreader.OverviewChrome
 import io.github.fpqc.doxa.shared.SharedNowListeningBarState
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLoading
@@ -376,17 +368,9 @@ internal fun EpubReaderHost(
     val lastKnownLocatorState = bookPosition.locator
     val lastKnownLocator by lastKnownLocatorState
 
-    val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val readerControlsState = rememberReaderControls(context)
     val controlLayout = readerControlsState.layout
-    val barSpace = rememberBarSpace()
-    val bottomBarTools = controlLayout.fit(barSpace)[Place.BOTTOM]
-    // In sync mode the system bar animates independently. Keep the overview and
-    // its clipping boundary at their final inset through both zoom directions.
-    val chromeInset = if (prefs.systemUiMode == SystemUiMode.SYNC && !isNativeVerticalMode) {
-        WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
-    } else bottomPadding
-    val bottomChromePadding = chromeInset + if (bottomBarTools.isEmpty()) 0.dp else SharedReaderEpubBottomBarHeight
+    val insets = readerBottomInsets(prefs.systemUiMode, isNativeVerticalMode, controlLayout)
     val roundedCornerBottomPadding = rememberBottomRoundedCornerPadding(view)
 
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -759,7 +743,7 @@ internal fun EpubReaderHost(
         )
     }
     val abovePaper = matches.toolsAbove(showTextTabs)
-    val belowPaper = bottomChromePadding + SharedEpubSliderRowHeight + SharedEpubSliderMarkerHeight
+    val belowPaper = insets.overview
     val captionCenter = readout.captionCenter(matches.preview, searchState.isSearchActive)
 
     val selectOverviewPage = paginatedJump.rememberOverviewSelection(paginator) { spread ->
@@ -904,30 +888,7 @@ internal fun EpubReaderHost(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             contentWindowInsets = WindowInsets.statusBars,
         ) { scaffoldPaddingValues ->
-            val currentTopPadding = scaffoldPaddingValues.calculateTopPadding()
-            var stableTopPadding by remember { mutableStateOf(0.dp) }
-            if (currentTopPadding > stableTopPadding) {
-                stableTopPadding = currentTopPadding
-            }
-
-            val stableChromeTopPadding = if (prefs.systemUiMode == SystemUiMode.HIDDEN) {
-                0.dp
-            } else {
-                val insets = ViewCompat.getRootWindowInsets(view)
-                val ignoringVisibilityTopPx = insets?.getInsetsIgnoringVisibility(
-                    WindowInsetsCompat.Type.statusBars())?.top ?: 0
-                val ignoringVisibilityTop = with(density) { ignoringVisibilityTopPx.toDp() }
-
-                if (ignoringVisibilityTop > 0.dp) {
-                    ignoringVisibilityTop
-                } else if (stableTopPadding > 0.dp) {
-                    stableTopPadding
-                } else {
-                    24.dp
-                }
-            }
-            val effectiveTopPadding = stableChromeTopPadding
-
+            val effectiveTopPadding = readerTopInset(prefs.systemUiMode, scaffoldPaddingValues.calculateTopPadding())
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -968,7 +929,7 @@ internal fun EpubReaderHost(
                 val topBarVisible = showBars || searchState.isSearchActive
                 VerticalReadout(
                     readout, renderState, viewport, chapters, activeSection, bookProgress,
-                    prefs.pageInfoPosition, topBarVisible, textTabStrip != null, bottomChromePadding,
+                    prefs.pageInfoPosition, topBarVisible, textTabStrip != null, insets.controls,
                     motionPolicy.reduceMotion, effectiveText, effectiveBg, paper.dark, activeTextureModifier,
                 )
 
@@ -986,11 +947,12 @@ internal fun EpubReaderHost(
                     )
                 }
 
-                val markerInset = if (rsvpPages == null && (pageOverviewOpen || markers.history != null)) {
-                    SharedEpubSliderMarkerHeight
-                } else 0.dp
-                val searchInset = if (epubSliderChromeVisible) with(density) {
-                    (search.sliderHeightPx.toDp() - SharedEpubSliderMarkerHeight + markerInset).coerceAtLeast(0.dp)
+                val markerInset = insets.markerInset(rsvpPages == null && (pageOverviewOpen || markers.history != null))
+                val searchInset = if (epubSliderChromeVisible) {
+                    insets.search(
+                        with(density) { search.sliderHeightPx.toDp() },
+                        markerInset,
+                    )
                 } else 0.dp
                 Box(modifier = Modifier.fillMaxSize().padding(bottom = searchInset)) {
                     EpubReaderSearchOverlay(
@@ -1002,14 +964,14 @@ internal fun EpubReaderHost(
                         visiblePage = searchActions::visiblePage,
                         abovePreview = epubSliderChromeVisible && pageOverviewOpen,
                         inlineMatches = matches == MatchPlacement.INLINE,
-                        bottomInset = if (searchInset > 0.dp) 0.dp else bottomPadding,
+                        bottomInset = if (searchInset > 0.dp) 0.dp else insets.system,
                     )
                 }
 
                 EpubReaderNavBarScrims(MaterialTheme.colorScheme.surface)
 
                 if (rsvpPages != null) {
-                    RsvpOverlay(rsvpSession, effectiveBg, effectiveText, searchInset.coerceAtLeast(bottomPadding),
+                    RsvpOverlay(rsvpSession, effectiveBg, effectiveText, searchInset.coerceAtLeast(insets.system),
                         onPageStep = rsvpPages::step, flow = rsvpPages.takeIf { isNativeVerticalMode }) {
                         rsvpSession.dispose()
                     }
@@ -1059,7 +1021,7 @@ internal fun EpubReaderHost(
                     // the screen edge (see `hostTopInset`) and paints the status-bar strip inside
                     // its own Surface, the way the PDF reader does. The ignoring-visibility inset
                     // keeps the tool row put while transient system bars swipe in.
-                    topInset = stableChromeTopPadding,
+                    topInset = effectiveTopPadding,
                     hostTopInset = effectiveTopPadding,
                     modifier = Modifier.align(Alignment.TopCenter),
                     onOpenAiHub = ai::open,
@@ -1103,7 +1065,7 @@ internal fun EpubReaderHost(
 
                 EpubSpeechControls(
                     ttsController, speechState, speechTracking, isTtsSessionActive,
-                    prefs, motionPolicy, viewport, bottomChromePadding,
+                    prefs, motionPolicy, viewport, insets.controls,
                     floatingPageInfo, pageInfoBarHeight, epubSliderChromeVisible, markerInset,
                     narration,
                     searchState.isSearchActive || navigation.showFormatAdjustmentBars,
@@ -1114,7 +1076,7 @@ internal fun EpubReaderHost(
                 )
 
                 EpubAutoScrollOverlay(
-                    scrollSession, autoScroll, motionPolicy, bottomChromePadding,
+                    scrollSession, autoScroll, motionPolicy, insets.controls,
                     showBarsState, isMusicianModeState, navigation,
                     onScrollToTop = {
                         scrollSession.pauseTemporarily(1000L)
@@ -1122,13 +1084,13 @@ internal fun EpubReaderHost(
                     },
                 )
 
-                EpubListenControls(listenUi, showBars, bottomChromePadding, bottomPadding)
+                EpubListenControls(listenUi, showBars, insets.controls, insets.system)
 
                 // Animated Bottom Bar
                 EpubReaderBottomBar(
                     isVisible = showBars && !searchState.isSearchActive,
                     panel = controlPanel,
-                    bottomInset = chromeInset,
+                    bottomInset = insets.toolbar,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     readerMotionPolicy = motionPolicy
                 )
@@ -1186,7 +1148,7 @@ internal fun EpubReaderHost(
                     onSearchLookup = onSearchLookup
                 )
 
-                navigationLayers(bottomChromePadding)
+                navigationLayers(insets.controls)
             }
         }
 
