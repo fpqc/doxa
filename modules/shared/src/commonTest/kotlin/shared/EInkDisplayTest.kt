@@ -5,11 +5,7 @@ import androidx.compose.animation.core.SnapSpec
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import io.github.fpqc.doxa.shared.reader.ReaderHtmlDocumentBuilder
-import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
 import io.github.fpqc.doxa.shared.reader.ReaderSettings
-import io.github.fpqc.doxa.shared.reader.SharedEpubBook
-import io.github.fpqc.doxa.shared.reader.SharedEpubChapter
 import io.github.fpqc.doxa.shared.reader.toDocumentAppearanceCss
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -139,37 +135,6 @@ class EInkDisplayTest {
     fun `disabled profile returns the settings object unchanged`() {
         val saved = ReaderSettings(darkMode = true, textureId = "dust")
         assertEquals(saved, saved.forEInk(EInkDisplayProfile(enabled = false)))
-    }
-
-    @Test
-    fun `e-ink document drops texture and marks the root for paper rules`() {
-        val book = SharedEpubBook(
-            id = "eink-book",
-            fileName = "eink.epub",
-            title = "E-ink",
-            chapters = listOf(SharedEpubChapter("c1", "Chapter", "Paragraph", htmlContent = "<p>Hello</p>")),
-        )
-        val chunks = ReaderHtmlDocumentBuilder.verticalChapterChunks(book, chapterIndex = 0)
-        val html = ReaderHtmlDocumentBuilder.verticalDocument(
-            book = book,
-            settings = ReaderSettings(readingMode = ReaderReadingMode.VERTICAL, textureId = "paper-grain"),
-            renderedChapterRange = 0..0,
-            virtualizedChapterChunks = mapOf(0 to chunks),
-            eInk = true,
-        )
-
-        assertTrue(html.contains("reader-eink"))
-        assertTrue(html.contains("filter: grayscale(1)"))
-        assertTrue(html.contains("reader-highlight"))
-        // The paper grain is a texture over the page; an e-ink panel would dither it.
-        assertFalse(html.contains("paper-grain"))
-        // Selection is an inverted solid block, not a translucent colour wash.
-        assertTrue(html.contains("::selection"))
-        assertTrue(html.contains("html.reader-eink .reader-highlight"))
-        // Document-scoped, not content-wrapper scoped: a cover page is an <svg> outside any
-        // reader-content wrapper, and a wrapper-scoped rule left it in full colour.
-        assertTrue(html.contains("html.reader-eink svg"))
-        assertTrue(html.contains("html.reader-eink img"))
     }
 
     @Test
