@@ -97,7 +97,10 @@ class LibraryIntakeTest {
         val failure = IllegalStateException("save failed")
         coEvery { store.addRecentFile(any()) } throws failure
         val result = runCatching { intake.record(uri, FileType.EPUB, "id", book, "book.epub", true) }
-        assertSame(failure, result.exceptionOrNull())
+        // Coroutine stack recovery can rethrow a copy with the original exception as its cause.
+        val thrown = result.exceptionOrNull()
+        assertTrue(thrown is IllegalStateException)
+        assertTrue(thrown === failure || thrown?.cause === failure)
         verify { listOf(cloud, search) wasNot Called }
     }
 
