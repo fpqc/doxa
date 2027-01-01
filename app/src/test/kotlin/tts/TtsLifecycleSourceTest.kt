@@ -33,10 +33,11 @@ class TtsLifecycleSourceTest {
         val source = sourceFile("UnifiedLibraryScreen.kt").readText()
 
         assertFalse(source.contains("LaunchedEffect(viewModel.ttsController) { viewModel.ttsController.connect() }"))
-        assertTrue(
-            Regex("if \\(shouldStart\\) \\{\\s*viewModel\\.ttsController\\.connect\\(\\)")
-                .containsMatchIn(source)
-        )
+        val play = source.substringAfter("onPlayTtsClick = { book ->", "").substringBefore("onPlayAudiobookClick =")
+        val connect = "viewModel.ttsController.connect()"
+        assertTrue(play.contains(connect))
+        assertTrue(play.contains("autoStart = true"))
+        assertFalse(source.replace(play, "").contains(connect))
     }
 
     @Test
