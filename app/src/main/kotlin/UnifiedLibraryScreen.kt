@@ -144,16 +144,7 @@ fun UnifiedLibraryScreen(
     val homeScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     val collection = rememberCollectionQuery()
     val dialogs = rememberLibraryDialogs()
-    val openTabs = remember(
-        uiState.textOpenTabs,
-        uiState.openTabs,
-        uiState.tabState,
-        uiState.usePdfFileNameAsDisplayName,
-    ) {
-        // Disabling multi-tab reading parks each reader on one tab; the button would then
-        // advertise a single "tab" and open an empty panel, so it follows the toggle.
-        uiState.homeOpenTabs()
-    }
+    val openTabs = rememberLibraryTabs(uiState)
     val canPullToSync = io.github.fpqc.doxa.shared.ui.canPullToSyncLibrary(
         cloudSyncEnabled = false,
         foldersWithLocalSyncEnabled = uiState.syncedFolders.map { it.localSyncEnabled },
@@ -325,6 +316,16 @@ fun UnifiedLibraryScreen(
     }
 
     dialogs.Show(viewModel, uiState, imports, listening, audiobookController, listenTtsController)
+}
+
+@Composable
+private fun rememberLibraryTabs(uiState: ReaderScreenState) = remember(
+    uiState.textOpenTabs,
+    uiState.openTabs,
+    uiState.tabState,
+    uiState.usePdfFileNameAsDisplayName,
+) {
+    uiState.homeOpenTabs()
 }
 
 private class LibraryPath(
