@@ -81,7 +81,7 @@ class ExternalDocumentsTest {
         coEvery { store.retireExternalCopy(id, copy) } throws java.io.IOException("busy") andThen false
         val restarted = external()
         restarted.recover()
-        verify { documents.forgetRemoved(setOf(id, "legacy")) }
+        verify(exactly = 0) { documents.forgetRemoved(any()) }
         coVerify(exactly = 0) { store.retireExternalCopy(any(), any()) }
         runCurrent()
         assertEquals(listOf(PendingExternalFileRemoval(id, copy)), restarted.pending())
@@ -89,7 +89,7 @@ class ExternalDocumentsTest {
         runCurrent()
         assertTrue(entries.isEmpty())
         coVerify(exactly = 2) { store.retireExternalCopy(id, copy) }
-        verify { index wasNot Called }
+        verify { listOf(index, documents) wasNot Called }
     }
 
     @Test fun permanentPolicyAppliesOnlyToTheImportedUri() = runTest {
@@ -112,6 +112,27 @@ class ExternalDocumentsTest {
         assertTrue(entries.isEmpty())
         coVerify(exactly = 1) { store.retireExternalCopy(id, copy) }
         coVerify(exactly = 1) { index.remove(id) }
+    }
+
+    @Test fun failedCleanupDoesNotLetReimportAdoptAnAboutToBeDeletedUri() = runTest {
+        behavior = "DELETE"
+        val files = external()
+        files.imported(id, copy)
+        coEvery { store.retireExternalCopy(id, copy) } throws java.io.IOException("busy") andThen true
+        assertFalse(files.beforeReimport(id))
+        assertEquals(listOf(PendingExternalFileRemoval(id, copy)), files.pending())
+        assertTrue(files.beforeReimport(id))
+        assertTrue(entries.isEmpty())
+    }
+
+    @Test fun startupForgetsPersistedSessionOnlyAfterSuccessfulRemoval() = runTest {
+        behavior = "DELETE"
+        val files = external()
+        files.imported(id, copy)
+        coEvery { store.retireExternalCopy(id, copy) } returns true
+        files.recover()
+        runCurrent()
+        coVerifyOrder { store.retireExternalCopy(id, copy); documents.forgetRemoved(id) }
     }
 
     @Test fun keepCancelsAQueuedStartupReplay() = runTest {

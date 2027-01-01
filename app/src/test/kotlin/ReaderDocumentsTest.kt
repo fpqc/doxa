@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import io.github.fpqc.doxa.data.AndroidBookStore
 import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.data.getUri
 import io.github.fpqc.doxa.shared.ReaderLocator
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
@@ -37,7 +38,7 @@ class ReaderDocumentsTest {
         every { prefs.getString("last_open_book_id", null) } returns "previous"
         every { prefs.getString("last_open_file_type", null) } returns "PDF"
         coEvery { store.getFileForReading("previous") } coAnswers { restore.await() }
-        reader.restore { error("stale restore read removal journal") }
+        reader.restore { check(!restore.isCompleted); emptyList() }
         runCurrent()
         coVerify { store.getFileForReading("previous") }
         val tap = reader.pending.begin()
@@ -45,6 +46,25 @@ class ReaderDocumentsTest {
         runCurrent()
         assertTrue(tap.isCurrent())
         verify(exactly = 0) { prefs.edit() }
+    }
+
+    @Test fun restorePreservesReplacementWithSameIdAndRenewsTheSavedSession() = runTest {
+        val reader = documents()
+        val editor = mockk<SharedPreferences.Editor>(relaxed = true)
+        val replacement = row.copy(uriString = "file:///replacement.pdf")
+        every { prefs.getString("last_open_book_id", null) } returns "id"
+        every { prefs.getString("last_open_file_type", null) } returns "PDF"
+        every { prefs.edit() } returns editor
+        coEvery { store.getFileForReading("id") } returns replacement
+        mockkStatic(RecentFileItem::getUri) {
+            every { replacement.getUri() } returns uri
+            reader.restore { listOf(PendingExternalFileRemoval("id", "file:///old.pdf")) }
+            runCurrent()
+        }
+        assertSame(uri, state.value.selectedPdfUri)
+        verify { editor.putString("last_open_book_id", "id") }
+        verify { editor.putString("last_open_file_type", "PDF") }
+        verify(exactly = 0) { editor.remove(any()) }
     }
 
     @Test fun lastHitWinsWhenTwoSearchResultsOpenSameUri() = runTest {

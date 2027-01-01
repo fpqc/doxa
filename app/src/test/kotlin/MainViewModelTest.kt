@@ -590,13 +590,20 @@ class MainViewModelTest {
         every { mockPrefs.getString("last_open_book_id", null) } returns "external-book"
         every { mockPrefs.getString("last_open_file_type", null) } returns FileType.EPUB.name
 
+        val completed = kotlinx.coroutines.CompletableDeferred<Unit>()
+        every { mockEditor.remove("pending_external_file_removals") } answers {
+            completed.complete(Unit)
+            mockEditor
+        }
         coEvery {
             anyConstructed<RecentFilesRepository>().retireExternalCopy("external-book", pendingUri)
         } returns true
+        coEvery { anyConstructed<RecentFilesRepository>().getFileForReading("external-book") } returns null
         val restored = TestMainViewModel(mockApplication)
         try {
-            advanceUntilIdle()
-            coVerify(timeout = 1_000) {
+            completed.await()
+            runCurrent()
+            coVerify {
                 anyConstructed<RecentFilesRepository>().retireExternalCopy("external-book", pendingUri)
             }
             coVerify(exactly = 0) {
@@ -605,7 +612,7 @@ class MainViewModelTest {
             }
             verify(atLeast = 1) { mockEditor.remove("last_open_book_id") }
             verify(atLeast = 1) { mockEditor.remove("last_open_file_type") }
-            verify(timeout = 1_500) { mockEditor.remove("pending_external_file_removals") }
+            verify { mockEditor.remove("pending_external_file_removals") }
         } finally {
             restored.clearForTest()
         }

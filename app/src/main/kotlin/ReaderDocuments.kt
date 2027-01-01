@@ -88,8 +88,10 @@ internal class ReaderDocuments(
         }
     }
 
-    fun forgetRemoved(ids: Set<String>) {
-        if (prefs.getString(KEY_LAST_OPEN_BOOK_ID, null) in ids) clearPersistedReaderSession()
+    fun forgetRemoved(id: String) {
+        if (pending.startup.isCurrent() && prefs.getString(KEY_LAST_OPEN_BOOK_ID, null) == id) {
+            clearPersistedReaderSession()
+        }
     }
 
     fun close(temporary: Boolean = false) {
@@ -256,13 +258,16 @@ internal class ReaderDocuments(
         scope.launch {
             val startup = pending.startup
             if (!startup.isCurrent()) return@launch
+            val removal = pendingExternalFileRemovals().firstOrNull { it.bookId == restoreBookId }
             val item = bookStore.getFileForReading(restoreBookId)
             if (!startup.isCurrent() || !reader.value.canStartReaderRestore(currentState.readerOpenId)) return@launch
             val restoreUri = item?.getUri()
             val restoreAction = androidReaderSessionRestoreAction(
                 restoreBookId,
                 persistedTypeName,
-                pendingExternalFileRemovals().mapTo(mutableSetOf()) { it.bookId },
+                if (removal?.uriString != null && removal.uriString == item?.uriString && item.sourceFolderUri == null) {
+                    setOf(restoreBookId)
+                } else emptySet(),
                 item,
                 restoreUri,
             )
@@ -282,7 +287,8 @@ internal class ReaderDocuments(
             when {
                 item.type in PDF_VIEWER_FILE_TYPES -> {
                     reader.startReaderRestore(currentState.readerOpenId, item, restoreUri) ?: return@launch
-                                Timber.tag("ReaderRestore").i("Restored reader session for ${item.bookId} (${item.type}).")
+                    persistReaderSession(item.bookId, item.type)
+                    Timber.tag("ReaderRestore").i("Restored reader session for ${item.bookId} (${item.type}).")
                 }
                 item.type in EPUB_READER_FILE_TYPES -> {
                     val resume = io.github.fpqc.doxa.tts.TaskRemovalResume.take(appContext, item) ?: SourceResume.read(item)
@@ -296,7 +302,8 @@ internal class ReaderDocuments(
                     }.onSuccess { restoredBook ->
                         if (!reader.value.isCurrentOpen(request, item.bookId)) return@launch
                         reader.update { it.completeReflowOpen(request, item.bookId, restoredBook) }
-                                        Timber.tag("ReaderRestore").i("Restored reader session for ${item.bookId} (${item.type}).")
+                        persistReaderSession(item.bookId, item.type)
+                        Timber.tag("ReaderRestore").i("Restored reader session for ${item.bookId} (${item.type}).")
                     }.onFailure { error ->
                         if (error is CancellationException) throw error
                         if (!reader.value.isCurrentOpen(request, item.bookId)) return@launch

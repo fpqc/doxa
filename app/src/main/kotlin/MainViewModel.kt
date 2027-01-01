@@ -258,6 +258,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         )
     )
 
+    private class PendingRemovalFailed : IllegalStateException()
+
     private suspend fun prepareBookForImport(externalUri: Uri): AndroidPreparedImport? = withContext(Dispatchers.IO) {
         val displayName = getFileNameFromUri(externalUri, appContext)
         var type = getFileTypeFromUri(externalUri, appContext)
@@ -272,7 +274,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
         // Startup may already be retiring an earlier external import of these bytes.
         // Resolve the current row after cleanup, even if another removal won the race.
-        externalDocuments.beforeReimport(hash)
+        if (!externalDocuments.beforeReimport(hash)) throw PendingRemovalFailed()
         val existingItem = bookStore.getFileByBookId(hash)
         if (existingItem != null) {
             val restored = bookImporter.restoreOriginal(existingItem, externalUri, type, bookStore)
@@ -1538,6 +1540,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 for (externalUri in uris) {
                     val importResult = try {
                         prepareBookForImport(externalUri)
+                    } catch (_: PendingRemovalFailed) {
+                        outcomeCounts = outcomeCounts.record(MobileImportOutcome.FAILED)
+                        continue
                     } catch (_: OriginalImportFailed) {
                         outcomeCounts = outcomeCounts.record(MobileImportOutcome.FAILED)
                         continue

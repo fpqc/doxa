@@ -94,12 +94,18 @@ internal class ExternalDocuments(
     fun recover() {
         val entries = pending()
         if (entries.isEmpty()) return
-        documents.forgetRemoved(entries.mapTo(mutableSetOf()) { it.bookId })
-        scope.launch { entries.forEach { retire(it) } }
+        scope.launch {
+            for (copy in entries) {
+                if (retire(copy)) documents.forgetRemoved(copy.bookId)
+            }
+        }
     }
 
-    suspend fun beforeReimport(bookId: String) {
-        pending().firstOrNull { it.bookId == bookId }?.let { retire(it) }
+    suspend fun beforeReimport(bookId: String): Boolean {
+        val copy = pending().firstOrNull { it.bookId == bookId } ?: return true
+        retire(copy)
+        // A retryable error leaves the journal entry live. Never reopen it as a kept book.
+        return pending().none { it.bookId == bookId }
     }
 
     private fun discard(copy: PendingExternalFileRemoval, finishActivity: Boolean = false) {
@@ -110,8 +116,8 @@ internal class ExternalDocuments(
         }
     }
 
-    private suspend fun retire(copy: PendingExternalFileRemoval) = cleanup.withLock {
-        if (copy !in pending()) return@withLock
+    private suspend fun retire(copy: PendingExternalFileRemoval): Boolean = cleanup.withLock {
+        if (copy !in pending()) return@withLock false
         val removed = try {
             // ID-only legacy entries cannot distinguish a replacement with identical bytes.
             copy.uriString != null && store.retireExternalCopy(copy.bookId, copy.uriString)
@@ -119,7 +125,7 @@ internal class ExternalDocuments(
             throw cancel
         } catch (failure: Exception) {
             Timber.w(failure, "Will retry external copy cleanup for ${copy.bookId}")
-            return@withLock
+            return@withLock false
         }
         if (removed) {
             try {
@@ -133,6 +139,7 @@ internal class ExternalDocuments(
             Timber.w("Keeping external document ${copy.bookId}: missing or superseded private URI")
         }
         forget(copy)
+        removed
     }
 
     // Main handles prompts and IO can finish an earlier removal during re-import.
