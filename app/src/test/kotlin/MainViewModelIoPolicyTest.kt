@@ -8,7 +8,7 @@ class MainViewModelIoPolicyTest {
 
     @Test
     fun `saveOriginalPdf copies bytes on IO dispatcher`() {
-        val source = readMainViewModelSource()
+        val source = readSource("MainViewModel.kt")
         val functionBody = source.substringAfter("fun saveOriginalPdf(sourceUri: Uri, destUri: Uri)")
             .substringBefore("internal val annotationExports")
 
@@ -21,37 +21,36 @@ class MainViewModelIoPolicyTest {
 
 
     @Test
-    fun `prepareBookForImport resolves provider metadata on IO dispatcher`() {
-        val source = readMainViewModelSource()
-        val functionBody = source.substringAfter("private suspend fun prepareBookForImport(externalUri: Uri)")
-            .substringBefore("val libraryFlow")
-
-        assertTrue(functionBody.contains("withContext(Dispatchers.IO)"))
-        assertTrue(functionBody.contains("getFileNameFromUri(externalUri, appContext)"))
-        assertTrue(functionBody.contains("getFileTypeFromUri(externalUri, appContext)"))
-        assertTrue(functionBody.contains("FileHasher.calculateSha256"))
+    fun `both direct and imported provider reads stay on IO`() {
+        val imports = readSource("LibraryImports.kt")
+        val describe = imports.substringAfter("suspend fun describe(").substringBefore("suspend fun prepare(")
+        val prepare = imports.substringAfter("suspend fun prepare(").substringBefore("suspend fun batch(")
+        assertTrue(describe.contains("withContext(Dispatchers.IO)"))
+        assertTrue(describe.contains("getFileNameFromUri(uri, context)"))
+        assertTrue(describe.contains("context.contentResolver.getType(uri)"))
+        assertTrue(prepare.contains("withContext(Dispatchers.IO)"))
+        assertTrue(prepare.contains("prepareCopy(uri, describe(uri))"))
+        assertTrue(prepare.contains("FileHasher.calculateSha256"))
     }
 
     @Test
-    fun `external intent import keeps URI provider probes off main dispatcher`() {
-        val source = readMainViewModelSource()
-        val importBody = source.substringAfter("private fun importExternalFile(")
-            .substringBefore("private fun openTemporaryExternalFile")
-        val temporaryBody = source.substringAfter("private fun openTemporaryExternalFile(externalUri: Uri)")
-            .substringBefore("fun saveHighlights")
-
-        assertTrue(importBody.contains("viewModelScope.launch(Dispatchers.IO)"))
-        assertTrue(importBody.contains("getFileNameFromUri(externalUri, appContext)"))
-        assertTrue(importBody.contains("getFileTypeFromUri(externalUri, appContext)"))
-        assertTrue(temporaryBody.contains("viewModelScope.launch(Dispatchers.IO)"))
-        assertTrue(temporaryBody.contains("getFileTypeFromUri(externalUri, appContext)"))
-        assertTrue(temporaryBody.contains("getFileNameFromUri(externalUri, appContext)"))
+    fun `selection routes do not repeat URI probes on main`() {
+        val viewModel = readSource("MainViewModel.kt")
+        val single = viewModel.substringAfter("private fun importExternalFile(")
+            .substringBefore("internal suspend fun saveHighlights")
+        val multiple = viewModel.substringAfter("fun onFilesSelected(").substringBefore("fun onFileSelected(")
+        assertTrue(single.contains("imports.prepare(externalUri)"))
+        assertTrue(single.contains("imports.describe(externalUri)"))
+        assertTrue(multiple.contains("imports.batch(uris)"))
+        for (body in listOf(single, multiple)) {
+            assertTrue("getFileNameFromUri" !in body && "contentResolver" !in body && "FileHasher" !in body)
+        }
     }
 
-    private fun readMainViewModelSource(): String {
+    private fun readSource(name: String): String {
         return listOf(
-            File("src/main/kotlin/MainViewModel.kt"),
-            File("app/src/main/kotlin/MainViewModel.kt")
+            File("src/main/kotlin/$name"),
+            File("app/src/main/kotlin/$name")
         ).first { it.isFile }.readText()
     }
 }

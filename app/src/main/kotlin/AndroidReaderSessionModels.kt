@@ -4,26 +4,14 @@ import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.updateAndGet
 import io.github.fpqc.doxa.data.RecentFileItem
-import io.github.fpqc.doxa.epub.CalibreBundleResult
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
-import io.github.fpqc.doxa.shared.ImportResult
 import io.github.fpqc.doxa.shared.MobileReaderSessionRestoreAction
 import io.github.fpqc.doxa.shared.MobileReaderSessionRestoreCandidate
 import io.github.fpqc.doxa.shared.ReaderOpenCommand
 import io.github.fpqc.doxa.shared.ReaderSessionOrchestrator
 import io.github.fpqc.doxa.shared.mobileReaderSessionRestoreAction
-
-data class AndroidPreparedImport(
-    val internalUri: Uri,
-    val result: ImportResult,
-    val bundleResult: CalibreBundleResult? = null,
-    val restoredBook: RecentFileItem? = null
-) {
-    val bookId: String get() = result.bookId
-    val type: FileType get() = result.type
-}
 
 internal fun readerSessionState(current: ReaderScreenState): AppReaderSessionState = current.readerSession
 

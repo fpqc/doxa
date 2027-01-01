@@ -50,7 +50,6 @@ import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.TagEntity
 import io.github.fpqc.doxa.data.effectiveReadingPositionModifiedTimestamp
 import io.github.fpqc.doxa.data.getUri
-import io.github.fpqc.doxa.epub.CalibreBundleExtractor
 import io.github.fpqc.doxa.epub.ImportedFileCache
 import io.github.fpqc.doxa.search.LibraryContentSearch
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
@@ -73,11 +72,8 @@ import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
 import io.github.fpqc.doxa.shared.SharedFileCapabilities
 import io.github.fpqc.doxa.shared.SharedGoogleFontsDownloadOutcome
 import io.github.fpqc.doxa.shared.SharedLibraryEditor
-import io.github.fpqc.doxa.shared.SharedImportOutcomeCounts
 import io.github.fpqc.doxa.shared.SharedImportPlanner
 import io.github.fpqc.doxa.shared.MobileStartupBehavior
-import io.github.fpqc.doxa.shared.MobileImportOutcome
-import io.github.fpqc.doxa.shared.record
 import io.github.fpqc.doxa.shared.MAX_OPEN_TABS_PER_KIND
 import io.github.fpqc.doxa.shared.ReaderTabKind
 import io.github.fpqc.doxa.shared.isDerivedReflowBookId
@@ -137,7 +133,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val libraryStore = appGraph.libraryStore
     private val pdfTextRepository get() = appGraph.pdfTextRepository
     private val bookCacheDao get() = appGraph.bookCacheDao
-    private val bookImporter get() = appGraph.bookImporter
     internal val legacyPdfSidecars by lazy {
         LegacyPdfSidecars(
             appGraph.pdfAnnotationRepository, appGraph.pdfRichTextRepository,
@@ -257,69 +252,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             appAppearance = prefs.readAppAppearance(),
         )
     )
-
-    private class PendingRemovalFailed : IllegalStateException()
-
-    private suspend fun prepareBookForImport(externalUri: Uri): AndroidPreparedImport? = withContext(Dispatchers.IO) {
-        val displayName = getFileNameFromUri(externalUri, appContext)
-        var type = getFileTypeFromUri(externalUri, appContext)
-
-        val hash = FileHasher.calculateSha256 {
-            appContext.contentResolver.openInputStream(externalUri)
-        }
-        if (hash == null) {
-            Timber.e("Failed to process file hash for $externalUri")
-            return@withContext null
-        }
-
-        // Startup may already be retiring an earlier external import of these bytes.
-        // Resolve the current row after cleanup, even if another removal won the race.
-        if (!externalDocuments.beforeReimport(hash)) throw PendingRemovalFailed()
-        val existingItem = bookStore.getFileByBookId(hash)
-        if (existingItem != null) {
-            val restored = bookImporter.restoreOriginal(existingItem, externalUri, type, bookStore)
-            if (restored != null) {
-                val uri = requireNotNull(restored.uriString)
-                return@withContext AndroidPreparedImport(
-                    internalUri = uri.toUri(),
-                    result = io.github.fpqc.doxa.shared.ImportResult(uri, hash, restored.type),
-                    restoredBook = restored
-                )
-            }
-            Timber.i("Book with ID: $hash already exists. Skipping import.")
-            return@withContext null
-        }
-
-        val fileName = displayName ?: ""
-        if (fileName.endsWith(".zip", ignoreCase = true) || type == FileType.CBZ) {
-            val bundleResult = CalibreBundleExtractor.processZip(appContext, externalUri, hash, bookImporter, bookArtifactStore)
-
-            Timber.d("MainViewModel: Calibre processZip returned: $bundleResult")
-
-            if (bundleResult != null) {
-                return@withContext AndroidPreparedImport(
-                    internalUri = bundleResult.internalBookUri,
-                    result = io.github.fpqc.doxa.shared.ImportResult(
-                        uriString = bundleResult.internalBookUri.toString(),
-                        bookId = hash,
-                        type = bundleResult.type,
-                    ),
-                    bundleResult = bundleResult
-                )
-            }
-            if (type == null) type = FileType.CBZ
-        }
-
-        if (type == null) return@withContext null
-
-        Timber.i("Importing new book with ID: $hash")
-        val internalFile = bookImporter.importBook(externalUri) ?: return@withContext null
-        val internalUri = internalFile.toUri()
-        return@withContext AndroidPreparedImport(
-            internalUri = internalUri,
-            result = io.github.fpqc.doxa.shared.ImportResult(internalUri.toString(), hash, type),
-        )
-    }
 
     internal val sftp = if (BuildConfig.IS_OFFLINE) null else LibrarySftp(appContext, bookStore, viewModelScope, appGraph.cloudCatalog, ::onRecentFileClicked)
     val libraryFlow = combine(
@@ -498,6 +430,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope, prefs, _internalState, bookStore, contentSearch, documents,
     )
     val temporaryExternalOpenFinished = externalDocuments.finished
+    private val imports = LibraryImports(appContext, appGraph, externalDocuments, intake, sftp)
     private val listenNotification = ListenNotificationTarget(_internalState)
     private val pdfWorkspace = PdfWorkspace(_internalState, prefs)
 
@@ -1533,57 +1466,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 ).withClearedLibraryBookSelection()
             }
 
-            val batch = mutableListOf<String>()
-            var outcomeCounts = SharedImportOutcomeCounts()
-
-            withContext(Dispatchers.IO) {
-                for (externalUri in uris) {
-                    val importResult = try {
-                        prepareBookForImport(externalUri)
-                    } catch (_: PendingRemovalFailed) {
-                        outcomeCounts = outcomeCounts.record(MobileImportOutcome.FAILED)
-                        continue
-                    } catch (_: OriginalImportFailed) {
-                        outcomeCounts = outcomeCounts.record(MobileImportOutcome.FAILED)
-                        continue
-                    }
-                    if (importResult?.restoredBook != null) {
-                        outcomeCounts = outcomeCounts.record(MobileImportOutcome.ADDED)
-                        continue
-                    }
-                    if (importResult != null) {
-                        val internalUri = importResult.internalUri
-                        val bookId = importResult.bookId
-                        val type = importResult.type
-                        val displayName = getFileNameFromUri(externalUri, appContext) ?: "Unknown File"
-
-                        intake.record(
-                            uri = internalUri,
-                            type = type,
-                            bookId = bookId,
-                            customDisplayName = displayName,
-                            isRecent = false,
-                            sourceFolderUri = null,
-                            batch = batch,
-                            bundleResult = importResult.bundleResult
-                        )
-                        outcomeCounts = outcomeCounts.record(MobileImportOutcome.ADDED)
-                    } else {
-                        val hash = FileHasher.calculateSha256 {
-                            appContext.contentResolver.openInputStream(externalUri)
-                        }
-                        if (hash != null && bookStore.getFileByBookId(hash) != null) {
-                            outcomeCounts = outcomeCounts.record(MobileImportOutcome.DUPLICATE)
-                        } else if (getFileTypeFromUri(externalUri, appContext) == null) {
-                            outcomeCounts = outcomeCounts.record(MobileImportOutcome.UNSUPPORTED)
-                        } else {
-                            outcomeCounts = outcomeCounts.record(MobileImportOutcome.FAILED)
-                        }
-                    }
-                }
-            }
-
-            sftp?.added(batch)
+            val outcomeCounts = imports.batch(uris)
             _internalState.update {
                 val feedback = SharedImportPlanner.feedbackForCounts(
                     counts = outcomeCounts,
@@ -1706,70 +1589,40 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
 
         val request = pendingOpens.beginImport(temporary = false)
-        viewModelScope.launch(Dispatchers.IO) {
-            val failure = try {
-                val result = prepareBookForImport(externalUri)
-                if (result != null && result.restoredBook == null) {
-                    val displayName = getFileNameFromUri(externalUri, appContext) ?: "Unknown File"
-                    withContext(Dispatchers.Main.immediate) {
-                        if (!request.finishImport()) return@withContext
-                        if (isExternalIntent) {
-                            externalDocuments.imported(result.bookId, result.internalUri.toString())
-                        }
-                        openBook(ReaderOpenTarget(
-                            result.internalUri, bookId = result.bookId, type = result.type,
-                            originalDisplayName = displayName, bundleResult = result.bundleResult,
-                        ))
+        viewModelScope.launch {
+            when (val book = imports.prepare(externalUri)) {
+                is PreparedBook.Copied -> {
+                    if (!request.finishImport()) return@launch
+                    if (isExternalIntent) {
+                        externalDocuments.imported(book.target.bookId, book.target.uri.toString())
                     }
-                    return@launch
+                    openBook(book.target)
                 }
-
-                val existing = result?.restoredBook ?: FileHasher.calculateSha256 {
-                    appContext.contentResolver.openInputStream(externalUri)
-                }?.let { bookStore.getFileByBookId(it) }
-                if (existing != null) {
-                    withContext(Dispatchers.Main.immediate) {
-                        if (request.finishImport()) onRecentFileClicked(existing)
-                    }
-                    return@launch
-                }
-                if (getFileTypeFromUri(externalUri, appContext) == null) {
-                    R.string.error_unsupported_file_type
-                } else R.string.error_import_file_failed
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (_: OriginalImportFailed) {
-                R.string.error_restore_missing_original
-            } catch (e: RuntimeException) {
-                Timber.e(e, "Import failed for URI: $externalUri")
-                R.string.error_import_file_failed
-            }
-            withContext(Dispatchers.Main.immediate) {
-                request.finishImport(appContext.getString(failure))
+                is PreparedBook.Duplicate -> if (request.finishImport()) onRecentFileClicked(book.item)
+                is PreparedBook.Restored -> if (request.finishImport()) onRecentFileClicked(book.item)
+                PreparedBook.Unsupported -> request.finishImport(appContext.getString(R.string.error_unsupported_file_type))
+                PreparedBook.Failed -> request.finishImport(appContext.getString(R.string.error_import_file_failed))
+                PreparedBook.RestoreFailed -> request.finishImport(appContext.getString(R.string.error_restore_missing_original))
             }
         }
     }
 
     private fun openTemporaryExternalFile(externalUri: Uri) {
         val request = pendingOpens.beginImport(temporary = true)
-        viewModelScope.launch(Dispatchers.IO) {
-            val type = getFileTypeFromUri(externalUri, appContext)
-            val displayName = if (type == null) null else getFileNameFromUri(externalUri, appContext)
-            withContext(Dispatchers.Main.immediate) {
-                if (type == null) {
-                    request.finishImport(appContext.getString(R.string.error_unsupported_file_type))
-                    return@withContext
-                }
-                if (!request.finishImport()) return@withContext
-                val bookId = externalDocuments.temporary()
-                openBook(ReaderOpenTarget(
-                    uri = externalUri,
-                    bookId = bookId,
-                    type = type,
-                    originalDisplayName = displayName ?: "Temporary File",
-                    persistToLibrary = false,
-                ))
+        viewModelScope.launch {
+            val source = imports.describe(externalUri)
+            if (source.type == null) {
+                request.finishImport(appContext.getString(R.string.error_unsupported_file_type))
+                return@launch
             }
+            if (!request.finishImport()) return@launch
+            openBook(ReaderOpenTarget(
+                uri = externalUri,
+                bookId = externalDocuments.temporary(),
+                type = source.type,
+                originalDisplayName = source.name ?: "Temporary File",
+                persistToLibrary = false,
+            ))
         }
     }
 
@@ -1890,26 +1743,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     fun setRenderMode(newMode: RenderMode) {
         _internalState.update { it.copy(renderMode = newMode) }
         prefs.edit { putString(KEY_RENDER_MODE, newMode.name) }
-    }
-
-    private fun getFileTypeFromUri(uri: Uri, context: Context): FileType? {
-        val mimeType = try {
-            context.contentResolver.getType(uri)
-        } catch (e: SecurityException) {
-            Timber.w(e, "Permission denied while resolving MIME type for URI: $uri")
-            null
-        } catch (e: IllegalArgumentException) {
-            Timber.w(e, "Provider rejected MIME type lookup for URI: $uri")
-            null
-        } catch (e: RuntimeException) {
-            Timber.w(e, "Unexpected failure while resolving MIME type for URI: $uri")
-            null
-        }
-        val fileName = getFileNameFromUri(uri, context)
-
-        Timber.d("Determining type for: $uri | Mime: $mimeType | Name: $fileName")
-
-        return resolveFileTypeFromMetadata(fileName, mimeType)
     }
 
     internal fun saveEpubReadingPosition(
