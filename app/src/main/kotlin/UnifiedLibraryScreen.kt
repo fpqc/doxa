@@ -184,7 +184,7 @@ fun UnifiedLibraryScreen(
         cloudSyncEnabled = false,
         foldersWithLocalSyncEnabled = uiState.syncedFolders.map { it.localSyncEnabled },
     )
-    val imports = rememberLibraryImports(viewModel, uiState.useStrictFileFilter)
+    val imports = rememberLibraryImportPickers(viewModel, uiState.useStrictFileFilter)
     val originals = libraryViewModel<LibraryOriginalPicker>()
     LibraryExports(viewModel, originals)
     var authorFilter by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -652,7 +652,7 @@ internal fun filterUnifiedLibraryBooks(
     return ordered.withPinnedFirst(pinnedBookIds) { it.bookId }
 }
 
-private class LibraryImports(
+private class LibraryImportPickers(
     private val viewModel: MainViewModel, private val context: android.content.Context, private val strict: Boolean,
     private val documents: androidx.activity.result.ActivityResultLauncher<Array<String>>,
     private val directory: androidx.activity.result.ActivityResultLauncher<Uri?>,
@@ -673,7 +673,7 @@ private class LibraryImports(
 }
 
 @Composable
-private fun rememberLibraryImports(viewModel: MainViewModel, strict: Boolean): LibraryImports {
+private fun rememberLibraryImportPickers(viewModel: MainViewModel, strict: Boolean): LibraryImportPickers {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val audiobookImporter = remember(context) { AudiobookImporter(context.applicationContext) }
@@ -748,7 +748,7 @@ private fun rememberLibraryImports(viewModel: MainViewModel, strict: Boolean): L
             if (readerUris.isNotEmpty()) viewModel.onFilesSelected(readerUris)
         }
     }
-    return LibraryImports(viewModel, context, strict, homeImportPicker, folderPicker, audiobookMultiplePicker, audiobookFolderPicker)
+    return LibraryImportPickers(viewModel, context, strict, homeImportPicker, folderPicker, audiobookMultiplePicker, audiobookFolderPicker)
 }
 
 @Composable
