@@ -393,7 +393,11 @@ internal fun NativeVerticalReaderScreen(
             }
         }
 
+        // Match the page reader. A font scale change need not resize the window.
         val paginator = remember(
+            androidx.compose.ui.platform.LocalFontFamilyResolver.current,
+            androidx.compose.ui.platform.LocalLayoutDirection.current,
+            density,
             book,
             bookId,
             textConstraints,
@@ -491,21 +495,9 @@ internal fun NativeVerticalReaderScreen(
             }
         }
 
-        var isLoading by remember { mutableStateOf(true) }
-        var totalPageCount by remember { mutableIntStateOf(0) }
-        var generation by remember { mutableIntStateOf(0) }
-
-        LaunchedEffect(paginator) {
-            launch {
-                snapshotFlow { paginator.isLoading }.collect { isLoading = it }
-            }
-            launch {
-                snapshotFlow { paginator.totalPageCount }.collect { totalPageCount = it }
-            }
-            launch {
-                snapshotFlow { paginator.generation }.collect { generation = it }
-            }
-        }
+        // The paginator already publishes snapshot state. Flow blocks don't depend on
+        // the page cache generation, and the initial load below waits once for readiness.
+        val totalPageCount = paginator.totalPageCount
 
         val taps = rememberEbookTaps(onTap)
         val listState = rememberLazyListState()
@@ -536,7 +528,7 @@ internal fun NativeVerticalReaderScreen(
                 }
             }
         }
-        LaunchedEffect(manualSpeechScroll, syncScrollWhilePlaying) {
+        LaunchedEffect(paginator, manualSpeechScroll, syncScrollWhilePlaying) {
             if (!manualSpeechScroll) return@LaunchedEffect
             try {
                 if (!syncPlaying) return@LaunchedEffect
@@ -748,7 +740,7 @@ internal fun NativeVerticalReaderScreen(
 
         fun visibleLines() = nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap)
 
-        LaunchedEffect(rsvp, rsvpTurn) {
+        LaunchedEffect(paginator, rsvp, rsvpTurn) {
             val id = rsvpTurn ?: return@LaunchedEffect
             do {
                 withFrameNanos { }
@@ -780,7 +772,7 @@ internal fun NativeVerticalReaderScreen(
         }
 
         suspend fun scrollToCompatPage(pageIndex: Int, animate: Boolean): Boolean {
-            val targetPage = pageIndex.coerceIn(0, (totalPageCount - 1).coerceAtLeast(0))
+            val targetPage = pageIndex.coerceIn(0, (paginator.totalPageCount - 1).coerceAtLeast(0))
             val locator = paginator.getLocatorForPage(targetPage)
                 ?: paginator.findChapterIndexForPage(targetPage)?.let { Locator(it, 0, 0) }
                 ?: return false
@@ -793,7 +785,7 @@ internal fun NativeVerticalReaderScreen(
             val targetIndex = scrollIndex.itemIndexForProgress(progressPercent) ?: return false
             listState.scrollToItem(targetIndex)
             paginator.onUserScrolledTo(
-                nativeVerticalCompatPageForProgress(progressPercent, totalPageCount)
+                nativeVerticalCompatPageForProgress(progressPercent, paginator.totalPageCount)
             )
             return true
         }
@@ -993,7 +985,7 @@ internal fun NativeVerticalReaderScreen(
                 paginator.onUserScrolledTo(
                     nativeVerticalCompatPageForProgress(
                         estimateNativeVerticalProgressPercent(book, requestedLocator) ?: 0f,
-                        totalPageCount
+                        paginator.totalPageCount
                     )
                 )
                 onScrollLocatorRequestConsumed()
@@ -1191,7 +1183,6 @@ internal fun NativeVerticalReaderScreen(
                     CircularProgressIndicator()
                 }
             } else if (renderedFlowChapters.isNotEmpty()) {
-                generation
                 val chapterBoundaryGap = 44.dp * verticalMarginMultiplier.coerceIn(0.75f, 2.5f)
                 LazyColumn(
                     state = listState,
@@ -1249,7 +1240,7 @@ internal fun NativeVerticalReaderScreen(
                                 ) == true
                             ) return@itemsIndexed
                             if (item.kind == NativeVerticalFlowItemKind.UNLOADED_CHAPTER) {
-                                LaunchedEffect(chapterIndex, item.kind) {
+                                LaunchedEffect(paginator, chapterIndex, item.kind) {
                                     loadFlowChapter(chapterIndex, reason = "placeholder_visible")
                                 }
                             }

@@ -25,4 +25,17 @@ class VerticalRenderIsolationTest {
             assertFalse(name, name in host || name in vertical || name in screen)
         }
     }
+
+    @Test fun verticalPaginationFollowsTextMeasurementAndIgnoresPageCacheTraffic() {
+        val root = listOf(File("src/main/kotlin"), File("app/src/main/kotlin")).first { it.isDirectory }
+        val screen = root.resolve("paginatedreader/NativeVerticalReaderScreen.kt").readText()
+        val keys = screen.substringAfter("val paginator = remember(").substringBefore(") {")
+        for (key in listOf("LocalFontFamilyResolver.current", "LocalLayoutDirection.current", "density",
+            "textConstraints", "layoutTextStyle", "typography", "bookReplacementSignature")) {
+            assertTrue(key, key in keys)
+        }
+        assertFalse("paginator.generation" in screen)
+        assertFalse("snapshotFlow { paginator.totalPageCount }" in screen)
+        assertTrue("snapshotFlow { paginator.isLoading }.filter { !it }.first()" in screen)
+    }
 }
