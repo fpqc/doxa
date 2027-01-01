@@ -675,12 +675,7 @@ internal fun UnifiedTagsSection(
     )
 }
 
-/**
- * Shelf-scoped actions for the shelf currently open in Library Beta.
- *
- * Add books is always offered; rename and delete apply only to manual shelves, since
- * folder-derived shelves are owned by their synced folder.
- */
+// Styles also apply to generated shelves, whose membership is derived.
 @Composable
 internal fun UnifiedShelfActionsMenu(
     onApplyStyle: () -> Unit,
@@ -696,10 +691,12 @@ internal fun UnifiedShelfActionsMenu(
             modifier = Modifier.testTag("UnifiedShelfActions"),
         ) { Icon(Icons.Default.MoreVert, stringResource(R.string.content_desc_more_options)) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.fab_add_books)) },
-                onClick = { expanded = false; onAddBooks() },
-            )
+            if (canMutate) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.fab_add_books)) },
+                    onClick = { expanded = false; onAddBooks() },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.style_apply_shelf)) },
                 onClick = { expanded = false; onApplyStyle() },
