@@ -1,15 +1,5 @@
 package io.github.fpqc.doxa.tts
 
-internal fun shouldUseSeparateTtsMediaButtonPreferences(): Boolean {
-    // Media3 1.8.0 can crash its legacy bridge when a separate one-button custom media layout is published.
-    return false
-}
-
-internal fun shouldPublishTtsTransportButtonsInCustomLayout(): Boolean {
-    // Keep the legacy bridge away from indexing custom transport actions against Media3 media button preferences.
-    return false
-}
-
 internal fun buildTtsNotificationContextLabel(
     chapterTitle: String?,
     chapterIndex: Int?,

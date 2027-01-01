@@ -195,16 +195,6 @@ class TtsChunkNavigationTest {
     }
 
     @Test
-    fun `tts does not publish separate media button preferences`() {
-        assertEquals(false, shouldUseSeparateTtsMediaButtonPreferences())
-    }
-
-    @Test
-    fun `tts keeps transport buttons out of media3 custom layout`() {
-        assertEquals(false, shouldPublishTtsTransportButtonsInCustomLayout())
-    }
-
-    @Test
     fun `reader tts overlay size exposes the other two sizes as choices`() {
         assertEquals(
             listOf(ReaderTtsOverlaySize.MEDIUM, ReaderTtsOverlaySize.SMALL),

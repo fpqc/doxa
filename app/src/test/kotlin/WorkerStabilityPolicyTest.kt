@@ -33,9 +33,10 @@ class WorkerStabilityPolicyTest {
     @Test
     fun `playback paths prewarm artwork before media3 asks`() {
         val audiobook = readMain("audiobook/AudiobookPlayback.kt")
-        val tts = readMain("tts/TtsPlaybackManager.kt")
+        val tts = readMain("tts/TtsMediaItems.kt")
         assertTrue(audiobook.contains("MediaNotificationBitmapLoader.prewarm(context, artworkUri)"))
-        assertTrue(tts.contains("MediaNotificationBitmapLoader.prewarm(appContext, coverImageUri?.toUri())"))
+        assertTrue(tts.contains("MediaNotificationBitmapLoader.prewarm(appContext, artwork)"))
+        assertTrue(tts.contains(".setArtworkUri(artwork)"))
     }
 
     @Test

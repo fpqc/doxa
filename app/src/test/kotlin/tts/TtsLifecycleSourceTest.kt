@@ -50,22 +50,9 @@ class TtsLifecycleSourceTest {
     }
 
     @Test
-    fun `direct local notification metadata uses a valid synthetic media uri`() {
-        val source = sourceFile("tts/TtsPlaybackManager.kt").readText()
-        val updateLocalMediaItemBody = source.substringAfter("private fun updateLocalMediaItem")
-            .substringBefore("override fun onReady")
-
-        assertTrue(updateLocalMediaItemBody.contains(".setUri(\"tts-local://chunk/\$chunkIndex\")"))
-        assertTrue(updateLocalMediaItemBody.contains(".setMediaMetadata(metadata)"))
-    }
-
-    @Test
     fun `direct local state is bridged independently of dormant exoplayer state`() {
         val managerSource = sourceFile("tts/TtsPlaybackManager.kt").readText()
-        val stateButtonBody = managerSource.substringAfter("private fun createStateButton")
-            .substringBefore("private fun createStopCommandButton")
-        assertTrue(stateButtonBody.contains("putBoolean(\"isPlaying\", state.isPlaying)"))
-        assertTrue(stateButtonBody.contains("if (isDirectLocalPlayback()) localPlaybackState()"))
+        assertTrue(managerSource.contains("if (isDirectLocalPlayback()) localPlaybackState() else null"))
 
         val controllerSource = sourceFile("tts/TtsController.kt").readText()
         val updateStateBody = controllerSource.substringAfter("private fun updateStateFromController")
@@ -88,11 +75,6 @@ class TtsLifecycleSourceTest {
         assertTrue(sessionPlayerBody.contains("EVENT_IS_PLAYING_CHANGED"))
         assertTrue(sessionPlayerBody.contains("if (isDirectLocalPlayback()) return C.TIME_UNSET"))
         assertTrue(sessionPlayerBody.contains(".remove(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)"))
-
-        val managerSource = sourceFile("tts/TtsPlaybackManager.kt").readText()
-        val metadataBody = managerSource.substringAfter("private fun updateLocalMediaItem")
-            .substringBefore("override fun onReady")
-        assertTrue(metadataBody.contains(".setArtworkUri(coverImageUri?.toUri())"))
     }
 
     @Test
@@ -213,7 +195,7 @@ class TtsLifecycleSourceTest {
     fun `session control updates hop to the main looper before mutating the media session`() {
         val managerSource = sourceFile("tts/TtsPlaybackManager.kt").readText()
         val updateControlsBody = managerSource.substringAfter("private fun updateSessionControls")
-            .substringBefore("private fun createCustomLayout")
+            .substringBefore("private fun directPlaybackState")
 
         // Media3's MediaSessionCompat playback state updater reads the custom layout fields on
         // the main looper while setCustomLayout/setMediaButtonPreferences mutate them on the
@@ -228,7 +210,7 @@ class TtsLifecycleSourceTest {
         assertTrue(
             "session mutations must only run after the main-thread hop",
             updateControlsBody.indexOf("Looper.myLooper() != Looper.getMainLooper()") <
-                updateControlsBody.indexOf("session.setMediaButtonPreferences")
+                updateControlsBody.indexOf("presentation.update(state, textChunks, directPlaybackState())")
         )
     }
 

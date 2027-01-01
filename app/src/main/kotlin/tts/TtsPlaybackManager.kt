@@ -19,24 +19,19 @@
  */
 package io.github.fpqc.doxa.tts
 
-import android.app.PendingIntent
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
 import timber.log.Timber
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
-import io.github.fpqc.doxa.MainActivity
 import io.github.fpqc.doxa.MediaButtonRouting
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.logMediaTransport
@@ -55,7 +50,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
-import androidx.core.net.toUri
 import io.github.fpqc.doxa.paginatedreader.TimedWord
 import io.github.fpqc.doxa.paginatedreader.TtsChunk
 import io.github.fpqc.doxa.shared.LocalTtsInterruptionAction
@@ -65,7 +59,6 @@ import io.github.fpqc.doxa.shared.TTS_PLAYBACK_SOURCE_AUDIOBOOK
 import io.github.fpqc.doxa.shared.parseSpendGuardSentinel
 import io.github.fpqc.doxa.shared.reduce
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 internal fun localSpeechErrorMessage(code: Int): Int = when (code) {
     TextToSpeech.ERROR_NETWORK, TextToSpeech.ERROR_NETWORK_TIMEOUT -> R.string.tts_engine_network_error
@@ -97,8 +90,6 @@ val CHANGE_SPEAKER_COMMAND: SessionCommand
     get() = ttsSessionCommand("com.aryan.reader.tts.CHANGE_SPEAKER")
 val FLUSH_PREFETCH_COMMAND: SessionCommand
     get() = ttsSessionCommand("com.aryan.reader.tts.FLUSH_PREFETCH")
-private val STATE_UPDATE_COMMAND: SessionCommand
-    get() = ttsSessionCommand("com.aryan.reader.tts.STATE_UPDATE")
 val CHANGE_TTS_MODE_COMMAND: SessionCommand
     get() = ttsSessionCommand("com.aryan.reader.tts.CHANGE_MODE")
 val SLICE_CURRENT_AND_RELOAD_COMMAND: SessionCommand
@@ -131,7 +122,6 @@ internal const val KEY_START_PAUSED = "KEY_START_PAUSED"
 const val KEY_START_CHUNK_INDEX = "KEY_START_CHUNK_INDEX"
 
 private const val PREFETCH_LOOKAHEAD = 5
-private const val TTS_SESSION_ACTIVITY_REQUEST_CODE = 4207
 private const val NO_DEFERRED_TRANSITION_PREFETCH_GENERATION = -1
 private const val TTS_MISSING_CHUNK_RETRY_DELAY_MS = 1_000L
 
@@ -180,7 +170,7 @@ class TtsPlaybackManager(
     private val appContext = context.applicationContext
     private val lifetime = TtsPlaybackLifetime()
     private val scope = lifetime.scope
-    private var mediaSession: MediaSession? = null
+    private val presentation = TtsSessionPresentation(appContext)
     private val prefetchingJobs = java.util.concurrent.ConcurrentHashMap<Int, Job>()
     private var wordTrackingJob: Job? = null
     private var preparationJob: Job? = null
@@ -255,14 +245,8 @@ class TtsPlaybackManager(
     private var textChunks: List<TtsChunk> = emptyList()
     private val audioFiles = java.util.concurrent.ConcurrentHashMap<Int, File>()
     private var currentSpeakerId = initialSpeakerId
-    private var bookId: String? = null
-    private var bookTitle: String? = null
-    private var chapterTitle: String? = null
-    private var coverImageUri: String? = null
+    @Volatile private var publication = TtsBookMetadata()
     private var currentTtsMode = initialTtsMode
-    private var chapterIndex: Int? = null
-    private var totalChapters: Int? = null
-    private var pageIndex: Int? = null
     private val directLocalTtsPlayer = DirectLocalTtsPlayer(appContext, this)
     private val directLocalAudioFocusManager = DirectLocalTtsAudioFocusManager(appContext, this)
     private val directLocalPlaybackAnchor = DirectLocalTtsPlaybackAnchor(appContext)
@@ -283,7 +267,6 @@ class TtsPlaybackManager(
     // leaving the session silently idle; see startLocalChunk.
     private var pendingLocalSpeak: PendingLocalSpeak? = null
     private var pendingLocalSpeakJob: Job? = null
-    private var directLocalPlayerStateInvalidator: (() -> Unit)? = null
 
     init {
         player.addListener(this)
@@ -298,13 +281,12 @@ class TtsPlaybackManager(
     }
 
     fun setMediaSession(session: MediaSession) {
-        this.mediaSession = session
+        presentation.attach(session)
         updateSessionControls(_ttsState.value)
     }
 
     fun setDirectLocalPlayerStateInvalidator(invalidator: () -> Unit) {
-        directLocalPlayerStateInvalidator = invalidator
-        invalidator()
+        presentation.observeLocalPlayer(invalidator)
     }
 
     fun startBookListeningChapter(
@@ -436,27 +418,7 @@ class TtsPlaybackManager(
             "tts-on-connect",
             "package=${controller.packageName} uid=${controller.uid} ${mediaTransportSnapshot()}"
         )
-        val availableSessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-            .add(START_TTS_COMMAND)
-            .apply { if (controller.uid == android.os.Process.myUid()) add(READER_SYNC_TRANSPORT) }
-            .add(STOP_TTS_COMMAND)
-            .add(CHANGE_LISTEN_VOICE_COMMAND)
-            .add(CHANGE_DEVICE_VOICE_COMMAND)
-            .add(CHANGE_SPEAKER_COMMAND)
-            .add(CHANGE_TTS_MODE_COMMAND)
-            .add(FLUSH_PREFETCH_COMMAND)
-            .add(SLICE_CURRENT_AND_RELOAD_COMMAND)
-            .add(SET_PLAYBACK_PARAMS_COMMAND)
-            .add(SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND)
-            .add(SKIP_TO_NEXT_TTS_CHUNK_COMMAND)
-            .build()
-        return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-            .setAvailableSessionCommands(availableSessionCommands)
-            .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
-            .setMediaButtonPreferences(createMediaButtonPreferences())
-            .setCustomLayout(createCustomLayout(_ttsState.value))
-            .setSessionActivity(createSessionActivity(_ttsState.value))
-            .build()
+        return presentation.connect(session, controller.uid, _ttsState.value, textChunks, directPlaybackState())
     }
 
     override fun onMediaButtonEvent(
@@ -495,7 +457,7 @@ class TtsPlaybackManager(
     ): ListenableFuture<SessionResult> {
         when (customCommand) {
             READER_SYNC_TRANSPORT -> {
-                if (bookId == args.getString(KEY_BOOK_ID) && _ttsState.value.playbackSource == "READER") {
+                if (publication.bookId == args.getString(KEY_BOOK_ID) && _ttsState.value.playbackSource == "READER") {
                     if (args.getBoolean("play")) {
                         if (ReaderSpeechRequests.valid(args.getLong(KEY_READER_REQUEST)) &&
                             !readerSuppressesPlayback() && !directLocalAudioFocusManager.isInterruptionActive()) {
@@ -696,7 +658,7 @@ class TtsPlaybackManager(
         visibleReader()?.ready(request)
     }
 
-    private fun visibleReader() = ReaderSpeechRequests.reader(bookId, _ttsState.value.playbackSource)
+    private fun visibleReader() = ReaderSpeechRequests.reader(publication.bookId, _ttsState.value.playbackSource)
     fun readerSuppressesPlayback() = visibleReader()?.suppressPlayback == true
     fun readerConsumesPlay() = visibleReader()?.externalPlay() == true
     fun notifyReaderPause() {
@@ -1186,38 +1148,7 @@ class TtsPlaybackManager(
 
     private fun updateLocalMediaItem(chunkIndex: Int) {
         val chunk = textChunks.getOrNull(chunkIndex) ?: return
-        val contextLabel = buildTtsNotificationContextLabel(
-            chapterTitle = chunk.sectionTitle ?: chapterTitle,
-            chapterIndex = chunk.sourceIndex ?: chapterIndex,
-            totalChapters = totalChapters,
-            bookProgressPercent = calculateBookProgressPercent(chunkIndex),
-        )
-        // Prewarm the notification artwork on IO: the loader serves
-        // synchronously on Main, and chapter turns otherwise pay a
-        // content-resolver read + double decode per chunk.
-        io.github.fpqc.doxa.MediaNotificationBitmapLoader.prewarm(appContext, coverImageUri?.toUri())
-        val metadata = MediaMetadata.Builder()
-            .setTitle(bookTitle)
-            .setDisplayTitle(bookTitle)
-            .setArtist(contextLabel)
-            .setSubtitle(chunk.text.replace(Regex("\\s+"), " ").trim().take(180))
-            .setArtworkUri(coverImageUri?.toUri())
-            .setExtras(Bundle().apply {
-                putString("ttsText", chunk.text)
-                putString("sourceCfi", chunk.sourceCfi)
-                putInt("startOffset", chunk.startOffsetInSource)
-            })
-            .build()
-        // Media3 requires every item placed on ExoPlayer to have a local configuration,
-        // even though direct local TTS never asks ExoPlayer to prepare or render it. Keep
-        // this synthetic URI solely as the MediaSession/notification metadata carrier.
-        player.setMediaItem(
-            MediaItem.Builder()
-                .setMediaId(chunkIndex.toString())
-                .setUri("tts-local://chunk/$chunkIndex")
-                .setMediaMetadata(metadata)
-                .build()
-        )
+        player.setMediaItem(mediaItem(chunkIndex, chunk, audioFile = null))
     }
 
     override fun onReady(generation: Int, chunkIndex: Int) {
@@ -1277,7 +1208,7 @@ class TtsPlaybackManager(
         val gate = dispatch ?: return resolveTtsChunkSkipTarget(index, textChunks.size, direction) ?: textChunks.size
         val current = textChunks.getOrNull(index) ?: return null
         val ready = gate.await(edge = index + direction !in textChunks.indices, direction = direction)
-        if (dispatch !== gate || !isPlaybackGenerationActive(generation) || bookId != gate.book || !currentItem()) return null
+        if (dispatch !== gate || !isPlaybackGenerationActive(generation) || publication.bookId != gate.book || !currentItem()) return null
         if (!ready) {
             if (isDirectLocalPlayback()) pauseLocalSpeech() else player.pause()
             _ttsState.update { it.copy(errorMessage = appContext.getString(R.string.tts_error_no_text)) }
@@ -1336,7 +1267,7 @@ class TtsPlaybackManager(
 
     override fun onLocalTtsInterruptionBegan() {
         if (_ttsState.value.playbackSource == "READER") {
-            ReaderSpeechRequests.interruptedBook = bookId
+            ReaderSpeechRequests.interruptedBook = publication.bookId
             visibleReader()?.interruption(true)
         }
         scope.launch(Dispatchers.Main) {
@@ -1578,13 +1509,9 @@ class TtsPlaybackManager(
         } else null
         currentSpeakerId = effectiveSpeakerId
         currentTtsMode = ttsMode
-        this.bookId = bookId
-        this.bookTitle = bookTitle
-        this.chapterTitle = chapterTitle
-        this.coverImageUri = coverImageUri
-        this.chapterIndex = chapterIndex
-        this.totalChapters = totalChapters
-        this.pageIndex = pageIndex
+        publication = TtsBookMetadata(
+            bookId, bookTitle, chapterTitle, coverImageUri, chapterIndex, totalChapters, pageIndex,
+        )
 
         loadedChunks.clear()
         skippedChunks.clear()
@@ -1706,7 +1633,7 @@ class TtsPlaybackManager(
             }
             val chunk = textChunks.getOrNull(nextIndex) ?: return
             val audioFile = audioFiles[nextIndex] ?: return
-            val mediaItem = createMediaItem(chunk.text, audioFile, nextIndex, chunk)
+            val mediaItem = mediaItem(nextIndex, chunk, audioFile)
             logChunkNavMain(
                 "prefetch-add-before",
                 "targetChunk=$nextIndex insertPosition=$insertPosition exists=false generation=$generation"
@@ -1740,22 +1667,8 @@ class TtsPlaybackManager(
         return true
     }
 
-    private fun calculateBookProgressPercent(chunkIndex: Int): Int? {
-        if (textChunks is StartingSpeech) return null
-        if (textChunks.firstOrNull()?.sentenceId != null) {
-            return (100.0 * (chunkIndex + 1).coerceIn(0, textChunks.size) / textChunks.size).roundToInt()
-        }
-        val chapter = chapterIndex ?: return null
-        val chapterCount = totalChapters?.takeIf { it > 0 } ?: return null
-        val safeChunkProgress = if (textChunks.isNotEmpty() && chunkIndex >= 0) {
-            ((chunkIndex + 1).toDouble() / textChunks.size.toDouble()).coerceIn(0.0, 1.0)
-        } else {
-            0.0
-        }
-        return (((chapter.toDouble() + safeChunkProgress) / chapterCount.toDouble()) * 100.0)
-            .roundToInt()
-            .coerceIn(0, 100)
-    }
+    private fun calculateBookProgressPercent(chunkIndex: Int): Int? =
+        publication.progress(textChunks, chunkIndex)
 
     private fun markSessionFinishedNaturally(chunkIndex: Int) {
         val currentState = _ttsState.value
@@ -1842,7 +1755,8 @@ class TtsPlaybackManager(
         )
 
         val spokenText = firstChunk.spokenText.ifBlank { firstChunk.text }
-        val ttsAudioData = generateAudioChunk(bookTitle ?: appContext.getString(R.string.tts_unknown_book), chapterTitle, startAtIndex, textChunks.size, spokenText, currentSpeakerId, currentTtsMode)
+        val metadata = publication
+        val ttsAudioData = generateAudioChunk(metadata.bookTitle ?: appContext.getString(R.string.tts_unknown_book), metadata.chapterTitle, startAtIndex, textChunks.size, spokenText, currentSpeakerId, currentTtsMode)
         val generateElapsedMs = System.currentTimeMillis() - chunkStartTime
         Timber.tag("TTS_CLOUD_DIAG").i("generateAudioChunk returned in ${generateElapsedMs}ms")
         if (currentTtsMode == TtsMode.BASE) {
@@ -1902,7 +1816,7 @@ class TtsPlaybackManager(
             mutableChunks[startAtIndex] = updatedChunk
             textChunks = mutableChunks.toList()
 
-            val mediaItem = createMediaItem(updatedChunk.text, audioFile, startAtIndex, updatedChunk)
+            val mediaItem = mediaItem(startAtIndex, updatedChunk, audioFile)
 
             withContext(Dispatchers.Main) {
                 if (!isPlaybackGenerationActive(generation)) {
@@ -1947,7 +1861,7 @@ class TtsPlaybackManager(
                     isLoading = false,
                     isPlaying = shouldPlay,
                     currentText = updatedChunk.text,
-                    totalChapters = totalChapters,
+                    totalChapters = publication.totalChapters,
                     currentChunkIndex = startAtIndex,
                     totalChunks = textChunks.size,
                     bookProgressPercent = calculateBookProgressPercent(startAtIndex),
@@ -2051,13 +1965,7 @@ class TtsPlaybackManager(
         player.stop()
         player.clearMediaItems()
         textChunks = emptyList()
-        bookId = null
-        bookTitle = null
-        chapterTitle = null
-        coverImageUri = null
-        chapterIndex = null
-        totalChapters = null
-        pageIndex = null
+        publication = TtsBookMetadata()
         cancelPrefetchWork()
         loadedChunks.clear()
         skippedChunks.clear()
@@ -2125,7 +2033,7 @@ class TtsPlaybackManager(
 
         _ttsState.update { it.atUnit(textChunks.getOrNull(currentChunkIndex)).copy(
             currentText = newText,
-            totalChapters = totalChapters,
+            totalChapters = publication.totalChapters,
             currentChunkIndex = currentChunkIndex,
             totalChunks = textChunks.size,
             bookProgressPercent = calculateBookProgressPercent(currentChunkIndex),
@@ -2473,7 +2381,8 @@ class TtsPlaybackManager(
                         )
 
                         val spokenText = nextChunk.spokenText.ifBlank { nextChunk.text }
-                        val ttsAudioData = generateAudioChunk(bookTitle ?: appContext.getString(R.string.tts_unknown_book), chapterTitle, targetIndex, textChunks.size, spokenText, currentSpeakerId, currentTtsMode)
+                        val metadata = publication
+                        val ttsAudioData = generateAudioChunk(metadata.bookTitle ?: appContext.getString(R.string.tts_unknown_book), metadata.chapterTitle, targetIndex, textChunks.size, spokenText, currentSpeakerId, currentTtsMode)
 
                         val prefetchElapsedMs = System.currentTimeMillis() - prefetchStartTime
                         Timber.tag("TTS_CLOUD_DIAG").i("Prefetch audio setup for chunk $targetIndex took ${prefetchElapsedMs}ms")
@@ -2677,9 +2586,9 @@ class TtsPlaybackManager(
     override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
         if (isDirectLocalPlayback() || _ttsState.value.playbackSource != "READER") return
         if (playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS) {
-            ReaderSpeechRequests.interruptedBook = bookId
+            ReaderSpeechRequests.interruptedBook = publication.bookId
             visibleReader()?.interruption(true)
-        } else if (bookId != null && ReaderSpeechRequests.interruptedBook == bookId) {
+        } else if (publication.bookId != null && ReaderSpeechRequests.interruptedBook == publication.bookId) {
             ReaderSpeechRequests.interruptedBook = null
             visibleReader()?.interruption(false)
         }
@@ -2700,57 +2609,8 @@ class TtsPlaybackManager(
         Timber.tag("TTS_CLOUD_DIAG").d("onPositionDiscontinuity: reason=$reason")
     }
 
-    private fun createMediaItem(text: String, audioFile: File, index: Int, chunk: TtsChunk): MediaItem {
-        // Same prewarm as updateLocalMediaItem: playlist items are built
-        // ahead of playback, so the cover is usually cached before Media3
-        // asks for it on Main.
-        io.github.fpqc.doxa.MediaNotificationBitmapLoader.prewarm(appContext, coverImageUri?.toUri())
-        val chapterLabel = buildTtsNotificationContextLabel(
-            chapterTitle = chunk.sectionTitle ?: chapterTitle,
-            chapterIndex = chunk.sourceIndex ?: chapterIndex,
-            totalChapters = totalChapters,
-            bookProgressPercent = calculateBookProgressPercent(index),
-        )
-        val chunkPreview = text
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .take(180)
-
-        val extras = Bundle().apply {
-            putString("ttsText", text)
-            putString("sourceCfi", chunk.sourceCfi)
-            putInt("startOffset", chunk.startOffsetInSource)
-            putString("bookId", bookId)
-            putInt("pageIndex", pageIndex ?: -1)
-            if (chunk.timedWords.isNotEmpty()) {
-                val timestamps = chunk.timedWords.map { it.startTime }.toDoubleArray()
-                val offsets = chunk.timedWords.map { it.startOffset }.toIntArray()
-                putDoubleArray(KEY_WORD_TIMESTAMPS, timestamps)
-                putIntArray(KEY_WORD_OFFSETS, offsets)
-            }
-        }
-
-        val metadataBuilder = MediaMetadata.Builder()
-            .setTitle(bookTitle ?: chapterLabel)
-            .setDisplayTitle(bookTitle ?: chapterLabel)
-            .setArtist(chapterLabel)
-            .setSubtitle(chunkPreview)
-            .setDescription(chunkPreview)
-            .setArtworkUri(coverImageUri?.toUri())
-            .setTrackNumber(index + 1)
-            .setTotalTrackCount(textChunks.size)
-            .setExtras(extras)
-
-        resolveWavFileDurationMs(audioFile)?.let { metadataBuilder.setDurationMs(it) }
-
-        val metadata = metadataBuilder.build()
-
-        return MediaItem.Builder()
-            .setUri(Uri.fromFile(audioFile))
-            .setMediaId(index.toString())
-            .setMediaMetadata(metadata)
-            .build()
-    }
+    private fun mediaItem(index: Int, chunk: TtsChunk, audioFile: File?): MediaItem =
+        publication.mediaItem(appContext, chunk, index, textChunks, audioFile)
 
     private fun deleteTempFile(file: File?) {
         file?.let {
@@ -2797,172 +2657,14 @@ class TtsPlaybackManager(
             scope.launch(Dispatchers.Main) { updateSessionControls(state) }
             return
         }
-        mediaSession?.let { session ->
-            session.setMediaButtonPreferences(createMediaButtonPreferences())
-            session.setCustomLayout(createCustomLayout(state))
-            session.setSessionActivity(createSessionActivity(state))
-        }
-        directLocalPlayerStateInvalidator?.invoke()
+        presentation.update(state, textChunks, directPlaybackState())
     }
 
-    private fun createCustomLayout(state: TtsState): List<CommandButton> {
-        val stateButton = createStateButton(state)
-        if (!shouldPublishTtsTransportButtonsInCustomLayout()) {
-            return listOf(stateButton)
-        }
-        return listOf(
-            stateButton,
-            createPreviousChunkCommandButton(state),
-            createNextChunkCommandButton(state),
-            createStopCommandButton()
-        )
-    }
-
-    private fun createMediaButtonPreferences(): List<CommandButton> {
-        return if (shouldUseSeparateTtsMediaButtonPreferences()) {
-            createNotificationButtons()
-        } else {
-            emptyList()
-        }
-    }
-
-    private fun createNotificationButtons(): List<CommandButton> {
-        return listOf(
-            createStopCommandButton()
-        )
-    }
-
-    @Suppress("Deprecation")
-    private fun createPreviousChunkCommandButton(state: TtsState): CommandButton {
-        val canSkip = resolveTtsChunkSkipTarget(
-            currentChunkIndex = state.currentChunkIndex,
-            totalChunks = state.totalChunks,
-            direction = -1
-        ) != null || dispatch?.canExtend(-1) == true
-        return CommandButton.Builder(CommandButton.ICON_PREVIOUS)
-            .setDisplayName(appContext.getString(R.string.content_desc_tts_previous_chunk))
-            .setSessionCommand(SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND)
-            .setIconResId(R.drawable.skip_previous)
-            .setEnabled(canSkip)
-            .build()
-    }
-
-    @Suppress("Deprecation")
-    private fun createNextChunkCommandButton(state: TtsState): CommandButton {
-        val canSkip = resolveTtsChunkSkipTarget(
-            currentChunkIndex = state.currentChunkIndex,
-            totalChunks = state.totalChunks,
-            direction = 1
-        ) != null || dispatch?.canExtend(1) == true
-        return CommandButton.Builder(CommandButton.ICON_NEXT)
-            .setDisplayName(appContext.getString(R.string.content_desc_tts_next_chunk))
-            .setSessionCommand(SKIP_TO_NEXT_TTS_CHUNK_COMMAND)
-            .setIconResId(R.drawable.skip_next)
-            .setEnabled(canSkip)
-            .build()
-    }
-
-    private fun createSessionActivity(state: TtsState): PendingIntent {
-        val targetCfi = state.currentWordSourceCfi?.takeIf { it.isNotBlank() }
-            ?: state.sourceCfi?.takeIf { it.isNotBlank() }
-        val targetOffset = state.currentWordStartOffset.takeIf { it >= 0 }
-            ?: state.startOffsetInSource.takeIf { it >= 0 }
-
-        val intent = Intent(appContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            if (!state.bookId.isNullOrBlank()) {
-                action = ACTION_OPEN_TTS_SESSION
-                putExtra(EXTRA_TTS_BOOK_ID, state.bookId)
-                state.chapterIndex?.let { putExtra(EXTRA_TTS_CHAPTER_INDEX, it) }
-                state.pageIndex?.let { putExtra(EXTRA_TTS_PAGE_INDEX, it) }
-                targetCfi?.let { putExtra(EXTRA_TTS_SOURCE_CFI, it) }
-                targetOffset?.let { putExtra(EXTRA_TTS_START_OFFSET, it) }
-                state.playbackSource?.let { putExtra(EXTRA_TTS_PLAYBACK_SOURCE, it) }
-                putExtra(
-                    EXTRA_TTS_REQUEST_ID,
-                    "tts:${state.bookId}:${targetCfi.orEmpty()}:${targetOffset ?: -1}:" +
-                        "${state.chapterIndex ?: -1}:${state.pageIndex ?: -1}",
-                )
-            } else {
-                action = Intent.ACTION_MAIN
-                addCategory(Intent.CATEGORY_LAUNCHER)
-            }
-        }
-
-        return PendingIntent.getActivity(
-            appContext,
-            TTS_SESSION_ACTIVITY_REQUEST_CODE,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
-    @Suppress("Deprecation")
-    private fun createStateButton(state: TtsState): CommandButton {
-        val transcriptRange = if (
-            state.playbackSource == "AUDIOBOOK_TTS" && state.ttsMode == TtsMode.BASE.name
-        ) resolveTtsTranscriptWindow(
-            currentIndex = state.currentChunkIndex,
-            chunkCount = textChunks.size
-        ) else 0 to IntRange.EMPTY
-        val bundle = Bundle().apply {
-            putBoolean("isPlaying", state.isPlaying)
-            putBoolean("isLoading", state.isLoading)
-            putInt(
-                "playbackState",
-                if (isDirectLocalPlayback()) localPlaybackState() else state.playbackState
-            )
-            putString("errorMessage", state.errorMessage)
-            putString("bookId", state.bookId)
-            putString("bookTitle", state.bookTitle)
-            putString("chapterTitle", state.chapterTitle)
-            putInt("chapterIndex", state.chapterIndex ?: -1)
-            putInt("totalChapters", state.totalChapters ?: -1)
-            putInt("pageIndex", state.pageIndex ?: -1)
-            putInt("currentChunkIndex", state.currentChunkIndex)
-            putInt("totalChunks", state.totalChunks)
-            putInt("bookProgressPercent", state.bookProgressPercent ?: -1)
-            putString("speakerId", state.speakerId)
-            putString("sourceCfi", state.sourceCfi)
-            putInt("startOffset", state.startOffsetInSource)
-            putBoolean("sessionEndedByStop", state.sessionEndedByStop)
-            putString("currentWordSourceCfi", state.currentWordSourceCfi)
-            putInt("currentWordStartOffset", state.currentWordStartOffset)
-            putInt("currentWordEndOffset", state.currentWordEndOffset)
-            putBoolean("sessionFinished", state.sessionFinished)
-            putBoolean("bookStream", state.bookStream)
-            if (state.bookStream) putString("streamText", state.currentText)
-            putLong("completionCount", state.completionCount)
-            state.completionRequest?.let { putLong("completionRequest", it) }
-            putString("playbackSource", state.playbackSource)
-            putString("ttsMode", state.ttsMode)
-            putInt("transcriptStartIndex", transcriptRange.first)
-            putStringArrayList(
-                "transcriptChunks",
-                ArrayList(transcriptRange.second.map { textChunks[it].text })
-            )
-        }
-        return CommandButton.Builder()
-            .setSessionCommand(STATE_UPDATE_COMMAND)
-            .setDisplayName("TtsState")
-            .setExtras(bundle)
-            .build()
-    }
-
-
-    @Suppress("Deprecation")
-    private fun createStopCommandButton(): CommandButton {
-        return CommandButton.Builder(CommandButton.ICON_STOP)
-            .setDisplayName("Stop TTS")
-            .setSessionCommand(STOP_TTS_COMMAND)
-            .setIconResId(R.drawable.close)
-            .build()
-    }
+    private fun directPlaybackState(): Int? = if (isDirectLocalPlayback()) localPlaybackState() else null
 
     fun release() {
         lifetime.release(stop = {
-            mediaSession = null
-            directLocalPlayerStateInvalidator = null
+            presentation.detach()
             player.removeListener(this)
             handleStopTts(userInitiated = true)
             directLocalAudioFocusManager.abandonFocus()
