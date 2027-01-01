@@ -62,20 +62,12 @@ internal fun shouldSkipExistingTtsPrefetchLoop(
         (nextChunkLoaded || nextChunkPrefetching)
 }
 
-internal fun canExposeTtsChunkInPlaylist(
+internal inline fun resolveContiguousTtsPlaylistInsertPosition(
     targetChunkIndex: Int,
-    playlistChunkIds: List<Int>
-): Boolean = io.github.fpqc.doxa.shared.canExposeSharedTtsChunkInPlaylist(
-    targetChunkIndex = targetChunkIndex,
-    playlistChunkIds = playlistChunkIds,
-)
-
-internal fun resolveContiguousTtsPlaylistInsertPosition(
-    targetChunkIndex: Int,
-    playlistChunkIds: List<Int>
+    itemCount: Int,
+    chunkAt: (Int) -> Int,
 ): Int? = io.github.fpqc.doxa.shared.resolveSharedTtsContiguousPlaylistInsertPosition(
-    targetChunkIndex = targetChunkIndex,
-    playlistChunkIds = playlistChunkIds,
+    targetChunkIndex, itemCount, chunkAt,
 )
 
 internal fun shouldWaitForInFlightTtsSkip(

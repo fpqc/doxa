@@ -127,10 +127,11 @@ class TtsChunkNavigationTest {
 
     @Test
     fun `playlist exposure waits for contiguous previous chunk`() {
-        assertEquals(true, canExposeTtsChunkInPlaylist(2, listOf(0, 1)))
-        assertEquals(false, canExposeTtsChunkInPlaylist(3, listOf(0, 1)))
-        assertEquals(2, resolveContiguousTtsPlaylistInsertPosition(2, listOf(0, 1)))
-        assertNull(resolveContiguousTtsPlaylistInsertPosition(3, listOf(0, 1)))
+        val ids = intArrayOf(0, 1)
+        assertEquals(2, resolveContiguousTtsPlaylistInsertPosition(2, ids.size) { ids[it] })
+        assertNull(resolveContiguousTtsPlaylistInsertPosition(3, ids.size) { ids[it] })
+        assertEquals(0, resolveContiguousTtsPlaylistInsertPosition(0, 0) { error("empty playlist") })
+        assertNull(resolveContiguousTtsPlaylistInsertPosition(1, ids.size) { ids[it] })
     }
 
     @Test

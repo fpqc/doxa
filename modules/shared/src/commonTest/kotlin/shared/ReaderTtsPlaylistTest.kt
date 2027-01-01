@@ -6,15 +6,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Parity item B10. These cover the TTS playlist rules lifted out of
- * Android's `TtsPlaybackManager.kt`.
- *
- * Android's own `TtsChunkNavigationTest` still exercises the same logic
- * through the delegating wrappers and must stay green — that pair is what
- * proves the move preserved behavior. These tests give the rules a home that
- * runs on every platform.
- */
 class ReaderTtsPlaylistTest {
 
     @Test
@@ -28,29 +19,33 @@ class ReaderTtsPlaylistTest {
         assertNull(resolveSharedTtsReusablePlaylistIndex(playlistIndex = 3, direction = 0))
     }
 
+    private fun insertAt(target: Int, ids: List<Int>): Int? =
+        resolveSharedTtsContiguousPlaylistInsertPosition(target, ids.size) { ids[it] }
+
     @Test
-    fun `playlist exposure waits for the contiguous previous chunk`() {
-        assertTrue(canExposeSharedTtsChunkInPlaylist(2, listOf(0, 1)))
-        assertFalse(canExposeSharedTtsChunkInPlaylist(3, listOf(0, 1)))
-        // Chunk 0 has no predecessor, so it is always exposable.
-        assertTrue(canExposeSharedTtsChunkInPlaylist(0, emptyList()))
-        // Already present.
-        assertTrue(canExposeSharedTtsChunkInPlaylist(1, listOf(0, 1)))
-        // Negative chunk ids are never exposable.
-        assertFalse(canExposeSharedTtsChunkInPlaylist(-1, listOf(0, 1)))
+    fun `one pass agrees with the original list rule even for gaps and duplicates`() {
+        fun checkIds(ids: List<Int>) {
+            for (target in -1..5) {
+                val allowed = target >= 0 && target !in ids && (target == 0 || target - 1 in ids)
+                val expected = if (allowed) ids.indexOfFirst { it > target }.let { if (it < 0) ids.size else it } else null
+                assertEquals(expected, insertAt(target, ids))
+            }
+            if (ids.size < 5) for (id in -1..3) checkIds(ids + id)
+        }
+        checkIds(emptyList())
     }
 
     @Test
     fun `insert position keeps the playlist sorted and refuses gaps`() {
-        assertEquals(2, resolveSharedTtsContiguousPlaylistInsertPosition(2, listOf(0, 1)))
+        assertEquals(2, insertAt(2, listOf(0, 1)))
         // Gap at 2 with 3 following: refused rather than leaving a hole.
-        assertNull(resolveSharedTtsContiguousPlaylistInsertPosition(3, listOf(0, 1)))
+        assertNull(insertAt(3, listOf(0, 1)))
         // Insert before a larger existing id.
-        assertEquals(0, resolveSharedTtsContiguousPlaylistInsertPosition(0, listOf(1, 2)))
+        assertEquals(0, insertAt(0, listOf(1, 2)))
         // Insert at the end when the predecessor is already there.
-        assertEquals(3, resolveSharedTtsContiguousPlaylistInsertPosition(3, listOf(0, 1, 2)))
+        assertEquals(3, insertAt(3, listOf(0, 1, 2)))
         // Already present: nothing to do.
-        assertNull(resolveSharedTtsContiguousPlaylistInsertPosition(1, listOf(0, 1)))
+        assertNull(insertAt(1, listOf(0, 1)))
     }
 
     @Test

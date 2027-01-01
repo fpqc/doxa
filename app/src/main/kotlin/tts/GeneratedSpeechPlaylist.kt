@@ -54,12 +54,9 @@ internal class GeneratedSpeechPlaylist(
         var index = first
         while (current(generation)) {
             val file = cache[index] ?: return
-            val ids = buildList {
-                for (slot in 0 until player.mediaItemCount) {
-                    add(player.getMediaItemAt(slot).mediaId.toIntOrNull() ?: return)
-                }
-            }
-            val slot = resolveContiguousTtsPlaylistInsertPosition(index, ids) ?: return
+            val slot = resolveContiguousTtsPlaylistInsertPosition(index, player.mediaItemCount) {
+                player.getMediaItemAt(it).mediaId.toIntOrNull() ?: return
+            } ?: return
             player.addMediaItem(slot, item(index, file) ?: return)
             index++
         }

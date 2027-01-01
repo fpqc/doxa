@@ -18,6 +18,7 @@ import org.robolectric.annotation.Config
 class GeneratedSpeechPlaylistTest {
     private fun item(index: Int) = MediaItem.Builder().setMediaId(index.toString()).build()
     private val items = mutableListOf(item(0))
+    private var reads = 0
     private var active = 0
     private var generation = 1
     private val player = Proxy.newProxyInstance(
@@ -25,7 +26,10 @@ class GeneratedSpeechPlaylistTest {
     ) { _, method, args ->
         when (method.name) {
             "getMediaItemCount" -> items.size
-            "getMediaItemAt" -> items[args[0] as Int]
+            "getMediaItemAt" -> {
+                reads++
+                items[args[0] as Int]
+            }
             "getCurrentMediaItemIndex" -> active
             "getCurrentMediaItem" -> items[active]
             "addMediaItem" -> items.add(args[0] as Int, args[1] as MediaItem)
@@ -64,6 +68,18 @@ class GeneratedSpeechPlaylistTest {
         assertFalse(list.seek(0, 1))
         assertEquals(1, active)
         assertEquals(2, items.size)
+    }
+
+    @Test fun appendInspectsEachExistingSlotOnceAndNeverGuessesPastAnUnknownId() = runTest {
+        val cache = GeneratedSpeechCache(TtsPlaybackLifetime(), StandardTestDispatcher(testScheduler))
+        val list = GeneratedSpeechPlaylist(player, cache, { it == generation }) { index, _ -> item(index) }
+        for (id in 1 until 512) items.add(item(id))
+        cache.publish(512, File("cached_chunk_512"), { true }) { list.insertReady(512, generation) }
+        assertEquals(512, reads)
+        assertEquals("512", items.last().mediaId)
+        items[300] = MediaItem.Builder().setMediaId("unknown").build()
+        cache.publish(513, File("cached_chunk_513"), { true }) { list.insertReady(513, generation) }
+        assertEquals(513, items.size)
     }
 
     @Test fun pendingSkipCanRetryOnceButNeverAfterFenceOrReplacement() = runTest {

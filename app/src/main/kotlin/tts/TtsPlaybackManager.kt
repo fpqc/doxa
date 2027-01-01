@@ -743,7 +743,7 @@ class TtsPlaybackManager(
                 scope.launch(Dispatchers.Main) {
                     if (!playlist.takeWaiting(skip, generation)) return@launch
                     if (cause == null && generated.contains(target)) {
-                        if (playlist.position(target) == null) playlist.insertReady(target, generation)
+                        playlist.insertReady(target, generation)
                         if (playlist.seek(target, generation)) {
                             val play = resume && !readerSuppressesPlayback()
                             player.playWhenReady = play
@@ -1860,7 +1860,7 @@ class TtsPlaybackManager(
         }) { index, unit ->
             replaceChunk(index, unit)
             val wasLoading = _ttsState.value.isLoading
-            if (playlist.position(index) == null) playlist.insertReady(index, generation)
+            playlist.insertReady(index, generation)
             val active = playlist.currentIndex
             if (index != resolveNextPlayableTtsChunkIndex(active, textChunks.size)) return@prefetch
             if (player.playbackState == Player.STATE_ENDED && player.playWhenReady) {

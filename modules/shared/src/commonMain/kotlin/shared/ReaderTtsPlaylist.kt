@@ -14,32 +14,22 @@ fun resolveSharedTtsReusablePlaylistIndex(
     return playlistIndex?.takeIf { it >= 0 }
 }
 
-/**
- * A chunk may join the playlist once its predecessor is already there, so the
- * playlist never ends up with a hole the auto-advance would have to skip.
- * Chunk 0 is always exposable since it has no predecessor.
- */
-fun canExposeSharedTtsChunkInPlaylist(
+/** Scan a live timeline once. A later slot can still contain the target itself. */
+inline fun resolveSharedTtsContiguousPlaylistInsertPosition(
     targetChunkIndex: Int,
-    playlistChunkIds: List<Int>,
-): Boolean {
-    if (targetChunkIndex < 0) return false
-    if (targetChunkIndex in playlistChunkIds) return true
-    return targetChunkIndex == 0 || (targetChunkIndex - 1) in playlistChunkIds
-}
-
-/**
- * Where [targetChunkIndex] would be inserted to keep the playlist sorted, or
- * null when it must not be added (not exposable yet, or already present).
- */
-fun resolveSharedTtsContiguousPlaylistInsertPosition(
-    targetChunkIndex: Int,
-    playlistChunkIds: List<Int>,
+    itemCount: Int,
+    chunkAt: (Int) -> Int,
 ): Int? {
-    if (!canExposeSharedTtsChunkInPlaylist(targetChunkIndex, playlistChunkIds)) return null
-    if (targetChunkIndex in playlistChunkIds) return null
-    val largerIndex = playlistChunkIds.indexOfFirst { it > targetChunkIndex }
-    return if (largerIndex >= 0) largerIndex else playlistChunkIds.size
+    if (targetChunkIndex < 0) return null
+    var contiguous = targetChunkIndex == 0
+    var insertion = itemCount
+    for (slot in 0 until itemCount) {
+        val chunk = chunkAt(slot)
+        if (chunk == targetChunkIndex) return null
+        if (chunk == targetChunkIndex - 1) contiguous = true
+        if (chunk > targetChunkIndex && insertion == itemCount) insertion = slot
+    }
+    return if (contiguous) insertion else null
 }
 
 /**
