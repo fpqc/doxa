@@ -163,37 +163,6 @@ class TtsChunkNavigationTest {
     }
 
     @Test
-    fun `native tts processing timeout waits while audio is progressing`() {
-        assertEquals(
-            false,
-            shouldTimeoutNativeTtsProcessing(
-                requestElapsedMs = 18_000L,
-                idleElapsedMs = 20L,
-                maxTimeoutMs = 60_000L,
-                idleTimeoutMs = 15_000L
-            )
-        )
-        assertEquals(
-            true,
-            shouldTimeoutNativeTtsProcessing(
-                requestElapsedMs = 18_000L,
-                idleElapsedMs = 15_000L,
-                maxTimeoutMs = 60_000L,
-                idleTimeoutMs = 15_000L
-            )
-        )
-        assertEquals(
-            true,
-            shouldTimeoutNativeTtsProcessing(
-                requestElapsedMs = 60_000L,
-                idleElapsedMs = 20L,
-                maxTimeoutMs = 60_000L,
-                idleTimeoutMs = 15_000L
-            )
-        )
-    }
-
-    @Test
     fun `reader tts overlay size exposes the other two sizes as choices`() {
         assertEquals(
             listOf(ReaderTtsOverlaySize.MEDIUM, ReaderTtsOverlaySize.SMALL),

@@ -46,7 +46,7 @@ class DirectLocalTtsPlayerEngineThreadTest {
             params: Bundle?,
             utteranceId: String?,
         ): Int {
-            onCall("speak")
+            onCall("speak:$text")
             return TextToSpeech.SUCCESS
         }
     }
@@ -88,10 +88,10 @@ class DirectLocalTtsPlayerEngineThreadTest {
         player.shutdown()
         player.speak("new", localTtsUtteranceId(2, 0, 0), 1f, 1f, TextToSpeech.QUEUE_FLUSH)
         callbacks.first()(TextToSpeech.SUCCESS)
-        assertEquals(0, calls.count { it == "speak" })
+        assertTrue(calls.none { it.startsWith("speak:") })
         callbacks.first()(TextToSpeech.ERROR)
         callbacks.last()(TextToSpeech.SUCCESS)
-        assertEquals(1, calls.count { it == "speak" })
+        assertEquals(listOf("speak:new"), calls.filter { it.startsWith("speak:") })
         player.release()
     }
 
@@ -139,7 +139,7 @@ class DirectLocalTtsPlayerEngineThreadTest {
             player.speak("chapter text", "episteme-local:1:0:0", 1f, 1f, TextToSpeech.QUEUE_FLUSH)
         }.apply { start() }
         engineWorker.join(5_000)
-        assertEquals(listOf("speak"), calls)
+        assertEquals(listOf("speak:chapter text"), calls)
         shadowOf(Looper.getMainLooper()).idle()
 
         assertEquals(
