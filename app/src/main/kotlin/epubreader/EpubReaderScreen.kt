@@ -171,7 +171,6 @@ import io.github.fpqc.doxa.saveEpubRightToLeftPagination
 import io.github.fpqc.doxa.saveTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
-import io.github.fpqc.doxa.tts.SpeakerSamplePlayer
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -183,7 +182,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -774,43 +772,16 @@ internal fun EpubReaderHost(
         }
     }
     val countingProgress = (paginator as? BookPaginator)?.paginationProgress.takeIf { pageWaitState == PageWait.COUNTING }
-    val rsvpSession = remember(readerCacheBookId) {
-        RsvpSession(loadRsvpSettings(context), { saveRsvpSettings(context, it) }, scope)
-    }
-    var rsvpPaginator by remember(readerCacheBookId) { mutableStateOf<BookPaginator?>(null) }
-    DisposableEffect(rsvpSession) { onDispose { rsvpSession.dispose() } }
-    val rsvpPages = remember(rsvpSession.isOpen, rsvpPaginator, paginator, isNativeVerticalMode) {
-        rsvpPaginator?.takeIf { rsvpSession.isOpen && it === paginator }?.let { book ->
-            if (isNativeVerticalMode) RsvpPages(rsvpSession, scope)
-            else RsvpPages(rsvpSession, book.totalPageCount, scope, book::indexedTextPage, book::firstTextOnPage)
-        }
-    }
-    LaunchedEffect(rsvpPages) { rsvpPages?.track() }
-    DisposableEffect(rsvpPages) { onDispose { rsvpPages?.dispose() } }
-    LaunchedEffect(rsvpPaginator, paginator) {
-        if (rsvpPaginator != null && rsvpPaginator !== paginator) {
-            rsvpSession.dispose()
-            rsvpPaginator = null
-        }
-    }
-    LaunchedEffect(rsvpPages, isNativeVerticalMode, isTwoPageSpread, paginatedPagerState) {
-        if (rsvpPages == null || isNativeVerticalMode) return@LaunchedEffect
-        snapshotFlow { rsvpPages.page }.collectLatest { page ->
-            if (page < 0) return@collectLatest
-            val spread = viewport.bookPageToSpread(page)
-            if (spread in 0 until paginatedPagerState.pageCount && spread != paginatedPagerState.currentPage) {
-                paginatedPagerState.scrollToPage(spread)
-            }
-        }
-    }
+    val rsvpBook = paginator as? BookPaginator
+    val rsvpSession = rememberReaderRsvp(readerCacheBookId, rsvpBook)
+    val rsvpPages = rsvpSession.pages(rsvpBook, isNativeVerticalMode, isTwoPageSpread, paginatedPagerState, viewport)
+    var isKeepScreenOn by remember { mutableStateOf(loadKeepScreenOn(context)) }
+    ReaderWakePolicy(isKeepScreenOn, rsvpSession)
+    val scrollSession = rememberAutoScroll(
+        bookId, isNativeVerticalMode, autoScroll, verticalScrollRequests, nativeVerticalLocationState,
+    )
     val epubSliderChromeVisible = (showBars || rsvpPages != null) &&
         (isEpubSliderReady || countingProgress != null) && (pageOverviewOpen || !navigation.showFormatAdjustmentBars)
-    val speakerPlayer = remember(context, scope) {
-        SpeakerSamplePlayer(context, scope)
-    }
-
-    val scrollSession = remember(scope, bookId) { EpubAutoScrollSession(scope) }
-
     LaunchedEffect(isNativeVerticalMode) {
         if (!isNativeVerticalMode) nativeVerticalLocation = null
     }
@@ -818,36 +789,6 @@ internal fun EpubReaderHost(
     val isMusicianModeState = remember { mutableStateOf(loadMusicianMode(context)) }
     val isMusicianMode by isMusicianModeState
 
-
-    var isKeepScreenOn by remember { mutableStateOf(loadKeepScreenOn(context)) }
-
-    DisposableEffect(isKeepScreenOn, rsvpSession.isPlaying) {
-        view.keepScreenOn = isKeepScreenOn || rsvpSession.isPlaying
-        onDispose {
-            view.keepScreenOn = false
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            Timber.d("Disposing sample MediaPlayer.")
-            speakerPlayer.release()
-        }
-    }
-
-    LaunchedEffect(isNativeVerticalMode, scrollSession, scrollSession.scrolling, autoScroll.autoScrollSpeed) {
-        if (!isNativeVerticalMode) return@LaunchedEffect
-        while (isActive && scrollSession.scrolling) {
-            if (nativeVerticalLocation?.isAtEnd == true) {
-                scrollSession.pause()
-                break
-            }
-            verticalScrollRequests.nativeVerticalScrollDeltaRequestId += 1L
-            verticalScrollRequests.nativeVerticalScrollDeltaAnimated = false
-            verticalScrollRequests.nativeVerticalScrollDeltaRequest = autoScroll.autoScrollSpeed.coerceAtLeast(0f) * 0.5f
-            delay(16L)
-        }
-    }
 
     var showTtsSettingsSheet by remember { mutableStateOf(false) }
     var highlightSpeechSettings by remember { mutableStateOf(false) }
@@ -2784,7 +2725,6 @@ internal fun EpubReaderHost(
                     RsvpOverlay(rsvpSession, effectiveBg, effectiveText, searchInset.coerceAtLeast(bottomPadding),
                         onPageStep = rsvpPages::step, flow = rsvpPages.takeIf { isNativeVerticalMode }) {
                         rsvpSession.dispose()
-                        rsvpPaginator = null
                     }
                 }
 
@@ -2869,22 +2809,14 @@ internal fun EpubReaderHost(
                         prefs.volumeScrollEnabled = enabled
                         saveVolumeScrollSetting(context, enabled)
                     },
-                    onStartRsvp = start@{
-                        val book = paginator as? BookPaginator ?: return@start
-                        if (isTtsSessionActive || narration?.active == true || rsvpSession.isOpen) return@start
-                        if (!isNativeVerticalMode && !book.hasFinalPageCounts) {
-                            Toast.makeText(context, R.string.paginating_stream, Toast.LENGTH_SHORT).show()
-                            return@start
+                    onStartRsvp = {
+                        if (!isTtsSessionActive && narration?.active != true && rsvpBook != null &&
+                            rsvpSession.startAt(context, rsvpBook, viewport, isNativeVerticalMode, isTwoPageSpread,
+                                paginatedPagerState.settledPage, lastKnownLocator, currentChapterIndex)
+                        ) {
+                            scrollSession.stop()
+                            showBars = false
                         }
-                        val (locator, chapter) = resolveRsvpLaunchAnchor(
-                            isNativeVerticalMode, book, paginatedPagerState.settledPage, viewport::spreadToBookPage,
-                            isTwoPageSpread, viewport::currentNativeVerticalLocator, lastKnownLocator, currentChapterIndex
-                        )
-                        scrollSession.stop()
-                        showBars = false
-                        rsvpPaginator = book
-                        rsvpSession.updateSettings { loadRsvpSettings(context) }
-                        rsvpSession.open(PaginatorRsvpSpineProvider(book), locator, chapter)
                     },
                     onStartAutoScroll = {
                         scrollSession.start()
