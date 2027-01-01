@@ -143,13 +143,12 @@ class PdfReaderSettingsAndSharedModelsTest {
     fun `pagination draw handler stays live to straight-line toggle`() {
         val source = readSourceFile("src/main/kotlin/pdf/PdfViewerScreen.kt")
 
-        assertTrue(source.contains("currentIsHighlighterState by rememberUpdatedState(currentIsHighlighter)"))
-        assertTrue(source.contains("currentSnapEnabledState by rememberUpdatedState(currentSnapEnabled)"))
-        assertTrue(source.contains("if (currentIsHighlighterState && currentSnapEnabledState)"))
-        // Scope the stale check to the pagination handler: the vertical handler
-        // legitimately uses the plain flags inside a remember keyed on them.
-        val paginationBlock = source.substringAfter("val onDrawPagination")
-        assertFalse(paginationBlock.contains("if (currentIsHighlighter && currentSnapEnabled)"))
+        // Both input paths now sample the latest state on every point, including held gestures.
+        val move = source.substringAfter("fun PdfViewerSurfaceState.moveInk(").substringBefore("fun PdfViewerSurfaceState.finishInk")
+        assertTrue(move.contains("if (currentIsHighlighter && currentSnapEnabled)"))
+        assertTrue(source.contains("onDraw = surfaceState::moveInk"))
+        assertTrue(source.contains("surfaceState.moveInk(pageIndex, point, eraser)"))
+        assertFalse(move.contains("remember"))
     }
 
     @Test

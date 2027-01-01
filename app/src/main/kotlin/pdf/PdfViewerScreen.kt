@@ -5539,6 +5539,71 @@ private fun PdfDraggingTextBox(surfaceState: PdfViewerSurfaceState, heightPx: In
     }
 }
 
+private fun PdfViewerSurfaceState.beginInk(pageIndex: Int, point: PdfPoint, eraser: Boolean) {
+    var popup by showToolSettings
+    if (popup) {
+        popup = false
+        return
+    }
+    when (val tool = if (eraser) InkType.ERASER else selectedTool.value) {
+        InkType.TEXT, InkType.SELECT -> Unit
+        InkType.ERASER -> {
+            erasedAnnotationsFromStroke.clear()
+            eraseInk(pageIndex, point, eraser, initial = true)
+        }
+        else -> drawingState.onDrawStart(
+            pageIndex, resolveInkPointTimestamp(point), tool, currentStrokeColor, currentStrokeWidth,
+        )
+    }
+}
+
+private fun PdfViewerSurfaceState.eraseInk(pageIndex: Int, point: PdfPoint, eraser: Boolean, initial: Boolean) {
+    var previous by lastEraserPoint
+    var annotations by allAnnotations
+    val width = resolveEraserStrokeWidth(eraser, currentStrokeWidth, currentEraserStrokeWidth)
+    val ratio = displayPageRatios[pageIndex]
+    val existing = annotations[pageIndex].orEmpty()
+    val start = if (initial) point else previous
+    val removed = existing.filter { pdfAnnotationHit(it, point, start, ratio, width) }
+    previous = point
+    if (removed.isEmpty()) return
+    erasedAnnotationsFromStroke.getOrPut(pageIndex) { mutableListOf() }.addAll(removed)
+    annotations = annotations + (pageIndex to (existing - removed.toSet()))
+}
+
+private fun PdfViewerSurfaceState.moveInk(pageIndex: Int, point: PdfPoint, eraser: Boolean) {
+    when (if (eraser) InkType.ERASER else selectedTool.value) {
+        InkType.TEXT, InkType.SELECT -> Unit
+        InkType.ERASER -> eraseInk(pageIndex, point, eraser, initial = false)
+        else -> if (currentIsHighlighter && currentSnapEnabled) {
+            val first = drawingState.currentAnnotation?.points?.firstOrNull()
+            val effectivePoint = displayPageRatios.snap(pageIndex, point, first)
+            drawingState.updateDrag(resolveInkPointTimestamp(effectivePoint))
+        } else {
+            drawingState.onDraw(resolveInkPointTimestamp(point))
+        }
+    }
+}
+
+private fun PdfViewerSurfaceState.finishInk() {
+    var annotations by allAnnotations
+    drawingState.onDrawEnd()?.let { stroke ->
+        val index = stroke.pageIndex
+        annotations = annotations + (index to (annotations[index].orEmpty() + stroke))
+        persistInkAnnotationsNow(annotations, emptyList(), "draw_end")
+        undoStack.add(HistoryAction.Add(index, stroke))
+        redoStack.clear()
+    }
+    // The stylus eraser can override the selected pen for a single stroke.
+    if (erasedAnnotationsFromStroke.isNotEmpty()) {
+        val removed = erasedAnnotationsFromStroke.mapValues { it.value.toList() }
+        persistInkAnnotationsNow(annotations, removed.values.flatten(), "erase_end")
+        undoStack.add(HistoryAction.Remove(removed))
+        redoStack.clear()
+        erasedAnnotationsFromStroke.clear()
+    }
+}
+
 @Composable
 @androidx.compose.runtime.NonSkippableComposable
 private fun PdfVerticalViewport(
@@ -5555,7 +5620,6 @@ private fun PdfVerticalViewport(
     val startTtsWithPermissionCheck = surfaceState.startTtsWithPermissionCheck
     val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
     val isHighlighterSnapEnabled = surfaceState.isHighlighterSnapEnabled
-    val isCurrentToolHighlighter = surfaceState.isCurrentToolHighlighter
     val pdfDocument by surfaceState.pdfDocument
     val isScrollLocked by surfaceState.isScrollLocked
     val textBoxes = surfaceState.textBoxes
@@ -5572,18 +5636,12 @@ private fun PdfVerticalViewport(
     val displayPageRatios = surfaceState.displayPageRatios
     val bookmarks by surfaceState.bookmarks
     val searchHighlightTarget by surfaceState.searchHighlightTarget
-    val currentStrokeColor = surfaceState.currentStrokeColor
     val currentStrokeWidth = surfaceState.currentStrokeWidth
     val currentEraserStrokeWidth = surfaceState.currentEraserStrokeWidth
-    val erasedAnnotationsFromStroke = surfaceState.erasedAnnotationsFromStroke
     var allAnnotations by surfaceState.allAnnotations
-    var lastEraserPoint by surfaceState.lastEraserPoint
     var inkSelection by surfaceState.inkSelection
     var selectionTransformSnapshot by surfaceState.selectionTransformSnapshot
     var selectionStyleSnapshot by surfaceState.selectionStyleSnapshot
-    val currentIsHighlighter = surfaceState.currentIsHighlighter
-    val currentSnapEnabled = surfaceState.currentSnapEnabled
-    var showToolSettings by surfaceState.showToolSettings
     val virtualPages by surfaceState.virtualPages
     val globalTextureTransparency by surfaceState.globalTextureTransparency
     val excludeImages by surfaceState.excludeImages
@@ -5622,68 +5680,6 @@ private fun PdfVerticalViewport(
         isSplitPane = surfaceState.isSplitPane,
     )
 
-    val currentSelectedTool by rememberUpdatedState(selectedTool)
-    val currentStrokeColorState by rememberUpdatedState(
-        currentStrokeColor
-    )
-    val currentStrokeWidthState by rememberUpdatedState(
-        currentStrokeWidth
-    )
-    val currentEraserStrokeWidthState by rememberUpdatedState(
-        currentEraserStrokeWidth
-    )
-
-    @Suppress("ControlFlowWithEmptyBody") val onDrawStartStable =
-        remember {
-            { pageIndex: Int, point: PdfPoint, isEraserOverride: Boolean ->
-                if (showToolSettings) {
-                    showToolSettings = false
-                } else {
-                    val effectiveTool = if (isEraserOverride) InkType.ERASER else currentSelectedTool
-                    if (effectiveTool == InkType.TEXT || effectiveTool == InkType.SELECT) {
-                    } else if (effectiveTool == InkType.ERASER) {
-                        lastEraserPoint = point
-                        erasedAnnotationsFromStroke.clear()
-                        val eraserStrokeWidth = resolveEraserStrokeWidth(
-                            isEraserOverride,
-                            currentStrokeWidthState,
-                            currentEraserStrokeWidthState
-                        )
-
-                        val aspectRatio = displayPageRatios[pageIndex]
-                        val existing = allAnnotations[pageIndex] ?: emptyList()
-                        val toRemove = existing.filter {
-                            pdfAnnotationHit(it, point, lastEraserPoint, aspectRatio, eraserStrokeWidth)
-                        }
-                        if (toRemove.isNotEmpty()) {
-                            val batch =
-                                erasedAnnotationsFromStroke.getOrPut(
-                                    pageIndex
-                                ) {
-                                    mutableListOf()
-                                }
-                            batch.addAll(toRemove)
-
-                            val newList =
-                                existing - toRemove.toSet()
-                            allAnnotations =
-                                allAnnotations + (pageIndex to newList)
-                        }
-                    } else {
-                        val pointWithTime = point.copy(
-                            timestamp = System.currentTimeMillis()
-                        )
-                        drawingState.onDrawStart(
-                            pageIndex,
-                            pointWithTime,
-                            effectiveTool,
-                            currentStrokeColorState,
-                            currentStrokeWidthState
-                        )
-                    }
-                }
-            }
-        }
 
     // ---- Ink selection editing ops (SELECT tool) ----
     fun selectionAspectFor(pageIndex: Int): Float =
@@ -5924,52 +5920,14 @@ private fun PdfVerticalViewport(
                 selected.first().color
             }
         val thickness = selected.firstOrNull()?.strokeWidth
-            ?: currentStrokeWidthState
+            ?: currentStrokeWidth
         val hasHighlighter = selected.any {
             it.inkType == InkType.HIGHLIGHTER || it.inkType == InkType.HIGHLIGHTER_ROUND
         }
         Triple(color, thickness, hasHighlighter)
     }
 
-    val onDrawStable = remember(isHighlighterSnapEnabled, isCurrentToolHighlighter, displayPageRatios) {
-        { pageIndex: Int, point: PdfPoint, isEraserOverride: Boolean ->
-            val effectiveTool = if (isEraserOverride) InkType.ERASER else currentSelectedTool
-            if (effectiveTool == InkType.SELECT) {
-                // SELECT gestures are owned by the selection handler; never draw.
-            } else if (effectiveTool == InkType.ERASER) {
-                val eraserStrokeWidth = resolveEraserStrokeWidth(
-                    isEraserOverride,
-                    currentStrokeWidthState,
-                    currentEraserStrokeWidthState
-                )
-                val aspectRatio = displayPageRatios[pageIndex]
-                val existing = allAnnotations[pageIndex] ?: emptyList()
-                val toRemove = existing.filter {
-                    pdfAnnotationHit(it, point, lastEraserPoint, aspectRatio, eraserStrokeWidth)
-                }
-                lastEraserPoint = point
-                if (toRemove.isNotEmpty()) {
-                    val batch =
-                        erasedAnnotationsFromStroke.getOrPut(
-                            pageIndex
-                        ) { mutableListOf() }
-                    batch.addAll(toRemove)
 
-                    val newList = existing - toRemove.toSet()
-                    allAnnotations =
-                        allAnnotations + (pageIndex to newList)
-                }
-            } else {
-                if (currentIsHighlighter && currentSnapEnabled) {
-                    val startPoint = drawingState.currentAnnotation?.points?.firstOrNull()
-                    val effectivePoint = displayPageRatios.snap(pageIndex, point, startPoint)
-                    drawingState.updateDrag(resolveInkPointTimestamp(effectivePoint))
-                } else {
-                    drawingState.onDraw(resolveInkPointTimestamp(point))
-                }
-            }
-        }
-    }
 
     Box(modifier = Modifier
         .fillMaxSize()
@@ -6025,56 +5983,18 @@ private fun PdfVerticalViewport(
             onHighlightDelete = surfaceState.onHighlightDelete,
             onNoteRequested = surfaceState.onNoteRequested,
             onTts = { pageIdx, charIdx -> startTtsWithPermissionCheck(pageIdx, charIdx) },
-            activeToolThickness = currentStrokeWidthState,
-            eraserToolThickness = currentEraserStrokeWidthState,
+            activeToolThickness = currentStrokeWidth,
+            eraserToolThickness = currentEraserStrokeWidth,
             onLinkClicked = surfaceState.onLinkClickedStable,
             onInternalLinkClicked = surfaceState.onInternalLinkNavStable,
             bookmarks = bookmarksHolder,
             onBookmarkClick = surfaceState.onBookmarkClickStable,
             allAnnotations = surfaceState.allAnnotationsProvider,
             drawingState = drawingState,
-            onDrawStart = onDrawStartStable,
+            onDrawStart = surfaceState::beginInk,
             isHighlighterSnapEnabled = isHighlighterSnapEnabled,
-            onDraw = onDrawStable,
-            onDrawEnd = {
-                val finalAnnotation = drawingState.onDrawEnd()
-                if (finalAnnotation != null) {
-                    val pageIdx = finalAnnotation.pageIndex
-                    val existing =
-                        allAnnotations[pageIdx] ?: emptyList()
-                    val nextAnnotations =
-                        allAnnotations + (pageIdx to (existing + finalAnnotation))
-                    allAnnotations = nextAnnotations
-                    persistInkAnnotationsNow(
-                        nextAnnotations,
-                        emptyList(),
-                        "draw_end"
-                    )
-                    undoStack.add(
-                        HistoryAction.Add(
-                            pageIdx, finalAnnotation
-                        )
-                    )
-                    redoStack.clear()
-                }
-
-                if (selectedTool == InkType.ERASER && erasedAnnotationsFromStroke.isNotEmpty()) {
-                    val removalMap =
-                        erasedAnnotationsFromStroke.mapValues {
-                            it.value.toList()
-                        }
-                    persistInkAnnotationsNow(
-                        allAnnotations,
-                        removalMap.values.flatten(),
-                        "erase_end"
-                    )
-                    undoStack.add(
-                        HistoryAction.Remove(removalMap)
-                    )
-                    redoStack.clear()
-                    erasedAnnotationsFromStroke.clear()
-                }
-            },
+            onDraw = surfaceState::moveInk,
+            onDrawEnd = surfaceState::finishInk,
             selectedTool = selectedTool,
             richTextController = richTextController,
             textDockCoversBottom = !isPdfTextDockTopAnchored(
@@ -8733,7 +8653,6 @@ private fun PdfViewerPaginationPage(
     val onInternalLinkNav = surfaceState.onInternalLinkNav
     val onToggleBookmark = surfaceState.onToggleBookmark
     val drawingState = surfaceState.drawingState
-    val persistInkAnnotationsNow = surfaceState.persistInkAnnotationsNow
     var selectedTextBoxId by surfaceState.selectedTextBoxId
     val displayPageRatios = surfaceState.displayPageRatios
     val onHighlightAdd = surfaceState.onHighlightAdd
@@ -8743,15 +8662,8 @@ private fun PdfViewerPaginationPage(
     var bookmarks by surfaceState.bookmarks
     var searchHighlightTarget by surfaceState.searchHighlightTarget
     val allAnnotationsProvider = surfaceState.allAnnotationsProvider
-    val currentStrokeColor = surfaceState.currentStrokeColor
     val currentStrokeWidth = surfaceState.currentStrokeWidth
     val currentEraserStrokeWidth = surfaceState.currentEraserStrokeWidth
-    val erasedAnnotationsFromStroke = surfaceState.erasedAnnotationsFromStroke
-    var allAnnotations by surfaceState.allAnnotations
-    var lastEraserPoint by surfaceState.lastEraserPoint
-    val currentIsHighlighter = surfaceState.currentIsHighlighter
-    val currentSnapEnabled = surfaceState.currentSnapEnabled
-    var showToolSettings by surfaceState.showToolSettings
     var virtualPages by surfaceState.virtualPages
     var globalTextureTransparency by surfaceState.globalTextureTransparency
     var excludeImages by surfaceState.excludeImages
@@ -8766,8 +8678,6 @@ private fun PdfViewerPaginationPage(
     var isStylusOnlyMode by surfaceState.isStylusOnlyMode
     var isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
     var clickedLinkUrl by surfaceState.clickedLinkUrl
-    val undoStack = surfaceState.undoStack
-    val redoStack = surfaceState.redoStack
     var paginationOriginalRelSize by surfaceState.paginationOriginalRelSize
     var paginationDraggingSize by surfaceState.paginationDraggingSize
     var paginationDragPageHeight by surfaceState.paginationDragPageHeight
@@ -8953,113 +8863,6 @@ private fun PdfViewerPaginationPage(
             }
         }
 
-    val currentSelectedTool by rememberUpdatedState(selectedTool)
-
-    val currentStrokeColorState by rememberUpdatedState(
-        currentStrokeColor
-    )
-    val currentStrokeWidthState by rememberUpdatedState(
-        currentStrokeWidth
-    )
-    val currentEraserStrokeWidthState by rememberUpdatedState(
-        currentEraserStrokeWidth
-    )
-    val currentIsHighlighterState by rememberUpdatedState(currentIsHighlighter)
-    val currentSnapEnabledState by rememberUpdatedState(currentSnapEnabled)
-
-    @Suppress("ControlFlowWithEmptyBody") val onDrawPagination =
-        remember(pageIndex) {
-            { point: PdfPoint, isEraserOverride: Boolean ->
-                val effectiveTool = if (isEraserOverride) InkType.ERASER else currentSelectedTool
-                if (effectiveTool == InkType.TEXT || effectiveTool == InkType.SELECT) {
-                } else if (effectiveTool == InkType.ERASER) {
-                    val eraserStrokeWidth = resolveEraserStrokeWidth(
-                        isEraserOverride,
-                        currentStrokeWidthState,
-                        currentEraserStrokeWidthState
-                    )
-                    val aspectRatio = displayPageRatios[pageIndex]
-                    val existing = allAnnotations[pageIndex] ?: emptyList()
-                    val toRemove = existing.filter {
-                        pdfAnnotationHit(it, point, lastEraserPoint, aspectRatio, eraserStrokeWidth)
-                    }
-                    lastEraserPoint = point
-                    if (toRemove.isNotEmpty()) {
-                        val batch =
-                            erasedAnnotationsFromStroke.getOrPut(
-                                pageIndex
-                            ) {
-                                mutableListOf()
-                            }
-                        batch.addAll(toRemove)
-
-                        val newList =
-                            existing - toRemove.toSet()
-                        allAnnotations =
-                            allAnnotations + (pageIndex to newList)
-                    }
-                } else {
-                    if (currentIsHighlighterState && currentSnapEnabledState) {
-                        val startPoint = drawingState.currentAnnotation?.points?.firstOrNull()
-                        val effectivePoint = displayPageRatios.snap(pageIndex, point, startPoint)
-                        drawingState.updateDrag(resolveInkPointTimestamp(effectivePoint))
-                    } else {
-                        drawingState.onDraw(resolveInkPointTimestamp(point))
-                    }
-                }
-            }
-        }
-
-    @Suppress("ControlFlowWithEmptyBody") val onDrawStartPagination =
-        remember(pageIndex) {
-            { point: PdfPoint, isEraserOverride: Boolean ->
-                if (showToolSettings) {
-                    showToolSettings = false
-                } else {
-                    val effectiveTool = if (isEraserOverride) InkType.ERASER else currentSelectedTool
-                    if (effectiveTool == InkType.TEXT || effectiveTool == InkType.SELECT) {
-                    } else if (effectiveTool == InkType.ERASER) {
-                        lastEraserPoint = point
-                        erasedAnnotationsFromStroke.clear()
-                        val eraserStrokeWidth = resolveEraserStrokeWidth(
-                            isEraserOverride,
-                            currentStrokeWidthState,
-                            currentEraserStrokeWidthState
-                        )
-                        val aspectRatio = displayPageRatios[pageIndex]
-                        val existing = allAnnotations[pageIndex] ?: emptyList()
-                        val toRemove = existing.filter {
-                            pdfAnnotationHit(it, point, lastEraserPoint, aspectRatio, eraserStrokeWidth)
-                        }
-                        if (toRemove.isNotEmpty()) {
-                            val batch =
-                                erasedAnnotationsFromStroke.getOrPut(
-                                    pageIndex
-                                ) {
-                                    mutableListOf()
-                                }
-                            batch.addAll(toRemove)
-
-                            val newList =
-                                existing - toRemove.toSet()
-                            allAnnotations =
-                                allAnnotations + (pageIndex to newList)
-                        }
-                    } else {
-                        val pointWithTime = point.copy(
-                            timestamp = System.currentTimeMillis()
-                        )
-                        drawingState.onDrawStart(
-                            pageIndex,
-                            pointWithTime,
-                            effectiveTool,
-                            currentStrokeColorState,
-                            currentStrokeWidthState
-                        )
-                    }
-                }
-            }
-        }
 
     val virtualPage =
         if (virtualPages.isNotEmpty()) virtualPages.getOrNull(
@@ -9224,56 +9027,18 @@ private fun PdfViewerPaginationPage(
         zoomResets = if (useSharedSpreadZoom) null else surfaceState.zoomResets,
         pageAnnotations = pageAnnotationsProvider,
         drawingState = drawingState,
-        onDrawStart = onDrawStartPagination,
-        onDraw = onDrawPagination,
+        onDrawStart = { point, eraser -> surfaceState.beginInk(pageIndex, point, eraser) },
+        onDraw = { point, eraser -> surfaceState.moveInk(pageIndex, point, eraser) },
         selectedTool = selectedTool,
-        onDrawEnd = {
-            val finalAnnotation = drawingState.onDrawEnd()
-            if (finalAnnotation != null) {
-                val pageIdx = finalAnnotation.pageIndex
-                val existing =
-                    allAnnotations[pageIdx] ?: emptyList()
-                val nextAnnotations =
-                    allAnnotations + (pageIdx to (existing + finalAnnotation))
-                allAnnotations = nextAnnotations
-                persistInkAnnotationsNow(
-                    nextAnnotations,
-                    emptyList(),
-                    "draw_end"
-                )
-                undoStack.add(
-                    HistoryAction.Add(
-                        pageIdx, finalAnnotation
-                    )
-                )
-                redoStack.clear()
-            }
-
-            if (selectedTool == InkType.ERASER && erasedAnnotationsFromStroke.isNotEmpty()) {
-                val removalMap =
-                    erasedAnnotationsFromStroke.mapValues {
-                        it.value.toList()
-                    }
-                persistInkAnnotationsNow(
-                    allAnnotations,
-                    removalMap.values.flatten(),
-                    "erase_end"
-                )
-                undoStack.add(
-                    HistoryAction.Remove(removalMap)
-                )
-                redoStack.clear()
-                erasedAnnotationsFromStroke.clear()
-            }
-        },
+        onDrawEnd = surfaceState::finishInk,
         userHighlights = visibleUserHighlightsByPage[pageIndex].orEmpty(),
         onHighlightAdd = onHighlightAdd,
         onHighlightUpdate = onHighlightUpdate,
         onHighlightDelete = onHighlightDelete,
         onNoteRequested = onNoteRequested,
         onTts = { pageIdx, charIdx -> startTtsWithPermissionCheck(pageIdx, charIdx) },
-        activeToolThickness = currentStrokeWidthState,
-        eraserToolThickness = currentEraserStrokeWidthState,
+        activeToolThickness = currentStrokeWidth,
+        eraserToolThickness = currentEraserStrokeWidth,
         lockedState = if (useSharedSpreadZoom) null else lockedState,
         onZoomAndPanChanged = { newScale, newOffset ->
             if (isActivePagerPage && !useSharedSpreadZoom) {
