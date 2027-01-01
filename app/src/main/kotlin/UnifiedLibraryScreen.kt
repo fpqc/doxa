@@ -34,6 +34,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +64,7 @@ import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
 import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance
 import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
 import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerDestination
+import io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination
 import io.github.fpqc.doxa.shared.ui.SharedAnnotationExportFormatDialog
 import io.github.fpqc.doxa.shared.ui.sharedAnnotationExportFormatOptions
 import io.github.fpqc.doxa.shared.ui.activeFilterCount
@@ -181,7 +183,6 @@ fun UnifiedLibraryScreen(
     var shelfIdPendingRename by remember { mutableStateOf<String?>(null) }
     var shelfIdPendingDelete by remember { mutableStateOf<String?>(null) }
     var showRemoveSelectedFromShelfConfirmation by remember { mutableStateOf(false) }
-    var shelfIdAddingBooks by remember { mutableStateOf<String?>(null) }
     var showCloseAllTabsDialog by remember { mutableStateOf(false) }
     // The top-bar tab switcher replaces the Home tabs row and covers both readers, which that
     // row never did. Keyed on the two projected lists so closing or switching a tab re-reads them.
@@ -411,8 +412,35 @@ fun UnifiedLibraryScreen(
     }
 
     val inTagDetail = section == UnifiedLibrarySection.TAGS && selectedTagId != null
+    val draft = viewModel.shelves.addDraft
+    val shelfBeingAddedTo = draft?.let { active ->
+        if (isViewingShelf) uiState.shelves.firstOrNull { it.id == selectedShelfId && it.id == active.shelfId } else null
+    }
+    if (draft != null) {
+        if (shelfBeingAddedTo == null) {
+            LaunchedEffect(draft.session) { viewModel.shelves.cancelAdding(draft) }
+        } else {
+            // Rotation removes the listener, but only leaving the main route ends the session.
+            DisposableEffect(navController, draft.session) {
+                val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
+                    if (SharedMobileAppDestination.fromRoute(destination.route) != SharedMobileAppDestination.MAIN) {
+                        viewModel.shelves.cancelAdding(draft)
+                    }
+                }
+                navController.addOnDestinationChangedListener(listener)
+                onDispose { navController.removeOnDestinationChangedListener(listener) }
+            }
+            if (draft.failed) LaunchedEffect(draft.session) {
+                android.widget.Toast.makeText(context, R.string.error_shelf_add_books, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val navigateBack = {
-        if (inTagDetail) selectedTagId = null else navigateShelfUp()
+        when {
+            draft != null -> viewModel.shelves.cancelAdding(draft)
+            inTagDetail -> selectedTagId = null
+            else -> navigateShelfUp()
+        }
     }
 
     val focusManager = LocalFocusManager.current
@@ -603,6 +631,7 @@ fun UnifiedLibraryScreen(
                                     section = section,
                                     onSelect = {
                                         focusManager.clearFocus()
+                                        if (section != it && draft != null) viewModel.shelves.cancelAdding(draft)
                                         viewModel.setUnifiedLibrarySection(it.persistedValue)
                                     },
                                     onAppearance = { appearance ->
@@ -842,8 +871,7 @@ fun UnifiedLibraryScreen(
                                     }
                                 )
                                 UnifiedLibrarySection.SHELVES -> {
-                                    val shelfBeingAddedTo = shelfIdAddingBooks?.let { id -> uiState.shelves.find { it.id == id } }
-                                    if (shelfBeingAddedTo != null) {
+                                    if (draft != null && shelfBeingAddedTo != null) {
                                         UnifiedAddBooksSection(
                                             modifier = Modifier.padding(padding),
                                             shelf = shelfBeingAddedTo,
@@ -860,16 +888,16 @@ fun UnifiedLibraryScreen(
                                                     source = uiState.addBooksSource,
                                                 )
                                             },
-                                            selectedBookIds = uiState.booksSelectedForAdding,
+                                            selectedBookIds = draft.ids,
                                             addBooksSource = uiState.addBooksSource,
                                             sortOrder = uiState.sortOrder,
                                             downloadingBookIds = uiState.downloadingBookIds,
                                             usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
                                             onSortOrderChange = viewModel::setSortOrder,
-                                            onSourceChange = viewModel.shelves::setAddBooksSource,
-                                            onBookClick = { viewModel.shelves.toggleBookSelectionForAdding(it.bookId) },
-                                            onAddSelectedBooks = { viewModel.shelves.addBooksToShelf(shelfBeingAddedTo.id) },
-                                            onBack = { shelfIdAddingBooks = null }
+                                            onSourceChange = { viewModel.shelves.setAddBooksSource(draft, it) },
+                                            onBookClick = { viewModel.shelves.toggleBookSelectionForAdding(draft, it.bookId) },
+                                            onAddSelectedBooks = { viewModel.shelves.addBooksToShelf(draft) },
+                                            onBack = navigateBack
                                         )
                                     } else {
                                         UnifiedShelvesSection(
@@ -889,7 +917,7 @@ fun UnifiedLibraryScreen(
                                             onSortOrderChange = viewModel::setSortOrder,
                                             onRenameShelf = { shelfId -> shelfIdPendingRename = shelfId },
                                             onDeleteShelf = { shelfId -> shelfIdPendingDelete = shelfId },
-                                            onAddBooks = { shelfId -> shelfIdAddingBooks = shelfId },
+                                            onAddBooks = viewModel.shelves::startAdding,
                                             onBookClick = viewModel::onRecentFileClicked,
                                             onBookLongClick = viewModel::onRecentItemLongPress,
                                             )

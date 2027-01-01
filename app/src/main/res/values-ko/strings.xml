@@ -357,6 +357,7 @@
     <string name="error_load_mobi">MOBI 불러오기 실패: %1$s</string>
     <string name="error_load_epub">EPUB 불러오기 실패: %1$s</string>
     <string name="banner_file_deleted_from_folder">폴더에서 파일이 삭제되었습니다. 라이브러리에서 제거했습니다.</string>
+    <string name="error_shelf_add_books">이 책장에 책을 추가하지 못했습니다. 다시 시도하세요.</string>
     <string name="error_shelf_exists">그 이름의 책장이 이미 있습니다.</string>
     <string name="banner_deleting_all_devices">모든 기기에서 삭제 중…</string>
     <string name="banner_deletion_complete">삭제 완료.</string>

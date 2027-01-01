@@ -390,6 +390,7 @@
     <string name="error_load_mobi">Не вдалося завантажити MOBI: %1$s</string>
     <string name="error_load_epub">Не вдалося завантажити EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">Файл видалено з папки. Видалено з бібліотеки.</string>
+    <string name="error_shelf_add_books">Не вдалося додати книги на цю полицю. Спробуйте ще раз.</string>
     <string name="error_shelf_exists">Полиця з такою назвою вже існує.</string>
     <string name="banner_deleting_all_devices">Видалення з усіх пристроїв…</string>
     <string name="banner_deletion_complete">Видалення завершено.</string>

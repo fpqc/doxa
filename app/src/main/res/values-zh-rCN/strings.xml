@@ -357,6 +357,7 @@
     <string name="error_load_mobi">加载 MOBI 失败：%1$s</string>
     <string name="error_load_epub">加载 EPUB 失败：%1$s</string>
     <string name="banner_file_deleted_from_folder">文件已从文件夹中删除，并已从书库移除。</string>
+    <string name="error_shelf_add_books">无法将图书添加到此书架。请重试。</string>
     <string name="error_shelf_exists">已存在同名书架。</string>
     <string name="banner_deleting_all_devices">正在从所有设备删除…</string>
     <string name="banner_deletion_complete">删除完成。</string>

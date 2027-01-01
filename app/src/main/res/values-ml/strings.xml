@@ -302,4 +302,5 @@
     <string name="reader_switch_mode_action">മോഡ് മാറ്റുക</string>
     <string name="about_doxa_license_desc">Doxa ലൈസൻസ്.</string>
     <string name="settings_hub_pdf_tools_summary">സ്വയമേവയുള്ള സ്ക്രോളിങ്, കുറിപ്പുകൾ, മറ്റ് PDF ഉപകരണങ്ങൾ എന്നിവ ക്രമീകരിക്കാൻ ഒരു PDF തുറക്കുക.</string>
+    <string name="error_shelf_add_books">ഈ ഷെൽഫിൽ പുസ്തകങ്ങൾ ചേർക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.</string>
 </resources>

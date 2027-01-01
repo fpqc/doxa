@@ -502,6 +502,7 @@
     <string name="error_load_mobi">טעינת MOBI נכשלה: %1$s</string>
     <string name="error_load_epub">טעינת EPUB נכשלה: %1$s</string>
     <string name="banner_file_deleted_from_folder">הקובץ נמחק מהתיקייה והוסר מהספרייה.</string>
+    <string name="error_shelf_add_books">לא ניתן להוסיף ספרים למדף הזה. נסו שוב.</string>
     <string name="error_shelf_exists">כבר קיים מדף בשם הזה.</string>
     <string name="banner_deleting_all_devices">מתבצעת מחיקה מכל המכשירים…</string>
     <string name="banner_deletion_complete">המחיקה הושלמה.</string>

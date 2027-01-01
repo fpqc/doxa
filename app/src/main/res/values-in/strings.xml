@@ -357,6 +357,7 @@
     <string name="error_load_mobi">Gagal memuat MOBI: %1$s</string>
     <string name="error_load_epub">Gagal memuat EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">File dihapus dari folder. Dihapus dari perpustakaan.</string>
+    <string name="error_shelf_add_books">Buku tidak dapat ditambahkan ke rak ini. Coba lagi.</string>
     <string name="error_shelf_exists">Rak dengan nama tersebut sudah ada.</string>
     <string name="banner_deleting_all_devices">Menghapus dari semua perangkat…</string>
     <string name="banner_deletion_complete">Penghapusan selesai.</string>

@@ -357,6 +357,7 @@
     <string name="error_load_mobi">Kan MOBI niet laden: %1$s</string>
     <string name="error_load_epub">Kan EPUB niet laden: %1$s</string>
     <string name="banner_file_deleted_from_folder">Bestand verwijderd uit map. Verwijderd uit bibliotheek.</string>
+    <string name="error_shelf_add_books">Kon geen boeken aan deze plank toevoegen. Probeer het opnieuw.</string>
     <string name="error_shelf_exists">Er bestaat al een plank met die naam.</string>
     <string name="banner_deleting_all_devices">Verwijderen van alle apparaten…</string>
     <string name="banner_deletion_complete">Verwijdering voltooid.</string>

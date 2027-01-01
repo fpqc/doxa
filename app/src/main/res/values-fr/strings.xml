@@ -339,6 +339,7 @@
     <string name="error_load_mobi">Échec du chargement du MOBI: %1$s</string>
     <string name="error_load_epub">Échec du chargement du EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">Fichier supprimé du dossier. Retiré de la bibliothèque.</string>
+    <string name="error_shelf_add_books">Impossible d’ajouter les livres à cette étagère. Réessayez.</string>
     <string name="error_shelf_exists">Une étagère avec ce nom existe déjà.</string>
     <string name="banner_deleting_all_devices">Suppression de tous les appareils…</string>
     <string name="banner_deletion_complete">Suppression terminée.</string>

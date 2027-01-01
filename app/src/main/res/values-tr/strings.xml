@@ -367,6 +367,7 @@
     <string name="error_load_mobi">MOBI yüklenemedi: %1$s</string>
     <string name="error_load_epub">EPUB yüklenemedi: %1$s</string>
     <string name="banner_file_deleted_from_folder">Dosya klasörden silindi. Kitaplıktan kaldırıldı.</string>
+    <string name="error_shelf_add_books">Bu rafa kitap eklenemedi. Tekrar deneyin.</string>
     <string name="error_shelf_exists">Bu isimde bir raf halihazırda var.</string>
     <string name="banner_deleting_all_devices">Tüm cihazlardan siliniyor…</string>
     <string name="error_cloud_sync_failed_deleted_locally">Bulut eşitlemesi başarısız oldu, yerelde silindi.</string>

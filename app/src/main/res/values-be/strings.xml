@@ -357,6 +357,7 @@
     <string name="error_load_mobi">Не ўдалося загрузіць MOBI: %1$s</string>
     <string name="error_load_epub">Не ўдалося загрузіць EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">Файл выдалены з папкі. Прыбраны з бібліятэкі.</string>
+    <string name="error_shelf_add_books">Не ўдалося дадаць кнігі на гэтую паліцу. Паспрабуйце яшчэ раз.</string>
     <string name="error_shelf_exists">Паліца з такой назвай ужо існуе.</string>
     <string name="banner_deleting_all_devices">Выдаленне з усіх прылад…</string>
     <string name="banner_deletion_complete">Выдаленне завершана.</string>

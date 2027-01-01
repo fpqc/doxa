@@ -717,6 +717,7 @@
     <!-- EPUB is a file format name; keep it as-is. %1$s = error message from the system. Example: "Failed to load EPUB: Missing container file". -->
     <string name="error_load_epub">Failed to load EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">File deleted from folder. Removed from library.</string>
+    <string name="error_shelf_add_books">Could not add books to this shelf. Try again.</string>
     <string name="error_shelf_exists">A shelf with that name already exists.</string>
     <string name="banner_deleting_all_devices">Deleting from all devices…</string>
     <string name="banner_deletion_complete">Deletion complete.</string>

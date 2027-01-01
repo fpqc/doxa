@@ -338,6 +338,7 @@
     <string name="error_load_mobi">فشل تحميل ملف MOBI: %1$s</string>
     <string name="error_load_epub">فشل تحميل ملف EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">تم حذف الملف من المجلد. تمت إزالته من المكتبة.</string>
+    <string name="error_shelf_add_books">تعذرت إضافة الكتب إلى هذا الرف. حاول مرة أخرى.</string>
     <string name="error_shelf_exists">يوجد رف بهذا الاسم بالفعل.</string>
     <string name="banner_deleting_all_devices">جاري الحذف من جميع الأجهزة…</string>
     <string name="banner_deletion_complete">اكتمل الحذف.</string>

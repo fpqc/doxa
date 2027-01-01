@@ -357,6 +357,7 @@
     <string name="error_load_mobi">Impossibile caricare MOBI: %1$s</string>
     <string name="error_load_epub">Impossibile caricare EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">File eliminato dalla cartella. Rimosso dalla libreria.</string>
+    <string name="error_shelf_add_books">Impossibile aggiungere i libri a questo scaffale. Riprova.</string>
     <string name="error_shelf_exists">Esiste già uno scaffale con questo nome.</string>
     <string name="banner_deleting_all_devices">Eliminazione da tutti i dispositivi…</string>
     <string name="banner_deletion_complete">Eliminazione completata.</string>

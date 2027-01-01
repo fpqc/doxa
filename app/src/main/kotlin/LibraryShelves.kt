@@ -1,6 +1,10 @@
 package io.github.fpqc.doxa
 
 import android.content.SharedPreferences
+import androidx.annotation.MainThread
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.shared.AppShelfAction
 import io.github.fpqc.doxa.shared.LibraryAction as SharedLibraryAction
 import io.github.fpqc.doxa.shared.LibraryMutationController
@@ -143,29 +147,65 @@ internal class LibraryShelves(
         }
     }
 
-    private fun dismissAddBooksToShelf() {
-        applyShelf(AppShelfAction.AddBooksDismissed, persist = true)
+    // This picker survives rotation in the ViewModel. Its draft neither drives
+    // library projection nor belongs in the saved-instance-state Bundle.
+    data class AddDraft(
+        val shelfId: String,
+        val ids: Set<String> = emptySet(),
+        val saving: Boolean = false,
+        val failed: Boolean = false,
+        // Opening the same shelf again starts a different session.
+        val session: Any = Any(),
+    )
+
+    var addDraft by mutableStateOf<AddDraft?>(null)
+        private set
+
+    private fun editableShelf(id: String) = SharedLibraryEditor.canMutateShelf(id) &&
+        projected.value.shelves.any { it.id == id && it.type == ShelfType.MANUAL }
+
+    @MainThread
+    fun startAdding(shelfId: String) {
+        if (addDraft == null && editableShelf(shelfId)) addDraft = AddDraft(shelfId)
     }
 
-    fun addBooksToShelf(shelfId: String) {
-        val bookIdsToAdd = SharedLibraryEditor.cleanBookIds(state.value.booksSelectedForAdding)
-        if (!SharedLibraryEditor.canMutateShelf(shelfId) || bookIdsToAdd.isEmpty()) {
-            dismissAddBooksToShelf()
-            return
-        }
+    @MainThread
+    fun cancelAdding(owner: AddDraft) {
+        if (addDraft?.session === owner.session) addDraft = null
+    }
+
+    private fun active(owner: AddDraft) = addDraft?.takeIf { it.session === owner.session && !it.saving }
+
+    @MainThread
+    fun toggleBookSelectionForAdding(owner: AddDraft, bookId: String) {
+        val draft = active(owner) ?: return
+        val id = bookId.trim().ifEmpty { return }
+        addDraft = draft.copy(ids = if (id in draft.ids) draft.ids - id else draft.ids + id, failed = false)
+    }
+
+    @MainThread
+    fun addBooksToShelf(owner: AddDraft) {
+        val draft = active(owner) ?: return
+        if (!editableShelf(draft.shelfId) || draft.ids.isEmpty()) return
+        val writing = draft.copy(saving = true, failed = false)
+        addDraft = writing
         scope.launch {
-            mutations.addBooksToShelves(bookIdsToAdd, setOf(shelfId))
-            applyShelf(AppShelfAction.AddBooksCompleted, persist = true)
+            try {
+                mutations.addBooksToShelves(writing.ids, setOf(writing.shelfId))
+                if (addDraft === writing) addDraft = null
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                if (addDraft === writing) addDraft = draft
+                throw cancelled
+            } catch (failure: Exception) {
+                if (addDraft === writing) addDraft = writing.copy(saving = false, failed = true)
+            }
         }
     }
 
-    fun setAddBooksSource(source: AddBooksSource) {
+    @MainThread
+    fun setAddBooksSource(owner: AddDraft, source: AddBooksSource) {
+        if (active(owner) == null) return
         applyShelf(AppShelfAction.AddBooksSourceChanged(source))
         prefs.saveAddBooksSource(source)
     }
-
-    fun toggleBookSelectionForAdding(bookId: String) {
-        applyShelf(AppShelfAction.BookForAddingToggled(bookId))
-    }
-
 }

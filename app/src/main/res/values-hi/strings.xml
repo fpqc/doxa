@@ -357,6 +357,7 @@
     <string name="error_load_mobi">MOBI लोड करने में विफल: %1$s</string>
     <string name="error_load_epub">EPUB लोड करने में विफल: %1$s</string>
     <string name="banner_file_deleted_from_folder">फ़ाइल फ़ोल्डर से हट गई। लाइब्रेरी से निकाली गई।</string>
+    <string name="error_shelf_add_books">इस शेल्फ़ में किताबें नहीं जोड़ी जा सकीं। फिर से कोशिश करें।</string>
     <string name="error_shelf_exists">इस नाम की शेल्फ़ पहले से मौजूद है।</string>
     <string name="banner_deleting_all_devices">सभी डिवाइसों से हटाया जा रहा है…</string>
     <string name="banner_deletion_complete">हटाना पूरा।</string>

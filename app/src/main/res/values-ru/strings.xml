@@ -340,6 +340,7 @@
     <string name="error_load_mobi">Ошибка загрузки формата MOBI: %1$s</string>
     <string name="error_load_epub">Ошибка загрузки формата EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">Файл удален из папки.</string>
+    <string name="error_shelf_add_books">Не удалось добавить книги на эту полку. Попробуйте ещё раз.</string>
     <string name="error_shelf_exists">Полка с таким названием уже существует.</string>
     <string name="banner_deleting_all_devices">Удаление всех устройств…</string>
     <string name="banner_deletion_complete">Удаление успешно завершено.</string>

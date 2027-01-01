@@ -357,6 +357,7 @@
     <string name="error_load_mobi">MOBIの読み込みに失敗しました: %1$s</string>
     <string name="error_load_epub">EPUBの読み込みに失敗しました: %1$s</string>
     <string name="banner_file_deleted_from_folder">フォルダーからファイルが削除されました。ライブラリから削除しました。</string>
+    <string name="error_shelf_add_books">この本棚に本を追加できませんでした。もう一度お試しください。</string>
     <string name="error_shelf_exists">その名前の本棚はすでに存在します。</string>
     <string name="banner_deleting_all_devices">すべてのデバイスから削除中…</string>
     <string name="banner_deletion_complete">削除が完了しました。</string>

@@ -357,6 +357,7 @@
     <string name="error_load_mobi">Nie udało się załadować MOBI: %1$s</string>
     <string name="error_load_epub">Nie udało się załadować EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">Plik usunięty z folderu. Usunięto z biblioteki.</string>
+    <string name="error_shelf_add_books">Nie udało się dodać książek na tę półkę. Spróbuj ponownie.</string>
     <string name="error_shelf_exists">Półka o tej nazwie już istnieje.</string>
     <string name="banner_deleting_all_devices">Usuwanie ze wszystkich urządzeń…</string>
     <string name="banner_deletion_complete">Usuwanie zakończone.</string>

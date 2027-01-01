@@ -1362,84 +1362,126 @@ class MainViewModelTest {
         assertEquals(0, viewModel.uiState.value.libraryScreenStartPage)
     }
 
-    @Test
-    fun shelfPickerSelectionPreviouslyFollowedTheNextTarget() = runTest(testDispatcher) {
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-        shelvesFlow.value = listOf(shelfEntity("first", "First"), shelfEntity("other", "Other"))
+    private suspend fun prepareShelfPicker() {
+        shelvesFlow.value = listOf(shelfEntity("manual", "Manual"), shelfEntity("other", "Other"))
         viewModel.uiState.first { state -> state.shelves.any { it.id == "other" } }
-        viewModel.shelves.toggleBookSelectionForAdding("loose")
-        // The old Back action cleared only the composable's target.
-        viewModel.shelves.addBooksToShelf("other")
-        advanceUntilIdle()
-        coVerify { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf("other", setOf("loose")) }
+        viewModel.shelves.startAdding("manual")
     }
 
     @Test
-    fun `unified add books tracks source and selection without starting standalone shelf navigation`() = runTest(testDispatcher) {
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect {}
-        }
-        viewModel.shelves.setAddBooksSource(AddBooksSource.ALL_BOOKS)
-        viewModel.shelves.toggleBookSelectionForAdding("loose")
-        val selected = viewModel.uiState.first {
-            it.addBooksSource == AddBooksSource.ALL_BOOKS && it.booksSelectedForAdding == setOf("loose")
-        }
+    fun shelfPickerKeepsSourceAndSelectionWhenTheScreenResubscribes() = runTest(testDispatcher) {
+        prepareShelfPicker()
+        val shelves = viewModel.shelves
+        val owner = requireNotNull(shelves.addDraft)
+        shelves.toggleBookSelectionForAdding(owner, "loose")
+        shelves.setAddBooksSource(owner, AddBooksSource.ALL_BOOKS)
+        val selected = viewModel.uiState.first { it.addBooksSource == AddBooksSource.ALL_BOOKS }
         assertNull(selected.viewingShelfId)
+        assertEquals(setOf("loose"), viewModel.shelves.addDraft?.ids)
         verify { mockEditor.putString("add_books_source", AddBooksSource.ALL_BOOKS.name) }
     }
 
     @Test
-    fun `toggleBookSelectionForAdding toggles individual books`() = runTest(testDispatcher) {
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect {}
-        }
-
-        viewModel.shelves.toggleBookSelectionForAdding("loose")
-        val selectedState = viewModel.uiState.first { it.booksSelectedForAdding == setOf("loose") }
-        assertEquals(setOf("loose"), selectedState.booksSelectedForAdding)
-
-        viewModel.shelves.toggleBookSelectionForAdding("loose")
-        val clearedState = viewModel.uiState.first { it.booksSelectedForAdding.isEmpty() }
-        assertTrue(clearedState.booksSelectedForAdding.isEmpty())
-    }
-
-    @Test
-    fun `addBooksToShelf saves selected books for mutable shelves and exits add mode`() = runTest(testDispatcher) {
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect {}
-        }
-        val loose = recentFile("loose")
-        recentFilesFlow.value = listOf(loose)
-        shelvesFlow.value = listOf(shelfEntity("manual", "Manual"))
-        viewModel.uiState.first { it.shelves.any { shelf -> shelf.id == "manual" } }
-
-        viewModel.shelves.toggleBookSelectionForAdding("loose")
-        viewModel.shelves.addBooksToShelf("manual")
+    fun shelfPickerMaintainsInsertionOrderAndDiscardsCancelledDrafts() = runTest(testDispatcher) {
+        prepareShelfPicker()
+        val shelves = viewModel.shelves
+        val owner = requireNotNull(shelves.addDraft)
+        for (book in listOf("one", "two", "one", "one")) shelves.toggleBookSelectionForAdding(owner, book)
+        assertEquals(listOf("two", "one"), shelves.addDraft?.ids?.toList())
+        shelves.cancelAdding(owner)
+        assertNull(shelves.addDraft)
+        shelves.startAdding("other")
+        shelves.toggleBookSelectionForAdding(owner, "stale")
+        shelves.cancelAdding(owner)
+        assertEquals("other", shelves.addDraft?.shelfId)
+        assertTrue(shelves.addDraft!!.ids.isEmpty())
+        shelves.addBooksToShelf(requireNotNull(shelves.addDraft))
         advanceUntilIdle()
-
-        coVerify { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf("manual", setOf("loose")) }
-        val state = viewModel.uiState.first {
-            !it.isAddingBooksToShelf && it.booksSelectedForAdding.isEmpty()
-        }
-        assertFalse(state.isAddingBooksToShelf)
-        assertTrue(state.booksSelectedForAdding.isEmpty())
+        coVerify(exactly = 0) { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf(any(), any()) }
     }
 
     @Test
-    fun `addBooksToShelf dismisses add mode when target shelf is not mutable`() = runTest(testDispatcher) {
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect {}
-        }
+    fun shelfPickerSavesOnlyItsTargetAndExits() = runTest(testDispatcher) {
+        prepareShelfPicker()
+        val shelves = viewModel.shelves
+        val owner = requireNotNull(shelves.addDraft)
+        shelves.toggleBookSelectionForAdding(owner, "loose")
+        shelves.addBooksToShelf(LibraryShelves.AddDraft("other"))
+        shelves.addBooksToShelf(owner)
+        advanceUntilIdle()
+        coVerify(exactly = 0) { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf("other", any()) }
+        coVerify(exactly = 1) { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf("manual", setOf("loose")) }
+        assertNull(shelves.addDraft)
+    }
 
-        viewModel.shelves.toggleBookSelectionForAdding("loose")
-        viewModel.shelves.addBooksToShelf("unshelved")
-        val state = viewModel.uiState.first {
-            !it.isAddingBooksToShelf && it.booksSelectedForAdding.isEmpty()
-        }
+    @Test
+    fun shelfPickerRejectsGeneratedShelves() = runTest(testDispatcher) {
+        viewModel.shelves.startAdding("unshelved")
+        viewModel.shelves.toggleBookSelectionForAdding(LibraryShelves.AddDraft("unshelved"), "loose")
+        viewModel.shelves.addBooksToShelf(LibraryShelves.AddDraft("unshelved"))
+        advanceUntilIdle()
+        assertNull(viewModel.shelves.addDraft)
+        coVerify(exactly = 0) { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf(any(), any()) }
+    }
 
-        assertFalse(state.isAddingBooksToShelf)
-        assertTrue(state.booksSelectedForAdding.isEmpty())
-        coVerify(exactly = 0) { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf("unshelved", any()) }
+    @Test
+    fun finishingAnOldWriteCannotClearAReopenedDraft() = runTest(testDispatcher) {
+        prepareShelfPicker()
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf("manual", any()) } coAnswers {
+            started.complete(Unit)
+            release.await()
+        }
+        val shelves = viewModel.shelves
+        val owner = requireNotNull(shelves.addDraft)
+        shelves.toggleBookSelectionForAdding(owner, "one")
+        shelves.addBooksToShelf(owner)
+        started.await()
+        shelves.addBooksToShelf(owner)
+        shelves.cancelAdding(owner)
+        shelves.startAdding("manual")
+        val reopened = requireNotNull(shelves.addDraft)
+        shelves.toggleBookSelectionForAdding(reopened, "one")
+        shelves.toggleBookSelectionForAdding(owner, "stale")
+        shelves.addBooksToShelf(owner)
+        shelves.cancelAdding(owner)
+        release.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(setOf("one"), shelves.addDraft?.ids)
+        coVerify(exactly = 1) { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf("manual", any()) }
+    }
+
+
+    @Test
+    fun failedShelfWriteKeepsPicksUntilRetry() = runTest(testDispatcher) {
+        prepareShelfPicker()
+        val shelves = viewModel.shelves
+        val owner = requireNotNull(shelves.addDraft)
+        shelves.toggleBookSelectionForAdding(owner, "one")
+        coEvery { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf("manual", any()) } throws
+            IllegalStateException("store unavailable")
+        shelves.addBooksToShelf(owner)
+        advanceUntilIdle()
+        assertTrue(requireNotNull(shelves.addDraft).failed)
+        assertEquals(setOf("one"), shelves.addDraft?.ids)
+        coEvery { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf("manual", any()) } just Runs
+        shelves.addBooksToShelf(owner)
+        advanceUntilIdle()
+        assertNull(shelves.addDraft)
+    }
+
+    @Test
+    fun newViewModelDoesNotInheritDraft() = runTest(testDispatcher) {
+        prepareShelfPicker()
+        val shelves = viewModel.shelves
+        shelves.toggleBookSelectionForAdding(requireNotNull(shelves.addDraft), "one")
+        val restored = TestMainViewModel(mockApplication)
+        try {
+            assertNull(restored.shelves.addDraft)
+        } finally {
+            restored.clearForTest()
+        }
     }
 
     @Test

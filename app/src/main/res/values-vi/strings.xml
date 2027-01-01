@@ -357,6 +357,7 @@
     <string name="error_load_mobi">Không thể tải MOBI: %1$s</string>
     <string name="error_load_epub">Không thể tải EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">Tệp đã bị xóa khỏi thư mục. Đã xóa khỏi thư viện.</string>
+    <string name="error_shelf_add_books">Không thể thêm sách vào kệ này. Hãy thử lại.</string>
     <string name="error_shelf_exists">Đã có kệ với tên đó.</string>
     <string name="banner_deleting_all_devices">Đang xóa khỏi tất cả thiết bị…</string>
     <string name="banner_deletion_complete">Xóa hoàn tất.</string>

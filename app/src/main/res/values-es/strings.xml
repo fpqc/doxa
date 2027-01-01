@@ -357,6 +357,7 @@
     <string name="error_load_mobi">No se pudo cargar MOBI: %1$s</string>
     <string name="error_load_epub">No se pudo cargar EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">Archivo eliminado de la carpeta. Se quitó de la biblioteca.</string>
+    <string name="error_shelf_add_books">No se pudieron añadir los libros a esta estantería. Vuelve a intentarlo.</string>
     <string name="error_shelf_exists">Ya existe un estante con ese nombre.</string>
     <string name="banner_deleting_all_devices">Eliminando de todos los dispositivos…</string>
     <string name="banner_deletion_complete">Eliminación completada.</string>

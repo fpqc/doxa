@@ -339,6 +339,7 @@
     <string name="error_load_mobi">Fehler beim Laden der MOBI-Datei: %1$s</string>
     <string name="error_load_epub">Fehler beim Laden der EPUB-Datei: %1$s</string>
     <string name="banner_file_deleted_from_folder">Datei wurde aus dem Ordner gelöscht und aus der Bibliothek entfernt.</string>
+    <string name="error_shelf_add_books">Bücher konnten nicht zu diesem Regal hinzugefügt werden. Bitte erneut versuchen.</string>
     <string name="error_shelf_exists">Ein Regal mit diesem Namen existiert bereits.</string>
     <string name="banner_deleting_all_devices">Wird von allen Geräten gelöscht…</string>
     <string name="banner_deletion_complete">Löschen komplett.</string>

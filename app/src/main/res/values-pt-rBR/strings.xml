@@ -357,6 +357,7 @@
     <string name="error_load_mobi">Falha ao carregar MOBI: %1$s</string>
     <string name="error_load_epub">Falha ao carregar EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">Arquivo excluído da pasta. Removido da biblioteca.</string>
+    <string name="error_shelf_add_books">Não foi possível adicionar os livros a esta estante. Tente novamente.</string>
     <string name="error_shelf_exists">Já existe uma estante com esse nome.</string>
     <string name="banner_deleting_all_devices">Excluindo de todos os dispositivos…</string>
     <string name="banner_deletion_complete">Exclusão concluída.</string>

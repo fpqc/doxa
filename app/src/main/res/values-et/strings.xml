@@ -378,6 +378,7 @@
     <string name="error_load_mobi">Laadimine ebaõnnestus MOBI: %1$s</string>
     <string name="error_load_epub">Laadimine ebaõnnestus EPUB: %1$s</string>
     <string name="banner_file_deleted_from_folder">Fail kustutati kaustast. Teegist eemaldatud.</string>
+    <string name="error_shelf_add_books">Raamatuid ei saanud sellele riiulile lisada. Proovi uuesti.</string>
     <string name="error_shelf_exists">Selle nimega riiul on juba olemas.</string>
     <string name="banner_deleting_all_devices">Kustutamine kõigist seadmetest…</string>
     <string name="banner_deletion_complete">Kustutamine lõpetatud.</string>

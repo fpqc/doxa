@@ -416,4 +416,5 @@
     <string name="reader_switch_mode_action">تغییر حالت</string>
     <string name="about_doxa_license_desc">مجوز Doxa.</string>
     <string name="settings_hub_pdf_tools_summary">برای تنظیم پیمایش خودکار، یادداشت‌ها و دیگر ابزارهای PDF، یک فایل PDF باز کنید.</string>
+    <string name="error_shelf_add_books">افزودن کتاب‌ها به این قفسه ممکن نشد. دوباره تلاش کنید.</string>
 </resources>
