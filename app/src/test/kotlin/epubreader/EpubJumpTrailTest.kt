@@ -38,6 +38,17 @@ class EpubJumpTrailTest {
         assertEquals(page(22), trail.history.forwardLocator)
     }
 
+    @Test fun pruningTheSelectedMarkerDoesNotJumpToItsNewNeighbor() {
+        trail.record(page(1), page(20), 3, visit, ::preview)
+        trail.record(page(20), page(12), 3, visit, ::preview)
+        assertEquals(page(20), visit.marker(trail.history, 30))
+        assertNull(trail.follow(page(20), page(12), 2, visit, ::preview))
+        assertEquals(page(12), trail.history.locators[trail.history.cursor])
+        assertNull(visit.preview(page(12)))
+        trail.prune(2)
+        assertEquals(page(1), trail.follow(page(1), page(12), 2, visit, ::preview))
+    }
+
     @Test fun changingLayoutLeavesHistoryButDoesNotReviveThePreview() {
         trail.record(page(1), page(12), 2, visit, ::preview)
         val next = EpubReturnVisit()

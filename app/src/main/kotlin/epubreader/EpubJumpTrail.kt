@@ -43,6 +43,8 @@ internal class EpubJumpTrail {
         }
         if (next.cursor == refreshed.cursor) return null
         val destination = next.locators[next.cursor]
+        // Pruning can move a different entry into the selected marker’s slot.
+        if (destination != marker) return null
         val origin = refreshed.locators.getOrNull(refreshed.cursor)
         land(next, origin, visit, preview)
         return destination
