@@ -287,6 +287,17 @@ class TtsChunkNavigationTest {
     }
 
     @Test
+    fun `non-WAV cache data leaves duration discovery to Media3`() {
+        val file = File.createTempFile("tts-cache-", ".mp3")
+        try {
+            file.writeBytes("ID3".toByteArray() + ByteArray(96))
+            assertNull(resolveWavFileDurationMs(file))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun `stable sorted snapshot copies concurrent cache keys`() {
         val cache = ConcurrentHashMap<Int, String>()
         cache[3] = "three"
