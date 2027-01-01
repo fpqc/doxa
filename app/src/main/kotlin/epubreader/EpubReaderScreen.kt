@@ -142,7 +142,6 @@ import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.saveEpubRightToLeftPagination
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -456,7 +455,7 @@ internal fun EpubReaderHost(
     val onSearchLookup = ai.lookups::search
 
     val currentRenderModeState = remember(renderMode) { mutableStateOf(renderMode) }
-    var currentRenderMode by currentRenderModeState
+    val currentRenderMode by currentRenderModeState
     DisposableEffect(navigation, readerCacheBookId, currentRenderMode) {
         onDispose { navigation.moves.cancel() }
     }
@@ -465,7 +464,6 @@ internal fun EpubReaderHost(
         val attached = paginator
         onDispose { if (attached != null) navigation.moves.cancel() }
     }
-    var rendererSwitchJob by remember { mutableStateOf<Job?>(null) }
     val isNativeVerticalMode = currentRenderMode == RenderMode.VERTICAL_SCROLL
     val jumpTrail = remember(readerCacheBookId) { EpubJumpTrail() }
     val lastKnownLocatorState = bookPosition.locator
@@ -677,6 +675,7 @@ internal fun EpubReaderHost(
     val scrollSession = rememberAutoScroll(
         bookId, isNativeVerticalMode, autoScroll, verticalScrollRequests, nativeVerticalLocationState,
     )
+    renderState.ApplyRendererSwitch(viewport, navigation, scrollSession, readerExit, onRenderModeChange)
     val epubSliderChromeVisible = (showBars || rsvpPages != null) &&
         (isEpubSliderReady || countingProgress != null) && (pageOverviewOpen || !navigation.showFormatAdjustmentBars)
     LaunchedEffect(isNativeVerticalMode) {
@@ -1837,39 +1836,7 @@ internal fun EpubReaderHost(
                     bookSearch = {
                         EpubSearchField(search, searchFocusRequester, searchActions::collapse, searchActions.takeIf { inlineMatches })
                     },
-                    onChangeRenderMode = { newMode ->
-                        Timber.tag("NavDiag").d("onChangeRenderMode to $newMode")
-                        if (newMode != currentRenderMode) {
-                            rendererSwitchJob?.cancel()
-                            if (newMode == RenderMode.PAGINATED) {
-                                rendererSwitchJob = scope.launch {
-                                    val chapter = currentChapterIndex
-                                    val locator = verticalScrollRequests.nativeEntry?.position
-                                        ?: viewport.currentNativeVerticalLocator() ?: lastKnownLocator
-                                    layoutSession.leave(locator, enteringPager = true)
-                                    lastKnownLocator = locator
-                                    navigation.chapterToLoadOnSwitch = locator?.chapterIndex ?: chapter
-                                    currentRenderMode = RenderMode.PAGINATED
-                                    onRenderModeChange(RenderMode.PAGINATED)
-                                }
-                            } else {
-                                rendererSwitchJob = scope.launch {
-                                    val book = paginator as? BookPaginator
-                                    val page = viewport.currentSpreadFirstBookPage()
-                                    val position = book?.getLocatorForPage(page)
-                                    val chapter = position?.chapterIndex ?: book?.findChapterIndexForPage(page)
-                                        ?: lastKnownLocator?.chapterIndex ?: currentChapterIndex
-                                    lastKnownLocator = verticalScrollRequests.prepareNativeEntry(
-                                        chapter, position, lastKnownLocator
-                                    )
-                                    layoutSession.leave(lastKnownLocator)
-                                    scrollSession.stop()
-                                    currentRenderMode = RenderMode.VERTICAL_SCROLL
-                                    onRenderModeChange(RenderMode.VERTICAL_SCROLL)
-                                }
-                            }
-                        }
-                    },
+                    onChangeRenderMode = { layoutSession.requestedMode = it },
                     onToggleBookmark = onBookmarkClick,
                     onToggleTapToNavigate = { enabled ->
                         prefs.tapToNavigateEnabled = enabled

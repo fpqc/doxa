@@ -3,6 +3,8 @@ package io.github.fpqc.doxa.epubreader
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.IPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
@@ -10,6 +12,7 @@ import io.github.fpqc.doxa.paginatedreader.Locator
 /** One active surface per book. Layout replacement closes the save gate until the
  * new surface has scrolled to the authored position. No suspend work owns the pager. */
 internal class EpubLayoutSession(val landing: SourceLanding, initial: Locator?) {
+    var requestedMode by mutableStateOf<RenderMode?>(null)
     private val current = mutableStateOf<IPaginator?>(null)
     val paginatorState: State<IPaginator?> get() = current
     val paginator by current

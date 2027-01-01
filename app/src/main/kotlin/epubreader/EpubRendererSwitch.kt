@@ -1,7 +1,60 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
+
+/** Commit only the last choice for this composition. Leaving a pager and immediately
+ * returning before its disposal would clear the layout without reattaching the pager. */
+@Composable
+internal fun EpubRenderState.ApplyRendererSwitch(
+    viewport: EpubViewport, navigation: EpubReaderNavigationState, scroll: EpubAutoScrollSession,
+    exit: EpubReaderExit, changed: (RenderMode) -> Unit,
+) {
+    if (layoutSession.requestedMode != null) SideEffect {
+        switchRenderer(viewport, navigation, scroll, exit)?.let(changed)
+    }
+}
+
+internal fun EpubRenderState.switchRenderer(
+    viewport: EpubViewport,
+    navigation: EpubReaderNavigationState,
+    scroll: EpubAutoScrollSession,
+    exit: EpubReaderExit,
+): RenderMode? {
+    val mode = layoutSession.requestedMode ?: return null
+    layoutSession.requestedMode = null
+    if (exit.started || currentRenderModeState.value == mode) return null
+    navigation.moves.cancel()
+    scroll.stop()
+    val requests = viewport.verticalScrollRequests
+    val previous = lastKnownLocatorState.value
+    val chapter = currentChapterIndexState.value
+    when (mode) {
+        RenderMode.PAGINATED -> {
+            val locator = requests.nativeEntry?.position ?: viewport.currentNativeVerticalLocator() ?: previous
+            layoutSession.leave(locator, enteringPager = true)
+            lastKnownLocatorState.value = locator
+            navigation.chapterToLoadOnSwitch = locator?.chapterIndex ?: chapter
+        }
+        RenderMode.VERTICAL_SCROLL -> {
+            // A pager being restored can still report page zero. Prefer its captured anchor.
+            val restored = canTurnPaginatedPage(layoutSession.initialized, navigation.isPaginatedReconfigurationRestoring)
+            val book = if (restored) layoutSession.paginator as? BookPaginator else null
+            val page = viewport.currentSpreadFirstBookPage()
+            val locator = if (restored) book?.getLocatorForPage(page) else navigation.paginatedReconfigurationAnchor ?: previous
+            val target = locator?.chapterIndex ?: book?.findChapterIndexForPage(page) ?: previous?.chapterIndex ?: chapter
+            val entry = requests.prepareNativeEntry(target, locator, previous)
+            lastKnownLocatorState.value = entry
+            layoutSession.leave(entry)
+        }
+    }
+    currentRenderModeState.value = mode
+    return mode
+}
 
 /** Native flow consumes initialLocator once. A page from another layout would override it. */
 internal fun EpubReaderVerticalScrollRequests.prepareNativeEntry(
