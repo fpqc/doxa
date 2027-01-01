@@ -2983,10 +2983,12 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         )
                     }
                     val displayName = getFileNameFromUri(externalUri, appContext) ?: "Unknown File"
-                    openBook(
-                        internalUri, bookId = bookId, type = type,
-                        originalDisplayName = displayName, bundleResult = importResult.bundleResult
-                    )
+                    withContext(Dispatchers.Main.immediate) {
+                        openBook(
+                            internalUri, bookId = bookId, type = type,
+                            originalDisplayName = displayName, bundleResult = importResult.bundleResult
+                        )
+                    }
                 } else {
                     val hash = FileHasher.calculateSha256 {
                         appContext.contentResolver.openInputStream(externalUri)
@@ -3067,13 +3069,15 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 importedCopyUriString = null,
                 isTemporaryExternalIntent = true
             )
-            openBook(
-                uri = externalUri,
-                bookId = bookId,
-                type = type,
-                originalDisplayName = displayName,
-                persistToLibrary = false
-            )
+            withContext(Dispatchers.Main.immediate) {
+                openBook(
+                    uri = externalUri,
+                    bookId = bookId,
+                    type = type,
+                    originalDisplayName = displayName,
+                    persistToLibrary = false
+                )
+            }
         }
     }
 
