@@ -6,6 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppNavigationBackTest {
+    @Test
+    fun splitPickerRejectsReplacedAndReopenedDocuments() {
+        val initial = ReaderScreenState(selectedPdfUri = io.mockk.mockk(), fixedDocumentOpenId = 1)
+        assertTrue(initial.canChooseSplitPartnerFor(initial))
+        assertFalse(initial.copy(selectedPdfUri = io.mockk.mockk()).canChooseSplitPartnerFor(initial))
+        assertFalse(initial.copy(fixedDocumentOpenId = 2).canChooseSplitPartnerFor(initial))
+        assertFalse(initial.copy(isLoading = true).canChooseSplitPartnerFor(initial))
+        assertFalse(initial.copy(selectedPdfUri = null).canChooseSplitPartnerFor(initial))
+    }
+
 
     @Test
     fun `app back intercepts reader routes because selected file state owns reader navigation`() {

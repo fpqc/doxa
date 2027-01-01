@@ -20,44 +20,22 @@
 package io.github.fpqc.doxa
 
 import android.os.Build
-import timber.log.Timber
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
@@ -65,25 +43,15 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import io.github.fpqc.doxa.feedback.FeedbackScreen
+import io.github.fpqc.doxa.feedback.SupportProjectScreen
+import io.github.fpqc.doxa.shared.ReaderFeatureSurface
+import io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination
 import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
 import io.github.fpqc.doxa.shared.ui.sharedScreenEnter
 import io.github.fpqc.doxa.shared.ui.sharedScreenExit
-import io.github.fpqc.doxa.epubreader.EpubReaderScreen
-import io.github.fpqc.doxa.feedback.FeedbackScreen
-import io.github.fpqc.doxa.feedback.SupportProjectScreen
-import io.github.fpqc.doxa.pdf.PdfViewerScreen
-import io.github.fpqc.doxa.pdf.PdfSplitPdfPicker
-import io.github.fpqc.doxa.pdf.PdfSplitReaderScreen
-import io.github.fpqc.doxa.shared.ReaderFeatureSurface
-import io.github.fpqc.doxa.shared.PdfSplitPaneState
-import io.github.fpqc.doxa.shared.TTS_PLAYBACK_SOURCE_AUDIOBOOK
-import io.github.fpqc.doxa.shared.samePdfDocument
-import io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination
-import io.github.fpqc.doxa.tts.toSharedReaderTtsMiniBarState
-import io.github.fpqc.doxa.shared.sharedReaderTtsMiniBarBottomPaddingDp
-import io.github.fpqc.doxa.shared.shouldShowSharedReaderTtsMiniBar
-import io.github.fpqc.doxa.shared.ui.SharedReaderTtsMiniBar
 import kotlinx.coroutines.delay
+import timber.log.Timber
 
 fun shouldInterceptAppNavBack(
     currentRoute: String?,
@@ -179,26 +147,12 @@ fun AppNavigation(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
-    val ttsController = viewModel.ttsController
-    val ttsState by ttsController.ttsState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     // App-scoped on the ViewModel so the reader can both keep a listen session audible and speak
     // about it while the library route is not composed, and so a configuration change does not
     // disconnect it. Releasing it does not stop playback: media3 keeps the session alive until it
     // is explicitly stopped.
     val nowListeningHost = viewModel.nowListeningHost
-    val nowListening by nowListeningHost.state.collectAsStateWithLifecycle()
-    var showPdfSplitPicker by remember { mutableStateOf(false) }
     val currentDestination = SharedMobileAppDestination.fromRoute(currentRoute)
-    val isOnReaderRoute = currentDestination?.isReader == true
-    val ttsMiniBarState = remember(ttsState) { ttsState.toSharedReaderTtsMiniBarState() }
-    val showTtsMiniBar = shouldShowSharedReaderTtsMiniBar(
-        state = ttsMiniBarState,
-        isOnReaderRoute = isOnReaderRoute
-    )
-    val miniBarBottomPadding = sharedReaderTtsMiniBarBottomPaddingDp(
-        isOnMainRoute = currentDestination == SharedMobileAppDestination.MAIN
-    ).dp
     val shouldInterceptBack = shouldInterceptAppNavBack(
         currentRoute = currentRoute,
         hasPreviousBackStackEntry = navController.previousBackStackEntry != null,
@@ -290,260 +244,12 @@ fun AppNavigation(
             }
         }
 
-        // PDF Viewer Screen Composable
         composable(route = SharedMobileAppDestination.PDF_VIEWER.route) {
-            Timber.d("Navigating to PDF Viewer Screen (${SharedMobileAppDestination.PDF_VIEWER.route}).")
-            val pdfUri = uiState.selectedPdfUri
-            val initialPage = uiState.initialPageInBook
-            val initialBookmarksJson = uiState.initialBookmarksJson
-
-            val bookId =
-                uiState.selectedBookId
-                    ?: uiState.allRecentFiles.find { it.uriString == uiState.selectedPdfUri.toString() }?.bookId
-                    ?: uiState.rawLibraryFiles.find { it.uriString == uiState.selectedPdfUri.toString() }?.bookId
-                    ?: uiState.recentFiles.find { it.uriString == uiState.selectedPdfUri.toString() }?.bookId
-
-            if (pdfUri != null) {
-                val navItem = bookId?.let { id ->
-                    uiState.allRecentFiles.find { it.bookId == id }
-                        ?: uiState.rawLibraryFiles.find { it.bookId == id }
-                        ?: uiState.recentFiles.find { it.bookId == id }
-                }
-                Timber.tag(PDF_RENAME_TRACE_TAG).i(
-                    "navigation.pdf routeBookId=$bookId selectedBookId=${uiState.selectedBookId} " +
-                        "uri=$pdfUri displayName=${navItem?.displayName} title=${navItem?.title} " +
-                        "customName=${navItem?.customName} usePdfFileName=${uiState.usePdfFileNameAsDisplayName}"
-                )
-                Timber.i("Displaying PDF Viewer for URI: $pdfUri, initialPage: $initialPage")
-                Box(modifier = Modifier.fillMaxSize()) {
-                    if (uiState.pdfSplitWorkspace.isOpen) {
-                        PdfSplitReaderScreen(
-                            workspace = uiState.pdfSplitWorkspace,
-                            availablePdfs = uiState.rawLibraryFiles.filter {
-                                it.type == FileType.PDF && !it.isDeleted && it.isAvailable
-                            },
-                            usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                            viewModel = viewModel,
-                            onFocusPane = { pane, sessionId ->
-                                viewModel.focusPdfSplitPane(
-                                    pane = pane,
-                                    expectedSessionId = sessionId,
-                                )
-                            },
-                            onClosePane = { pane, sessionId ->
-                                val remainsOpen = viewModel.closePdfSplitPane(
-                                    pane = pane,
-                                    expectedSessionId = sessionId,
-                                )
-                                if (!remainsOpen) viewModel.clearSelectedFile()
-                            },
-                            onCloseWorkspace = viewModel::closePdfSplitWorkspace,
-                            onSwapPanes = viewModel::swapPdfSplitPanes,
-                            onDividerChange = { fraction, orientation, revision ->
-                                viewModel.setPdfSplitDividerFraction(
-                                    fraction = fraction,
-                                    orientation = orientation,
-                                    expectedRevision = revision,
-                                )
-                            },
-                            onOpenDocument = { selectedBookId, targetPane, sessionId, revision ->
-                                viewModel.openPdfSplitPane(
-                                    bookId = selectedBookId,
-                                    targetPane = targetPane,
-                                    expectedRevision = revision,
-                                    expectedSessionId = sessionId,
-                                )
-                            },
-
-                        )
-                    } else {
-                        PdfViewerScreen(
-                            pdfUri = pdfUri,
-                            initialPage = initialPage,
-                            initialBookmarksJson = initialBookmarksJson,
-                            onNavigateBack = {
-                                Timber.d("Back action triggered from PDF Viewer.")
-                                viewModel.clearSelectedFile()
-                            },
-                            onSavePosition = viewModel::savePdfReadingPosition,
-                            onBookmarksChanged = { bookmarksJson ->
-                                if (bookId != null) {
-                                    viewModel.saveBookmarks(
-                                        bookId = bookId,
-                                        bookmarksJson = bookmarksJson,
-                                        documentUri = pdfUri,
-                                    )
-                                } else {
-                                    Timber.w("Could not find bookId to save PDF bookmarks for URI: ${uiState.selectedPdfUri}")
-                                }
-                            },
-
-                            viewModel = viewModel,
-                            onOpenSplit = { showPdfSplitPicker = true },
-                        )
-                    }
-
-                    if (uiState.isLoading) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    }
-
-                    CustomTopBanner(bannerMessage = uiState.bannerMessage)
-                }
-                if (showPdfSplitPicker && !uiState.pdfSplitWorkspace.isOpen) {
-                    PdfSplitPdfPicker(
-                        availablePdfs = uiState.rawLibraryFiles.filter {
-                                it.type == FileType.PDF &&
-                                !it.isDeleted &&
-                                it.isAvailable &&
-                                it.uriString?.let { uri ->
-                                    !PdfSplitPaneState(
-                                        bookId = it.bookId,
-                                        uriString = uri,
-                                    ).samePdfDocument(
-                                        PdfSplitPaneState(
-                                            bookId = bookId.orEmpty(),
-                                            uriString = uiState.selectedPdfUri?.toString().orEmpty(),
-                                        ),
-                                    )
-                                } == true
-                        },
-                        usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                        onDismiss = { showPdfSplitPicker = false },
-                        onDocumentSelected = { item ->
-                            showPdfSplitPicker = false
-                            viewModel.openPdfSplit(item.bookId)
-                        },
-                    )
-                }
-            } else if (uiState.isLoading) {
-                Timber.d("PDF URI is null but loading is in progress. Showing loading indicator.")
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            } else {
-                Timber.w("PDF URI is null in ViewModel state while on PDF screen. Navigating back to Main.")
+                AppPdfRoute(viewModel, uiState)
             }
-        }
-
-        // EPUB Reader Screen Composable
         composable(route = SharedMobileAppDestination.EPUB_READER.route) {
-            Timber.d("Navigating to EPUB Reader Screen (${SharedMobileAppDestination.EPUB_READER.route}).")
-            val epubBook = uiState.selectedEpubBook
-            val isLoading = uiState.isLoading
-            val errorMessage = uiState.errorMessage
-            val initialLocator = uiState.initialLocator
-            val initialCfi = uiState.initialCfi
-            val initialBookmarksJson = uiState.initialBookmarksJson
-            val renderMode = uiState.renderMode
-
-            when {
-                epubBook != null -> {
-                    // A tab switch swaps the book on the same route. Keying on the book id makes
-                    // that a clean reopen: every reader-scoped remember (paging anchors, search state,
-                    // TTS queue) is discarded instead of leaking into the next book.
-                    androidx.compose.runtime.key(uiState.selectedBookId) {
-                        Timber.i("Displaying EPUB Reader for Book: ${epubBook.title}, initialLocator: $initialLocator")
-                        val coverPath = uiState.recentFiles.find { it.uriString == uiState.selectedEpubUri.toString() }?.coverImagePath
-                        val epubUri = uiState.selectedEpubUri
-                        val customFonts by viewModel.customFonts.collectAsStateWithLifecycle()
-
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            val quoteMigration = androidx.compose.runtime.remember(epubBook) {
-                                io.github.fpqc.doxa.epubreader.EpubQuoteMigration(epubBook, context, uiState.selectedBookId)
-                            }
-                            EpubReaderScreen(
-                                onOpenAppSettings = { navController.navigateIfReady(SharedMobileAppDestination.SETTINGS) },
-                                quoteMigration = quoteMigration,
-                                epubBook = epubBook,
-                                renderMode = renderMode,
-                                initialLocator = initialLocator,
-                                initialCfi = initialCfi,
-                                initialBookmarksJson = initialBookmarksJson,
-                                coverImagePath = coverPath,
-                                onNavigateBack = {
-                                    Timber.d("Back action from EPUB Reader. Clearing selected file to navigate home.")
-                                    viewModel.clearSelectedFile()
-                                },
-                                onSavePosition = { locator, positionCfi, progress, captured ->
-                                    Timber.d("Auto-saving EPUB position: Locator $locator, Progress $progress%")
-                                    epubUri?.let { uri ->
-                                        viewModel.saveEpubReadingPosition(uri, locator, positionCfi, progress, quoteMigration::store, captured)
-                                    }
-                                },
-                                onBookmarksChanged = { bookmarksJson ->
-                                    // Prefer the explicit selection: a delayed save from one book
-                                    // must not be attributed to whichever book is active when it runs.
-                                    val bookId = uiState.selectedBookId
-                                        ?: uiState.recentFiles.find { it.uriString == uiState.selectedEpubUri.toString() }?.bookId
-                                    if (bookId != null) {
-                                        viewModel.saveBookmarks(bookId, bookmarksJson)
-                                    } else {
-                                        Timber.w("Could not find bookId to save bookmarks for URI: ${uiState.selectedEpubUri}")
-                                    }
-                                },
-
-                                onRenderModeChange = viewModel::setRenderMode,
-                                customFonts = customFonts,
-                                onImportFonts = viewModel::importFonts,
-                                viewModel = viewModel,
-                                nowListening = nowListening,
-                                onNowListeningTogglePlayback = nowListeningHost::togglePlayback,
-                                onNowListeningSkipBack = nowListeningHost::skipBack,
-                                onNowListeningSkipForward = nowListeningHost::skipForward,
-                                onNowListeningSkipChunkBack = nowListeningHost::skipChunkBack,
-                                onNowListeningSkipChunkForward = nowListeningHost::skipChunkForward,
-                                onNowListeningStop = nowListeningHost::stop,
-                            )
-
-                            if (uiState.isLoading) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    CircularProgressIndicator()
-                                }
-                            }
-
-                            CustomTopBanner(bannerMessage = uiState.bannerMessage)
-                        }
-                    }
-                }
-                isLoading -> {
-                    Timber.d("EPUB Reader: Showing loading indicator.")
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-                errorMessage != null -> {
-                    Timber.e("EPUB Reader: Showing error message - $errorMessage")
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(stringResource(R.string.error_message_format, errorMessage), color = MaterialTheme.colorScheme.error)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Button(onClick = {
-                            viewModel.clearSelectedFile()
-                        }) {
-                            Text(stringResource(R.string.action_go_back))
-                        }
-                    }
-                }
-                else -> {
-                    Timber.w("EPUB Book is null and not loading/error state on EPUB screen. Navigating back.")
-                }
+                AppEpubRoute(viewModel, navController, uiState)
             }
-        }
         composable(route = SharedMobileAppDestination.FEEDBACK.route) {
             FeedbackScreen(
                 onNavigateBack = { navController.popBackStackIfReady() }
@@ -578,55 +284,6 @@ fun AppNavigation(
         }
         }
 
-        // TTS-audiobook notification taps are application-scoped.  Keeping
-        // this sheet outside the routes means the playback surface opens over
-        // the home, reader, and settings routes alike, without disturbing the
-        // running TTS session.
-        uiState.pendingAudiobookTtsPlayerTarget?.let { target ->
-            val liveChapterTitle = ttsState.chapterTitle?.takeIf {
-                ttsState.playbackSource == TTS_PLAYBACK_SOURCE_AUDIOBOOK &&
-                    ttsState.bookId == target.bookId
-            }
-            val playerItem = remember(target, liveChapterTitle) {
-                target.toTtsAudiobookUiItem().let { item ->
-                    liveChapterTitle?.let { item.copy(chapter = it) } ?: item
-                }
-            }
-            BookTtsPlayerSheet(
-                item = playerItem,
-                onDismiss = { viewModel.dismissAudiobookTtsPlayerTarget(target.bookId) },
-            )
-        }
-
-        AnimatedVisibility(
-            visible = showTtsMiniBar,
-            enter = slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200)),
-            exit = slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200)),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = miniBarBottomPadding)
-        ) {
-            SharedReaderTtsMiniBar(
-                state = ttsMiniBarState,
-                onTogglePlayPause = {
-                    if (ttsState.isPlaying) ttsController.pause() else ttsController.resume()
-                },
-                onPreviousChunk = { ttsController.skipToPreviousChunk() },
-                onNextChunk = { ttsController.skipToNextChunk() },
-                onOpenReader = {
-                    ttsState.bookId?.let { bookId ->
-                        viewModel.openTtsNotificationTarget(
-                            bookId = bookId,
-                            sourceCfi = ttsState.sourceCfi,
-                            startOffset = ttsState.startOffsetInSource.takeIf { it >= 0 },
-                            chapterIndex = ttsState.chapterIndex,
-                            pageIndex = ttsState.pageIndex
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        AppPlaybackOverlay(viewModel, uiState, currentDestination)
     }
 }
