@@ -294,10 +294,11 @@ fun UnifiedLibraryScreen(
     }
     val homeImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        val audioUris = uris.filter { isAudiobookImportUri(context, it) }
-        val readerUris = uris.filterNot { it in audioUris }
-        if (audioUris.isNotEmpty()) importAudiobooks(audioUris)
-        if (readerUris.isNotEmpty()) viewModel.onFilesSelected(readerUris)
+        scope.launch {
+            val (audioUris, readerUris) = classifyHomeDocuments(uris) { isAudiobookImportUri(context, it) }
+            if (audioUris.isNotEmpty()) importAudiobooks(audioUris)
+            if (readerUris.isNotEmpty()) viewModel.onFilesSelected(readerUris)
+        }
     }
     val saveOriginalLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -1211,23 +1212,6 @@ internal fun findContinueReadingBook(books: List<RecentFileItem>): RecentFileIte
     val mapper = SharedProjectionBookItemCache(maxEntries = books.size)
     val picked = mobileUnifiedContinueReadingBook(mapper.map(books)) ?: return null
     return books.firstOrNull { it.bookId == picked.id }
-}
-
-/** Home import routes audio to Listen even when a provider hides the file extension. */
-private fun isAudiobookImportUri(context: android.content.Context, uri: Uri): Boolean {
-    if (context.contentResolver.getType(uri)?.startsWith("audio/") == true) return true
-    val name = runCatching {
-        context.contentResolver.query(
-            uri,
-            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
-            null,
-            null,
-            null,
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        }
-    }.getOrNull() ?: uri.lastPathSegment.orEmpty()
-    return AudiobookImporter.isSupportedAudiobookFileName(name)
 }
 
 /** Innermost-first system-back priority for the unified library. */
