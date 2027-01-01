@@ -15,7 +15,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.paginatedreader.ParagraphBlock
 import io.github.fpqc.doxa.paginatedreader.TextWithEmphasis
@@ -125,7 +124,7 @@ class RsvpOverlayTest {
                 CompositionLocalProvider(LocalRsvpPages provides pages) {
                     TextWithEmphasis(
                         text, Modifier.testTag("words"), MaterialTheme.typography.bodyLarge, 0,
-                        rememberTextMeasurer(), {}, {},
+                        {}, {},
                         ParagraphBlock(text, cfi = "p", blockIndex = 0, startCharOffsetInSource = 60),
                         emptyMap(), emptyList(), activeSelection = null,
                         onSelectionChange = { if (it != null) pages.select(it, 0) },

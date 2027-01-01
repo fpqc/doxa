@@ -33,7 +33,6 @@ class ParagraphGestureTest {
         var link = ""
         lateinit var layout: TextLayoutResult
         rule.setContent {
-            val measurer = rememberTextMeasurer()
             val step = mode.value
             val text = buildAnnotatedString {
                 append("Alpha beta gamma. A second line of text.")
@@ -42,7 +41,7 @@ class ParagraphGestureTest {
             TextWithEmphasis(
                 text = text, modifier = Modifier.testTag("paragraph").width(260.dp).background(Color.White),
                 style = TextStyle(fontSize = 22.sp, color = Color.Black), pageIndex = 3,
-                textMeasurer = measurer, onLinkClick = { link = it }, onGeneralTap = { taps++ },
+                onLinkClick = { link = it }, onGeneralTap = { taps++ },
                 block = ParagraphBlock(content = text, cfi = "/4/0", blockIndex = 0),
                 highlightRanges = if (step == Content.Highlight) mapOf("h" to listOf(6..9)) else emptyMap(),
                 userHighlights = if (step == Content.Highlight) listOf(highlight) else emptyList(),

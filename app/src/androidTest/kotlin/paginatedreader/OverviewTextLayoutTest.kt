@@ -10,7 +10,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -160,7 +159,6 @@ class OverviewTextLayoutTest {
                 text = text,
                 style = TextStyle.Default,
                 pageIndex = 0,
-                textMeasurer = rememberTextMeasurer(),
                 onLinkClick = {},
                 onGeneralTap = {},
                 block = block.copy(content = text),
