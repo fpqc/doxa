@@ -4497,7 +4497,7 @@ internal class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var onTextBoxCreateAt: (pageIndex: Int, xRel: Float, yRel: Float) -> Unit
     /** Compact text box menu (delete / duplicate / lock), bound in content scope. */
     lateinit var onTextBoxMenuAction: (PdfTextBoxMenuAction) -> Unit
-    lateinit var customFonts: List<CustomFontEntity>
+    var customFonts: List<CustomFontEntity> by mutableStateOf(emptyList())
     lateinit var ttsOverlaySize: PdfViewerMutableValue<ReaderTtsOverlaySize>
     lateinit var currentTtsMode: PdfViewerMutableValue<TtsPlaybackManager.TtsMode>
     lateinit var isAutoScrollCollapsed: PdfViewerMutableValue<Boolean>
