@@ -53,17 +53,17 @@ class LibraryAnnotationExportsTest {
             { text, uri -> writes += text to uri }, { throw it })
 
     private fun snapshot(text: String, format: AnnotationExportFormat = AnnotationExportFormat.TEXT) =
-        LibraryAnnotationExports.Request(format, "Book-annotations.${format.extension}", text)
+        LibraryAnnotationExports.Snapshot(format, "Book-annotations.${format.extension}", text)
 
     @Test fun rotationKeepsEveryFormatAndConsumesTheReturnedDestinationOnce() = runBlocking {
         for (format in AnnotationExportFormat.entries) {
             val old = Picker()
-            val request = snapshot(format.name, format)
-            owner.prepare { request }
+            val prepared = snapshot(format.name, format)
+            owner.prepare { prepared }
             val first = bind(old)
             val (code, intent) = old.launches.single()
             assertEquals(format.mimeType, intent.type)
-            assertEquals(request.fileName, intent.getStringExtra(Intent.EXTRA_TITLE))
+            assertEquals(prepared.request.fileName, intent.getStringExtra(Intent.EXTRA_TITLE))
             val restored = old.restored()
             first.unregister()
             val second = bind(restored)
@@ -76,16 +76,32 @@ class LibraryAnnotationExportsTest {
         }
     }
 
+    @Test fun destinationArrivingBeforeRebindIsConsumedWithoutRelaunch() = runBlocking {
+        val old = Picker()
+        owner.prepare { snapshot("before rebind") }
+        val first = bind(old)
+        val code = old.launches.single().first
+        val restored = old.restored()
+        first.unregister()
+        assertTrue(restored.dispatchResult(code, Activity.RESULT_OK, Intent().setData(destination)))
+        assertTrue(writes.isEmpty())
+        val second = bind(restored)
+        assertTrue(restored.launches.isEmpty())
+        assertEquals(listOf("before rebind" to destination), writes)
+        assertNull(owner.pending)
+        second.unregister()
+    }
+
     @Test fun preparationAndPickerEachExcludeASecondRequest() = runBlocking {
         val started = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
-        val request = snapshot("first")
-        val job = launch { owner.prepare { started.complete(Unit); release.await(); request } }
+        val prepared = snapshot("first")
+        val job = launch { owner.prepare { started.complete(Unit); release.await(); prepared } }
         started.await()
         owner.prepare { error("duplicate preparation") }
         release.complete(Unit)
         job.join()
-        assertSame(request, owner.pending)
+        assertSame(prepared.request, owner.pending)
         val picker = Picker()
         val launcher = bind(picker)
         owner.prepare { error("duplicate picker") }
@@ -104,12 +120,12 @@ class LibraryAnnotationExportsTest {
         first.unregister()
         val fresh = LibraryAnnotationExports()
         assertNull(fresh.pending)
-        val request = snapshot("new")
-        fresh.prepare { request }
+        val prepared = snapshot("new")
+        fresh.prepare { prepared }
         val second = bind(restored, fresh)
         restored.dispatchResult(oldCode, Activity.RESULT_OK, Intent().setData(destination))
         assertTrue(writes.isEmpty())
-        assertSame(request, fresh.pending)
+        assertSame(prepared.request, fresh.pending)
         val newTarget = Uri.parse("content://test/new")
         restored.dispatchResult(restored.launches.single().first, Activity.RESULT_OK, Intent().setData(newTarget))
         assertEquals(listOf("new" to newTarget), writes)
@@ -122,12 +138,12 @@ class LibraryAnnotationExportsTest {
         owner.prepare { failed }
         val failures = mutableListOf<Exception>()
         val missing = Picker().apply { unavailable = true }
-        registerAnnotationPicker(missing, owner, failed, { _, _ -> error("unexpected write") }, { failures.add(it) })
+        registerAnnotationPicker(missing, owner, failed.request, { _, _ -> error("unexpected write") }, { failures.add(it) })
             .unregister()
         assertTrue(failures.single() is ActivityNotFoundException)
         assertNull(owner.pending)
         val next = snapshot("retry")
         owner.prepare { next }
-        assertSame(next, owner.pending)
+        assertSame(next.request, owner.pending)
     }
 }

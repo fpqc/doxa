@@ -1915,7 +1915,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         showBanner(appContext.getString(R.string.banner_no_annotations_to_export), isError = true)
                         return@prepare null
                     }
-                    LibraryAnnotationExports.Request(
+                    LibraryAnnotationExports.Snapshot(
                         format, AnnotationExportFormatter.suggestedFileName(document.bookTitle, format), text
                     )
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
