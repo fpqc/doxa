@@ -209,7 +209,7 @@ internal fun pdfVisibleVerticalPages(
     return result
 }
 
-internal /**
+/**
  * The page occupying the largest share of the viewport.
  *
  * Pages are laid out top to bottom in index order, so the candidates are contiguous: any page fully
@@ -217,7 +217,7 @@ internal /**
  * from the binary-search insertion point sufficient, which matters because this runs while the
  * camera moves. A full `maxByOrNull` over every page was O(pageCount) per frame.
  */
-fun mostVisiblePdfVerticalPageIndex(
+internal fun mostVisiblePdfVerticalPageIndex(
     pages: List<PdfVerticalPagePosition>,
     panY: Float,
     zoom: Float,
@@ -255,16 +255,7 @@ fun mostVisiblePdfVerticalPageIndex(
     return bestIndex ?: pages[start.coerceIn(pages.indices)].index
 }
 
-internal data class DividerLayout(val yPx: Int, val widthPx: Int, val heightPx: Int) {
-    val y: Float
-        get() = yPx.toFloat()
-
-    val width: Float
-        get() = widthPx.toFloat()
-
-    val height: Float
-        get() = heightPx.toFloat()
-}
+internal data class DividerLayout(val yPx: Int, val widthPx: Int, val heightPx: Int)
 
 /** Page-sized transparent overlay for ink selection (drawn in doc px). */
 internal data class PdfSelectionOverlayLayout(val widthPx: Int, val heightPx: Int, val yPx: Int)
