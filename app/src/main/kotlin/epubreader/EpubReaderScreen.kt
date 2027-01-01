@@ -1164,7 +1164,7 @@ internal fun EpubReaderHost(
         logTtsChapterDiag("Clearing pending TTS relocation state. reason=$reason")
         pendingTtsLocateRequest = false
         pendingTtsLocateReason = null
-        navigation.isNavigatingToPosition = false
+        navigation.clearPositionNavigation()
         browseAway()
     }
 
@@ -1312,13 +1312,13 @@ internal fun EpubReaderHost(
                             return false
                         }
                 logTtsChapterDiag("Native vertical locate scrolling to page=$pageIndex. reason=$reason")
-                navigation.isNavigatingToPosition = true
-                requestNativeVerticalLocatorScroll(
-                    locator = locator,
-                    fallbackPage = pageIndex,
-                    fallbackChapterIndex = chapterIndex
-                )
-                navigation.isNavigatingToPosition = false
+                navigation.navigatingToPosition {
+                    requestNativeVerticalLocatorScroll(
+                        locator = locator,
+                        fallbackPage = pageIndex,
+                        fallbackChapterIndex = chapterIndex
+                    )
+                }
                 return true
             }
 
@@ -1339,9 +1339,9 @@ internal fun EpubReaderHost(
                         }
 
                 logTtsChapterDiag("Paginated locate scrolling to page=$pageIndex. reason=$reason")
-                navigation.isNavigatingToPosition = true
-                paginatedPagerState.scrollToPage(bookPageToSpread(pageIndex))
-                navigation.isNavigatingToPosition = false
+                navigation.navigatingToPosition {
+                    paginatedPagerState.scrollToPage(bookPageToSpread(pageIndex))
+                }
                 return true
             }
         }
@@ -2422,14 +2422,11 @@ internal fun EpubReaderHost(
 
                 RenderMode.PAGINATED -> {
                     val pageCount = totalBookPageCount()
-                    navigation.isNavigatingToPosition = true
-                    try {
+                    navigation.navigatingToPosition {
                         val landing = jump.paginated(pageCount)
                         if (landing?.page != null) {
                             scrollPaginatedToJumpPage(landing.page, landing.locator, landing.chapterStart)
                         }
-                    } finally {
-                        navigation.isNavigatingToPosition = false
                     }
                 }
             }
@@ -2498,11 +2495,8 @@ internal fun EpubReaderHost(
         search.previewNative(hit, book, vertical = isNativeVerticalMode) { page, locator ->
             val spread = bookPageToSpread(page)
             if (spreads().origin != 0 || paginatedPagerState.currentPage != spread || paginatedPagerState.isScrollInProgress) {
-                navigation.isNavigatingToPosition = true
-                try {
+                navigation.navigatingToPosition {
                     scrollPaginatedToJumpPage(page, locator)
-                } finally {
-                    navigation.isNavigatingToPosition = false
                 }
             }
         }
@@ -2609,8 +2603,7 @@ internal fun EpubReaderHost(
             val mode = currentRenderMode
             recordEpubJump(jump.history)
             val paged = mode == RenderMode.PAGINATED
-            if (paged) navigation.isNavigatingToPosition = true
-            try {
+            navigation.navigatingToPosition(paged) {
                 val book = paginator as? BookPaginator
                 val target = jump.resolve(mode, book) { chapter, cfi ->
                     locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi)
@@ -2624,8 +2617,6 @@ internal fun EpubReaderHost(
                 } else if (target != null) {
                     requestNativeVerticalLocatorScroll(target.locator, target.page, jump.chapter)
                 }
-            } finally {
-                if (paged) navigation.isNavigatingToPosition = false
             }
         }
     }

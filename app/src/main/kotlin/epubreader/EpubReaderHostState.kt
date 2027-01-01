@@ -268,8 +268,27 @@ internal class EpubReaderNavigationState {
     var showJustifyWarningDialog by mutableStateOf(false)
     var isNavigatingByToc by mutableStateOf(false)
 
-
+    private var positionRequest = 0L
     var isNavigatingToPosition by mutableStateOf(false)
+        private set
+
+    // A new pager scroll can cancel the previous scroll after this one has started.
+    // Keep the anchor and loading indicator until the newest request finishes.
+    inline fun navigatingToPosition(paged: Boolean = true, move: () -> Unit) {
+        if (!paged) return move()
+        val request = ++positionRequest
+        isNavigatingToPosition = true
+        try {
+            move()
+        } finally {
+            if (positionRequest == request) isNavigatingToPosition = false
+        }
+    }
+
+    fun clearPositionNavigation() {
+        isNavigatingToPosition = false
+    }
+
     var showFileInfoDialog by mutableStateOf(false)
 
     var chapterToLoadOnSwitch by mutableStateOf<Int?>(null)
