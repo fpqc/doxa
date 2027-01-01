@@ -371,8 +371,6 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
 import kotlin.math.abs
@@ -1559,14 +1557,7 @@ private fun PdfVirtualPageMaintenance(
                 null -> Pair(595, 842)
             }
 
-            val objectList = bookmarks.map { bookmark ->
-                JSONObject().apply {
-                    put("pageIndex", bookmark.pageIndex)
-                    put("title", bookmark.title)
-                    put("totalPages", bookmark.totalPages)
-                }
-            }
-            val currentJson = JSONArray(objectList).toString()
+            val currentJson = serializePdfBookmarksToJson(bookmarks)
 
             val result = viewModel.addPage(
                 bookId = activeBookId!!,
@@ -1617,14 +1608,7 @@ private fun PdfVirtualPageMaintenance(
                 )
                 pageRemoved = true
 
-                val objectList = bookmarks.map {
-                    JSONObject().apply {
-                        put("pageIndex", it.pageIndex)
-                        put("title", it.title)
-                        put("totalPages", it.totalPages)
-                    }
-                }
-                val currentJson = JSONArray(objectList).toString()
+                val currentJson = serializePdfBookmarksToJson(bookmarks)
 
                 val result = viewModel.removePage(
                     activeBookId!!, virtualPages, currentLastIndex, allAnnotations, currentJson
@@ -1813,353 +1797,17 @@ private fun PdfPageEdits(
     saves: PdfDocumentSaves,
     saveBookId: String?,
 ) {
-    val coroutineScope = inputs.coroutineScope
-    var displayMode by inputs.displayMode
-    val viewModel = inputs.viewModel
-    val effectivePdfUri = surfaceState.effectivePdfUri
-    var currentBookId by surfaceState.currentBookId
-    val bookId = surfaceState.bookId
-    val showBanner = surfaceState.showBanner
-    var bookmarks by surfaceState.bookmarks
-    var allAnnotations by surfaceState.allAnnotations
-    val undoStack = surfaceState.undoStack
-    val redoStack = surfaceState.redoStack
-    val richTextController = surfaceState.richTextController
-    var pdfDocument by surfaceState.pdfDocument
-    var totalPages by surfaceState.totalPages
-    val textBoxes = surfaceState.textBoxes
-    val userHighlights = surfaceState.userHighlights
-    val verticalReaderState = surfaceState.verticalReaderState
-    var virtualPages by surfaceState.virtualPages
-    var loadedPageLayoutBookId by surfaceState.loadedPageLayoutBookId
-    var pageLayoutMutationVersion by surfaceState.pageLayoutMutationVersion
-    val scrollPaginationToDisplayPage = surfaceState.scrollPaginationToDisplayPage
-    val currentPage = surfaceState.currentPage
-    var isDocumentReady by surfaceState.isDocumentReady
-
-    val onInsertPage: () -> Unit = {
-        saves.launchPageEdit(coroutineScope, { surfaceState.documentSaves === saves && currentBookId == saveBookId }) {
-            val activeBookId = currentBookId ?: return@launchPageEdit
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                "ui.insert.request bookId=$activeBookId loadedLayoutBookId=$loadedPageLayoutBookId " +
-                    "isReady=$isDocumentReady mutation=$pageLayoutMutationVersion currentPage=$currentPage " +
-                    "totalPdfPages=$totalPages displayMode=$displayMode current=${virtualPages.pdfLayoutDebugSummary()}"
-            )
-            if (!canManagePdfVirtualPages(
-                    isDocumentReady = isDocumentReady,
-                    currentBookId = activeBookId,
-                    loadedPageLayoutBookId = loadedPageLayoutBookId,
-                    virtualPageCount = virtualPages.size
-                )
-            ) {
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).w(
-                    "ui.insert.blocked bookId=$activeBookId loadedLayoutBookId=$loadedPageLayoutBookId " +
-                        "isReady=$isDocumentReady virtualCount=${virtualPages.size}"
-                )
-                Timber.tag("RichTextMigration").w("INSERT: Ignoring page insert until saved layout is loaded.")
-                return@launchPageEdit
-            }
-            val layoutBeforeInsert = virtualPages.ifEmpty {
-                (0 until totalPages).map { VirtualPage.PdfPage(it) }
-            }
-            val targetIndex = (currentPage + 1).coerceIn(0, layoutBeforeInsert.size)
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                "ui.insert.target bookId=$activeBookId targetIndex=$targetIndex before=${layoutBeforeInsert.pdfLayoutDebugSummary()}"
-            )
-            Timber.tag("RichTextMigration").i("INSERT: User requested blank page at index $targetIndex")
-            pageLayoutMutationVersion++
-
-            val (refWidth, refHeight) = withContext(Dispatchers.IO) {
-                if (layoutBeforeInsert.isNotEmpty()) {
-                    val refIndex = (currentPage).coerceIn(0, layoutBeforeInsert.size - 1)
-                    when (val vp = layoutBeforeInsert[refIndex]) {
-                        is VirtualPage.PdfPage -> {
-                            var w = 595
-                            var h = 842
-                            try {
-                                pdfDocument?.openPage(vp.pdfIndex)?.use { page ->
-                                    val preRotationWidth = page.getPageWidthPoint()
-                                    val preRotationHeight = page.getPageHeightPoint()
-                                    val rotation = page.getPageRotation()
-
-                                    if (rotation == 90 || rotation == 270) {
-                                        w = preRotationHeight
-                                        h = preRotationWidth
-                                    } else {
-                                        w = preRotationWidth
-                                        h = preRotationHeight
-                                    }
-                                }
-                            } catch (e: Exception) {
-                                Timber.e(e, "Could not get page dimensions for page ${vp.pdfIndex}. Using defaults.")
-                            }
-                            Pair(w, h)
-                        }
-                        is VirtualPage.BlankPage -> Pair(vp.width, vp.height)
-                    }
-                } else {
-                    Pair(595, 842)
-                }
-            }
-
-            if (surfaceState.documentSaves !== saves || currentBookId != activeBookId) return@launchPageEdit
-            run {
-                val annotationsBeforeInsert = allAnnotations
-                val undoStackBeforeInsert = undoStack.toList()
-                val redoStackBeforeInsert = redoStack.toList()
-                val tempNewPage = VirtualPage.BlankPage(generateShortId(), refWidth, refHeight, wasManuallyAdded = true)
-                val optimisticPages = layoutBeforeInsert.toMutableList()
-                optimisticPages.add(targetIndex, tempNewPage)
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                    "ui.insert.optimistic bookId=$activeBookId targetIndex=$targetIndex " +
-                        "newBlankId=${tempNewPage.id} ref=${refWidth}x$refHeight " +
-                        "optimistic=${optimisticPages.pdfLayoutDebugSummary()}"
-                )
-
-                allAnnotations = remapPdfAnnotationsForLayoutChange(
-                    currentLayout = layoutBeforeInsert,
-                    updatedLayout = optimisticPages,
-                    annotations = annotationsBeforeInsert
-                )
-                val shiftedBoxes = remapPdfTextBoxesForLayoutChange(
-                    currentLayout = layoutBeforeInsert,
-                    updatedLayout = optimisticPages,
-                    textBoxes = textBoxes
-                )
-                if (shiftedBoxes != textBoxes.toList()) {
-                    textBoxes.clear()
-                    textBoxes.addAll(shiftedBoxes)
-                }
-
-                val shiftedHighlights = remapPdfUserHighlightsForLayoutChange(
-                    currentLayout = layoutBeforeInsert,
-                    updatedLayout = optimisticPages,
-                    highlights = userHighlights
-                )
-                if (shiftedHighlights != userHighlights.toList()) {
-                    userHighlights.clear()
-                    userHighlights.addAll(shiftedHighlights)
-                }
-                undoStack.clear()
-                undoStack.addAll(
-                    remapPdfHistoryActionsForLayoutChange(
-                        currentLayout = layoutBeforeInsert,
-                        updatedLayout = optimisticPages,
-                        actions = undoStackBeforeInsert
-                    )
-                )
-                redoStack.clear()
-                redoStack.addAll(
-                    remapPdfHistoryActionsForLayoutChange(
-                        currentLayout = layoutBeforeInsert,
-                        updatedLayout = optimisticPages,
-                        actions = redoStackBeforeInsert
-                    )
-                )
-
-                virtualPages = optimisticPages
-
-                val objectList = bookmarks.map { bookmark ->
-                    JSONObject().apply {
-                        put("pageIndex", bookmark.pageIndex)
-                        put("title", bookmark.title)
-                        put("totalPages", bookmark.totalPages)
-                    }
-                }
-                val currentJson = JSONArray(objectList).toString()
-
-                val result = withContext(NonCancellable) {
-                    val savedResult = viewModel.addPage(
-                        bookId = activeBookId,
-                        currentLayout = layoutBeforeInsert,
-                        insertIndex = targetIndex,
-                        currentAnnotations = annotationsBeforeInsert,
-                        currentBookmarksJson = currentJson,
-                        referenceWidth = refWidth,
-                        referenceHeight = refHeight,
-                        blankPageId = tempNewPage.id,
-                        wasManuallyAdded = true
-                    )
-                    Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                        "ui.insert.saved bookId=$activeBookId targetIndex=$targetIndex " +
-                            "result=${savedResult.layout.pdfLayoutDebugSummary()}"
-                    )
-                    richTextController?.remapPagesForLayoutChange(
-                        currentLayout = layoutBeforeInsert,
-                        updatedLayout = savedResult.layout
-                    )
-                    savedResult
-                }
-
-                if (surfaceState.documentSaves !== saves || currentBookId != activeBookId) return@launchPageEdit
-                Timber.tag("RichTextMigration").i("INSERT: Layout update complete. New virtualPages size: ${result.layout.size}")
-
-                virtualPages = result.layout
-                allAnnotations = result.annotations
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                    "ui.insert.applied bookId=$activeBookId mutation=$pageLayoutMutationVersion " +
-                        "virtual=${virtualPages.pdfLayoutDebugSummary()}"
-                )
-                val remappedUndoStack = remapPdfHistoryActionsForLayoutChange(
-                    currentLayout = optimisticPages,
-                    updatedLayout = result.layout,
-                    actions = undoStack
-                )
-                undoStack.clear()
-                undoStack.addAll(remappedUndoStack)
-                val remappedRedoStack = remapPdfHistoryActionsForLayoutChange(
-                    currentLayout = optimisticPages,
-                    updatedLayout = result.layout,
-                    actions = redoStack
-                )
-                redoStack.clear()
-                redoStack.addAll(remappedRedoStack)
-                bookmarks = loadPdfBookmarksFromJson(result.bookmarksJson)
-                surfaceState.bookmarkCache[activeBookId] = bookmarks
-                surfaceState.bookmarkDirtyBookIds.add(activeBookId)
-                // Explicit user edit (page insert remapped bookmarks).
-                viewModel.saveBookmarksUserEdit(activeBookId, result.bookmarksJson, effectivePdfUri)
-
-                showBanner("Page added at ${targetIndex + 1}")
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                    "ui.insert.scroll.start bookId=$activeBookId targetIndex=$targetIndex displayMode=$displayMode"
-                )
-                if (displayMode == DisplayMode.PAGINATION) {
-                    if (surfaceState.totalDisplayPages == result.layout.size) {
-                        surfaceState.animatePaginationToDisplayPage(targetIndex)
-                    } else {
-                        // Wait for the inserted page to exist before mapping it to a spread.
-                        surfaceState.pendingPaginationSpreadRestorePage.value = targetIndex
-                    }
-                } else {
-                    verticalReaderState.scrollToPage(targetIndex)
-                }
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                    "ui.insert.scroll.done bookId=$activeBookId targetIndex=$targetIndex displayMode=$displayMode"
-                )
-            }
+    fun request(insert: Boolean) {
+        val book = saveBookId ?: return
+        saves.launchPageEdit(inputs.coroutineScope, {
+            val active by surfaceState.currentBookId
+            surfaceState.documentSaves === saves && active == book
+        }) {
+            surfaceState.editPage(saves, book, insert)
         }
     }
-
-    val onDeletePage: () -> Unit = {
-        saves.launchPageEdit(coroutineScope, { surfaceState.documentSaves === saves && currentBookId == saveBookId }) {
-            val activeBookId = currentBookId ?: return@launchPageEdit
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                "ui.delete.request bookId=$activeBookId loadedLayoutBookId=$loadedPageLayoutBookId " +
-                    "isReady=$isDocumentReady mutation=$pageLayoutMutationVersion currentPage=$currentPage " +
-                    "totalPdfPages=$totalPages displayMode=$displayMode current=${virtualPages.pdfLayoutDebugSummary()}"
-            )
-            if (!canManagePdfVirtualPages(
-                    isDocumentReady = isDocumentReady,
-                    currentBookId = activeBookId,
-                    loadedPageLayoutBookId = loadedPageLayoutBookId,
-                    virtualPageCount = virtualPages.size
-                )
-            ) {
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).w(
-                    "ui.delete.blocked bookId=$activeBookId loadedLayoutBookId=$loadedPageLayoutBookId " +
-                        "isReady=$isDocumentReady virtualCount=${virtualPages.size}"
-                )
-                Timber.tag("RichTextMigration").w("DELETE: Ignoring page delete until saved layout is loaded.")
-                return@launchPageEdit
-            }
-            val layoutBeforeDelete = virtualPages.ifEmpty {
-                (0 until totalPages).map { VirtualPage.PdfPage(it) }
-            }
-            if (currentPage in layoutBeforeDelete.indices) {
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                    "ui.delete.target bookId=$activeBookId removeIndex=$currentPage " +
-                        "before=${layoutBeforeDelete.pdfLayoutDebugSummary()}"
-                )
-                Timber.tag("RichTextMigration").i("DELETE: User requested deletion of page at index $currentPage")
-                pageLayoutMutationVersion++
-
-                val objectList = bookmarks.map { bookmark ->
-                    JSONObject().apply {
-                        put("pageIndex", bookmark.pageIndex)
-                        put("title", bookmark.title)
-                        put("totalPages", bookmark.totalPages)
-                    }
-                }
-                val currentJson = JSONArray(objectList).toString()
-
-                val result = withContext(NonCancellable) {
-                    val savedResult = viewModel.removePage(
-                        activeBookId, layoutBeforeDelete, currentPage, allAnnotations, currentJson
-                    )
-                    richTextController?.remapPagesForLayoutChange(
-                        currentLayout = layoutBeforeDelete,
-                        updatedLayout = savedResult.layout
-                    )
-                    Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                        "ui.delete.saved bookId=$activeBookId removeIndex=$currentPage " +
-                            "result=${savedResult.layout.pdfLayoutDebugSummary()}"
-                    )
-                    savedResult
-                }
-                if (surfaceState.documentSaves !== saves || currentBookId != activeBookId) return@launchPageEdit
-                Timber.tag("RichTextMigration").i("DELETE: Layout update complete. New virtualPages size: ${result.layout.size}")
-
-                val shiftedBoxes = remapPdfTextBoxesForLayoutChange(
-                    currentLayout = layoutBeforeDelete,
-                    updatedLayout = result.layout,
-                    textBoxes = textBoxes
-                )
-                textBoxes.clear()
-                textBoxes.addAll(shiftedBoxes)
-                val shiftedHighlights = remapPdfUserHighlightsForLayoutChange(
-                    currentLayout = layoutBeforeDelete,
-                    updatedLayout = result.layout,
-                    highlights = userHighlights
-                )
-                userHighlights.clear()
-                userHighlights.addAll(shiftedHighlights)
-                virtualPages = result.layout
-                allAnnotations = result.annotations
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                    "ui.delete.applied bookId=$activeBookId mutation=$pageLayoutMutationVersion " +
-                        "virtual=${virtualPages.pdfLayoutDebugSummary()}"
-                )
-                val remappedUndoStack = remapPdfHistoryActionsForLayoutChange(
-                    currentLayout = layoutBeforeDelete,
-                    updatedLayout = result.layout,
-                    actions = undoStack
-                )
-                undoStack.clear()
-                undoStack.addAll(remappedUndoStack)
-                val remappedRedoStack = remapPdfHistoryActionsForLayoutChange(
-                    currentLayout = layoutBeforeDelete,
-                    updatedLayout = result.layout,
-                    actions = redoStack
-                )
-                redoStack.clear()
-                redoStack.addAll(remappedRedoStack)
-                bookmarks = loadPdfBookmarksFromJson(result.bookmarksJson)
-                surfaceState.bookmarkCache[activeBookId] = bookmarks
-                surfaceState.bookmarkDirtyBookIds.add(activeBookId)
-                // Explicit user edit (page delete remapped bookmarks).
-                viewModel.saveBookmarksUserEdit(activeBookId, result.bookmarksJson, effectivePdfUri)
-
-                showBanner("Page deleted")
-
-                val newMax = (virtualPages.size - 1).coerceAtLeast(0)
-                if (currentPage > newMax) {
-                    if (displayMode == DisplayMode.PAGINATION) {
-                        scrollPaginationToDisplayPage(newMax)
-                    } else {
-                        verticalReaderState.scrollToPage(newMax)
-                    }
-                }
-            } else {
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).w(
-                    "ui.delete.invalidIndex bookId=$activeBookId removeIndex=$currentPage before=${layoutBeforeDelete.pdfLayoutDebugSummary()}"
-                )
-            }
-        }
-    }
-
-    surfaceState.onInsertPage = onInsertPage
-    surfaceState.onDeletePage = onDeletePage
+    surfaceState.onInsertPage = { request(insert = true) }
+    surfaceState.onDeletePage = { request(insert = false) }
 }
 
 @Composable
