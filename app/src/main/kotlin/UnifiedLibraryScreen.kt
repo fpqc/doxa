@@ -59,7 +59,6 @@ import io.github.fpqc.doxa.data.AudiobookImporter
 import io.github.fpqc.doxa.audiobook.AudiobookController
 import io.github.fpqc.doxa.audiobook.BookTtsAudiobookController
 import io.github.fpqc.doxa.audiobook.ListenOverlayHost
-import io.github.fpqc.doxa.shared.AnnotationExportFormat
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
 import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance
 import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
@@ -202,7 +201,6 @@ fun UnifiedLibraryScreen(
     var showSelectedBookInfo by rememberSaveable { mutableStateOf(false) }
     var selectedBookForInfo by remember { mutableStateOf<RecentFileItem?>(null) }
     var pendingSaveOriginalItem by remember { mutableStateOf<RecentFileItem?>(null) }
-    var pendingAnnotationExportText by remember { mutableStateOf<String?>(null) }
     var showAnnotationExportFormatDialogFor by remember { mutableStateOf<RecentFileItem?>(null) }
     var showAudiobookAddSheet by rememberSaveable { mutableStateOf(false) }
     var audiobookPlayerItem by remember { mutableStateOf<AudiobookUiItem?>(null) }
@@ -311,34 +309,7 @@ fun UnifiedLibraryScreen(
             sftp?.client?.export(item, destination)
         }
     }
-    val saveMarkdownAnnotationsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(AnnotationExportFormat.MARKDOWN.mimeType)
-    ) { destination ->
-        val contents = pendingAnnotationExportText
-        pendingAnnotationExportText = null
-        if (destination != null && contents != null) viewModel.saveAnnotationExport(contents, destination)
-    }
-    val saveTextAnnotationsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(AnnotationExportFormat.TEXT.mimeType)
-    ) { destination ->
-        val contents = pendingAnnotationExportText
-        pendingAnnotationExportText = null
-        if (destination != null && contents != null) viewModel.saveAnnotationExport(contents, destination)
-    }
-    val saveJsonAnnotationsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(AnnotationExportFormat.JSON.mimeType)
-    ) { destination ->
-        val contents = pendingAnnotationExportText
-        pendingAnnotationExportText = null
-        if (destination != null && contents != null) viewModel.saveAnnotationExport(contents, destination)
-    }
-    val saveCsvAnnotationsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(AnnotationExportFormat.CSV.mimeType)
-    ) { destination ->
-        val contents = pendingAnnotationExportText
-        pendingAnnotationExportText = null
-        if (destination != null && contents != null) viewModel.saveAnnotationExport(contents, destination)
-    }
+    LibraryAnnotationPicker(viewModel)
 
     fun launchDocumentPicker(onUnavailable: () -> Unit = {}, launch: () -> Unit) {
         try {
@@ -346,26 +317,6 @@ fun UnifiedLibraryScreen(
         } catch (_: ActivityNotFoundException) {
             onUnavailable()
             viewModel.showBanner(context.getString(R.string.document_picker_unavailable), isError = true)
-        }
-    }
-
-    fun exportAnnotations(item: RecentFileItem, format: AnnotationExportFormat) {
-        viewModel.prepareAnnotationExport(item, format) { prepared ->
-            pendingAnnotationExportText = prepared.contents
-            when (format) {
-                AnnotationExportFormat.MARKDOWN -> launchDocumentPicker(
-                    onUnavailable = { pendingAnnotationExportText = null }
-                ) { saveMarkdownAnnotationsLauncher.launch(prepared.fileName) }
-                AnnotationExportFormat.TEXT -> launchDocumentPicker(
-                    onUnavailable = { pendingAnnotationExportText = null }
-                ) { saveTextAnnotationsLauncher.launch(prepared.fileName) }
-                AnnotationExportFormat.JSON -> launchDocumentPicker(
-                    onUnavailable = { pendingAnnotationExportText = null }
-                ) { saveJsonAnnotationsLauncher.launch(prepared.fileName) }
-                AnnotationExportFormat.CSV -> launchDocumentPicker(
-                    onUnavailable = { pendingAnnotationExportText = null }
-                ) { saveCsvAnnotationsLauncher.launch(prepared.fileName) }
-            }
         }
     }
 
@@ -1134,7 +1085,7 @@ fun UnifiedLibraryScreen(
             onDismiss = { showAnnotationExportFormatDialogFor = null },
             onExport = { format ->
                 showAnnotationExportFormatDialogFor = null
-                exportAnnotations(item, format)
+                viewModel.prepareAnnotationExport(item, format)
             }
         )
     }

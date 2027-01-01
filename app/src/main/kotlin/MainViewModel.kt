@@ -1899,39 +1899,34 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    data class PreparedAnnotationExport(
-        val fileName: String,
-        val contents: String
-    )
+    internal val annotationExports = LibraryAnnotationExports()
 
-    fun prepareAnnotationExport(
-        item: RecentFileItem,
-        format: AnnotationExportFormat,
-        onReady: (PreparedAnnotationExport) -> Unit
-    ) {
+    internal fun prepareAnnotationExport(item: RecentFileItem, format: AnnotationExportFormat) {
         viewModelScope.launch {
-            _internalState.update {
-                it.copy(isLoading = true, bannerMessage = BannerMessage(appContext.getString(R.string.banner_exporting_annotations)))
-            }
-            try {
-                val latestItem = bookStore.getFileByBookId(item.bookId) ?: item
-                val document = buildAnnotationExportDocument(latestItem)
-                val exportText = AnnotationExportFormatter.render(document, format)
-                if (exportText.isBlank()) {
-                    showBanner(appContext.getString(R.string.banner_no_annotations_to_export), isError = true)
-                    return@launch
+            annotationExports.prepare {
+                _internalState.update {
+                    it.copy(isLoading = true, bannerMessage = BannerMessage(appContext.getString(R.string.banner_exporting_annotations)))
                 }
-                onReady(
-                    PreparedAnnotationExport(
-                        fileName = AnnotationExportFormatter.suggestedFileName(document.bookTitle, format),
-                        contents = exportText
+                try {
+                    val latestItem = bookStore.getFileByBookId(item.bookId) ?: item
+                    val document = buildAnnotationExportDocument(latestItem)
+                    val text = AnnotationExportFormatter.render(document, format)
+                    if (text.isBlank()) {
+                        showBanner(appContext.getString(R.string.banner_no_annotations_to_export), isError = true)
+                        return@prepare null
+                    }
+                    LibraryAnnotationExports.Request(
+                        format, AnnotationExportFormatter.suggestedFileName(document.bookTitle, format), text
                     )
-                )
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to prepare annotation export")
-                showBanner(appContext.getString(R.string.error_exporting_annotations, e.localizedMessage ?: e.message.orEmpty()), isError = true)
-            } finally {
-                _internalState.update { it.copy(isLoading = false) }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to prepare annotation export")
+                    showBanner(appContext.getString(R.string.error_exporting_annotations, e.localizedMessage ?: e.message.orEmpty()), isError = true)
+                    null
+                } finally {
+                    _internalState.update { it.copy(isLoading = false) }
+                }
             }
         }
     }
