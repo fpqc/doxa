@@ -10,8 +10,11 @@ class PdfReleaseRulesTest {
     fun `release rules keep pdf reader and pdfium internals`() {
         val rules = readProguardRules()
 
-        assertTrue(rules.contains("-keep class io.github.fpqc.doxa.pdf.PdfViewerScreenKt"))
-        assertTrue(rules.contains("-keep class io.github.fpqc.doxa.pdf.PdfPageComposableKt"))
+        for (facade in listOf("PdfViewerScreenKt", "PdfViewerOverlaysKt", "PdfPageComposableKt")) {
+            val prefix = "-keep class io.github.fpqc.doxa.pdf.$facade"
+            assertTrue("$facade must be kept", "$prefix { *; }" in rules.lines())
+            assertTrue("$facade generated classes must be kept", "$prefix\$* { *; }" in rules.lines())
+        }
         assertTrue(rules.contains("-keep class io.legere.pdfiumandroid.**"))
         assertTrue(rules.contains("-keep class io.github.fpqc.doxa.pdf.NativePdfiumBridge"))
     }

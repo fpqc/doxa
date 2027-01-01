@@ -2547,6 +2547,7 @@ Lio/github/fpqc/doxa/pdf/PdfRichTextRepository;
 Lio/github/fpqc/doxa/pdf/PdfSplitReaderScreenKt;
 Lio/github/fpqc/doxa/pdf/PdfUserHighlight;
 Lio/github/fpqc/doxa/pdf/PdfUserHighlightSharedAdapterKt;
+Lio/github/fpqc/doxa/pdf/PdfViewerOverlaysKt;
 Lio/github/fpqc/doxa/pdf/PdfViewerPane;
 Lio/github/fpqc/doxa/pdf/PdfViewerScreenKt;
 Lio/github/fpqc/doxa/pdf/PdfiumCoreProvider;

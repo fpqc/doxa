@@ -60,11 +60,13 @@
 -keep class io.github.fpqc.doxa.epubreader.EpubReaderScreenKt { *; }
 -keep class io.github.fpqc.doxa.epubreader.EpubReaderScreenKt$* { *; }
 
-# The PDF reader is another very large Compose surface. Keeping its file facade
+# The PDF reader is another very large Compose surface. Keeping its file facades
 # out of release optimizer folding avoids ART's compiler instruction-limit path
 # and preserves the private pdfium wrapper fields read for native pointer access.
 -keep class io.github.fpqc.doxa.pdf.PdfViewerScreenKt { *; }
 -keep class io.github.fpqc.doxa.pdf.PdfViewerScreenKt$* { *; }
+-keep class io.github.fpqc.doxa.pdf.PdfViewerOverlaysKt { *; }
+-keep class io.github.fpqc.doxa.pdf.PdfViewerOverlaysKt$* { *; }
 -keep class io.github.fpqc.doxa.pdf.PdfPageComposableKt { *; }
 -keep class io.github.fpqc.doxa.pdf.PdfPageComposableKt$* { *; }
 -keep class io.legere.pdfiumandroid.** { *; }
