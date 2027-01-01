@@ -47,8 +47,11 @@ from pathlib import Path
 
 
 DEXDUMP = Path(sys.argv[1])
-TARGET_PREFIX = "Lio/github/fpqc/doxa/pdf/PdfViewerScreenKt"
-TARGET_CLASS = "Lio/github/fpqc/doxa/pdf/PdfViewerScreenKt;"
+# R8 can inline or merge an entire family of lambdas. Enforce every limit
+# on the combined output, and require evidence of both kinds of generated code.
+PREFIXES = ("Lio/github/fpqc/doxa/pdf/PdfViewerScreenKt", "Lio/github/fpqc/doxa/pdf/PdfViewerOverlaysKt")
+TARGET_CLASSES = {prefix + ";" for prefix in PREFIXES}
+SYNTHETIC_PREFIXES = tuple(prefix + "$$ExternalSyntheticLambda" for prefix in PREFIXES)
 MAX_CAPTURE_FIELDS = 200
 MAX_LAMBDA_REGISTERS = 240
 
@@ -125,25 +128,25 @@ for raw_line in DEXDUMP.read_text(errors="replace").splitlines():
 synthetic_fields = [
     (count, class_name)
     for class_name, count in class_fields.items()
-    if class_name.startswith(TARGET_PREFIX + "$$ExternalSyntheticLambda")
+    if class_name.startswith(SYNTHETIC_PREFIXES)
 ]
 target_lambdas = [
     row
     for row in methods
-    if row[0] == TARGET_CLASS and "$lambda" in row[1]
+    if row[0] in TARGET_CLASSES and "$lambda" in row[1]
 ]
 synthetic_ctors = [
     row
     for row in methods
-    if row[0].startswith(TARGET_PREFIX + "$$ExternalSyntheticLambda")
+    if row[0].startswith(SYNTHETIC_PREFIXES)
     and row[1] == "<init>"
 ]
 surface_methods = [
     row
     for row in methods
-    if row[0] == TARGET_CLASS
+    if row[0] in TARGET_CLASSES
     and row[1]
-    in {"PdfViewerSurfaceContent", "PdfViewerPaginationPage", "PdfViewerReaderSurface"}
+    in {"PdfViewerScreenOverlays", "PdfViewerSurfaceContent", "PdfViewerPaginationPage", "PdfViewerReaderSurface"}
 ]
 
 failures: list[str] = []
@@ -154,7 +157,7 @@ if synthetic_fields:
             f"{max_class} captures {max_fields} fields (limit {MAX_CAPTURE_FIELDS})"
         )
 else:
-    failures.append("no PdfViewerScreenKt R8 lambda classes found in the APK")
+    failures.append("no PDF viewer R8 lambda classes found in the APK")
 
 if target_lambdas:
     max_lambda = max(target_lambdas, key=lambda row: row[3])
@@ -163,7 +166,7 @@ if target_lambdas:
             f"{max_lambda[1]} uses {max_lambda[3]} registers (limit {MAX_LAMBDA_REGISTERS})"
         )
 else:
-    failures.append("no PdfViewerScreenKt lambda methods found in the APK")
+    failures.append("no PDF viewer lambda methods found in the APK")
 
 for class_name, method_name, descriptor, _ in synthetic_ctors:
     slots = descriptor_parameter_slots(descriptor)
@@ -179,9 +182,9 @@ if not synthetic_fields or not target_lambdas:
 
 max_fields, max_class = max(synthetic_fields)
 max_lambda = max(target_lambdas, key=lambda row: row[3])
-print(f"PdfViewerScreenKt R8 lambda classes: {len(synthetic_fields)}")
+print(f"PDF viewer R8 lambda classes: {len(synthetic_fields)}")
 print(f"max captured fields: {max_fields} ({max_class})")
-print(f"max PdfViewerScreenKt lambda registers: {max_lambda[3]} ({max_lambda[1]})")
+print(f"max PDF viewer lambda registers: {max_lambda[3]} ({max_lambda[1]})")
 for _, method_name, _, registers in surface_methods:
     print(f"{method_name} registers: {registers}")
 
@@ -190,5 +193,5 @@ if failures:
         print(f"FAIL: {failure}", file=sys.stderr)
     sys.exit(1)
 
-print("PASS: PdfViewerScreen generated lambda descriptors stay below verifier-safe limits")
+print("PASS: PDF viewer generated lambda descriptors stay below verifier-safe limits")
 PY

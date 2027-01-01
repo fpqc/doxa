@@ -10,6 +10,7 @@ reader lambdas comfortably below those limits.
 
 from __future__ import annotations
 
+import re
 import struct
 import sys
 from dataclasses import dataclass
@@ -174,22 +175,34 @@ def fail(messages: list[str]) -> None:
 
 
 class_path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_CLASS
-if not class_path.is_file():
-    fail([f"compiled class not found: {class_path}"])
-if not SOURCE.is_file():
-    fail([f"source file not found: {SOURCE}"])
 
-try:
-    methods = read_methods(class_path.read_bytes())
-except (IndexError, ValueError, struct.error) as error:
-    fail([f"could not parse {class_path}: {error}"])
+
+def compiled_methods(path: Path) -> list[MethodInfo]:
+    if not path.is_file():
+        fail([f"compiled class not found: {path}"])
+    try:
+        return read_methods(path.read_bytes())
+    except (IndexError, ValueError, struct.error) as error:
+        fail([f"could not parse {path}: {error}"])
+
+
+screen_methods = compiled_methods(class_path)
+overlay_methods = compiled_methods(class_path.with_name("PdfViewerOverlaysKt.class"))
+methods = screen_methods + overlay_methods
+for path in (SOURCE, SOURCE.with_name("PdfViewerOverlays.kt")):
+    if not path.is_file():
+        fail([f"source file not found: {path}"])
 
 source = SOURCE.read_text(encoding="utf-8")
-state_start = source.find("private class PdfViewerSurfaceState(scope: CoroutineScope) {")
-state_end = source.find("private class PdfViewerMutableValue", state_start)
-if state_start < 0 or state_end < 0:
+state = re.search(
+    r"^(?:private|internal) class PdfViewerSurfaceState\(scope: CoroutineScope\) \{"
+    r".*?^(?:private|internal) class PdfViewerMutableValue\b",
+    source,
+    re.MULTILINE | re.DOTALL,
+)
+if state is None:
     fail(["could not locate PdfViewerSurfaceState boundaries"])
-state_source = source[state_start:state_end]
+state_source = state.group()
 if "Any?" in state_source:
     fail(["PdfViewerSurfaceState still contains an untyped Any? bridge field"])
 
@@ -228,7 +241,10 @@ for toolbar_name in (
             ]
         )
 
-methods_by_name = {method.name: method for method in methods}
+# Keep the entry-point checks tied to their owners so a same-named helper
+# in the other file cannot mask an accidentally dropped method.
+methods_by_name = {method.name: method for method in screen_methods if method.name != "PdfViewerScreenOverlays"}
+methods_by_name.update({method.name: method for method in overlay_methods if method.name == "PdfViewerScreenOverlays"})
 entry_names = (
     "PdfViewerScreen",
     "PdfViewerDocumentSetup",
@@ -253,16 +269,19 @@ for name in entry_names:
     method = methods_by_name.get(name)
     if method is None:
         failures.append(f"missing compiled reader method {name}")
-    elif method.code_bytes > MAX_READER_METHOD_CODE_BYTES:
+
+# Include extracted helpers, even when the method name no longer starts with PdfViewer.
+for method in methods:
+    if method.code_bytes > MAX_READER_METHOD_CODE_BYTES:
         failures.append(
-            f"{name} has {method.code_bytes} JVM code bytes "
+            f"{method.name} has {method.code_bytes} JVM code bytes "
             f"(limit {MAX_READER_METHOD_CODE_BYTES})"
         )
 
 lambda_methods = [
     method
     for method in methods
-    if method.name.startswith(("PdfViewer", *entry_names)) and "$lambda$" in method.name
+    if "$lambda$" in method.name
 ]
 for method in lambda_methods:
     slots = descriptor_parameter_slots(method.descriptor)

@@ -39,7 +39,7 @@ if (surfaceState.navBarHeight.value == 0) return
 
 
 class PdfSurfaceTest(unittest.TestCase):
-    def check_source(self, source):
+    def check_source(self, source, overlay=""):
         with tempfile.TemporaryDirectory() as folder:
             script = Path(__file__).with_name("check_pdf_viewer_surface_state.py")
             copy = Path(folder) / "tools/scripts" / script.name
@@ -48,12 +48,30 @@ class PdfSurfaceTest(unittest.TestCase):
             viewer = Path(folder) / "app/src/main/kotlin/pdf/PdfViewerScreen.kt"
             viewer.parent.mkdir(parents=True)
             viewer.write_text(source, encoding="utf-8")
+            if overlay is not None:
+                viewer.with_name("PdfViewerOverlays.kt").write_text(overlay, encoding="utf-8")
             return subprocess.run([sys.executable, str(copy)], text=True, capture_output=True)
 
     def test_state_handles_and_wrapped_selection(self):
         result = self.check_source(SOURCE)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn("surface assignments: 10", result.stdout)
+
+    def test_internal_bridge_and_overlay_share_the_contract(self):
+        source = SOURCE.replace("private class", "internal class")
+        assignment = "surfaceState.density.value = density"
+        valid = self.check_source(source.replace(assignment, ""), assignment)
+        self.assertEqual(0, valid.returncode, valid.stderr)
+        for overlay, error in (
+            (None, "source file not found"),
+            ("surfaceState.density = density", "PdfViewerOverlays.kt:1: write density.value"),
+            ("val bad = surfaceState.verticalFooterHeight as MutableState<Dp>", "read/cast as"),
+            ("surfaceState.selectionStyleSnapshot = plainValue()", "declared as mutable but assigned"),
+        ):
+            with self.subTest(overlay=overlay):
+                result = self.check_source(source, overlay)
+                self.assertEqual(1, result.returncode)
+                self.assertIn(error, result.stderr)
 
     def test_invalid_bindings(self):
         for old, new, error in (

@@ -102,12 +102,12 @@ try:
     class_start = next(
         index
         for index, line in enumerate(lines)
-        if line.strip() == "private class PdfViewerSurfaceState(scope: CoroutineScope) {"
+        if re.fullmatch(r"(?:private|internal) class PdfViewerSurfaceState\(scope: CoroutineScope\) \{", line.strip())
     )
     class_end = next(
         index
         for index in range(class_start + 1, len(lines))
-        if lines[index].startswith("private class PdfViewerMutableValue")
+        if re.match(r"(?:private|internal) class PdfViewerMutableValue\b", lines[index])
     )
 except StopIteration:
     fail(["could not locate PdfViewerSurfaceState boundaries"])
@@ -141,6 +141,20 @@ for expected, names in (("state", MUTABLE_SLOTS), ("readonly", VIEWPORT_STATES))
     if missing:
         fail([f"expected {expected} bridge fields: " + ", ".join(missing)])
 
+# Declarations live in the host. Both files must obey the same bridge contract.
+overlays = SOURCE.with_name("PdfViewerOverlays.kt")
+if not overlays.is_file():
+    fail([f"source file not found: {overlays}"])
+overlay_start = len(lines) + 2
+lines.extend(["", *overlays.read_text(encoding="utf-8").splitlines()])
+
+
+def location(number: int) -> str:
+    if number >= overlay_start:
+        return f"{overlays.name}:{number - overlay_start + 1}"
+    return f"{SOURCE.name}:{number}"
+
+
 assignments: dict[str, list[Assignment]] = defaultdict(list)
 assignment_pattern = re.compile(
     r"\bsurfaceState\.(?P<name>\w+)(?P<slot>\.value)?\s*=(?!=)\s*(?P<rhs>.*)$"
@@ -156,11 +170,11 @@ for line_number, line in enumerate(lines, 1):
         rhs = lines[line_number].strip()
     if match.group("slot"):
         if field and field.kind != "state":
-            fail([f"line {line_number}: cannot write .value of {property_name} ({field.kind})"])
+            fail([f"{location(line_number)}: cannot write .value of {property_name} ({field.kind})"])
         kind = "state"
     else:
         if property_name in MUTABLE_SLOTS:
-            fail([f"line {line_number}: write {property_name}.value without replacing the state"])
+            fail([f"{location(line_number)}: write {property_name}.value without replacing the state"])
         kind = assignment_kind(rhs, field.kind if field else "plain")
     assignments[property_name].append(
         Assignment(line=line_number, kind=kind, rhs=rhs)
@@ -210,7 +224,7 @@ for property_name, values in sorted(assignments.items()):
     categories = {value.kind for value in values}
     if categories != {field.kind}:
         locations = ", ".join(
-            f"line {value.line} ({value.kind})" for value in values
+            f"{location(value.line)} ({value.kind})" for value in values
         )
         failures.append(
             f"{property_name} declared as {field.kind} but assigned as {locations}"
