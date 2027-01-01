@@ -39,9 +39,6 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
-import androidx.compose.animation.core.tween
-import io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle
-import io.github.fpqc.doxa.shared.ui.PageTurnStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -88,7 +85,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.util.UnstableApi
@@ -468,25 +464,7 @@ internal fun EpubReaderHost(
         }
     }
 
-    val fallbackSearcher = remember(epubBook, replacements) {
-        createEpubSearcher(
-            epubBook = epubBook,
-            replacementPreferences = { replacements.text.value },
-            replacementFileId = bookId,
-            nativeText = { index ->
-                paginator?.getChapterTextBlocks(index)?.map { it.content.text }
-            },
-        )
-    }
-
-    val epubSearcher = remember(fallbackSearcher) {
-        suspend fun runSearch(query: String): List<io.github.fpqc.doxa.shared.SearchResult> {
-            val book = snapshotFlow { paginator as? BookPaginator }.first { it != null }
-            return book?.layoutSources?.searchVisible(query) ?: fallbackSearcher(query)
-        }
-        ::runSearch
-    }
-    val search = rememberBookSearch(readerCacheBookId, scope, epubSearcher)
+    val search = rememberReaderSearch(bookId, epubBook, layoutSession, replacements, scope)
     val searchState = search.state
     val pageWaitState = if (currentRenderMode == RenderMode.PAGINATED) pageWait(
         isPagerInitialized, navigation.isPaginatedReconfigurationRestoring,
@@ -536,8 +514,6 @@ internal fun EpubReaderHost(
 
     fun isActiveReaderTtsForCurrentBook(): Boolean = ttsState.isReaderSpeechFor(bookId, epubBook.title)
 
-    fun activeSpeechSource(): Int? = ttsState.chapterIndex ?: speechSession.pendingSource
-
     val speechTracking = remember(speechSession, speechFollow, epubBook, locatorConverter, bookPosition) {
         EpubSpeechTracking(speechSession, speechFollow, epubBook, locatorConverter, bookPosition)
     }
@@ -585,25 +561,10 @@ internal fun EpubReaderHost(
     }
 
     val syncController = speechSession.sync
-    val syncLifecycle = LocalLifecycleOwner.current.lifecycle
-    fun readerVisible() = syncLifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
-        (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
-
-    fun controlsVisible() = showBars || searchState.isSearchActive || navigation.showFormatAdjustmentBars
-
-    fun visibleSpeechPosition(): SpeechPosition = when {
-        currentRenderMode == RenderMode.PAGINATED -> SpeechPosition.Page(viewport.spreadToBookPage(paginatedPagerState.settledPage))
-        else -> SpeechPosition.Vertical(currentChapterIndex, nativeVerticalLocation?.firstVisibleItemIndex ?: 0,
-            nativeVerticalLocation?.firstVisibleItemScrollOffset ?: 0)
-    }
-
-    fun enterSyncedReading() {
-        if (syncSpeechOnTurn) {
-            showBars = false
-            navigation.showFormatAdjustmentBars = false
-            search.close()
-        }
-    }
+    val speechSurface = EpubSpeechSurface(
+        viewport, navigation, search, speechSession, speechFollow, speechState,
+        LocalLifecycleOwner.current.lifecycle, context,
+    )
 
     BindSpeechProjection(bookId, paginator as? BookPaginator, speechBook, replacements.speech)
 
@@ -615,11 +576,11 @@ internal fun EpubReaderHost(
     fun startTts() {
         scrollSession.stop()
         speechFollow.start()
-        enterSyncedReading()
+        speechSurface.enterSyncedReading()
         Timber.d("TTS button clicked: Starting TTS")
 
         val request = requestReaderSpeech()
-        speechSession.begin(request, if (syncSpeechOnTurn) visibleSpeechPosition() else null)
+        speechSession.begin(request, if (syncSpeechOnTurn) speechSurface.position() else null)
         scope.launch { speechStarts.page(request) }
     }
 
@@ -642,7 +603,7 @@ internal fun EpubReaderHost(
             if (retarget && !PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return@requestSpeechPermission
             speechFollow.start()
             val request = if (retarget) ReaderSpeechRequests.next() else requestReaderSpeech()
-            enterSyncedReading()
+            speechSurface.enterSyncedReading()
             speechStarts.selection(scope, request, passage)
         }
 
@@ -651,8 +612,8 @@ internal fun EpubReaderHost(
 
     val applySync = rememberEpubSyncCommands(
         bookId, epubBook.title, syncController, permissionStart, speechFollow.syncState,
-        syncLifecycle, ttsController, speechState, ::readerVisible, ::controlsVisible,
-        ::visibleSpeechPosition, ::enterSyncedReading, speechStarts::page,
+        speechSurface.lifecycle, ttsController, speechState, speechSurface::readerVisible, speechSurface::controlsVisible,
+        speechSurface::position, speechSurface::enterSyncedReading, speechStarts::page,
     ) { passage ->
         startTtsFromSelectionPaginated(
             passage.cfi, passage.offset, passage.chapter, passage.wholeChunk, retarget = true,
@@ -661,78 +622,11 @@ internal fun EpubReaderHost(
 
     val turns = rememberManualPageTurns(
         viewport, paginatedJump, rsvpPages, syncController, applySync, latestBrowseAway,
-    ) { syncSpeechOnTurn && readerVisible() && !controlsVisible() }
+    ) { syncSpeechOnTurn && speechSurface.readerVisible() && !speechSurface.controlsVisible() }
 
-    val readerStyle = LocalPageTurnStyle.current?.style
-    val turnStyle = if (ReaderExperiments.composeContent) ReaderExperiments.pager.style(readerStyle) else readerStyle
-    val turnDuration = when {
-        turnStyle != PageTurnStyle.PLAY_BOOKS -> 700
-        isTwoPageSpread -> 250
-        else -> 400
-    }
-    fun canTurnReaderPage() = canTurnPaginatedPage(isPagerInitialized, navigation.isPaginatedReconfigurationRestoring)
+    val turnReaderPage = turns.pageAction(viewport, navigation, prefs, motionPolicy)
 
-    val turnReaderPage: suspend (Int, Boolean) -> Unit = turn@{ target, tap ->
-        if (!canTurnReaderPage() || target == paginatedPagerState.currentPage) return@turn
-        val turn = turns.begin()
-        try {
-            val animateTurn = motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)
-            if (paginatedJump.present(target, if (animateTurn) turnDuration else 0)) return@turn
-            if (animateTurn) {
-                val singlePageTap = tap && !isTwoPageSpread && paginatedJump.pageForSlot == null
-                // Submit a stationary frame during the tween's initial zero-offset tick.
-                if (singlePageTap) view.invalidate()
-                paginatedPagerState.animateScrollToPage(target, animationSpec = tween(turnDuration))
-            } else paginatedPagerState.scrollToPage(target)
-        } finally {
-            turns.finish(turn)
-        }
-    }
-
-    fun automaticSpeechActive() = syncSpeechOnTurn && readerVisible() && !controlsVisible() &&
-        currentRenderMode == RenderMode.PAGINATED && !syncController.suppressPlayback
-
-    TtsSessionObserver(
-        syncActive = ::automaticSpeechActive,
-        ttsController = ttsController,
-        bookId = bookId,
-        paginator = paginator,
-        pagerState = paginatedPagerState,
-        onEnded = {
-            speechSession.ended()
-            applySync(SyncEvent.Stop)
-        },
-        isTwoPageSpread = isTwoPageSpread,
-    )
-
-    TtsHighlightHandler(
-        follow = speechFollow.followsPages(showBars) && isActiveReaderTtsForCurrentBook(),
-        beforeFollow = follow@{ target ->
-            val from = paginatedPagerState.currentPage
-            val book = paginator as? BookPaginator ?: return@follow true
-            if (target <= from + 1 || !ttsState.advancingSpeech() || !automaticSpeechActive()) return@follow true
-            val request = ReaderSpeechRequests.current()
-            var paused = false
-            val active = { ReaderSpeechRequests.valid(request) && automaticSpeechActive() }
-            val finished = dwellOnIllustrations(from + 1 until target, active, {
-                book.firstSpeechOnSpread(it, isTwoPageSpread) == null
-            }) {
-                if (!paused) ttsController.syncTransport(bookId, play = false)
-                paused = true
-                paginatedPagerState.scrollToPage(it)
-            }
-            if (finished && paused) ttsController.syncTransport(bookId, play = true)
-            finished
-        },
-        manualSpeechTurnActive = { syncController.state.phase is SyncPhase.Turning ||
-            syncController.state.phase is SyncPhase.Waiting || (syncSpeechOnTurn && showBars) },
-        ttsState = ttsState,
-        currentRenderMode = currentRenderMode,
-        paginator = paginator,
-        pagerState = paginatedPagerState,
-        ttsChapterIndex = activeSpeechSource(),
-        isTwoPageSpread = isTwoPageSpread,
-    )
+    speechSurface.Observe(ttsController, epubBook.title, applySync)
 
     val narration = rememberEpubNarration(
         bookId, epubBook, uiState.selectedEpubUri, paginatorState, currentChapterIndexState,
@@ -753,7 +647,7 @@ internal fun EpubReaderHost(
     speechTracking.Locate(ttsState, viewport, navigation)
 
     ReaderPositionEffects(
-        syncLifecycle, scope,
+        speechSurface.lifecycle, scope,
         ReaderLifecycleActions(
             followsSpeech = followsSpeech && isActiveReaderTtsForCurrentBook(),
             flush = pages::flush,
@@ -922,7 +816,7 @@ internal fun EpubReaderHost(
     val selectOverviewPage = paginatedJump.rememberOverviewSelection(paginator) { spread ->
         if (!showBars) return@rememberOverviewSelection
         showBars = false
-        if (syncSpeechOnTurn && readerVisible()) {
+        if (syncSpeechOnTurn && speechSurface.readerVisible()) {
             applySync(SyncEvent.Close(SpeechPosition.Page(viewport.spreadToBookPage(spread)), selected = true))
         }
     }

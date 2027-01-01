@@ -1,6 +1,11 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.ui.platform.LocalView
+import io.github.fpqc.doxa.shared.ReaderMotionPolicy
+import io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle
+import io.github.fpqc.doxa.shared.ui.PageTurnStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -114,4 +119,43 @@ internal fun rememberManualPageTurns(
         }
     }
     return turns
+}
+
+/** Both input paths hold the same turn through animation, interruption and settlement. */
+@Composable
+internal fun ManualPageTurns.pageAction(
+    viewport: EpubViewport,
+    navigation: EpubReaderNavigationState,
+    prefs: EpubReaderReadingPrefsState,
+    motionPolicy: ReaderMotionPolicy,
+): suspend (Int, Boolean) -> Unit {
+    val view = LocalView.current
+    val paginatedPagerState = viewport.paginatedPagerState
+    val paginatedJump = viewport.paginatedJump
+    val isTwoPageSpread = viewport.isTwoPageSpread
+    val readerStyle = LocalPageTurnStyle.current?.style
+    val turnStyle = if (ReaderExperiments.composeContent) ReaderExperiments.pager.style(readerStyle) else readerStyle
+    val turnDuration = when {
+        turnStyle != PageTurnStyle.PLAY_BOOKS -> 700
+        isTwoPageSpread -> 250
+        else -> 400
+    }
+    fun canTurnReaderPage() = canTurnPaginatedPage(viewport.layout.initialized, navigation.isPaginatedReconfigurationRestoring)
+
+    return turn@{ target, tap ->
+        if (!canTurnReaderPage() || target == paginatedPagerState.currentPage) return@turn
+        val turn = begin()
+        try {
+            val animateTurn = motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)
+            if (paginatedJump.present(target, if (animateTurn) turnDuration else 0)) return@turn
+            if (animateTurn) {
+                val singlePageTap = tap && !isTwoPageSpread && paginatedJump.pageForSlot == null
+                // Submit a stationary frame during the tween's initial zero-offset tick.
+                if (singlePageTap) view.invalidate()
+                paginatedPagerState.animateScrollToPage(target, animationSpec = tween(turnDuration))
+            } else paginatedPagerState.scrollToPage(target)
+        } finally {
+            finish(turn)
+        }
+    }
 }
