@@ -24,12 +24,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -37,8 +36,7 @@ import timber.log.Timber
 /**
  * Process-wide owner of Listen's publisher-narration session.
  *
- * The Listen player sheet is transient — collapsing it destroys the sheet's
- * controller — but narration must keep playing like any audiobook. So the
+ * Collapsing the Listen sheet stops its UI collectors while narration continues. The
  * overlay engine and its session live here, keyed to one book at a time, and
  * every [BookTtsAudiobookController] delegates to the holder instead of
  * owning an engine. Reopening a book reuses its live session; only an
@@ -131,7 +129,7 @@ class ListenOverlayHost private constructor(context: Context) {
     private var lastSpineItem: Int? = null
     private var baseProgress: BookTtsListeningProgressEntity? = null
 
-    val ui: StateFlow<OverlayUi> = combine(playback, _progress, _chapterIndex, _book, _transcript) {
+    val ui: Flow<OverlayUi> = combine(playback, _progress, _chapterIndex, _book, _transcript) {
             state: SharedMediaOverlayPlaybackState,
             progress: BookTtsListeningProgressEntity?,
             chapter: Int,
@@ -151,7 +149,7 @@ class ListenOverlayHost private constructor(context: Context) {
             transcriptBookId = transcript.bookId,
             transcriptChapterIndex = transcript.chapterIndex,
         )
-    }.stateIn(scope, SharingStarted.Eagerly, OverlayUi())
+    }
 
     init {
         engine.setSpeed(_speed.value)
