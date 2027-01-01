@@ -5911,11 +5911,6 @@ private class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var currentPdfSearchResult: PdfViewerMutableValue<SearchResult?>
     lateinit var annotationDock: PdfDockMotion
     lateinit var textDock: PdfDockMotion
-    // Last measured root-space rects of both dock boxes (null while dragging
-    // or before first layout): the overlap solver uses them so a dropped
-    // dock never covers the other dock.
-    var annotationDockMeasuredRect: Rect? by androidx.compose.runtime.mutableStateOf(null)
-    var textDockMeasuredRect: Rect? by androidx.compose.runtime.mutableStateOf(null)
     var highlighterPalette: List<Color> by androidx.compose.runtime.mutableStateOf(emptyList())
     var penPalette: List<Color> by androidx.compose.runtime.mutableStateOf(emptyList())
     var activeToolThickness: Float by androidx.compose.runtime.mutableStateOf(0f)
@@ -8612,7 +8607,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                         .then(glideModifier)
                         .onGloballyPositioned {
                             if (!isDockDragging) {
-                                surfaceState.annotationDockMeasuredRect =
+                                surfaceState.annotationDock.measuredRect =
                                     Rect(it.localToRoot(Offset.Zero), it.size.toSize())
                             }
                         }
@@ -8626,7 +8621,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                     boxMaxHeightFloat - annotationNavBottomPx, dockOverlapGapPx,
                                 )
                                 val landed = drop.place(
-                                    target, dockOffset, size, surfaceState.textDockMeasuredRect,
+                                    target, dockOffset, size, surfaceState.textDock.measuredRect,
                                     isPdfTextDockSideDocked(textDockLocation) && !isTextDockDragging,
                                 )
                                 dock.settle(coroutineScope, target, landed)
@@ -9278,7 +9273,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfTextDo
                                 boxMaxHeightFloat - textNavBottomPx, textDockOverlapGapPx,
                             )
                             val landed = drop.place(
-                                target, textDockOffset, size, surfaceState.annotationDockMeasuredRect,
+                                target, textDockOffset, size, surfaceState.annotationDock.measuredRect,
                                 isSharedPdfAnnotationDockSide(dockLocation) && !isDockDragging,
                             )
                             dock.settle(coroutineScope, target, landed)
@@ -9363,7 +9358,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfTextDo
                     .onGloballyPositioned {
                         if (!isTextDockDragging) {
                             textDockMeasuredOffset = it.positionInParent()
-                            surfaceState.textDockMeasuredRect =
+                            surfaceState.textDock.measuredRect =
                                 Rect(it.localToRoot(Offset.Zero), it.size.toSize())
                         }
                     }

@@ -28,6 +28,10 @@ internal class PdfDockMotion(initial: DockLocation, initialOffset: Offset) {
     private val translation = Animatable(Offset.Zero, Offset.VectorConverter)
     private var motion: Job? = null
 
+    // Last settled root-space bounds. Only the other dock's release handler
+    // samples these, so layout callbacks need no Compose state writes.
+    var measuredRect: Rect? = null
+
     val location: State<DockLocation> = slot
     val offset: State<Offset> = position
     val dragging: State<Boolean> = active

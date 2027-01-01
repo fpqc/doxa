@@ -2,6 +2,7 @@ package io.github.fpqc.doxa.pdf
 
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.CoroutineScope
@@ -66,10 +67,26 @@ class PdfDockMotionTest {
         assertEquals(DockLocation.BOTTOM, dock.dropTarget(720f))
     }
 
+    @Test fun wheelDropSamplesTheLastMeasurementOfItsOwnNeighbor() {
+        val neighbor = PdfDockMotion(DockLocation.TOP, Offset.Zero)
+        val otherPane = PdfDockMotion(DockLocation.TOP, Offset.Zero)
+        val drop = PdfDockDrop(500f, 960f, 64f, 880f, 80f, 160f, 20f, 944f, 8f)
+        fun place(dock: PdfDockMotion) = drop.place(
+            DockLocation.RIGHT, Offset(450f, 20f), IntSize(80, 160), dock.measuredRect, false,
+        )
+
+        neighbor.measuredRect = Rect(0f, 0f, 500f, 100f)
+        assertEquals(Offset(420f, 108f), place(neighbor))
+        assertEquals(Offset(420f, 20f), place(otherPane))
+        neighbor.measuredRect = Rect(0f, 0f, 500f, 120f)
+        assertEquals(Offset(420f, 128f), place(neighbor))
+        assertEquals(Offset(420f, 20f), place(PdfDockMotion(neighbor.location.value, neighbor.offset.value)))
+    }
+
     @Test fun wheelUsesCurrentPaneWidthAndAvoidsItsNeighbor() {
         fun place(width: Float) = PdfDockDrop(width, 960f, 64f, 880f, 80f, 160f, 20f, 944f, 8f)
             .place(DockLocation.RIGHT, Offset(450f, 20f), IntSize(80, 160),
-                androidx.compose.ui.geometry.Rect(0f, 0f, width, 100f), false)
+                Rect(0f, 0f, width, 100f), false)
         assertEquals(Offset(920f, 108f), place(1000f))
         assertEquals(Offset(420f, 108f), place(500f))
     }
