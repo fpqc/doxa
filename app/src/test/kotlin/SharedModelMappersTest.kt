@@ -219,6 +219,24 @@ class SharedModelMappersTest {
         assertSame(file, resolved.single())
     }
 
+    @Test
+    fun `tag sheet only maps selected rows and keeps missing IDs in the selection`() {
+        val tag = TagEntity(id = "tag", name = "Queued", createdAt = 1L)
+        val untouched = recentFile("other", tags = object : AbstractList<TagEntity>() {
+            override val size = 1
+            override fun get(index: Int): TagEntity = error("Read tags of an unrelated book")
+        })
+        val selected = recentFile("selected", tags = listOf(tag))
+        val state = ReaderScreenState(
+            rawLibraryFiles = listOf(untouched, selected),
+            showTagSelectionDialogFor = setOf("selected", "missing"),
+        )
+        val row = state.tagSheetBooks().single()
+        assertEquals("selected", row.id)
+        assertEquals(listOf(tag.toSharedTag()), row.tags)
+        assertEquals(setOf("selected", "missing"), state.showTagSelectionDialogFor)
+    }
+
     private fun recentFile(
         id: String,
         type: FileType = FileType.EPUB,

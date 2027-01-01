@@ -28,6 +28,7 @@ import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,7 +79,9 @@ fun MainScreen(
             SharedMobileTagSheet(
                 allTags = uiState.allTags.map { it.toSharedTag() },
                 selectedBookIds = uiState.showTagSelectionDialogFor,
-                books = uiState.rawLibraryFiles.map { it.toSharedBookItem() },
+                books = remember(uiState.rawLibraryFiles, uiState.showTagSelectionDialogFor) {
+                    uiState.tagSheetBooks()
+                },
                 onCreateAndAssign = { name ->
                     viewModel.createAndAssignTag(name, uiState.showTagSelectionDialogFor)
                 },
@@ -106,4 +109,10 @@ fun MainScreen(
             )
         }
     }
+}
+
+// The sheet reads IDs and tags only. Keep missing IDs in its selection count,
+// but do not convert unrelated books or parse reader annotations.
+internal fun ReaderScreenState.tagSheetBooks() = rawLibraryFiles.mapNotNull { book ->
+    if (book.bookId in showTagSelectionDialogFor) book.toSharedProjectionBookItem() else null
 }
