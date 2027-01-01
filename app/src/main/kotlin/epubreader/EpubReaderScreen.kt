@@ -516,7 +516,7 @@ internal fun EpubReaderHost(
     }
     DisposableEffect(annotations) { onDispose { annotations.capture() } }
 
-    var isAutoScrollCollapsed by remember { mutableStateOf(false) }
+
     var ttsOverlaySize by remember(context) { mutableStateOf(loadReaderTtsOverlaySize(context)) }
 
     val autoScroll = rememberEpubReaderAutoScrollSpeedState(context, bookId)
@@ -922,8 +922,8 @@ internal fun EpubReaderHost(
     }
 
     val isMusicianModeState = remember { mutableStateOf(loadMusicianMode(context)) }
-    var isMusicianMode by isMusicianModeState
-    var autoScrollUseSlider by remember { mutableStateOf(loadAutoScrollUseSlider(context)) }
+    val isMusicianMode by isMusicianModeState
+
 
     var isKeepScreenOn by remember { mutableStateOf(loadKeepScreenOn(context)) }
 
@@ -3370,17 +3370,6 @@ internal fun EpubReaderHost(
                     )
                 }
 
-                val autoScrollPadding = rememberAnimatedDpState(
-                    targetValue = sharedEpubOverlayPadding(bottomChromePadding, showBars),
-                    durationMillis = motionPolicy.durationMillis(200),
-                )
-
-                val alignmentBias by animateFloatAsState(
-                    targetValue = if (isAutoScrollCollapsed) 1f else 0f,
-                    animationSpec = tween(motionPolicy.durationMillis(200)),
-                    label = "AutoScrollAlignAnimation"
-                )
-
                 val pageInfoReserve = if (showBars && floatingPageInfo && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) {
                     pageInfoBarHeight
                 } else 0.dp
@@ -3459,90 +3448,38 @@ internal fun EpubReaderHost(
                         .padding(horizontal = 16.dp)
                 )
 
-                val isAutoScrollControlsVisible = scrollSession.active
-
-                AnimatedVisibility(
-                    visible = isAutoScrollControlsVisible,
-                    enter = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.EnterTransition.None
-                    } else {
-                        slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200))
-                    },
-                    exit = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.ExitTransition.None
-                    } else {
-                        slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200))
-                    },
-                    modifier = Modifier
-                        .align(BiasAlignment(alignmentBias, 1f))
-                        .animatedPadding(bottom = autoScrollPadding)
-                        .padding(horizontal = 16.dp)
-                ) {
-                    AutoScrollControls(
-                        isPlaying = scrollSession.playing,
-                        isTempPaused = scrollSession.temporarilyPaused,
-                        onPlayPauseToggle = scrollSession::toggle,
-                        speed = autoScroll.autoScrollSpeed,
-                        minSpeed = autoScroll.autoScrollMinSpeed,
-                        maxSpeed = autoScroll.autoScrollMaxSpeed,
-                        onSpeedChange = autoScroll::updateSpeed,
-                        onMinSpeedChange = autoScroll::updateMinSpeed,
-                        onMaxSpeedChange = autoScroll::updateMaxSpeed,
-                        onClose = {
-                            scrollSession.stop()
-                            showBars = true
-                        },
-                        isCollapsed = isAutoScrollCollapsed,
-                        onCollapseChange = { isAutoScrollCollapsed = it },
-                        isMusicianMode = isMusicianMode,
-                        onMusicianModeToggle = {
-                            val newMode = !isMusicianMode
-                            isMusicianMode = newMode
-                            saveMusicianMode(context, newMode)
-                            if (newMode) {
-                                showBars = false
-                                navigation.showFormatAdjustmentBars = false
-                            }
-                            Timber.d("Musician mode toggled: $newMode")
-                        },
-                        useSlider = autoScrollUseSlider,
-                        onInputModeToggle = {
-                            autoScrollUseSlider = !autoScrollUseSlider
-                            saveAutoScrollUseSlider(context, autoScrollUseSlider)
-                        },
-                        isLocalMode = autoScroll.isAutoScrollLocal,
-                        onLocalModeToggle = autoScroll::onToggleAutoScrollMode,
-                        onScrollToTop = {
-                            scrollSession.pauseTemporarily(1000L)
-                            navigation.moves.launch(scope) {
-                                if (isNativeVerticalMode) {
-                                    activeSection?.marker?.entry?.let { entry ->
-                                        val row = epubBook.tableOfContents.indexOf(entry)
-                                        if (row >= 0 && jumpToTocRow(row)) return@launch
-                                    }
-                                    val chapterIndex = currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex
-                                    val chapterStartPage = resolve {
-                                        (paginator as? BookPaginator)?.findStableSpineStartPage(chapterIndex)
-                                    }
-                                    if (chapterStartPage != null) {
-                                        // A page request is the reliable path: the native reader resolves it
-                                        // against the rendered flow, while a locator request silently fails
-                                        // when the exact block has not been materialised yet.
-                                        verticalScrollRequests.nativeVerticalLocatorScrollRequest = null
-                                        verticalScrollRequests.nativeVerticalScrollRequest = chapterStartPage
-                                        currentChapterIndex = chapterIndex
-                                    } else {
-                                        requestNativeVerticalLocatorScroll(
-                                            locator = Locator(chapterIndex, 0, 0),
-                                            fallbackChapterIndex = chapterIndex
-                                        )
-                                    }
+                EpubAutoScrollOverlay(
+                    scrollSession, autoScroll, motionPolicy, bottomChromePadding,
+                    showBarsState, isMusicianModeState, navigation,
+                    onScrollToTop = {
+                        scrollSession.pauseTemporarily(1000L)
+                        navigation.moves.launch(scope) {
+                            if (isNativeVerticalMode) {
+                                activeSection?.marker?.entry?.let { entry ->
+                                    val row = epubBook.tableOfContents.indexOf(entry)
+                                    if (row >= 0 && jumpToTocRow(row)) return@launch
+                                }
+                                val chapterIndex = currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex
+                                val chapterStartPage = resolve {
+                                    (paginator as? BookPaginator)?.findStableSpineStartPage(chapterIndex)
+                                }
+                                if (chapterStartPage != null) {
+                                    // A page request is the reliable path: the native reader resolves it
+                                    // against the rendered flow, while a locator request silently fails
+                                    // when the exact block has not been materialised yet.
+                                    verticalScrollRequests.nativeVerticalLocatorScrollRequest = null
+                                    verticalScrollRequests.nativeVerticalScrollRequest = chapterStartPage
+                                    currentChapterIndex = chapterIndex
+                                } else {
+                                    requestNativeVerticalLocatorScroll(
+                                        locator = Locator(chapterIndex, 0, 0),
+                                        fallbackChapterIndex = chapterIndex
+                                    )
                                 }
                             }
-                        },
-                        readerMotionPolicy = motionPolicy
-                    )
-                }
+                        }
+                    },
+                )
 
                 // The listen transport, stacked above the toolbar. Its stop button is the way
                 // out of the read-aloud block without leaving the book.
