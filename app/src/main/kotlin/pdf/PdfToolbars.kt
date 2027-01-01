@@ -1,6 +1,7 @@
 // PdfToolbars.kt
 package io.github.fpqc.doxa.pdf
 
+import io.github.fpqc.doxa.shared.ui.SharedReaderOverflowMenuState
 import io.github.fpqc.doxa.shared.ui.SharedReaderIcons
 import io.github.fpqc.doxa.shared.ReaderTabKind
 import io.github.fpqc.doxa.shared.readerTabKind
@@ -203,455 +204,50 @@ internal fun PdfTopBar(
                         )
 
                         if (hasTopToolbarContent) {
-                            val topToolbarScrollState = rememberScrollState()
-                            // Arrangement cannot right-align content inside a
-                            // horizontally scrollable Row (it measures itself at
-                            // content width), so the scroll row is wrapped in a
-                            // Box that aligns it to the bar's end edge. Icons
-                            // hug the right edge when they fit and scroll from
-                            // the start when they overflow.
-                            Box(
-                                modifier = Modifier.weight(0.7f),
-                                contentAlignment = Alignment.CenterEnd
-                            ) {
-                                Row(
-                                    modifier = Modifier.horizontalScroll(topToolbarScrollState),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    topToolbarTools.forEach { tool ->
-                                        when (tool) {
-                                            PdfReaderTool.THEME -> TooltipIconButton(
-                                                text = stringResource(R.string.tooltip_theme),
-                                                description = stringResource(R.string.tooltip_theme_desc),
-                                                onClick = onShowThemePanel
-                                            ) {
-                                                Icon(painterResource(id = R.drawable.palette), contentDescription = stringResource(R.string.tooltip_theme_desc), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            PdfReaderTool.BRIGHTNESS -> TooltipIconButton(
-                                                text = stringResource(R.string.reader_brightness_title),
-                                                description = stringResource(R.string.reader_brightness_system_desc),
-                                                onClick = onShowBrightnessControl
-                                            ) {
-                                                Icon(painterResource(id = R.drawable.contrast), contentDescription = stringResource(R.string.reader_brightness_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            PdfReaderTool.LOCK_PANNING -> TooltipIconButton(
-                                                text = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan) else stringResource(R.string.tooltip_lock_pan),
-                                                description = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan_desc) else stringResource(R.string.tooltip_lock_pan_desc),
-                                                onClick = onToggleScrollLock,
-                                                active = isScrollLocked,
-                                            ) {
-                                                Icon(
-                                                    if (isScrollLocked) Icons.Default.Lock else Icons.Default.LockOpen,
-                                                    contentDescription = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan) else stringResource(R.string.tooltip_lock_pan),
-                                                    tint = if (isScrollLocked) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                            PdfReaderTool.DICTIONARY -> TooltipIconButton(
-                                                text = stringResource(R.string.tooltip_dictionary),
-                                                description = stringResource(R.string.tooltip_dictionary_desc),
-                                                onClick = onShowDictionarySettings
-                                            ) {
-                                                Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.ExternalApps, contentDescription = stringResource(R.string.content_desc_dictionary_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            PdfReaderTool.SPLIT_VIEW -> if (onOpenSplit != null) {
-                                                TooltipIconButton(
-                                                    text = stringResource(R.string.pdf_split_reader_open),
-                                                    description = stringResource(R.string.pdf_split_reader_open_desc),
-                                                    onClick = onOpenSplit,
-                                                ) {
-                                                    Icon(
-                                                        painterResource(id = R.drawable.splitscreen_portrait),
-                                                        contentDescription = stringResource(R.string.pdf_split_reader_open_desc),
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                            PdfReaderTool.SLIDER -> TooltipIconButton(
-											active = isSliderActive,
-                                                text = stringResource(R.string.tooltip_slider),
-                                                description = stringResource(R.string.tooltip_slider_desc),
-                                                onClick = onShowSlider,
-                                                enabled = !isTtsPlayingOrLoading
-                                            ) {
-                                                Icon(
-                                                    painterResource(id = R.drawable.slider),
-                                                    contentDescription = stringResource(R.string.content_desc_navigate_slider),
-                                                    tint = if (isSliderActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                            PdfReaderTool.TOC -> TooltipIconButton(
-                                                text = stringResource(R.string.tooltip_toc),
-                                                description = stringResource(R.string.tooltip_toc_desc),
-                                                onClick = onShowToc,
-                                                enabled = !isTtsPlayingOrLoading
-                                            ) {
-                                                Icon(SharedReaderIcons.Chapters, contentDescription = stringResource(R.string.content_desc_table_of_contents))
-                                            }
-                                            PdfReaderTool.SEARCH -> TooltipIconButton(
-                                                text = stringResource(R.string.tooltip_search),
-                                                description = stringResource(R.string.tooltip_search_desc),
-                                                onClick = onSearchClick,
-                                                enabled = !isTtsPlayingOrLoading
-                                            ) {
-                                                Icon(Icons.Default.Search, contentDescription = stringResource(R.string.action_search))
-                                            }
-                                            PdfReaderTool.HIGHLIGHT_ALL -> TooltipIconButton(
-											active = showAllTextHighlights,
-                                                text = if (showAllTextHighlights) stringResource(R.string.tooltip_highlights_off) else stringResource(R.string.tooltip_highlights),
-                                                description = if (showAllTextHighlights) stringResource(R.string.tooltip_highlights_off_desc) else stringResource(R.string.tooltip_highlights_desc),
-                                                onClick = onToggleHighlights
-                                            ) {
-                                                if (isHighlightingLoading) CircularProgressIndicator(Modifier.size(24.dp))
-                                                else Icon(painterResource(id = R.drawable.highlight_text), contentDescription = stringResource(R.string.content_desc_highlight_all_text), tint = if (showAllTextHighlights) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            PdfReaderTool.AI_FEATURES -> if (areReaderAiFeaturesEnabled(LocalContext.current)) {
-                                                TooltipIconButton(
-                                                    text = stringResource(R.string.tooltip_ai),
-                                                    description = stringResource(R.string.tooltip_ai_desc),
-                                                    onClick = onShowAiHub
-                                                ) {
-                                                    Icon(painterResource(id = R.drawable.ai), contentDescription = stringResource(R.string.tooltip_ai))
-                                                }
-                                            }
-                                            PdfReaderTool.EDIT_MODE -> TooltipIconButton(
-											active = isEditMode,
-                                                text = if (isEditMode) stringResource(R.string.tooltip_edit_mode_exit) else stringResource(R.string.tooltip_edit_mode),
-                                                description = if (isEditMode) stringResource(R.string.tooltip_edit_mode_exit_desc) else stringResource(R.string.tooltip_edit_mode_desc),
-                                                onClick = onToggleEditMode
-                                            ) {
-                                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.content_desc_toggle_editing_mode), tint = if (isEditMode) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            PdfReaderTool.TTS_CONTROLS -> TooltipIconButton(
-											active = isTtsSessionActive,
-                                                text = if (isTtsSessionActive) stringResource(R.string.tooltip_tts_stop) else stringResource(R.string.tooltip_tts_start),
-                                                description = if (isTtsSessionActive) stringResource(R.string.tooltip_tts_stop_desc) else stringResource(R.string.tooltip_tts_start_desc),
-                                                onClick = onToggleTts
-                                            ) {
-                                                Icon(if (isTtsSessionActive) painterResource(id = R.drawable.close) else painterResource(id = R.drawable.text_to_speech), contentDescription = if (isTtsSessionActive) stringResource(R.string.content_desc_stop_tts) else stringResource(R.string.content_desc_start_tts), tint = if (isTtsSessionActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            PdfReaderTool.SCREEN_ORIENTATION -> TooltipIconButton(
-                                                text = stringResource(R.string.menu_screen_orientation),
-                                                description = stringResource(R.string.visual_options_screen_orientation_desc),
-                                                onClick = onShowScreenOrientation
-                                            ) {
-                                                Icon(Icons.Default.ScreenRotation, contentDescription = stringResource(R.string.menu_screen_orientation), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            }
-                                            else -> Unit
-                                        }
-                                    }
-
-                                    if (includeDebugActions) {
-                                        TooltipIconButton(text = stringResource(R.string.tooltip_demo_annotations), onClick = onGenerateDemoAnnotations) {
-                                            Icon(Icons.Default.BugReport, contentDescription = stringResource(R.string.content_desc_generate_demo_annotations), tint = MaterialTheme.colorScheme.secondary)
-                                        }
-                                        TooltipIconButton(text = stringResource(R.string.pen_playground), onClick = onShowPenPlayground) {
-                                            Icon(Icons.Default.Star, contentDescription = stringResource(R.string.content_desc_open_pen_playground), tint = MaterialTheme.colorScheme.primary)
-                                        }
-                                        TooltipIconButton(text = stringResource(R.string.import_svg), onClick = onImportSvg) {
-                                            Icon(Icons.Default.Brush, contentDescription = stringResource(R.string.import_svg), tint = Color(0xFFE91E63))
-                                        }
-                                    }
-                                }
-                            }
+                            PdfToolbarStrip(
+                                topToolbarTools, modifier, isScrollLocked, isEditMode, isTtsSessionActive, isSliderActive,
+                                onOpenSplit, onShowThemePanel, onShowBrightnessControl, onToggleScrollLock,
+                                onShowDictionarySettings, onShowPenPlayground, onImportSvg, onShowScreenOrientation,
+                                onShowSlider, onShowToc, onSearchClick, onToggleHighlights, onShowAiHub, onToggleEditMode,
+                                onToggleTts, isTtsPlayingOrLoading, showAllTextHighlights, isHighlightingLoading,
+                                onGenerateDemoAnnotations, includeDebugActions,
+                            )
                         }
 
-                        Box {
-                            val overflowMenuState = io.github.fpqc.doxa.shared.ui.rememberSharedReaderOverflowMenuState()
-                            var showMoreMenu by overflowMenuState.menuExpanded
-                            var showHiddenToolsExpanded by overflowMenuState.hiddenToolsExpanded
-                            var showReadingModeExpanded by overflowMenuState.readingModeExpanded
-                            var showTtsSettingsExpanded by overflowMenuState.ttsSettingsExpanded
-                            var showFileActionsExpanded by overflowMenuState.fileActionsExpanded
-                            TooltipIconButton(
-                                text = stringResource(R.string.tooltip_more_options),
-                                description = stringResource(R.string.tooltip_more_options_desc),
-                                onClick = overflowMenuState::open,
-                            ) {
-                                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.tooltip_more_options))
-                            }
-
-                            io.github.fpqc.doxa.shared.ui.SharedReaderOverflowMenu(
-                                title = stringResource(R.string.tooltip_more_options),
-                                state = overflowMenuState,
-                            ) {
-                                val hiddenToolbarTools = toolOrder.filter { isPdfToolbarPlacementTool(it) && hiddenTools.contains(it.name) }
-                                val showTtsVoiceSettings = !hiddenTools.contains(PdfReaderTool.TTS_SETTINGS.name)
-                                val showTtsReplacements = !hiddenTools.contains(PdfReaderTool.TTS_REPLACEMENTS.name)
-                                val showShareAction = !hiddenTools.contains(PdfReaderTool.SHARE.name)
-                                val showSaveCopyAction = effectiveFileType == FileType.PDF && !hiddenTools.contains(PdfReaderTool.SAVE_COPY.name)
-                                val showPrintAction = effectiveFileType == FileType.PDF && canPrintDocument && !hiddenTools.contains(PdfReaderTool.PRINT.name)
-                                io.github.fpqc.doxa.shared.ui.SharedReaderOverflowSectionList(
-                                    sections = pdfOverflowMenuSections(
-                                        hiddenTools = hiddenTools,
-                                        hasHiddenToolbarTools = hiddenToolbarTools.isNotEmpty(),
-                                        effectiveFileType = effectiveFileType,
-                                        canPrintDocument = canPrintDocument,
-                                    ),
-                                ) { section ->
-                                    when (section) {
-                                        PdfOverflowMenuSection.CUSTOMIZE_TOOLBAR -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                text = { Text(stringResource(R.string.title_customize_toolbar)) },
-                                                onClick = { showMoreMenu = false; onShowCustomizeTools() },
-                                                leadingIcon = { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.title_customize_toolbar), modifier = Modifier.size(20.dp)) }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.HIDDEN_TOOLS -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                text = { Text(stringResource(R.string.toolbar_hidden_tools_menu)) },
-                                                onClick = { showHiddenToolsExpanded = !showHiddenToolsExpanded },
-                                                leadingIcon = {
-                                                    Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.Handyman, contentDescription = null, modifier = Modifier.size(20.dp))
-                                                },
-                                                trailingIcon = {
-                                                    Icon(
-                                                        Icons.Default.ArrowDropDown,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.rotate(if (showHiddenToolsExpanded) 180f else 0f)
-                                                    )
-                                                }
-                                            )
-                                            if (showHiddenToolsExpanded) {
-                                                hiddenToolbarTools.forEach { tool ->
-                                                    HiddenPdfToolMenuItem(
-                                                        tool = tool,
-                                                        isTtsPlayingOrLoading = isTtsPlayingOrLoading,
-                                                        showAllTextHighlights = showAllTextHighlights,
-                                                        isHighlightingLoading = isHighlightingLoading,
-                                                        isEditMode = isEditMode,
-                                                        isScrollLocked = isScrollLocked,
-                                                        isTtsSessionActive = isTtsSessionActive,
-                                                        isSliderActive = isSliderActive,
-                                                        closeMenu = {
-                                                            showHiddenToolsExpanded = false
-                                                            showMoreMenu = false
-                                                        },
-                                                        onShowThemePanel = onShowThemePanel,
-                                                        onShowBrightnessControl = onShowBrightnessControl,
-                                                        onToggleScrollLock = onToggleScrollLock,
-                                                        onShowDictionarySettings = onShowDictionarySettings,
-                                                        onOpenSplit = onOpenSplit,
-                                                        onShowSlider = onShowSlider,
-                                                        onShowToc = onShowToc,
-                                                        onSearchClick = onSearchClick,
-                                                        onToggleHighlights = onToggleHighlights,
-                                                        onShowAiHub = onShowAiHub,
-                                                        onToggleEditMode = onToggleEditMode,
-                                                        onToggleTts = onToggleTts,
-                                                        onShowScreenOrientation = onShowScreenOrientation
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        PdfOverflowMenuSection.FILE_INFO -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                text = { Text(stringResource(R.string.file_information)) },
-                                                onClick = { showMoreMenu = false; onShowFileInfo() },
-                                                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.VISUAL_OPTIONS -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                text = { Text(stringResource(R.string.menu_visual_options)) },
-                                                onClick = { showMoreMenu = false; onShowVisualOptions() },
-                                                leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.READING_MODE -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                text = { Text(stringResource(R.string.menu_change_reading_mode)) },
-                                                onClick = { showReadingModeExpanded = !showReadingModeExpanded },
-                                                leadingIcon = {
-                                                    Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.MenuBook, contentDescription = null, modifier = Modifier.size(20.dp))
-                                                },
-                                                trailingIcon = {
-                                                    Icon(
-                                                        Icons.Default.ArrowDropDown,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.rotate(if (showReadingModeExpanded) 180f else 0f)
-                                                    )
-                                                }
-                                            )
-                                            if (showReadingModeExpanded) {
-                                                io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                    text = { Text(stringResource(R.string.menu_reading_mode_vertical)) },
-                                                    enabled = !isTtsSessionActive,
-                                                    onClick = { onChangeDisplayMode(DisplayMode.VERTICAL_SCROLL); showMoreMenu = false },
-                                                    trailingIcon = { if (displayMode == DisplayMode.VERTICAL_SCROLL) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.content_desc_selected)) }
-                                                )
-                                                io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                    text = { Text(stringResource(R.string.menu_reading_mode_paginated)) },
-                                                    enabled = !isTtsSessionActive,
-                                                    onClick = {
-                                                        onSetRightToLeftPagination(false)
-                                                        onChangeDisplayMode(DisplayMode.PAGINATION)
-                                                        showMoreMenu = false
-                                                    },
-                                                    trailingIcon = {
-                                                        if (displayMode == DisplayMode.PAGINATION && !isRightToLeftPagination) {
-                                                            Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.content_desc_selected))
-                                                        }
-                                                    }
-                                                )
-                                                io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                    text = { Text(stringResource(R.string.menu_right_to_left_pagination)) },
-                                                    enabled = !isTtsSessionActive,
-                                                    onClick = {
-                                                        onSetRightToLeftPagination(true)
-                                                        onChangeDisplayMode(DisplayMode.PAGINATION)
-                                                        showMoreMenu = false
-                                                    },
-                                                    trailingIcon = {
-                                                        if (displayMode == DisplayMode.PAGINATION && isRightToLeftPagination) {
-                                                            Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.content_desc_selected))
-                                                        }
-                                                    }
-                                                )
-                                            }
-                                        }
-                                        PdfOverflowMenuSection.TAP_TO_TURN -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
-                                                title = stringResource(R.string.menu_tap_to_turn_pages),
-                                                icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.TouchApp,
-                                                checked = tapToNavigateEnabled,
-                                                enabled = displayMode == DisplayMode.PAGINATION,
-                                                onCheckedChange = { onToggleTapToNavigate() },
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.PAGE_TURN_ANIM -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
-                                                title = stringResource(R.string.menu_realistic_page_turns),
-                                                icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.PageTurn,
-                                                checked = pageTurnAnimationEnabled,
-                                                enabled = displayMode == DisplayMode.PAGINATION,
-                                                onCheckedChange = { onTogglePageTurnAnimation() },
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.KEEP_SCREEN_ON -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
-                                                title = stringResource(R.string.menu_keep_screen_on),
-                                                icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.KeepScreenOn,
-                                                checked = isKeepScreenOn,
-                                                onCheckedChange = { onToggleKeepScreenOn() },
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.AUTO_SCROLL -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                text = { Text(stringResource(R.string.menu_auto_scroll)) },
-                                                enabled = !isTtsSessionActive && displayMode == DisplayMode.VERTICAL_SCROLL,
-                                                onClick = { showMoreMenu = false; onStartAutoScroll() },
-                                                leadingIcon = {
-                                                    Icon(painterResource(id = R.drawable.vertical_align_bottom), contentDescription = null, modifier = Modifier.size(20.dp))
-                                                }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.TTS_SETTINGS -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                text = { Text(stringResource(R.string.menu_tts_settings)) },
-                                                onClick = { showTtsSettingsExpanded = !showTtsSettingsExpanded },
-                                                leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                                                trailingIcon = {
-                                                    Icon(
-                                                        Icons.Default.ArrowDropDown,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.rotate(if (showTtsSettingsExpanded) 180f else 0f)
-                                                    )
-                                                }
-                                            )
-                                            if (showTtsSettingsExpanded) {
-                                                if (showTtsVoiceSettings) {
-                                                    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                        text = { Text(stringResource(R.string.menu_tts_voice_settings)) },
-                                                        enabled = !isTtsSessionActive,
-                                                        onClick = { showMoreMenu = false; onShowTtsSettings() },
-                                                        leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                                                    )
-                                                }
-                                                if (showTtsReplacements) {
-                                                    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                        text = { Text(stringResource(R.string.menu_tts_word_replacements)) },
-                                                        onClick = { showMoreMenu = false; onShowTtsReplacements() },
-                                                        leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        PdfOverflowMenuSection.BOOKMARK -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                text = { Text(if (isBookmarked) stringResource(R.string.menu_remove_bookmark) else stringResource(R.string.menu_bookmark_this_page)) },
-                                                onClick = { showMoreMenu = false; onToggleBookmark() },
-                                                leadingIcon = {
-                                                    Icon(painterResource(id = R.drawable.bookmark), contentDescription = null, modifier = Modifier.size(20.dp))
-                                                }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.PAGE_MANAGEMENT -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                text = { Text(stringResource(R.string.menu_insert_blank_page)) },
-                                                onClick = { showMoreMenu = false; onInsertPage() },
-                                                leadingIcon = {
-                                                    Icon(painterResource(id = R.drawable.draft), contentDescription = null, modifier = Modifier.size(20.dp))
-                                                }
-                                            )
-                                            if (canDeletePage) {
-                                                io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                    text = { Text(stringResource(R.string.menu_delete_page)) },
-                                                    onClick = { showMoreMenu = false; onDeletePage() },
-                                                    leadingIcon = {
-                                                        Icon(painterResource(id = R.drawable.delete), contentDescription = null, modifier = Modifier.size(20.dp))
-                                                    },
-                                                    colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error)
-                                                )
-                                            }
-                                        }
-                                        PdfOverflowMenuSection.REFLOW -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                text = { Text(when { isReflowingThisBook -> stringResource(R.string.generating_text_view); hasReflowFile -> stringResource(R.string.action_open_text_view); else -> stringResource(R.string.action_generate_text_view) }) },
-                                                enabled = isPdfDocumentLoaded && !isReflowingThisBook,
-                                                onClick = { showMoreMenu = false; onReflowAction() },
-                                                leadingIcon = { Icon(painterResource(id = R.drawable.format_size), contentDescription = null, modifier = Modifier.size(20.dp)) }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.FILE_ACTIONS -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                text = { Text(stringResource(R.string.menu_share_save_print)) },
-                                                onClick = { showFileActionsExpanded = !showFileActionsExpanded },
-                                                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
-                                                trailingIcon = {
-                                                    Icon(
-                                                        Icons.Default.ArrowDropDown,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.rotate(if (showFileActionsExpanded) 180f else 0f)
-                                                    )
-                                                }
-                                            )
-                                            if (showFileActionsExpanded) {
-                                                if (showShareAction) {
-                                                    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                        text = { Text(stringResource(R.string.action_share)) },
-                                                        onClick = { showMoreMenu = false; onShare() },
-                                                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) }
-                                                    )
-                                                }
-                                                if (showSaveCopyAction) {
-                                                    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                        text = { Text(stringResource(R.string.action_save_copy_to_device)) },
-                                                        onClick = { showMoreMenu = false; onSaveCopy() },
-                                                        leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) }
-                                                    )
-                                                }
-                                                if (showPrintAction) {
-                                                    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                        text = { Text(stringResource(R.string.action_print)) },
-                                                        onClick = { showMoreMenu = false; onPrint() },
-                                                        leadingIcon = { Icon(painterResource(id = R.drawable.print), contentDescription = null, modifier = Modifier.size(20.dp)) }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                        PdfToolbarMenu(
+                            modifier, hiddenTools, toolOrder, displayMode, isRightToLeftPagination, isKeepScreenOn,
+                            isTtsSessionActive, isBookmarked, canDeletePage, isReflowingThisBook, hasReflowFile,
+                            isPdfDocumentLoaded, canPrintDocument, effectiveFileType, onShowCustomizeTools,
+                            onShowVisualOptions, tapToNavigateEnabled, onToggleTapToNavigate,
+                            pageTurnAnimationEnabled, onTogglePageTurnAnimation, onChangeDisplayMode,
+                            onSetRightToLeftPagination, onToggleKeepScreenOn, onStartAutoScroll, onShowTtsSettings,
+                            onShowTtsReplacements, onToggleBookmark, onShowFileInfo, onInsertPage, onDeletePage,
+                            onReflowAction, onShare, onSaveCopy, onPrint,
+                        ) { tool, closeMenu ->
+                            HiddenPdfToolMenuItem(
+                                tool = tool,
+                                isTtsPlayingOrLoading = isTtsPlayingOrLoading,
+                                showAllTextHighlights = showAllTextHighlights,
+                                isHighlightingLoading = isHighlightingLoading,
+                                isEditMode = isEditMode,
+                                isScrollLocked = isScrollLocked,
+                                isTtsSessionActive = isTtsSessionActive,
+                                isSliderActive = isSliderActive,
+                                closeMenu = closeMenu,
+                                onShowThemePanel = onShowThemePanel,
+                                onShowBrightnessControl = onShowBrightnessControl,
+                                onToggleScrollLock = onToggleScrollLock,
+                                onShowDictionarySettings = onShowDictionarySettings,
+                                onOpenSplit = onOpenSplit,
+                                onShowSlider = onShowSlider,
+                                onShowToc = onShowToc,
+                                onSearchClick = onSearchClick,
+                                onToggleHighlights = onToggleHighlights,
+                                onShowAiHub = onShowAiHub,
+                                onToggleEditMode = onToggleEditMode,
+                                onToggleTts = onToggleTts,
+                                onShowScreenOrientation = onShowScreenOrientation
+                            )
                         }
                     }
                 }
@@ -1019,6 +615,538 @@ fun PdfBottomBar(
 
                 ttsErrorMessage?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(start = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RowScope.PdfToolbarStrip(
+    topToolbarTools: List<PdfReaderTool>,
+    modifier: Modifier,
+    isScrollLocked: Boolean,
+    isEditMode: Boolean,
+    isTtsSessionActive: Boolean,
+    isSliderActive: Boolean,
+    onOpenSplit: (() -> Unit)?,
+    onShowThemePanel: () -> Unit,
+    onShowBrightnessControl: () -> Unit,
+    onToggleScrollLock: () -> Unit,
+    onShowDictionarySettings: () -> Unit,
+    onShowPenPlayground: () -> Unit,
+    onImportSvg: () -> Unit,
+    onShowScreenOrientation: () -> Unit,
+    onShowSlider: () -> Unit,
+    onShowToc: () -> Unit,
+    onSearchClick: () -> Unit,
+    onToggleHighlights: () -> Unit,
+    onShowAiHub: () -> Unit,
+    onToggleEditMode: () -> Unit,
+    onToggleTts: () -> Unit,
+    isTtsPlayingOrLoading: Boolean,
+    showAllTextHighlights: Boolean,
+    isHighlightingLoading: Boolean,
+    onGenerateDemoAnnotations: () -> Unit,
+    includeDebugActions: Boolean,
+) {
+    val topToolbarScrollState = rememberScrollState()
+    // Arrangement cannot right-align content inside a
+    // horizontally scrollable Row (it measures itself at
+    // content width), so the scroll row is wrapped in a
+    // Box that aligns it to the bar's end edge. Icons
+    // hug the right edge when they fit and scroll from
+    // the start when they overflow.
+    Box(
+        modifier = Modifier.weight(0.7f),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        Row(
+            modifier = Modifier.horizontalScroll(topToolbarScrollState),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            topToolbarTools.forEach { tool ->
+                when (tool) {
+                    PdfReaderTool.THEME -> TooltipIconButton(
+                        text = stringResource(R.string.tooltip_theme),
+                        description = stringResource(R.string.tooltip_theme_desc),
+                        onClick = onShowThemePanel
+                    ) {
+                        Icon(painterResource(id = R.drawable.palette), contentDescription = stringResource(R.string.tooltip_theme_desc), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    PdfReaderTool.BRIGHTNESS -> TooltipIconButton(
+                        text = stringResource(R.string.reader_brightness_title),
+                        description = stringResource(R.string.reader_brightness_system_desc),
+                        onClick = onShowBrightnessControl
+                    ) {
+                        Icon(painterResource(id = R.drawable.contrast), contentDescription = stringResource(R.string.reader_brightness_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    PdfReaderTool.LOCK_PANNING -> TooltipIconButton(
+                        text = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan) else stringResource(R.string.tooltip_lock_pan),
+                        description = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan_desc) else stringResource(R.string.tooltip_lock_pan_desc),
+                        onClick = onToggleScrollLock,
+                        active = isScrollLocked,
+                    ) {
+                        Icon(
+                            if (isScrollLocked) Icons.Default.Lock else Icons.Default.LockOpen,
+                            contentDescription = if (isScrollLocked) stringResource(R.string.tooltip_unlock_pan) else stringResource(R.string.tooltip_lock_pan),
+                            tint = if (isScrollLocked) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    PdfReaderTool.DICTIONARY -> TooltipIconButton(
+                        text = stringResource(R.string.tooltip_dictionary),
+                        description = stringResource(R.string.tooltip_dictionary_desc),
+                        onClick = onShowDictionarySettings
+                    ) {
+                        Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.ExternalApps, contentDescription = stringResource(R.string.content_desc_dictionary_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    PdfReaderTool.SPLIT_VIEW -> if (onOpenSplit != null) {
+                        TooltipIconButton(
+                            text = stringResource(R.string.pdf_split_reader_open),
+                            description = stringResource(R.string.pdf_split_reader_open_desc),
+                            onClick = onOpenSplit,
+                        ) {
+                            Icon(
+                                painterResource(id = R.drawable.splitscreen_portrait),
+                                contentDescription = stringResource(R.string.pdf_split_reader_open_desc),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    PdfReaderTool.SLIDER -> TooltipIconButton(
+                    active = isSliderActive,
+                        text = stringResource(R.string.tooltip_slider),
+                        description = stringResource(R.string.tooltip_slider_desc),
+                        onClick = onShowSlider,
+                        enabled = !isTtsPlayingOrLoading
+                    ) {
+                        Icon(
+                            painterResource(id = R.drawable.slider),
+                            contentDescription = stringResource(R.string.content_desc_navigate_slider),
+                            tint = if (isSliderActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    PdfReaderTool.TOC -> TooltipIconButton(
+                        text = stringResource(R.string.tooltip_toc),
+                        description = stringResource(R.string.tooltip_toc_desc),
+                        onClick = onShowToc,
+                        enabled = !isTtsPlayingOrLoading
+                    ) {
+                        Icon(SharedReaderIcons.Chapters, contentDescription = stringResource(R.string.content_desc_table_of_contents))
+                    }
+                    PdfReaderTool.SEARCH -> TooltipIconButton(
+                        text = stringResource(R.string.tooltip_search),
+                        description = stringResource(R.string.tooltip_search_desc),
+                        onClick = onSearchClick,
+                        enabled = !isTtsPlayingOrLoading
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = stringResource(R.string.action_search))
+                    }
+                    PdfReaderTool.HIGHLIGHT_ALL -> TooltipIconButton(
+                    active = showAllTextHighlights,
+                        text = if (showAllTextHighlights) stringResource(R.string.tooltip_highlights_off) else stringResource(R.string.tooltip_highlights),
+                        description = if (showAllTextHighlights) stringResource(R.string.tooltip_highlights_off_desc) else stringResource(R.string.tooltip_highlights_desc),
+                        onClick = onToggleHighlights
+                    ) {
+                        if (isHighlightingLoading) CircularProgressIndicator(Modifier.size(24.dp))
+                        else Icon(painterResource(id = R.drawable.highlight_text), contentDescription = stringResource(R.string.content_desc_highlight_all_text), tint = if (showAllTextHighlights) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    PdfReaderTool.AI_FEATURES -> if (areReaderAiFeaturesEnabled(LocalContext.current)) {
+                        TooltipIconButton(
+                            text = stringResource(R.string.tooltip_ai),
+                            description = stringResource(R.string.tooltip_ai_desc),
+                            onClick = onShowAiHub
+                        ) {
+                            Icon(painterResource(id = R.drawable.ai), contentDescription = stringResource(R.string.tooltip_ai))
+                        }
+                    }
+                    PdfReaderTool.EDIT_MODE -> TooltipIconButton(
+                    active = isEditMode,
+                        text = if (isEditMode) stringResource(R.string.tooltip_edit_mode_exit) else stringResource(R.string.tooltip_edit_mode),
+                        description = if (isEditMode) stringResource(R.string.tooltip_edit_mode_exit_desc) else stringResource(R.string.tooltip_edit_mode_desc),
+                        onClick = onToggleEditMode
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.content_desc_toggle_editing_mode), tint = if (isEditMode) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    PdfReaderTool.TTS_CONTROLS -> TooltipIconButton(
+                    active = isTtsSessionActive,
+                        text = if (isTtsSessionActive) stringResource(R.string.tooltip_tts_stop) else stringResource(R.string.tooltip_tts_start),
+                        description = if (isTtsSessionActive) stringResource(R.string.tooltip_tts_stop_desc) else stringResource(R.string.tooltip_tts_start_desc),
+                        onClick = onToggleTts
+                    ) {
+                        Icon(if (isTtsSessionActive) painterResource(id = R.drawable.close) else painterResource(id = R.drawable.text_to_speech), contentDescription = if (isTtsSessionActive) stringResource(R.string.content_desc_stop_tts) else stringResource(R.string.content_desc_start_tts), tint = if (isTtsSessionActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    PdfReaderTool.SCREEN_ORIENTATION -> TooltipIconButton(
+                        text = stringResource(R.string.menu_screen_orientation),
+                        description = stringResource(R.string.visual_options_screen_orientation_desc),
+                        onClick = onShowScreenOrientation
+                    ) {
+                        Icon(Icons.Default.ScreenRotation, contentDescription = stringResource(R.string.menu_screen_orientation), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    else -> Unit
+                }
+            }
+
+            if (includeDebugActions) {
+                TooltipIconButton(text = stringResource(R.string.tooltip_demo_annotations), onClick = onGenerateDemoAnnotations) {
+                    Icon(Icons.Default.BugReport, contentDescription = stringResource(R.string.content_desc_generate_demo_annotations), tint = MaterialTheme.colorScheme.secondary)
+                }
+                TooltipIconButton(text = stringResource(R.string.pen_playground), onClick = onShowPenPlayground) {
+                    Icon(Icons.Default.Star, contentDescription = stringResource(R.string.content_desc_open_pen_playground), tint = MaterialTheme.colorScheme.primary)
+                }
+                TooltipIconButton(text = stringResource(R.string.import_svg), onClick = onImportSvg) {
+                    Icon(Icons.Default.Brush, contentDescription = stringResource(R.string.import_svg), tint = Color(0xFFE91E63))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.ReadingModeChoices(
+    modifier: Modifier,
+    displayMode: DisplayMode,
+    isRightToLeftPagination: Boolean,
+    isTtsSessionActive: Boolean,
+    onChangeDisplayMode: (DisplayMode) -> Unit,
+    onSetRightToLeftPagination: (Boolean) -> Unit,
+) {
+    var showReadingModeExpanded by readingModeExpanded
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+        text = { Text(stringResource(R.string.menu_change_reading_mode)) },
+        onClick = { showReadingModeExpanded = !showReadingModeExpanded },
+        leadingIcon = {
+            Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.MenuBook, contentDescription = null, modifier = Modifier.size(20.dp))
+        },
+        trailingIcon = {
+            Icon(
+                Icons.Default.ArrowDropDown,
+                contentDescription = null,
+                modifier = Modifier.rotate(if (showReadingModeExpanded) 180f else 0f)
+            )
+        }
+    )
+    if (showReadingModeExpanded) {
+        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+            text = { Text(stringResource(R.string.menu_reading_mode_vertical)) },
+            enabled = !isTtsSessionActive,
+            onClick = { onChangeDisplayMode(DisplayMode.VERTICAL_SCROLL); dismiss() },
+            trailingIcon = { if (displayMode == DisplayMode.VERTICAL_SCROLL) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.content_desc_selected)) }
+        )
+        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+            text = { Text(stringResource(R.string.menu_reading_mode_paginated)) },
+            enabled = !isTtsSessionActive,
+            onClick = {
+                onSetRightToLeftPagination(false)
+                onChangeDisplayMode(DisplayMode.PAGINATION)
+                dismiss()
+            },
+            trailingIcon = {
+                if (displayMode == DisplayMode.PAGINATION && !isRightToLeftPagination) {
+                    Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.content_desc_selected))
+                }
+            }
+        )
+        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+            text = { Text(stringResource(R.string.menu_right_to_left_pagination)) },
+            enabled = !isTtsSessionActive,
+            onClick = {
+                onSetRightToLeftPagination(true)
+                onChangeDisplayMode(DisplayMode.PAGINATION)
+                dismiss()
+            },
+            trailingIcon = {
+                if (displayMode == DisplayMode.PAGINATION && isRightToLeftPagination) {
+                    Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.content_desc_selected))
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.SpeechSettings(
+    hiddenTools: Set<String>,
+    modifier: Modifier,
+    isTtsSessionActive: Boolean,
+    onShowTtsSettings: () -> Unit,
+    onShowTtsReplacements: () -> Unit,
+) {
+    val showTtsVoiceSettings = !hiddenTools.contains(PdfReaderTool.TTS_SETTINGS.name)
+    val showTtsReplacements = !hiddenTools.contains(PdfReaderTool.TTS_REPLACEMENTS.name)
+    var showTtsSettingsExpanded by ttsSettingsExpanded
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+        text = { Text(stringResource(R.string.menu_tts_settings)) },
+        onClick = { showTtsSettingsExpanded = !showTtsSettingsExpanded },
+        leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(20.dp)) },
+        trailingIcon = {
+            Icon(
+                Icons.Default.ArrowDropDown,
+                contentDescription = null,
+                modifier = Modifier.rotate(if (showTtsSettingsExpanded) 180f else 0f)
+            )
+        }
+    )
+    if (showTtsSettingsExpanded) {
+        if (showTtsVoiceSettings) {
+            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                text = { Text(stringResource(R.string.menu_tts_voice_settings)) },
+                enabled = !isTtsSessionActive,
+                onClick = { dismiss(); onShowTtsSettings() },
+                leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(20.dp)) }
+            )
+        }
+        if (showTtsReplacements) {
+            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                text = { Text(stringResource(R.string.menu_tts_word_replacements)) },
+                onClick = { dismiss(); onShowTtsReplacements() },
+                leadingIcon = { Icon(Icons.Default.GraphicEq, contentDescription = null, modifier = Modifier.size(20.dp)) }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.FileActions(
+    hiddenTools: Set<String>,
+    effectiveFileType: FileType,
+    canPrintDocument: Boolean,
+    modifier: Modifier,
+    onShare: () -> Unit,
+    onSaveCopy: () -> Unit,
+    onPrint: () -> Unit,
+) {
+    val showShareAction = !hiddenTools.contains(PdfReaderTool.SHARE.name)
+    val showSaveCopyAction = effectiveFileType == FileType.PDF && !hiddenTools.contains(PdfReaderTool.SAVE_COPY.name)
+    val showPrintAction = effectiveFileType == FileType.PDF && canPrintDocument && !hiddenTools.contains(PdfReaderTool.PRINT.name)
+    var showFileActionsExpanded by fileActionsExpanded
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+        text = { Text(stringResource(R.string.menu_share_save_print)) },
+        onClick = { showFileActionsExpanded = !showFileActionsExpanded },
+        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+        trailingIcon = {
+            Icon(
+                Icons.Default.ArrowDropDown,
+                contentDescription = null,
+                modifier = Modifier.rotate(if (showFileActionsExpanded) 180f else 0f)
+            )
+        }
+    )
+    if (showFileActionsExpanded) {
+        if (showShareAction) {
+            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                text = { Text(stringResource(R.string.action_share)) },
+                onClick = { dismiss(); onShare() },
+                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) }
+            )
+        }
+        if (showSaveCopyAction) {
+            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                text = { Text(stringResource(R.string.action_save_copy_to_device)) },
+                onClick = { dismiss(); onSaveCopy() },
+                leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) }
+            )
+        }
+        if (showPrintAction) {
+            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                text = { Text(stringResource(R.string.action_print)) },
+                onClick = { dismiss(); onPrint() },
+                leadingIcon = { Icon(painterResource(id = R.drawable.print), contentDescription = null, modifier = Modifier.size(20.dp)) }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PdfToolbarMenu(
+    modifier: Modifier,
+    hiddenTools: Set<String>,
+    toolOrder: List<PdfReaderTool>,
+    displayMode: DisplayMode,
+    isRightToLeftPagination: Boolean,
+    isKeepScreenOn: Boolean,
+    isTtsSessionActive: Boolean,
+    isBookmarked: Boolean,
+    canDeletePage: Boolean,
+    isReflowingThisBook: Boolean,
+    hasReflowFile: Boolean,
+    isPdfDocumentLoaded: Boolean,
+    canPrintDocument: Boolean,
+    effectiveFileType: FileType,
+    onShowCustomizeTools: () -> Unit,
+    onShowVisualOptions: () -> Unit,
+    tapToNavigateEnabled: Boolean,
+    onToggleTapToNavigate: () -> Unit,
+    pageTurnAnimationEnabled: Boolean,
+    onTogglePageTurnAnimation: () -> Unit,
+    onChangeDisplayMode: (DisplayMode) -> Unit,
+    onSetRightToLeftPagination: (Boolean) -> Unit,
+    onToggleKeepScreenOn: () -> Unit,
+    onStartAutoScroll: () -> Unit,
+    onShowTtsSettings: () -> Unit,
+    onShowTtsReplacements: () -> Unit,
+    onToggleBookmark: () -> Unit,
+    onShowFileInfo: () -> Unit,
+    onInsertPage: () -> Unit,
+    onDeletePage: () -> Unit,
+    onReflowAction: () -> Unit,
+    onShare: () -> Unit,
+    onSaveCopy: () -> Unit,
+    onPrint: () -> Unit,
+    hiddenTool: @Composable (PdfReaderTool, () -> Unit) -> Unit,
+) {
+    Box {
+        val overflowMenuState = io.github.fpqc.doxa.shared.ui.rememberSharedReaderOverflowMenuState()
+        var showHiddenToolsExpanded by overflowMenuState.hiddenToolsExpanded
+        TooltipIconButton(
+            text = stringResource(R.string.tooltip_more_options),
+            description = stringResource(R.string.tooltip_more_options_desc),
+            onClick = overflowMenuState::open,
+        ) {
+            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.tooltip_more_options))
+        }
+
+        io.github.fpqc.doxa.shared.ui.SharedReaderOverflowMenu(
+            title = stringResource(R.string.tooltip_more_options),
+            state = overflowMenuState,
+        ) {
+            val hiddenToolbarTools = toolOrder.filter { isPdfToolbarPlacementTool(it) && hiddenTools.contains(it.name) }
+            io.github.fpqc.doxa.shared.ui.SharedReaderOverflowSectionList(
+                sections = pdfOverflowMenuSections(
+                    hiddenTools = hiddenTools,
+                    hasHiddenToolbarTools = hiddenToolbarTools.isNotEmpty(),
+                    effectiveFileType = effectiveFileType,
+                    canPrintDocument = canPrintDocument,
+                ),
+            ) { section ->
+                when (section) {
+                    PdfOverflowMenuSection.CUSTOMIZE_TOOLBAR -> {
+                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                            text = { Text(stringResource(R.string.title_customize_toolbar)) },
+                            onClick = { overflowMenuState.dismiss(); onShowCustomizeTools() },
+                            leadingIcon = { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.title_customize_toolbar), modifier = Modifier.size(20.dp)) }
+                        )
+                    }
+                    PdfOverflowMenuSection.HIDDEN_TOOLS -> {
+                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                            text = { Text(stringResource(R.string.toolbar_hidden_tools_menu)) },
+                            onClick = { showHiddenToolsExpanded = !showHiddenToolsExpanded },
+                            leadingIcon = {
+                                Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.Handyman, contentDescription = null, modifier = Modifier.size(20.dp))
+                            },
+                            trailingIcon = {
+                                Icon(
+                                    Icons.Default.ArrowDropDown,
+                                    contentDescription = null,
+                                    modifier = Modifier.rotate(if (showHiddenToolsExpanded) 180f else 0f)
+                                )
+                            }
+                        )
+                        if (showHiddenToolsExpanded) {
+                            hiddenToolbarTools.forEach { tool -> hiddenTool(tool, overflowMenuState::dismiss) }
+                        }
+                    }
+                    PdfOverflowMenuSection.FILE_INFO -> {
+                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                            text = { Text(stringResource(R.string.file_information)) },
+                            onClick = { overflowMenuState.dismiss(); onShowFileInfo() },
+                            leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                        )
+                    }
+                    PdfOverflowMenuSection.VISUAL_OPTIONS -> {
+                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                            text = { Text(stringResource(R.string.menu_visual_options)) },
+                            onClick = { overflowMenuState.dismiss(); onShowVisualOptions() },
+                            leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(20.dp)) }
+                        )
+                    }
+                    PdfOverflowMenuSection.READING_MODE -> overflowMenuState.ReadingModeChoices(
+                        modifier, displayMode, isRightToLeftPagination, isTtsSessionActive, onChangeDisplayMode,
+                        onSetRightToLeftPagination,
+                    )
+                    PdfOverflowMenuSection.TAP_TO_TURN -> {
+                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
+                            title = stringResource(R.string.menu_tap_to_turn_pages),
+                            icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.TouchApp,
+                            checked = tapToNavigateEnabled,
+                            enabled = displayMode == DisplayMode.PAGINATION,
+                            onCheckedChange = { onToggleTapToNavigate() },
+                        )
+                    }
+                    PdfOverflowMenuSection.PAGE_TURN_ANIM -> {
+                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
+                            title = stringResource(R.string.menu_realistic_page_turns),
+                            icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.PageTurn,
+                            checked = pageTurnAnimationEnabled,
+                            enabled = displayMode == DisplayMode.PAGINATION,
+                            onCheckedChange = { onTogglePageTurnAnimation() },
+                        )
+                    }
+                    PdfOverflowMenuSection.KEEP_SCREEN_ON -> {
+                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
+                            title = stringResource(R.string.menu_keep_screen_on),
+                            icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.KeepScreenOn,
+                            checked = isKeepScreenOn,
+                            onCheckedChange = { onToggleKeepScreenOn() },
+                        )
+                    }
+                    PdfOverflowMenuSection.AUTO_SCROLL -> {
+                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                            text = { Text(stringResource(R.string.menu_auto_scroll)) },
+                            enabled = !isTtsSessionActive && displayMode == DisplayMode.VERTICAL_SCROLL,
+                            onClick = { overflowMenuState.dismiss(); onStartAutoScroll() },
+                            leadingIcon = {
+                                Icon(painterResource(id = R.drawable.vertical_align_bottom), contentDescription = null, modifier = Modifier.size(20.dp))
+                            }
+                        )
+                    }
+                    PdfOverflowMenuSection.TTS_SETTINGS -> overflowMenuState.SpeechSettings(
+                        hiddenTools,     modifier, isTtsSessionActive, onShowTtsSettings, onShowTtsReplacements,
+                    )
+                    PdfOverflowMenuSection.BOOKMARK -> {
+                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                            text = { Text(if (isBookmarked) stringResource(R.string.menu_remove_bookmark) else stringResource(R.string.menu_bookmark_this_page)) },
+                            onClick = { overflowMenuState.dismiss(); onToggleBookmark() },
+                            leadingIcon = {
+                                Icon(painterResource(id = R.drawable.bookmark), contentDescription = null, modifier = Modifier.size(20.dp))
+                            }
+                        )
+                    }
+                    PdfOverflowMenuSection.PAGE_MANAGEMENT -> {
+                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                            text = { Text(stringResource(R.string.menu_insert_blank_page)) },
+                            onClick = { overflowMenuState.dismiss(); onInsertPage() },
+                            leadingIcon = {
+                                Icon(painterResource(id = R.drawable.draft), contentDescription = null, modifier = Modifier.size(20.dp))
+                            }
+                        )
+                        if (canDeletePage) {
+                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                                text = { Text(stringResource(R.string.menu_delete_page)) },
+                                onClick = { overflowMenuState.dismiss(); onDeletePage() },
+                                leadingIcon = {
+                                    Icon(painterResource(id = R.drawable.delete), contentDescription = null, modifier = Modifier.size(20.dp))
+                                },
+                                colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error)
+                            )
+                        }
+                    }
+                    PdfOverflowMenuSection.REFLOW -> {
+                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+                            text = { Text(when { isReflowingThisBook -> stringResource(R.string.generating_text_view); hasReflowFile -> stringResource(R.string.action_open_text_view); else -> stringResource(R.string.action_generate_text_view) }) },
+                            enabled = isPdfDocumentLoaded && !isReflowingThisBook,
+                            onClick = { overflowMenuState.dismiss(); onReflowAction() },
+                            leadingIcon = { Icon(painterResource(id = R.drawable.format_size), contentDescription = null, modifier = Modifier.size(20.dp)) }
+                        )
+                    }
+                    PdfOverflowMenuSection.FILE_ACTIONS -> overflowMenuState.FileActions(
+                        hiddenTools, effectiveFileType, canPrintDocument,     modifier, onShare, onSaveCopy, onPrint,
+                    )
                 }
             }
         }
