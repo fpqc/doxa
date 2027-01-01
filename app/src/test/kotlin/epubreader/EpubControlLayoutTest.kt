@@ -44,10 +44,11 @@ class EpubControlLayoutTest {
 
     @Test fun preEditorPlacementsTakePrecedenceOverTheSuggestedLayout() {
         val context: android.content.Context = RuntimeEnvironment.getApplication()
-        saveToolOrder(context, listOf(ReaderTool.TTS_CONTROLS, ReaderTool.SEARCH, ReaderTool.FORMAT))
-        val state = ReaderControls(context)
-        assertEquals(ControlLayout.fromLegacy(state.legacy), state.layout)
-        assertFalse(state.layout.compactLabels)
+        val order = listOf(ReaderTool.TTS_CONTROLS, ReaderTool.SEARCH, ReaderTool.FORMAT)
+        saveToolOrder(context, order)
+        val layout = ReaderControls(context).layout
+        assertEquals(order.map { it.control }, layout[Place.TOP].take(order.size))
+        assertFalse(layout.compactLabels)
     }
 
     @Test fun legacyGesturesBecomeOneControlAtTheFirstVisiblePlacement() {

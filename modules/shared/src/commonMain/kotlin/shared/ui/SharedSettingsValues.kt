@@ -5,27 +5,15 @@ import androidx.compose.runtime.remember
 import io.github.fpqc.doxa.shared.MobileStartupBehavior
 import io.github.fpqc.doxa.shared.sharedStartupBehaviorValue
 import io.github.fpqc.doxa.shared.BuiltInPdfReaderThemes
-import io.github.fpqc.doxa.shared.ReaderTool
-import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
 import io.github.fpqc.doxa.shared.SharedSettingsAction
 import io.github.fpqc.doxa.shared.SharedSettingsDestination
 import io.github.fpqc.doxa.shared.reader.ReaderSettings
 import io.github.fpqc.doxa.shared.readerThemeById
 
-/**
- * Current-value previews for settings rows whose value only the host knows.
- *
- * Shared so every host renders the same preview text for the same state: Android supplies Android
- * defaults and iOS supplies the persisted iOS defaults, but "Sepia", "12 of 24 tools", and the
- * version string must not be formatted differently on each platform.
- *
- * Labels are resolved by the caller because string resolution is a platform catalog. [sharedSettingsItemValues]
- * stays pure so it can be unit tested without a composition.
- */
+/** Build previews from the current reader defaults and localized labels. */
 internal fun sharedSettingsItemValues(
     epubDefaults: ReaderSettings,
     pdfDefaults: ReaderSettings,
-    toolbarPreferences: ReaderToolbarPreferences,
     customFontCount: Int,
     fontSizeLabel: String,
     toolCountLabel: String,
@@ -62,22 +50,14 @@ internal fun sharedSettingsItemValues(
 fun rememberSharedSettingsItemValues(
     epubDefaults: ReaderSettings,
     pdfDefaults: ReaderSettings,
-    toolbarPreferences: ReaderToolbarPreferences,
+    toolCountLabel: String,
     customFontCount: Int,
     appVersion: String?,
 ): Map<String, String> {
-    val totalTools = ReaderTool.entries.size
-    val visibleTools = (totalTools - toolbarPreferences.hiddenToolIds.size).coerceIn(0, totalTools)
     val fontSizeLabel = readerString(
         "settings_hub_value_font_size",
         "%1\$dsp",
         epubDefaults.fontSize
-    )
-    val toolCountLabel = readerString(
-        "settings_hub_value_tools",
-        "%1\$d of %2\$d tools",
-        visibleTools,
-        totalTools
     )
     val customFontCountLabel = readerString(
         "settings_hub_value_fonts",
@@ -100,7 +80,6 @@ fun rememberSharedSettingsItemValues(
         sharedSettingsItemValues(
             epubDefaults = epubDefaults,
             pdfDefaults = pdfDefaults,
-            toolbarPreferences = toolbarPreferences,
             customFontCount = customFontCount,
             fontSizeLabel = fontSizeLabel,
             toolCountLabel = toolCountLabel,

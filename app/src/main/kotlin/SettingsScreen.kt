@@ -149,24 +149,16 @@ fun SettingsScreen(
         }
     }
 
-    // Current-value previews for the rows the host owns the data for. The shared model only knows a
-    // row's identity, so the host is the one that can say "Literata · 100% · Justified" instead of
-    // making the user open the page to read the value. Formatting is shared with iOS, which keeps the
-    // previews identical when the persisted defaults are the same.
     val startupBehaviorValue = rememberStartupBehaviorValue(uiState.startupBehavior)
     val baseItemValues = rememberSharedSettingsItemValues(
         epubDefaults = epubReaderDefaults,
         pdfDefaults = pdfReaderDefaults,
-        toolbarPreferences = controls.legacy,
+        toolCountLabel = stringResource(R.string.settings_hub_value_tools, panel.placedCount, panel.entries.size),
         customFontCount = customFonts.count { !it.isDeleted },
         appVersion = BuildConfig.VERSION_NAME,
     )
-    val toolCount = stringResource(R.string.settings_hub_value_tools, panel.placedCount, panel.entries.size)
-    val settingsItemValues = remember(baseItemValues, startupBehaviorValue, toolCount) {
-        baseItemValues + mapOf(
-            SharedSettingsAction.STARTUP_BEHAVIOR.name to startupBehaviorValue,
-            SharedSettingsDestination.READER_TOOLBAR_DEFAULTS.name to toolCount,
-        )
+    val settingsItemValues = remember(baseItemValues, startupBehaviorValue) {
+        baseItemValues + (SharedSettingsAction.STARTUP_BEHAVIOR.name to startupBehaviorValue)
     }
     // Model build allocates section/item lists; remember on its real inputs
     // so unrelated uiState emissions (progress, sync ticks) skip it.

@@ -1,6 +1,5 @@
 package io.github.fpqc.doxa.shared.ui
 
-import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
 import io.github.fpqc.doxa.shared.SharedSettingsAction
 import io.github.fpqc.doxa.shared.SharedSettingsDestination
 import io.github.fpqc.doxa.shared.reader.ReaderSettings
@@ -14,13 +13,11 @@ class SharedSettingsValuesTest {
     private fun values(
         epubDefaults: ReaderSettings = ReaderSettings(),
         pdfDefaults: ReaderSettings = ReaderSettings(),
-        toolbarPreferences: ReaderToolbarPreferences = ReaderToolbarPreferences(),
         customFontCount: Int = 0,
         versionLabel: String? = "Version 1.2.3",
     ): Map<String, String> = sharedSettingsItemValues(
         epubDefaults = epubDefaults,
         pdfDefaults = pdfDefaults,
-        toolbarPreferences = toolbarPreferences,
         customFontCount = customFontCount,
         fontSizeLabel = "18sp",
         toolCountLabel = "12 of 24 tools",
