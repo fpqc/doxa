@@ -167,6 +167,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -557,8 +558,7 @@ internal fun NativeVerticalReaderScreen(
                 )
             }
         }
-        val flowChapterLoadsInFlight = remember(paginator) { mutableStateMapOf<Int, Boolean>() }
-        val flowChapterLoadMutex = remember(paginator) { Mutex() }
+        val chapterLoads = remember(paginator) { VerticalChapterLoads() }
 
         fun ensurePlaceholderFlowChapters() {
             val current = flowChapters
@@ -569,63 +569,51 @@ internal fun NativeVerticalReaderScreen(
 
         suspend fun loadFlowChapter(chapterIndex: Int, reason: String = "demand"): Boolean {
             if (chapterIndex !in placeholderFlowChapters.indices) return false
-            flowChapters?.getOrNull(chapterIndex)?.takeIf { it.isLoaded }?.let { return true }
-            while (flowChapterLoadsInFlight[chapterIndex] == true) {
-                delay(16L)
-                flowChapters?.getOrNull(chapterIndex)?.takeIf { it.isLoaded }?.let { return true }
-            }
-
-            return flowChapterLoadMutex.withLock {
-                flowChapters?.getOrNull(chapterIndex)?.takeIf { it.isLoaded }?.let { return@withLock true }
-                flowChapterLoadsInFlight[chapterIndex] = true
+            return chapterLoads.load(chapterIndex, { flowChapters?.getOrNull(chapterIndex)?.isLoaded == true }) {
                 val startMs = System.currentTimeMillis()
                 Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d(
-                    "chapter_load_start reason=$reason chapter=$chapterIndex loaded=${flowChapters?.getOrNull(chapterIndex)?.isLoaded == true}"
+                    "chapter_load_start reason=$reason chapter=$chapterIndex loaded=false"
                 )
-                try {
-                    val chapter = book.chaptersForPagination.getOrNull(chapterIndex) ?: return@withLock false
-                    val blocks = try {
-                        paginator.getFlowBlocksForSpineItem(chapterIndex)
-                    } catch (e: CancellationException) {
-                        Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d(
-                            "chapter_load_cancelled reason=$reason chapter=$chapterIndex durationMs=${System.currentTimeMillis() - startMs}"
-                        )
-                        throw e
-                    } catch (e: Exception) {
-                        Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).e(e, "chapter_load_error reason=$reason chapter=$chapterIndex")
-                        null
-                    }
-                    val updated = nativeVerticalFlowChaptersAfterLoadResult(
-                        currentChapters = flowChapters,
-                        placeholderChapters = placeholderFlowChapters,
-                        chapterIndex = chapterIndex,
-                        title = chapter.title,
-                        blocks = blocks,
-                        estimatedLocationWeight = chapter.plainTextCharacterCount().coerceAtLeast(24)
-                    ) ?: run {
-                        Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).w(
-                            "chapter_load_retryable reason=$reason chapter=$chapterIndex durationMs=${System.currentTimeMillis() - startMs}"
-                        )
-                        return@withLock false
-                    }
-                    // LazyColumn only indexes keys near the current viewport. A large
-                    // insertion above it can push the visible key outside that window.
-                    val first = listState.firstVisibleItemIndex
-                    val head = latestFlowItems.getOrNull(first)
-                    val shifted = if (didInitialScroll && !listState.isScrollInProgress && head != null &&
-                        listState.layoutInfo.visibleItemsInfo.any { it.index == first && it.key == head.key }
-                    ) {
-                        indexAfterBackfill(first, head.chapterIndex, chapterIndex, updated[chapterIndex].blocks.size)
-                    } else null
-                    flowChapters = updated
-                    if (shifted != null) listState.requestScrollToItem(shifted, listState.firstVisibleItemScrollOffset)
+                val chapter = book.chaptersForPagination.getOrNull(chapterIndex) ?: return@load false
+                val blocks = try {
+                    paginator.getFlowBlocksForSpineItem(chapterIndex)
+                } catch (e: CancellationException) {
                     Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d(
-                        "chapter_load_done reason=$reason chapter=$chapterIndex blocks=${blocks?.size ?: 0} durationMs=${System.currentTimeMillis() - startMs}"
+                        "chapter_load_cancelled reason=$reason chapter=$chapterIndex durationMs=${System.currentTimeMillis() - startMs}"
                     )
-                    true
-                } finally {
-                    flowChapterLoadsInFlight.remove(chapterIndex)
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).e(e, "chapter_load_error reason=$reason chapter=$chapterIndex")
+                    null
                 }
+                val updated = nativeVerticalFlowChaptersAfterLoadResult(
+                    currentChapters = flowChapters,
+                    placeholderChapters = placeholderFlowChapters,
+                    chapterIndex = chapterIndex,
+                    title = chapter.title,
+                    blocks = blocks,
+                    estimatedLocationWeight = chapter.plainTextCharacterCount().coerceAtLeast(24)
+                ) ?: run {
+                    Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).w(
+                        "chapter_load_retryable reason=$reason chapter=$chapterIndex durationMs=${System.currentTimeMillis() - startMs}"
+                    )
+                    return@load false
+                }
+                // LazyColumn only indexes keys near the current viewport. A large
+                // insertion above it can push the visible key outside that window.
+                val first = listState.firstVisibleItemIndex
+                val head = latestFlowItems.getOrNull(first)
+                val shifted = if (didInitialScroll && !listState.isScrollInProgress && head != null &&
+                    listState.layoutInfo.visibleItemsInfo.any { it.index == first && it.key == head.key }
+                ) {
+                    indexAfterBackfill(first, head.chapterIndex, chapterIndex, updated[chapterIndex].blocks.size)
+                } else null
+                flowChapters = updated
+                if (shifted != null) listState.requestScrollToItem(shifted, listState.firstVisibleItemScrollOffset)
+                Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d(
+                    "chapter_load_done reason=$reason chapter=$chapterIndex blocks=${blocks?.size ?: 0} durationMs=${System.currentTimeMillis() - startMs}"
+                )
+                true
             }
         }
 
@@ -3047,3 +3035,27 @@ internal fun indexAfterBackfill(index: Int, visibleChapter: Int, loadedChapter: 
 // restore. A scroll updates the next layout's seed without invalidating the current one.
 internal fun verticalOpening(locator: State<Locator?>, page: State<Int>): Pair<Locator?, Int> =
     Snapshot.withoutReadObservation { locator.value to page.value }
+
+// Serialize chapter publication and viewport compensation. A second request for
+// the active chapter can finish as soon as it loads, ahead of unrelated prefetch.
+internal class VerticalChapterLoads {
+    private val lock = Mutex()
+    private val loading = MutableStateFlow<Int?>(null)
+
+    suspend inline fun load(chapter: Int, isLoaded: () -> Boolean, fetch: () -> Boolean): Boolean {
+        if (isLoaded()) return true
+        if (loading.value == chapter) {
+            loading.first { it != chapter }
+            if (isLoaded()) return true
+        }
+        return lock.withLock {
+            if (isLoaded()) return@withLock true
+            loading.value = chapter
+            try {
+                fetch()
+            } finally {
+                loading.value = null
+            }
+        }
+    }
+}
