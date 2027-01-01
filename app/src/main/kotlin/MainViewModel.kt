@@ -66,7 +66,7 @@ import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
 import io.github.fpqc.doxa.paginatedreader.data.BookProcessingWorker
 import io.github.fpqc.doxa.pdf.PdfCoverGenerator
-import io.github.fpqc.doxa.pdf.PDF_BLANK_PAGE_PERSISTENCE_TAG
+import io.github.fpqc.doxa.pdf.LegacyPdfSidecars
 import io.github.fpqc.doxa.pdf.PdfHighlightColor
 import io.github.fpqc.doxa.pdf.PdfUserHighlight
 import io.github.fpqc.doxa.pdf.toSharedPdfHighlightAnnotation
@@ -139,7 +139,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
-import org.json.JSONArray
 import timber.log.Timber
 import java.io.File
 import java.util.UUID
@@ -176,11 +175,14 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val odtParser get() = appGraph.odtParser
     private val singleFileImporter get() = appGraph.singleFileImporter
     private val bookImporter get() = appGraph.bookImporter
+    internal val legacyPdfSidecars by lazy {
+        LegacyPdfSidecars(
+            appGraph.pdfAnnotationRepository, appGraph.pdfRichTextRepository,
+            appGraph.pageLayoutRepository, appGraph.pdfTextBoxRepository,
+        )
+    }
     private val pageLayoutRepository get() = appGraph.pageLayoutRepository
-    private val pdfRichTextRepository get() = appGraph.pdfRichTextRepository
-    private val pdfTextBoxRepository get() = appGraph.pdfTextBoxRepository
     private val pdfHighlightRepository get() = appGraph.pdfHighlightRepository
-    private val pdfAnnotationRepository get() = appGraph.pdfAnnotationRepository
 
     private val prefs: SharedPreferences =
         application.getSharedPreferences("reader_user_prefs", Context.MODE_PRIVATE)
@@ -3559,166 +3561,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
         Timber.d("ViewModel instance cleared (onCleared).")
     }
-
-    suspend fun checkAndMigrateLegacyBookId(legacyId: String, newId: String) =
-        withContext(Dispatchers.IO) {
-            if (legacyId == newId) return@withContext
-            Timber.tag("FolderAnnotationSync")
-                .d("Checking migration from legacyId=$legacyId to newId=$newId")
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                "vm.migrate.check legacyId=$legacyId newId=$newId"
-            )
-
-            try {
-                fun safeMigrate(legacyFile: File?, newFile: File?, tag: String) {
-                    if (legacyFile != null && legacyFile.exists()) {
-                        if (newFile != null) {
-                            if (newFile.exists()) {
-                                val legacyTs = legacyFile.lastModified()
-                                val newTs = newFile.lastModified()
-
-                                if (newTs > legacyTs) {
-                                    Timber.tag("FolderAnnotationSync")
-                                        .i("Skipping migration for $tag: Destination ($newId) is newer than Legacy ($legacyId). Deleting legacy.")
-                                    legacyFile.delete()
-                                    return
-                                } else {
-                                    newFile.delete()
-                                }
-                            }
-
-                            if (legacyFile.renameTo(newFile)) {
-                                Timber.tag("FolderAnnotationSync").i("Migrated $tag successfully.")
-                            } else {
-                                Timber.tag("FolderAnnotationSync").w("Failed to rename $tag file.")
-                            }
-                        } else {
-                            Timber.tag("FolderAnnotationSync")
-                                .w("Destination file for $tag is null. Skipping.")
-                        }
-                    }
-                }
-
-                fun layoutBlankScore(file: File?): Pair<Int, Int> {
-                    if (file == null || !file.exists()) return 0 to 0
-                    return try {
-                        val array = JSONArray(file.readText())
-                        var blankCount = 0
-                        var manualBlankCount = 0
-                        for (i in 0 until array.length()) {
-                            val page = array.optJSONObject(i) ?: continue
-                            if (page.optString("type") == "blank") {
-                                blankCount++
-                                if (page.optBoolean("manual", false)) manualBlankCount++
-                            }
-                        }
-                        manualBlankCount to blankCount
-                    } catch (e: Exception) {
-                        Timber.tag("FolderAnnotationSync").w(e, "Unable to score layout for migration: ${file.name}")
-                        0 to 0
-                    }
-                }
-
-                fun safeMigrateLayout(legacyFile: File?, newFile: File?) {
-                    Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                        "vm.migrate.layout.start legacyId=$legacyId newId=$newId " +
-                            "legacyPath=${legacyFile?.absolutePath} legacyExists=${legacyFile?.exists()} " +
-                            "legacyBytes=${legacyFile?.takeIf { it.exists() }?.length() ?: 0L} " +
-                            "legacyMtime=${legacyFile?.takeIf { it.exists() }?.lastModified() ?: 0L} " +
-                            "newPath=${newFile?.absolutePath} newExists=${newFile?.exists()} " +
-                            "newBytes=${newFile?.takeIf { it.exists() }?.length() ?: 0L} " +
-                            "newMtime=${newFile?.takeIf { it.exists() }?.lastModified() ?: 0L}"
-                    )
-                    if (legacyFile == null || !legacyFile.exists()) {
-                        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                            "vm.migrate.layout.noLegacy legacyId=$legacyId newId=$newId"
-                        )
-                        return
-                    }
-                    if (newFile == null) {
-                        Timber.tag("FolderAnnotationSync")
-                            .w("Destination file for layout is null. Skipping.")
-                        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).w(
-                            "vm.migrate.layout.noDestination legacyId=$legacyId newId=$newId"
-                        )
-                        return
-                    }
-
-                    if (newFile.exists()) {
-                        val legacyTs = legacyFile.lastModified()
-                        val newTs = newFile.lastModified()
-                        val legacyScore = layoutBlankScore(legacyFile)
-                        val newScore = layoutBlankScore(newFile)
-                        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                            "vm.migrate.layout.compare legacyId=$legacyId newId=$newId " +
-                                "legacyScore=$legacyScore legacyTs=$legacyTs newScore=$newScore newTs=$newTs"
-                        )
-                        val shouldKeepExisting =
-                            newScore.first > legacyScore.first ||
-                                (newScore.first == legacyScore.first && newScore.second > legacyScore.second) ||
-                                (newScore == legacyScore && newTs >= legacyTs)
-
-                        if (shouldKeepExisting) {
-                            Timber.tag("FolderAnnotationSync")
-                                .i("Skipping layout migration: destination preserves newer or richer blank-page layout.")
-                            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                                "vm.migrate.layout.keepExisting legacyId=$legacyId newId=$newId"
-                            )
-                            legacyFile.delete()
-                            return
-                        }
-
-                        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).w(
-                            "vm.migrate.layout.replaceExisting legacyId=$legacyId newId=$newId"
-                        )
-                        newFile.delete()
-                    }
-
-                    if (legacyFile.renameTo(newFile)) {
-                        Timber.tag("FolderAnnotationSync").i("Migrated layout successfully.")
-                        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                            "vm.migrate.layout.done legacyId=$legacyId newId=$newId " +
-                                "newExists=${newFile.exists()} newBytes=${newFile.length()} newMtime=${newFile.lastModified()}"
-                        )
-                    } else {
-                        Timber.tag("FolderAnnotationSync").w("Failed to rename layout file.")
-                        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).w(
-                            "vm.migrate.layout.renameFailed legacyId=$legacyId newId=$newId"
-                        )
-                    }
-                }
-
-                // 1. Annotations
-                safeMigrate(
-                    pdfAnnotationRepository.getAnnotationFileForSync(legacyId),
-                    pdfAnnotationRepository.getAnnotationFileForSync(newId),
-                    "annotations"
-                )
-
-                // 2. Rich Text
-                safeMigrate(
-                    pdfRichTextRepository.getFileForSync(legacyId),
-                    pdfRichTextRepository.getFileForSync(newId),
-                    "rich text"
-                )
-
-                // 3. Layout
-                safeMigrateLayout(
-                    pageLayoutRepository.getLayoutFile(legacyId),
-                    pageLayoutRepository.getLayoutFile(newId)
-                )
-
-                // 4. Text Boxes
-                safeMigrate(
-                    pdfTextBoxRepository.getFileForSync(legacyId),
-                    pdfTextBoxRepository.getFileForSync(newId),
-                    "text boxes"
-                )
-
-            } catch (e: Exception) {
-                Timber.tag("FolderAnnotationSync").e(e, "Error migrating legacy book data")
-            }
-        }
 
     fun clearReflowCache() {
         viewModelScope.launch(Dispatchers.IO) {

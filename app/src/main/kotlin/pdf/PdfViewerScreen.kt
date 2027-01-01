@@ -3002,7 +3002,7 @@ private fun PdfViewerScreenContent(
             Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
                 "ui.open.migrateFastToSelected legacyId=$fastId selectedId=$migrationTargetBookId"
             )
-            viewModel.checkAndMigrateLegacyBookId(fastId, migrationTargetBookId)
+            viewModel.legacyPdfSidecars.migrate(fastId, migrationTargetBookId)
         }
         if (openBookPlan.shouldResetSidecarState) {
             annotationSession = annotationSession.reduce(SharedPdfAnnotationSessionAction.Reset)
@@ -3050,7 +3050,7 @@ private fun PdfViewerScreenContent(
             Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
                 "ui.open.migrateRawUri legacyId=$rawUriBookId activeId=$activeBookIdForLoad"
             )
-            viewModel.checkAndMigrateLegacyBookId(rawUriBookId, activeBookIdForLoad)
+            viewModel.legacyPdfSidecars.migrate(rawUriBookId, activeBookIdForLoad)
         }
 
         suspend fun finishRatios(item: DocumentCacheItem) {

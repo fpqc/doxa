@@ -14771,7 +14771,6 @@ Lio/github/fpqc/doxa/MainViewModel$addSyncedFolder$1;
 Lio/github/fpqc/doxa/MainViewModel$advanceTtsChapterInBackground$1;
 Lio/github/fpqc/doxa/MainViewModel$backfillReaderSidecarSnapshot$1;
 Lio/github/fpqc/doxa/MainViewModel$buildAnnotationExportDocument$1;
-Lio/github/fpqc/doxa/MainViewModel$checkAndMigrateLegacyBookId$2;
 Lio/github/fpqc/doxa/MainViewModel$cleanupBookDataLocally$1;
 Lio/github/fpqc/doxa/MainViewModel$cleanupPendingExternalFileRemovals$1;
 Lio/github/fpqc/doxa/MainViewModel$clearBookCache$1;
