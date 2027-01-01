@@ -97,9 +97,7 @@ import io.github.fpqc.doxa.ml.SpeechBubble
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import io.github.fpqc.doxa.pdf.data.VirtualPage
-import androidx.compose.ui.text.TextRange
 import io.github.fpqc.doxa.shared.HighlightStyle
-import io.github.fpqc.doxa.shared.pdf.RichParagraphUiState
 import io.github.fpqc.doxa.shared.pdf.PdfSelectionHandle
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import io.github.fpqc.doxa.shared.pdf.PdfTextSelectionEngine
@@ -310,9 +308,7 @@ internal fun PdfPageComposable(
     onTextBoxChange: (PdfTextBox) -> Unit = {},
     onTextBoxSelect: (String) -> Unit = {},
     onTextBoxMenuAction: (PdfTextBoxMenuAction) -> Unit = {},
-    onTextBoxParagraphUiStateChanged: (RichParagraphUiState, TextRange) -> Unit = { _, _ -> },
-    textBoxPendingSelection: TextBoxPendingSelection? = null,
-    onTextBoxSelectionApplied: (Long) -> Unit,
+    textBoxState: PdfViewerTextBoxSurfaceState,
     onTextBoxDragStart: (PdfTextBox, Offset, Offset) -> Unit = { _, _, _ -> },
     onTextBoxDrag: (Offset) -> Unit = {},
     onTextBoxDragEnd: () -> Unit = {},
@@ -4155,9 +4151,7 @@ internal fun PdfPageComposable(
                         onTextBoxChange = onTextBoxChange,
                         onTextBoxSelect = onTextBoxSelect,
                         onTextBoxMenuAction = onTextBoxMenuAction,
-                        onTextBoxParagraphUiStateChanged = onTextBoxParagraphUiStateChanged,
-                        textBoxPendingSelection = textBoxPendingSelection,
-                        onTextBoxSelectionApplied = onTextBoxSelectionApplied,
+                        textBoxState = textBoxState,
                         onTextBoxDragStart = onTextBoxDragStart,
                         onTextBoxDrag = onTextBoxDrag,
                         onTextBoxDragEnd = onTextBoxDragEnd,

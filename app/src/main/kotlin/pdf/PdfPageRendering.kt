@@ -63,7 +63,6 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -95,7 +94,6 @@ import io.github.fpqc.doxa.shared.ui.drawHighlightNoteBadge
 import io.github.fpqc.doxa.shared.ui.sharedSelectionMenuPlacement
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorRect
-import io.github.fpqc.doxa.shared.pdf.RichParagraphUiState
 import io.github.fpqc.doxa.shared.pdf.invertPdfArgbIfUnprotected
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -1088,11 +1086,7 @@ internal fun PdfPageRenderer(
     onTextBoxChange: (PdfTextBox) -> Unit,
     onTextBoxSelect: (String) -> Unit,
     onTextBoxMenuAction: (PdfTextBoxMenuAction) -> Unit = {},
-    onTextBoxParagraphUiStateChanged: (RichParagraphUiState, TextRange) -> Unit = { _, _ -> },
-    // One-shot post-toggle cursor for the selected box (see
-    // TextBoxPendingSelection). Null = keep field cursor.
-    textBoxPendingSelection: TextBoxPendingSelection? = null,
-    onTextBoxSelectionApplied: (Long) -> Unit,
+    textBoxState: PdfViewerTextBoxSurfaceState,
     onTextBoxDragStart: (PdfTextBox, Offset, Offset) -> Unit,
     onTextBoxDrag: (Offset) -> Unit,
     onTextBoxDragEnd: () -> Unit,
@@ -1322,7 +1316,7 @@ internal fun PdfPageRenderer(
                                         "newLen=${newText.length} newText=${pdfTextBoxTraceText(newText)} " +
                                         "paras=${pdfTextBoxTraceParagraphs(newParagraphs)} " +
                                         "pendingSel=${
-                                            textBoxPendingSelection?.takeIf { box.id == selectedTextBoxId }
+                                            if (box.id == selectedTextBoxId) textBoxState.pendingFor(box.id) else null
                                         }"
                                 )
                                 onTextBoxChange(box.copy(text = newText, paragraphs = newParagraphs))
@@ -1371,15 +1365,13 @@ internal fun PdfPageRenderer(
                                 Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onDragEnd[ID: ${box.id}]")
                                 onTextBoxDragEnd()
                             },
-                            onParagraphUiStateChanged = { state, selection ->
+                            onParagraphUiStateChanged = { _, selection ->
                                 if (box.id == selectedTextBoxId) {
-                                    onTextBoxParagraphUiStateChanged(state, selection)
+                                    textBoxState.reportSelection(box.id, selection)
                                 }
                             },
-                            onSelectionApplied = onTextBoxSelectionApplied,
-                            pendingSelection = textBoxPendingSelection?.takeIf {
-                                box.id == selectedTextBoxId
-                            },
+                            onSelectionApplied = textBoxState::acknowledge,
+                            pendingSelection = if (box.id == selectedTextBoxId) textBoxState.pendingFor(box.id) else null,
                             onDragCancel = {
                                 Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onDragCancel [ID: ${box.id}]")
                                 onTextBoxDragEnd()

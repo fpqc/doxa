@@ -107,7 +107,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -126,7 +125,6 @@ import io.github.fpqc.doxa.shared.pdf.calculatePdfVerticalPageLayoutPx
 import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import io.github.fpqc.doxa.shared.pdf.isSharedPdfTextBoxTapHit
-import io.github.fpqc.doxa.shared.pdf.RichParagraphUiState
 import io.github.fpqc.doxa.shared.pdf.finitePdfZoomValue
 import io.github.fpqc.doxa.shared.pdf.PDF_MAX_ZOOM_SCALE
 import io.github.fpqc.doxa.shared.pdf.pdfVerticalDoubleTapTargetScale
@@ -408,9 +406,7 @@ internal fun PdfVerticalReader(
     onTextBoxChange: (PdfTextBox) -> Unit = {},
     onTextBoxSelect: (String) -> Unit = {},
     onTextBoxMenuAction: (PdfTextBoxMenuAction) -> Unit = {},
-    onTextBoxParagraphUiStateChanged: (RichParagraphUiState, TextRange) -> Unit = { _, _ -> },
-    textBoxPendingSelection: TextBoxPendingSelection? = null,
-    onTextBoxSelectionApplied: (Long) -> Unit,
+    textBoxState: PdfViewerTextBoxSurfaceState,
     /**
      * Currently retired page editor: taps in TEXT mode create a text box at
      * the tap instead of focusing page rich text. Relative 0..1 coords.
@@ -3095,9 +3091,7 @@ internal fun PdfVerticalReader(
                                     onTextBoxChange = onTextBoxChange,
                                     onTextBoxSelect = onTextBoxSelect,
                                     onTextBoxMenuAction = onTextBoxMenuAction,
-                                    onTextBoxParagraphUiStateChanged = onTextBoxParagraphUiStateChanged,
-                                    textBoxPendingSelection = textBoxPendingSelection,
-                                    onTextBoxSelectionApplied = onTextBoxSelectionApplied,
+                                    textBoxState = textBoxState,
                                     userHighlights = effectiveUserHighlightsByPage[page.index].orEmpty(),
                                     onHighlightAdd = onHighlightAdd,
                                     onHighlightUpdate = onHighlightUpdate,
@@ -3416,12 +3410,6 @@ internal fun PdfVerticalReader(
         val barCornerRadius = 100.dp
 
         var scrollbarTrackHeight by remember { mutableFloatStateOf(0f) }
-
-        @Suppress("unused") var thumbLayoutCoordinates by remember {
-            mutableStateOf<LayoutCoordinates?>(
-                null
-            )
-        }
 
         Box(
             modifier = Modifier

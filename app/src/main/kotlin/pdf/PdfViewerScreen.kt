@@ -5573,18 +5573,12 @@ private data class PdfViewerPaginationPageState(
 )
 
 /**
- * The text-box snapshots consumed by the independently recomposed PDF surface.
- *
- * Keeping the complete list and its page index together ensures that a text edit publishes one
- * consistent snapshot to both vertical scrolling and pagination surfaces.
- */
-/**
  * Stable bridge between the reader's stateful screen and the extracted PDF surface.
  *
  * It keeps business state out of the bridge. The parent binds each current value or accessor on
  * every composition, while the surface reads the typed aliases below; the small Compose state
  * cells are limited to setup-produced metrics that must invalidate independently recomposed
- * surface groups. Keeping this bridge no-arg avoids the verifier-sensitive constructor generated
+ * surface groups. Keeping this bridge small avoids the verifier-sensitive constructor generated
  * for the old 250-parameter Scaffold/BoxWithConstraints lambda and preserves the existing pane
  * ownership semantics.
  */
@@ -6787,16 +6781,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                     )
                                     if (idx != -1) textBoxes[idx] = updatedBox.copy(identity = textBoxes[idx].identity.afterEdit())
                                 },
-                                onTextBoxSelectionApplied = surfaceState.textBoxSurfaceState::acknowledge,
+                                textBoxState = surfaceState.textBoxSurfaceState,
                                 onTextBoxMenuAction = surfaceState.onTextBoxMenuAction,
-                                onTextBoxParagraphUiStateChanged = { state, selection ->
-                                    surfaceState.textBoxSurfaceState.reportSelection(selectedTextBoxId, selection)
-                                    Timber.tag(TEXT_BOX_TRACE_TAG).d(
-                                        "mirror_write path=vertical boxId=$selectedTextBoxId " +
-                                            "state=${pdfTextBoxTraceDockState(state)} sel=$selection"
-                                    )
-                                },
-                                textBoxPendingSelection = surfaceState.textBoxSurfaceState.pendingFor(selectedTextBoxId),
                                 onTextBoxCreateAt = surfaceState.onTextBoxCreateAt,
                                 onTextBoxSelect = { id ->
                                     Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
@@ -10515,16 +10501,8 @@ private fun PdfViewerPaginationPage(
             pdfRichLayoutDiag("exit.path=textBoxSelect path=pagination id=$id")
             richTextController?.clearSelection()
         },
-        onTextBoxSelectionApplied = surfaceState.textBoxSurfaceState::acknowledge,
+        textBoxState = surfaceState.textBoxSurfaceState,
         onTextBoxMenuAction = surfaceState.onTextBoxMenuAction,
-        onTextBoxParagraphUiStateChanged = { state, selection ->
-            surfaceState.textBoxSurfaceState.reportSelection(selectedTextBoxId, selection)
-            Timber.tag(TEXT_BOX_TRACE_TAG).d(
-                "mirror_write path=pagination boxId=$selectedTextBoxId " +
-                    "state=${pdfTextBoxTraceDockState(state)} sel=$selection"
-            )
-        },
-        textBoxPendingSelection = surfaceState.textBoxSurfaceState.pendingFor(selectedTextBoxId),
         draggingBoxId = paginationDraggingBoxId,
         onTextBoxDragStart = { box, _, _ ->
             Timber.tag("PdfTextBoxDebug").d("Pagination onTextBoxDragStart [ID: ${box.id}] initialized")

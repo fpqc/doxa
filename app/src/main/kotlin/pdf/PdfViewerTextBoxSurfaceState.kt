@@ -13,6 +13,7 @@ import io.github.fpqc.doxa.shared.pdf.sharedPdfToggleTextBoxList
 import io.github.fpqc.doxa.shared.pdf.trimmedRichParagraphs
 import timber.log.Timber
 
+/** Publish the complete list and its page index together so both renderers see the same edit. */
 internal data class PdfViewerTextBoxSurfaceData(
     val all: List<PdfTextBox> = emptyList(),
     val byPage: Map<Int, List<PdfTextBox>> = emptyMap(),
