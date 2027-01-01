@@ -91,23 +91,11 @@ internal class LibraryShelves(
         }
     }
 
-    fun navigateToShelf(id: String) {
-        applyShelf(AppShelfAction.ShelfOpened(id), persist = true)
-    }
-
-    fun showRenameShelfDialog(shelfId: String) {
-        applyShelf(AppShelfAction.RenameDialogChanged(shelfId))
-    }
-
-    fun dismissRenameShelfDialog() {
+    private fun dismissRenameShelfDialog() {
         applyShelf(AppShelfAction.RenameDialogChanged(null))
     }
 
-    fun showDeleteShelfDialog(shelfId: String) {
-        applyShelf(AppShelfAction.DeleteDialogChanged(shelfId))
-    }
-
-    fun dismissDeleteShelfDialog() {
+    private fun dismissDeleteShelfDialog() {
         applyShelf(AppShelfAction.DeleteDialogChanged(null))
     }
 
@@ -135,20 +123,6 @@ internal class LibraryShelves(
         }
     }
 
-    fun unselectShelf() {
-        applyShelf(AppShelfAction.ShelfClosed, persist = true)
-    }
-
-    fun navigateBackFromShelf() {
-        val currentShelf = projected.value.shelves.find { it.id == state.value.viewingShelfId }
-        val parentShelfId = currentShelf?.takeIf { it.type == ShelfType.FOLDER }?.parentShelfId
-        if (parentShelfId != null) {
-            applyShelf(AppShelfAction.ParentShelfOpened(parentShelfId), persist = true)
-        } else {
-            unselectShelf()
-        }
-    }
-
     fun removeContextualItemsFromShelf() {
         val shelfId = state.value.viewingShelfId
         if (!SharedLibraryEditor.canMutateShelf(shelfId)) {
@@ -169,53 +143,7 @@ internal class LibraryShelves(
         }
     }
 
-    fun onShelfClick(shelf: Shelf) {
-        if (state.value.contextualActionShelfIds.isNotEmpty()) {
-            toggleShelfSelection(shelf)
-        } else {
-            navigateToShelf(shelf.id)
-        }
-    }
-
-    private fun toggleShelfSelection(shelf: Shelf) {
-        if (shelf.type != ShelfType.MANUAL) return
-
-        applySelection(SharedLibraryAction.ShelfSelectionToggled(shelf.id))
-    }
-
-    fun onShelfLongPress(shelf: Shelf) {
-        if (shelf.type != ShelfType.MANUAL || shelf.id == "unshelved") return
-        val currentSelection = state.value.contextualActionShelfIds
-        if (shelf.id !in currentSelection) {
-            applySelection(SharedLibraryAction.ShelfSelectionToggled(shelf.id))
-        }
-    }
-
-    fun clearShelfContextualAction() {
-        if (state.value.contextualActionShelfIds.isNotEmpty()) {
-            applySelection(SharedLibraryAction.ShelfSelectionCleared)
-        }
-    }
-
-    fun deleteSelectedShelves() {
-        val shelvesToDelete = state.value.contextualActionShelfIds
-            .filterTo(mutableSetOf()) { SharedLibraryEditor.canMutateShelf(it) }
-        if (shelvesToDelete.isEmpty()) {
-            clearShelfContextualAction()
-            return
-        }
-
-        scope.launch {
-            mutations.deleteShelves(shelvesToDelete)
-            clearShelfContextualAction()
-        }
-    }
-
-    fun showAddBooksToShelf() {
-        applyShelf(AppShelfAction.AddBooksStarted(AddBooksSource.UNSHELVED), persist = true)
-    }
-
-    fun dismissAddBooksToShelf() {
+    private fun dismissAddBooksToShelf() {
         applyShelf(AppShelfAction.AddBooksDismissed, persist = true)
     }
 
