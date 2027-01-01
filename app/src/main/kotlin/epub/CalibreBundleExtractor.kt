@@ -15,7 +15,8 @@ import timber.log.Timber
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.io.IOException
+import java.nio.file.Files
+import java.util.UUID
 import java.util.zip.ZipInputStream
 
 data class CalibreBundleResult(
@@ -37,6 +38,9 @@ object CalibreBundleExtractor {
         bookImporter: BookImporter,
         bookArtifactStore: AndroidBookArtifactStore
     ): CalibreBundleResult? = withContext(Dispatchers.IO) {
+        // The bundle hash identifies the book, not a particular import. A removal journal
+        // or another extraction can still refer to an earlier copy of the same bytes.
+        val copyName = "$bookId-${UUID.randomUUID()}"
         var tempBookFile: File? = null
         var extractedType: FileType? = null
         var ext = ""
@@ -72,8 +76,8 @@ object CalibreBundleExtractor {
                             if (type != null && tempBookFile == null) {
                                 extractedType = type
                                 ext = File(name).extension
-                                tempBookFile = File(context.cacheDir, "temp_bundle_${bookId}.$ext")
-                                FileOutputStream(tempBookFile!!).use { fos ->
+                                tempBookFile = File(context.cacheDir, "temp_bundle_$copyName.$ext")
+                                FileOutputStream(tempBookFile).use { fos ->
                                     zis.copyTo(fos)
                                 }
                                 Timber.d("CalibreExtractor: Extracted book file $name to temp file")
@@ -88,8 +92,8 @@ object CalibreBundleExtractor {
             Timber.d("CalibreExtractor: Finished parsing zip. tempBookFile exists=${tempBookFile != null}, opfData exists=${opfData != null}, extractedType=$extractedType")
 
             if (tempBookFile != null && opfData != null && extractedType != null) {
-                val finalBookFile = bookImporter.createBookFile("$bookId.$ext")
-                moveExtractedBook(tempBookFile!!, finalBookFile)
+                val finalBookFile = bookImporter.createBookFile("$copyName.$ext")
+                Files.move(tempBookFile.toPath(), finalBookFile.toPath())
 
                 var coverPath: String? = null
                 if (coverBytes != null) {
@@ -162,22 +166,5 @@ object CalibreBundleExtractor {
             tempBookFile?.takeIf { it.exists() }?.delete()
         }
         return@withContext null
-    }
-
-    private fun moveExtractedBook(tempBookFile: File, finalBookFile: File) {
-        finalBookFile.parentFile?.mkdirs()
-        if (finalBookFile.exists() && !finalBookFile.delete()) {
-            throw IOException("Could not replace existing book file: ${finalBookFile.absolutePath}")
-        }
-        if (tempBookFile.renameTo(finalBookFile)) return
-
-        tempBookFile.inputStream().use { input ->
-            FileOutputStream(finalBookFile).use { output ->
-                input.copyTo(output)
-            }
-        }
-        if (!finalBookFile.isFile) {
-            throw IOException("Could not move extracted book to: ${finalBookFile.absolutePath}")
-        }
     }
 }
