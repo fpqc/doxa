@@ -3961,10 +3961,24 @@ private class PdfViewerDocumentSetupInputs(
     val systemUiMode: PdfViewerMutableValue<SystemUiMode>,
 )
 
-@kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
-@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
 private fun PdfViewerDocumentSetup(
+    surfaceState: PdfViewerSurfaceState,
+    setup: PdfViewerDocumentSetupInputs,
+) {
+    PdfDocumentIdentity(surfaceState, setup)
+    PdfDocumentEditing(surfaceState, setup)
+    PdfPanePreferences(surfaceState, setup)
+    val isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
+    PdfDocumentNavigation(
+        surfaceState, setup, surfaceState.bookId, surfaceState.activeDocumentRenderKey, isBubbleZoomModeActive,
+    )
+}
+
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfDocumentIdentity(
     surfaceState: PdfViewerSurfaceState,
     setup: PdfViewerDocumentSetupInputs,
 ) {
@@ -3974,17 +3988,9 @@ private fun PdfViewerDocumentSetup(
     val onBookmarksChanged = setup.onBookmarksChanged
     val pane = setup.pane
     val viewModel = setup.viewModel
-    val isPaneFocused = setup.isPaneFocused
     val isSplitPane = setup.isSplitPane
     val ownsPaneGlobals = setup.ownsPaneGlobals
     val context = setup.context
-    val coroutineScope = setup.coroutineScope
-    val ttsController = setup.ttsController
-    val ttsState = setup.ttsState
-    val customFonts = setup.customFonts
-    val bubbleZoomDownloadProgress = setup.bubbleZoomDownloadProgress
-    val annotationSettingsRepo = setup.annotationSettingsRepo
-    val toolSettings = setup.toolSettings
     var displayMode by setup.displayMode
     var currentActiveOffset by setup.currentActiveOffset
     var currentActiveScale by setup.currentActiveScale
@@ -3992,11 +3998,7 @@ private fun PdfViewerDocumentSetup(
     var lockedState by setup.lockedState
     val mount = setup.mount
     var showBars by setup.showBars
-    var isTopToolbarEnabled by setup.isTopToolbarEnabled
-    var isBottomToolbarEnabled by setup.isBottomToolbarEnabled
     var showTopTabStrip by setup.showTopTabStrip
-    var systemUiMode by setup.systemUiMode
-
     val paneBookId = pane?.bookId
     val paneInitialPage = pane?.initialPage
     val paneInitialBookmarksJson = pane?.initialBookmarksJson
@@ -4034,7 +4036,7 @@ private fun PdfViewerDocumentSetup(
         )
     }
     val originalFileName = activeLibraryItem?.displayName ?: effectivePdfUri.lastPathSegment ?: "Document.pdf"
-    var documentMetadataTitle by remember { mutableStateOf<String?>(null) }
+    var documentMetadataTitle by remember(mount) { mutableStateOf<String?>(null) }
     val readerDisplayTitle by remember(activeLibraryItem, uiState.usePdfFileNameAsDisplayName, originalFileName) {
         derivedStateOf {
             activeLibraryItem
@@ -4117,6 +4119,313 @@ private fun PdfViewerDocumentSetup(
         )
     }
 
+    // Restore cached bookmarks for the selected book when returning to a tab;
+    // otherwise a stale snapshot would wipe good in-memory state (#556).
+    var bookmarks by remember(mount) {
+        val cachedForSelected = (selectedBookIdForPane ?: paneBookId)?.let { surfaceState.bookmarkCache[it] }
+        mutableStateOf(cachedForSelected ?: loadPdfBookmarksFromJson(effectiveInitialBookmarksJson))
+    }
+    val scrollProfile = remember(context, bookId) { PdfScrollProfile(context, bookId) }
+
+    val onPrintDocument: () -> Unit = onPrintDocument@{
+        if (!ownsPaneGlobals) return@onPrintDocument
+        if (isPrintBlockedForPasswordProtectedPdf) {
+            viewModel.showBanner(context.getString(R.string.error_print_password_protected), isError = true)
+            return@onPrintDocument
+        }
+        val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
+        val jobName = "${context.getString(R.string.app_name)} - $originalFileName"
+
+        try {
+            Timber.tag("PdfPrint").d("Starting print job: $jobName")
+            printManager.print(
+                jobName,
+                PdfPrintDocumentAdapter(context, effectivePdfUri, originalFileName),
+                null
+            )
+        } catch (e: Exception) {
+            Timber.tag("PdfPrint").e(e, "Failed to initialize print job")
+            viewModel.showBanner(context.getString(R.string.error_open_print_settings), isError = true)
+        }
+    }
+
+    LaunchedEffect(displayMode) { saveDisplayMode(context, displayMode) }
+
+    // Persists the camera panning is locked at, once it settles. Both readers report into
+    // currentActiveScale/Offset while the lock is on, so this is the camera actually on screen -
+    // the vertical reader only mirrors it when it owns the lock, and paginated pages report theirs.
+    LaunchedEffect(bookId, currentActiveScale, currentActiveOffset, isScrollLocked, displayMode) {
+        if (isScrollLocked) {
+            val requestedCamera = currentActiveScale to currentActiveOffset
+            delay(500)
+            Timber.tag("PdfLockDiagnostic").d("SAVING: BookId=$bookId | View=${displayMode.name} | Scale=${requestedCamera.first} | X=${requestedCamera.second.x} | Y=${requestedCamera.second.y}")
+
+            lockedState = Triple(requestedCamera.first, requestedCamera.second.x, requestedCamera.second.y)
+            savePdfLockedState(
+                context,
+                bookId,
+                requestedCamera.first,
+                requestedCamera.second.x,
+                requestedCamera.second.y,
+                displayMode.name
+            )
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+
+    surfaceState.paneInitialPage = paneInitialPage
+    surfaceState.selectedBookIdForPane = selectedBookIdForPane
+    surfaceState.effectivePdfUri = effectivePdfUri
+    surfaceState.effectiveFileType = effectiveFileType
+    surfaceState.effectiveInitialPage = effectiveInitialPage
+    surfaceState.effectiveInitialBookmarksJson = effectiveInitialBookmarksJson
+    surfaceState.documentPassword = pdfViewerMutableValue({ documentPassword }, { documentPassword = it })
+    surfaceState.isPrintBlockedForPasswordProtectedPdf = pdfViewerMutableValue({ isPrintBlockedForPasswordProtectedPdf }, { isPrintBlockedForPasswordProtectedPdf = it })
+    surfaceState.isComicFile = isComicFile
+    surfaceState.showNewTabSheet = pdfViewerMutableValue({ showNewTabSheet }, { showNewTabSheet = it })
+    surfaceState.showFileInfoDialog = pdfViewerMutableValue({ showFileInfoDialog }, { showFileInfoDialog = it })
+    surfaceState.sheetState = sheetState
+    surfaceState.openTabs = openTabs
+    surfaceState.activeTabBookId = activeTabBookId
+    surfaceState.canShowPdfTabs = canShowPdfTabs
+    surfaceState.isPdfTabStripVisible.value = isPdfTabStripVisible
+    surfaceState.originalFileName = originalFileName
+    surfaceState.documentMetadataTitle = pdfViewerMutableValue({ documentMetadataTitle }, { documentMetadataTitle = it })
+    surfaceState.activeLibraryItem = activeLibraryItem
+    surfaceState.effectiveReaderBookTitle = effectiveReaderBookTitle
+    surfaceState.currentBookId = pdfViewerMutableValue({ currentBookId }, { currentBookId = it })
+    surfaceState.bookId = bookId
+    surfaceState.activeDocumentRenderKey = activeDocumentRenderKey
+    surfaceState.view = view
+    surfaceState.initialScrollDone = pdfViewerMutableValue({ initialScrollDone }, { initialScrollDone = it })
+    surfaceState.reflowBookId = reflowBookId
+    surfaceState.hasReflowFile = hasReflowFile
+    surfaceState.bookmarks = pdfViewerMutableValue({ bookmarks }, { bookmarks = it })
+    surfaceState.persistBookmarksNow = { updatedBookmarks ->
+        // Drawer rename/delete are explicit user edits: bypass the wipe guard.
+        val editingBookId = currentBookId
+        if (editingBookId != null) {
+            viewModel.saveBookmarksUserEdit(
+                editingBookId,
+                serializePdfBookmarksToJson(updatedBookmarks),
+                effectivePdfUri
+            )
+        } else {
+            onBookmarksChanged(serializePdfBookmarksToJson(updatedBookmarks))
+        }
+    }
+    surfaceState.scrollProfile = scrollProfile
+    surfaceState.onPrintDocument = onPrintDocument
+    surfaceState.lifecycleOwner = lifecycleOwner
+}
+
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+private fun PdfDocumentEditing(
+    surfaceState: PdfViewerSurfaceState,
+    setup: PdfViewerDocumentSetupInputs,
+) {
+    val viewModel = setup.viewModel
+    val context = setup.context
+    val coroutineScope = setup.coroutineScope
+    val toolSettings = setup.toolSettings
+    val mount = setup.mount
+    val currentBookId by mount.resolvedId
+    val isComicFile = surfaceState.isComicFile
+    var paginationDraggingBoxId by remember(mount) { mutableStateOf<String?>(null) }
+    var showPenPlayground by rememberSaveable { mutableStateOf(false) }
+    var isEditMode by rememberSaveable { mutableStateOf(false) }
+    var isDockMinimized by rememberSaveable { mutableStateOf(false) }
+
+    var pendingNoteForNewHighlight by remember { mutableStateOf(false) }
+    var highlightToNoteId by remember { mutableStateOf<String?>(null) }
+    val onNoteRequested: (String?) -> Unit = { id ->
+        if (id != null) {
+            highlightToNoteId = id
+        } else {
+            pendingNoteForNewHighlight = true
+        }
+    }
+    val isDrawingActive = isEditMode && !isDockMinimized
+
+    val (initialDockLocation, initialDockOffset) = remember(context) { loadDockState(context) }
+
+    var customHighlightColors by remember { mutableStateOf(loadCustomHighlightColors(context)) }
+    var showHighlightColorPicker by remember { mutableStateOf(false) }
+    var highlightColorPickerInitialSlot by remember { mutableStateOf(PdfHighlightColor.YELLOW) }
+    var isBubbleZoomModeActive by remember { mutableStateOf(false) }
+    var showBubbleZoomDownloadDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isComicFile) {
+        if (!isComicFile) {
+            isBubbleZoomModeActive = false
+            showBubbleZoomDownloadDialog = false
+        }
+    }
+
+    val annotationDock = remember { PdfDockMotion(initialDockLocation, initialDockOffset) }
+    var paginationDraggingOffset by remember { mutableStateOf(Offset.Zero) }
+    var paginationDraggingSize by remember { mutableStateOf(Size.Zero) }
+    var paginationDragPageHeight by remember { mutableFloatStateOf(0f) }
+    var paginationOriginalRelSize by remember { mutableStateOf(Size.Zero) }
+
+    val textDock = remember {
+        val (location, offset) = loadTextDockState(context)
+        PdfDockMotion(location, offset)
+    }
+
+    var showToolSettings by rememberSaveable { mutableStateOf(false) }
+    val isHighlighterSnapEnabled = toolSettings.isHighlighterSnapEnabled
+
+    val selectedTool = toolSettings.getActiveTool()
+
+    val lastPenTool = toolSettings.getLastPenTool()
+    val lastHighlighterTool = toolSettings.getLastHighlighterTool()
+    val dockPenColor = toolSettings.getToolColor(lastPenTool)
+    val dockHighlighterColor = toolSettings.getToolColor(lastHighlighterTool)
+
+    val activeToolColor = toolSettings.getToolColor(selectedTool)
+    val activeToolThickness = toolSettings.getToolThickness(selectedTool)
+    val eraserToolThickness = toolSettings.getToolThickness(InkType.ERASER)
+
+    val fountainPenColor = toolSettings.getToolColor(InkType.FOUNTAIN_PEN)
+    val markerColor = toolSettings.getToolColor(InkType.PEN)
+    val pencilColor = toolSettings.getToolColor(InkType.PENCIL)
+    val highlighterColor = toolSettings.getToolColor(InkType.HIGHLIGHTER)
+    val highlighterRoundColor = toolSettings.getToolColor(InkType.HIGHLIGHTER_ROUND)
+
+    val isCurrentToolHighlighter =
+        selectedTool == InkType.HIGHLIGHTER || selectedTool == InkType.HIGHLIGHTER_ROUND
+    val penPalette = remember(toolSettings.penPaletteArgb) { toolSettings.getPenPalette() }
+    val highlighterPalette =
+        remember(toolSettings.highlighterPaletteArgb) { toolSettings.getHighlighterPalette() }
+
+    val pdfTextRepository = remember(context) { PdfTextRepository(context) }
+    val annotationRepository = remember(context) { PdfAnnotationRepository(context) }
+    val textBoxRepository = remember(context) { PdfTextBoxRepository(context) }
+    val highlightRepository = remember(context) { PdfHighlightRepository(context) }
+
+    var allAnnotations by remember { mutableStateOf<Map<Int, List<PdfAnnotation>>>(emptyMap()) }
+
+    val undoStack = remember { mutableStateListOf<HistoryAction>() }
+    val redoStack = remember { mutableStateListOf<HistoryAction>() }
+
+    val erasedAnnotationsFromStroke = remember {
+        mutableStateMapOf<Int, MutableList<PdfAnnotation>>()
+    }
+
+    var lastEraserPoint by remember { mutableStateOf<PdfPoint?>(null) }
+    var annotationSession by remember { mutableStateOf(SharedPdfAnnotationSessionState()) }
+
+    val richTextRepository = remember(context) { PdfRichTextRepository(context) }
+    val richTextController = remember(mount, currentBookId, richTextRepository) {
+        if (currentBookId != null) RichTextController(
+            richTextRepository,
+            coroutineScope,
+            currentBookId!!,
+            viewModel::onPdfSidecarsCommitted,
+        )
+        else null
+    }
+    var currentPageScale by remember { mutableFloatStateOf(1f) }
+    val textBoxes = remember { mutableStateListOf<PdfTextBox>() }
+    var selectedTextBoxId by mount.selectedBox
+    val userHighlights = remember { mutableStateListOf<PdfUserHighlight>() }
+    val drawingState = remember { PdfDrawingState() }
+    val pdfiumCore = remember { PdfiumCoreProvider.coreOrNull }
+    var loadedPageLayoutBookId by remember { mutableStateOf<String?>(null) }
+    var pageLayoutMutationVersion by remember(currentBookId) { mutableLongStateOf(0L) }
+
+    surfaceState.annotationDock = annotationDock
+    surfaceState.textDock = textDock
+    surfaceState.paginationDraggingBoxId = pdfViewerMutableValue({ paginationDraggingBoxId }, { paginationDraggingBoxId = it })
+    surfaceState.showPenPlayground = pdfViewerMutableValue({ showPenPlayground }, { showPenPlayground = it })
+    surfaceState.isEditMode = pdfViewerMutableValue({ isEditMode }, { isEditMode = it })
+    surfaceState.isDockMinimized = pdfViewerMutableValue({ isDockMinimized }, { isDockMinimized = it })
+    surfaceState.pendingNoteForNewHighlight = pdfViewerMutableValue({ pendingNoteForNewHighlight }, { pendingNoteForNewHighlight = it })
+    surfaceState.highlightToNoteId = pdfViewerMutableValue({ highlightToNoteId }, { highlightToNoteId = it })
+    surfaceState.onNoteRequested = onNoteRequested
+    surfaceState.isDrawingActive = isDrawingActive
+    surfaceState.customHighlightColors = pdfViewerMutableValue({ customHighlightColors }, { customHighlightColors = it })
+    surfaceState.showHighlightColorPicker = pdfViewerMutableValue({ showHighlightColorPicker }, { showHighlightColorPicker = it })
+    surfaceState.highlightColorPickerInitialSlot = pdfViewerMutableValue({ highlightColorPickerInitialSlot }, { highlightColorPickerInitialSlot = it })
+    surfaceState.isBubbleZoomModeActive = pdfViewerMutableValue({ isBubbleZoomModeActive }, { isBubbleZoomModeActive = it })
+    surfaceState.showBubbleZoomDownloadDialog = pdfViewerMutableValue({ showBubbleZoomDownloadDialog }, { showBubbleZoomDownloadDialog = it })
+    surfaceState.paginationDraggingOffset = pdfViewerMutableValue({ paginationDraggingOffset }, { paginationDraggingOffset = it })
+    surfaceState.paginationDraggingSize = pdfViewerMutableValue({ paginationDraggingSize }, { paginationDraggingSize = it })
+    surfaceState.paginationDragPageHeight = pdfViewerMutableValue({ paginationDragPageHeight }, { paginationDragPageHeight = it })
+    surfaceState.paginationOriginalRelSize = pdfViewerMutableValue({ paginationOriginalRelSize }, { paginationOriginalRelSize = it })
+    surfaceState.showToolSettings = pdfViewerMutableValue({ showToolSettings }, { showToolSettings = it })
+    surfaceState.isHighlighterSnapEnabled = isHighlighterSnapEnabled
+    surfaceState.selectedTool.value = selectedTool
+    surfaceState.lastPenTool = lastPenTool
+    surfaceState.lastHighlighterTool = lastHighlighterTool
+    surfaceState.dockPenColor = dockPenColor
+    surfaceState.dockHighlighterColor = dockHighlighterColor
+    surfaceState.activeToolThickness = activeToolThickness
+    surfaceState.fountainPenColor = fountainPenColor
+    surfaceState.markerColor = markerColor
+    surfaceState.pencilColor = pencilColor
+    surfaceState.highlighterColor = highlighterColor
+    surfaceState.highlighterRoundColor = highlighterRoundColor
+    surfaceState.isCurrentToolHighlighter = isCurrentToolHighlighter
+    surfaceState.currentSnapEnabled = isHighlighterSnapEnabled
+    surfaceState.currentIsHighlighter = isCurrentToolHighlighter
+    surfaceState.penPalette = penPalette
+    surfaceState.highlighterPalette = highlighterPalette
+    surfaceState.currentStrokeColor = activeToolColor
+    surfaceState.currentStrokeWidth = activeToolThickness
+    surfaceState.currentEraserStrokeWidth = eraserToolThickness
+    surfaceState.pdfTextRepository = pdfTextRepository
+    surfaceState.annotationRepository = annotationRepository
+    surfaceState.textBoxRepository = textBoxRepository
+    surfaceState.highlightRepository = highlightRepository
+    surfaceState.allAnnotations = pdfViewerMutableValue({ allAnnotations }, { allAnnotations = it })
+    surfaceState.undoStack = undoStack
+    surfaceState.redoStack = redoStack
+    surfaceState.erasedAnnotationsFromStroke = erasedAnnotationsFromStroke
+    surfaceState.lastEraserPoint = pdfViewerMutableValue({ lastEraserPoint }, { lastEraserPoint = it })
+    surfaceState.annotationSession = pdfViewerMutableValue({ annotationSession }, { annotationSession = it })
+    surfaceState.richTextController = richTextController
+    surfaceState.currentPageScale = pdfViewerMutableValue({ currentPageScale }, { currentPageScale = it })
+    surfaceState.textBoxes = textBoxes
+    val textBoxState = mount.textBoxState
+    surfaceState.textBoxSurfaceState = textBoxState
+    surfaceState.selectedTextBoxId = pdfViewerMutableValue({ selectedTextBoxId }, { id ->
+        if (id != selectedTextBoxId) textBoxState.clearSelection()
+        selectedTextBoxId = id
+    })
+    surfaceState.userHighlights = userHighlights
+    surfaceState.drawingState = drawingState
+    surfaceState.pdfiumCore = pdfiumCore
+    surfaceState.loadedPageLayoutBookId = pdfViewerMutableValue({ loadedPageLayoutBookId }, { loadedPageLayoutBookId = it })
+    surfaceState.pageLayoutMutationVersion = pdfViewerMutableValue({ pageLayoutMutationVersion }, { pageLayoutMutationVersion = it })
+}
+
+@kotlin.OptIn(ExperimentalLayoutApi::class)
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+private fun PdfPanePreferences(
+    surfaceState: PdfViewerSurfaceState,
+    setup: PdfViewerDocumentSetupInputs,
+) {
+    val viewModel = setup.viewModel
+    val isPaneFocused = setup.isPaneFocused
+    val isSplitPane = setup.isSplitPane
+    val ownsPaneGlobals = setup.ownsPaneGlobals
+    val context = setup.context
+    val coroutineScope = setup.coroutineScope
+    val ttsState = setup.ttsState
+    var showBars by setup.showBars
+    var isTopToolbarEnabled by setup.isTopToolbarEnabled
+    var isBottomToolbarEnabled by setup.isBottomToolbarEnabled
+    var systemUiMode by setup.systemUiMode
+    val bookId = surfaceState.bookId
+    val view = surfaceState.view
+    val isEditMode by surfaceState.isEditMode
+    val annotationDock = surfaceState.annotationDock
     var isAutoScrollCollapsed by remember { mutableStateOf(false) }
     var ttsOverlaySize by remember(context) { mutableStateOf(loadReaderTtsOverlaySize(context)) }
 
@@ -4140,11 +4449,12 @@ private fun PdfViewerDocumentSetup(
         ttsReplacementPreferences = next
         saveTtsReplacementPreferences(context, next)
     }
-
-    DisposableEffect(isKeepScreenOn, isSplitPane, ownsPaneGlobals) {
-        view.keepScreenOn = isKeepScreenOn && ownsPaneGlobals
-        onDispose {
-            view.keepScreenOn = false
+    // A split pane shares its Android View with its sibling. Only the focused
+    // pane may set or clear the flag, including when the other pane is disposed.
+    if (ownsPaneGlobals) {
+        DisposableEffect(view, isKeepScreenOn) {
+            view.keepScreenOn = isKeepScreenOn
+            onDispose { view.keepScreenOn = false }
         }
     }
 
@@ -4153,93 +4463,14 @@ private fun PdfViewerDocumentSetup(
     var selectedDictPackage by remember { mutableStateOf(loadExternalDictPackage(context)) }
     var selectedTranslatePackage by remember { mutableStateOf(loadExternalTranslatePackage(context)) }
     var selectedSearchPackage by remember { mutableStateOf(loadExternalSearchPackage(context)) }
-
-    var paginationDraggingBoxId by remember { mutableStateOf<String?>(null) }
-
-
     fun showBanner(message: String, isError: Boolean = false, isPersistent: Boolean = false) {
         viewModel.showBanner(message, isError, isPersistent)
     }
 
     var showZoomIndicator by remember { mutableStateOf(false) }
-    // Restore cached bookmarks for the selected book when returning to a tab;
-    // otherwise a stale snapshot would wipe good in-memory state (#556).
-    var bookmarks by remember(mount) {
-        val cachedForSelected = (selectedBookIdForPane ?: paneBookId)?.let { surfaceState.bookmarkCache[it] }
-        mutableStateOf(cachedForSelected ?: loadPdfBookmarksFromJson(effectiveInitialBookmarksJson))
-    }
-
-    var showPenPlayground by rememberSaveable { mutableStateOf(false) }
-    var isEditMode by rememberSaveable { mutableStateOf(false) }
-    var isDockMinimized by rememberSaveable { mutableStateOf(false) }
-
-    var pendingNoteForNewHighlight by remember { mutableStateOf(false) }
-    var highlightToNoteId by remember { mutableStateOf<String?>(null) }
-    val onNoteRequested: (String?) -> Unit = { id ->
-        if (id != null) {
-            highlightToNoteId = id
-        } else {
-            pendingNoteForNewHighlight = true
-        }
-    }
-
-    val isDrawingActive by remember(isEditMode, isDockMinimized) {
-        derivedStateOf { isEditMode && !isDockMinimized }
-    }
-
-    val scrollProfile = remember(context, bookId) { PdfScrollProfile(context, bookId) }
-
-    val onPrintDocument: () -> Unit = onPrintDocument@{
-        if (!ownsPaneGlobals) return@onPrintDocument
-        if (isPrintBlockedForPasswordProtectedPdf) {
-            showBanner(context.getString(R.string.error_print_password_protected), isError = true)
-            return@onPrintDocument
-        }
-        val printManager = context.getSystemService(Context.PRINT_SERVICE) as PrintManager
-        val jobName = "${context.getString(R.string.app_name)} - $originalFileName"
-
-        try {
-            Timber.tag("PdfPrint").d("Starting print job: $jobName")
-            printManager.print(
-                jobName,
-                PdfPrintDocumentAdapter(context, effectivePdfUri, originalFileName),
-                null
-            )
-        } catch (e: Exception) {
-            Timber.tag("PdfPrint").e(e, "Failed to initialize print job")
-            showBanner(context.getString(R.string.error_open_print_settings), isError = true)
-        }
-    }
-
-    val (initialDockLocation, initialDockOffset) = remember(context) { loadDockState(context) }
-
-    var customHighlightColors by remember { mutableStateOf(loadCustomHighlightColors(context)) }
-    var showHighlightColorPicker by remember { mutableStateOf(false) }
-    var highlightColorPickerInitialSlot by remember { mutableStateOf(PdfHighlightColor.YELLOW) }
-    var isBubbleZoomModeActive by remember { mutableStateOf(false) }
-    var showBubbleZoomDownloadDialog by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isComicFile) {
-        if (!isComicFile) {
-            isBubbleZoomModeActive = false
-            showBubbleZoomDownloadDialog = false
-        }
-    }
-
-    val annotationDock = remember { PdfDockMotion(initialDockLocation, initialDockOffset) }
     val dockLocation by annotationDock.location
     val isDockDragging by annotationDock.dragging
     val snapPreviewLocation by annotationDock.preview
-    var paginationDraggingOffset by remember { mutableStateOf(Offset.Zero) }
-    var paginationDraggingSize by remember { mutableStateOf(Size.Zero) }
-    var paginationDragPageHeight by remember { mutableFloatStateOf(0f) }
-    var paginationOriginalRelSize by remember { mutableStateOf(Size.Zero) }
-
-    val textDock = remember {
-        val (location, offset) = loadTextDockState(context)
-        PdfDockMotion(location, offset)
-    }
-
     val window = (view.context as? Activity)?.window
     val showStandardBars = showBars && !isEditMode
     val showTopBar = showStandardBars && isTopToolbarEnabled
@@ -4307,30 +4538,6 @@ private fun PdfViewerDocumentSetup(
     )
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-
-    LaunchedEffect(displayMode) { saveDisplayMode(context, displayMode) }
-
-    // Persists the camera panning is locked at, once it settles. Both readers report into
-    // currentActiveScale/Offset while the lock is on, so this is the camera actually on screen -
-    // the vertical reader only mirrors it when it owns the lock, and paginated pages report theirs.
-    LaunchedEffect(bookId, currentActiveScale, currentActiveOffset, isScrollLocked, displayMode) {
-        if (isScrollLocked) {
-            val requestedCamera = currentActiveScale to currentActiveOffset
-            delay(500)
-            Timber.tag("PdfLockDiagnostic").d("SAVING: BookId=$bookId | View=${displayMode.name} | Scale=${requestedCamera.first} | X=${requestedCamera.second.x} | Y=${requestedCamera.second.y}")
-
-            lockedState = Triple(requestedCamera.first, requestedCamera.second.x, requestedCamera.second.y)
-            savePdfLockedState(
-                context,
-                bookId,
-                requestedCamera.first,
-                requestedCamera.second.x,
-                requestedCamera.second.y,
-                displayMode.name
-            )
-        }
-    }
-
     LaunchedEffect(ttsState.errorMessage, isTtsPlaybackForThisPane, isPaneFocused) {
         if (isSplitPane && (!isPaneFocused || !isTtsPlaybackForThisPane)) return@LaunchedEffect
         ttsState.errorMessage?.let { message ->
@@ -4342,115 +4549,6 @@ private fun PdfViewerDocumentSetup(
         errorMessage?.let { showBanner(it, isError = true) }
     }
 
-    var showToolSettings by rememberSaveable { mutableStateOf(false) }
-    val isHighlighterSnapEnabled = toolSettings.isHighlighterSnapEnabled
-
-    val selectedTool = toolSettings.getActiveTool()
-
-    val lastPenTool = toolSettings.getLastPenTool()
-    val lastHighlighterTool = toolSettings.getLastHighlighterTool()
-    val dockPenColor = toolSettings.getToolColor(lastPenTool)
-    val dockHighlighterColor = toolSettings.getToolColor(lastHighlighterTool)
-
-    val activeToolColor = toolSettings.getToolColor(selectedTool)
-    val activeToolThickness = toolSettings.getToolThickness(selectedTool)
-    val eraserToolThickness = toolSettings.getToolThickness(InkType.ERASER)
-
-    val fountainPenColor = toolSettings.getToolColor(InkType.FOUNTAIN_PEN)
-    val markerColor = toolSettings.getToolColor(InkType.PEN)
-    val pencilColor = toolSettings.getToolColor(InkType.PENCIL)
-    val highlighterColor = toolSettings.getToolColor(InkType.HIGHLIGHTER)
-    val highlighterRoundColor = toolSettings.getToolColor(InkType.HIGHLIGHTER_ROUND)
-
-    val isCurrentToolHighlighter =
-        selectedTool == InkType.HIGHLIGHTER || selectedTool == InkType.HIGHLIGHTER_ROUND
-
-    val currentSnapEnabled by rememberUpdatedState(isHighlighterSnapEnabled)
-    val currentIsHighlighter by rememberUpdatedState(isCurrentToolHighlighter)
-
-    val penPalette = remember(toolSettings.penPaletteArgb) { toolSettings.getPenPalette() }
-    val highlighterPalette =
-        remember(toolSettings.highlighterPaletteArgb) { toolSettings.getHighlighterPalette() }
-
-    val currentStrokeColor by remember(activeToolColor) { derivedStateOf { activeToolColor } }
-    val currentStrokeWidth by remember(activeToolThickness) { derivedStateOf { activeToolThickness } }
-    val currentEraserStrokeWidth by remember(eraserToolThickness) { derivedStateOf { eraserToolThickness } }
-
-    val pdfTextRepository = remember(context) { PdfTextRepository(context) }
-    val annotationRepository = remember(context) { PdfAnnotationRepository(context) }
-    val textBoxRepository = remember(context) { PdfTextBoxRepository(context) }
-    val highlightRepository = remember(context) { PdfHighlightRepository(context) }
-
-    var allAnnotations by remember { mutableStateOf<Map<Int, List<PdfAnnotation>>>(emptyMap()) }
-
-    val undoStack = remember { mutableStateListOf<HistoryAction>() }
-    val redoStack = remember { mutableStateListOf<HistoryAction>() }
-
-    val erasedAnnotationsFromStroke = remember {
-        mutableStateMapOf<Int, MutableList<PdfAnnotation>>()
-    }
-
-    var lastEraserPoint by remember { mutableStateOf<PdfPoint?>(null) }
-
-
-
-    var annotationSession by remember { mutableStateOf(SharedPdfAnnotationSessionState()) }
-
-    val richTextRepository = remember(context) { PdfRichTextRepository(context) }
-    val richTextController = remember(mount, currentBookId, richTextRepository) {
-        if (currentBookId != null) RichTextController(
-            richTextRepository,
-            coroutineScope,
-            currentBookId!!,
-            viewModel::onPdfSidecarsCommitted,
-        )
-        else null
-    }
-    var currentPageScale by remember { mutableFloatStateOf(1f) }
-    val textBoxes = remember { mutableStateListOf<PdfTextBox>() }
-    var selectedTextBoxId by mount.selectedBox
-    val userHighlights = remember { mutableStateListOf<PdfUserHighlight>() }
-    val drawingState = remember { PdfDrawingState() }
-    val pdfiumCore = remember { PdfiumCoreProvider.coreOrNull }
-    var loadedPageLayoutBookId by remember { mutableStateOf<String?>(null) }
-    var pageLayoutMutationVersion by remember(currentBookId) { mutableLongStateOf(0L) }
-
-    PdfDocumentNavigation(
-        surfaceState, setup, bookId, activeDocumentRenderKey, isBubbleZoomModeActive,
-    )
-
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-
-    surfaceState.paneInitialPage = paneInitialPage
-    surfaceState.selectedBookIdForPane = selectedBookIdForPane
-    surfaceState.effectivePdfUri = effectivePdfUri
-    surfaceState.effectiveFileType = effectiveFileType
-    surfaceState.effectiveInitialPage = effectiveInitialPage
-    surfaceState.effectiveInitialBookmarksJson = effectiveInitialBookmarksJson
-    surfaceState.documentPassword = pdfViewerMutableValue({ documentPassword }, { documentPassword = it })
-    surfaceState.isPrintBlockedForPasswordProtectedPdf = pdfViewerMutableValue({ isPrintBlockedForPasswordProtectedPdf }, { isPrintBlockedForPasswordProtectedPdf = it })
-    surfaceState.isComicFile = isComicFile
-    surfaceState.showNewTabSheet = pdfViewerMutableValue({ showNewTabSheet }, { showNewTabSheet = it })
-    surfaceState.showFileInfoDialog = pdfViewerMutableValue({ showFileInfoDialog }, { showFileInfoDialog = it })
-    surfaceState.sheetState = sheetState
-    surfaceState.openTabs = openTabs
-    surfaceState.activeTabBookId = activeTabBookId
-    surfaceState.canShowPdfTabs = canShowPdfTabs
-    surfaceState.isPdfTabStripVisible.value = isPdfTabStripVisible
-    surfaceState.originalFileName = originalFileName
-    surfaceState.documentMetadataTitle = pdfViewerMutableValue({ documentMetadataTitle }, { documentMetadataTitle = it })
-    surfaceState.activeLibraryItem = activeLibraryItem
-    surfaceState.effectiveReaderBookTitle = effectiveReaderBookTitle
-    surfaceState.currentBookId = pdfViewerMutableValue({ currentBookId }, { currentBookId = it })
-    surfaceState.bookId = bookId
-    surfaceState.activeDocumentRenderKey = activeDocumentRenderKey
-    surfaceState.view = view
-    surfaceState.annotationDock = annotationDock
-    surfaceState.textDock = textDock
-    surfaceState.initialScrollDone = pdfViewerMutableValue({ initialScrollDone }, { initialScrollDone = it })
-    surfaceState.reflowBookId = reflowBookId
-    surfaceState.hasReflowFile = hasReflowFile
     surfaceState.isAutoScrollCollapsed = pdfViewerMutableValue({ isAutoScrollCollapsed }, { isAutoScrollCollapsed = it })
     surfaceState.ttsOverlaySize = pdfViewerMutableValue({ ttsOverlaySize }, { ttsOverlaySize = it })
     surfaceState.isMusicianMode = pdfViewerMutableValue({ isMusicianMode }, { isMusicianMode = it })
@@ -4469,41 +4567,8 @@ private fun PdfViewerDocumentSetup(
     surfaceState.selectedDictPackage = pdfViewerMutableValue({ selectedDictPackage }, { selectedDictPackage = it })
     surfaceState.selectedTranslatePackage = pdfViewerMutableValue({ selectedTranslatePackage }, { selectedTranslatePackage = it })
     surfaceState.selectedSearchPackage = pdfViewerMutableValue({ selectedSearchPackage }, { selectedSearchPackage = it })
-    surfaceState.paginationDraggingBoxId = pdfViewerMutableValue({ paginationDraggingBoxId }, { paginationDraggingBoxId = it })
     surfaceState.showBanner = PdfViewerBanner { message, isError, isPersistent -> showBanner(message, isError, isPersistent) }
     surfaceState.showZoomIndicator = pdfViewerMutableValue({ showZoomIndicator }, { showZoomIndicator = it })
-    surfaceState.bookmarks = pdfViewerMutableValue({ bookmarks }, { bookmarks = it })
-    surfaceState.persistBookmarksNow = { updatedBookmarks ->
-        // Drawer rename/delete are explicit user edits: bypass the wipe guard.
-        val editingBookId = currentBookId
-        if (editingBookId != null) {
-            viewModel.saveBookmarksUserEdit(
-                editingBookId,
-                serializePdfBookmarksToJson(updatedBookmarks),
-                effectivePdfUri
-            )
-        } else {
-            onBookmarksChanged(serializePdfBookmarksToJson(updatedBookmarks))
-        }
-    }
-    surfaceState.showPenPlayground = pdfViewerMutableValue({ showPenPlayground }, { showPenPlayground = it })
-    surfaceState.isEditMode = pdfViewerMutableValue({ isEditMode }, { isEditMode = it })
-    surfaceState.isDockMinimized = pdfViewerMutableValue({ isDockMinimized }, { isDockMinimized = it })
-    surfaceState.pendingNoteForNewHighlight = pdfViewerMutableValue({ pendingNoteForNewHighlight }, { pendingNoteForNewHighlight = it })
-    surfaceState.highlightToNoteId = pdfViewerMutableValue({ highlightToNoteId }, { highlightToNoteId = it })
-    surfaceState.onNoteRequested = onNoteRequested
-    surfaceState.isDrawingActive = isDrawingActive
-    surfaceState.scrollProfile = scrollProfile
-    surfaceState.onPrintDocument = onPrintDocument
-    surfaceState.customHighlightColors = pdfViewerMutableValue({ customHighlightColors }, { customHighlightColors = it })
-    surfaceState.showHighlightColorPicker = pdfViewerMutableValue({ showHighlightColorPicker }, { showHighlightColorPicker = it })
-    surfaceState.highlightColorPickerInitialSlot = pdfViewerMutableValue({ highlightColorPickerInitialSlot }, { highlightColorPickerInitialSlot = it })
-    surfaceState.isBubbleZoomModeActive = pdfViewerMutableValue({ isBubbleZoomModeActive }, { isBubbleZoomModeActive = it })
-    surfaceState.showBubbleZoomDownloadDialog = pdfViewerMutableValue({ showBubbleZoomDownloadDialog }, { showBubbleZoomDownloadDialog = it })
-    surfaceState.paginationDraggingOffset = pdfViewerMutableValue({ paginationDraggingOffset }, { paginationDraggingOffset = it })
-    surfaceState.paginationDraggingSize = pdfViewerMutableValue({ paginationDraggingSize }, { paginationDraggingSize = it })
-    surfaceState.paginationDragPageHeight = pdfViewerMutableValue({ paginationDragPageHeight }, { paginationDragPageHeight = it })
-    surfaceState.paginationOriginalRelSize = pdfViewerMutableValue({ paginationOriginalRelSize }, { paginationOriginalRelSize = it })
     surfaceState.readerBrightnessSettings = pdfViewerMutableValue({ readerBrightnessSettings }, { readerBrightnessSettings = it })
     surfaceState.showBrightnessSheet = pdfViewerMutableValue({ showBrightnessSheet }, { showBrightnessSheet = it })
     surfaceState.updateReaderBrightness = updateReaderBrightness
@@ -4517,53 +4582,6 @@ private fun PdfViewerDocumentSetup(
     surfaceState.verticalHeaderHeight = verticalHeaderHeight
     surfaceState.verticalFooterHeight = verticalFooterHeight
     surfaceState.errorMessage = pdfViewerMutableValue({ errorMessage }, { errorMessage = it })
-    surfaceState.showToolSettings = pdfViewerMutableValue({ showToolSettings }, { showToolSettings = it })
-    surfaceState.isHighlighterSnapEnabled = isHighlighterSnapEnabled
-    surfaceState.selectedTool.value = selectedTool
-    surfaceState.lastPenTool = lastPenTool
-    surfaceState.lastHighlighterTool = lastHighlighterTool
-    surfaceState.dockPenColor = dockPenColor
-    surfaceState.dockHighlighterColor = dockHighlighterColor
-    surfaceState.activeToolThickness = activeToolThickness
-    surfaceState.fountainPenColor = fountainPenColor
-    surfaceState.markerColor = markerColor
-    surfaceState.pencilColor = pencilColor
-    surfaceState.highlighterColor = highlighterColor
-    surfaceState.highlighterRoundColor = highlighterRoundColor
-    surfaceState.isCurrentToolHighlighter = isCurrentToolHighlighter
-    surfaceState.currentSnapEnabled = currentSnapEnabled
-    surfaceState.currentIsHighlighter = currentIsHighlighter
-    surfaceState.penPalette = penPalette
-    surfaceState.highlighterPalette = highlighterPalette
-    surfaceState.currentStrokeColor = currentStrokeColor
-    surfaceState.currentStrokeWidth = currentStrokeWidth
-    surfaceState.currentEraserStrokeWidth = currentEraserStrokeWidth
-    surfaceState.pdfTextRepository = pdfTextRepository
-    surfaceState.annotationRepository = annotationRepository
-    surfaceState.textBoxRepository = textBoxRepository
-    surfaceState.highlightRepository = highlightRepository
-    surfaceState.allAnnotations = pdfViewerMutableValue({ allAnnotations }, { allAnnotations = it })
-    surfaceState.undoStack = undoStack
-    surfaceState.redoStack = redoStack
-    surfaceState.erasedAnnotationsFromStroke = erasedAnnotationsFromStroke
-    surfaceState.lastEraserPoint = pdfViewerMutableValue({ lastEraserPoint }, { lastEraserPoint = it })
-
-    surfaceState.annotationSession = pdfViewerMutableValue({ annotationSession }, { annotationSession = it })
-    surfaceState.richTextController = richTextController
-    surfaceState.currentPageScale = pdfViewerMutableValue({ currentPageScale }, { currentPageScale = it })
-    surfaceState.textBoxes = textBoxes
-    val textBoxState = mount.textBoxState
-    surfaceState.textBoxSurfaceState = textBoxState
-    surfaceState.selectedTextBoxId = pdfViewerMutableValue({ selectedTextBoxId }, { id ->
-        if (id != selectedTextBoxId) textBoxState.clearSelection()
-        selectedTextBoxId = id
-    })
-    surfaceState.userHighlights = userHighlights
-    surfaceState.drawingState = drawingState
-    surfaceState.pdfiumCore = pdfiumCore
-    surfaceState.loadedPageLayoutBookId = pdfViewerMutableValue({ loadedPageLayoutBookId }, { loadedPageLayoutBookId = it })
-    surfaceState.pageLayoutMutationVersion = pdfViewerMutableValue({ pageLayoutMutationVersion }, { pageLayoutMutationVersion = it })
-    surfaceState.lifecycleOwner = lifecycleOwner
 }
 
 @Composable
