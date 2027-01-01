@@ -4,17 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 
-/**
- * The cache sweeper builds two O(library size) indexes before it deletes anything: a directory
- * name and a `hashCode()` string per book. A Crashlytics OOM report caught one of those
- * allocations inside `sweepOrphanedCache` on a 256 MB heap with 557 KB free, before the sweep had
- * freed a single file, so the indexes are now built only for entries that are tested against them.
- */
 class MainViewModelCacheSweepTargetsTest {
+    @get:Rule val folder = TemporaryFolder()
 
-    private fun targets(vararg names: String) =
-        MainViewModel.CacheSweepTargets.of(names.asSequence())
+    private fun targets(vararg names: String) = CacheSweepTargets(names.map(::File).toTypedArray())
 
     @Test
     fun `cache without library entries needs no indexes`() {
@@ -55,12 +52,46 @@ class MainViewModelCacheSweepTargetsTest {
     fun `both kinds are detected in one pass`() {
         val sweepTargets = targets("imported_file_book-1_deadbeef", "opds_stream_-12345")
 
-        assertEquals(MainViewModel.CacheSweepTargets(true, true), sweepTargets)
+        assertTrue(sweepTargets.needsActiveBookDirs)
+        assertTrue(sweepTargets.needsStreamHashes)
         assertTrue(sweepTargets.needsLibraryIds)
     }
 
     @Test
     fun `empty cache needs no indexes`() {
-        assertEquals(MainViewModel.CacheSweepTargets(false, false), targets())
+        assertFalse(targets().needsLibraryIds)
+    }
+
+    @Test
+    fun `sweep keeps legacy and current book paths and exact signed stream hashes`() {
+        val id = "a long book id"
+        val active = folder.newFolder(io.github.fpqc.doxa.epub.ImportedFileCache.activeBookDirName(id))
+        val legacy = folder.newFolder("imported_file_$id")
+        val stream = folder.newFolder("opds_stream_${id.hashCode()}")
+        val unrelated = folder.newFolder("other")
+        val old = folder.newFolder("imported_file_unknown")
+        val missing = folder.newFolder("opds_stream_0")
+        val snapshot = folder.root.listFiles()!!
+        val afterSnapshot = folder.newFolder("opds_stream_1")
+        CacheSweepTargets(snapshot).prune(setOf(id), Long.MAX_VALUE)
+        listOf(active, legacy, stream, unrelated, afterSnapshot).forEach { assertTrue(it.exists()) }
+        assertFalse(old.exists())
+        assertFalse(missing.exists())
+    }
+
+    @Test
+    fun `both book and scratch deletion require strictly older than cutoff but streams do not`() {
+        val temp = folder.newFile("temp_file")
+        val sync = folder.newFolder("sync_bundle_old")
+        val book = folder.newFolder("imported_file_recent")
+        val stream = folder.newFolder("opds_stream_123")
+        val cutoff = listOf(temp, sync, book, stream).minOf { it.lastModified() }
+        CacheSweepTargets(folder.root.listFiles()!!).prune(emptySet(), cutoff)
+        assertTrue(temp.exists())
+        assertTrue(sync.exists())
+        assertTrue(book.exists())
+        assertFalse(stream.exists())
+        CacheSweepTargets(folder.root.listFiles()!!).prune(emptySet(), Long.MAX_VALUE)
+        assertEquals(0, folder.root.listFiles()!!.size)
     }
 }

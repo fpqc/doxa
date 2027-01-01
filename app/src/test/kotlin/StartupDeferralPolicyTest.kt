@@ -38,7 +38,7 @@ class StartupDeferralPolicyTest {
         val initBody = source.substringAfter("init {").substringBefore("\n    }")
         assertTrue(initBody.contains("launchPostLibraryReady"))
         assertTrue(initBody.contains("folders.scanOnStartup()"))
-        assertTrue(initBody.contains("sweepOrphanedCache()"))
+        assertTrue(initBody.contains("launchPostLibraryReady { sweepOrphanedCache(appContext, appGraph) }"))
         assertTrue(initBody.contains("restoreReaderSessionIfNeeded()"))
     }
 

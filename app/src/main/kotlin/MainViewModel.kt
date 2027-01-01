@@ -109,7 +109,6 @@ import java.io.File
 import java.util.UUID
 import android.os.Bundle
 import java.util.concurrent.CancellationException
-import java.util.concurrent.TimeUnit
 
 /**
  * Result of checking a folder-backed book before opening it. A malformed or
@@ -818,7 +817,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
         // Cache sweep does a full-table scan + cacheDir walk; pending-removal
         // cleanup touches Room + files. Both wait for first paint.
-        launchPostLibraryReady { sweepOrphanedCache() }
+        launchPostLibraryReady { sweepOrphanedCache(appContext, appGraph) }
         externalDocuments.recover()
         // Last-book auto-restore does a full book parse (EPUB) and navigates
         // to the reader. Still honored, but after the library is ready so
@@ -1337,111 +1336,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun errorMessageShown() {
         _internalState.update { it.copy(errorMessage = null) }
-    }
-
-    /**
-     * Which library-id indexes a cache sweep has to build before it may delete anything.
-     *
-     * Both indexes cost O(library size) transient strings: one directory name per book and one
-     * `hashCode()` string per book. The cache usually holds none of the entries tested against them,
-     * so building them up front only allocates ahead of the reclaim - and on a nearly-full 256 MB heap
-     * that is the allocation that dies (a Crashlytics report caught `Integer.toString` in the middle of
-     * `sweepOrphanedCache`, before the sweep had freed a single file).
-     */
-    internal data class CacheSweepTargets(
-        val needsActiveBookDirs: Boolean,
-        val needsStreamHashes: Boolean,
-    ) {
-        /** Library row ids are only worth loading when at least one index is actually needed. */
-        val needsLibraryIds: Boolean get() = needsActiveBookDirs || needsStreamHashes
-
-        companion object {
-            fun of(entryNames: Sequence<String>): CacheSweepTargets {
-                var activeBookDirs = false
-                var streamHashes = false
-                for (name in entryNames) {
-                    if (!activeBookDirs && ImportedFileCache.isActiveBookDir(name)) {
-                        activeBookDirs = true
-                    }
-                    if (!streamHashes && name.startsWith(OPDS_STREAM_CACHE_PREFIX)) {
-                        streamHashes = true
-                    }
-                    if (activeBookDirs && streamHashes) break
-                }
-                return CacheSweepTargets(activeBookDirs, streamHashes)
-            }
-        }
-    }
-
-    private fun sweepOrphanedCache() {
-        viewModelScope.launch(Dispatchers.IO) {
-            Timber.d("Running Cache Sweeper to clean up orphaned temporary files...")
-            try {
-                val cacheDir = appContext.cacheDir
-                if (!cacheDir.exists()) return@launch
-
-                val oneHourAgo = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(1)
-                // Snapshot the entries once: what the cache holds decides whether the O(library)
-                // indexes below are built at all.
-                val cacheEntries = cacheDir.listFiles().orEmpty()
-                val sweepTargets = CacheSweepTargets.of(cacheEntries.asSequence().map { it.name })
-                val libraryIds = if (sweepTargets.needsLibraryIds) {
-                    bookStore.getAllBookIdsForMaintenance()
-                } else {
-                    emptySet()
-                }
-                val validStreamHashes = if (sweepTargets.needsStreamHashes) {
-                    libraryIds.mapTo(HashSet(libraryIds.size)) { it.hashCode().toString() }
-                } else {
-                    emptySet()
-                }
-                val validActiveBookCacheDirs = if (sweepTargets.needsActiveBookDirs) {
-                    libraryIds.mapTo(HashSet(libraryIds.size)) {
-                        ImportedFileCache.activeBookDirName(it)
-                    }
-                } else {
-                    emptySet()
-                }
-                ImportedFileCache.deleteStaleTemporaryBookDirs(appContext, TimeUnit.HOURS.toMillis(1))
-                AndroidShareArtifactManager.sweep(appContext).takeIf { it > 0 }?.let { deletedCount ->
-                    Timber.d("Sweeper cleaned $deletedCount expired share artifacts")
-                }
-                // Cover saves delete exactly the file they replace, so this walk only collects
-                // leftovers from failed writes or imports that never committed.
-                bookArtifactStore.pruneCoverCache().takeIf { it > 0 }?.let { pruned ->
-                    Timber.d("Sweeper pruned $pruned orphaned cover files")
-                }
-
-                cacheEntries.forEach { file ->
-                    val name = file.name
-                    if (name.startsWith("temp_") || name.startsWith("sync_bundle_")) {
-                        if (file.lastModified() < oneHourAgo) {
-                            val deleted = if (file.isDirectory) file.deleteRecursively() else file.delete()
-                            if (deleted) Timber.d("Sweeper cleaned old temp file: $name")
-                        }
-                    } else if (ImportedFileCache.isActiveBookDir(name)) {
-                        val legacyBookId = name.removePrefix("imported_file_")
-                        if (name !in validActiveBookCacheDirs && legacyBookId !in libraryIds && file.lastModified() < oneHourAgo) {
-                            val deleted = file.deleteRecursively()
-                            if (deleted) Timber.d("Sweeper cleaned orphaned extracted cache: $name")
-                        }
-                    } else if (name.startsWith(OPDS_STREAM_CACHE_PREFIX)) {
-                        val bookIdHash = name.removePrefix(OPDS_STREAM_CACHE_PREFIX)
-                        if (bookIdHash !in validStreamHashes) {
-                            val deleted = if (file.isDirectory) file.deleteRecursively() else file.delete()
-                            if (deleted) Timber.d("Sweeper cleaned orphaned OPDS stream cache for hash: $bookIdHash")
-                        }
-                    }
-                }
-                val legacyExtractedDir = File(cacheDir, "extracted_epubs")
-                if (legacyExtractedDir.exists()) {
-                    val deleted = legacyExtractedDir.deleteRecursively()
-                    if (deleted) Timber.d("Sweeper reclaimed storage by deleting legacy extracted_epubs directory")
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Error during cache sweep: ${e.message}")
-            }
-        }
     }
 
     fun onFilesSelected(uris: List<Uri>) {
@@ -2307,12 +2201,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         private const val KEY_USE_STRICT_FILE_FILTER = "use_strict_file_filter"
         private const val KEY_USE_PDF_FILE_NAME_AS_DISPLAY_NAME = "use_pdf_file_name_as_display_name"
         private const val KEY_SCREEN_CAPTURE_PROTECTION = "screen_capture_protection_enabled"
-
-
-
-        /** Cache-dir prefix of an OPDS stream extraction; must match the creation sites. */
-        private const val OPDS_STREAM_CACHE_PREFIX = "opds_stream_"
-
         val SUPPORTED_MIME_TYPES = SharedFileCapabilities.androidFilePickerMimeTypes.toTypedArray()
     }
 }
