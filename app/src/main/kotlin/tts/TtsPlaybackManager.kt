@@ -44,10 +44,8 @@ import io.github.fpqc.doxa.mediaButtonKeyEventDetails
 import io.github.fpqc.doxa.playerTransportSnapshot
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -205,7 +203,8 @@ class TtsPlaybackManager(
 ) : MediaSession.Callback, Player.Listener, DirectLocalTtsListener, DirectLocalTtsAudioFocusListener {
 
     private val appContext = context.applicationContext
-    private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val lifetime = TtsPlaybackLifetime()
+    private val scope = lifetime.scope
     private var mediaSession: MediaSession? = null
     private val prefetchingJobs = java.util.concurrent.ConcurrentHashMap<Int, Job>()
     private var wordTrackingJob: Job? = null
@@ -1917,7 +1916,7 @@ class TtsPlaybackManager(
             "Cleared continuation temp resources. oldFiles=${filesToDelete.size}, oldStreams=${streamsToRemove.size}"
         )
 
-        scope.launch(Dispatchers.IO) {
+        lifetime.disposeDetached {
             filesToDelete.forEach { deleteTempFile(it) }
             streamsToRemove.forEach { StreamRegistry.remove(it) }
         }
@@ -2188,9 +2187,8 @@ class TtsPlaybackManager(
         skippedChunks.clear()
         chunkGenerationFailures.clear()
 
-        scope.launch {
-            clearAudioFiles()
-        }
+        // On release the lifetime schedules this once all producers have stopped.
+        if (!lifetime.released) scope.launch { clearAudioFiles() }
     }
 
     fun stopForAppTaskRemoval() {
@@ -3224,12 +3222,15 @@ class TtsPlaybackManager(
     }
 
     fun release() {
-        directLocalPlayerStateInvalidator = null
-        player.removeListener(this)
-        handleStopTts(userInitiated = true)
-        directLocalAudioFocusManager.abandonFocus()
-        directLocalPlaybackAnchor.release()
-        directLocalTtsPlayer.release()
+        lifetime.release(stop = {
+            mediaSession = null
+            directLocalPlayerStateInvalidator = null
+            player.removeListener(this)
+            handleStopTts(userInitiated = true)
+            directLocalAudioFocusManager.abandonFocus()
+            directLocalPlaybackAnchor.release()
+            directLocalTtsPlayer.release()
+        }, clearRemaining = ::clearAudioFiles)
         Timber.d("TtsPlaybackManager released.")
     }
 
