@@ -174,8 +174,6 @@ fun UnifiedLibraryScreen(
 
     var showThemeSheet by rememberSaveable { mutableStateOf(false) }
     var showAboutDialog by rememberSaveable { mutableStateOf(false) }
-    var showPermanentDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
-    var showSelectedBookInfo by rememberSaveable { mutableStateOf(false) }
     var selectedBookForInfo by remember { mutableStateOf<RecentFileItem?>(null) }
     var showAnnotationExportFormatDialogFor by remember { mutableStateOf<RecentFileItem?>(null) }
     var showAudiobookAddSheet by rememberSaveable { mutableStateOf(false) }
@@ -185,7 +183,6 @@ fun UnifiedLibraryScreen(
     // section and its dialogs share one source of truth.
     var shelfIdPendingRename by remember { mutableStateOf<String?>(null) }
     var shelfIdPendingDelete by remember { mutableStateOf<String?>(null) }
-    var showRemoveSelectedFromShelfConfirmation by remember { mutableStateOf(false) }
     var showCloseAllTabsDialog by remember { mutableStateOf(false) }
     // The top-bar tab switcher replaces the Home tabs row and covers both readers, which that
     // row never did. Keyed on the two projected lists so closing or switching a tab re-reads them.
@@ -206,18 +203,6 @@ fun UnifiedLibraryScreen(
     val imports = rememberLibraryImports(viewModel, uiState.useStrictFileFilter)
     val originals = libraryViewModel<LibraryOriginalPicker>()
     LibraryExports(viewModel, originals)
-    fun shareOriginal(item: RecentFileItem) {
-        val sourceUri = item.uriString?.toUri() ?: return
-        if (!item.canExportOriginalFile()) return
-        scope.launch {
-            viewModel.shareOriginalFile(
-                activityContext = context,
-                sourceUri = sourceUri,
-                fileType = item.type,
-                filename = item.suggestedOriginalFileName()
-            )
-        }
-    }
     var authorFilter by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val marks = remember(context) { LibraryMarks(context) }
     LaunchedEffect(uiState.rawLibraryFiles, marks.values) { marks.resumeReading(uiState.rawLibraryFiles) }
@@ -228,38 +213,6 @@ fun UnifiedLibraryScreen(
     val collectionBooks = remember(searchedBooks, options) { searchedBooks.filter(options::matches) }
     val advancedFilterCount = uiState.libraryFilters.activeFilterCount() + options.authors.size
     val selectedItems = uiState.contextualActionItems.toList()
-    val cloudActions = sftp?.takeIf {
-        !cloudLibraryDemo.enabled && it.canRemove(selectedItems)
-    }
-    val openIds = (uiState.openTabs + uiState.textOpenTabs).mapTo(mutableSetOf()) { it.bookId }
-    var pendingDownloads by remember(selectedItems.map { it.bookId }, catalog?.libraryId) {
-        mutableStateOf<List<RecentFileItem>?>(null)
-    }
-    fun removeCloudBooks(items: List<RecentFileItem>, permanent: Boolean) {
-        val service = cloudActions ?: return
-        if (!permanent && items.any { it.bookId in openIds }) {
-            pendingDownloads = items
-        } else if (permanent && items.any { it.bookId in openIds }) {
-            service.message = "Close the selected books before permanently deleting them."
-        } else if (!service.busy) {
-            service.remove(items, permanent)
-            viewModel.clearContextualAction()
-        }
-    }
-    pendingDownloads?.let { downloads ->
-        if (cloudActions != null && cloudActions.client.liveCatalog && cloudActions.canRemove(downloads)) {
-            CloseDownloadsDialog(downloads, openIds, { pendingDownloads = null }, viewModel::closeTabFromLibrary) {
-                cloudActions.remove(it, false)
-                viewModel.clearContextualAction()
-            }
-        } else LaunchedEffect(Unit) { pendingDownloads = null }
-    }
-    val copyBook = selectedItems.singleOrNull()
-    val canCopy = remember(context, copyBook) { copyBook != null && PropertySource(context, copyBook).eligible }
-    var transfer by remember(copyBook) { mutableStateOf<PropertySource?>(null) }
-    transfer?.let { source ->
-        CopyLibraryProperties(source, uiState.rawLibraryFiles, uiState.shelves) { transfer = null }
-    }
     LaunchedEffect(selectedItems.lastOrNull()?.bookId, section) {
         if (section != UnifiedLibrarySection.LIBRARY || selectedItems.isEmpty()) return@LaunchedEffect
         val index = collectionBooks.indexOfFirst { it.bookId == selectedItems.last().bookId }
@@ -314,12 +267,7 @@ fun UnifiedLibraryScreen(
         inShelf = isViewingShelf || inTagDetail,
     )
     BackHandler(enabled = backAction != LibraryBackAction.NONE) {
-        when (nextLibraryBackAction(
-            hasSelection = selectedItems.isNotEmpty(),
-            isKeyboardOpen = isKeyboardOpen,
-            isSearchActive = section == UnifiedLibrarySection.LIBRARY && query.isNotBlank(),
-            inShelf = isViewingShelf || inTagDetail,
-        )) {
+        when (backAction) {
             LibraryBackAction.CLEAR_SELECTION -> viewModel.clearContextualAction()
             LibraryBackAction.HIDE_KEYBOARD -> focusManager.clearFocus()
             LibraryBackAction.CLEAR_SEARCH -> {
@@ -422,30 +370,10 @@ fun UnifiedLibraryScreen(
                                     },
                                 )
                             } else {
-                                LibrarySelectionSheet(
-                                    selected = selectedItems,
-                                    onTransferred = viewModel::clearContextualAction,
-                                    onRemoveDownloads = cloudActions?.let { { group -> removeCloudBooks(group, false) } },
-                                    shelves = uiState.shelves,
-                                    marks = marks.values,
-                                    onCopy = if (canCopy && copyBook != null) {
-                                        {
-                                            transfer = uiState.rawLibraryFiles.find { it.bookId == copyBook.bookId }
-                                                ?.let { PropertySource(context, it) }?.takeIf { it.eligible }
-                                        }
-                                    } else null,
-                                    onFinish = { items, finished ->
-                                        marks.mark(items, finished)
-                                        viewModel.clearContextualAction()
-                                    },
-                                    inShelf = isViewingShelf,
-                                    onCreateShelf = {
-                                        viewModel.shelves.showCreateShelfDialogForSelectedBooks(selectedItems.map { it.bookId }.toSet())
-                                    },
-                                    onShelf = { id ->
-                                        viewModel.shelves.addSelectedBooksToShelves(setOf(id), selectedItems.map { it.bookId }.toSet())
-                                    },
-                                    onSelectAll = {
+                                LibrarySelectionBar(
+                                    viewModel, uiState, selectedItems, selectedShelfId.takeIf { isViewingShelf },
+                                    originals, marks,
+                                    selectAll = {
                                         val visible = when (section) {
                                             UnifiedLibrarySection.LIBRARY -> collectionBooks
                                             UnifiedLibrarySection.SHELVES -> uiState.visibleShelfBooks(selectedShelfId)
@@ -454,40 +382,8 @@ fun UnifiedLibraryScreen(
                                         }
                                         viewModel.selectAllLibraryFiles(visible)
                                     },
-                                    onPin = { viewModel.togglePinForContextualItems(isHome = false) },
-                                    onAddToShelf = { viewModel.shelves.openAddSelectedToShelf(selectedItems.map { it.bookId }.toSet()) },
-                                    onTag = { viewModel.openTagSelection(selectedItems.map { it.bookId }.toSet()) },
-                                    onInfo = selectedItems.singleOrNull()?.let { item ->
-                                        {
-                                            selectedBookForInfo = item
-                                            showSelectedBookInfo = true
-                                        }
-                                    },
-                                    onSave = selectedItems.singleOrNull()
-                                        ?.takeIf { it.canExportOriginalFile() || sftp?.client?.record(it.bookId) != null }
-                                        ?.let { item ->
-                                            {
-                                                originals.start(item, sftp?.client?.record(item.bookId)?.scope)
-                                            }
-                                        },
-                                    onShare = selectedItems.singleOrNull()
-                                        ?.takeIf { it.canExportOriginalFile() }
-                                        ?.let { item -> { shareOriginal(item) } },
-                                    onExportAnnotations = selectedItems.singleOrNull()
-                                        ?.let { item -> { showAnnotationExportFormatDialogFor = item } },
-                                    // Inside a shelf, "delete" means remove from that shelf; on the
-                                    // library surface it stays a destructive permanent delete.
-                                    onDelete = {
-                                        when {
-                                            isViewingShelf -> showRemoveSelectedFromShelfConfirmation = true
-                                            cloudActions != null -> removeCloudBooks(selectedItems, true)
-                                            sftp != null && !cloudLibraryDemo.enabled &&
-                                                selectedItems.any { it.bookId in catalog?.books.orEmpty() } &&
-                                                selectedItems.any { it.bookId !in catalog?.books.orEmpty() } ->
-                                                sftp.message = cloudText(R.string.cl_lib_delete_mixed)
-                                            else -> showPermanentDeleteConfirmation = true
-                                        }
-                                    },
+                                    showInfo = { selectedBookForInfo = it },
+                                    export = { showAnnotationExportFormatDialogFor = it },
                                 )
                             }
                         }
@@ -790,20 +686,6 @@ fun UnifiedLibraryScreen(
     if (showAboutDialog) {
         AboutDialog(onDismiss = { showAboutDialog = false })
     }
-    if (showPermanentDeleteConfirmation) {
-        LibraryDeletionWarning(
-            books = selectedItems,
-            cloudHost = cloudActions?.catalog?.value?.destination?.host,
-            hasCloudCopies = cloudLibraryDemo.enabled ||
-                selectedItems.any { it.bookId in downloadedBookIds || it.bookId in catalog?.books.orEmpty() },
-            dismiss = { showPermanentDeleteConfirmation = false },
-            confirm = {
-                if (cloudActions != null) removeCloudBooks(selectedItems, true)
-                else viewModel.removals.deleteSelected(selectedItems)
-                showPermanentDeleteConfirmation = false
-            },
-        )
-    }
     shelfIdPendingRename?.let { shelfId ->
         val shelf = uiState.shelves.find { it.id == shelfId }
         if (shelf != null) {
@@ -837,18 +719,6 @@ fun UnifiedLibraryScreen(
             onDismiss = { showCloseAllTabsDialog = false }
         )
     }
-    if (showRemoveSelectedFromShelfConfirmation) {
-        val shelf = selectedShelfId?.let { id -> uiState.shelves.find { it.id == id } }
-        ShelfRemoveSelectedDialog(
-            count = selectedItems.size,
-            shelfName = shelf?.name ?: "",
-            onConfirm = {
-                viewModel.shelves.removeContextualItemsFromShelf()
-                showRemoveSelectedFromShelfConfirmation = false
-            },
-            onDismiss = { showRemoveSelectedFromShelfConfirmation = false }
-        )
-    }
     showAnnotationExportFormatDialogFor?.let { item ->
         SharedAnnotationExportFormatDialog(
             title = stringResource(R.string.dialog_export_annotations_title),
@@ -872,11 +742,10 @@ fun UnifiedLibraryScreen(
     }
     HydratedFileInfoDialog(
         item = selectedBookForInfo,
-        isVisible = showSelectedBookInfo,
+        isVisible = selectedBookForInfo != null,
         uiState = uiState,
         viewModel = viewModel,
         onDismiss = {
-            showSelectedBookInfo = false
             selectedBookForInfo = null
         },
         onOpenTags = { bookId -> viewModel.openTagSelection(setOf(bookId)) }
@@ -1137,4 +1006,157 @@ private fun LibraryExports(viewModel: MainViewModel, originals: LibraryOriginalP
         }
     }
     LibraryAnnotationPicker(viewModel)
+}
+
+@Composable
+private fun LibrarySelectionBar(
+    viewModel: MainViewModel,
+    uiState: ReaderScreenState,
+    selectedItems: List<RecentFileItem>,
+    selectedShelfId: String?,
+    originals: LibraryOriginalPicker,
+    marks: LibraryMarks,
+    selectAll: () -> Unit,
+    showInfo: (RecentFileItem) -> Unit,
+    export: (RecentFileItem) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sftp = viewModel.sftp
+    val catalog = sftp?.catalog?.collectAsStateWithLifecycle()?.value
+    val cloudLibraryDemo = checkNotNull(LocalCloudLibraryDemo.current)
+    val downloadedBookIds = LocalDownloadedIds.current
+    val isViewingShelf = selectedShelfId != null
+    val selection = selectedItems.map { it.bookId }
+    // A confirmation belongs to the exact selection and library the reader reviewed.
+    var showPermanentDeleteConfirmation by remember(selection, catalog?.libraryId) { mutableStateOf(false) }
+    var showRemoveSelectedFromShelfConfirmation by remember(selection, selectedShelfId) { mutableStateOf(false) }
+    fun shareOriginal(item: RecentFileItem) {
+        val sourceUri = item.uriString?.toUri() ?: return
+        if (!item.canExportOriginalFile()) return
+        scope.launch {
+            viewModel.shareOriginalFile(
+                activityContext = context,
+                sourceUri = sourceUri,
+                fileType = item.type,
+                filename = item.suggestedOriginalFileName()
+            )
+        }
+    }
+    val cloudActions = sftp?.takeIf {
+        !cloudLibraryDemo.enabled && it.canRemove(selectedItems)
+    }
+    val openIds = (uiState.openTabs + uiState.textOpenTabs).mapTo(mutableSetOf()) { it.bookId }
+    var pendingDownloads by remember(selection, catalog?.libraryId) {
+        mutableStateOf<List<RecentFileItem>?>(null)
+    }
+    fun removeCloudBooks(items: List<RecentFileItem>, permanent: Boolean) {
+        val service = cloudActions ?: return
+        if (!permanent && items.any { it.bookId in openIds }) {
+            pendingDownloads = items
+        } else if (permanent && items.any { it.bookId in openIds }) {
+            service.message = "Close the selected books before permanently deleting them."
+        } else if (!service.busy) {
+            service.remove(items, permanent)
+            viewModel.clearContextualAction()
+        }
+    }
+    pendingDownloads?.let { downloads ->
+        if (cloudActions != null && cloudActions.client.liveCatalog && cloudActions.canRemove(downloads)) {
+            CloseDownloadsDialog(downloads, openIds, { pendingDownloads = null }, viewModel::closeTabFromLibrary) {
+                cloudActions.remove(it, false)
+                viewModel.clearContextualAction()
+            }
+        } else LaunchedEffect(Unit) { pendingDownloads = null }
+    }
+    val copyBook = selectedItems.singleOrNull()
+    val canCopy = remember(context, copyBook) { copyBook != null && PropertySource(context, copyBook).eligible }
+    var transfer by remember(copyBook) { mutableStateOf<PropertySource?>(null) }
+    transfer?.let { source ->
+        CopyLibraryProperties(source, uiState.rawLibraryFiles, uiState.shelves) { transfer = null }
+    }
+    LibrarySelectionSheet(
+        selected = selectedItems,
+        onTransferred = viewModel::clearContextualAction,
+        onRemoveDownloads = cloudActions?.let { { group -> removeCloudBooks(group, false) } },
+        shelves = uiState.shelves,
+        marks = marks.values,
+        onCopy = if (canCopy && copyBook != null) {
+            {
+                transfer = uiState.rawLibraryFiles.find { it.bookId == copyBook.bookId }
+                    ?.let { PropertySource(context, it) }?.takeIf { it.eligible }
+            }
+        } else null,
+        onFinish = { items, finished ->
+            marks.mark(items, finished)
+            viewModel.clearContextualAction()
+        },
+        inShelf = isViewingShelf,
+        onCreateShelf = {
+            viewModel.shelves.showCreateShelfDialogForSelectedBooks(selectedItems.map { it.bookId }.toSet())
+        },
+        onShelf = { id ->
+            viewModel.shelves.addSelectedBooksToShelves(setOf(id), selectedItems.map { it.bookId }.toSet())
+        },
+        onSelectAll = selectAll,
+        onPin = { viewModel.togglePinForContextualItems(isHome = false) },
+        onAddToShelf = { viewModel.shelves.openAddSelectedToShelf(selectedItems.map { it.bookId }.toSet()) },
+        onTag = { viewModel.openTagSelection(selectedItems.map { it.bookId }.toSet()) },
+        onInfo = selectedItems.singleOrNull()?.let { item ->
+            {
+                showInfo(item)
+            }
+        },
+        onSave = selectedItems.singleOrNull()
+            ?.takeIf { it.canExportOriginalFile() || sftp?.client?.record(it.bookId) != null }
+            ?.let { item ->
+                {
+                    originals.start(item, sftp?.client?.record(item.bookId)?.scope)
+                }
+            },
+        onShare = selectedItems.singleOrNull()
+            ?.takeIf { it.canExportOriginalFile() }
+            ?.let { item -> { shareOriginal(item) } },
+        onExportAnnotations = selectedItems.singleOrNull()
+            ?.let { item -> { export(item) } },
+        // Inside a shelf, "delete" means remove from that shelf; on the
+        // library surface it stays a destructive permanent delete.
+        onDelete = {
+            when {
+                isViewingShelf -> showRemoveSelectedFromShelfConfirmation = true
+                cloudActions != null -> removeCloudBooks(selectedItems, true)
+                sftp != null && !cloudLibraryDemo.enabled &&
+                    selectedItems.any { it.bookId in catalog?.books.orEmpty() } &&
+                    selectedItems.any { it.bookId !in catalog?.books.orEmpty() } ->
+                    sftp.message = cloudText(R.string.cl_lib_delete_mixed)
+                else -> showPermanentDeleteConfirmation = true
+            }
+        },
+    )
+    if (showPermanentDeleteConfirmation) {
+        LibraryDeletionWarning(
+            books = selectedItems,
+            cloudHost = cloudActions?.catalog?.value?.destination?.host,
+            hasCloudCopies = cloudLibraryDemo.enabled ||
+                selectedItems.any { it.bookId in downloadedBookIds || it.bookId in catalog?.books.orEmpty() },
+            dismiss = { showPermanentDeleteConfirmation = false },
+            confirm = {
+                if (cloudActions != null) removeCloudBooks(selectedItems, true)
+                else viewModel.removals.deleteSelected(selectedItems)
+                showPermanentDeleteConfirmation = false
+            },
+        )
+    }
+    if (showRemoveSelectedFromShelfConfirmation) {
+        val shelf = selectedShelfId?.let { id -> uiState.shelves.find { it.id == id } }
+        ShelfRemoveSelectedDialog(
+            count = selectedItems.size,
+            shelfName = shelf?.name ?: "",
+            onConfirm = {
+                viewModel.shelves.removeContextualItemsFromShelf()
+                showRemoveSelectedFromShelfConfirmation = false
+            },
+            onDismiss = { showRemoveSelectedFromShelfConfirmation = false }
+        )
+    }
 }
