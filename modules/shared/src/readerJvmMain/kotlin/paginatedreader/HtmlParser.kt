@@ -51,8 +51,6 @@ private val cssUrlRegex = Regex("""url\((['"]?)(.*?)\1\)""", RegexOption.IGNORE_
 // chapters (ANR-adjacent). Same patterns as before, compiled once.
 private val whiteSpaceCollapseRegex = Regex("\\s+")
 private val preLineWhiteSpaceCollapseRegex = Regex("[\\t\\x0B\\f\\r ]+")
-private const val MAX_SEMANTIC_TEXT_BLOCK_CHARS = 32_000
-private const val TEXT_APPEND_SLICE_CHARS = 2_048
 private const val NULL_PSEUDO_ELEMENT_CACHE_KEY = ""
 private val semanticBlockDescendantTags = setOf(
     "img", "svg", "math-placeholder", "table", "hr", "div", "p", "h1", "h2", "h3",
@@ -131,25 +129,13 @@ private object HtmlParserLog {
     fun e(@Suppress("UNUSED_PARAMETER") throwable: Throwable, @Suppress("UNUSED_PARAMETER") message: String) = Unit
 }
 
-private fun String.capitalizeWords(): String =
-    split(' ').joinToString(" ") { word ->
-        if (word.isNotEmpty()) word.replaceFirstChar { it.titlecase() } else ""
+private fun String.capitalizeWords(): String = buildString(length) {
+    var newWord = true
+    for (char in this@capitalizeWords) {
+        if (newWord) append(char.titlecase()) else append(char)
+        newWord = char == ' '
     }
-
-private data class SemanticTextChunk(
-    val text: String,
-    val spans: List<SemanticSpan>,
-    val startCharOffsetInSource: Int,
-    val rubies: List<SemanticRuby> = emptyList()
-)
-
-/**
- * Furigana (`<ruby>`) base runs can be long, but a single base group is at most
- * a few dozen characters. Flushing the text buffer when a `<ruby>` starts this
- * close to the chunk cap keeps every ruby run atomic inside one chunk, so
- * readings never straddle a chunk boundary.
- */
-private const val RUBY_CHUNK_FLUSH_GUARD_CHARS = 512
+}
 
 /**
  * The public entry point for converting HTML to a list of [SemanticBlock]s.
@@ -791,11 +777,7 @@ internal class SemanticHtmlParser(
                         parseContainer(element, headerStyle, inheritedLinkHref)
                     }
                 } else {
-                    val (text, spans, rubies) = buildSemanticTextAndSpans(element, elementStyle, inheritedLinkHref)
-                    if (text.isNotBlank()) {
-                        val level = tagName.substring(1).toIntOrNull() ?: 1
-                        listOf(SemanticHeader(level, text, spans, lineHeightAnnotated(elementStyle), elementId, cfi, blockIndex = nextBlockIndex++, rubies = rubies))
-                    } else emptyList()
+                    inlineTextBlocks(element, elementStyle, inheritedLinkHref, tagName.substring(1).toIntOrNull() ?: 1)
                 }
             }
             "hr" -> listOf(SemanticSpacer(style = elementStyle, elementId = elementId, cfi = cfi, blockIndex = nextBlockIndex++))
@@ -805,10 +787,7 @@ internal class SemanticHtmlParser(
                 if (element.isBlock || hasBlockDescendant) {
                     parseContainer(element, elementStyle, inheritedLinkHref)
                 } else {
-                    val (text, spans, rubies) = buildSemanticTextAndSpans(element, elementStyle, inheritedLinkHref)
-                    if (text.isNotBlank()) {
-                        listOf(SemanticParagraph(text, spans, lineHeightAnnotated(elementStyle), elementId, cfi, blockIndex = nextBlockIndex++, rubies = rubies))
-                    } else emptyList()
+                    inlineTextBlocks(element, elementStyle, inheritedLinkHref)
                 }
             }
         }
@@ -1102,20 +1081,28 @@ internal class SemanticHtmlParser(
         return children
     }
 
-    private fun buildSemanticTextAndSpans(
-        rootElement: Element,
-        rootStyle: CssStyle,
-        inheritedLinkHref: String? = null,
-        excludedNodes: Set<Node> = emptySet()
-    ): Triple<String, List<SemanticSpan>, List<SemanticRuby>> {
-        val (text, spans, rubies) = buildSemanticTextAndSpansFromNodes(
-            rootElement.childNodes(),
-            rootStyle,
-            rootElement,
-            inheritedLinkHref,
-            excludedNodes
-        )
-        return Triple(text, applyFirstLetterPseudoStyle(rootElement, rootStyle, text, spans), rubies)
+    private fun inlineTextBlocks(
+        element: Element,
+        style: CssStyle,
+        href: String?,
+        level: Int? = null,
+    ): List<SemanticBlock> {
+        val chunks = buildSemanticTextAndSpanChunksFromNodes(element.childNodes(), style, element, href)
+        val cfi = element.getCfiPath()
+        val id = element.id().ifBlank { null }
+        val lineStyle = lineHeightAnnotated(style)
+        return chunks.mapIndexed { index, chunk ->
+            val spans = if (index == 0) applyFirstLetterPseudoStyle(element, style, chunk.text, chunk.spans)
+                else chunk.spans
+            val anchor = id.takeIf { index == 0 }
+            if (level != null) {
+                SemanticHeader(level, chunk.text, spans, lineStyle, anchor, cfi,
+                    chunk.startCharOffsetInSource, nextBlockIndex++, chunk.rubies)
+            } else {
+                SemanticParagraph(chunk.text, spans, lineStyle, anchor, cfi,
+                    chunk.startCharOffsetInSource, nextBlockIndex++, chunk.rubies)
+            }
+        }
     }
 
     /**
@@ -1162,24 +1149,6 @@ internal class SemanticHtmlParser(
         return result
     }
 
-    private fun buildSemanticTextAndSpansFromNodes(
-        nodes: List<Node>,
-        rootStyle: CssStyle,
-        rootElement: Element? = null,
-        inheritedLinkHref: String? = null,
-        excludedNodes: Set<Node> = emptySet()
-    ): Triple<String, List<SemanticSpan>, List<SemanticRuby>> {
-        val chunks = buildSemanticTextAndSpanChunksFromNodes(
-            nodes,
-            rootStyle,
-            rootElement,
-            inheritedLinkHref,
-            excludedNodes
-        )
-        val firstChunk = chunks.firstOrNull() ?: return Triple("", emptyList(), emptyList())
-        return Triple(firstChunk.text, firstChunk.spans, firstChunk.rubies)
-    }
-
     private fun buildSemanticTextAndSpanChunksFromNodes(
         nodes: List<Node>,
         rootStyle: CssStyle,
@@ -1189,423 +1158,132 @@ internal class SemanticHtmlParser(
         includeGeneratedBefore: Boolean = true,
         includeGeneratedAfter: Boolean = true
     ): List<SemanticTextChunk> {
-        val textBuilder = StringBuilder()
-        val spans = mutableListOf<SemanticSpan>()
-        val rubyRuns = mutableListOf<SemanticRuby>()
-        val chunks = mutableListOf<SemanticTextChunk>()
-        val trace = sourceMap?.Buffer()
-        val activeSpans = mutableListOf<ActiveSemanticSpan>()
-        var currentChunkStartOffset = 0
+        val output = SemanticChunkWriter(sourceMap, rootStyle, rootElement?.id()?.ifBlank { null }, inheritedLinkHref)
+        val traversal = InlineTraversal(output, excludedNodes)
+        if (includeGeneratedBefore && rootElement != null) traversal.generated(rootElement, rootStyle, "before")
+        nodes.forEach { traversal.visit(it, rootStyle) }
+        if (includeGeneratedAfter && rootElement != null) traversal.generated(rootElement, rootStyle, "after")
+        return output.finish()
+    }
 
-        fun addSpan(
-            start: Int,
-            end: Int,
-            style: CssStyle,
-            linkHref: String?,
-            tag: String,
-            elementId: String?,
-            mathSvg: String? = null, noteReference: Boolean = false
-        ) {
-            if (start < end || elementId != null) {
-                spans.add(
-                    SemanticSpan(
-                        start = start.coerceAtLeast(0),
-                        end = end.coerceAtLeast(start),
-                        style = style,
-                        linkHref = linkHref,
-                        tag = tag,
-                        elementId = elementId,
-                        mathSvg = mathSvg, noteReference = noteReference
-                    )
-                )
-            }
-        }
-
-        fun trimTrailingWhitespace(
-            text: String,
-            sourceSpans: List<SemanticSpan>,
-            sourceRubies: List<SemanticRuby>
-        ): Triple<String, List<SemanticSpan>, List<SemanticRuby>> {
-            var newLength = text.length
-            while (newLength > 0 && text[newLength - 1].isWhitespace()) {
-                newLength--
-            }
-
-            if (newLength == text.length) return Triple(text, sourceSpans.toList(), sourceRubies.toList())
-
-            val adjustedSpans = sourceSpans.mapNotNull { span ->
-                if (span.start >= newLength) {
-                    null
-                } else if (span.end > newLength) {
-                    span.copy(end = newLength)
-                } else {
-                    span
-                }
-            }
-            val adjustedRubies = sourceRubies.mapNotNull { ruby ->
-                if (ruby.baseStart >= newLength) {
-                    null
-                } else if (ruby.baseEnd > newLength) {
-                    ruby.copy(baseEnd = newLength)
-                } else {
-                    ruby
-                }
-            }
-            return Triple(text.substring(0, newLength), adjustedSpans, adjustedRubies)
-        }
-
-        fun flushChunk(trimTrailing: Boolean) {
-            if (textBuilder.isEmpty()) return
-
-            activeSpans.forEach { active ->
-                addSpan(
-                    start = active.startInChunk,
-                    end = textBuilder.length,
-                    style = active.style,
-                    linkHref = active.linkHref,
-                    tag = active.tag,
-                    elementId = active.elementId, noteReference = active.noteReference
-                )
-            }
-
-            if (!inheritedLinkHref.isNullOrBlank()) {
-                addSpan(
-                    start = 0,
-                    end = textBuilder.length,
-                    style = rootStyle,
-                    linkHref = inheritedLinkHref,
-                    tag = "a",
-                    elementId = rootElement?.id()?.ifBlank { null }
-                )
-            }
-
-            val rawText = textBuilder.toString()
-            val rawLength = rawText.length
-            val (trimmedText, trimmedSpans, trimmedRubies) = if (trimTrailing) {
-                trimTrailingWhitespace(rawText, spans, rubyRuns)
-            } else {
-                Triple(rawText, spans.toList(), rubyRuns.toList())
-            }
-            if (trimmedText.isNotBlank()) {
-                chunks.add(
-                    SemanticTextChunk(
-                        text = trimmedText,
-                        spans = trimmedSpans,
-                        startCharOffsetInSource = currentChunkStartOffset,
-                        rubies = trimmedRubies
-                    )
-                )
-            }
-
-            currentChunkStartOffset += rawLength
-            textBuilder.clear()
-            spans.clear()
-            rubyRuns.clear()
-            activeSpans.forEach { it.startInChunk = 0 }
-        }
-
-        fun appendText(text: String) {
-            var offset = 0
-            while (offset < text.length) {
-                if (textBuilder.length >= MAX_SEMANTIC_TEXT_BLOCK_CHARS) {
-                    flushChunk(trimTrailing = false)
-                }
-                val available = (MAX_SEMANTIC_TEXT_BLOCK_CHARS - textBuilder.length).coerceAtLeast(1)
-                val end = (offset + available).coerceAtMost(text.length)
-                textBuilder.append(text, offset, end)
-                offset = end
-                if (textBuilder.length >= MAX_SEMANTIC_TEXT_BLOCK_CHARS) {
-                    flushChunk(trimTrailing = false)
-                }
-            }
-        }
-
-        /**
-         * Starts a new line inside the run being built. Whitespace already at the
-         * end of the buffer is dropped so a `<span style="display:block">`
-         * that follows a space does not leave a trailing space on the previous
-         * line; a newline is already a line break, so it is not doubled.
-         */
-        fun appendLineBreak() {
-            while (textBuilder.isNotEmpty() && textBuilder.last().isWhitespace()) {
-                textBuilder.setLength(textBuilder.length - 1)
-            }
-            trace?.clip(currentChunkStartOffset + textBuilder.length)
-            if (textBuilder.isNotEmpty() && textBuilder.last() != '\n') textBuilder.append('\n')
-        }
-
-        fun appendTransformedText(rawText: String, style: CssStyle, node: Node, after: Boolean = false) {
-            val left = currentChunkStartOffset + textBuilder.length
+    private inner class InlineTraversal(
+        private val output: SemanticChunkWriter,
+        private val excludedNodes: Set<Node>,
+    ) {
+        private fun appendTransformedText(rawText: String, style: CssStyle, node: Node, after: Boolean = false) {
+            val left = output.position
             val collapse = when (style.whiteSpace) {
                 "pre", "pre-wrap", "break-spaces" -> null
                 "pre-line" -> preLineWhiteSpaceCollapseRegex
                 else -> whiteSpaceCollapseRegex
             }
             val normalizedText = collapse?.replace(rawText, " ") ?: rawText
-            var start = 0
-            while (start < normalizedText.length) {
-                val end = (start + TEXT_APPEND_SLICE_CHARS).coerceAtMost(normalizedText.length)
-                val normalizedSlice = buildString(end - start) {
-                    for (i in start until end) {
-                        append(if (normalizedText[i] == '\n' && style.whiteSpace !in listOf("pre", "pre-wrap", "pre-line", "break-spaces")) ' ' else normalizedText[i])
-                    }
-                }
-                val transformedSlice = when (style.textTransform) {
-                    "uppercase" -> normalizedSlice.uppercase()
-                    "lowercase" -> normalizedSlice.lowercase()
-                    "capitalize" -> normalizedSlice.capitalizeWords()
-                    else -> normalizedSlice
-                }
-                appendText(transformedSlice)
-                start = end
+            val transformed = when (style.textTransform) {
+                "uppercase" -> normalizedText.uppercase()
+                "lowercase" -> normalizedText.lowercase()
+                "capitalize" -> normalizedText.capitalizeWords()
+                else -> normalizedText
             }
-            trace?.append(node, rawText, collapse, style.textTransform, left, currentChunkStartOffset + textBuilder.length, after)
+            output.append(transformed)
+            output.record(node, rawText, collapse, style.textTransform, left, after)
         }
 
-        fun appendGeneratedContent(element: Element, inheritedStyle: CssStyle, pseudoElement: String) {
+        fun generated(element: Element, inheritedStyle: CssStyle, pseudoElement: String) {
             val generatedStyle = getPseudoElementStyle(element, pseudoElement, inheritedStyle)
             if (generatedStyle.content == null || generatedStyle.display == "none") return
             val text = materializeCssGeneratedContent(generatedStyle.content, quoteDepth, languages.pairs(generatedStyle, element)) { attribute ->
                 element.attr(attribute).ifBlank { null }
             } ?: return
-            val start = textBuilder.length
+            output.begin(generatedStyle, null, "::$pseudoElement", element.id().ifBlank { null })
             appendTransformedText(text, generatedStyle, element, pseudoElement == "after")
-            val end = textBuilder.length
-            addSpan(start, end, generatedStyle, null, "::$pseudoElement", element.id().ifBlank { null })
+            output.end()
         }
 
-        fun appendInlineMathSpan(element: Element, inheritedStyle: CssStyle) {
-            val svgContent = element.selectFirst("svg")?.outerHtml() ?: return
-            if (textBuilder.length >= MAX_SEMANTIC_TEXT_BLOCK_CHARS) {
-                flushChunk(trimTrailing = false)
-            }
-            val style = inheritedStyle
-            val start = textBuilder.length
-            appendText(MATH_PLACEHOLDER_CHAR)
-            val end = textBuilder.length
-            addSpan(
-                start = start,
-                end = end,
-                style = style,
-                linkHref = null,
-                tag = "span.math",
-                elementId = element.id().ifBlank { null },
-                mathSvg = svgContent
-            )
-        }
-
-        /**
-         * Shared inline-element body: merges [element]'s style, pushes an
-         * [ActiveSemanticSpan], recurses into children via [recurse] and pops
-         * the span. Returns the appended text range, or null when empty.
-         */
-        fun processElementBody(
-            element: Element,
-            inheritedStyle: CssStyle,
-            tag: String,
-            newStyle: CssStyle,
-            href: String?,
-            elementId: String?,
-            recurse: (Node, CssStyle) -> Unit
-        ): IntRange? {
+        private fun visitBody(element: Element, style: CssStyle, href: String?) {
             val isNote = element.attr("epub:type").split(' ').contains("noteref") ||
                 element.attr("role") == "doc-noteref" || element.hasClass("ltx_note_mark")
-            val activeSpan = ActiveSemanticSpan(
-                startInChunk = textBuilder.length,
-                style = newStyle,
-                linkHref = href, noteReference = isNote,
-                tag = tag,
-                elementId = elementId
-            )
-            activeSpans.add(activeSpan)
-            appendGeneratedContent(element, newStyle, "before")
-            element.childNodes().forEach { recurse(it, newStyle) }
-            appendGeneratedContent(element, newStyle, "after")
-            activeSpans.removeAt(activeSpans.lastIndex)
-            val endIndex = textBuilder.length
-
-            // Capture span if it has content OR if it has an ID (anchor)
-            addSpan(
-                start = activeSpan.startInChunk,
-                end = endIndex,
-                style = newStyle,
-                linkHref = href, noteReference = isNote,
-                tag = tag,
-                elementId = elementId
-            )
-            return if (endIndex > activeSpan.startInChunk) {
-                activeSpan.startInChunk until endIndex
-            } else {
-                null
-            }
+            output.begin(style, href, element.normalName(), element.id().ifBlank { null }, isNote)
+            generated(element, style, "before")
+            element.childNodes().forEach { visit(it, style) }
+            generated(element, style, "after")
+            output.end()
         }
 
-        // Local mutual recursion needs one forward declaration.
-        lateinit var processRubyFn: (Element, CssStyle) -> Unit
-
-        fun processNode(node: Node, inheritedStyle: CssStyle) {
+        fun visit(node: Node, inheritedStyle: CssStyle) {
             if (node in excludedNodes) return
             when (node) {
-                is TextNode -> {
-                    appendTransformedText(node.wholeText, inheritedStyle, node)
-                }
-                is Element -> {
-                    val tagName = node.tagName().lowercase()
-                    if (tagName == "br") {
-                        appendText("\n"); return
-                    }
-                    // An inline element promoted to a block box breaks the line
-                    // before and after itself (CSS 2.1 anonymous block boxes).
-                    // Books split a heading into `<span class="ti-first">` /
-                    // `<span class="ti-second">` blocks to get two lines, so
-                    // without this the parts join into one run.
-                    if (isBlockBreakingInlineElement(node, inheritedStyle)) appendLineBreak()
-                    // `<rp>` fallback parens are only meaningful without ruby
-                    // support; this engine renders ruby itself, so skip them.
-                    if (tagName == "rp") return
-                    if (tagName in nonRenderableHtmlTags) return
-                    if (node.isInlineMathSpan()) {
-                        appendInlineMathSpan(node, inheritedStyle); return
-                    }
-                    if (tagName == "ruby") {
-                        processRubyFn(node, inheritedStyle)
-                        return
-                    }
-                    val currentElementStyle = getElementStyle(node, inheritedStyle.customProperties).resolveQuoteKeyword(inheritedStyle)
-                    val newStyle = inheritedStyle.merge(currentElementStyle)
-                        .resolveFontSizeAgainst(inheritedStyle)
-                        .withResolvedFontFamily()
-                    if (newStyle.display == "none") return
-                    val href = node.linkHrefOrNull()
-                        ?: activeSpans.asReversed().firstOrNull { !it.linkHref.isNullOrBlank() }?.linkHref
-                        ?: inheritedLinkHref
-                    val breaksBlock = isBlockBreakingInlineElement(node, inheritedStyle)
-                    if (breaksBlock) appendLineBreak()
-                    processElementBody(node, inheritedStyle, tagName, newStyle, href, node.id().ifBlank { null }, ::processNode)
-                    if (breaksBlock) appendLineBreak()
-                }
+                is TextNode -> appendTransformedText(node.wholeText, inheritedStyle, node)
+                is Element -> visitElement(node, inheritedStyle)
             }
         }
 
-        /**
-         * `<ruby>` pairing: base segments (`<rb>` elements or bare text)
-         * followed by their `<rt>` reading. Only base text enters the flow;
-         * readings are recorded as [SemanticRuby] runs. `<rp>` fallback parens
-         * are skipped: this engine renders ruby itself.
-         */
-        fun processRubyElement(element: Element, inheritedStyle: CssStyle) {
-            if (textBuilder.length >= MAX_SEMANTIC_TEXT_BLOCK_CHARS - RUBY_CHUNK_FLUSH_GUARD_CHARS) {
-                flushChunk(trimTrailing = false)
+        private fun visitElement(node: Element, inheritedStyle: CssStyle) {
+            val tagName = node.normalName()
+            if (tagName == "br") {
+                output.append("\n")
+                return
             }
+            if (tagName == "rp" || tagName in nonRenderableHtmlTags) return
+            if (node.isInlineMathSpan()) {
+                val svg = node.selectFirst("svg")?.outerHtml() ?: return
+                output.inlineMath(svg, inheritedStyle, node.id().ifBlank { null })
+                return
+            }
+            if (tagName == "ruby") {
+                processRubyElement(node, inheritedStyle)
+                return
+            }
+            val ownStyle = getElementStyle(node, inheritedStyle.customProperties).resolveQuoteKeyword(inheritedStyle)
+            val style = inheritedStyle.merge(ownStyle)
+                .resolveFontSizeAgainst(inheritedStyle)
+                .withResolvedFontFamily()
+            if (style.display == "none") return
+            // An inline element promoted to a block breaks the line at both edges.
+            val breaksBlock = isBlockBreakingInlineElement(node, inheritedStyle)
+            if (breaksBlock) output.lineBreak()
+            visitBody(node, style, node.linkHrefOrNull() ?: output.currentLink())
+            if (breaksBlock) output.lineBreak()
+        }
+
+        private fun processRubyElement(element: Element, inheritedStyle: CssStyle) {
             val rubyStyle = inheritedStyle.merge(getElementStyle(element, inheritedStyle.customProperties))
                 .resolveFontSizeAgainst(inheritedStyle)
                 .withResolvedFontFamily()
             if (rubyStyle.display == "none") return
-            val href = element.linkHrefOrNull()
-                ?: activeSpans.asReversed().firstOrNull { !it.linkHref.isNullOrBlank() }?.linkHref
-                ?: inheritedLinkHref
-            val elementId = element.id().ifBlank { null }
-            val rubySpan = ActiveSemanticSpan(
-                startInChunk = textBuilder.length,
-                style = rubyStyle,
-                linkHref = href,
-                tag = "ruby",
-                elementId = elementId
-            )
-            activeSpans.add(rubySpan)
-            appendGeneratedContent(element, rubyStyle, "before")
-            val pendingBases = mutableListOf<IntRange>()
-            fun commitReading(reading: String, readingScale: Float? = null) {
-                if (reading.isBlank() || pendingBases.isEmpty()) {
-                    pendingBases.clear()
-                    return
-                }
-                val start = pendingBases.first().first
-                val end = pendingBases.last().last + 1
-                if (start < end) {
-                    rubyRuns.add(
-                        SemanticRuby(
-                            baseStart = start,
-                            baseEnd = end,
-                            reading = reading,
-                            readingScale = readingScale
-                        )
-                    )
-                }
-                pendingBases.clear()
-            }
-            element.childNodes().forEach { child ->
-                if (child in excludedNodes) return@forEach
-                when {
-                    child is TextNode -> {
-                        val start = textBuilder.length
-                        appendTransformedText(child.wholeText, rubyStyle, child)
-                        if (textBuilder.length > start) {
-                            pendingBases.add(start until textBuilder.length)
+            val href = element.linkHrefOrNull() ?: output.currentLink()
+            output.begin(rubyStyle, href, "ruby", element.id().ifBlank { null })
+            generated(element, rubyStyle, "before")
+            val outerBase = output.rubyStart
+            var start = output.position
+            output.rubyStart = outerBase ?: start
+            for (child in element.childNodes()) {
+                if (child in excludedNodes) continue
+                when (child) {
+                    is TextNode -> appendTransformedText(child.wholeText, rubyStyle, child)
+                    is Element -> when (child.normalName()) {
+                        "rt" -> {
+                            val ownStyle = getElementStyle(child, rubyStyle.customProperties)
+                            if (ownStyle.blockStyle.display != "none") {
+                                output.reading(start, child.text(), readingScaleForRt(ownStyle, rubyStyle))
+                            }
+                            start = output.position
+                            output.rubyStart = outerBase ?: start
                         }
-                    }
-                    child is Element && child.tagName().lowercase() == "rt" -> {
-                        val rtOwnStyle = getElementStyle(child, rubyStyle.customProperties)
-                        if (rtOwnStyle.blockStyle.display == "none") {
-                            // Hidden readings contribute nothing; bases stay plain text.
-                            pendingBases.clear()
-                        } else {
-                            commitReading(child.text(), readingScaleForRt(rtOwnStyle, rubyStyle))
-                        }
-                    }
-                    child is Element && child.tagName().lowercase() == "rp" -> {
-                        // Fallback parens for non-ruby agents; skipped, not rendered.
-                    }
-                    child is Element -> {
-                        val baseStyle = rubyStyle.merge(getElementStyle(child, rubyStyle.customProperties))
-                            .resolveFontSizeAgainst(rubyStyle)
-                            .withResolvedFontFamily()
-                        if (baseStyle.display != "none") {
-                            val baseTag = child.tagName().lowercase()
-                            val baseHref = child.linkHrefOrNull() ?: href
-                            processElementBody(
-                                child, rubyStyle, baseTag, baseStyle, baseHref,
-                                child.id().ifBlank { null }, ::processNode
-                            )?.let { pendingBases.add(it) }
+                        "rp" -> Unit // Fallback parentheses for clients without ruby.
+                        else -> {
+                            val style = rubyStyle.merge(getElementStyle(child, rubyStyle.customProperties))
+                                .resolveFontSizeAgainst(rubyStyle)
+                                .withResolvedFontFamily()
+                            if (style.display != "none") visitBody(child, style, child.linkHrefOrNull() ?: href)
                         }
                     }
                 }
             }
-            // Trailing bases without a reading stay plain base text.
-            pendingBases.clear()
-            appendGeneratedContent(element, rubyStyle, "after")
-            activeSpans.removeAt(activeSpans.lastIndex)
-            addSpan(
-                start = rubySpan.startInChunk,
-                end = textBuilder.length,
-                style = rubyStyle,
-                linkHref = href,
-                tag = "ruby",
-                elementId = elementId
-            )
+            output.rubyStart = outerBase
+            generated(element, rubyStyle, "after")
+            output.end()
         }
-
-        processRubyFn = ::processRubyElement
-
-        if (includeGeneratedBefore) {
-            rootElement?.let { appendGeneratedContent(it, rootStyle, "before") }
-        }
-        nodes.forEach { processNode(it, rootStyle) }
-        if (includeGeneratedAfter) {
-            rootElement?.let { appendGeneratedContent(it, rootStyle, "after") }
-        }
-        flushChunk(trimTrailing = true)
-        if (trace != null) chunks.forEach { trace.bind(it.text, it.startCharOffsetInSource) }
-        return chunks
     }
-
-    private data class ActiveSemanticSpan(
-        var startInChunk: Int,
-        val style: CssStyle,
-        val linkHref: String?,
-        val tag: String,
-        val elementId: String?, val noteReference: Boolean = false
-    )
 
     private fun parseMathPlaceholderToSemantic(element: Element, style: CssStyle): List<SemanticBlock> {
         val uniqueId = element.id()
