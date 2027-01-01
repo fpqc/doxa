@@ -32,6 +32,18 @@ internal class EpubSearchActions(
         jumps.overviewJump(page)
     }
 
+    fun selectSpread(spread: Int) {
+        keyboardController?.hide()
+        focusManager.clearFocus()
+        search.enterPreview(
+            spread = spread,
+            move = paginatedPagerState.isScrollInProgress || paginatedPagerState.settledPage != spread,
+            scroll = { viewport.paginatedJump.toSpread(it) },
+            canRead = { viewport.showBars && paginatedPagerState.currentPage == spread },
+            hideBars = { viewport.showBars = false },
+        )
+    }
+
     fun collapse() = leave(collapse = true)
 
     fun open() {

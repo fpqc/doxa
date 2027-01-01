@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -69,6 +70,20 @@ internal class EpubOverviewVisit(
             }
         }
         return Markers(sliderOrigin, historyReturn, recentBookmarkPages)
+    }
+
+    @Composable
+    fun capture(spread: Int, wait: PageWait, slider: EpubSliderState, returnPage: Int?): Modifier {
+        // A seek can settle repeatedly before release. Only capture the landing,
+        // and keep the original return marker alive throughout the drag.
+        val page = when {
+            wait != PageWait.NONE -> null
+            !slider.followingPreview && !paginatedPagerState.isScrollInProgress &&
+                spread == paginatedPagerState.settledPage && visiblePageReturn != null -> visiblePageReturn
+            returnPage != null && spread == viewport.bookPageToSpread(returnPage) -> overviewReturn
+            else -> null
+        }
+        return androidx.compose.runtime.key(page) { page?.capture() ?: Modifier }
     }
 
     fun setSliderJumpOrigin(origin: EpubOverviewReturn, searchAnchor: Locator? = null) {

@@ -714,16 +714,7 @@ internal fun EpubReaderHost(
             overviewChrome = overviewChrome,
             verticalPreview = visit.verticalPreview,
             captureOverviewPage = { spread ->
-                val page = when {
-                    pageWaitState != PageWait.NONE -> null
-                    // A slider seek reports a settled page even while the finger is moving.
-                    // Capture only the landing and keep the original return marker below.
-                    !slider.followingPreview && !paginatedPagerState.isScrollInProgress &&
-                        spread == paginatedPagerState.settledPage && visit.visiblePageReturn != null -> visit.visiblePageReturn
-                    pageOverviewOpen && returnBookPage != null && spread == viewport.bookPageToSpread(returnBookPage) -> visit.overviewReturn
-                    else -> null
-                }
-                androidx.compose.runtime.key(page) { page?.capture() ?: Modifier }
+                visit.capture(spread, pageWaitState, slider, returnBookPage.takeIf { pageOverviewOpen })
             },
             spreadLabel = spreadLabel.takeIf { isPageInfoVisible && footerReady },
             bookmarkCorner = { spread ->
@@ -736,17 +727,7 @@ internal fun EpubReaderHost(
             },
             onOverviewPageSelected = if (pageOverviewOpen) { spread ->
                 if (spread != paginatedPagerState.currentPage) speechSurface.takeViewport()
-                if (searchState.isSearchActive) {
-                    keyboardController?.hide()
-                    focusManager.clearFocus()
-                    search.enterPreview(
-                        spread = spread,
-                        move = paginatedPagerState.isScrollInProgress || paginatedPagerState.settledPage != spread,
-                        scroll = { paginatedJump.toSpread(it) },
-                        canRead = { showBars && paginatedPagerState.currentPage == spread },
-                        hideBars = { showBars = false },
-                    )
-                } else selectOverviewPage(spread)
+                if (searchState.isSearchActive) searchActions.selectSpread(spread) else selectOverviewPage(spread)
             } else null,
             turnReaderPage = { turnReaderPage(it, true) },
             onSyncToChunk = if (syncSpeechOnTurn && isTtsSessionActive && speechSurface.ownsPlayback) {
