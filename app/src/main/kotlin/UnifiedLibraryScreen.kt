@@ -220,7 +220,7 @@ fun UnifiedLibraryScreen(
         foldersWithLocalSyncEnabled = uiState.syncedFolders.map { it.localSyncEnabled },
     )
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        uri?.let(viewModel::addSyncedFolder)
+        uri?.let(viewModel.folders::addSyncedFolder)
     }
 
     fun importAudiobooks(uris: List<Uri> = emptyList(), folder: Uri? = null) {
@@ -889,11 +889,11 @@ fun UnifiedLibraryScreen(
                                     allRecentFiles = uiState.rawLibraryFiles,
                                     isLoading = uiState.isLoading,
                                     onAddFolder = { launchDocumentPicker { folderPicker.launch(null) } },
-                                    onScan = viewModel::scanSyncedFolder,
-                                    onSyncMetadata = viewModel::syncFolderMetadata,
-                                    onToggleLocalSync = viewModel::setFolderLocalSyncEnabled,
-                                    onEditFolderFilters = viewModel::updateFolderFilters,
-                                    onRemove = viewModel::removeSyncedFolder,
+                                    onScan = viewModel.folders::scanSyncedFolder,
+                                    onSyncMetadata = viewModel.folders::syncFolderMetadata,
+                                    onToggleLocalSync = viewModel.folders::setFolderLocalSyncEnabled,
+                                    onEditFolderFilters = viewModel.folders::updateFolderFilters,
+                                    onRemove = viewModel.folders::removeSyncedFolder,
                                 )
                                 UnifiedLibrarySection.CATALOGS -> if (!BuildConfig.IS_OFFLINE) {
                                     Box(modifier = Modifier.fillMaxSize().padding(padding)) {

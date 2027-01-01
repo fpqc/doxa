@@ -13897,7 +13897,6 @@ SPLio/github/fpqc/doxa/MainViewModel;->installReadingPositionFlushOnBackground()
 SPLio/github/fpqc/doxa/MainViewModel;->launchPostLibraryReady(JLkotlin/jvm/functions/Function1;)V
 SPLio/github/fpqc/doxa/MainViewModel;->launchPostLibraryReady$default(Lio/github/fpqc/doxa/MainViewModel;JLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 SPLio/github/fpqc/doxa/MainViewModel;->libraryFlow$lambda$0(Ljava/util/List;Ljava/util/List;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel;->loadSyncedFoldersFromPrefs()Ljava/util/List;
 SPLio/github/fpqc/doxa/MainViewModel;->pendingExternalFileRemovals()Ljava/util/List;
 SPLio/github/fpqc/doxa/MainViewModel;->restoreReaderSessionIfNeeded()V
 SPLio/github/fpqc/doxa/MainViewModel;->searchLibraryContent(Ljava/lang/String;)V
@@ -14766,7 +14765,6 @@ Lio/github/fpqc/doxa/MainViewModel$CacheSweepTargets;
 Lio/github/fpqc/doxa/MainViewModel$Companion;
 Lio/github/fpqc/doxa/MainViewModel$WhenMappings;
 Lio/github/fpqc/doxa/MainViewModel$addPage$2;
-Lio/github/fpqc/doxa/MainViewModel$addSyncedFolder$1;
 Lio/github/fpqc/doxa/MainViewModel$advanceTtsChapterInBackground$1;
 Lio/github/fpqc/doxa/MainViewModel$backfillReaderSidecarSnapshot$1;
 Lio/github/fpqc/doxa/MainViewModel$buildAnnotationExportDocument$1;
@@ -14787,7 +14785,6 @@ Lio/github/fpqc/doxa/MainViewModel$deletePendingExternalFileRemoval$1;
 Lio/github/fpqc/doxa/MainViewModel$deletePendingExternalFileRemoval$2;
 Lio/github/fpqc/doxa/MainViewModel$deleteStreamedBooksForCatalog$1;
 Lio/github/fpqc/doxa/MainViewModel$deleteTag$1;
-Lio/github/fpqc/doxa/MainViewModel$disconnectAllSyncedFolders$1;
 Lio/github/fpqc/doxa/MainViewModel$downloadGoogleFont$1;
 Lio/github/fpqc/doxa/MainViewModel$downloadGoogleFontFile$1;
 Lio/github/fpqc/doxa/MainViewModel$exportLogsToFile$1;
@@ -14818,7 +14815,6 @@ Lio/github/fpqc/doxa/MainViewModel$prepareBookForImport$2;
 Lio/github/fpqc/doxa/MainViewModel$recoverSelectedEpubContent$1;
 Lio/github/fpqc/doxa/MainViewModel$refreshLibrary$2;
 Lio/github/fpqc/doxa/MainViewModel$removePage$2;
-Lio/github/fpqc/doxa/MainViewModel$removeSyncedFolder$1;
 Lio/github/fpqc/doxa/MainViewModel$restoreOriginalBookMetadata$1;
 Lio/github/fpqc/doxa/MainViewModel$restoreReaderSessionIfNeeded$1;
 Lio/github/fpqc/doxa/MainViewModel$saveAnnotationExport$1;
@@ -14834,7 +14830,6 @@ Lio/github/fpqc/doxa/MainViewModel$searchLibraryContent$2$$ExternalSyntheticLamb
 Lio/github/fpqc/doxa/MainViewModel$searchLibraryContent$2$$ExternalSyntheticLambda2;
 Lio/github/fpqc/doxa/MainViewModel$searchLibraryContent$2;
 Lio/github/fpqc/doxa/MainViewModel$selectedBookRowForManagedFile$1;
-Lio/github/fpqc/doxa/MainViewModel$setFolderLocalSyncEnabled$1;
 Lio/github/fpqc/doxa/MainViewModel$shareOriginalFile$2;
 Lio/github/fpqc/doxa/MainViewModel$sharePdf$2;
 Lio/github/fpqc/doxa/MainViewModel$sweepOrphanedCache$1$$ExternalSyntheticLambda0;
@@ -14845,12 +14840,10 @@ Lio/github/fpqc/doxa/MainViewModel$switchTab$2;
 Lio/github/fpqc/doxa/MainViewModel$switchToFileSeamlessly$1;
 Lio/github/fpqc/doxa/MainViewModel$tagFlow$3;
 Lio/github/fpqc/doxa/MainViewModel$toggleTagForBooks$1;
-Lio/github/fpqc/doxa/MainViewModel$triggerFolderSyncWorker$2;
 Lio/github/fpqc/doxa/MainViewModel$uiState$1$1;
 Lio/github/fpqc/doxa/MainViewModel$uiState$1;
 Lio/github/fpqc/doxa/MainViewModel$updateBookMetadata$1;
 Lio/github/fpqc/doxa/MainViewModel$updateCustomName$1;
-Lio/github/fpqc/doxa/MainViewModel$updateFolderFilters$1;
 Lio/github/fpqc/doxa/MainViewModel;
 Lio/github/fpqc/doxa/MainViewModelKt;
 Lio/github/fpqc/doxa/MediaNotificationBitmapLoader$Companion;

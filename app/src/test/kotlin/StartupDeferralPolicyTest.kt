@@ -37,7 +37,7 @@ class StartupDeferralPolicyTest {
         val source = readMainViewModelSource()
         val initBody = source.substringAfter("init {").substringBefore("private fun persistReaderSession")
         assertTrue(initBody.contains("launchPostLibraryReady"))
-        assertTrue(initBody.contains("triggerFolderSyncWorker"))
+        assertTrue(initBody.contains("folders.scanOnStartup()"))
         assertTrue(initBody.contains("sweepOrphanedCache()"))
         assertTrue(initBody.contains("restoreReaderSessionIfNeeded()"))
     }
