@@ -125,7 +125,7 @@
     <string name="clear_all">Borrar todo</string>
     <string name="filter_in_app_storage">Almacenamiento en la app</string>
     <string name="external_file_prompt_title">¿Guardar archivo?</string>
-    <string name="external_file_prompt_desc">¿Quieres guardar este archivo externo en la biblioteca de la app? Si no, se quitará.\n\n(Puedes cambiar este comportamiento predeterminado cuando quieras desde la pantalla de inicio &gt; Más opciones &gt; Comportamiento de archivos externos).</string>
+    <string name="external_file_prompt_desc">¿Guardar una copia en tu biblioteca? Si quitas la copia, el archivo original se conservará.</string>
     <string name="external_file_dont_ask">No volver a preguntar</string>
     <string name="external_file_keep">Mantener en la biblioteca</string>
     <string name="external_file_delete">Quitar</string>

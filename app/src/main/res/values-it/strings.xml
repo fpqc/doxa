@@ -125,7 +125,7 @@
     <string name="clear_all">Cancella tutto</string>
     <string name="filter_in_app_storage">Archiviazione nell’app</string>
     <string name="external_file_prompt_title">Salvare il file?</string>
-    <string name="external_file_prompt_desc">Vuoi salvare questo file esterno nella libreria dell’app? In caso contrario verrà rimosso.\n\n(Puoi modificare questo comportamento predefinito in qualsiasi momento da Home &gt; Altre opzioni &gt; Comportamento file esterni.)</string>
+    <string name="external_file_prompt_desc">Conservare una copia nella raccolta? Se rimuovi la copia, il file originale rimane al suo posto.</string>
     <string name="external_file_dont_ask">Non chiedere di nuovo</string>
     <string name="external_file_keep">Mantieni nella libreria</string>
     <string name="external_file_delete">Rimuovi</string>

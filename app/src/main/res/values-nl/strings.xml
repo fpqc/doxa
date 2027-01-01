@@ -125,7 +125,7 @@
     <string name="clear_all">Alles wissen</string>
     <string name="filter_in_app_storage">In-app-opslag</string>
     <string name="external_file_prompt_title">Bestand opslaan?</string>
-    <string name="external_file_prompt_desc">Wilt u dit externe bestand opslaan in de bibliotheek van de app? Als dit niet het geval is, wordt het verwijderd.\n\n(U kunt dit standaardgedrag op elk gewenst moment wijzigen via het startscherm &gt; Meer opties &gt; Gedrag van externe bestanden).</string>
+    <string name="external_file_prompt_desc">Een kopie in je bibliotheek bewaren? Als je de kopie verwijdert, blijft het oorspronkelijke bestand staan.</string>
     <string name="external_file_dont_ask">Vraag het niet nog een keer</string>
     <string name="external_file_keep">Bewaar in bibliotheek</string>
     <string name="external_file_delete">Verwijderen</string>

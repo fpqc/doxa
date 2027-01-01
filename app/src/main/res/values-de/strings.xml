@@ -94,7 +94,7 @@
     <string name="clear_all">Alle leeren</string>
     <string name="filter_in_app_storage">In-App Speicher</string>
     <string name="external_file_prompt_title">Datei speichern?</string>
-    <string name="external_file_prompt_desc">Möchten Sie diese externe Datei in der App-Bibliothek speichern? Wenn nicht, wird sie entfernt.\n\n(Sie können dieses Standardverhalten jederzeit von Home Screen &gt; Weitere Optionen &gt; Externes Dateiverhalten aus ändern).</string>
+    <string name="external_file_prompt_desc">Eine Kopie in der Bibliothek behalten? Beim Entfernen der Kopie bleibt die Originaldatei erhalten.</string>
     <string name="external_file_dont_ask">Nicht nochmal fragen</string>
     <string name="external_file_keep">In der Bibliothek behalten</string>
     <string name="external_file_delete">Entfernen</string>

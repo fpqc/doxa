@@ -121,7 +121,7 @@
     <string name="clear_all">مسح الكل</string>
     <string name="filter_in_app_storage">سعة تخزين التطبيق</string>
     <string name="external_file_prompt_title">حفظ الملف؟</string>
-    <string name="external_file_prompt_desc">هل تريد حفظ هذا الملف الخارجي في مكتبة التطبيق؟ إذا لم يتم حفظه، فسيتم إزالته.\n\n(يمكنك تغيير هذا السلوك الافتراضي في أي وقت من الشاشة الرئيسية &gt; خيارات إضافية &gt; سلوك الملف الخارجي).</string>
+    <string name="external_file_prompt_desc">الاحتفاظ بنسخة في مكتبتك؟ ستبقى النسخة الأصلية في مكانها إذا أزلت النسخة من المكتبة.</string>
     <string name="external_file_dont_ask">لا تسأل مجدداً</string>
     <string name="external_file_keep">الحفظ في المكتبة</string>
     <string name="external_file_delete">إزالة</string>

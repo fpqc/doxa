@@ -125,7 +125,7 @@
     <string name="clear_all">すべてクリア</string>
     <string name="filter_in_app_storage">アプリ内ストレージ</string>
     <string name="external_file_prompt_title">ファイルを保存しますか？</string>
-    <string name="external_file_prompt_desc">この外部ファイルをアプリのライブラリに保存しますか？保存しない場合は削除されます。\n\n(この既定の動作はいつでもホーム画面 &gt; その他のオプション &gt; 外部ファイルの動作から変更できます)。</string>
+    <string name="external_file_prompt_desc">ライブラリにコピーを残しますか？コピーを削除しても元のファイルは残ります。</string>
     <string name="external_file_dont_ask">今後表示しない</string>
     <string name="external_file_keep">ライブラリに保存</string>
     <string name="external_file_delete">削除</string>

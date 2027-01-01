@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -33,7 +34,6 @@ internal class ExternalDocuments(
     val finished = finish.receiveAsFlow()
     private var directId: String? = null
     private var imported: PendingExternalFileRemoval? = null
-    private var prompt: PendingExternalFileRemoval? = null
     private val cleanup = Mutex()
 
     fun temporary(): String = "temporary-${UUID.randomUUID()}".also { directId = it }
@@ -62,8 +62,8 @@ internal class ExternalDocuments(
         val behavior = prefs.externalFileBehavior()
         when (mobileExternalFileCloseAction(behavior)) {
             MobileExternalFileCloseAction.PROMPT -> {
-                prompt = copy
-                state.update { it.copy(showExternalFileSavePromptFor = bookId) }
+                val request = ExternalCopyPrompt(copy)
+                state.update { it.copy(externalCopyPrompt = request) }
             }
             MobileExternalFileCloseAction.DELETE -> {
                 discard(copy, finishActivity = behavior == "TEMPORARY")
@@ -74,12 +74,14 @@ internal class ExternalDocuments(
         return false
     }
 
-    fun answer(bookId: String, keep: Boolean, dontAskAgain: Boolean) {
-        val copy = prompt?.takeIf { it.bookId == bookId } ?: return
-        prompt = null
+    fun answer(request: ExternalCopyPrompt, keep: Boolean, dontAskAgain: Boolean) {
+        val current = state.getAndUpdate { snapshot ->
+            if (snapshot.externalCopyPrompt === request) snapshot.copy(externalCopyPrompt = null) else snapshot
+        }
+        if (current.externalCopyPrompt !== request) return
+        val copy = request.copy
         if (dontAskAgain) setBehavior(if (keep) "KEEP" else "DELETE")
         if (keep) forget(copy) else discard(copy)
-        state.update { it.copy(showExternalFileSavePromptFor = null) }
     }
 
     fun setBehavior(behavior: String) {
@@ -163,3 +165,6 @@ internal class ExternalDocuments(
         const val KEY = "pending_external_file_removals"
     }
 }
+
+// A new close is a new decision, even for the same book and URI.
+class ExternalCopyPrompt internal constructor(internal val copy: PendingExternalFileRemoval)

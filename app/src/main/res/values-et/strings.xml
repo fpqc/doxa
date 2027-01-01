@@ -133,7 +133,7 @@
     <string name="clear_all">Tühjenda kõik</string>
     <string name="filter_in_app_storage">Rakendusesisene salvestusruum</string>
     <string name="external_file_prompt_title">Kas salvestada fail?</string>
-    <string name="external_file_prompt_desc">Kas salvestada see väline fail rakenduse raamatukokku? Kui mitte, eemaldatakse see.\n\n(Seda vaikekäitumist saad igal ajal muuta: avakuva &gt; Rohkem valikuid &gt; Välise faili käitumine.)</string>
+    <string name="external_file_prompt_desc">Kas jätta koopia teeki? Koopia eemaldamisel jääb algne fail alles.</string>
     <string name="external_file_dont_ask">Ära küsi uuesti</string>
     <string name="external_file_keep">Hoia raamatukogus</string>
     <string name="external_file_delete">Eemalda</string>

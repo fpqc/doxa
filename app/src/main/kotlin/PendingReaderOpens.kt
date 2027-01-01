@@ -90,6 +90,7 @@ internal class PendingReaderOpens(private val reader: MutableStateFlow<ReaderScr
             it.copy(
                 isLoading = true,
                 isTemporaryExternalOpen = temporary,
+                externalCopyPrompt = null,
                 errorMessage = null,
             ).withClearedLibraryBookSelection()
         }

@@ -790,7 +790,7 @@ class MainViewModelTest {
 
         val selected = viewModel.uiState.first { it.selectedBookId?.startsWith("temporary-") == true && it.selectedPdfUri != null }
         assertEquals(externalUri, selected.selectedPdfUri)
-        assertEquals(null, selected.showExternalFileSavePromptFor)
+        assertEquals(null, selected.externalCopyPrompt)
         coVerify(exactly = 0) { anyConstructed<BookImporter>().importBook(any()) }
         coVerify(exactly = 0) { anyConstructed<RecentFilesRepository>().addRecentFile(any()) }
         verify(exactly = 0) { mockEditor.putStringSet("pending_external_file_removals", any()) }
@@ -820,7 +820,7 @@ class MainViewModelTest {
         viewModel.clearSelectedFile()
         advanceUntilIdle()
 
-        assertEquals(null, viewModel.uiState.value.showExternalFileSavePromptFor)
+        assertEquals(null, viewModel.uiState.value.externalCopyPrompt)
         coVerify(exactly = 0) { anyConstructed<RecentFilesRepository>().deleteFilePermanently(listOf(selected.selectedBookId!!)) }
         coVerify(exactly = 0) { anyConstructed<RecentFilesRepository>().retireExternalCopy(any(), any()) }
         coVerify(exactly = 0) { anyConstructed<BookImporter>().deleteBookByUriString("content://external/temp.pdf") }

@@ -14,6 +14,16 @@ class PendingReaderOpensTest {
     private val reader = MutableStateFlow(active)
     private val pending = PendingReaderOpens(reader)
 
+    @Test fun closingPreservesTheQuestionButAnotherOpenRetiresItEvenForTheSameBook() {
+        val prompt = ExternalCopyPrompt(PendingExternalFileRemoval("first", "file:///first.epub"))
+        val closed = active.copy(externalCopyPrompt = prompt).closeDocument()
+        assertSame(prompt, closed.externalCopyPrompt)
+        assertSame(null, startReaderSession(closed, "first", FileType.EPUB).externalCopyPrompt)
+        reader.value = closed
+        pending.beginImport(temporary = false)
+        assertSame(null, reader.value.externalCopyPrompt)
+    }
+
     @Test fun startupCannotDisplaceAnExplicitLookupDuringTheLibraryDelayOrBookRead() {
         val home = MutableStateFlow(ReaderScreenState())
         val opens = PendingReaderOpens(home)

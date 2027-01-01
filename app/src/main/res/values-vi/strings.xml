@@ -125,7 +125,7 @@
     <string name="clear_all">Xóa tất cả</string>
     <string name="filter_in_app_storage">Bộ nhớ trong ứng dụng</string>
     <string name="external_file_prompt_title">Lưu tệp?</string>
-    <string name="external_file_prompt_desc">Bạn có muốn lưu tệp bên ngoài này vào thư viện của ứng dụng không? Nếu không, tệp sẽ bị xóa.\n\n(Bạn có thể thay đổi hành vi mặc định này bất cứ lúc nào từ Màn hình chính &gt; Tùy chọn khác &gt; Hành vi tệp bên ngoài).</string>
+    <string name="external_file_prompt_desc">Giữ một bản sao trong thư viện? Nếu bạn xóa bản sao, tệp gốc vẫn còn nguyên.</string>
     <string name="external_file_dont_ask">Không hỏi lại</string>
     <string name="external_file_keep">Giữ trong thư viện</string>
     <string name="external_file_delete">Xóa</string>

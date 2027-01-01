@@ -125,7 +125,7 @@
     <string name="clear_all">Hapus Semua</string>
     <string name="filter_in_app_storage">Penyimpanan Dalam Aplikasi</string>
     <string name="external_file_prompt_title">Simpan Berkas?</string>
-    <string name="external_file_prompt_desc">Apakah Anda ingin menyimpan file eksternal ini di perpustakaan aplikasi? Jika tidak, maka akan dihapus.\n\n(Anda dapat mengubah perilaku default ini kapan saja dari Layar Beranda &gt; Opsi Lainnya &gt; Perilaku File Eksternal).</string>
+    <string name="external_file_prompt_desc">Simpan salinan di pustaka? Jika salinan dihapus, berkas asli tetap ada.</string>
     <string name="external_file_dont_ask">Jangan bertanya lagi</string>
     <string name="external_file_keep">Simpan di Perpustakaan</string>
     <string name="external_file_delete">Menghapus</string>

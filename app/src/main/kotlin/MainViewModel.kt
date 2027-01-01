@@ -1642,8 +1642,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun handleExternalFilePrompt(bookId: String, keep: Boolean, dontAskAgain: Boolean) =
-        externalDocuments.answer(bookId, keep, dontAskAgain)
+    internal fun handleExternalFilePrompt(request: ExternalCopyPrompt, keep: Boolean, dontAskAgain: Boolean) =
+        externalDocuments.answer(request, keep, dontAskAgain)
 
     fun setExternalFileBehavior(behavior: String) = externalDocuments.setBehavior(behavior)
 

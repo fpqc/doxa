@@ -342,7 +342,7 @@
     <!-- External File Behavior -->
     <string name="external_file_prompt_title">Save File?</string>
     <!-- Dialog when a file is opened from another app: asks whether to keep it in the library. The in-app navigation path in parentheses must match the localized screen names. -->
-    <string name="external_file_prompt_desc">Do you want to save this external file in the app\'s library? If not, it will be removed.\n\n(You can change this default behavior anytime from the Home Screen &gt; More Options &gt; External File Behavior).</string>
+    <string name="external_file_prompt_desc">Keep a copy in your library? Removing the copy leaves the original file in place.</string>
     <!-- Checkbox label — "Don\'t ask again" for the external file save prompt. -->
     <string name="external_file_dont_ask">Don\'t ask again</string>
     <string name="external_file_keep">Keep in Library</string>

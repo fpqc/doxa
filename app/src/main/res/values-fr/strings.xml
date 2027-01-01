@@ -121,7 +121,7 @@
     <string name="clear_all">Tout nettoyer</string>
     <string name="filter_in_app_storage">Stockage dans l\'application</string>
     <string name="external_file_prompt_title">Sauvegarder le fichier ?</string>
-    <string name="external_file_prompt_desc">Voulez-vous sauvegarder ce fichier externe dans la bibliothèque de l\'application ? Sinon, il sera supprimé.\n\n(Vous pouvez changer ce comportement par défaut n\'importe quand depuis Accueil &gt; Plus d\'options &gt; Comportement fichier externe).</string>
+    <string name="external_file_prompt_desc">Garder une copie dans la bibliothèque ? Si vous supprimez la copie, le fichier original restera en place.</string>
     <string name="external_file_dont_ask">Ne plus redemander</string>
     <string name="external_file_keep">Garder dans la bibliothèque</string>
     <string name="external_file_delete">Enlever</string>

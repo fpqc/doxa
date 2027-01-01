@@ -90,6 +90,7 @@ internal fun startReaderSession(
     return current.copy(
         readerSession = session, isLoading = session.isLoading, errorMessage = session.errorMessage,
         librarySearchDeepLink = null, readerOpenId = current.nextReaderOpenId(),
+        externalCopyPrompt = null,
     )
 }
 

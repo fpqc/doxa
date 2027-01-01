@@ -125,7 +125,7 @@
     <string name="clear_all">Wyczyść wszystko</string>
     <string name="filter_in_app_storage">Pamięć w aplikacji</string>
     <string name="external_file_prompt_title">Zapisać plik?</string>
-    <string name="external_file_prompt_desc">Czy chcesz zapisać ten zewnętrzny plik w bibliotece aplikacji? Jeśli nie, zostanie usunięty.\n\n(To domyślne zachowanie możesz zmienić w dowolnym momencie na ekranie głównym &gt; Więcej opcji &gt; Zachowanie plików zewnętrznych).</string>
+    <string name="external_file_prompt_desc">Zachować kopię w bibliotece? Po usunięciu kopii oryginalny plik pozostanie na miejscu.</string>
     <string name="external_file_dont_ask">Nie pytaj ponownie</string>
     <string name="external_file_keep">Zachowaj w bibliotece</string>
     <string name="external_file_delete">Usuń</string>

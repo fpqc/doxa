@@ -125,7 +125,7 @@
     <string name="external_file_prompt_title">Сохранить файл?</string>
     <string name="chapter">Глава</string>
     <string name="options_clear_reflow_cache">Очистить кэш</string>
-    <string name="external_file_prompt_desc">Вы хотите сохранить этот внешний файл в библиотеке приложения? Если нет, он будет удален.\n\n(Вы можете изменить это поведение по умолчанию в любое время на главном экране &gt; Дополнительные параметры &gt; Поведение внешних файлов).</string>
+    <string name="external_file_prompt_desc">Оставить копию в библиотеке? При удалении копии исходный файл останется на месте.</string>
     <string name="external_file_dont_ask">Не спрашивать снова</string>
     <string name="external_file_keep">Сохранить в библиотеке</string>
     <string name="external_file_delete">Удалить</string>

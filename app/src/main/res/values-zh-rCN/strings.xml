@@ -125,7 +125,7 @@
     <string name="clear_all">全部清除</string>
     <string name="filter_in_app_storage">应用内存储</string>
     <string name="external_file_prompt_title">保存文件？</string>
-    <string name="external_file_prompt_desc">是否要将此外部文件保存到本程序的书库中?如果不保存,则会将其移除。\n\n（你随时可以在首页 &gt; 更多选项 &gt; 外部文件行为中更改此默认行为）。</string>
+    <string name="external_file_prompt_desc">在书库中保留副本吗？移除副本不会删除原文件。</string>
     <string name="external_file_dont_ask">不再询问</string>
     <string name="external_file_keep">保留在书库中</string>
     <string name="external_file_delete">移除</string>

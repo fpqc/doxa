@@ -124,7 +124,7 @@
     <string name="clear_all">Очистити все</string>
     <string name="filter_in_app_storage">Сховище додатка</string>
     <string name="external_file_prompt_title">Зберегти файл?</string>
-    <string name="external_file_prompt_desc">Бажаєте зберегти цей зовнішній файл у бібліотеці додатка? Якщо ні, його буде вилучено.\n\n(Ви можете змінити цю поведінку в будь-який час: Головний екран &gt; Додаткові опції &gt; Робота із зовнішніми файлами).</string>
+    <string name="external_file_prompt_desc">Залишити копію в бібліотеці? Після видалення копії вихідний файл залишиться на місці.</string>
     <string name="external_file_dont_ask">Не питати ще раз</string>
     <string name="external_file_keep">Залишити в бібліотеці</string>
     <string name="external_file_delete">Видалення</string>

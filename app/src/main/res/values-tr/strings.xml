@@ -121,7 +121,7 @@
     <string name="clear_all">Hepsini Temizle</string>
     <string name="filter_in_app_storage">Uygulama İçi Depolama</string>
     <string name="external_file_prompt_title">Dosya Kaydedilsin mi?</string>
-    <string name="external_file_prompt_desc">Bu harici dosyayı uygulamanın kitaplığında kaydetmek ister misiniz? Aksi halde kaldırılacaktır.\n\n(Bu varsayılan davranışı istediğiniz zaman Ana Ekran &gt; Daha Fazla Ayar &gt; Harici Dosya Davranışı\'ndan değiştirebilirsiniz).</string>
+    <string name="external_file_prompt_desc">Kitaplıkta bir kopya saklansın mı? Kopyayı kaldırsanız da asıl dosya yerinde kalır.</string>
     <string name="external_file_dont_ask">Tekrar sorma</string>
     <string name="external_file_keep">Kitaplıkta Tut</string>
     <string name="external_file_delete">Kaldır</string>

@@ -86,7 +86,7 @@ data class ReaderScreenState(
     val openTabs: List<RecentFileItem> = emptyList(),
     /** Text-reader (EPUB-engine) tabs, kept separate from [openTabs]: each reader only offers its own set. */
     val textOpenTabs: List<RecentFileItem> = emptyList(),
-    val showExternalFileSavePromptFor: String? = null,
+    val externalCopyPrompt: ExternalCopyPrompt? = null,
     val externalFileBehavior: String = "ASK",
     /** What a cold start opens: the last book (default, historical behaviour) or the library. */
     val startupBehavior: MobileStartupBehavior = MobileStartupBehavior.DEFAULT,

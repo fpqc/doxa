@@ -242,6 +242,9 @@ open class MainActivity : AppCompatActivity() {
                 CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         viewModel.sftp?.client?.let { ReadingDialogs(it) }
+                        uiState.externalCopyPrompt?.let { request ->
+                            ExternalCopyDialog(request, viewModel::handleExternalFilePrompt)
+                        }
                         AppNavigation(
                             navController = navController,
                             windowSizeClass = windowSizeClass,

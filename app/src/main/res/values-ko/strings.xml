@@ -125,7 +125,7 @@
     <string name="clear_all">모두 지우기</string>
     <string name="filter_in_app_storage">앱 내 저장소</string>
     <string name="external_file_prompt_title">파일을 저장할까요?</string>
-    <string name="external_file_prompt_desc">이 외부 파일을 앱 라이브러리에 저장할까요? 저장하지 않으면 제거됩니다.\n\n(이 기본 동작은 언제든지 홈 화면 &gt; 더보기 옵션 &gt; 외부 파일 동작에서 변경할 수 있습니다).</string>
+    <string name="external_file_prompt_desc">라이브러리에 사본을 보관할까요? 사본을 삭제해도 원본 파일은 그대로 유지됩니다.</string>
     <string name="external_file_dont_ask">다시 묻지 않음</string>
     <string name="external_file_keep">라이브러리에 보관</string>
     <string name="external_file_delete">제거</string>

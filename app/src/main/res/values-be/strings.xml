@@ -125,7 +125,7 @@
     <string name="clear_all">Ачысціць усё</string>
     <string name="filter_in_app_storage">Сховішча ў праграме</string>
     <string name="external_file_prompt_title">Захаваць файл?</string>
-    <string name="external_file_prompt_desc">Хочаце захаваць гэты знешні файл у бібліятэцы праграмы? Калі не, ён будзе выдалены.\n\n(Гэтыя стандартныя паводзіны можна змяніць у любы час: Галоўны экран &gt; Дадатковыя параметры &gt; Паводзіны знешніх файлаў).</string>
+    <string name="external_file_prompt_desc">Пакінуць копію ў бібліятэцы? Пры выдаленні копіі зыходны файл застанецца на месцы.</string>
     <string name="external_file_dont_ask">Больш не пытацца</string>
     <string name="external_file_keep">Пакінуць у бібліятэцы</string>
     <string name="external_file_delete">Выдаліць</string>
