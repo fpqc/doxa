@@ -1290,18 +1290,17 @@ internal fun EpubReaderHost(
                 tableOfContents = epubBook.tableOfContents,
                 activeFragmentId = readingSection.fragment,
                 readerImages = drawerImages.visible(prefs.hideImages),
-                bookmarks = bookmarkIndex.bookmarks,
-                userHighlights = userHighlights,
+                jumps = jumps,
+                bookmarkIndex = bookmarkIndex,
+                annotations = annotations,
+                highlightPalette = highlightPalette,
+                sheets = sheets,
                 currentChapterIndex = activeSection?.marker?.start?.sourceIndex ?: currentChapterIndex,
                 currentChapterInPaginatedMode = if (drawerState.isOpen || drawerState.targetValue == DrawerValue.Open) {
                     activeSection?.marker?.start?.sourceIndex ?: currentChapterInPaginatedMode
                 } else null,
                 renderMode = currentRenderMode,
                 readerMotionPolicy = motionPolicy,
-                activeHighlightPalette = highlightPalette.colors,
-                onOpenPaletteManager = highlightPalette::open,
-                onHighlightColorChange = annotations::recolor,
-                onExportAnnotations = { sheets.open(EpubSheet.Export) },
                 textTabs = if (uiState.isTabsEnabled && !reflowSession) uiState.textOpenTabs else emptyList(),
                 activeTextTabBookId = uiState.activeTextTabBookId,
                 useFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
@@ -1310,23 +1309,7 @@ internal fun EpubReaderHost(
                     scope.launch { drawerState.close() }
                 },
                 onTextTabClosed = { tabBookId -> viewModel.closeTab(tabBookId) },
-                onNewTextTab = { sheets.open(EpubSheet.NewTab) },
-                onNavigateToImage = { jumps.navigateToDrawerItem(it.chapterIndex, it) },
                 onDownloadImage = saveDrawerImage,
-                onNavigateToTocEntry = { tocIndex, _ ->
-                    jumps.navigateToToc(tocIndex)
-                },
-                onNavigateToChapter = { jumps.navigateToDrawerItem(it) },
-                onNavigateToBookmark = { jumps.navigateToSaved(EpubSavedJump(it)) },
-                onNavigateToHighlight = { jumps.navigateToSaved(EpubSavedJump(it)) },
-                onDeleteBookmark = bookmarkIndex::delete,
-                onRenameBookmark = bookmarkIndex::rename,
-                onDeleteHighlight = { highlightToDelete ->
-                    annotations.remove(highlightToDelete)
-                },
-                onEditNote = { highlight ->
-                    navigation.requestHighlightNote(highlight)
-                },
             )
         }
     ) {

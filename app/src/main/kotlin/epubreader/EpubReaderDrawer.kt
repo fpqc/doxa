@@ -90,37 +90,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 
 @Composable
-fun EpubReaderDrawerSheet(
+internal fun EpubReaderDrawerSheet(
     chapters: List<EpubChapter>,
     tableOfContents: List<EpubTocEntry>,
     activeFragmentId: String?,
     readerImages: List<EpubReaderImageReference>,
-    bookmarks: Set<Bookmark>,
-    userHighlights: List<UserHighlight>,
+    jumps: EpubBookJumps,
+    bookmarkIndex: EpubBookmarkIndex,
+    annotations: AnnotationSession,
+    highlightPalette: EpubHighlightPalette,
+    sheets: EpubReaderSheets,
     currentChapterIndex: Int,
     currentChapterInPaginatedMode: Int?,
     renderMode: RenderMode,
-    onNavigateToChapter: (Int) -> Unit,
-    onNavigateToTocEntry: (Int, EpubTocEntry) -> Unit,
-    onNavigateToImage: (EpubReaderImageReference) -> Unit,
     onDownloadImage: (EpubReaderImageReference) -> Unit,
-    onNavigateToBookmark: (Bookmark) -> Unit,
-    onNavigateToHighlight: (UserHighlight) -> Unit,
-    onDeleteBookmark: (Bookmark) -> Unit,
-    onRenameBookmark: (Bookmark, String) -> Unit,
-    onDeleteHighlight: (UserHighlight) -> Unit,
-    onEditNote: (UserHighlight) -> Unit,
-    activeHighlightPalette: List<Int>,
-    onOpenPaletteManager: () -> Unit,
-    onHighlightColorChange: (UserHighlight, Int) -> Unit,
-    onExportAnnotations: (() -> Unit)? = null,
-    readerMotionPolicy: ReaderMotionPolicy = ReaderMotionPolicy(),
-    textTabs: List<RecentFileItem> = emptyList(),
-    activeTextTabBookId: String? = null,
-    useFileNameAsDisplayName: Boolean = false,
-    onTextTabSelected: (String) -> Unit = {},
-    onTextTabClosed: (String) -> Unit = {},
-    onNewTextTab: () -> Unit = {},
+    readerMotionPolicy: ReaderMotionPolicy,
+    textTabs: List<RecentFileItem>,
+    activeTextTabBookId: String?,
+    useFileNameAsDisplayName: Boolean,
+    onTextTabSelected: (String) -> Unit,
+    onTextTabClosed: (String) -> Unit,
 ) {
     val drawerSections = remember(textTabs.isNotEmpty()) {
         epubDrawerSections(
@@ -178,7 +167,7 @@ fun EpubReaderDrawerSheet(
                         useFileNameAsDisplayName = useFileNameAsDisplayName,
                         onTabSelected = onTextTabSelected,
                         onTabClosed = onTextTabClosed,
-                        onNewTab = onNewTextTab,
+                        onNewTab = { sheets.open(EpubSheet.NewTab) },
                     )
                     EpubDrawerSection.CHAPTERS -> ChaptersList(
                         chapters = chapters,
@@ -186,30 +175,30 @@ fun EpubReaderDrawerSheet(
                         currentChapterIndex = currentChapterIndex,
                         currentChapterInPaginatedMode = currentChapterInPaginatedMode,
                         renderMode = renderMode,
-                        onNavigateToTocEntry = onNavigateToTocEntry,
-                        onNavigateToChapter = onNavigateToChapter,
+                        onNavigateToTocEntry = { index, _ -> jumps.navigateToToc(index) },
+                        onNavigateToChapter = { jumps.navigateToDrawerItem(it) },
                         activeFragmentId = activeFragmentId
                     )
                     EpubDrawerSection.BOOKMARKS -> BookmarksList(
-                        bookmarks = bookmarks,
-                        onNavigateToBookmark = onNavigateToBookmark,
-                        onRenameBookmark = onRenameBookmark,
-                        onDeleteBookmark = onDeleteBookmark
+                        bookmarks = bookmarkIndex.bookmarks,
+                        onNavigateToBookmark = { jumps.navigateToSaved(EpubSavedJump(it)) },
+                        onRenameBookmark = bookmarkIndex::rename,
+                        onDeleteBookmark = bookmarkIndex::delete
                     )
                     EpubDrawerSection.ANNOTATIONS -> HighlightsList(
-                        userHighlights = userHighlights,
+                        userHighlights = annotations.highlights,
                         chapters = chapters,
-                        onNavigateToHighlight = onNavigateToHighlight,
-                        onDeleteHighlight = onDeleteHighlight,
-                        onEditNote = onEditNote,
-                        activeHighlightPalette = activeHighlightPalette,
-                        onOpenPaletteManager = onOpenPaletteManager,
-                        onHighlightColorChange = onHighlightColorChange,
-                        onExportAnnotations = onExportAnnotations
+                        onNavigateToHighlight = { jumps.navigateToSaved(EpubSavedJump(it)) },
+                        onDeleteHighlight = annotations::remove,
+                        onEditNote = jumps.navigation::requestHighlightNote,
+                        activeHighlightPalette = highlightPalette.colors,
+                        onOpenPaletteManager = highlightPalette::open,
+                        onHighlightColorChange = annotations::recolor,
+                        onExportAnnotations = { sheets.open(EpubSheet.Export) }
                     )
                     EpubDrawerSection.IMAGES -> ImagesList(
                         readerImages = readerImages,
-                        onNavigateToImage = onNavigateToImage,
+                        onNavigateToImage = { jumps.navigateToDrawerItem(it.chapterIndex, it) },
                         onDownloadImage = onDownloadImage
                     )
                 }
