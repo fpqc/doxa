@@ -60,3 +60,40 @@ The coordinator should be able to answer four questions from the finished code a
 4. What could the host previously do or decide that it no longer needs to understand?
 
 Finish with a concise release report covering completed slices, measurable simplifications, remaining risks, verification evidence and the next ranked candidates. Do not sign or publish a release as part of this assignment.
+
+## PDF pilot record
+
+Baseline `6371ead1`. Four host tests passed against temporary copies of the original calculation bodies before extraction. The tests cover settled values, not the timing of the old SideEffect. The earlier PDF emulator group passed on that revision. No comparable PDF drag frame-time trace was available.
+
+### Drag limits · 58997c80
+
+The vertical reader must use the same header for the camera and text-box drag limits. Previously `PdfScrollLimitDriver(surfaceState)` wrote two floats after composition. Only the vertical text-box drag used those copies. Now `pdfDragClearancePx` computes the dock and bar reserve in the vertical branch. `PdfVerticalReader` resolves keyboard priority from its existing IME measurement and calls `pdfBoxDragDelta` with the current header. No scroll-limit writer or reset remains. A keyboard override ends when the keyboard closes or page editing ends. Drawing and page editing differ.
+
+The inherited top zone still starts two header heights plus 50 px from the top. Its priority over the bottom zone on short screens is covered. Revisit that spacing separately. Density changes now use the current scale without relying on a remembered pixel value.
+
+### Overlay and dock · f301ff3f
+
+Previously `PdfTopOverlayInsetDriver(surfaceState)` drove a writable animation on the screen. Now the pane's chrome calls `rememberPdfOverlayInset(pdfTopInset(...))` and passes one read-only inset to the two overlay groups. Three layout modifiers consume it. The existing shared animation starts at the first target, redirects over 200 ms and ends on disposal. Document identity and focus do not reset a retained pane. A new pane starts at its own target.
+
+Setup still owns dock header animation and footer placement. The vertical branch alone observes the two read-only heights. Split panes exclude workspace system bars. Drag previews reserve the proposed edge. The existing surface carrier remains for unrelated selection, drawing and navigation inputs, keeping the large compiler-sensitive scopes separate.
+
+| Function | Before | After |
+| --- | ---: | ---: |
+| PdfScrollLimitDriver | 58 | removed |
+| PdfTopOverlayInsetDriver | 45 | removed |
+| PdfViewerScreenContent | 3,390 | 3,388 |
+| PdfViewerScreenOverlays | 936 | 936 |
+| PdfViewerDocumentSetup | 1,180 | 1,144 |
+| PdfViewerDocumentViewport | 908 | 909 |
+| PdfViewerChromeSurface | 8 | 18 |
+| PdfVerticalReader | 3,412 | 3,398 |
+
+Spans include signature and closing brace. The largest new production function is `pdfDragClearancePx` at 24 lines. The two hosts lost 163 lines combined. The two geometry files add 98.
+
+Local checks cover architecture, portability, shared and app tests, Android test compilation and Libre Debug assembly. `PdfOverlayGeometryTest` covers keyboard reversal, toolbar and dock visibility, preview, density, split bars and drag boundaries. The Android 15 CI group runs `PdfOverlayInsetsTest` for mid-animation reversal, layout-only updates and pane replacement. Physical rotation, real keyboard transitions, split focus, document replacement and matched performance measurements remain device checks. No release signed.
+
+### Next candidates in order
+
+1. **Annotation dock settling.** In `PdfViewerChromeBottomAndEditing`, drag start, preview, release, cancellation and the glide update pane-local placement. Check interaction with the text dock and saved placement. First characterize interruption during a second drag and rotation, then separate snap decisions from animation ownership.
+2. **Book opening.** In MainViewModel, trace request IDs and selected URIs across asynchronous open, restore and replacement. Existing completion guards reduce urgency. Test a late completion after a rapid switch before consolidating repeated checks.
+3. **EPUB bottom overlays.** Speech, media and auto-scroll have independent layout animations. Compare slider and marker reserves before sharing any padding policy. Keep playback ownership separate from visibility.
