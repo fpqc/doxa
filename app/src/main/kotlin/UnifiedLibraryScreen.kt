@@ -643,8 +643,12 @@ fun UnifiedLibraryScreen(
                                         viewModel.shelves.addSelectedBooksToShelves(setOf(id), selectedItems.map { it.bookId }.toSet())
                                     },
                                     onSelectAll = {
-                                        if (section == UnifiedLibrarySection.LIBRARY) viewModel.selectAllLibraryFiles(collectionBooks)
-                                        else viewModel.selectAllLibraryFiles()
+                                        val visible = when (section) {
+                                            UnifiedLibrarySection.LIBRARY -> collectionBooks
+                                            UnifiedLibrarySection.SHELVES -> uiState.visibleShelfBooks(selectedShelfId)
+                                            else -> null
+                                        }
+                                        viewModel.selectAllLibraryFiles(visible)
                                     },
                                     onPin = { viewModel.togglePinForContextualItems(isHome = false) },
                                     onAddToShelf = { viewModel.shelves.openAddSelectedToShelf(selectedItems.map { it.bookId }.toSet()) },

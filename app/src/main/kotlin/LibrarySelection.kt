@@ -74,3 +74,8 @@ internal fun ReaderScreenState.withClearedLibraryBookSelection(pins: AppPinState
         contextualActionItems = emptySet(),
     )
 }
+
+// The unified shelf renders direct members only. A closed or retired shelf
+// must not fall back to the entire library when handling Select all.
+internal fun ReaderScreenState.visibleShelfBooks(shelfId: String?): List<RecentFileItem> =
+    shelves.firstOrNull { it.id == shelfId }?.directBooks.orEmpty()

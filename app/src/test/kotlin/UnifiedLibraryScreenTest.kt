@@ -42,7 +42,7 @@ class UnifiedLibraryScreenTest {
     )
 
     @Test
-    fun unscopedLibrarySelectionIncludesOutsideBooks() {
+    fun selectAllInFolderKeepsDirectDisplayOrderAndExcludesChildren() {
         val first = book("first", null)
         val second = book("second", null)
         val child = book("child", null)
@@ -51,11 +51,13 @@ class UnifiedLibraryScreenTest {
         val shelf = Shelf("folder", "Folder", ShelfType.FOLDER, rows, directBooks = direct)
         val projected = ReaderScreenState(shelves = listOf(shelf), rawLibraryFiles = rows, allRecentFiles = rows)
         val selected = ReaderScreenState(contextualActionItems = setOf(first))
-        val visible = projected.allRecentFiles
+        val visible = projected.visibleShelfBooks("folder")
         val all = replaceBookSelectionWithVisibleBooks(selected, projected, visible)
-        assertEquals(rows, all.contextualActionItems.toList())
+        assertEquals(direct, all.contextualActionItems.toList())
         val cleared = replaceBookSelectionWithVisibleBooks(all, projected, visible)
         assertTrue(cleared.contextualActionItems.isEmpty())
+        assertTrue(projected.visibleShelfBooks(null).isEmpty())
+        assertTrue(projected.visibleShelfBooks("retired").isEmpty())
     }
 
     @Test
