@@ -5,7 +5,6 @@ import io.github.fpqc.doxa.data.BookTagCrossRef
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.ShelfEntity
 import io.github.fpqc.doxa.data.TagEntity
-import io.github.fpqc.doxa.shared.LibraryFeatureState
 import io.github.fpqc.doxa.shared.applyLibraryFilters as sharedApplyLibraryFilters
 import io.github.fpqc.doxa.shared.filterBySearch as sharedFilterBySearch
 import io.github.fpqc.doxa.shared.sortBooks as sharedSortBooks
@@ -47,15 +46,17 @@ class LibraryStateProjector(
             shelfRefs = input.shelfRefs,
             dbTags = input.dbTags,
             tagRefs = input.tagRefs,
-            folderKeys = internalState.syncedFolders.map {
-                AndroidFolderProjectionKey(it.uriString, it.name)
-            },
+            syncedFolders = internalState.syncedFolders,
+            searchInsideFiles = internalState.libraryState.searchInsideFiles,
+            contentBookIds = if (internalState.libraryState.searchInsideFiles && internalState.searchQuery.isNotBlank()) {
+                internalState.libraryState.contentSearchResults.map { it.bookId }
+            } else emptyList(),
             sortOrder = internalState.sortOrder,
             searchQuery = internalState.searchQuery,
             libraryFilters = internalState.libraryFilters,
             tabState = internalState.tabState,
-            selectedBookIds = internalState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
-            selectedShelfIds = internalState.contextualActionShelfIds,
+            selectedBookIds = internalState.contextualActionItems.map { it.bookId },
+            selectedShelfIds = internalState.contextualActionShelfIds.toList(),
             viewingShelfId = internalState.viewingShelfId,
             isAddingBooksToShelf = internalState.isAddingBooksToShelf,
             addBooksSource = internalState.addBooksSource,
@@ -69,7 +70,7 @@ class LibraryStateProjector(
             val elapsed = ReaderPerfLog.elapsedMs(start)
             if (elapsed >= 8L) {
                 ReaderPerfLog.d(
-                    "LibraryProject cache-hit took ${elapsed}ms books=${cache.androidBooksById.size} shelves=${cache.projected.shelves.size}"
+                    "LibraryProject cache-hit took ${elapsed}ms books=${cache.rawLibraryFiles.size} shelves=${cache.shelves.size}"
                 )
             }
             return result
@@ -77,13 +78,13 @@ class LibraryStateProjector(
 
         val projectionContext = AndroidLibraryProjectionAdapter.prepare(input, folderPathResolver)
         val projected = AndroidLibraryProjectionAdapter.project(projectionContext)
-        val cache = CachedProjection(
-            key = cacheKey,
-            projected = projected,
+        val result = AndroidLibraryProjectionAdapter.restoreAndroidState(
+            base = internalState,
+            sharedState = projected,
             androidBooksById = projectionContext.androidBooksById,
             tagEntitiesById = projectionContext.tagEntitiesById
         )
-        cachedProjection = cache
+        cachedProjection = CachedProjection(cacheKey, result)
 
         val elapsed = ReaderPerfLog.elapsedMs(start)
         if (elapsed >= 16L || projectionContext.androidBooksById.size >= 500) {
@@ -94,18 +95,36 @@ class LibraryStateProjector(
             )
         }
 
-        return buildStateFromCache(internalState, cache)
+        return result
     }
 
     private fun buildStateFromCache(
         internalState: ReaderScreenState,
         cache: CachedProjection
     ): ReaderScreenState {
-        return AndroidLibraryProjectionAdapter.restoreAndroidState(
-            base = internalState,
-            sharedState = cache.projected,
-            androidBooksById = cache.androidBooksById,
-            tagEntitiesById = cache.tagEntitiesById
+        // Keep live reader, dialog, search results, transfer and appearance state.
+        // Only these fields are derived by the projector from the cache key.
+        return internalState.copy(
+            recentFiles = cache.recentFiles,
+            allRecentFiles = cache.allRecentFiles,
+            rawLibraryFiles = cache.rawLibraryFiles,
+            libraryState = internalState.libraryState.copy(
+                selectedBookIds = cache.selectedBookIds,
+                selectedShelfIds = cache.contextualActionShelfIds,
+            ),
+            shelfState = internalState.shelfState.copy(
+                viewingShelfId = cache.viewingShelfId,
+                isAddingBooks = cache.isAddingBooks,
+            ),
+            contextualActionShelfIds = cache.contextualActionShelfIds,
+            contextualActionItems = cache.contextualActionItems,
+            shelves = cache.shelves,
+            openTabs = cache.openTabs,
+            textOpenTabs = cache.textOpenTabs,
+            tabState = cache.tabState,
+            booksAvailableForAdding = cache.booksAvailableForAdding,
+            allTags = cache.allTags,
+            syncedFolders = cache.syncedFolders,
         )
     }
 
@@ -115,13 +134,15 @@ class LibraryStateProjector(
         val shelfRefs: List<BookShelfCrossRef>,
         val dbTags: List<TagEntity>,
         val tagRefs: List<BookTagCrossRef>,
-        val folderKeys: List<AndroidFolderProjectionKey>,
+        val syncedFolders: List<SyncedFolder>,
+        val searchInsideFiles: Boolean,
+        val contentBookIds: List<String>,
         val sortOrder: SortOrder,
         val searchQuery: String,
         val libraryFilters: LibraryFilters,
         val tabState: AppTabState,
-        val selectedBookIds: Set<String>,
-        val selectedShelfIds: Set<String>,
+        val selectedBookIds: List<String>,
+        val selectedShelfIds: List<String>,
         val viewingShelfId: String?,
         val isAddingBooksToShelf: Boolean,
         val addBooksSource: AddBooksSource,
@@ -130,12 +151,25 @@ class LibraryStateProjector(
         val pinnedLibraryBookIds: Set<String>
     )
 
-    private data class CachedProjection(
-        val key: ProjectionCacheKey,
-        val projected: LibraryFeatureState,
-        val androidBooksById: Map<String, RecentFileItem>,
-        val tagEntitiesById: Map<String, TagEntity>
-    )
+    // A single generation of Android rows. Never retain the reader session, parser,
+    // shared projection, input lookup maps or an old search result via the cache.
+    private class CachedProjection(val key: ProjectionCacheKey, result: ReaderScreenState) {
+        val recentFiles = result.recentFiles
+        val allRecentFiles = result.allRecentFiles
+        val rawLibraryFiles = result.rawLibraryFiles
+        val selectedBookIds = result.libraryState.selectedBookIds
+        val contextualActionShelfIds = result.contextualActionShelfIds
+        val viewingShelfId = result.viewingShelfId
+        val isAddingBooks = result.isAddingBooksToShelf
+        val contextualActionItems = result.contextualActionItems
+        val shelves = result.shelves
+        val openTabs = result.openTabs
+        val textOpenTabs = result.textOpenTabs
+        val tabState = result.tabState
+        val booksAvailableForAdding = result.booksAvailableForAdding
+        val allTags = result.allTags
+        val syncedFolders = result.syncedFolders
+    }
 }
 
 /**

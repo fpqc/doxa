@@ -595,6 +595,65 @@ class LibraryStateProjectorTest {
     }
 
     @Test
+    fun `reusing a projection preserves live reader dialog and library fields`() {
+        val book = recentFile("book")
+        val state = ReaderScreenState(
+            readerOpenId = 42L,
+            isLoading = true,
+            shelfState = AppShelfState(viewingShelfId = "gone", isAddingBooks = true),
+            contextualActionItems = setOf(book, recentFile("gone")),
+        )
+        val projector = LibraryStateProjector()
+        val input = LibraryProjectionInput(state, listOf(book), emptyList(), emptyList(), emptyList(), emptyList())
+        val first = projector.project(input)
+        val next = input.copy(state = state.copy(
+            readerOpenId = 43L,
+            isLoading = false,
+            shelfState = state.shelfState.copy(showCreateDialog = true),
+            libraryState = state.libraryState.copy(libraryPage = 2),
+            uploadingBookIds = setOf("book"),
+        ))
+        val result = projector.project(next)
+        assertEquals(LibraryStateProjector().project(next), result)
+        assertEquals(43L, result.readerOpenId)
+        assertTrue(result.showCreateShelfDialog)
+        assertEquals(setOf("book"), result.libraryState.selectedBookIds)
+        assertNull(result.viewingShelfId)
+        assertFalse(result.isAddingBooksToShelf)
+        assertEquals(first.shelves, result.shelves)
+    }
+
+    @Test
+    fun `cache hits reuse rows and shelves but folder flags selection order and store edits invalidate`() {
+        val a = recentFile("a")
+        val b = recentFile("b")
+        val folder = SyncedFolder("content://folder", "Folder", 1L)
+        val state = ReaderScreenState(syncedFolders = listOf(folder), contextualActionItems = linkedSetOf(a, b))
+        val input = LibraryProjectionInput(
+            state, listOf(a, b), listOf(shelfEntity("manual", "Manual")), emptyList(), emptyList(), emptyList(),
+        )
+        val projector = LibraryStateProjector()
+        val first = projector.project(input)
+        val hit = projector.project(input.copy(state = state.copy(isLoading = true)))
+        assertSame(first.rawLibraryFiles, hit.rawLibraryFiles)
+        assertSame(first.shelves, hit.shelves)
+        assertSame(first.shelves.first(), hit.shelves.first())
+
+        val folderEdit = input.copy(state = state.copy(
+            syncedFolders = listOf(folder.copy(localSyncEnabled = false, lastScanTime = 2L)),
+        ))
+        val reordered = folderEdit.copy(state = folderEdit.state.copy(contextualActionItems = linkedSetOf(b, a)))
+        val replaced = reordered.copy(recentFilesFromDb = listOf(b.copy(uriString = "content://new")))
+        for (next in listOf(folderEdit, reordered, replaced)) {
+            val cold = LibraryStateProjector().project(next)
+            val warm = projector.project(next)
+            assertEquals(cold, warm)
+            assertEquals(cold.contextualActionItems.toList(), warm.contextualActionItems.toList())
+            assertEquals(cold, projector.project(next))
+        }
+    }
+
+    @Test
     fun `project preserves app font preference when reusing cached library projection`() {
         val book = recentFile("book")
         val projector = LibraryStateProjector()

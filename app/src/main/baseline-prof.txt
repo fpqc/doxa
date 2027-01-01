@@ -13657,11 +13657,7 @@ SPLio/github/fpqc/doxa/LibraryProjectionInput;->getRecentFilesFromDb()Ljava/util
 SPLio/github/fpqc/doxa/LibraryProjectionInput;->getShelfRefs()Ljava/util/List;
 SPLio/github/fpqc/doxa/LibraryProjectionInput;->getState()Lio/github/fpqc/doxa/ReaderScreenState;
 SPLio/github/fpqc/doxa/LibraryProjectionInput;->getTagRefs()Ljava/util/List;
-SPLio/github/fpqc/doxa/LibraryStateProjector$CachedProjection;-><init>(Lio/github/fpqc/doxa/LibraryStateProjector$ProjectionCacheKey;Lio/github/fpqc/doxa/shared/LibraryFeatureState;Ljava/util/Map;Ljava/util/Map;)V
-SPLio/github/fpqc/doxa/LibraryStateProjector$CachedProjection;->getAndroidBooksById()Ljava/util/Map;
-SPLio/github/fpqc/doxa/LibraryStateProjector$CachedProjection;->getProjected()Lio/github/fpqc/doxa/shared/LibraryFeatureState;
-SPLio/github/fpqc/doxa/LibraryStateProjector$CachedProjection;->getTagEntitiesById()Ljava/util/Map;
-SPLio/github/fpqc/doxa/LibraryStateProjector$ProjectionCacheKey;-><init>(Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/util/List;Lio/github/fpqc/doxa/shared/SortOrder;Ljava/lang/String;Lio/github/fpqc/doxa/shared/LibraryFilters;Ljava/util/List;Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Ljava/util/Set;Ljava/util/Set;Ljava/lang/String;ZLio/github/fpqc/doxa/shared/AddBooksSource;Ljava/util/Set;Ljava/util/Set;Ljava/util/Set;)V
+SPLio/github/fpqc/doxa/LibraryStateProjector$CachedProjection;-><init>(Lio/github/fpqc/doxa/LibraryStateProjector$ProjectionCacheKey;Lio/github/fpqc/doxa/ReaderScreenState;)V
 SPLio/github/fpqc/doxa/LibraryStateProjector;-><clinit>()V
 SPLio/github/fpqc/doxa/LibraryStateProjector;-><init>(Lio/github/fpqc/doxa/FolderPathResolver;)V
 SPLio/github/fpqc/doxa/LibraryStateProjector;->buildStateFromCache(Lio/github/fpqc/doxa/ReaderScreenState;Lio/github/fpqc/doxa/LibraryStateProjector$CachedProjection;)Lio/github/fpqc/doxa/ReaderScreenState;
