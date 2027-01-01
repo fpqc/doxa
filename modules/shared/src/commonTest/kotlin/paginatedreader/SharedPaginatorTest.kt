@@ -31,6 +31,19 @@ class SharedPaginatorTest {
     }
 
     @Test
+    fun trailingPartialPageKeepsEveryImageExactlyOnce() = kotlinx.coroutines.test.runTest {
+        val images = List(8) { index ->
+            ImageBlock(
+                path = "images/page-$index.png", altText = null, elementId = "image-$index",
+                blockIndex = index, expectedHeight = 150
+            )
+        }
+        val pages = paginateReaderBlocks(images, 500, provider, Density(1f))
+        assertEquals(listOf(3, 3, 2), pages.map { it.content.size })
+        assertEquals(images.map { it.elementId }, pages.flatMap { it.content }.map { it.elementId })
+    }
+
+    @Test
     fun partitionedStylingAndPageFillMatchTheFullDocument() = kotlinx.coroutines.test.runTest {
         val styler = SharedContentStyler(
             androidx.compose.ui.text.TextStyle.Default, emptyMap(), Density(1f), false,
