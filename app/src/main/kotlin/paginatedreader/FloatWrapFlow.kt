@@ -68,7 +68,7 @@ internal class FloatWrapFlow(
         density: Density,
         availableHeight: Float,
         shape: (AnnotatedString, TextStyle, Constraints) -> TextLayoutResult,
-        place: (Int, Int, Int, Float, TextStyle, Constraints) -> Unit,
+        place: (Int, Int, Int, Float, TextLayoutResult, Int) -> Unit,
     ) {
         if (width <= 0) return
         if (imageWidth >= width) height = imageHeight.toFloat()
@@ -77,7 +77,11 @@ internal class FloatWrapFlow(
         while (offset < text.length) {
             val beside = height < imageHeight && imageWidth > 0
             val limits = Constraints(maxWidth = if (beside) width - imageWidth else width)
-            val suffix = if (offset == 0) text else text.subSequence(offset, text.length).withoutFirstLineIndent()
+            val suffix = when {
+                offset == 0 -> text
+                source.starts.binarySearch(offset) >= 0 -> text.subSequence(offset, text.length)
+                else -> text.subSequence(offset, text.length).withoutFirstLineIndent()
+            }
             val font = suffix.spanStyles.firstOrNull { it.item.fontFamily != null }?.item?.fontFamily
             val regionStyle = if (font == null) style else style.copy(fontFamily = font)
             val result = shape(suffix, regionStyle, limits)
@@ -90,9 +94,9 @@ internal class FloatWrapFlow(
                 if (end <= start) continue
                 while (paragraph < source.starts.lastIndex && start >= source.starts[paragraph + 1]) paragraph++
                 val previous = if (i == 0) 0f else result.getLineBottom(i - 1)
-                val bottom = height + result.getLineBottom(i) - previous
+                val bottom = height + (result.getLineBottom(i) - previous)
                 if (bottom > availableHeight) return
-                place(start, end, paragraph, height, regionStyle, limits)
+                place(start, end, paragraph, height, result, i)
                 fittedEnd = end
                 height = bottom + source.gapAfter(paragraph, end, density)
             }
@@ -140,7 +144,10 @@ internal fun FloatWrapFlow.split(
     val after = mutableListOf<ParagraphBlock>()
     for ((index, paragraph) in source.paragraphs.withIndex()) {
         val text = paragraph.content
-        val cut = fittedEnd - source.starts[index]
+        val boundary = fittedEnd - source.starts[index]
+        val cut = if (boundary in 1 until text.length) {
+            adjustPaginationSplitForRubies(paragraph.rubies, boundary) ?: 0
+        } else boundary
         when {
             cut >= text.length -> before += paragraph
             cut <= 0 -> after += paragraph

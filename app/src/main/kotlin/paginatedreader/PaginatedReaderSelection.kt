@@ -32,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -43,7 +42,6 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.positionInWindow
@@ -56,11 +54,8 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -70,12 +65,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.core.net.toUri
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest.Builder
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.EpubChapter
 import io.github.fpqc.doxa.epub.EpubFragmentLookup
@@ -87,11 +79,8 @@ import io.github.fpqc.doxa.shared.SharedNativePaginationNormalLineHeightMultipli
 import io.github.fpqc.doxa.shared.sharedPaginationLineHeightMultiplier
 import io.github.fpqc.doxa.shared.isReaderExternalHref as sharedIsReaderExternalHref
 import io.github.fpqc.doxa.shared.normalizeReaderHref
-import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
 import io.github.fpqc.doxa.shared.reader.paintOnlyColorOverlayText
 import io.github.fpqc.doxa.shared.reader.sharedHeadingFontScale
-import io.github.fpqc.doxa.shared.reader.sharedNativeImageBaseWidthPx
-import io.github.fpqc.doxa.shared.reader.withPlaybackFragmentBackground
 import io.github.fpqc.doxa.shared.reader.withoutForegroundColorSpans
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -1516,42 +1505,6 @@ internal fun LinkAwareText(
     }
 }
 
-internal fun computeImageRenderSizePx(
-    block: ImageBlock,
-    density: Density,
-    maxWidthPx: Float,
-    imageSizeMultiplier: Float,
-    maxHeightPx: Float = Float.MAX_VALUE
-): Pair<Float, Float> {
-    val intrinsicWidth = block.intrinsicWidth
-    val intrinsicHeight = block.intrinsicHeight
-    if (intrinsicWidth == null || intrinsicHeight == null || intrinsicWidth <= 0f || intrinsicHeight <= 0f) {
-        return 0f to 0f
-    }
-
-    val aspectRatio = intrinsicHeight / intrinsicWidth
-    // Same base width the paginator measures with (`sharedNativeImageBaseWidthPx`):
-    // a width the book declared for this image is its size, otherwise the image's
-    // own size capped at the measure. Keep the two in lockstep or an image is
-    // measured into one box and drawn into another.
-    val baseWidth = sharedNativeImageBaseWidthPx(intrinsicWidth, block.style, density, maxWidthPx)
-
-    var scaledWidth = baseWidth * imageSizeMultiplier
-    if (block.style.maxWidth.isSpecified && block.style.maxWidth > 0.dp) {
-        scaledWidth = scaledWidth.coerceAtMost(with(density) { block.style.maxWidth.toPx() } * imageSizeMultiplier)
-    }
-    scaledWidth = scaledWidth.coerceAtMost(maxWidthPx)
-
-    // Contain-fit: mirror the paginator so render matches measurement.
-    var scaledHeight = scaledWidth * aspectRatio
-    if (scaledHeight > maxHeightPx) {
-        scaledWidth = (maxHeightPx / aspectRatio).coerceAtLeast(0f)
-        scaledHeight = scaledWidth * aspectRatio
-    }
-
-    return scaledWidth to scaledHeight
-}
-
 /**
  * Upper bound for image rendering when the layout constraints are unbounded
  * (paginated pages measure content in an unbounded column). The paginator
@@ -1656,362 +1609,5 @@ internal fun tableCellImageModifier(
         sizedModifier.widthIn(max = block.style.maxWidth * imageSizeMultiplier)
     } else {
         sizedModifier
-    }
-}
-
-private data class WrappingTextLayout(
-    val blockIndex: Int,
-    val startInParagraph: Int,
-    val layout: TextLayoutResult,
-    val overlayLayout: TextLayoutResult?,
-    val offset: Offset,
-    val textStartOffset: Int
-)
-
-@Composable
-internal fun WrappingContentLayout(
-    block: WrappingContentBlock,
-    pageHighlights: PaginatedPageHighlights,
-    onHighlightClick: (UserHighlight, Rect) -> Unit,
-    textStyle: TextStyle,
-    imageSizeMultiplier: Float,
-    hideImages: Boolean = false,
-    modifier: Modifier = Modifier,
-    searchMark: EpubSearchMark?,
-    ttsHighlightInfo: SharedPlaybackFragment?,
-    searchHighlightColor: Color,
-    ttsHighlightColor: Color,
-    isDarkTheme: Boolean,
-    themeBackgroundColor: Color,
-    themeTextColor: Color,
-    onLinkClick: (String) -> Unit,
-    onGeneralTap: (Offset) -> Unit
-) {
-    val textMeasurer = rememberTextMeasurer()
-    val fullText = remember(block.paragraphsToWrap, searchMark, ttsHighlightInfo, searchHighlightColor, ttsHighlightColor) {
-        buildAnnotatedString {
-            block.paragraphsToWrap.forEachIndexed { index, p ->
-                val searchHighlighted =
-                    highlightSearchMatch(p, searchMark, searchHighlightColor)
-                val finalContent = searchHighlighted.withPlaybackFragmentBackground(
-                    fragment = ttsHighlightInfo,
-                    blockCfi = p.cfi,
-                    blockStartAbs = p.startCharOffsetInSource,
-                    blockLength = searchHighlighted.length,
-                    color = ttsHighlightColor
-                )
-                append(finalContent)
-                if (index < block.paragraphsToWrap.lastIndex) append("\n\n")
-            }
-        }
-    }
-    val displayFullText = remember(fullText, isDarkTheme, themeBackgroundColor, themeTextColor, textStyle.color) {
-        fullText.withReaderLinkDisplayStyle(
-            isDarkTheme = isDarkTheme,
-            themeBackgroundColor = themeBackgroundColor,
-            themeTextColor = textStyle.color.takeIf { it.isSpecified } ?: themeTextColor
-        )
-    }
-    val shapingDisplayFullText = remember(displayFullText) {
-        displayFullText.withoutForegroundColorSpans()
-    }
-    val inkStyle = remember(displayFullText, textStyle) { displayFullText.readerInkStyle(textStyle) }
-    val paintOnlyColorOverlayText = remember(displayFullText, inkStyle.color) {
-        displayFullText.paintOnlyColorOverlayText(baseColor = inkStyle.color, normalizedText = shapingDisplayFullText)
-    }
-    val (paragraphStartOffsets, paragraphEndOffsetMap) = remember(block.paragraphsToWrap) {
-        val starts = mutableSetOf<Int>()
-        val endMap = mutableMapOf<Int, Int>()
-        var currentOffset = 0
-        block.paragraphsToWrap.forEachIndexed { index, p ->
-            starts.add(currentOffset)
-            currentOffset += p.content.length
-            endMap[currentOffset - 1] = index
-            if (index < block.paragraphsToWrap.lastIndex) {
-                currentOffset += 2
-            }
-        }
-        starts to endMap
-    }
-    val density = LocalDensity.current
-    val viewConfiguration = LocalViewConfiguration.current
-    var textLayouts by remember {
-        mutableStateOf<List<WrappingTextLayout>>(emptyList())
-    }
-    var totalHeight by remember { mutableIntStateOf(0) }
-    val latestTextLayouts = rememberUpdatedState(textLayouts)
-    val latestHighlightClick = rememberUpdatedState(onHighlightClick)
-    var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val marks = remember(textLayouts, pageHighlights) {
-        buildMap<Int, WrappedLineHighlights> {
-            if (pageHighlights.highlights.isEmpty()) return@buildMap
-            for (line in textLayouts) {
-                WrappedLineHighlights.resolve(
-                    pageHighlights, line.blockIndex, line.startInParagraph, line.layout.layoutInput.text.length
-                )?.let { put(line.textStartOffset, it) }
-            }
-        }
-    }
-    val latestMarks = rememberUpdatedState(marks)
-    val latestOnLinkClick = rememberUpdatedState(onLinkClick)
-    val latestOnGeneralTap = rememberUpdatedState(onGeneralTap)
-
-    Layout(content = {
-        AsyncImage(
-            model = Builder(LocalContext.current)
-                .data(nativeVerticalImageModelData(block.floatedImage.path))
-                .build(),
-            contentDescription = block.floatedImage.altText,
-            contentScale = imageContentScale(block.floatedImage.style)
-        )
-    }, modifier = modifier
-        .onGloballyPositioned { coordinates = it }
-        .drawWithContent {
-            drawContent()
-            textLayouts.forEach { line ->
-                val mark = marks[line.textStartOffset]
-                if (mark != null) translate(line.offset.x, line.offset.y) { mark.draw(this, line.layout) }
-                drawText(line.layout, topLeft = line.offset)
-                line.overlayLayout?.let { overlayLayout ->
-                    drawText(overlayLayout, topLeft = line.offset)
-                }
-                if (mark != null) translate(line.offset.x, line.offset.y) { mark.drawNotes(this, line.layout) }
-            }
-        }
-        .pointerInput(displayFullText, viewConfiguration.touchSlop) {
-            awaitEachGesture {
-                awaitReaderLinkTap(
-                    source = "WrappingContentLayout:block=${block.blockIndex}",
-                    urlAtPosition = { offset ->
-                        latestTextLayouts.value.firstNotNullOfOrNull { line ->
-                            val layout = line.layout
-                            val topLeft = line.offset
-                            val textStartOffset = line.textStartOffset
-                            val localOffset = Offset(offset.x - topLeft.x, offset.y - topLeft.y)
-                            if (
-                                localOffset.x >= 0f &&
-                                localOffset.y >= 0f &&
-                                localOffset.x <= layout.size.width.toFloat() &&
-                                localOffset.y <= layout.size.height.toFloat()
-                            ) {
-                                displayFullText.readerUrlAnnotationAtPosition(
-                                    layout = layout,
-                                    position = localOffset,
-                                    textStartOffset = textStartOffset
-                                )
-                            } else {
-                                null
-                            }
-                        }
-                    },
-                    touchSlop = viewConfiguration.touchSlop,
-                    onLinkClick = { latestOnLinkClick.value(it) }
-                )
-            }
-        }
-        .pointerInput(displayFullText) {
-            detectTapGestures(
-                onTap = { offset ->
-                    for (line in latestTextLayouts.value) {
-                        val layout = line.layout
-                        val topLeft = line.offset
-                        val textStartOffset = line.textStartOffset
-                        val localOffset = Offset(offset.x - topLeft.x, offset.y - topLeft.y)
-                        if (
-                            localOffset.x >= 0f &&
-                            localOffset.y >= 0f &&
-                            localOffset.x <= layout.size.width.toFloat() &&
-                            localOffset.y <= layout.size.height.toFloat()
-                        ) {
-                            val hit = latestMarks.value[textStartOffset]?.hit(layout, localOffset)
-                            if (hit != null) {
-                                val origin = coordinates?.takeIf { it.isAttached }?.positionInWindow() ?: Offset.Zero
-                                latestHighlightClick.value(hit.first, hit.second.translate(origin + topLeft))
-                                return@detectTapGestures
-                            }
-                            val url = displayFullText.readerUrlAnnotationAtPosition(
-                                layout = layout,
-                                position = localOffset,
-                                textStartOffset = textStartOffset
-                            )
-                            if (url != null) {
-                                Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                                    "detect_tap_link source=WrappingContentLayout:block=${block.blockIndex} " +
-                                        "href=${url.readerLinkDiagPreview()}"
-                                )
-                                latestOnLinkClick.value(url)
-                                return@detectTapGestures
-                            }
-                        }
-                    }
-                    latestOnGeneralTap.value(offset)
-                }
-            )
-        }) { measurables, constraints ->
-        val (imageRenderWidthPx, imageRenderHeightPx) = run {
-            computeImageRenderSizePx(
-                block = block.floatedImage,
-                density = density,
-                maxWidthPx = constraints.maxWidth.toFloat(),
-                imageSizeMultiplier = imageSizeMultiplier,
-                maxHeightPx = constraints.maxHeight.toFloat()
-            )
-        }
-
-        val imagePlacable = if (!hideImages && imageRenderWidthPx > 0 && imageRenderHeightPx > 0) {
-            measurables.first().measure(
-                Constraints.fixed(
-                    imageRenderWidthPx.roundToInt(), imageRenderHeightPx.roundToInt()
-                )
-            )
-        } else {
-            null
-        }
-
-        val effectiveImageWidth = imagePlacable?.width ?: 0
-        val effectiveImageHeight = imagePlacable?.height ?: 0
-
-        var currentY = 0f
-        var textOffset = 0
-        val layouts = mutableListOf<WrappingTextLayout>()
-        val starts = paragraphStartOffsets.toList()
-        var paragraphIndex = 0
-
-        while (textOffset < shapingDisplayFullText.length) {
-            val isBesideImage = currentY < effectiveImageHeight
-            val floatLeft = block.floatedImage.style.float == "left"
-
-            val currentMaxWidth = if (isBesideImage) {
-                (constraints.maxWidth - effectiveImageWidth).coerceAtLeast(0)
-            } else {
-                constraints.maxWidth
-            }
-
-            if (currentMaxWidth <= 0) break
-
-            val lineConstraints = constraints.copy(minWidth = 0, maxWidth = currentMaxWidth)
-            val remainingText = shapingDisplayFullText.subSequence(textOffset, shapingDisplayFullText.length)
-
-            val styleForMeasure =
-                remainingText.spanStyles.firstOrNull { it.item.fontFamily != null }?.item?.fontFamily?.let {
-                    inkStyle.copy(fontFamily = it)
-                } ?: inkStyle
-
-            val layoutResult = textMeasurer.measure(
-                remainingText, style = styleForMeasure, constraints = lineConstraints
-            )
-
-            val firstLineEndOffset = layoutResult.getLineEnd(0, visibleEnd = true)
-            if (firstLineEndOffset == 0 && remainingText.isNotEmpty()) {
-                textOffset++
-                continue
-            }
-            if (firstLineEndOffset == 0) break
-            val lineText = remainingText.subSequence(0, firstLineEndOffset)
-            val isStartOfParagraph = paragraphStartOffsets.contains(textOffset)
-            val finalLineText = if (isStartOfParagraph) {
-                lineText
-            } else {
-                val stylesWithIndent =
-                    lineText.paragraphStyles.filter { it.item.textIndent != null }
-                if (stylesWithIndent.isNotEmpty()) {
-                    buildAnnotatedString {
-                        append(lineText)
-                        stylesWithIndent.forEach {
-                            addStyle(
-                                it.item.copy(textIndent = TextIndent(0.sp, 0.sp)), it.start, it.end
-                            )
-                        }
-                    }
-                } else {
-                    lineText
-                }
-            }
-
-            val lineLayout = textMeasurer.measure(
-                finalLineText, style = styleForMeasure, constraints = lineConstraints
-            )
-            val lineOverlayLayout = if (paintOnlyColorOverlayText.isNotEmpty()) {
-                val overlayLineText = paintOnlyColorOverlayText.subSequence(
-                    textOffset,
-                    textOffset + firstLineEndOffset
-                )
-                val finalOverlayLineText = if (isStartOfParagraph) {
-                    overlayLineText
-                } else {
-                    val stylesWithIndent =
-                        overlayLineText.paragraphStyles.filter { it.item.textIndent != null }
-                    if (stylesWithIndent.isNotEmpty()) {
-                        buildAnnotatedString {
-                            append(overlayLineText)
-                            stylesWithIndent.forEach {
-                                addStyle(
-                                    it.item.copy(textIndent = TextIndent(0.sp, 0.sp)),
-                                    it.start,
-                                    it.end
-                                )
-                            }
-                        }
-                    } else {
-                        overlayLineText
-                    }
-                }
-                textMeasurer.measure(
-                    finalOverlayLineText,
-                    style = styleForMeasure,
-                    constraints = lineConstraints
-                )
-            } else {
-                null
-            }
-            val xOffset = if (isBesideImage && floatLeft) effectiveImageWidth.toFloat() else 0f
-
-            while (paragraphIndex < starts.lastIndex && textOffset >= starts[paragraphIndex + 1]) paragraphIndex++
-            layouts.add(
-                WrappingTextLayout(
-                    blockIndex = block.paragraphsToWrap[paragraphIndex].blockIndex,
-                    startInParagraph = textOffset - starts[paragraphIndex],
-                    layout = lineLayout,
-                    overlayLayout = lineOverlayLayout,
-                    offset = Offset(xOffset, currentY),
-                    textStartOffset = textOffset
-                )
-            )
-
-            currentY += lineLayout.size.height
-            val endOfLineVisibleCharIndex = textOffset + firstLineEndOffset - 1
-            val paraIndex = paragraphEndOffsetMap[endOfLineVisibleCharIndex]
-
-            if (paraIndex != null && paraIndex < block.paragraphsToWrap.lastIndex) {
-                val currentPara = block.paragraphsToWrap[paraIndex]
-                val nextPara = block.paragraphsToWrap[paraIndex + 1]
-
-                val gap = with(density) {
-                    val marginBottom = currentPara.style.margin.bottom.toPx()
-                    val marginTop = nextPara.style.margin.top.toPx()
-                    maxOf(marginBottom, marginTop)
-                }
-                currentY += gap
-            }
-            textOffset += firstLineEndOffset
-            while (textOffset < shapingDisplayFullText.length && shapingDisplayFullText[textOffset].isWhitespace()) {
-                textOffset++
-            }
-        }
-        textLayouts = layouts
-        totalHeight = maxOf(currentY, effectiveImageHeight.toFloat()).roundToInt()
-        if (READER_LINK_DIAGNOSTICS_ENABLED && displayFullText.getStringAnnotations("URL", 0, displayFullText.length).isNotEmpty()) {
-            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                "layout_wrapping block=${block.blockIndex} layouts=${layouts.size} totalHeight=$totalHeight " +
-                    displayFullText.readerAnnotatedLinkDiagSummary()
-            )
-        }
-        layout(constraints.maxWidth, totalHeight) {
-            if (imagePlacable != null) {
-                val imageX = if (block.floatedImage.style.float == "left") 0
-                else constraints.maxWidth - effectiveImageWidth
-                imagePlacable.placeRelative(x = imageX, y = 0)
-            }
-        }
     }
 }

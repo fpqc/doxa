@@ -12,8 +12,8 @@ import io.github.fpqc.doxa.shared.ui.SharedNativeHighlightPaintPlan
 import io.github.fpqc.doxa.shared.ui.drawHighlightNoteBadge
 import io.github.fpqc.doxa.shared.ui.primaryHighlightHitAt
 
-// Floats concatenate paragraphs but measure each line independently. Clip saved
-// block-local ranges to each measured line once for both paint and taps.
+// Each float width region can span multiple paragraphs. Clip saved
+// block-local ranges to each line and shift to region offsets for both paint and taps.
 internal class WrappedLineHighlights private constructor(
     private val marks: List<PaintableHighlight>,
     private val noteEnds: List<Int>,
@@ -46,7 +46,7 @@ internal class WrappedLineHighlights private constructor(
     }
 
     companion object {
-        fun resolve(page: PaginatedPageHighlights, blockIndex: Int, start: Int, length: Int): WrappedLineHighlights? {
+        fun resolve(page: PaginatedPageHighlights, blockIndex: Int, start: Int, length: Int, regionOffset: Int): WrappedLineHighlights? {
             if (page.highlights.isEmpty()) return null
             val ends = mutableListOf<Int>()
             val marks = page.highlights.mapNotNull { mark ->
@@ -54,12 +54,12 @@ internal class WrappedLineHighlights private constructor(
                 val clipped = ranges.mapNotNull { range ->
                     val left = maxOf(range.first - start, 0)
                     val right = minOf(range.last - start, length - 1)
-                    if (left <= right) left..right else null
+                    if (left <= right) (left + regionOffset)..(right + regionOffset) else null
                 }
                 if (clipped.isEmpty()) return@mapNotNull null
                 val end = page.noteEndsByHighlight[mark.id]
                 if (!mark.note.isNullOrBlank() && end?.first == blockIndex) {
-                    val last = end.second - start - 1
+                    val last = end.second - start - 1 + regionOffset
                     if (clipped.any { last in it }) ends.add(last)
                 }
                 PaintableHighlight(mark, clipped)

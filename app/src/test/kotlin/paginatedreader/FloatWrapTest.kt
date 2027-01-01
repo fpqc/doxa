@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.paginatedreader
 
 import android.content.Context
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -82,5 +83,37 @@ class FloatWrapTest {
         )
         assertEquals(listOf(140, 240), widths)
         assertEquals(source.text.text.lines(), painted)
+    }
+
+    @Test fun paintAndMeasureAgreeAndTapsResolveTheRightParagraph() = runTest(ChapterTextLayout(measurer)) {
+        val first = ParagraphBlock(AnnotatedString("Same"), blockIndex = 5)
+        val block = wrapped(240).copy(paragraphsToWrap = listOf(first, first.copy(blockIndex = 7)))
+        val source = FloatWrapText(block.paragraphsToWrap)
+        val flow = FloatWrapFlow(source, 240, 240, 60)
+        val lines = flow.paintLines(measurer, source.text, AnnotatedString(""), style, density, floatLeft = true)
+        assertEquals(provider().measure(block), flow.measuredHeight)
+        assertEquals(listOf(5, 7), lines.map { it.blockIndex })
+        assertEquals(listOf(0, 6), lines.map { it.textStartOffset })
+        assertEquals(listOf(0, 0), lines.map { it.startInParagraph })
+        assertEquals(60f, lines.first().top)
+        assertTrue("Last line extends beyond the reserved block: " + lines.map { it.offset.y to it.layout.size.height } + " expected " + flow.measuredHeight,
+            lines.last().bottom <= flow.measuredHeight + 1)
+        assertEquals(null, lines.lineAt(Offset.Zero))
+        assertEquals(7, lines.lineAt(Offset(0f, lines.last().top + 1f))?.blockIndex)
+    }
+
+    @Test fun splitMovesAnEntireRubyToTheContinuation() {
+        val paragraph = ParagraphBlock(
+            AnnotatedString("Start Tokyo"), blockIndex = 1,
+            rubies = listOf(RubyAnnotation(6, 11, "reading")),
+        )
+        val block = wrapped(90).copy(paragraphsToWrap = listOf(paragraph))
+        val flow = FloatWrapFlow(FloatWrapText(block.paragraphsToWrap), 240, 90, 60)
+        flow.fittedEnd = 8
+        val (before, after) = requireNotNull(flow.split(block))
+        assertTrue(before.paragraphsToWrap.single().rubies.isEmpty())
+        val tail = after.single() as ParagraphBlock
+        assertEquals("Tokyo", tail.content.text)
+        assertEquals(RubyAnnotation(0, 5, "reading"), tail.rubies.single())
     }
 }
