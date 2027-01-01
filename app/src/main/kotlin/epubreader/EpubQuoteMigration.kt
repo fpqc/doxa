@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 import io.github.fpqc.doxa.applyBookReplacementsToHtmlDocument
 import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.epub.SourcePoint
 import io.github.fpqc.doxa.epub.contentFilePath
 import io.github.fpqc.doxa.loadBookReplacementPreferences
 import io.github.fpqc.doxa.paginatedreader.*
@@ -74,6 +75,24 @@ class EpubQuoteMigration(
         return QuotationOffsets.between(layout(true), layout(false))
     }
 
+    // Authored offsets are resolved by SourceLanding after pagination. Only the
+    // chapter is needed here, and the offset is never a legacy quotation anchor.
+    internal suspend fun opening(
+        stored: Locator?, seed: SourcePoint?, highlightsJson: String?, bookmarksJson: String?,
+    ): QuoteOpening = withContext(Dispatchers.Default) {
+        val point = seed?.let { Locator(it.sourceIndex, 0, 0) } ?: stored?.let { restore(it) }
+        QuoteOpening(point, AnnotationRecords(readHighlights(highlightsJson), readBookmarks(bookmarksJson)))
+    }
+
+    internal suspend fun readHighlights(json: String?): List<UserHighlight> = withContext(Dispatchers.Default) {
+        val items = json?.let(::parseHighlightsJson) ?: loadHighlightsFromPrefs(app, book.title)
+        highlights(items, saving = false)
+    }
+
+    internal suspend fun readBookmarks(json: String?): Set<Bookmark> = withContext(Dispatchers.Default) {
+        bookmarks(loadBookmarks(app, book.title, book.chapters, json), saving = false)
+    }
+
     suspend fun restore(point: Locator): Locator =
         chapter(point.chapterIndex)?.position(point) ?: point
 
@@ -105,6 +124,5 @@ class EpubQuoteMigration(
 
 internal data class QuoteOpening(
     val position: Locator?,
-    val highlights: List<UserHighlight>,
-    val bookmarks: Set<Bookmark>,
+    val records: AnnotationRecords,
 )

@@ -8,21 +8,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import io.github.fpqc.doxa.MainViewModel
-import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 
 /** Writes may outlive this reader. Capture the book and document that own the edits
  * when the session starts, including when a tab switches before conversion finishes. */
 @Composable
 internal fun rememberBookAnnotations(
-    readerCacheBookId: String, epubBook: EpubBook, editingBookId: String?, editingUri: Uri?,
-    restored: QuoteOpening, quoteMigration: EpubQuoteMigration, paginator: BookPaginator?,
+    readerCacheBookId: String, title: String, editingBookId: String?, editingUri: Uri?,
+    restored: AnnotationRecords, quoteMigration: EpubQuoteMigration, paginator: BookPaginator?,
     initialHighlightsJson: String?, initialBookmarksJson: String?,
     viewModel: MainViewModel, onBookmarksChanged: (String) -> Unit,
 ): AnnotationSession {
     val context = LocalContext.current.applicationContext
     val annotations = remember(readerCacheBookId) {
-        AnnotationSession(AnnotationRecords(restored.highlights, restored.bookmarks), viewModel.annotationWrites) { prior, next ->
+        AnnotationSession(restored, viewModel.annotationWrites) { prior, next ->
             if (editingBookId != null) {
                 val removed = prior.highlights.mapNotNull { it.identity?.itemId } + prior.bookmarks.mapNotNull { it.identity?.itemId }
                 val kept = next.highlights.mapNotNull { it.identity?.itemId } + next.bookmarks.mapNotNull { it.identity?.itemId }
@@ -33,7 +32,7 @@ internal fun rememberBookAnnotations(
                 val json = highlightsToJson(quoteMigration.highlights(next.highlights, saving = true))
                 viewModel.saveHighlights(editingBookId, json)
                 if (initialHighlightsJson == null && next.highlights.isNotEmpty()) {
-                    clearHighlightsFromPrefs(context, epubBook.title)
+                    clearHighlightsFromPrefs(context, title)
                 }
             }
             if (prior.bookmarks != next.bookmarks) {
@@ -47,12 +46,9 @@ internal fun rememberBookAnnotations(
         val book = paginator ?: return@LaunchedEffect
         annotations.attachSnapshots(
             book.layoutSources,
-            marks = { initialHighlightsJson?.let { quoteMigration.highlights(parseHighlightsJson(it), false) }.orEmpty() },
-            pins = {
-                initialBookmarksJson?.let {
-                    quoteMigration.bookmarks(loadBookmarks(context, epubBook.title, epubBook.chapters, it), false)
-                }.orEmpty()
-            },
+            // Absent late snapshots must never re-read legacy preferences.
+            marks = { initialHighlightsJson?.let { quoteMigration.readHighlights(it) }.orEmpty() },
+            pins = { initialBookmarksJson?.let { quoteMigration.readBookmarks(it) }.orEmpty() },
         )
     }
     LaunchedEffect(annotations) {

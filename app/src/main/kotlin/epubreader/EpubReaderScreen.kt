@@ -349,20 +349,13 @@ internal fun EpubReaderHost(
 
     // Resolve the saved chapter before creating pager or scroll state. Late
     // annotation snapshots still use the same book-scoped mapping below.
-    val seed = SourceResume.seed(storedLocator, initialCfi)
+    val seed = remember(storedLocator, initialCfi) { SourceResume.seed(storedLocator, initialCfi) }
     val landing = remember(readerCacheBookId) {
         val pdfPage = uiState.initialPageInBook.takeIf { onToggleReflow != null && uiState.initialPageInBookIsExplicit }
         SourceLanding(seed, pdfPage)
     }
     val opening by produceState<QuoteOpening?>(null, quoteMigration, storedLocator, seed) {
-        val storedHighlights = initialHighlightsJson?.let { parseHighlightsJson(it) }
-            ?: loadHighlightsFromPrefs(context, epubBook.title)
-        val storedBookmarks = loadBookmarks(context, epubBook.title, epubBook.chapters, initialBookmarksJson)
-        value = QuoteOpening(
-            seed?.let { Locator(it.sourceIndex, 0, 0) } ?: storedLocator?.let { quoteMigration.restore(it) },
-            quoteMigration.highlights(storedHighlights, saving = false),
-            quoteMigration.bookmarks(storedBookmarks, saving = false),
-        )
+        value = quoteMigration.opening(storedLocator, seed, initialHighlightsJson, initialBookmarksJson)
     }
     val restored = opening ?: return
     val initialLocator = restored.position
@@ -379,8 +372,8 @@ internal fun EpubReaderHost(
         }
     }
     val annotations = rememberBookAnnotations(
-        readerCacheBookId, epubBook, stableBookId ?: uiState.selectedBookId, uiState.selectedEpubUri,
-        restored, quoteMigration, paginator as? BookPaginator, initialHighlightsJson, initialBookmarksJson,
+        readerCacheBookId, epubBook.title, stableBookId ?: uiState.selectedBookId, uiState.selectedEpubUri,
+        restored.records, quoteMigration, paginator as? BookPaginator, initialHighlightsJson, initialBookmarksJson,
         viewModel, onBookmarksChanged,
     )
     val userHighlights = annotations.highlights

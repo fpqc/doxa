@@ -452,7 +452,6 @@ fun AppNavigation(
                         Timber.i("Displaying EPUB Reader for Book: ${epubBook.title}, initialLocator: $initialLocator")
                         val coverPath = uiState.recentFiles.find { it.uriString == uiState.selectedEpubUri.toString() }?.coverImagePath
                         val epubUri = uiState.selectedEpubUri
-                        uiState.recentFiles.find { it.uriString == uiState.selectedEpubUri.toString() }?.bookId
                         val customFonts by viewModel.customFonts.collectAsStateWithLifecycle()
 
                         Box(modifier = Modifier.fillMaxSize()) {

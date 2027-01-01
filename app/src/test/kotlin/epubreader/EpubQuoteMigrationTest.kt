@@ -43,6 +43,31 @@ class EpubQuoteMigrationTest {
         assertEquals(expected, EpubQuoteMigration(book, context, "test").restore(stored))
     }
 
+    @Test fun openingKeepsAuthoredOffsetsOutOfLegacyQuoteConversion() = runBlocking {
+        val migration = EpubQuoteMigration(book, context, "test")
+        val old = Locator(0, 0, 12)
+        val legacy = migration.opening(old, null, "[]", "[]")
+        assertEquals(Locator(0, 0, 14), legacy.position)
+        val authored = migration.opening(old, io.github.fpqc.doxa.epub.SourcePoint(0, 12), "[]", "[]")
+        assertEquals(Locator(0, 0, 0), authored.position)
+        assertNull(migration.opening(null, null, "[]", "[]").position)
+    }
+
+    @Test fun openingAndLateSnapshotsUseTheSameBookAndOnlyMissingDataFallsBack() = runBlocking {
+        val migration = EpubQuoteMigration(book, context, "test")
+        val mark = Bookmark("bookmark", "Test", null, "Alpha", null, null, 0)
+        val note = UserHighlight("id", "highlight", "Alpha", HighlightColor.YELLOW, 0)
+        val pins = bookmarksToJson(listOf(mark))
+        val marks = highlightsToJson(listOf(note))
+        saveHighlightsToPrefs(context, book.title, listOf(note))
+        val opening = migration.opening(null, null, null, pins)
+        assertEquals("Alpha", opening.records.highlights.single().text)
+        assertEquals("Test", opening.records.bookmarks.single().chapterTitle)
+        assertEquals(migration.readHighlights(marks), opening.records.highlights)
+        assertEquals(migration.readBookmarks(pins), opening.records.bookmarks)
+        assertEquals(AnnotationRecords(), migration.opening(null, null, "[]", "[]").records)
+    }
+
     @Test fun nativeParagraphKeepsSearchSelectionAndSpeechTogetherAcrossClosingMark() = runBlocking {
         val size = Constraints(maxWidth = 400, maxHeight = 800)
         val style = TextStyle(fontSize = 16.sp)
