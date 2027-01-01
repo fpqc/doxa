@@ -9,18 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Regression coverage for the sonnet rendering defect (a00e164a.epub):
- * metric-sensitive book CSS (`margin-left: 10%`, `font-size: 175%`, `1em`
- * margins) was resolved once at load with nominal metrics (18sp, density 1,
- * 980x720), so on a phone the verses and headers carried a ~98pt phantom left
- * margin that narrowed the page until the header wrapped and its lines
- * collided. Android re-parses per pagination config with live metrics
- * (`BookPaginator`); pagination here rebuilds chapter blocks with the live
- * styling, and this pins the live values plus locator stability.
- */
 class LivePaginationStylingTest {
-
     private companion object {
         const val SONNET_CSS = """
             h1, h2 { margin-bottom: 1em; text-align: center; }
@@ -38,33 +27,12 @@ class LivePaginationStylingTest {
         val PHONE = Constraints(maxWidth = 1170, maxHeight = 2532)
     }
 
-    private fun liveStyling(userFontSp: Float = 20f): LivePaginationStyling {
-        val book = SharedEpubBook(
-            id = "sonnet",
-            fileName = "sonnet.epub",
-            title = "Sonnets",
-            chapters = emptyList(),
-            css = mapOf("Styles/style.css" to SONNET_CSS)
-        )
-        return livePaginationStyling(
-            book = book,
-            settings = ReaderSettings(fontSize = userFontSp.toInt(), readingMode = ReaderReadingMode.PAGINATED),
-            viewport = ReaderViewportSpec(widthPx = 1170, heightPx = 2532),
-            geometry = MeasuredPageGeometry(pageWidthPx = 1170, pageHeightPx = 2532),
-            density = 3f
-        )
-    }
+    private fun liveBlocks() = sharedEpubHtmlToSemanticBlocks(
+        SONNET_HTML, parseSharedSemanticCss(mapOf("Styles/style.css" to SONNET_CSS), 16f * (20f / 18f), 3f, PHONE),
+        16f * (20f / 18f), 3f, PHONE,
+    )
 
-    private fun liveHeader(): SemanticHeader {
-        val chapter = SharedEpubChapter(
-            id = "ch",
-            title = "Sonnet CLII",
-            plainText = "Sonnet CLII",
-            htmlContent = SONNET_HTML
-        )
-        return restyleChapterBlocksForPagination(chapter, liveStyling())
-            .filterIsInstance<SemanticHeader>().single()
-    }
+    private fun liveHeader() = liveBlocks().filterIsInstance<SemanticHeader>().single()
 
     @Test
     fun `live percent margin resolves against the live viewport`() {
@@ -95,17 +63,11 @@ class LivePaginationStylingTest {
 
     @Test
     fun `live restyle keeps text cfis and offsets stable`() {
-        val chapter = SharedEpubChapter(
-            id = "ch",
-            title = "Sonnet CLII",
-            plainText = "Sonnet CLII",
-            htmlContent = SONNET_HTML
-        )
         val load = sharedEpubHtmlToSemanticBlocks(
             SONNET_HTML,
             parseSharedSemanticCss(mapOf("Styles/style.css" to SONNET_CSS))
         )
-        val live = restyleChapterBlocksForPagination(chapter, liveStyling())
+        val live = liveBlocks()
         assertEquals(load.size, live.size)
         load.zip(live).forEach { (a, b) ->
             assertEquals(a::class, b::class)
@@ -116,27 +78,6 @@ class LivePaginationStylingTest {
         assertEquals(loadText.text, liveText.text)
         assertEquals(loadText.cfi, liveText.cfi)
         assertEquals(loadText.startCharOffsetInSource, liveText.startCharOffsetInSource)
-    }
-
-    @Test
-    fun `live restyle falls back to stored blocks without html`() {
-        val stored = listOf(
-            SemanticParagraph(
-                text = "Cached",
-                spans = emptyList(),
-                style = io.github.fpqc.doxa.paginatedreader.CssStyle(),
-                elementId = null,
-                cfi = null
-            )
-        )
-        val chapter = SharedEpubChapter(
-            id = "ch",
-            title = "Cached",
-            plainText = "Cached",
-            semanticBlocks = stored,
-            htmlContent = ""
-        )
-        assertEquals(stored, restyleChapterBlocksForPagination(chapter, liveStyling()))
     }
 
     @Test

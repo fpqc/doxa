@@ -3,14 +3,6 @@ package io.github.fpqc.doxa.shared.reader
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * Parity item B1. This table existed three times with two different values: Android's
- * `headerFontScale`, and copies in `SharedNativeSelectionMapping.kt` and
- * `SharedMeasuredEpubPaginator.kt` that were wrong at every level below h1 and had no h5
- * case at all — so iOS rendered h2-h5 headings visibly smaller than Android.
- *
- * Android is the benchmark, so the values below are Android's.
- */
 class SharedHeadingFontScaleTest {
 
     @Test

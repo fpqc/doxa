@@ -589,12 +589,7 @@ fun ReaderSettings.isRightToLeftPaginationEnabled(): Boolean {
 }
 
 /**
- * Heading font scale, single-sourced for both platforms (parity item B1).
- *
- * Benchmark: Android's `PaginatedReaderSelection.kt` `headerFontScale`. This table used to
- * exist three times with two different values -- Android's, and a copy in each of
- * `SharedNativeSelectionMapping.kt` and `SharedMeasuredEpubPaginator.kt` -- and the shared
- * copies were wrong at every level below h1:
+ * Heading levels use the Android scale. The former shared renderer used smaller values.
  *
  * | level | Android | shared (was) |
  * | --- | --- | --- |

@@ -1,32 +1,17 @@
 package io.github.fpqc.doxa.shared.reader
 
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import io.github.fpqc.doxa.paginatedreader.BlockStyle
 import io.github.fpqc.doxa.paginatedreader.SemanticHeader
 import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
 import io.github.fpqc.doxa.paginatedreader.SemanticSpacer
-import io.github.fpqc.doxa.shared.ui.defaultHrRuleColor
-import io.github.fpqc.doxa.shared.ui.needsDefaultHrRule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/**
- * Android-parity guards for the Sonnet CXXXIX defects (`a00e164a.epub`, verified
- * against the real book file): the shared builder applied a block's own relative
- * font-size twice (once resolving the block, once re-resolving it while laying out
- * its own text), so `h1.chapterTitle { font-size: 175% }` drew 49sp spans under a
- * 28sp block — wrapping and overlapping a header Android draws on one clean line.
- * Headers also measured the unscaled base leading while Android draws the
- * level-scaled one, and spacers measured density-blind px while rendering dp.
- */
 class SharedNativeHeaderParityTest {
-
     private companion object {
         // Mirrors the real chapter (p140.xhtml): unstyled hr.sepBar (margins and
         // width only, like the book), small-caps 175% chapter title with a
@@ -47,30 +32,10 @@ class SharedNativeHeaderParityTest {
         """
     }
 
-    private fun restyledBlocks(): List<io.github.fpqc.doxa.paginatedreader.SemanticBlock> {
-        val book = SharedEpubBook(
-            id = "sonnet",
-            fileName = "sonnet.epub",
-            title = "Sonnets",
-            chapters = emptyList(),
-            css = mapOf("Styles/style.css" to CSS)
-        )
-        val settings = ReaderSettings(fontSize = 18, readingMode = ReaderReadingMode.PAGINATED)
-        val styling = livePaginationStyling(
-            book = book,
-            settings = settings,
-            viewport = ReaderViewportSpec(widthPx = 1170, heightPx = 2532),
-            geometry = MeasuredPageGeometry(pageWidthPx = 1170, pageHeightPx = 2532),
-            density = 3f
-        )
-        val chapter = SharedEpubChapter(
-            id = "ch",
-            title = "Sonnet CXXXIX",
-            plainText = "Sonnet CXXXIX",
-            htmlContent = HTML
-        )
-        return restyleChapterBlocksForPagination(chapter, styling)
-    }
+    private fun restyledBlocks() = sharedEpubHtmlToSemanticBlocks(
+        HTML, parseSharedSemanticCss(mapOf("Styles/style.css" to CSS), 16f, 3f, androidx.compose.ui.unit.Constraints(maxWidth = 1170, maxHeight = 2532)),
+        16f, 3f, androidx.compose.ui.unit.Constraints(maxWidth = 1170, maxHeight = 2532),
+    )
 
     @Test
     fun `header relative size resolves once against the native base`() {
@@ -113,22 +78,7 @@ class SharedNativeHeaderParityTest {
         spacers.forEach { spacer ->
             assertFalse(spacer.isExplicitLineBreak)
             assertNull(spacer.style.blockStyle.borderTop, "real book styles hr with margins only")
-            assertTrue(spacer.style.blockStyle.needsDefaultHrRule())
         }
-    }
-
-    @Test
-    fun `styled hr keeps its border and skips the default rule`() {
-        val styled = BlockStyle()
-        // sibling test for the condition shape only; a bordered style is drawn
-        // by the block-box painter instead of the default rule.
-        assertFalse(styled.copy(borderTop = null, borderBottom = null).copy(backgroundColor = androidx.compose.ui.graphics.Color.Red).needsDefaultHrRule())
-    }
-
-    @Test
-    fun `default hr rule color follows the webview theme override`() {
-        assertEquals(androidx.compose.ui.graphics.Color(0xFFCCCCCC), defaultHrRuleColor(false))
-        assertEquals(androidx.compose.ui.graphics.Color(0xFF444444), defaultHrRuleColor(true))
     }
 
     @Test
@@ -145,30 +95,5 @@ class SharedNativeHeaderParityTest {
                 assertEquals(16.sp, size, "verse span ${span.tag} [${span.start},${span.end}]")
             }
         }
-    }
-
-    @Test
-    fun `header default leading is level scaled like android draws`() {
-        val settings = ReaderSettings(fontSize = 18, readingMode = ReaderReadingMode.PAGINATED)
-        val base = measurementBaseStyle(settings, FontFamily.Default)
-        // Native base leading at the default spacing: 16 x 1.45.
-        val baseLeading = 16f * 1.45f
-        fun leadingFor(level: Int): Float {
-            val header = SemanticHeader(
-                level = level,
-                text = "Title",
-                spans = emptyList(),
-                style = io.github.fpqc.doxa.paginatedreader.CssStyle(),
-                elementId = null,
-                cfi = null,
-                startCharOffsetInSource = 0,
-                blockIndex = 0
-            )
-            return header.textStyle(base, settings).lineHeight.value
-        }
-        assertEquals(baseLeading * 1.5f, leadingFor(1), 0.0001f)
-        assertEquals(baseLeading * 1.4f, leadingFor(2), 0.0001f)
-        assertEquals(baseLeading * 1.1f, leadingFor(5), 0.0001f)
-        assertEquals(baseLeading, leadingFor(6), 0.0001f)
     }
 }

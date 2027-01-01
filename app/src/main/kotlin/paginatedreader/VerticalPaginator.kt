@@ -16,13 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 import kotlin.math.roundToInt
 
-/**
- * Vertical (`tategaki`) pagination for native content blocks. Android is the
- * benchmark: this mirrors the shared semantic implementation
- * ([io.github.fpqc.doxa.shared.reader.SharedMeasuredEpubPaginator] vertical
- * path) block for block, and both share [layoutVerticalParagraph], so
- * measurement agrees across pipelines by construction.
- */
+/** Vertical (tategaki) pagination for native content blocks. */
 internal data class VerticalContentMeasureContext(
     val textMeasurer: TextMeasurer,
     val density: Density,
