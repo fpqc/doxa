@@ -554,7 +554,7 @@ internal fun EpubReaderHost(
 
     // Dictionary
 
-    @Suppress("KotlinConstantConditions") val onDictionaryLookup = { word: String ->
+    @Suppress("KotlinConstantConditions") val onDictionaryLookup: (String) -> Unit = { word ->
         val effectiveUseOnline = areReaderAiFeaturesEnabled(context) && dictTools.useOnlineDictionary
 
         if (effectiveUseOnline) {
@@ -586,7 +586,7 @@ internal fun EpubReaderHost(
         }
     }
 
-    val onTranslateLookup = { text: String ->
+    val onTranslateLookup: (String) -> Unit = { text ->
         if (!dictTools.selectedTranslatePackage.isNullOrEmpty()) {
             ExternalDictionaryHelper.launchTranslate(context, dictTools.selectedTranslatePackage!!, text)
         } else {
@@ -595,7 +595,7 @@ internal fun EpubReaderHost(
         }
     }
 
-    val onSearchLookup = { text: String ->
+    val onSearchLookup: (String) -> Unit = { text ->
         if (!dictTools.selectedSearchPackage.isNullOrEmpty()) {
             ExternalDictionaryHelper.launchSearch(context, dictTools.selectedSearchPackage!!, text)
         } else {
@@ -2990,9 +2990,9 @@ internal fun EpubReaderHost(
             highlightWords = highlightWords && isActiveReaderTtsForCurrentBook() &&
                 !mediaOverlayPlaybackState.hasBook && !ttsState.sessionFinished && !ttsState.sessionEndedByStop,
             mediaOverlayFragment = mediaOverlayProjection?.fragment,
-            currentEpubJumpLocatorFn = ::currentEpubJumpLocator,
+            currentEpubJumpLocator = ::currentEpubJumpLocator,
             paginatedJumpLocatorForPageFn = ::paginatedJumpLocatorForPage,
-            recordEpubJumpFn = ::recordEpubJump,
+            recordEpubJump = ::recordEpubJump,
             overviewChrome = overviewChrome,
             paginatedJump = paginatedJump,
             verticalPreview = verticalPreview,
@@ -3039,10 +3039,10 @@ internal fun EpubReaderHost(
             onSyncToChunk = if (syncSpeechOnTurn && isTtsSessionActive && isActiveReaderTtsForCurrentBook()) {
                 { cfi, offset, chapter -> startTtsFromSelectionPaginated(cfi, offset, chapter, wholeChunk = true) }
             } else null,
-            startTtsFromSelectionPaginatedFn = { cfi, offset, chapter -> startTtsFromSelectionPaginated(cfi, offset, chapter) },
-            onSearchLookupFn = { p0 -> onSearchLookup(p0) },
-            onTranslateLookupFn = { p0 -> onTranslateLookup(p0) },
-            onDictionaryLookupFn = { p0 -> onDictionaryLookup(p0) },
+            startTtsFromSelectionPaginated = { cfi, offset, chapter -> startTtsFromSelectionPaginated(cfi, offset, chapter) },
+            onSearchLookup = onSearchLookup,
+            onTranslateLookup = onTranslateLookup,
+            onDictionaryLookup = onDictionaryLookup,
             onHighlightColorChangeFn = onHighlightColorChange,
             onHighlightStyleChangeFn = onHighlightStyleChange,
         )
@@ -4286,9 +4286,9 @@ internal fun EpubReaderHost(
                     onOpenPaletteManager = highlightPalette::open,
                     onColorChange = onHighlightColorChange,
                     onStyleChange = onHighlightStyleChange,
-                    onDictionaryLookup = { word -> onDictionaryLookup(word) },
-                    onTranslateLookup = { text -> onTranslateLookup(text) },
-                    onSearchLookup = { text -> onSearchLookup(text) }
+                    onDictionaryLookup = onDictionaryLookup,
+                    onTranslateLookup = onTranslateLookup,
+                    onSearchLookup = onSearchLookup
                 )
 
                 navigationLayers(bottomChromePadding)

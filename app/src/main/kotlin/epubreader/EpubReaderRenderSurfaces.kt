@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -52,8 +51,6 @@ import io.github.fpqc.doxa.paginatedreader.NativeVerticalReaderScreen
 import io.github.fpqc.doxa.paginatedreader.PaginatedReaderScreen
 import io.github.fpqc.doxa.paginatedreader.rememberChapterHighlightIndexes
 import io.github.fpqc.doxa.paginatedreader.locatorForPersistence
-import io.github.fpqc.doxa.shared.LocalEInkDisplay
-import io.github.fpqc.doxa.shared.LocalEInkDisplayController
 import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
@@ -90,7 +87,6 @@ internal class EpubRenderState(
     val showBarsState: MutableState<Boolean>,
 )
 
-@Suppress("UNUSED_PARAMETER", "LargeClass", "UnusedVariable")
 @Composable
 internal fun EpubRenderState.EpubReaderRenderSurfaces(
     landing: SourceLanding,
@@ -130,9 +126,9 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
      */
     highlightWords: Boolean = false,
     mediaOverlayFragment: SharedPlaybackFragment? = null,
-    currentEpubJumpLocatorFn: () -> SharedReaderLocator?,
+    currentEpubJumpLocator: () -> SharedReaderLocator?,
     paginatedJumpLocatorForPageFn: (Int, Locator?, Int?, Boolean) -> SharedReaderLocator?,
-    recordEpubJumpFn: (SharedReaderLocator?, SharedReaderLocator?) -> Unit,
+    recordEpubJump: (SharedReaderLocator?, SharedReaderLocator?) -> Unit,
     overviewChrome: OverviewChrome,
     paginatedJump: PaginatedJump,
     verticalPreview: EpubOverviewReturn? = null,
@@ -142,10 +138,10 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     onOverviewPageSelected: ((Int) -> Unit)?,
     turnReaderPage: suspend (Int) -> Unit,
     onSyncToChunk: ((String, Int, Int) -> Unit)?,
-    startTtsFromSelectionPaginatedFn: (String, Int, Int?) -> Unit,
-    onSearchLookupFn: (String)->Unit,
-    onTranslateLookupFn: (String)->Unit,
-    onDictionaryLookupFn: (String)->Unit,
+    startTtsFromSelectionPaginated: (String, Int, Int?) -> Unit,
+    onSearchLookup: (String) -> Unit,
+    onTranslateLookup: (String) -> Unit,
+    onDictionaryLookup: (String) -> Unit,
     onHighlightColorChangeFn: (UserHighlight, Int) -> Unit,
     onHighlightStyleChangeFn: (UserHighlight, HighlightStyle) -> Unit,
 ) {
@@ -157,19 +153,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     var currentChapterIndex by currentChapterIndexState
     var currentRenderMode by currentRenderModeState
     var isPagerInitialized by isPagerInitializedState
-    val eInkProfile = LocalEInkDisplay.current
-    // The schedule is only as long as the panel can honour it: a device with no refresh
-    // driver installs nothing, so the interval stays 0 and nothing is requested here.
-    val eInkController = LocalEInkDisplayController.current
-    // Only a build with a panel driver has anything to ask for, so a build without one
-    // never schedules a refresh it could not service.
-    val eInkRefreshInterval =
-        if (eInkProfile.enabled && eInkController.fullRefreshAvailable) eInkProfile.ghostRefreshIntervalPages else 0
-    val eInkTurns = remember { mutableIntStateOf(0) }
-    var eInkTurnsAtLastRefresh by remember { mutableIntStateOf(0) }
-    // A page turn is a viewport-sized scroll; a running count of the viewport height the
-    // reader has passed is what separates "turned a page" from "scrolled a line".
-    var eInkScrollBucket by remember(eInkProfile.enabled) { mutableIntStateOf(0) }
     var lastKnownLocator by lastKnownLocatorState
     var nativeVerticalCurrentPage by nativeVerticalCurrentPageState
     var nativeVerticalLocation by nativeVerticalLocationState
@@ -180,13 +163,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     var paginator by paginatorState
     val searchState = searchSession.state
     var showBars by showBarsState
-    fun currentEpubJumpLocator() = currentEpubJumpLocatorFn()
     fun paginatedJumpLocatorForPage(pageIndex: Int, targetLocator: Locator? = null, fallbackChapterIndex: Int? = null, allowPageFallback: Boolean = false) = paginatedJumpLocatorForPageFn(pageIndex, targetLocator, fallbackChapterIndex, allowPageFallback)
-    fun recordEpubJump(target: SharedReaderLocator?, currentLocator: SharedReaderLocator? = currentEpubJumpLocator()) = recordEpubJumpFn(target, currentLocator)
-    fun startTtsFromSelectionPaginated(baseCfi: String, startOffset: Int, chapterIndexOverride: Int? = null) = startTtsFromSelectionPaginatedFn(baseCfi, startOffset, chapterIndexOverride)
-    val onSearchLookup: (String)->Unit = { p0 -> onSearchLookupFn(p0) }
-    val onTranslateLookup: (String)->Unit = { p0 -> onTranslateLookupFn(p0) }
-    val onDictionaryLookup: (String)->Unit = { p0 -> onDictionaryLookupFn(p0) }
 
     /**
      * Writes back locators that a paginated surface corrected in place.
@@ -369,18 +346,10 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                             showBars = true
                                         }
                                     },
-                                    onWordSelectedForAiDefinition = { text ->
-                                        onDictionaryLookup(text)
-                                    },
-                                    onTranslate = { text ->
-                                        onTranslateLookup(text)
-                                    },
-                                    onSearch = { text ->
-                                        onSearchLookup(text)
-                                    },
-                                    onStartTtsFromSelection = { cfi, offset, chapterIndex ->
-                                        startTtsFromSelectionPaginated(cfi, offset, chapterIndex)
-                                    },
+                                    onWordSelectedForAiDefinition = onDictionaryLookup,
+                                    onTranslate = onTranslateLookup,
+                                    onSearch = onSearchLookup,
+                                    onStartTtsFromSelection = startTtsFromSelectionPaginated,
                                     userHighlights = userHighlights.filter { highlight ->
                                         highlight.chapterIndex in (currentChapterIndex - 1)..(currentChapterIndex + 1)
                                     },
@@ -552,17 +521,11 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                         }
                                     }
                                 },
-                                onWordSelectedForAiDefinition = { text ->
-                                    onDictionaryLookup(text)
-                                },
-                                onTranslate = { text ->
-                                    onTranslateLookup(text)
-                                },
-                                onSearch = { text ->
-                                    onSearchLookup(text)
-                                },
+                                onWordSelectedForAiDefinition = onDictionaryLookup,
+                                onTranslate = onTranslateLookup,
+                                onSearch = onSearchLookup,
                                 onStartTtsFromSelection = { cfi, offset ->
-                                    startTtsFromSelectionPaginated(cfi, offset)
+                                    startTtsFromSelectionPaginated(cfi, offset, null)
                                 },
                                 userHighlights = userHighlights.filter { highlight ->
                                     val currentChapter = currentChapterInPaginatedMode() ?: return@filter false
