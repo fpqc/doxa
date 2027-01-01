@@ -89,7 +89,7 @@
             android:excludeFromRecents="true"
             android:launchMode="standard" />
 
-        <!-- Trampoline only: it forwards and finishes inside onCreate. -->
+        <!-- Resolve provider metadata off the UI thread, forward the request and finish. -->
         <activity
             android:name=".ExternalFileOpenRouterActivity"
             android:exported="true"

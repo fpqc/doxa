@@ -5,6 +5,13 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.github.fpqc.doxa.shared.MobileExternalOpenAction
 import io.github.fpqc.doxa.shared.ExternalDocumentOpenMode
 import io.github.fpqc.doxa.shared.mobileExternalOpenAction
@@ -37,6 +44,11 @@ object ExternalFileOpenRouteDecider {
      * normalization succeeds.
      */
     fun openModeForIntent(sourceIntent: Intent, context: Context? = null): ExternalDocumentOpenMode? {
+        // A lone VIEW data URI always takes the single route, including the fallback.
+        // Leave provider queries to the importer in this common case.
+        if (sourceIntent.action == Intent.ACTION_VIEW && sourceIntent.data != null &&
+            sourceIntent.clipData == null && !sourceIntent.hasExtra(Intent.EXTRA_STREAM)
+        ) return ExternalDocumentOpenMode.OPEN_SINGLE
         val normalizedMode = ExternalDocumentIntentMapper
             .map(sourceIntent, context)
             ?.request
@@ -74,24 +86,36 @@ object ExternalFileOpenRouteDecider {
     }
 }
 
-class ExternalFileOpenRouterActivity : Activity() {
+class ExternalFileOpenRouterActivity : ComponentActivity() {
+    private var routing: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         routeExternalOpen(intent)
-        finish()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         routeExternalOpen(intent)
-        finish()
     }
 
-    private fun routeExternalOpen(sourceIntent: Intent?) {
-        if (sourceIntent == null) return
-        val openMode = ExternalFileOpenRouteDecider.openModeForIntent(sourceIntent, this)
-            ?: return
-        routeIntent(sourceIntent, openMode = openMode)
+    private fun routeExternalOpen(source: Intent) {
+        routing?.cancel()
+        routing = lifecycleScope.launch {
+            try {
+                val mode = withContext(Dispatchers.IO) {
+                    ExternalFileOpenRouteDecider.openModeForIntent(source, this@ExternalFileOpenRouterActivity)
+                }
+                if (mode != null && !isFinishing) routeIntent(source, mode)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: RuntimeException) {
+                Timber.w(failure, "External open failed")
+                Toast.makeText(this@ExternalFileOpenRouterActivity, R.string.error_external_open_failed, Toast.LENGTH_LONG).show()
+            }
+            finish()
+        }
     }
 
     private fun routeIntent(sourceIntent: Intent, openMode: ExternalDocumentOpenMode) {
@@ -113,17 +137,7 @@ class ExternalFileOpenRouterActivity : Activity() {
                 addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
             }
         }
-        try {
-            startActivity(targetIntent)
-        } catch (error: RuntimeException) {
-            // The try covers only startActivity: SecurityException when the
-            // sender shared a content URI without granting read access (some
-            // FileProvider shares omit the grant), or ActivityNotFoundException
-            // in a broken configuration. There is nothing to open, so tell the
-            // user instead of crashing the launch; the callers still finish().
-            Timber.w(error, "External open failed for ${sourceIntent.data}")
-            Toast.makeText(this, R.string.error_external_open_failed, Toast.LENGTH_LONG).show()
-        }
+        startActivity(targetIntent)
     }
 }
 

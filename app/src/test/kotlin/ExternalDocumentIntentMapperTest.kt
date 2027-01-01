@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa
 
 import android.content.ClipData
+import android.content.ContentResolver
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import io.github.fpqc.doxa.shared.ExternalDocumentOpenMode
@@ -12,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class ExternalDocumentIntentMapperTest {
@@ -88,6 +91,33 @@ class ExternalDocumentIntentMapperTest {
             listOf(ExternalDocumentRejectionReason.UNSUPPORTED),
             result?.rejections?.map { it.reason },
         )
+    }
+
+    @Test
+    fun `single data view routes without consulting the provider`() {
+        val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+            override fun getContentResolver(): ContentResolver = error("Routing must not query the provider")
+        }
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse("content://books/opaque-id"))
+
+        assertEquals(
+            ExternalDocumentOpenMode.OPEN_SINGLE,
+            ExternalFileOpenRouteDecider.openModeForIntent(view, context),
+        )
+    }
+
+    @Test
+    fun `additional streams and clips still make view and send batches`() {
+        val first = Uri.parse("content://books/one.pdf")
+        val second = Uri.parse("content://books/two.pdf")
+        for (action in listOf(Intent.ACTION_VIEW, Intent.ACTION_SEND)) {
+            val view = Intent(action).setDataAndType(first, "application/pdf")
+            val stream = Intent(view).putExtra(Intent.EXTRA_STREAM, second)
+            val clip = Intent(view).apply { clipData = ClipData.newRawUri("books", second) }
+
+            assertEquals(ExternalDocumentOpenMode.IMPORT_BATCH, ExternalFileOpenRouteDecider.openModeForIntent(stream))
+            assertEquals(ExternalDocumentOpenMode.IMPORT_BATCH, ExternalFileOpenRouteDecider.openModeForIntent(clip))
+        }
     }
 
     @Test
