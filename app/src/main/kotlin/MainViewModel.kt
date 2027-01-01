@@ -996,11 +996,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         val cleanTagId = tagId.trim().takeIf { it.isNotBlank() } ?: return
         viewModelScope.launch {
             libraryMutationController.deleteTag(cleanTagId)
-            val projectedFilters = uiState.value.libraryFilters
-            val currentFilters = _internalState.value.libraryFilters
-            val filtersToUpdate = if (cleanTagId in projectedFilters.tagIds) projectedFilters else currentFilters
-            if (cleanTagId in filtersToUpdate.tagIds) {
-                updateLibraryFilters(filtersToUpdate.copy(tagIds = filtersToUpdate.tagIds - cleanTagId))
+            // Deletion suspends. A WhileSubscribed projection can predate changes made during the write.
+            val current = _internalState.value.libraryFilters
+            if (cleanTagId in current.tagIds) {
+                updateLibraryFilters(current.copy(tagIds = current.tagIds - cleanTagId))
             }
         }
     }
@@ -2023,6 +2022,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         prefs.edit { putStringSet(if (isHome) KEY_PINNED_HOME else KEY_PINNED_LIBRARY, pinsToPersist) }
     }
 
+    @androidx.annotation.MainThread
     fun updateLibraryFilters(filters: LibraryFilters) {
         val sanitizedFilters = filters.copy(
             fileTypes = filters.fileTypes.filterTo(mutableSetOf()) { it in ANDROID_READABLE_FILE_TYPES }

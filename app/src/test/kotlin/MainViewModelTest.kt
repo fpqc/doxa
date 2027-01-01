@@ -1220,6 +1220,36 @@ class MainViewModelTest {
     }
 
     @Test
+    fun deletingATagWhileFiltersChangeUsesCurrentFiltersWithoutAnActiveProjection() = runTest(testDispatcher) {
+        val stale = setOf("favorite", "old")
+        prefsStringSets[KEY_FILTER_TAG_IDS] = stale
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val resume = kotlinx.coroutines.CompletableDeferred<Unit>()
+        coEvery { anyConstructed<AndroidLibraryMutationStore>().deleteTag("favorite") } coAnswers {
+            entered.complete(Unit)
+            resume.await()
+        }
+        val restored = TestMainViewModel(mockApplication)
+        try {
+            restored.deleteTag("favorite")
+            entered.await()
+            val current = LibraryFilters(fileTypes = setOf(FileType.PDF), tagIds = setOf("favorite", "new"))
+            restored.updateLibraryFilters(current)
+            // No UI collector. WhileSubscribed still holds the initial snapshot.
+            assertEquals(stale, restored.uiState.value.libraryFilters.tagIds)
+            resume.complete(Unit)
+            advanceUntilIdle()
+            verify { mockEditor.putStringSet(KEY_FILTER_TAG_IDS, setOf("new")) }
+            verify(exactly = 0) { mockEditor.putStringSet(KEY_FILTER_TAG_IDS, setOf("old")) }
+            val updated = restored.uiState.first { it.libraryFilters.tagIds != stale }
+            assertEquals(current.copy(tagIds = setOf("new")), updated.libraryFilters)
+        } finally {
+            resume.complete(Unit)
+            restored.clearForTest()
+        }
+    }
+
+    @Test
     fun `deleteTag deletes tag and removes it from persisted filters`() = runTest(testDispatcher) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
