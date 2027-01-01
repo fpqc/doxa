@@ -279,7 +279,7 @@ internal class EpubSearchSession(
         useSlider: Boolean,
         position: () -> OverviewPagePosition?,
         current: () -> ReaderLocator?,
-        saveSlider: (EpubOverviewReturn) -> Unit,
+        saveSlider: (EpubOverviewReturn, Locator?) -> Unit,
         record: (ReaderLocator?, ReaderLocator?) -> Unit,
         finish: () -> Unit,
     ) = whenSettled(index) {
@@ -287,8 +287,7 @@ internal class EpubSearchSession(
         if (!atOrigin) {
             if (useSlider && marker != null) {
                 if (marker.position != position()) {
-                    marker.anchor = origin?.toAndroidLocatorOrNull()
-                    saveSlider(marker)
+                    saveSlider(marker, origin?.toAndroidLocatorOrNull())
                 }
             } else {
                 record(landing?.takeUnless { dragged } ?: current(), origin)

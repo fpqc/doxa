@@ -27,16 +27,20 @@ internal class EpubOverviewOrigin(
     val marker: EpubOverviewReturn,
     private val layout: Any,
     private val locator: Locator?,
+    private val fromSearch: Boolean = false,
 ) {
     // Search can supply a more precise origin, even within the current layout.
-    private val fromSearch = marker.anchor != null
     fun needsResolution(currentLayout: Any) = layout !== currentLayout || fromSearch
 
     suspend fun resolve(book: BookPaginator?): Int? = locator?.let { book?.findStablePageForLocator(it) }
 }
 
 internal class EpubOverviewReturn(val position: OverviewPagePosition) {
-    var anchor: Locator? = null
+    // A thumbnail may be shared by several visits. Only the visit initiated by
+    // this search owns its exact text anchor.
+    fun jumpOrigin(layout: Any, searchAnchor: Locator? = null) =
+        EpubOverviewOrigin(this, layout, searchAnchor, fromSearch = searchAnchor != null)
+
     var thumbnail by mutableStateOf<ImageBitmap?>(null)
         private set
 

@@ -919,9 +919,9 @@ internal fun EpubReaderHost(
         val page = nativeVerticalLocation?.compatPageIndex ?: nativeVerticalCurrentPage
         remember(readerCacheBookId, paginator, page) { EpubOverviewReturn(OverviewPagePosition(0, page)) }
     } else null
-    fun setSliderJumpOrigin(origin: EpubOverviewReturn) {
+    fun setSliderJumpOrigin(origin: EpubOverviewReturn, searchAnchor: Locator? = null) {
         historyVisit.dismiss()
-        visitOrigin = EpubOverviewOrigin(origin, overviewLayout, origin.anchor)
+        visitOrigin = origin.jumpOrigin(overviewLayout, searchAnchor)
     }
     val useSliderReturn = currentRenderMode == RenderMode.PAGINATED
     // A touch interrupting a fling updates settledPage. Only thumbnail and jump
