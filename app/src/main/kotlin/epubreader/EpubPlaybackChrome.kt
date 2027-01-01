@@ -41,6 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.paginatedreader.LocatorConverter
+import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import io.github.fpqc.doxa.shared.ui.SharedEpubSliderRowHeight
 import io.github.fpqc.doxa.shared.ui.SharedMobileNowListeningBarHost
@@ -78,19 +82,24 @@ internal fun BoxScope.EpubSpeechControls(
     isTtsSessionActive: Boolean,
     prefs: EpubReaderReadingPrefsState,
     motionPolicy: ReaderMotionPolicy,
-    showBars: Boolean,
+    viewport: EpubViewport,
     bottomChromePadding: Dp,
     floatingPageInfo: Boolean,
     pageInfoBarHeight: Dp,
     epubSliderChromeVisible: Boolean,
     markerInset: Dp,
     narration: EpubNarration?,
-    narrator: String?,
-    speechReturn: @Composable BoxScope.() -> Unit,
+    book: EpubBook,
+    bookId: String,
+    pendingSource: Int?,
+    returnBlocked: Boolean,
+    verticalLocation: State<NativeVerticalLocation?>,
+    locatorConverter: LocatorConverter,
     onSyncChange: (Boolean) -> Unit,
     applySync: (SyncEvent) -> Unit,
     openSettings: () -> Unit,
 ) {
+    val showBars = viewport.showBars
     val context = LocalContext.current
     val ttsState by speechState
     val syncSpeechOnTurn by speechFollow.syncState
@@ -152,10 +161,22 @@ internal fun BoxScope.EpubSpeechControls(
         )
     }
 
-    speechReturn()
+    val chapter = ttsState.returnChapter(bookId, book.title, pendingSource, syncSpeechOnTurn, returnBlocked)
+    val cfi = ttsState.sourceCfi
+    if (isTtsSessionActive && chapter != null && cfi != null) {
+        EpubSpeechReturn(
+            showBars, chapter, cfi, ttsState.startOffsetInSource, ttsState.currentText.orEmpty(),
+            viewport.currentRenderMode == RenderMode.PAGINATED, viewport.isTwoPageSpread,
+            viewport.paginatedPagerState, viewport.paginator, verticalLocation,
+            { locatorConverter.getLocatorFromCfi(book, chapter, cfi) },
+        ) {
+            speechFollow.returnToSpeech()
+            viewport.showBars = false
+        }
+    }
 
     EpubNarrationBar(
-        narration, narrator,
+        narration, book.mediaOverlays.narrator,
         showBars, motionPolicy.reduceMotion,
         Modifier.align(BiasAlignment(1f, 1f))
             .animatedPadding(bottom = mediaOverlayBottomPadding)
@@ -198,4 +219,15 @@ internal fun BoxScope.EpubListenControls(
                 bottom = (if (showBars) bottomChromePadding else bottomPadding) + 12.dp,
             ),
     )
+}
+
+internal fun TtsState.returnChapter(
+    id: String,
+    title: String,
+    pendingSource: Int?,
+    sync: Boolean,
+    blocked: Boolean,
+): Int? {
+    if (sync || blocked || sessionEndedByStop || sessionFinished || !isReaderSpeechFor(id, title)) return null
+    return chapterIndex ?: pendingSource
 }

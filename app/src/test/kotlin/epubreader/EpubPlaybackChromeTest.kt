@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import io.github.fpqc.doxa.shared.SharedListeningActivity
 import io.github.fpqc.doxa.shared.SharedNowListeningBarState
 import io.github.fpqc.doxa.tts.TtsController
+import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,6 +18,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EpubPlaybackChromeTest {
+    @Test fun speechReturnOnlyUsesThePendingSourceForTheCurrentActiveBook() {
+        val speech = TtsState(playbackSource = "READER", bookId = "one", bookTitle = "Book", sourceCfi = "a")
+        fun TtsState.target(sync: Boolean = false, blocked: Boolean = false) =
+            returnChapter("one", "Book", 7, sync, blocked)
+
+        assertEquals(7, speech.target())
+        assertEquals(0, speech.copy(chapterIndex = 0).target())
+        assertNull(speech.copy(bookId = "another").target())
+        assertNull(speech.copy(sessionEndedByStop = true).target())
+        assertNull(speech.copy(sessionFinished = true).target())
+        assertNull(speech.target(sync = true))
+        assertNull(speech.target(blocked = true))
+    }
+
     @Test fun syncedPauseRecordsHoldBeforeTransportAndResumeGoesThroughSyncOnly() {
         val transport = mockk<TtsController>()
         val actions = mutableListOf<Any>()

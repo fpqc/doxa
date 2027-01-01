@@ -1611,24 +1611,6 @@ internal fun EpubReaderHost(
             )
         }
     ) {
-        val speechReturn: @Composable BoxScope.() -> Unit = {
-            val chapter = activeSpeechSource()
-            val cfi = ttsState.sourceCfi
-            if (!syncSpeechOnTurn && isTtsSessionActive && isActiveReaderTtsForCurrentBook() &&
-                !searchState.isSearchActive && !navigation.showFormatAdjustmentBars &&
-                chapter != null && cfi != null && !ttsState.sessionEndedByStop && !ttsState.sessionFinished) {
-                EpubSpeechReturn(
-                    showBars, chapter, cfi, ttsState.startOffsetInSource, ttsState.currentText.orEmpty(),
-                    currentRenderMode == RenderMode.PAGINATED, isTwoPageSpread, paginatedPagerState, paginator,
-                    nativeVerticalLocationState,
-                    { locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi) },
-                ) {
-                    speechFollow.returnToSpeech()
-                    showBars = false
-                }
-            }
-        }
-
         // Only the reflow reader's own tab set, and never for a reflow view (see reflowSession).
         val textTabStrip: (@Composable () -> Unit)? = if (showTextTabs) {
             {
@@ -1981,9 +1963,11 @@ internal fun EpubReaderHost(
 
                 EpubSpeechControls(
                     ttsController, speechState, speechFollow, isTtsSessionActive,
-                    prefs, motionPolicy, showBars, bottomChromePadding,
+                    prefs, motionPolicy, viewport, bottomChromePadding,
                     floatingPageInfo, pageInfoBarHeight, epubSliderChromeVisible, markerInset,
-                    narration, epubBook.mediaOverlays.narrator, speechReturn,
+                    narration, epubBook, bookId, speechSession.pendingSource,
+                    searchState.isSearchActive || navigation.showFormatAdjustmentBars,
+                    nativeVerticalLocationState, locatorConverter,
                     onSyncChange = changePageSync,
                     applySync = applySync,
                     openSettings = { sheets.open(EpubSheet.Speech) },
