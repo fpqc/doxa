@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa.pdf
 
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
@@ -30,6 +32,9 @@ class PdfNavigationToolbarTest {
         pane.documentSaves = mockk()
         pane.ownsPaneGlobals = true
         pane.virtualPages = value(pages)
+        pane.initialScrollDone = value(true)
+        pane.pendingRestorePage = value(null)
+        pane.pendingPaginationSpreadRestorePage = mutableStateOf(null)
         pane.allAnnotations = value(emptyMap())
         pane.undoStack = mutableStateListOf()
         pane.redoStack = mutableStateListOf(HistoryAction.Add(1, stroke))
@@ -61,6 +66,35 @@ class PdfNavigationToolbarTest {
         assertEquals(7, pane.reflowTargetPage())
     }
 
+    @Test fun selectOrOpenDuringRestoreKeepsDisplayIndexEvenIfPagerShowsAnotherPage() = runTest {
+        val pane = pane()
+        pane.viewModel = mockk(relaxUnitFun = true)
+        pane.activeTabBookId = "book"
+        pane.currentBookId = value("book")
+        pane.tabStateMap = mutableStateMapOf()
+        pane.openTabs = listOf(mockk<RecentFileItem> { every { bookId } returns "other" })
+        pane.saveAllData = { Job().apply { complete() } }
+        pane.currentPage = 3
+        pane.pendingRestorePage = value(1)
+        pane.initialScrollDone = value(false)
+        pane.changeTab("other", PdfTabAction.SELECT)
+        yield()
+        verify(exactly = 1) { pane.viewModel.switchTab("other") }
+        assertEquals(1, pane.tabStateMap["book"])
+        assertEquals(7, pane.reflowTargetPage())
+
+        pane.initialScrollDone = value(true)
+        pane.pendingPaginationSpreadRestorePage.value = 0
+        pane.changeTab("new", PdfTabAction.OPEN)
+        yield()
+        verify(exactly = 1) { pane.viewModel.switchTab("new") }
+        assertEquals(0, pane.tabStateMap["book"])
+        pane.pendingPaginationSpreadRestorePage.value = null
+        pane.changeTab("other", PdfTabAction.SELECT)
+        yield()
+        assertEquals(3, pane.tabStateMap["book"])
+    }
+
     @Test fun closingLastTabChecksFocusAfterSave() = runTest {
         val pane = pane()
         pane.viewModel = mockk(relaxUnitFun = true)
@@ -70,7 +104,7 @@ class PdfNavigationToolbarTest {
         pane.saveAllData = { save }
         var exits = 0
         pane.onNavigateBack = { exits++ }
-        pane.changeTab("book", true)
+        pane.changeTab("book", PdfTabAction.CLOSE)
         yield()
         pane.ownsPaneGlobals = false
         save.complete()
@@ -78,7 +112,7 @@ class PdfNavigationToolbarTest {
         verify(exactly = 0) { pane.viewModel.closeTab(any()) }
         assertEquals(0, exits)
         pane.ownsPaneGlobals = true
-        pane.changeTab("book", true)
+        pane.changeTab("book", PdfTabAction.CLOSE)
         yield()
         verify(exactly = 1) { pane.viewModel.closeTab("book") }
         assertEquals(1, exits)

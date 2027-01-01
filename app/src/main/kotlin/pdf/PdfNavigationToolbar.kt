@@ -177,8 +177,8 @@ internal fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfNavig
         onShare = requestShare,
         onSaveCopy = requestSaveCopy,
         onPrint = onPrintDocument,
-        onTabClick = { changeTab(it, close = false) },
-        onTabClose = { changeTab(it, close = true) },
+        onTabClick = { changeTab(it, PdfTabAction.SELECT) },
+        onTabClose = { changeTab(it, PdfTabAction.CLOSE) },
         onNewTabClick = { if (ownsPaneGlobals) showNewTabSheet = true },
         onGenerateDemoAnnotations = { generateDemoInk() },
     )
@@ -308,11 +308,16 @@ private fun PdfViewerSurfaceState.generateDemoInk() {
     appendDemoInk(documentSaves, layout, page, DemoAnnotationGenerator.generateDemoAnnotations(page))
 }
 
-internal fun PdfViewerSurfaceState.reflowTargetPage(): Int {
+// The pager can still point at page zero (or the old spread) while restoring.
+private fun PdfViewerSurfaceState.navigationDisplayPage(): Int {
     val restored by initialScrollDone
     val pending by pendingRestorePage
+    return pdfPageToPersist(restored, pendingPaginationSpreadRestorePage.value ?: currentPage, pending)
+}
+
+internal fun PdfViewerSurfaceState.reflowTargetPage(): Int {
     val layout by virtualPages
-    return textPageForDisplay(layout, if (!restored && currentPage == 0) pending ?: 0 else currentPage)
+    return textPageForDisplay(layout, navigationDisplayPage())
 }
 
 private fun PdfViewerSurfaceState.reflow() {
@@ -329,19 +334,22 @@ private fun PdfViewerSurfaceState.reflow() {
     }
 }
 
-internal fun PdfViewerSurfaceState.changeTab(tabBookId: String, close: Boolean) {
+internal enum class PdfTabAction { SELECT, CLOSE, OPEN }
+
+internal fun PdfViewerSurfaceState.changeTab(tabBookId: String, action: PdfTabAction) {
     if (!ownsPaneGlobals) return
     val saves = documentSaves
     coroutineScope.launch {
         if (!ownsPaneGlobals || documentSaves !== saves) return@launch
         val selected = tabBookId == activeTabBookId
-        if (!close) {
+        if (action != PdfTabAction.CLOSE) {
             val active by currentBookId
-            active?.let { tabStateMap[it] = currentPage }
+            active?.let { tabStateMap[it] = navigationDisplayPage() }
         }
-        if (!close || selected) saveAllData(true).join()
-        if (!ownsPaneGlobals || documentSaves !== saves || openTabs.none { it.bookId == tabBookId }) return@launch
-        if (close) {
+        if (action != PdfTabAction.CLOSE || selected) saveAllData(true).join()
+        if (!ownsPaneGlobals || documentSaves !== saves) return@launch
+        if (action != PdfTabAction.OPEN && openTabs.none { it.bookId == tabBookId }) return@launch
+        if (action == PdfTabAction.CLOSE) {
             val last = selected && openTabs.size == 1
             viewModel.closeTab(tabBookId)
             if (last) onNavigateBack()

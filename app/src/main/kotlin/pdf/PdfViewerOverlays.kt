@@ -165,11 +165,9 @@ private fun PdfReaderDrawer(surfaceState: PdfViewerSurfaceState) {
     val openTabs = surfaceState.openTabs
     val activeTabBookId = surfaceState.activeTabBookId
     val viewModel = surfaceState.viewModel
-    val saveAllData = surfaceState.saveAllData
     val currentPage = surfaceState.currentPage
     val uiState = surfaceState.uiState
     val currentBookId by surfaceState.currentBookId
-    val onNavigateBack = surfaceState.onNavigateBack
     val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
     val pdfDocument by surfaceState.pdfDocument
     val displayMode by surfaceState.displayMode
@@ -184,7 +182,6 @@ private fun PdfReaderDrawer(surfaceState: PdfViewerSurfaceState) {
     val customHighlightColors by surfaceState.customHighlightColors
     val visibleUserHighlights = surfaceState.visibleUserHighlights
     var showNewTabSheet by surfaceState.showNewTabSheet
-    val tabStateMap = surfaceState.tabStateMap
     val canShowPdfTabs = surfaceState.canShowPdfTabs
     val flatTableOfContents by surfaceState.flatTableOfContents
     val navigateToPdfPage = surfaceState.navigateToPdfPage
@@ -224,23 +221,8 @@ private fun PdfReaderDrawer(surfaceState: PdfViewerSurfaceState) {
                     onDisplayPageSelected = { targetPage ->
                         navigateToPdfPage(targetPage, PdfNavigationReason.TABLE_OF_CONTENTS)
                     },
-                    onTabSelected = { tabBookId ->
-                        coroutineScope.launch {
-                            currentBookId?.let { tabStateMap[it] = currentPage }
-                            saveAllData(true).join()
-                            viewModel.switchTab(tabBookId)
-                        }
-                    },
-                    onTabClosed = { tabBookId ->
-                        coroutineScope.launch {
-                            val isSelected = tabBookId == activeTabBookId
-                            if (isSelected) saveAllData(true).join()
-                            viewModel.closeTab(tabBookId)
-                            if (isSelected && openTabs.size == 1) {
-                                onNavigateBack()
-                            }
-                        }
-                    },
+                    onTabSelected = { surfaceState.changeTab(it, PdfTabAction.SELECT) },
+                    onTabClosed = { surfaceState.changeTab(it, PdfTabAction.CLOSE) },
                     onNewTabClick = {
                         coroutineScope.launch {
                             drawerState.close()
@@ -394,13 +376,8 @@ private fun PdfDocumentPrompts(surfaceState: PdfViewerSurfaceState) {
 private fun PdfNewTabPicker(surfaceState: PdfViewerSurfaceState) {
     val coroutineScope = surfaceState.coroutineScope
     val openTabs = surfaceState.openTabs
-    val viewModel = surfaceState.viewModel
-    val saveAllData = surfaceState.saveAllData
-    val currentPage = surfaceState.currentPage
     val uiState = surfaceState.uiState
-    val currentBookId by surfaceState.currentBookId
     var showNewTabSheet by surfaceState.showNewTabSheet
-    val tabStateMap = surfaceState.tabStateMap
     val sheetState = surfaceState.sheetState
 
     if (showNewTabSheet) {
@@ -445,12 +422,12 @@ private fun PdfNewTabPicker(surfaceState: PdfViewerSurfaceState) {
                                 },
                                 supportingContent = { file.author?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
                                 modifier = Modifier.clickable {
+                                    val saves = surfaceState.documentSaves
                                     coroutineScope.launch {
                                         sheetState.hide()
+                                        if (surfaceState.documentSaves !== saves) return@launch
                                         showNewTabSheet = false
-                                        currentBookId?.let { tabStateMap[it] = currentPage }
-                                        saveAllData(true).join()
-                                        viewModel.switchTab(file.bookId)
+                                        surfaceState.changeTab(file.bookId, PdfTabAction.OPEN)
                                     }
                                 }
                             )
