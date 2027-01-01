@@ -595,6 +595,28 @@ class LibraryStateProjectorTest {
     }
 
     @Test
+    fun tagEditsKeepTheSelectedBookAndRefreshItsTagsOnCacheHits() {
+        val book = recentFile("book")
+        val selected = ReaderScreenState(contextualActionItems = setOf(book))
+        val projector = LibraryStateProjector()
+        val favorite = tag("favorite", "Favorite")
+        val initial = LibraryProjectionInput(
+            selected, listOf(book), emptyList(), emptyList(), listOf(favorite), emptyList(),
+        )
+        val assigned = initial.copy(tagRefs = listOf(BookTagCrossRef(bookId = book.bookId, tagId = favorite.id)))
+        val renamed = assigned.copy(dbTags = listOf(tag("favorite", "To read")))
+        for (input in listOf(initial, assigned, renamed, initial)) {
+            val expectedTags = if (input.tagRefs.isEmpty()) emptyList() else input.dbTags
+            repeat(2) {
+                val result = projector.project(input)
+                assertEquals(setOf(book.bookId), result.libraryState.selectedBookIds)
+                assertEquals(book.bookId, result.contextualActionItems.single().bookId)
+                assertEquals(expectedTags, result.contextualActionItems.single().tags)
+            }
+        }
+    }
+
+    @Test
     fun `reusing a projection preserves live reader dialog and library fields`() {
         val book = recentFile("book")
         val state = ReaderScreenState(
