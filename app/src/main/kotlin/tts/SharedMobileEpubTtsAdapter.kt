@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -55,7 +56,10 @@ internal class SharedMobileEpubTtsAdapter(context: Context) : SharedMobileEpubLo
     private var activePlaybackSource: String? = null
     private var activeBookId: String? = null
     private var activeTotalChapters: Int = 0
-    private var previewEngine: TextToSpeech? = null
+    private val preview = VoicePreview<TextToSpeech>(
+        post = { action -> scope.launch(Dispatchers.Main) { action() } },
+        shutdown = TextToSpeech::shutdown,
+    )
     private var enumerationEngine: TextToSpeech? = null
 
     override var state by mutableStateOf(SharedMobileEpubLocalTtsState.IDLE)
@@ -228,21 +232,21 @@ internal class SharedMobileEpubTtsAdapter(context: Context) : SharedMobileEpubLo
     }
 
     override fun previewVoice(identifier: String?) {
-        previewEngine?.shutdown()
-        previewEngine = createTextToSpeechOrNull(appContext) { status ->
-            val engine = previewEngine ?: return@createTextToSpeechOrNull
-            if (status != TextToSpeech.SUCCESS) return@createTextToSpeechOrNull
+        if (!scope.isActive) return
+        preview.replace(create = { initialized ->
+            createTextToSpeechOrNull(appContext) { status -> initialized(status == TextToSpeech.SUCCESS) }
+        }) { engine, finished ->
             availableVoices = engine.selectableVoices(appContext)
             identifier?.let { id -> engine.voices?.firstOrNull { it.name == id } }?.let { engine.voice = it }
             engine.setSpeechRate(speechRate)
             engine.setPitch(speechPitch)
             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
-                override fun onDone(utteranceId: String?) = releasePreviewEngine()
+                override fun onDone(utteranceId: String?) = finished()
                 @Suppress("OVERRIDE_DEPRECATION")
-                override fun onError(utteranceId: String?) = releasePreviewEngine()
+                override fun onError(utteranceId: String?) = finished()
             })
-            engine.speak(previewSampleText, TextToSpeech.QUEUE_FLUSH, Bundle.EMPTY, PreviewId)
+            engine.speak(previewSampleText, TextToSpeech.QUEUE_FLUSH, Bundle.EMPTY, PreviewId) == TextToSpeech.SUCCESS
         }
     }
 
@@ -260,16 +264,10 @@ internal class SharedMobileEpubTtsAdapter(context: Context) : SharedMobileEpubLo
     }
 
     override fun release() {
-        releasePreviewEngine()
+        preview.release()
         releaseEnumerationEngine()
         controller.release()
         scope.cancel()
-    }
-
-    private fun releasePreviewEngine() {
-        val engine = previewEngine
-        previewEngine = null
-        engine?.shutdown()
     }
 
     private fun releaseEnumerationEngine() {
