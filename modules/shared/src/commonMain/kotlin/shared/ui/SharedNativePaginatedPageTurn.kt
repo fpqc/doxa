@@ -78,7 +78,7 @@ internal fun sharedPaginatedSlideDirection(
  * The curl always peels the outgoing sheet away regardless of reading
  * direction, and the fold itself mirrors (see [spreadPageCurlFold]), so a
  * curled turn keeps the logical index direction. Only a flat slide follows the
- * physical pager direction ([sharedPaginatedTransitionDirection]); mixing the
+ * physical pager direction ([sharedPaginatedSlideDirection]); mixing the
  * two made right-to-left turns curl the incoming page instead of the outgoing
  * one.
  */

@@ -461,8 +461,8 @@ class SharedNativePaginatedPageTurnTest {
         assertEquals(1, sharedPaginatedCurlTurnDirection(outgoingFirstPageIndex = 2, incomingFirstPageIndex = 3))
         assertEquals(-1, sharedPaginatedCurlTurnDirection(outgoingFirstPageIndex = 3, incomingFirstPageIndex = 2))
         // Flat slides still follow the physical pager direction.
-        assertEquals(1, sharedPaginatedTransitionDirection(2, 3, rightToLeftPagination = false))
-        assertEquals(-1, sharedPaginatedTransitionDirection(2, 3, rightToLeftPagination = true))
+        assertEquals(1, sharedPaginatedSlideDirection(1, rightToLeftPagination = false))
+        assertEquals(-1, sharedPaginatedSlideDirection(1, rightToLeftPagination = true))
     }
 
     @Test

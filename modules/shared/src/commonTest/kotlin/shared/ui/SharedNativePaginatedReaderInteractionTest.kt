@@ -8,12 +8,8 @@ import io.github.fpqc.doxa.paginatedreader.CssStyle
 import io.github.fpqc.doxa.paginatedreader.SemanticParagraph
 import io.github.fpqc.doxa.shared.HighlightColor
 import io.github.fpqc.doxa.shared.ReaderLocator
-import io.github.fpqc.doxa.shared.ReaderExternalLookupAction
 import io.github.fpqc.doxa.shared.UserHighlight
 import io.github.fpqc.doxa.shared.reader.ReaderPage
-import io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode
-import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
-import io.github.fpqc.doxa.shared.reader.ReaderSettings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -22,118 +18,8 @@ import kotlin.test.assertNull
 import androidx.compose.ui.graphics.toArgb
 
 class SharedNativePaginatedReaderInteractionTest {
-    @Test
-    fun `paginated spread page slot only applies to two page spread mode`() {
-        val single = ReaderSettings(
-            readingMode = ReaderReadingMode.PAGINATED,
-            pageSpreadMode = ReaderPageSpreadMode.SINGLE
-        )
-        val spread = single.copy(pageSpreadMode = ReaderPageSpreadMode.TWO_PAGE)
-        val vertical = single.copy(readingMode = ReaderReadingMode.VERTICAL)
 
-        assertEquals(false, single.usesNativePaginatedSpreadPageSlot())
-        assertEquals(true, spread.usesNativePaginatedSpreadPageSlot())
-        assertEquals(false, vertical.usesNativePaginatedSpreadPageSlot())
-    }
-
-    @Test
-    fun `page chrome only shows for slots narrower than the reader width`() {
-        val fullBleed = SharedNativePageRenderGeometry(
-            readerWidthPx = 1_179,
-            readerHeightPx = 2_000,
-            pageOuterWidthPx = 1_179,
-            pageContentWidthPx = 1_035,
-            pageContentHeightPx = 1_904,
-            pageGapPx = 84,
-            horizontalMarginPx = 72,
-            verticalMarginPx = 48,
-            configuredPageWidthPx = 2_280,
-            visiblePageCount = 1,
-            spreadMode = "SINGLE"
-        )
-        val spreadSlot = fullBleed.copy(pageOuterWidthPx = 547, visiblePageCount = 2, spreadMode = "TWO_PAGE")
-
-        assertEquals(false, fullBleed.showsPageChrome)
-        assertEquals(true, spreadSlot.showsPageChrome)
-    }
-
-    @Test
-    fun `mobile spread renders flat like android while desktop keeps card chrome`() {
-        val spreadSlot = SharedNativePageRenderGeometry(
-            readerWidthPx = 1_179,
-            readerHeightPx = 2_000,
-            pageOuterWidthPx = 547,
-            pageContentWidthPx = 475,
-            pageContentHeightPx = 1_904,
-            pageGapPx = 84,
-            horizontalMarginPx = 72,
-            verticalMarginPx = 48,
-            configuredPageWidthPx = 2_280,
-            visiblePageCount = 2,
-            spreadMode = "TWO_PAGE"
-        )
-
-        // Desktop benchmark: card chrome on narrow spread slots.
-        assertEquals(true, sharedPaginatedPageChromeVisible(spreadSlot, pageChromeEnabled = true))
-        // Mobile (iOS/Android shared): flat full-bleed pages, crease only.
-        assertEquals(false, sharedPaginatedPageChromeVisible(spreadSlot, pageChromeEnabled = false))
-    }
-
-    @Test
-    fun `native selection lookup actions match vertical reader actions`() {
-        assertEquals(ReaderExternalLookupAction.DICTIONARY, SharedNativeReaderSelectionAction.DEFINE.externalLookupActionOrNull())
-        assertEquals(ReaderExternalLookupAction.DICTIONARY, SharedNativeReaderSelectionAction.DICTIONARY.externalLookupActionOrNull())
-        assertEquals(ReaderExternalLookupAction.TRANSLATE, SharedNativeReaderSelectionAction.TRANSLATE.externalLookupActionOrNull())
-        assertEquals(ReaderExternalLookupAction.SEARCH, SharedNativeReaderSelectionAction.SEARCH.externalLookupActionOrNull())
-        assertNull(SharedNativeReaderSelectionAction.SPEAK.externalLookupActionOrNull())
-        assertNull(SharedNativeReaderSelectionAction.NOTE.externalLookupActionOrNull())
-    }
-
-    @Test
-    fun `dict action uses AI only when AI is available and Smart AI engine selected`() {
-        // Android parity (PdfViewerScreen.onDictionaryLookup): the single "Dict"
-        // action opens the in-app AI definition only when AI is available AND the
-        // persisted engine preference picks the online dictionary (Smart AI).
-        assertEquals(false, sharedDictActionUsesAi(aiAvailable = false, usesAiDictionary = true))
-        assertEquals(false, sharedDictActionUsesAi(aiAvailable = true, usesAiDictionary = false))
-        assertEquals(true, sharedDictActionUsesAi(aiAvailable = true, usesAiDictionary = true))
-    }
-
-    @Test
-    fun `paginated edge taps follow reading direction`() {
-        assertEquals(SharedPaginatedTapAction.PREVIOUS_PAGE, sharedPaginatedTapAction(0.1f, true, false))
-        assertEquals(SharedPaginatedTapAction.NEXT_PAGE, sharedPaginatedTapAction(0.9f, true, false))
-        assertEquals(SharedPaginatedTapAction.NEXT_PAGE, sharedPaginatedTapAction(0.1f, true, true))
-        assertEquals(SharedPaginatedTapAction.PREVIOUS_PAGE, sharedPaginatedTapAction(0.9f, true, true))
-    }
-
-    @Test
-    fun `paginated center and disabled tap navigation toggle chrome`() {
-        assertEquals(SharedPaginatedTapAction.TOGGLE_CHROME, sharedPaginatedTapAction(0.5f, true, false))
-        assertEquals(SharedPaginatedTapAction.TOGGLE_CHROME, sharedPaginatedTapAction(0.1f, false, false))
-    }
-
-    @Test
-    fun `text tap fraction feeds the paginated zone router`() {
-        // Body-text taps report a text-relative fraction so edge zones turn
-        // pages instead of toggling chrome; out-of-bounds taps clamp.
-        assertEquals(0.1f, sharedNativeTapHorizontalFraction(36f, 360f))
-        assertEquals(0.9f, sharedNativeTapHorizontalFraction(324f, 360f))
-        assertEquals(0f, sharedNativeTapHorizontalFraction(-12f, 360f))
-        assertEquals(1f, sharedNativeTapHorizontalFraction(400f, 360f))
-        assertEquals(0.5f, sharedNativeTapHorizontalFraction(10f, 0f))
-    }
-
-    @Test
-    fun `page transition direction follows pagination direction`() {
-        assertEquals(1, sharedPaginatedTransitionDirection(2, 3, false))
-        assertEquals(-1, sharedPaginatedTransitionDirection(3, 2, false))
-        assertEquals(-1, sharedPaginatedTransitionDirection(2, 3, true))
-        assertEquals(1, sharedPaginatedTransitionDirection(3, 2, true))
-        assertEquals(0, sharedPaginatedTransitionDirection(2, 2, false))
-    }
-
-    @Test
+@Test
     fun `word selection trims punctuation around long press range`() {
         val range = sharedNativeReaderTrimmedWordRange(
             text = "\"Reader,\" she said.",

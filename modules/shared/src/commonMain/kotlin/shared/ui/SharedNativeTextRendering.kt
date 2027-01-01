@@ -1,16 +1,12 @@
 package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -31,7 +27,6 @@ import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -54,10 +49,6 @@ import io.github.fpqc.doxa.paginatedreader.EpubChapterTextIndex
 import io.github.fpqc.doxa.paginatedreader.CssStyle
 import io.github.fpqc.doxa.paginatedreader.resolveReaderLineHeight
 import io.github.fpqc.doxa.paginatedreader.sharedPublicationLineHeight
-import io.github.fpqc.doxa.paginatedreader.nativeFlexColumnHorizontalAlignment
-import io.github.fpqc.doxa.paginatedreader.nativeFlexColumnVerticalArrangement
-import io.github.fpqc.doxa.paginatedreader.nativeFlexRowHorizontalArrangement
-import io.github.fpqc.doxa.paginatedreader.nativeFlexRowVerticalAlignment
 import io.github.fpqc.doxa.paginatedreader.MATH_PLACEHOLDER_CHAR
 import io.github.fpqc.doxa.paginatedreader.BlockStyle
 import io.github.fpqc.doxa.paginatedreader.BorderStyle
@@ -67,116 +58,14 @@ import io.github.fpqc.doxa.paginatedreader.SemanticTextBlock
 import io.github.fpqc.doxa.paginatedreader.isVerticalWriting
 import io.github.fpqc.doxa.paginatedreader.lineHeightWithRubyReserve
 import io.github.fpqc.doxa.paginatedreader.resolveReaderBlockFontFamily
-import io.github.fpqc.doxa.paginatedreader.flexMainAxisGap
 import io.github.fpqc.doxa.paginatedreader.isVisuallyHidden
 import io.github.fpqc.doxa.paginatedreader.resolveReaderBlockFontWeight
 import io.github.fpqc.doxa.shared.UserHighlight
-import io.github.fpqc.doxa.shared.reader.ReaderPage
 import io.github.fpqc.doxa.shared.reader.ReaderSettings
 import io.github.fpqc.doxa.shared.reader.sharedHeadingFontScale
 import io.github.fpqc.doxa.shared.reader.resolveSharedReaderFontFeatureSettings
 import io.github.fpqc.doxa.shared.reader.resolveSharedReaderTextAlign
 import kotlin.math.abs
-
-@Composable
-internal fun SharedSemanticTextView(
-    block: SemanticTextBlock,
-    page: ReaderPage,
-    modifier: Modifier,
-    imageContent: (@Composable (io.github.fpqc.doxa.paginatedreader.SemanticImage, Modifier) -> Unit)?,
-    background: Color,
-    foreground: Color,
-    searchQuery: String,
-    searchHighlight: Color,
-    highlights: List<UserHighlight>,
-    activeSelection: SharedNativeReaderTextSelection?,
-    selectionHighlight: Color,
-    fallbackTextAlign: TextAlign,
-    fallbackFontFamily: FontFamily,
-    settings: ReaderSettings,
-    fontWeight: FontWeight? = null,
-    onReaderTap: () -> Unit,
-    onReaderHorizontalTap: ((horizontalFraction: Float, touchY: Float) -> Unit)? = null,
-    immediateDragSelectEnabled: Boolean = true,
-    onSelectionChange: (SharedNativeReaderTextSelection?) -> Unit,
-    onSelectionGestureActiveChange: (Boolean) -> Unit,
-    onHighlightSelected: (String) -> Unit,
-    onLinkClicked: (SharedNativeReaderLinkClick) -> Unit,
-    selectionLayouts: MutableMap<String, SharedNativeTextLayoutInfo>,
-    onTextLaidOut: ((SharedNativeTextFit) -> Unit)? = null,
-    /** See [toAnnotatedString]. Null keeps the legacy per-block chain. */
-    chapterTextIndex: EpubChapterTextIndex? = null
-) {
-    val textStyle = block.renderedTextStyle(
-        settings = settings,
-        fallbackFontFamily = fallbackFontFamily,
-        fallbackTextAlign = fallbackTextAlign,
-        fontWeight = fontWeight,
-        background = background,
-        foreground = foreground
-    )
-    val textColor = textStyle.color.takeIf { it.isSpecified } ?: foreground
-    val inlineMathContent = block.sharedNativeInlineMathContents(
-        blockFontSizeSp = textStyle.fontSize.value,
-        imageContent = imageContent
-    )
-    SharedNativeInteractiveText(
-        text = block.toAnnotatedString(
-            query = searchQuery,
-                highlightColor = searchHighlight,
-                highlights = highlights,
-                activeSelection = activeSelection,
-                selectionHighlight = selectionHighlight,
-                fallbackTextAlign = fallbackTextAlign,
-                blockFontSizeSp = textStyle.fontSize.value,
-                chapterIndex = page.chapterIndex,
-            pageIndex = page.pageIndex,
-            blockCfi = block.cfi,
-            blockIndex = block.blockIndex,
-            blockCharOffset = block.startCharOffsetInSource,
-            background = background,
-            foreground = foreground,
-            isDarkTheme = settings.darkMode,
-            chapterTextIndex = chapterTextIndex
-        ),
-        page = page,
-        textBlock = SharedNativeTextBlockDescriptor(
-            chapterIndex = page.chapterIndex,
-            pageIndex = page.pageIndex,
-            blockIndex = block.blockIndex,
-            blockCharOffset = block.startCharOffsetInSource,
-            baseCfi = block.cfi,
-            textStartOffset = block.startCharOffsetInSource,
-            text = block.text
-        ),
-        textStartOffset = block.startCharOffsetInSource,
-        color = textColor,
-        modifier = modifier,
-        textAlign = resolveSharedReaderTextAlign(
-            cssTextAlign = block.style.paragraphStyle.textAlign,
-            fallbackTextAlign = fallbackTextAlign
-        ),
-        style = textStyle,
-        activeSelection = activeSelection,
-        onReaderTap = onReaderTap,
-        onReaderHorizontalTap = onReaderHorizontalTap,
-        immediateDragSelectEnabled = immediateDragSelectEnabled,
-        onSelectionChange = onSelectionChange,
-        onSelectionGestureActiveChange = onSelectionGestureActiveChange,
-        onHighlightSelected = onHighlightSelected,
-        onLinkClicked = onLinkClicked,
-        selectionLayouts = selectionLayouts,
-        onTextLaidOut = onTextLaidOut,
-        inlineContent = inlineMathContent,
-        fitLabel = SharedNativeTextFitLabel(
-            page = page,
-            blockIndex = block.blockIndex,
-            kind = block.sharedNativeKindName(),
-            sourceRange = block.sharedNativeSourceRangeLabel(),
-            textChars = block.text.length
-        )
-    )
-}
 
 @Composable
 internal fun SemanticTextBlock.renderedTextStyle(
@@ -761,18 +650,6 @@ internal fun Color.sharedNativeSafeLuminance(): Float {
     return if (isSpecified) luminance() else 0f
 }
 
-internal fun BlockStyle.sharedNativeFlexHorizontalArrangement(): Arrangement.Horizontal =
-    nativeFlexRowHorizontalArrangement(justifyContent, flexMainAxisGap)
-
-internal fun BlockStyle.sharedNativeFlexVerticalArrangement(): Arrangement.Vertical =
-    nativeFlexColumnVerticalArrangement(justifyContent, flexMainAxisGap)
-
-internal fun BlockStyle.sharedNativeFlexVerticalAlignment(): Alignment.Vertical =
-    nativeFlexRowVerticalAlignment(alignItems)
-
-internal fun BlockStyle.sharedNativeFlexHorizontalAlignment(): Alignment.Horizontal =
-    nativeFlexColumnHorizontalAlignment(alignItems)
-
 internal fun Color.sharedNativeThemeColor(
     isDarkTheme: Boolean,
     isBackground: Boolean,
@@ -916,73 +793,4 @@ internal fun String.sharedNativeInlineMathMetrics(fontSizeSp: Float): SharedNati
         widthSp = (widthEm * fontSizeSp).coerceAtLeast(4f),
         heightSp = (heightEm * fontSizeSp).coerceAtLeast(6f)
     )
-}
-
-
-/**
- * Draws one inline math SVG inside the text line. Uses the platform
- * `imageContent` renderer (Coil on Android) exactly like block-level math.
- */
-@OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
-@Composable
-internal fun SharedNativeInlineMathImage(
-    svg: String,
-    fontSizeSp: Float,
-    imageContent: (@Composable (io.github.fpqc.doxa.paginatedreader.SemanticImage, Modifier) -> Unit)?,
-    modifier: Modifier = Modifier
-) {
-    val metrics = svg.sharedNativeInlineMathMetrics(fontSizeSp)
-    if (imageContent == null) {
-        androidx.compose.foundation.layout.Box(modifier = modifier)
-        return
-    }
-    val image = remember(svg) {
-        val encoded = with(kotlin.io.encoding.Base64.Default) {
-            encode(svg.encodeToByteArray())
-        }
-        io.github.fpqc.doxa.paginatedreader.SemanticImage(
-            path = "data:image/svg+xml;base64,$encoded",
-            altText = null,
-            intrinsicWidth = metrics.widthSp,
-            intrinsicHeight = metrics.heightSp,
-            style = io.github.fpqc.doxa.paginatedreader.CssStyle(),
-            elementId = null,
-            cfi = null,
-            blockIndex = 0
-        )
-    }
-    imageContent(image, modifier)
-}
-
-/**
- * `id -> InlineTextContent` map for this block's inline math spans. The ids
- * match [sharedNativeInlineMathId] used while building the annotated string.
- */
-@Composable
-internal fun SemanticTextBlock.sharedNativeInlineMathContents(
-    blockFontSizeSp: Float,
-    imageContent: (@Composable (io.github.fpqc.doxa.paginatedreader.SemanticImage, Modifier) -> Unit)?
-): Map<String, InlineTextContent> {
-    return remember(spans, blockFontSizeSp, imageContent) {
-        val map = mutableMapOf<String, InlineTextContent>()
-        spans.forEachIndexed { index, span ->
-            val svg = span.mathSvg?.takeIf(String::isNotBlank) ?: return@forEachIndexed
-            val metrics = svg.sharedNativeInlineMathMetrics(blockFontSizeSp)
-            map[sharedNativeInlineMathId(index)] = InlineTextContent(
-                placeholder = Placeholder(
-                    width = metrics.widthSp.sp,
-                    height = metrics.heightSp.sp,
-                    placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
-                )
-            ) { _ ->
-                SharedNativeInlineMathImage(
-                    svg = svg,
-                    fontSizeSp = blockFontSizeSp,
-                    imageContent = imageContent,
-                    modifier = Modifier
-                )
-            }
-        }
-        map
-    }
 }
