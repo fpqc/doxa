@@ -6,10 +6,13 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 
 private data class SpeechBubbleCacheKey(
     val documentId: String,
@@ -29,9 +32,9 @@ internal class SpeechBubbleCache(
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher,
 ) {
-    private val speechBubbleCacheMutex = Mutex()
+    private val registration = Any()
     private val speechBubbleCache = ConcurrentHashMap<SpeechBubbleCacheKey, List<CachedSpeechBubble>>()
-    private val speechBubbleDetectionJobs = ConcurrentHashMap<SpeechBubbleCacheKey, Deferred<List<CachedSpeechBubble>>>()
+    private val speechBubbleDetectionJobs = mutableMapOf<SpeechBubbleCacheKey, Deferred<List<CachedSpeechBubble>>>()
 
     private fun normalizeSpeechBubbles(
         bubbles: List<SpeechBubble>,
@@ -97,18 +100,27 @@ internal class SpeechBubbleCache(
             return scaleCachedSpeechBubbles(cachedBeforeLock, bitmap.width, bitmap.height)
         }
 
+        var suppliedImage = false
         val detectionJob: Deferred<List<CachedSpeechBubble>>
-        speechBubbleCacheMutex.withLock {
+        synchronized(registration) {
             val cachedInsideLock = speechBubbleCache[key]
             if (cachedInsideLock != null) {
                 detectionJob = CompletableDeferred(cachedInsideLock)
             } else {
-                detectionJob = speechBubbleDetectionJobs[key] ?: scope.async(dispatcher) {
+                // Register before starting, even on an immediate dispatcher. The deferred
+                // itself identifies this generation of the page across clear/reload.
+                detectionJob = speechBubbleDetectionJobs[key] ?: scope.async(dispatcher, start = CoroutineStart.LAZY) {
                     val detected = detect()
+                    ensureActive()
                     val normalized = normalizeSpeechBubbles(detected, bitmap.width, bitmap.height)
-                    speechBubbleCache[key] = normalized
+                    synchronized(registration) {
+                        if (speechBubbleDetectionJobs[key] === coroutineContext.job) {
+                            speechBubbleCache[key] = normalized
+                        }
+                    }
                     normalized
                 }.also { job ->
+                    suppliedImage = true
                     speechBubbleDetectionJobs[key] = job
                 }
             }
@@ -117,10 +129,13 @@ internal class SpeechBubbleCache(
         val cached = try {
             detectionJob.await()
         } finally {
-            speechBubbleCacheMutex.withLock {
-                val activeJob = speechBubbleDetectionJobs[key]
-                if (activeJob === detectionJob && detectionJob.isCompleted) {
-                    speechBubbleDetectionJobs.remove(key)
+            // The detector runs in the cache scope. Its caller may recycle the input
+            // as soon as get exits, even after cancellation. Only the request that
+            // supplied the bitmap needs to wait for its last reader.
+            if (suppliedImage) {
+                if (!detectionJob.isCompleted) withContext(NonCancellable) { detectionJob.join() }
+                synchronized(registration) {
+                    if (speechBubbleDetectionJobs[key] === detectionJob) speechBubbleDetectionJobs.remove(key)
                 }
             }
         }
@@ -129,8 +144,10 @@ internal class SpeechBubbleCache(
     }
 
     fun clear() {
-        speechBubbleCache.clear()
-        speechBubbleDetectionJobs.values.forEach { it.cancel() }
-        speechBubbleDetectionJobs.clear()
+        val retired = synchronized(registration) {
+            speechBubbleCache.clear()
+            speechBubbleDetectionJobs.values.toList().also { speechBubbleDetectionJobs.clear() }
+        }
+        retired.forEach { it.cancel() }
     }
 }
