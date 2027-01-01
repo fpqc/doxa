@@ -3,30 +3,30 @@ package io.github.fpqc.doxa
 import android.content.Intent
 import io.github.fpqc.doxa.shared.ExternalDocumentOpenMode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExternalFileOpenRouteDeciderTest {
     @Test
-    fun `temporary behavior routes to temporary activity`() {
-        assertTrue(ExternalFileOpenRouteDecider.shouldOpenTemporary("TEMPORARY"))
+    fun `temporary behavior routes only a single document to the temporary activity`() {
         assertEquals(
             TemporaryExternalFileActivity::class.java,
-            ExternalFileOpenRouteDecider.targetActivityClass("TEMPORARY")
+            ExternalFileOpenRouteDecider.targetActivityClass("TEMPORARY", ExternalDocumentOpenMode.OPEN_SINGLE)
+        )
+        assertEquals(
+            MainActivity::class.java,
+            ExternalFileOpenRouteDecider.targetActivityClass("TEMPORARY", ExternalDocumentOpenMode.IMPORT_BATCH)
         )
     }
 
     @Test
     fun `existing behaviors route to main activity`() {
         listOf(null, "ASK", "KEEP", "COPY", "DELETE", "temporary", "unknown").forEach { behavior ->
-            assertFalse(ExternalFileOpenRouteDecider.shouldOpenTemporary(behavior))
-            assertEquals(
-                MainActivity::class.java,
-                ExternalFileOpenRouteDecider.targetActivityClass(behavior)
-            )
+            for (mode in ExternalDocumentOpenMode.entries) {
+                assertEquals(MainActivity::class.java, ExternalFileOpenRouteDecider.targetActivityClass(behavior, mode))
+            }
         }
     }
+
     @Test
     fun `internal forward keeps uri grants but drops source task flags`() {
         val sourceFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
@@ -48,19 +48,4 @@ class ExternalFileOpenRouteDeciderTest {
         )
     }
 
-    @Test
-    fun `temporary behavior only applies to single document handoffs`() {
-        assertTrue(
-            ExternalFileOpenRouteDecider.shouldOpenTemporarily(
-                externalFileBehavior = "TEMPORARY",
-                openMode = ExternalDocumentOpenMode.OPEN_SINGLE,
-            )
-        )
-        assertFalse(
-            ExternalFileOpenRouteDecider.shouldOpenTemporarily(
-                externalFileBehavior = "TEMPORARY",
-                openMode = ExternalDocumentOpenMode.IMPORT_BATCH,
-            )
-        )
-    }
 }

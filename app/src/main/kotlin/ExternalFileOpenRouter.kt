@@ -25,18 +25,6 @@ object ExternalFileOpenRouteDecider {
         Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
         Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
 
-    fun shouldOpenTemporary(externalFileBehavior: String?): Boolean {
-        return mobileExternalOpenAction(externalFileBehavior) == MobileExternalOpenAction.OPEN_TEMPORARY
-    }
-
-    fun shouldOpenTemporarily(
-        externalFileBehavior: String?,
-        openMode: ExternalDocumentOpenMode,
-    ): Boolean {
-        return openMode == ExternalDocumentOpenMode.OPEN_SINGLE &&
-            shouldOpenTemporary(externalFileBehavior)
-    }
-
     /**
      * Returns the normalized open mode for an external document intent. VIEW
      * retains its historical direct-data fallback when a provider omits or
@@ -62,11 +50,33 @@ object ExternalFileOpenRouteDecider {
         }
     }
 
-    fun targetActivityClass(externalFileBehavior: String?): Class<out Activity> {
-        return if (shouldOpenTemporary(externalFileBehavior)) {
+    fun targetActivityClass(
+        externalFileBehavior: String?,
+        openMode: ExternalDocumentOpenMode,
+    ): Class<out Activity> {
+        return if (openMode == ExternalDocumentOpenMode.OPEN_SINGLE &&
+            mobileExternalOpenAction(externalFileBehavior) == MobileExternalOpenAction.OPEN_TEMPORARY
+        ) {
             TemporaryExternalFileActivity::class.java
         } else {
             MainActivity::class.java
+        }
+    }
+
+    fun forwardIntent(
+        context: Context,
+        source: Intent,
+        behavior: String?,
+        openMode: ExternalDocumentOpenMode,
+    ): Intent {
+        val target = targetActivityClass(behavior, openMode)
+        val temporary = target == TemporaryExternalFileActivity::class.java
+        return Intent(source).apply {
+            flags = flagsForInternalForward(source.flags)
+            setClass(context, target)
+            // The caller's extras must agree with the destination we chose.
+            putExtra(EXTRA_TEMPORARY_EXTERNAL_OPEN, temporary)
+            if (temporary) addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
         }
     }
 
@@ -74,7 +84,7 @@ object ExternalFileOpenRouteDecider {
         // Forward only the URI grants. Anything else the sender set describes
         // the sender's own task (CLEAR_TOP, RESET_TASK_IF_NEEDED,
         // EXCLUDE_FROM_RECENTS, ...) and would be applied to our activity.
-        // NEW_TASK is re-added explicitly so the reader lands in Episteme's
+        // NEW_TASK is re-added explicitly so the reader lands in Doxa's
         // task by intent rather than relying on MainActivity's singleTask
         // launch mode implying it.
         //
@@ -121,23 +131,7 @@ class ExternalFileOpenRouterActivity : ComponentActivity() {
     private fun routeIntent(sourceIntent: Intent, openMode: ExternalDocumentOpenMode) {
         val prefs = getSharedPreferences("reader_user_prefs", Context.MODE_PRIVATE)
         val behavior = prefs.getString("external_file_behavior", "ASK")
-        val shouldOpenTemporarily = ExternalFileOpenRouteDecider.shouldOpenTemporarily(behavior, openMode)
-        val targetIntent = Intent(sourceIntent).apply {
-            flags = ExternalFileOpenRouteDecider.flagsForInternalForward(sourceIntent.flags)
-            setClass(
-                this@ExternalFileOpenRouterActivity,
-                if (shouldOpenTemporarily) {
-                    TemporaryExternalFileActivity::class.java
-                } else {
-                    MainActivity::class.java
-                }
-            )
-            if (shouldOpenTemporarily) {
-                putExtra(EXTRA_TEMPORARY_EXTERNAL_OPEN, true)
-                addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
-            }
-        }
-        startActivity(targetIntent)
+        startActivity(ExternalFileOpenRouteDecider.forwardIntent(this, sourceIntent, behavior, openMode))
     }
 }
 

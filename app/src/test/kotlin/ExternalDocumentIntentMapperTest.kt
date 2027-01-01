@@ -94,6 +94,26 @@ class ExternalDocumentIntentMapperTest {
     }
 
     @Test
+    fun `internal forward sets temporary state and recents from the selected destination`() {
+        val context = RuntimeEnvironment.getApplication()
+        val uri = Uri.parse("content://books/one.pdf")
+        for (mode in ExternalDocumentOpenMode.entries) {
+            val temporary = mode == ExternalDocumentOpenMode.OPEN_SINGLE
+            val source = Intent(Intent.ACTION_VIEW, uri)
+                .putExtra(EXTRA_TEMPORARY_EXTERNAL_OPEN, !temporary)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+            val result = ExternalFileOpenRouteDecider.forwardIntent(context, source, "TEMPORARY", mode)
+            val expected = if (temporary) TemporaryExternalFileActivity::class.java else MainActivity::class.java
+            assertEquals(expected.name, result.component?.className)
+            assertEquals(temporary, result.getBooleanExtra(EXTRA_TEMPORARY_EXTERNAL_OPEN, !temporary))
+            assertEquals(temporary, result.flags and Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS != 0)
+            assertTrue(result.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+            assertEquals(uri, result.data)
+            assertEquals(!temporary, source.getBooleanExtra(EXTRA_TEMPORARY_EXTERNAL_OPEN, temporary))
+        }
+    }
+
+    @Test
     fun `single data view routes without consulting the provider`() {
         val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
             override fun getContentResolver(): ContentResolver = error("Routing must not query the provider")
