@@ -3,10 +3,17 @@ package io.github.fpqc.doxa.epubreader
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.paginatedreader.OverviewSpline
+import io.github.fpqc.doxa.paginatedreader.IPaginator
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
@@ -113,6 +120,20 @@ class PaginatedJump internal constructor(
     // Let that animation finish. A different target takes over via the pager scroll mutex.
     internal suspend fun redirectOverview(target: Int) {
         if (target != sliderTarget) toSpread(target)
+    }
+
+    // A spread index may still exist after rotation but refer to a different passage.
+    // Only a tap that lands in its original layout can close overview and retarget speech.
+    @Composable
+    internal fun rememberOverviewSelection(layout: IPaginator?, close: (Int) -> Unit): (Int) -> Unit {
+        val scope = key(this, layout) { rememberCoroutineScope() }
+        val onLanding by rememberUpdatedState(close)
+        return { spread ->
+            scope.launch {
+                toSpread(spread)
+                if (isActive && spread in 0 until pager.pageCount && pager.currentPage == spread) onLanding(spread)
+            }
+        }
     }
 
     internal suspend fun toSpread(target: Int) = with(pager) {

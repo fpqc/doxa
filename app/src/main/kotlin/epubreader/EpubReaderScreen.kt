@@ -989,6 +989,14 @@ internal fun EpubReaderHost(
     val belowPaper = bottomChromePadding + SharedEpubSliderRowHeight + SharedEpubSliderMarkerHeight
     val captionCenter = readout.captionCenter(matches.preview, searchState.isSearchActive)
 
+    val selectOverviewPage = paginatedJump.rememberOverviewSelection(paginator) { spread ->
+        if (!showBars) return@rememberOverviewSelection
+        showBars = false
+        if (syncSpeechOnTurn && readerVisible()) {
+            applySync(SyncEvent.Close(SpeechPosition.Page(viewport.spreadToBookPage(spread)), selected = true))
+        }
+    }
+
     // Keep the render callbacks out of the already large scaffold content method.
     val renderSurfaces: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { paperInset ->
         val overviewChrome = remember(abovePaper, belowPaper, captionCenter, paperInset, effectiveBg,
@@ -1063,14 +1071,7 @@ internal fun EpubReaderHost(
                         canRead = { showBars && paginatedPagerState.currentPage == spread },
                         hideBars = { showBars = false },
                     )
-                } else scope.launch {
-                    paginatedJump.toSpread(spread)
-                    if (!showBars) return@launch
-                    showBars = false
-                    if (syncSpeechOnTurn && readerVisible()) {
-                        applySync(SyncEvent.Close(SpeechPosition.Page(viewport.spreadToBookPage(spread)), selected = true))
-                    }
-                }
+                } else selectOverviewPage(spread)
             } else null,
             turnReaderPage = { turnReaderPage(it, true) },
             onSyncToChunk = if (syncSpeechOnTurn && isTtsSessionActive && isActiveReaderTtsForCurrentBook()) {
