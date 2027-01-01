@@ -506,6 +506,7 @@ internal fun PdfVerticalReader(
         }
         val selectionDismissal = remember { PdfSelectionDismissal() }
         val drag = remember(documentKey) { PdfVerticalBoxDrag() }
+        DisposableEffect(drag) { onDispose { drag.cancel() } }
         val imeBottom = imeInsets.getBottom(density)
         val oneHandZoomDistancePx = with(density) {
             PDF_ONE_HAND_ZOOM_DRAG_DISTANCE_FOR_DOUBLE_DP.dp.toPx()
@@ -698,13 +699,16 @@ internal fun PdfVerticalReader(
                                     eraserToolThickness = eraserToolThickness,
                                     customHighlightColors = customHighlightColors,
                                     onPaletteClick = onPaletteClick,
-                                    onTextBoxDragStart = { box, localTopLeft, touchOffset ->
-                                        beginBoxDrag(drag, page, box, localTopLeft, touchOffset)
+                                    onTextBoxDragStart = { box, localTopLeft, _ ->
+                                        beginBoxDrag(drag, page, box, localTopLeft)
                                     },
                                     onTextBoxDrag = { delta -> drag.draggingBoxOffset += delta * cameraZoom },
                                     onTextBoxDragEnd = {
-                                        scope.launch { finishBoxDrag(drag, layoutInfo, density, onTextBoxMoved) }
+                                        drag.finish(scope) { id ->
+                                            finishBoxDrag(drag, id, layoutInfo, density, onTextBoxMoved)
+                                        }
                                     },
+                                    onTextBoxDragCancel = drag::cancel,
                                     draggingBoxId = drag.draggingBoxId,
                                     isBubbleZoomModeActive = isBubbleZoomModeActive,
                                     onDetectBubbles = onDetectBubbles
@@ -1351,7 +1355,6 @@ private fun PdfVerticalCamera.beginBoxDrag(
     page: PdfPageLayout,
     box: PdfTextBox,
     localTopLeft: Offset,
-    touchOffset: Offset,
 ) {
     val currentZoom = cameraZoom
     val panX = cameraPanX
@@ -1368,83 +1371,50 @@ private fun PdfVerticalCamera.beginBoxDrag(
     drag.draggingBoxPageHeight = page.height
 
     drag.draggingBoxOffset = Offset(boxScreenX, boxScreenY)
-    drag.draggingBoxTouchDelta = touchOffset * currentZoom
-    drag.draggingBoxId = box.id
+    drag.begin(box.id)
+}
+
+internal fun pdfVerticalDropPage(
+    pages: List<PdfPageLayout>,
+    screenTop: Float,
+    documentHeight: Float,
+    panY: Float,
+    zoom: Float,
+): PdfPageLayout? {
+    if (!zoom.isFinite() || zoom <= 0f) return null
+    val center = (screenTop - panY) / zoom + documentHeight / 2f
+    // Nearest center picks the wrong page next to a much shorter sheet.
+    return pages.minByOrNull { page ->
+        abs(center - center.coerceIn(page.y, page.y + page.height))
+    }
+}
+
+internal fun pdfVerticalDropStart(origin: Float, fraction: Float, padding: Float): Float {
+    val room = (1f - fraction).coerceAtLeast(0f)
+    val inset = padding.coerceIn(0f, room / 2f)
+    return origin.coerceIn(inset, room - inset)
 }
 
 private suspend fun PdfVerticalCamera.finishBoxDrag(
     drag: PdfVerticalBoxDrag,
+    id: String,
     layoutInfo: List<PdfPageLayout>,
     density: Density,
     onTextBoxMoved: (String, Int, Rect) -> Unit,
 ) {
-    val boxCenterY =
-        drag.draggingBoxOffset.y + drag.draggingBoxSize.height / 2f
-    val currentZoom = cameraZoom
-    val panY = cameraPanY
-    val docY = (boxCenterY - panY) / currentZoom
-
-    val targetPage = layoutInfo.minByOrNull {
-        val pageCenter = it.y + (it.height / 2f)
-        abs(docY - pageCenter)
+    val zoom = cameraZoom
+    val start = drag.draggingBoxOffset
+    val size = drag.draggingBoxSize
+    val page = pdfVerticalDropPage(layoutInfo, start.y, size.height, cameraPanY, zoom) ?: return
+    if (page.widthPx <= 0 || page.heightPx <= 0) return
+    val width = (size.width / page.width).coerceIn(0f, 1f)
+    val height = (size.height / page.height).coerceIn(0f, 1f)
+    val padding = with(density) { 12.dp.toPx() } / zoom
+    val x = pdfVerticalDropStart((start.x - cameraPanX) / zoom / page.width, width, padding / page.width)
+    val y = pdfVerticalDropStart(((start.y - cameraPanY) / zoom - page.y) / page.height, height, padding / page.height)
+    val target = Offset(cameraPanX + x * page.width * zoom, cameraPanY + (page.y + y * page.height) * zoom)
+    Animatable(0f).animateTo(1f) {
+        drag.draggingBoxOffset = lerp(start, target, value)
     }
-
-    if (targetPage != null && drag.draggingBoxId != null) {
-        val panX = cameraPanX
-        val pageScreenY = targetPage.y * currentZoom + panY
-
-        val paddingPx = with(density) { 12.dp.toPx() }
-        val padRelW =
-            if (targetPage.width > 0) paddingPx / (targetPage.width * currentZoom) else 0f
-        val padRelH =
-            if (targetPage.height > 0) paddingPx / (targetPage.height * currentZoom) else 0f
-
-        val finalBoxX = drag.draggingBoxOffset.x - panX
-        val finalBoxY = drag.draggingBoxOffset.y - pageScreenY
-
-        val rawRelX =
-            (finalBoxX / currentZoom) / targetPage.width
-        val rawRelY =
-            (finalBoxY / currentZoom) / targetPage.height
-        val relW =
-            drag.draggingBoxSize.width / targetPage.width
-        val relH =
-            drag.draggingBoxSize.height / targetPage.height
-
-        val clampedW = relW.coerceAtMost(1f)
-        val clampedH = relH.coerceAtMost(1f)
-
-        val maxRelX =
-            (1f - clampedW - padRelW).coerceAtLeast(padRelW)
-        val maxRelY =
-            (1f - clampedH - padRelH).coerceAtLeast(padRelH)
-
-        val finalRelX = rawRelX.coerceIn(padRelW, maxRelX)
-        val finalRelY = rawRelY.coerceIn(padRelH, maxRelY)
-
-        val targetScreenX =
-            panX + (finalRelX * targetPage.width * currentZoom)
-        val targetScreenY =
-            pageScreenY + (finalRelY * targetPage.height * currentZoom)
-        val targetOffset = Offset(targetScreenX, targetScreenY)
-
-        val startOffset = drag.draggingBoxOffset
-        Animatable(0f).animateTo(1f) {
-            drag.draggingBoxOffset =
-                lerp(startOffset, targetOffset, value)
-        }
-
-        val newBounds = Rect(
-            finalRelX,
-            finalRelY,
-            finalRelX + clampedW,
-            finalRelY + clampedH
-        )
-        onTextBoxMoved(
-            drag.draggingBoxId!!,
-            targetPage.index,
-            newBounds
-        )
-    }
-    drag.draggingBoxId = null
+    onTextBoxMoved(id, page.index, Rect(x, y, x + width, y + height))
 }

@@ -51,6 +51,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.ui.zIndex
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
@@ -72,10 +75,37 @@ internal class PdfVerticalInk {
 
 internal class PdfVerticalBoxDrag {
     var draggingBoxId by mutableStateOf<String?>(null)
+        private set
     var draggingBoxOffset by mutableStateOf(Offset.Zero)
     var draggingBoxSize by mutableStateOf(Size.Zero)
-    var draggingBoxTouchDelta by mutableStateOf(Offset.Zero)
     var draggingBoxPageHeight by mutableFloatStateOf(0f)
+    private var settling: Job? = null
+
+    fun begin(id: String) {
+        cancel()
+        draggingBoxId = id
+    }
+
+    fun cancel() {
+        val previous = settling
+        settling = null
+        draggingBoxId = null
+        previous?.cancel()
+    }
+
+    // A new gesture can begin even on the same box before the old snap animation ends.
+    fun finish(scope: CoroutineScope, drop: suspend (String) -> Unit) {
+        val id = draggingBoxId ?: return
+        if (settling != null) return
+        val task = scope.launch { drop(id) }
+        settling = task
+        task.invokeOnCompletion {
+            if (settling === task) {
+                settling = null
+                draggingBoxId = null
+            }
+        }
+    }
 }
 
 @Composable
