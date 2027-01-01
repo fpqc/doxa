@@ -3091,44 +3091,24 @@ private fun PdfViewerScreenContent(
                 "startTts.mapped displayPage=$requestedDisplayPage pdfPage=$pageToRead " +
                     "totalDisplayPages=${surfaceState.totalDisplayPages}"
             )
-            var rawPageText: String? = null
-            var tempPage: ReaderPage? = null
-            var tempTextPage: ReaderTextPage? = null
-
-            try {
+            // PDFium highlights use offsets in the original, untrimmed text.
+            val rawPageText = try {
                 withContext(Dispatchers.IO) {
-                    Timber.d("TTS: Opening page $pageToRead for Pdfium text extraction.")
-                    tempPage = pdfDocument!!.openPage(pageToRead)
-                    tempTextPage = tempPage?.openTextPage()
-                    val charCount = tempTextPage?.textPageCountChars() ?: 0
-                    if (charCount > 0) {
-                        rawPageText = tempTextPage?.textPageGetText(0, charCount)?.trim()
-                        if (rawPageText.isNullOrBlank()) {
-                            Timber.d(
-                                "TTS: Pdfium extracted text but it's blank (charCount: $charCount)."
-                            )
-                        } else {
-                            Timber.d(
-                                "TTS: Text extracted via Pdfium (length: ${rawPageText.length})."
-                            )
+                    pdfDocument?.openPage(pageToRead)?.use { page ->
+                        page.openTextPage().use { text ->
+                            val count = text.textPageCountChars()
+                            if (count > 0) text.textPageGetText(0, count) else null
                         }
-                    } else {
-                        Timber.d(
-                            "TTS: No characters found by Pdfium (charCount is 0) for page $pageToRead."
-                        )
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.e(e, "TTS: Error extracting text via Pdfium for page $pageToRead")
-            } finally {
-                withContext(Dispatchers.IO) { tempTextPage?.close() }
+                null
             }
-
-            withContext(Dispatchers.IO) {
-                tempPage?.close()
-            }
-            if (rawPageText != null && rawPageText!!.isNotBlank()) {
-                val processedText = preprocessTextForTts(rawPageText!!)
+            if (!rawPageText.isNullOrBlank()) {
+                val processedText = preprocessTextForTts(rawPageText)
                 ttsPageData = TtsPageData(pageToRead, processedText)
                 ttsDisplayPageIndex = displayPageForTts
 

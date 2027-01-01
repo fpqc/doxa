@@ -28,9 +28,9 @@ object PdfTextProcessing {
                     if (isNewlineInsideHyphenatedWord(rawText, index)) {
                         removeTrailingHyphenFragment(cleanText, indexMap)
                     } else {
-                        val lastChar = cleanText.trimEnd().lastOrNull()
+                        val lastChar = cleanText.lastOrNull()
                         if (lastChar != null && lastChar !in ".?!" &&
-                            cleanText.isNotEmpty() && !cleanText.last().isWhitespace()
+                            !lastChar.isWhitespace()
                         ) {
                             cleanText.append(' ')
                             indexMap += index
@@ -44,7 +44,12 @@ object PdfTextProcessing {
                 }
             }
         }
-        return PdfProcessedText(cleanText.toString().trim(), indexMap)
+        val start = cleanText.indexOfFirst { !it.isWhitespace() }
+        if (start < 0) return PdfProcessedText("", emptyList())
+        val end = cleanText.indexOfLast { !it.isWhitespace() } + 1
+        if (end < indexMap.size) indexMap.subList(end, indexMap.size).clear()
+        if (start > 0) indexMap.subList(0, start).clear()
+        return PdfProcessedText(cleanText.substring(start, end), indexMap)
     }
 
     /**

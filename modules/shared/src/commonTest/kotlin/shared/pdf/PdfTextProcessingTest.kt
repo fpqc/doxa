@@ -5,6 +5,16 @@ import kotlin.test.assertEquals
 
 class PdfTextProcessingTest {
     @Test
+    fun `speech trims both ends without shifting the first or last highlight`() {
+        val raw = "  under-\r\nstanding well  \n"
+        val speech = PdfTextProcessing.preprocessForTts(raw)
+        assertEquals("understanding well", speech.cleanText)
+        assertEquals(speech.cleanText.length, speech.indexMap.size)
+        assertEquals(2 to raw.indexOf(" well"), speech.rawRange(0, 13))
+        assertEquals(raw.indexOf("well") to raw.indexOf("well") + 4, speech.rawRange(14, 18))
+    }
+
+    @Test
     fun `tts preprocessing preserves android newline and source-index behavior`() {
         val processed = PdfTextProcessing.preprocessForTts("Hello\nworld\r\nEnd.\nNext")
 
