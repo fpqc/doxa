@@ -57,7 +57,7 @@ internal fun rememberSpeechBook(paginator: BookPaginator?): ReaderSpeechBook? = 
 }
 
 internal class ReaderSpeechBook(
-    private val paginator: BookPaginator,
+    val paginator: BookPaginator,
     private val scope: CoroutineScope,
     source: SpeechPreparation<IndexedBook>,
     private val byParagraph: Boolean,
