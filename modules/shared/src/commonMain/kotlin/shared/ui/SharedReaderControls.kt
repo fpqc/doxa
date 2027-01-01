@@ -35,7 +35,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -80,7 +79,6 @@ import io.github.fpqc.doxa.shared.shouldShowPageWidthFormatControl
 import io.github.fpqc.doxa.shared.toReaderSettings
 import io.github.fpqc.doxa.shared.withHorizontalReaderMargin
 import io.github.fpqc.doxa.shared.withVerticalReaderMargin
-import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import io.github.fpqc.doxa.shared.reader.ReaderSessionState
 import io.github.fpqc.doxa.shared.reader.ReaderSettings
 import io.github.fpqc.doxa.shared.reader.SharedReaderTextAlign
@@ -536,9 +534,6 @@ fun SharedReaderThemeControls(
     customTextureIds: List<String> = emptyList(),
     onImportTexture: ((ReaderSettings) -> ReaderSettings?)? = null,
     texturePreviewContent: (@Composable (String, Modifier) -> Unit)? = null,
-    showPdfColorOptions: Boolean = false,
-    onPdfReverseColorModeChange: ((PdfReverseColorMode) -> Unit)? = null,
-    onPdfPreserveImageColorsChange: ((Boolean) -> Unit)? = null,
     onSettingsChange: (ReaderSettings) -> Unit
 ) {
     val activeCustomThemes = remember(customThemes) { customThemes.sanitizeCustomReaderThemes() }
@@ -553,17 +548,11 @@ fun SharedReaderThemeControls(
     var textured by remember(settings.themeId, settings.textureId, builtInThemes, activeCustomThemes, eInk) {
         mutableStateOf(!eInk && (selectedTheme?.textureId ?: settings.textureId) != null)
     }
-    var editingColorTarget by remember { mutableStateOf<ReaderThemeColorTarget?>(null) }
     var themeBuilderState by remember { mutableStateOf<ReaderCustomThemeBuilderState?>(null) }
     val activeBuiltInThemes = builtInThemes.filter { (it.textureId != null) == textured }
     val activeSavedThemes = activeCustomThemes.filter { (it.textureId != null) == textured }
     val visibleCustomTextureIds = remember(customTextureIds, settings.textureId) {
-        buildList {
-            addAll(customTextureIds.distinct())
-            settings.textureId
-                ?.takeIf { it.startsWith(ReaderTextureFilePrefix) && it !in this }
-                ?.let(::add)
-        }
+        readerTextureChoices(customTextureIds, settings.textureId)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -627,196 +616,9 @@ fun SharedReaderThemeControls(
             )
         }
 
-        if (showPdfColorOptions && settings.themeId == "reverse") {
-            SharedReaderPanelSection(readerString("pdf_reverse_colors", "Reverse colors")) {
-                Text(
-                    readerString("pdf_reverse_colors_desc", "Choose how PDF colors are inverted while keeping the reverse theme."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val modes = listOf(
-                    PdfReverseColorMode.RGB to readerString("pdf_reverse_rgb", "Invert colors"),
-                    PdfReverseColorMode.LIGHTNESS to readerString("pdf_reverse_lightness", "Invert lightness"),
-                    PdfReverseColorMode.LUMA_SRGB_LINEAR to readerString("pdf_reverse_luma_srgb", "Invert luma (sRGB linear)"),
-                    PdfReverseColorMode.LUMA_SYMMETRIC to readerString("pdf_reverse_luma_symmetric", "Invert luma (symmetric)"),
-                )
-                modes.chunked(2).forEach { rowModes ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        rowModes.forEach { (mode, label) ->
-                            FilterChip(
-                                selected = settings.pdfReverseColorMode == mode,
-                                onClick = {
-                                    onPdfReverseColorModeChange?.invoke(mode)
-                                    onSettingsChange(settings.copy(pdfReverseColorMode = mode))
-                                },
-                                label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(2 - rowModes.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(readerString("theme_preserve_image_colors", "Preserve Image Colors"), fontWeight = FontWeight.SemiBold)
-                        Text(
-                            readerString("theme_preserve_image_colors_desc", "Keep original image colors when the reverse theme changes"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = settings.pdfPreserveImageColors,
-                        onCheckedChange = {
-                            onPdfPreserveImageColorsChange?.invoke(it)
-                            onSettingsChange(settings.copy(pdfPreserveImageColors = it))
-                        },
-                    )
-                }
-            }
-        }
-
-        SharedReaderPanelSection(readerString("desktop_custom_colors", "Custom colors")) {
-            val backgroundColor = renderSettings.readerBackgroundColor(allThemes)
-            val textColor = renderSettings.readerTextColor(allThemes)
-            Surface(
-                modifier = Modifier.fillMaxWidth().height(76.dp),
-                color = backgroundColor,
-                contentColor = textColor,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(readerString("desktop_custom_theme_preview", "Custom theme preview"), fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Text(readerString("desktop_page_and_text_colors", "Page and text colors"), style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                SharedReaderThemeColorButton(
-                    label = readerString("desktop_page", "Page"),
-                    color = backgroundColor,
-                    onClick = { editingColorTarget = ReaderThemeColorTarget.BACKGROUND },
-                    modifier = Modifier.weight(1f)
-                )
-                SharedReaderThemeColorButton(
-                    label = readerString("content_desc_text", "Text"),
-                    color = textColor,
-                    onClick = { editingColorTarget = ReaderThemeColorTarget.TEXT },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-
+        ReaderColorControls(settings, renderSettings, allThemes, onSettingsChange)
         if (textured && !eInk) {
-            SharedReaderPanelSection(readerString("theme_texture", "Texture")) {
-                val textureChoices = buildList {
-                    add(SharedReaderTextureChoiceModel(textureId = null, label = readerString("label_none", "None")))
-                    if (onImportTexture != null) {
-                        add(
-                            SharedReaderTextureChoiceModel(
-                                textureId = null,
-                                label = readerString("action_import", "Import"),
-                                icon = Icons.Default.Add,
-                                isImportAction = true
-                            )
-                        )
-                    }
-                    ReaderTexture.entries.forEach { texture ->
-                        add(SharedReaderTextureChoiceModel(textureId = texture.id, label = texture.displayName))
-                    }
-                    visibleCustomTextureIds.forEach { textureId ->
-                        add(SharedReaderTextureChoiceModel(textureId = textureId, label = readerTextureDisplayName(textureId)))
-                    }
-                }
-                textureChoices.chunked(3).forEach { rowChoices ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        rowChoices.forEach { choice ->
-                            SharedReaderTextureChoice(
-                                choice = choice,
-                                selected = !choice.isImportAction && settings.textureId == choice.textureId,
-                                texturePreviewContent = texturePreviewContent,
-                                onSelected = {
-                                    if (choice.isImportAction) {
-                                        onImportTexture?.invoke(settings)?.let(onSettingsChange)
-                                    } else {
-                                        onSettingsChange(settings.copy(textureId = choice.textureId))
-                                    }
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        repeat(3 - rowChoices.size) {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-                if (settings.textureId != null) {
-                    SharedReaderSettingSlider(
-                        label = readerString("desktop_texture_strength", "Texture strength"),
-                        value = settings.textureAlpha.coerceIn(0f, 1f),
-                        onValueChange = { value ->
-                            onSettingsChange(settings.copy(textureAlpha = value))
-                        },
-                        valueRange = 0f..1f,
-                        valueLabel = "${(settings.textureAlpha.coerceIn(0f, 1f) * 100).roundToInt()}%",
-                        stepSize = 0.01f,
-                        formatValue = { "${(it.coerceIn(0f, 1f) * 100).roundToInt()}%" }
-                    )
-                }
-            }
-        }
-    }
-
-    editingColorTarget?.let { target ->
-        val backgroundColor = settings.readerBackgroundColor(allThemes)
-        val textColor = settings.readerTextColor(allThemes)
-        val initialColor = when (target) {
-            ReaderThemeColorTarget.BACKGROUND -> backgroundColor
-            ReaderThemeColorTarget.TEXT -> textColor
-        }
-        SharedHsvColorPickerDialog(
-            initialColor = initialColor,
-            title = target.localizedTitle(),
-            onDismiss = { editingColorTarget = null },
-            onSave = { color ->
-                val nextBackground = if (target == ReaderThemeColorTarget.BACKGROUND) color else backgroundColor
-                val nextText = if (target == ReaderThemeColorTarget.TEXT) color else textColor
-                onSettingsChange(
-                    settings.copy(
-                        themeId = ReaderCustomThemeId,
-                        darkMode = nextBackground.luminance() < 0.45f,
-                        backgroundColorArgb = nextBackground.toArgb().toLong(),
-                        textColorArgb = nextText.toArgb().toLong()
-                    )
-                )
-                editingColorTarget = null
-            }
-        ) { color ->
-            val previewBackground = if (target == ReaderThemeColorTarget.BACKGROUND) color else backgroundColor
-            val previewText = if (target == ReaderThemeColorTarget.TEXT) color else textColor
-            Surface(
-                modifier = Modifier.fillMaxWidth().height(64.dp),
-                shape = RoundedCornerShape(10.dp),
-                color = previewBackground,
-                contentColor = previewText,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(readerString("theme_color_live_preview", "Live preview"), fontWeight = FontWeight.Bold)
-                    Text(readerString("desktop_page_and_text_colors", "Page and text colors"), style = MaterialTheme.typography.bodySmall)
-                }
-            }
+            ReaderTextureControls(settings, visibleCustomTextureIds, onImportTexture, texturePreviewContent, onSettingsChange)
         }
     }
 
