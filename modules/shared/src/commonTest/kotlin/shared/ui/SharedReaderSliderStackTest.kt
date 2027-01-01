@@ -14,36 +14,6 @@ class SharedReaderSliderStackTest {
         assertEquals(105.dp, sharedEpubOverlayPadding(65.dp, true, pageInfoReserve = 24.dp))
     }
 
-
-    @Test
-    fun epubSliderSitsAboveJumpBar() {
-        val bottomChrome = sharedMobileEpubBottomChromePadding(20.dp)
-        assertEquals(65.dp, bottomChrome)
-
-        val jumpBottom = sharedMobileEpubJumpBottomPadding(bottomChrome)
-        assertEquals(65.dp, jumpBottom)
-
-        val sliderWithoutJump = sharedMobileEpubSliderBottomPadding(jumpBottom, isJumpVisible = false)
-        assertEquals(65.dp, sliderWithoutJump)
-
-        val sliderWithJump = sharedMobileEpubSliderBottomPadding(jumpBottom, isJumpVisible = true)
-        assertEquals(105.dp, sliderWithJump)
-    }
-
-    @Test
-    fun epubJumpClearsPageInfoAndTtsLift() {
-        val bottomChrome = sharedMobileEpubBottomChromePadding(0.dp)
-        val jumpBottom = sharedMobileEpubJumpBottomPadding(
-            bottomChromePadding = bottomChrome,
-            pageInfoReserve = 25.dp,
-            ttsLift = 68.dp
-        )
-        assertEquals(45.dp + 25.dp + 68.dp, jumpBottom)
-
-        val sliderBottom = sharedMobileEpubSliderBottomPadding(jumpBottom, isJumpVisible = true)
-        assertEquals(jumpBottom + 40.dp, sliderBottom)
-    }
-
     @Test
     fun pdfSliderStacksLikeAndroid() {
         val bottomChrome = sharedMobilePdfBottomChromePadding(20.dp, isSplitPane = false)
@@ -77,7 +47,7 @@ class SharedReaderSliderStackTest {
      */
     @Test
     fun epubNarrationCardClearsTheJumpBar() {
-        val bottomChrome = sharedMobileEpubBottomChromePadding(20.dp)
+        val bottomChrome = SharedReaderEpubBottomBarHeight + 20.dp
         // What the card used to get: 45 + 20 + 16 = 81.dp, against a jump bar occupying 65..105.
         assertEquals(
             81.dp,
@@ -105,7 +75,7 @@ class SharedReaderSliderStackTest {
      */
     @Test
     fun epubNarrationCardClearsABottomPageInfoBarButNotATopOne() {
-        val bottomChrome = sharedMobileEpubBottomChromePadding(0.dp)
+        val bottomChrome = SharedReaderEpubBottomBarHeight
         assertEquals(
             bottomChrome + 25.dp + SharedReaderNarrationBarGap,
             sharedMobileEpubMediaOverlayBottomPadding(
@@ -137,7 +107,7 @@ class SharedReaderSliderStackTest {
         assertEquals(
             32.dp,
             sharedMobileEpubMediaOverlayBottomPadding(
-                bottomChromePadding = sharedMobileEpubBottomChromePadding(20.dp),
+                bottomChromePadding = SharedReaderEpubBottomBarHeight + 20.dp,
                 pageInfoReserve = 25.dp,
                 jumpBarVisible = true,
                 chromeVisible = false

@@ -3,7 +3,6 @@ package io.github.fpqc.doxa.shared
 import io.github.fpqc.doxa.shared.ui.SharedReaderBarEdge
 import io.github.fpqc.doxa.shared.ui.SharedReaderToolbarPlacement
 import io.github.fpqc.doxa.shared.ui.SharedReaderOverflowMenuState
-import io.github.fpqc.doxa.shared.ui.sharedEpubToolbarTools
 import io.github.fpqc.doxa.shared.ui.sharedPdfToolbarTools
 import io.github.fpqc.doxa.shared.ui.sharedReaderBarOffset
 import kotlin.test.Test
@@ -39,33 +38,6 @@ class SharedReaderToolbarChromeTest {
     fun `top and bottom bars retain Android slide directions`() {
         assertEquals(-200, sharedReaderBarOffset(SharedReaderBarEdge.TOP, 200))
         assertEquals(200, sharedReaderBarOffset(SharedReaderBarEdge.BOTTOM, 200))
-    }
-
-    @Test
-    fun `epub toolbar projection preserves order and legacy enum-name sets`() {
-        val order = listOf(ReaderTool.SEARCH, ReaderTool.THEME, ReaderTool.SLIDER, ReaderTool.FILE_INFO)
-        val toolbarTools = setOf(ReaderTool.SEARCH, ReaderTool.THEME, ReaderTool.SLIDER)
-
-        assertEquals(
-            listOf(ReaderTool.THEME),
-            sharedEpubToolbarTools(
-                toolOrder = order,
-                toolbarTools = toolbarTools,
-                hiddenToolNamesOrIds = setOf(ReaderTool.SEARCH.name),
-                bottomToolNamesOrIds = setOf(ReaderTool.SLIDER.name),
-                placement = SharedReaderToolbarPlacement.TOP,
-            ),
-        )
-        assertEquals(
-            listOf(ReaderTool.SLIDER),
-            sharedEpubToolbarTools(
-                toolOrder = order,
-                toolbarTools = toolbarTools,
-                hiddenToolNamesOrIds = setOf(ReaderTool.SEARCH.id),
-                bottomToolNamesOrIds = setOf(ReaderTool.SLIDER.id),
-                placement = SharedReaderToolbarPlacement.BOTTOM,
-            ),
-        )
     }
 
     @Test

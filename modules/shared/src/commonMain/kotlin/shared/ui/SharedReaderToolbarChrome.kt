@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -45,14 +44,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.shared.PdfReaderTool
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
-import io.github.fpqc.doxa.shared.ReaderTool
 
 enum class SharedReaderBarEdge { TOP, BOTTOM }
 enum class SharedReaderToolbarPlacement { TOP, BOTTOM }
@@ -152,21 +148,6 @@ fun SharedReaderOverflowSheet(
                 .padding(bottom = 16.dp),
             content = content,
         )
-    }
-}
-
-fun sharedEpubToolbarTools(
-    toolOrder: List<ReaderTool>,
-    toolbarTools: Set<ReaderTool>,
-    hiddenToolNamesOrIds: Set<String>,
-    bottomToolNamesOrIds: Set<String>,
-    placement: SharedReaderToolbarPlacement,
-): List<ReaderTool> {
-    val hidden = hiddenToolNamesOrIds.mapNotNullTo(mutableSetOf()) { ReaderTool.fromId(it)?.id }
-    val bottom = bottomToolNamesOrIds.mapNotNullTo(mutableSetOf()) { ReaderTool.fromId(it)?.id }
-    return toolOrder.filter { tool ->
-        tool in toolbarTools && tool.id !in hidden &&
-            ((tool.id in bottom) == (placement == SharedReaderToolbarPlacement.BOTTOM))
     }
 }
 
@@ -297,41 +278,6 @@ fun SharedEpubBottomToolbarRow(
     )
 }
 
-/**
- * One tool in a reader bar.
- *
- * Both PDF bars used to hand-roll this: Android through the app module's tooltip wrapper, iOS
- * through a bare `IconButton` with a `contentDescription` and a tint for its active state. The
- * button contract belongs next to the bar it lives in, so "active tool", "busy tool" and the
- * tooltip behave the same whichever host is drawing the bar.
- */
-@Composable
-fun SharedReaderToolButton(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier.size(48.dp),
-    enabled: Boolean = true,
-    description: String? = null,
-    active: Boolean = false,
-    loading: Boolean = false,
-    content: @Composable () -> Unit,
-) {
-    SharedTooltipIconButton(
-        text = label,
-        onClick = onClick,
-        modifier = modifier.semantics { contentDescription = label },
-        enabled = enabled,
-        description = description,
-        active = active,
-    ) {
-        if (loading) {
-            CircularProgressIndicator(Modifier.size(20.dp))
-        } else {
-            content()
-        }
-    }
-}
-
 @Composable
 fun SharedPdfTopToolbarRow(
     /**
@@ -417,9 +363,6 @@ val SharedReaderNarrationBarGap = 16.dp
 /** Where the card sits when the chrome it floats over is hidden. */
 private val SharedReaderNarrationBarHiddenBottomPadding = 32.dp
 
-fun sharedMobileEpubBottomChromePadding(bottomInset: Dp): Dp =
-    SharedReaderEpubBottomBarHeight + bottomInset
-
 /** Auto-scroll clears the toolbar. Speech also clears the visible slider and page readout. */
 fun sharedEpubOverlayPadding(
     bottomChromePadding: Dp,
@@ -465,17 +408,6 @@ fun sharedMobileEpubMediaOverlayBottomPadding(
 } else {
     SharedReaderNarrationBarHiddenBottomPadding
 }
-
-fun sharedMobileEpubJumpBottomPadding(
-    bottomChromePadding: Dp,
-    pageInfoReserve: Dp = 0.dp,
-    ttsLift: Dp = 0.dp,
-): Dp = bottomChromePadding + pageInfoReserve + ttsLift
-
-fun sharedMobileEpubSliderBottomPadding(
-    jumpBottomPadding: Dp,
-    isJumpVisible: Boolean,
-): Dp = jumpBottomPadding + if (isJumpVisible) SharedReaderJumpBarHeight else 0.dp
 
 fun sharedMobilePdfBottomChromePadding(
     bottomInset: Dp,
