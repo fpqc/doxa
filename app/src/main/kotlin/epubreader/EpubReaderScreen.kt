@@ -37,7 +37,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import androidx.compose.foundation.interaction.DragInteraction
-import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -55,7 +54,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -115,7 +113,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageShader
@@ -229,7 +226,6 @@ import io.github.fpqc.doxa.shared.reader.selectMobileEpubReaderBackAction
 import timber.log.Timber
 import java.io.File
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 
 private const val TAG_LINK_NAV = "LINK_NAV"
@@ -2656,33 +2652,6 @@ internal fun EpubReaderHost(
             )
         }
     ) {
-        val audioManager = remember(context) {
-            context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        }
-        var isMusicActive by remember { mutableStateOf(audioManager.isMusicActive) }
-
-        LaunchedEffect(Unit) {
-            while(isActive) {
-                val currentlyActive = audioManager.isMusicActive
-                if (isMusicActive != currentlyActive) {
-                    isMusicActive = currentlyActive
-                    Timber.d("isMusicActive changed to: $isMusicActive")
-                }
-                delay(1000)
-            }
-        }
-
-        LaunchedEffect(Unit) {
-            containerFocusRequester.requestFocus()
-        }
-
-        LaunchedEffect(prefs.volumeScrollEnabled) {
-            if (prefs.volumeScrollEnabled) {
-                containerFocusRequester.requestFocus()
-                Timber.d("Volume scroll enabled. Re-requesting focus on the reader container.")
-            }
-        }
-
         val handleGenerateSummary: (Boolean) -> Unit = { force ->
             showAiHubSheet = true
             val index = when (currentRenderMode) {
@@ -2936,82 +2905,17 @@ internal fun EpubReaderHost(
             val effectiveTopPadding = stableChromeTopPadding
 
 
-            @Composable
-            fun readerPageNavigationModifier(): Modifier {
-                val keyboardLineScrollPx = with(density) {
-                    (configuration.screenHeightDp.dp.toPx() * 0.16f).roundToInt().coerceAtLeast(96)
-                }
-
-                fun scrollVerticalReaderBy(deltaPx: Int) {
-                    latestBrowseAway()
-                    verticalScrollRequests.nativeVerticalScrollDeltaRequestId += 1L
-                    verticalScrollRequests.nativeVerticalScrollDeltaAnimated = false
-                    verticalScrollRequests.nativeVerticalScrollDeltaRequest = deltaPx.toFloat()
-                }
-
-                fun navigateReaderPage(targetPage: Int) {
-                    if (isNativeVerticalMode) {
-                        latestBrowseAway()
-                        val lastPage = (nativeVerticalTotalPages - 1).coerceAtLeast(0)
-                        verticalScrollRequests.nativeVerticalScrollRequest = targetPage.coerceIn(0, lastPage)
-                        return
-                    }
-                    // Key events reach this container even when the reflow overlay covers the pager.
-                    if (!canTurnReaderPage()) return
-                    scope.launch {
-                        val pageCount = paginatedPagerState.pageCount
-                        if (pageCount > 0) turnReaderPage(targetPage.coerceIn(0, pageCount - 1), false)
-                    }
-                }
-
-                fun navigateReaderPageBy(delta: Int) {
-                    when {
-                        isNativeVerticalMode -> navigateReaderPage(nativeVerticalCurrentPage + delta)
-                        else -> navigateReaderPage(paginatedPagerState.currentPage + delta)
-                    }
-                }
-
-                fun navigateReaderBoundary(first: Boolean) {
-                    when {
-                        isNativeVerticalMode -> navigateReaderPage(if (first) 0 else nativeVerticalTotalPages - 1)
-                        else -> navigateReaderPage(if (first) 0 else paginatedPagerState.pageCount - 1)
-                    }
-                }
-
-                return Modifier
-                    .volumeScrollHandler(
-                        volumeScrollEnabled = prefs.volumeScrollEnabled,
-                        renderMode = currentRenderMode,
-                        isTtsActive = isTtsSessionActive,
-                        isMusicActive = isMusicActive,
-                        onVerticalStep = { direction ->
-                            scrollVerticalReaderBy(verticalScrollRequests.volumeStep(direction))
-                        },
-                        onNextPage = { navigateReaderPageBy(1) },
-                        onPrevPage = { navigateReaderPageBy(-1) }
-                    )
-                    .epubReaderKeyboardNavigationHandler(
-                        enabled = !searchState.isSearchActive,
-                        renderMode = currentRenderMode,
-                        isRightToLeftPagination = prefs.rightToLeftPagination,
-                        verticalLineScrollPx = keyboardLineScrollPx,
-                        onVerticalScrollBy = ::scrollVerticalReaderBy,
-                        onNextPage = { navigateReaderPageBy(1) },
-                        onPreviousPage = { navigateReaderPageBy(-1) },
-                        onFirstPage = { navigateReaderBoundary(first = true) },
-                        onLastPage = { navigateReaderBoundary(first = false) }
-                    )
-            }
-
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(effectiveBg)
                     .then(activeTextureModifier)
                     .padding(top = effectiveTopPadding)
-                    .focusRequester(containerFocusRequester)
-                    .focusable()
-                    .then(readerPageNavigationModifier())
+                    .then(renderState.pageInput(
+                        containerFocusRequester, paginatedPagerState, verticalScrollRequests,
+                        prefs, navigation, searchState.isSearchActive, isTtsSessionActive,
+                        latestBrowseAway, turnReaderPage,
+                    ))
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalRsvpPages provides rsvpPages) {
                     renderSurfaces(effectiveTopPadding)

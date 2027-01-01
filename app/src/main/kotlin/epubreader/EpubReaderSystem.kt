@@ -19,6 +19,7 @@
  */
 package io.github.fpqc.doxa.epubreader
 
+import android.media.AudioManager
 import android.view.KeyEvent
 import android.view.View
 import android.view.Window
@@ -57,25 +58,24 @@ fun EpubReaderSystemUiController(
     )
 }
 
-fun Modifier.volumeScrollHandler(
+internal inline fun readerOwnsVolumeKey(
+    code: Int, enabled: Boolean, readingAloud: Boolean, musicActive: () -> Boolean,
+): Boolean = enabled && !readingAloud &&
+    (code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_UP) && !musicActive()
+
+internal fun Modifier.volumeScrollHandler(
     volumeScrollEnabled: Boolean,
     renderMode: RenderMode,
     isTtsActive: Boolean,
-    isMusicActive: Boolean,
+    audioManager: AudioManager,
     onVerticalStep: (Int) -> Unit,
     onNextPage: () -> Unit = {},
     onPrevPage: () -> Unit = {}
 ): Modifier = this.onPreviewKeyEvent { keyEvent ->
-    val shouldHandle = volumeScrollEnabled &&
-            !isTtsActive &&
-            !isMusicActive
-
-    if (!shouldHandle) return@onPreviewKeyEvent false
-
-    val isVolumeKey = keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
-            keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_VOLUME_UP
-
-    if (!isVolumeKey) return@onPreviewKeyEvent false
+    val code = keyEvent.nativeKeyEvent.keyCode
+    if (!readerOwnsVolumeKey(code, volumeScrollEnabled, isTtsActive) { audioManager.isMusicActive }) {
+        return@onPreviewKeyEvent false
+    }
 
     if (keyEvent.type == KeyEventType.KeyDown) {
         val isNext = keyEvent.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
