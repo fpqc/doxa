@@ -126,6 +126,38 @@ class PdfLegacyConversionTest {
         assertEquals(result, boxes.loadTextBoxes(book))
     }
 
+    // A minimal legacy object. Optional style flags and identity were originally absent.
+    private fun oldBox(id: String, extra: String = "") = """
+        {"id":"$id","pageIndex":0,"text":"retained","color":-1,"backgroundColor":0,
+         "fontSize":16,"bounds":{"left":0.1,"top":0.1,"right":0.8,"bottom":0.3}$extra}
+    """.trimIndent()
+
+    @Test
+    fun lossyOptionalFieldsCannotBeSilentlyDiscardedDuringConversion() = runTest {
+        val file = boxes.getFileForSync(book)
+        for (extra in listOf(""","isLocked":"bad"""", ""","paragraphs":[{"p":7,"a":1}]""")) {
+            val raw = "[${oldBox("good")},${oldBox("bad", extra)}]"
+            file.writeText(raw)
+            val original = boxes.loadTextBoxes(book)
+            assertEquals(2, original.size) // The ordinary tolerant reader opens both.
+            val result = runCatching { boxes.installConverted(book, original, replacement(original)) }
+            assertEquals(raw, file.readText())
+            assertTrue(result.isFailure)
+        }
+    }
+
+    @Test
+    fun conversionPreservesSparseLegacyFieldsAndUnknownMetadata() = runTest {
+        val file = boxes.getFileForSync(book)
+        val old = oldBox("sparse", ""","futureField":123""")
+        file.writeText("[$old]")
+        val original = boxes.loadTextBoxes(book)
+        val expected = replacement(original)
+        boxes.installConverted(book, original, expected)
+        assertTrue(file.readText().contains("futureField"))
+        assertEquals(expected, boxes.loadTextBoxes(book))
+    }
+
     @Test
     fun failedWriteLeavesSourceAndInvalidSidecarIntact() = runTest {
         rich.save(book, source)
