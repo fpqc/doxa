@@ -54,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,6 +64,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -227,8 +229,8 @@ internal fun NativeVerticalReaderScreen(
     bookReplacementFileId: String? = bookId,
     ttsHighlightInfo: SharedPlaybackFragment?,
     speechSource: Int?,
-    initialLocator: Locator? = null,
-    initialPageIndexInBook: Int = 0,
+    openingLocator: State<Locator?>,
+    openingPage: State<Int>,
     scrollRequestPage: Int? = null,
     scrollRequestPageAnimated: Boolean = true,
     scrollRequestLocator: Locator? = null,
@@ -393,7 +395,7 @@ internal fun NativeVerticalReaderScreen(
         }
 
         // Match the page reader. A font scale change need not resize the window.
-        val paginator = remember(
+        val (paginator, opening) = remember(
             androidx.compose.ui.platform.LocalFontFamilyResolver.current,
             androidx.compose.ui.platform.LocalLayoutDirection.current,
             density,
@@ -447,7 +449,8 @@ internal fun NativeVerticalReaderScreen(
                 BookCacheDatabase.getDatabase(context.applicationContext).bookCacheDao()
             val proto = ProtoBuf { serializersModule = semanticBlockModule }
             val uniqueBookId = bookId ?: if (book.fileName.length > 20) book.fileName else book.title
-            val initialChapter = initialLocator?.chapterIndex ?: 0
+            val start = verticalOpening(openingLocator, openingPage)
+            val initialChapter = start.first?.chapterIndex ?: 0
 
             Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d(
                 "paginator_create initialChapter=$initialChapter constraints=${textConstraints.maxWidth}x${textConstraints.maxHeight}"
@@ -479,7 +482,7 @@ internal fun NativeVerticalReaderScreen(
                 verticalMarginMultiplier = verticalMarginMultiplier,
                 bookReplacementPreferences = bookReplacementPreferences,
                 bookReplacementFileId = bookReplacementFileId
-            )
+            ) to start
         }
 
         LaunchedEffect(paginator) {
@@ -560,8 +563,7 @@ internal fun NativeVerticalReaderScreen(
             if (searchJump == null) null else flowItems.getOrNull(listState.firstVisibleItemIndex)?.chapterIndex
         }
         var isFlowLoading by remember(paginator) { mutableStateOf(true) }
-        val initialNativeLocator = remember(paginator) { initialLocator }
-        val initialNativePageIndex = remember(paginator) { initialPageIndexInBook }
+        val (initialNativeLocator, initialNativePageIndex) = opening
         var didInitialScroll by remember(paginator) { mutableStateOf(false) }
         val placeholderFlowChapters = remember(book) {
             book.chaptersForPagination.mapIndexed { chapterIndex, chapter ->
@@ -3250,3 +3252,8 @@ internal fun precedingPlaceholder(visible: List<NativeVerticalFlowItem>, target:
 /** Gap items do not change. Each unloaded item becomes one empty item or N blocks. */
 internal fun indexAfterBackfill(index: Int, visibleChapter: Int, loadedChapter: Int, blocks: Int): Int? =
     if (loadedChapter < visibleChapter && blocks > 1) index + blocks - 1 else null
+
+// Sample once when the layout is created. The same location seeds both pagination and
+// restore. A scroll updates the next layout's seed without invalidating the current one.
+internal fun verticalOpening(locator: State<Locator?>, page: State<Int>): Pair<Locator?, Int> =
+    Snapshot.withoutReadObservation { locator.value to page.value }
