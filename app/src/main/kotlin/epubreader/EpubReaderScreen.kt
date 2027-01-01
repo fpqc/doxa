@@ -18,7 +18,7 @@
  * mail: epistemereader@gmail.com
  */
 // EpubReaderScreen.kt
-@file:OptIn(ExperimentalSerializationApi::class) @file:Suppress("VariableNeverRead",
+@file:Suppress("VariableNeverRead",
     "UnusedVariable", "Unused", "SimplifyBooleanWithConstants", "KotlinConstantConditions"
 )
 
@@ -29,7 +29,6 @@ import io.github.fpqc.doxa.requestReaderSpeech
 import io.github.fpqc.doxa.PlaybackHandoff
 import io.github.fpqc.doxa.PlaybackHost
 import io.github.fpqc.doxa.paginatedreader.data.CapturedPosition
-import io.github.fpqc.doxa.SourceResume
 import io.github.fpqc.doxa.tts.ReaderSpeechRequests
 
 import android.annotation.SuppressLint
@@ -59,10 +58,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import kotlinx.serialization.ExperimentalSerializationApi
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -92,12 +89,7 @@ import io.github.fpqc.doxa.ReaderDocuments
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderLoadingIndicator
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
-import io.github.fpqc.doxa.paginatedreader.LocatorConverter
-import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
-import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.serialization.protobuf.ProtoBuf
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderDrawer
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderScaffold
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderRecoveryGate
@@ -296,42 +288,21 @@ internal fun EpubReaderHost(
     }
     val sheets = remember(bookId) { EpubReaderSheets() }
 
-    val locatorConverter = remember(context, bookId) {
-        LocatorConverter(
-            bookCacheDao = BookCacheDatabase.getDatabase(context).bookCacheDao(),
-            proto = ProtoBuf { serializersModule = semanticBlockModule },
-            context = context,
-            stableBookId = bookId
-        )
-    }
-
-    // Resolve the saved chapter before creating pager or scroll state. Late
-    // annotation snapshots still use the same book-scoped mapping below.
-    val seed = remember(storedLocator, initialCfi) { SourceResume.seed(storedLocator, initialCfi) }
-    val landing = remember(bookId) {
-        val pdfPage = uiState.initialPageInBook.takeIf { onToggleReflow != null && uiState.initialPageInBookIsExplicit }
-        SourceLanding(seed, pdfPage)
-    }
-    val opening by produceState<QuoteOpening?>(null, quoteMigration, storedLocator, seed) {
-        value = quoteMigration.opening(storedLocator, seed, initialHighlightsJson, initialBookmarksJson)
-    }
-    val restored = opening ?: return
-    val initialLocator = restored.position
-
-    val layoutSession = remember(landing) { EpubLayoutSession(landing, initialLocator) }
+    val reading = rememberEpubReadingSession(
+        bookId, epubBook.chapters, quoteMigration, storedLocator, initialCfi,
+        uiState.initialPageInBook.takeIf { onToggleReflow != null && uiState.initialPageInBookIsExplicit },
+        initialHighlightsJson, initialBookmarksJson, onSavePosition,
+    ) ?: return
+    val locatorConverter = rememberEpubLocatorConverter(bookId)
+    val initialLocator = reading.opening.position
+    val layoutSession = reading.layout
     val paginatorState = layoutSession.paginatorState
     val paginator by paginatorState
     val isPagerInitialized by layoutSession.initializedState
-    val bookProgress = remember(epubBook.chapters) { EpubBookProgress(epubBook.chapters) }
-    val persistPosition by rememberUpdatedState(onSavePosition)
-    val bookPosition = remember(bookId, bookProgress) {
-        EpubBookPosition(initialLocator, initialCfi.takeIf { seed == null }, bookProgress) { point, cfi, percent, capture ->
-            persistPosition(point, cfi, percent, capture)
-        }
-    }
+    val bookPosition = reading.position
     val annotations = rememberBookAnnotations(
         bookId, epubBook.title, stableBookId ?: uiState.selectedBookId, uiState.selectedEpubUri,
-        restored.records, quoteMigration, paginator as? BookPaginator, initialHighlightsJson, initialBookmarksJson,
+        reading.opening.records, quoteMigration, paginator as? BookPaginator, initialHighlightsJson, initialBookmarksJson,
         viewModel, onBookmarksChanged,
     )
     val userHighlights = annotations.highlights
@@ -392,7 +363,7 @@ internal fun EpubReaderHost(
     }
     val showBarsState = renderState.showBarsState
     var showBars by showBarsState
-    val chapters = remember(epubBook.chapters) { epubBook.chapters }
+    val chapters = epubBook.chapters
 
     LaunchedEffect(epubBook, uiState.selectedBookId) {
         showBars = false
@@ -679,7 +650,7 @@ internal fun EpubReaderHost(
     val spreadLabel: @Composable (Int, androidx.compose.ui.unit.Dp) -> Unit = { spread, textMargin ->
         readout.Spread(
             paginator as? BookPaginator, spread, textMargin, isTwoPageSpread, activeSection,
-            bookProgress, landing, slider, paginatedPagerState, showBars, prefs.pageInfoPosition,
+            bookPosition.progress, layoutSession.landing, slider, paginatedPagerState, showBars, prefs.pageInfoPosition,
             effectiveText, effectiveBg, activeTextureModifier,
         )
     }
@@ -879,7 +850,7 @@ internal fun EpubReaderHost(
 
                 val topBarVisible = showBars || searchState.isSearchActive
                 VerticalReadout(
-                    readout, renderState, viewport, chapters, activeSection, bookProgress,
+                    readout, renderState, viewport, chapters, activeSection, bookPosition.progress,
                     prefs.pageInfoPosition, topBarVisible, textTabStrip != null, insets.controls,
                     motionPolicy.reduceMotion, effectiveText, effectiveBg, paper.dark, activeTextureModifier,
                 )
@@ -988,7 +959,7 @@ internal fun EpubReaderHost(
                     onToggleReflow = if (onToggleReflow != null) {
                         {
                             val head = if (isNativeVerticalMode) viewport.currentNativeVerticalLocator() else lastKnownLocator
-                            val captured = head?.let(landing::capture)
+                            val captured = head?.let(layoutSession.landing::capture)
                             scope.launch {
                                 onToggleReflow(io.github.fpqc.doxa.pdf.originalPdfPage(captured))
                             }
