@@ -31,4 +31,23 @@ class PdfInkHistoryTest {
         assertEquals(Color.Red, replayPdfInk(changed, style, true)[0]!!.last().color)
         assertEquals(listOf(a), replayPdfInk(changed, removed, false)[0])
     }
+
+    @Test fun leavingEditModeRestoresTransientTransformAndStyle() {
+        val surface = PdfViewerSurfaceState(kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
+        var pages = mapOf(0 to listOf(a, b))
+        surface.allAnnotations = PdfViewerMutableValue({ pages }, { pages = it })
+        surface.displayPageRatios = PdfDisplayRatios({ listOf(1f) }, { emptyList() })
+        val editor = surface.inkEditor
+        editor.onSelectionTapResult(0, a.id)
+        editor.onSelectionTransformStart(0)
+        editor.onSelectionTransformUpdate(0, PdfSelectionTransform.Move(.1f, .1f))
+        check(pages.getValue(0).first().points != a.points)
+        editor.clear()
+        assertEquals(listOf(a, b), pages.getValue(0))
+        editor.onSelectionTapResult(0, b.id)
+        editor.onSelectionColorLive(Color.Blue)
+        editor.clear()
+        assertEquals(listOf(a, b), pages.getValue(0))
+        check(editor.inkSelection.isEmpty && !editor.transforming)
+    }
 }

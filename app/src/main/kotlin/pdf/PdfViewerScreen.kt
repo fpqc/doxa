@@ -2466,9 +2466,6 @@ private fun PdfLoadAnnotations(
     val undoStack = surfaceState.undoStack
     val redoStack = surfaceState.redoStack
     val erasedAnnotationsFromStroke = surfaceState.erasedAnnotationsFromStroke
-    var inkSelection by surfaceState.inkSelection
-    var selectionTransformSnapshot by surfaceState.selectionTransformSnapshot
-    var selectionStyleSnapshot by surfaceState.selectionStyleSnapshot
     var annotationSession by surfaceState.annotationSession
     val textBoxes = surfaceState.textBoxes
     var selectedTextBoxId by surfaceState.selectedTextBoxId
@@ -2493,9 +2490,7 @@ private fun PdfLoadAnnotations(
         Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
             "ui.sidecarLoad.reset bookId=$loadingBookId virtualCleared=true loadedLayoutBookId=$loadedPageLayoutBookId"
         )
-        inkSelection = PdfInkSelection()
-        selectionTransformSnapshot = null
-        selectionStyleSnapshot = null
+        surfaceState.inkEditor.reset()
         undoStack.clear()
         redoStack.clear()
         erasedAnnotationsFromStroke.clear()
@@ -4397,10 +4392,7 @@ private fun PdfViewerDocumentSetup(
 
     var lastEraserPoint by remember { mutableStateOf<PdfPoint?>(null) }
 
-    // Ink selection editing (tap-to-edit + lasso). Single-page scope on mobile.
-    var inkSelection by remember { mutableStateOf(PdfInkSelection()) }
-    var selectionTransformSnapshot by remember { mutableStateOf<List<PdfAnnotation>?>(null) }
-    var selectionStyleSnapshot by remember { mutableStateOf<List<PdfAnnotation>?>(null) }
+
 
     var annotationSession by remember { mutableStateOf(SharedPdfAnnotationSessionState()) }
 
@@ -4555,11 +4547,7 @@ private fun PdfViewerDocumentSetup(
     surfaceState.redoStack = redoStack
     surfaceState.erasedAnnotationsFromStroke = erasedAnnotationsFromStroke
     surfaceState.lastEraserPoint = pdfViewerMutableValue({ lastEraserPoint }, { lastEraserPoint = it })
-    surfaceState.inkSelection = pdfViewerMutableValue({ inkSelection }, { inkSelection = it })
-    surfaceState.selectionTransformSnapshot =
-        pdfViewerMutableValue({ selectionTransformSnapshot }, { selectionTransformSnapshot = it })
-    surfaceState.selectionStyleSnapshot =
-        pdfViewerMutableValue({ selectionStyleSnapshot }, { selectionStyleSnapshot = it })
+
     surfaceState.annotationSession = pdfViewerMutableValue({ annotationSession }, { annotationSession = it })
     surfaceState.richTextController = richTextController
     surfaceState.currentPageScale = pdfViewerMutableValue({ currentPageScale }, { currentPageScale = it })
@@ -5051,9 +5039,7 @@ internal class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var erasedAnnotationsFromStroke: androidx.compose.runtime.snapshots.SnapshotStateMap<Int, MutableList<PdfAnnotation>>
     lateinit var allAnnotations: PdfViewerMutableValue<Map<Int, List<PdfAnnotation>>>
     lateinit var lastEraserPoint: PdfViewerMutableValue<PdfPoint?>
-    lateinit var inkSelection: PdfViewerMutableValue<PdfInkSelection>
-    lateinit var selectionTransformSnapshot: PdfViewerMutableValue<List<PdfAnnotation>?>
-    lateinit var selectionStyleSnapshot: PdfViewerMutableValue<List<PdfAnnotation>?>
+    val inkEditor = PdfInkEditor(this)
     var currentIsHighlighter: Boolean by androidx.compose.runtime.mutableStateOf(false)
     var currentSnapEnabled: Boolean by androidx.compose.runtime.mutableStateOf(false)
     lateinit var showToolSettings: PdfViewerMutableValue<Boolean>
@@ -5604,6 +5590,236 @@ private fun PdfViewerSurfaceState.finishInk() {
     }
 }
 
+internal class PdfInkEditor(private val surface: PdfViewerSurfaceState) {
+    var inkSelection by mutableStateOf(PdfInkSelection())
+        private set
+    private var selectionTransformSnapshot by mutableStateOf<List<PdfAnnotation>?>(null)
+    private var selectionStyleSnapshot: List<PdfAnnotation>? = null
+    var selectionActiveRotation by mutableStateOf<Float?>(null)
+        private set
+    val transforming get() = selectionTransformSnapshot != null
+
+    private val undoStack get() = surface.undoStack
+    private val redoStack get() = surface.redoStack
+    private val displayPageRatios get() = surface.displayPageRatios
+    private val persistInkAnnotationsNow get() = surface.persistInkAnnotationsNow
+    private var allAnnotations: Map<Int, List<PdfAnnotation>>
+        get() {
+            val current by surface.allAnnotations
+            return current
+        }
+        set(value) {
+            var current by surface.allAnnotations
+            current = value
+        }
+
+    // On document replacement discard old snapshots without restoring them into a new book.
+    fun reset() {
+        inkSelection = PdfInkSelection()
+        selectionTransformSnapshot = null
+        selectionStyleSnapshot = null
+        selectionActiveRotation = null
+    }
+
+    fun clear() {
+        onSelectionTransformEnd(false)
+        onSelectionStyleReverted()
+        reset()
+    }
+
+    private fun selectionAspectFor(pageIndex: Int): Float =
+        displayPageRatios[pageIndex]
+
+    fun currentSelectedAnnotations(): List<PdfAnnotation> {
+        val page = inkSelection.pageIndex ?: return emptyList()
+        val ids = inkSelection.selectedIds
+        if (ids.isEmpty()) return emptyList()
+        return (allAnnotations[page] ?: emptyList()).filter { it.id in ids }
+    }
+
+    fun onSelectionTapResult(pageIndex: Int, annotationId: String?) {
+        clear()
+        if (annotationId != null) inkSelection = PdfInkSelection(pageIndex, setOf(annotationId))
+    }
+
+    fun onSelectionLassoResult(pageIndex: Int, annotationIds: Set<String>) {
+        clear()
+        if (annotationIds.isNotEmpty()) inkSelection = PdfInkSelection(pageIndex, annotationIds)
+    }
+
+    fun onSelectionTransformStart(pageIndex: Int) {
+        if (pageIndex != inkSelection.pageIndex) return
+        selectionTransformSnapshot =
+            (allAnnotations[pageIndex] ?: emptyList()).toList()
+        selectionActiveRotation = null
+    }
+
+    fun onSelectionTransformUpdate(pageIndex: Int, transform: PdfSelectionTransform) {
+            val snapshot = selectionTransformSnapshot
+            selectionActiveRotation =
+                (transform as? PdfSelectionTransform.Rotate)?.angleDegrees
+            if (snapshot != null && pageIndex == inkSelection.pageIndex && !inkSelection.isEmpty) {
+                allAnnotations = allAnnotations + (pageIndex to applyPdfSelectionTransform(
+                    snapshot,
+                    inkSelection.selectedIds,
+                    transform,
+                    selectionAspectFor(pageIndex),
+                ))
+            }
+        }
+
+    fun onSelectionTransformEnd(commit: Boolean) {
+        val snapshot = selectionTransformSnapshot
+        selectionTransformSnapshot = null
+        selectionActiveRotation = null
+        if (commit && snapshot != null && !inkSelection.isEmpty) {
+            val page = inkSelection.pageIndex ?: -1
+            if (page >= 0) {
+                val after = (allAnnotations[page] ?: emptyList()).toList()
+                val beforeIds = snapshot.filter { it.id in inkSelection.selectedIds }
+                val afterIds = after.filter { it.id in inkSelection.selectedIds }
+                if (beforeIds != afterIds) {
+                    undoStack.add(
+                        HistoryAction.Transform(
+                            pageIndex = page,
+                            before = snapshot,
+                            after = after,
+                        )
+                    )
+                    redoStack.clear()
+                    persistInkAnnotationsNow(
+                        allAnnotations,
+                        emptyList(),
+                        "selection_transform"
+                    )
+                }
+            }
+        } else if (!commit && snapshot != null && !inkSelection.isEmpty) {
+            val page = inkSelection.pageIndex ?: -1
+            if (page >= 0) {
+                allAnnotations = allAnnotations + (page to snapshot)
+            }
+        }
+    }
+
+    fun onSelectionDelete() {
+        onSelectionStyleReverted()
+        val page = inkSelection.pageIndex
+        val selected = currentSelectedAnnotations()
+        if (page != null && selected.isNotEmpty()) {
+            undoStack.add(HistoryAction.Remove(mapOf(page to selected)))
+            redoStack.clear()
+            allAnnotations = allAnnotations + (page to (
+                (allAnnotations[page] ?: emptyList()) - selected.toSet()
+                ))
+            persistInkAnnotationsNow(
+                allAnnotations,
+                selected,
+                "selection_delete"
+            )
+            inkSelection = PdfInkSelection()
+        }
+    }
+
+    fun onSelectionDuplicate() {
+        val page = inkSelection.pageIndex
+        val selected = currentSelectedAnnotations()
+        if (page != null && selected.isNotEmpty()) {
+            val copies = selected.map { annotation ->
+                annotation.copy(
+                    identity = AnnotationIds.create(),
+                    id = AnnotationIds.next(),
+                    points = annotation.points.map { point ->
+                        point.copy(
+                            x = (point.x + 0.03f).coerceIn(0f, 1f),
+                            y = (point.y + 0.03f).coerceIn(0f, 1f),
+                        )
+                    },
+                )
+            }
+            allAnnotations = allAnnotations + (page to (
+                (allAnnotations[page] ?: emptyList()) + copies
+                ))
+            undoStack.add(HistoryAction.AddMany(page, copies))
+            redoStack.clear()
+            persistInkAnnotationsNow(
+                allAnnotations,
+                emptyList(),
+                "selection_duplicate"
+            )
+            inkSelection = PdfInkSelection(page, copies.map { it.id }.toSet())
+        }
+    }
+
+    fun onSelectionStyleReverted() {
+        val snapshot = selectionStyleSnapshot
+        selectionStyleSnapshot = null
+        val page = inkSelection.pageIndex
+        if (snapshot != null && page != null) {
+            allAnnotations = allAnnotations + (page to snapshot)
+        }
+    }
+
+    fun onSelectionColorLive(color: androidx.compose.ui.graphics.Color) {
+        val page = inkSelection.pageIndex
+        if (page != null && !inkSelection.isEmpty) {
+            if (selectionStyleSnapshot == null) {
+                selectionStyleSnapshot =
+                    (allAnnotations[page] ?: emptyList()).toList()
+            }
+            val current = allAnnotations[page] ?: emptyList()
+            allAnnotations = allAnnotations + (page to current.map { annotation ->
+                if (annotation.id !in inkSelection.selectedIds) return@map annotation
+                val keepAlpha = annotation.inkType == InkType.HIGHLIGHTER ||
+                    annotation.inkType == InkType.HIGHLIGHTER_ROUND
+                annotation.copy(
+                    identity = annotation.identity.afterEdit(),
+                    color = if (keepAlpha) {
+                        color.copy(alpha = annotation.color.alpha)
+                    } else {
+                        color
+                    }
+                )
+            })
+        }
+    }
+
+    fun onSelectionThickness(thickness: Float) {
+        val page = inkSelection.pageIndex
+        if (page != null && !inkSelection.isEmpty) {
+            if (selectionStyleSnapshot == null) {
+                selectionStyleSnapshot =
+                    (allAnnotations[page] ?: emptyList()).toList()
+            }
+            val current = allAnnotations[page] ?: emptyList()
+            allAnnotations = allAnnotations + (page to current.map { annotation ->
+                if (annotation.id !in inkSelection.selectedIds) annotation
+                else annotation.copy(identity = annotation.identity.afterEdit(), strokeWidth = thickness)
+            })
+        }
+    }
+
+    fun onSelectionThicknessFinished() {
+        val snapshot = selectionStyleSnapshot
+        selectionStyleSnapshot = null
+        val page = inkSelection.pageIndex
+        if (snapshot != null && page != null && !inkSelection.isEmpty) {
+            val after = (allAnnotations[page] ?: emptyList()).toList()
+            if (after != snapshot) {
+                undoStack.add(
+                    HistoryAction.StyleChange(page, snapshot, after)
+                )
+                redoStack.clear()
+                persistInkAnnotationsNow(
+                    allAnnotations,
+                    emptyList(),
+                    "selection_style"
+                )
+            }
+        }
+    }
+}
+
 @Composable
 @androidx.compose.runtime.NonSkippableComposable
 private fun PdfVerticalViewport(
@@ -5639,9 +5855,6 @@ private fun PdfVerticalViewport(
     val currentStrokeWidth = surfaceState.currentStrokeWidth
     val currentEraserStrokeWidth = surfaceState.currentEraserStrokeWidth
     var allAnnotations by surfaceState.allAnnotations
-    var inkSelection by surfaceState.inkSelection
-    var selectionTransformSnapshot by surfaceState.selectionTransformSnapshot
-    var selectionStyleSnapshot by surfaceState.selectionStyleSnapshot
     val virtualPages by surfaceState.virtualPages
     val globalTextureTransparency by surfaceState.globalTextureTransparency
     val excludeImages by surfaceState.excludeImages
@@ -5681,240 +5894,13 @@ private fun PdfVerticalViewport(
     )
 
 
-    // ---- Ink selection editing ops (SELECT tool) ----
-    fun selectionAspectFor(pageIndex: Int): Float =
-        displayPageRatios[pageIndex]
-
-    fun currentSelectedAnnotations(): List<PdfAnnotation> {
-        val page = inkSelection.pageIndex ?: return emptyList()
-        val ids = inkSelection.selectedIds
-        if (ids.isEmpty()) return emptyList()
-        return (allAnnotations[page] ?: emptyList()).filter { it.id in ids }
-    }
-
-    // Live angle of an in-progress rotate drag (null otherwise)
-    // for the degree pill. Plain local state: only the
-    // reader canvas reads it.
-    var selectionActiveRotation by remember { mutableStateOf<Float?>(null) }
-
-    val onSelectionTapResult = { pageIndex: Int, annotationId: String? ->
-        inkSelection = if (annotationId == null) {
-            PdfInkSelection()
-        } else {
-            PdfInkSelection(pageIndex, setOf(annotationId))
-        }
-        selectionTransformSnapshot = null
-        selectionStyleSnapshot = null
-        selectionActiveRotation = null
-    }
-
-    val onSelectionLassoResult = { pageIndex: Int, annotationIds: Set<String> ->
-        inkSelection = if (annotationIds.isEmpty()) {
-            PdfInkSelection()
-        } else {
-            PdfInkSelection(pageIndex, annotationIds)
-        }
-        selectionTransformSnapshot = null
-        selectionStyleSnapshot = null
-        selectionActiveRotation = null
-    }
-
-    val onSelectionTransformStart = { pageIndex: Int ->
-        selectionTransformSnapshot =
-            (allAnnotations[pageIndex] ?: emptyList()).toList()
-        selectionActiveRotation = null
-    }
-
-    val onSelectionTransformUpdate =
-        { pageIndex: Int, transform: PdfSelectionTransform ->
-            val snapshot = selectionTransformSnapshot
-            selectionActiveRotation =
-                (transform as? PdfSelectionTransform.Rotate)?.angleDegrees
-            if (snapshot != null && !inkSelection.isEmpty) {
-                allAnnotations = allAnnotations + (pageIndex to applyPdfSelectionTransform(
-                    snapshot,
-                    inkSelection.selectedIds,
-                    transform,
-                    selectionAspectFor(pageIndex),
-                ))
-            }
-        }
-
-    val onSelectionTransformEnd = { commit: Boolean ->
-        val snapshot = selectionTransformSnapshot
-        selectionTransformSnapshot = null
-        selectionActiveRotation = null
-        if (commit && snapshot != null && !inkSelection.isEmpty) {
-            val page = inkSelection.pageIndex ?: -1
-            if (page >= 0) {
-                val after = (allAnnotations[page] ?: emptyList()).toList()
-                val beforeIds = snapshot.filter { it.id in inkSelection.selectedIds }
-                val afterIds = after.filter { it.id in inkSelection.selectedIds }
-                if (beforeIds != afterIds) {
-                    undoStack.add(
-                        HistoryAction.Transform(
-                            pageIndex = page,
-                            before = snapshot,
-                            after = after,
-                        )
-                    )
-                    redoStack.clear()
-                    persistInkAnnotationsNow(
-                        allAnnotations,
-                        emptyList(),
-                        "selection_transform"
-                    )
-                }
-            }
-        } else if (!commit && snapshot != null && !inkSelection.isEmpty) {
-            val page = inkSelection.pageIndex ?: -1
-            if (page >= 0) {
-                allAnnotations = allAnnotations + (page to snapshot)
-            }
-        }
-    }
-
-    val onSelectionDelete = {
-        val page = inkSelection.pageIndex
-        val selected = currentSelectedAnnotations()
-        if (page != null && selected.isNotEmpty()) {
-            undoStack.add(HistoryAction.Remove(mapOf(page to selected)))
-            redoStack.clear()
-            allAnnotations = allAnnotations + (page to (
-                (allAnnotations[page] ?: emptyList()) - selected.toSet()
-                ))
-            persistInkAnnotationsNow(
-                allAnnotations,
-                selected,
-                "selection_delete"
-            )
-            inkSelection = PdfInkSelection()
-        }
-    }
-
-    val onSelectionDuplicate = {
-        val page = inkSelection.pageIndex
-        val selected = currentSelectedAnnotations()
-        if (page != null && selected.isNotEmpty()) {
-            val copies = selected.map { annotation ->
-                annotation.copy(
-                    identity = AnnotationIds.create(),
-                    id = AnnotationIds.next(),
-                    points = annotation.points.map { point ->
-                        point.copy(
-                            x = (point.x + 0.03f).coerceIn(0f, 1f),
-                            y = (point.y + 0.03f).coerceIn(0f, 1f),
-                        )
-                    },
-                )
-            }
-            allAnnotations = allAnnotations + (page to (
-                (allAnnotations[page] ?: emptyList()) + copies
-                ))
-            undoStack.add(HistoryAction.AddMany(page, copies))
-            redoStack.clear()
-            persistInkAnnotationsNow(
-                allAnnotations,
-                emptyList(),
-                "selection_duplicate"
-            )
-            inkSelection = PdfInkSelection(page, copies.map { it.id }.toSet())
-        }
-    }
-
-    val onSelectionStyleReverted = {
-        val snapshot = selectionStyleSnapshot
-        selectionStyleSnapshot = null
-        val page = inkSelection.pageIndex
-        if (snapshot != null && page != null) {
-            allAnnotations = allAnnotations + (page to snapshot)
-        }
-    }
-
-    val onSelectionColorLive = { color: androidx.compose.ui.graphics.Color ->
-        val page = inkSelection.pageIndex
-        if (page != null && !inkSelection.isEmpty) {
-            if (selectionStyleSnapshot == null) {
-                selectionStyleSnapshot =
-                    (allAnnotations[page] ?: emptyList()).toList()
-            }
-            val current = allAnnotations[page] ?: emptyList()
-            allAnnotations = allAnnotations + (page to current.map { annotation ->
-                if (annotation.id !in inkSelection.selectedIds) return@map annotation
-                val keepAlpha = annotation.inkType == InkType.HIGHLIGHTER ||
-                    annotation.inkType == InkType.HIGHLIGHTER_ROUND
-                annotation.copy(
-                    identity = annotation.identity.afterEdit(),
-                    color = if (keepAlpha) {
-                        color.copy(alpha = annotation.color.alpha)
-                    } else {
-                        color
-                    }
-                )
-            })
-        }
-    }
-
-    val onSelectionPaletteChange = { newPalette: List<Color> ->
-        val hasHighlighter = currentSelectedAnnotations().any {
-            it.inkType == InkType.HIGHLIGHTER ||
-                it.inkType == InkType.HIGHLIGHTER_ROUND
-        }
-        onSelectionPaletteChanged(newPalette, hasHighlighter)
-    }
-
-    val onSelectionThickness = { thickness: Float ->
-        val page = inkSelection.pageIndex
-        if (page != null && !inkSelection.isEmpty) {
-            if (selectionStyleSnapshot == null) {
-                selectionStyleSnapshot =
-                    (allAnnotations[page] ?: emptyList()).toList()
-            }
-            val current = allAnnotations[page] ?: emptyList()
-            allAnnotations = allAnnotations + (page to current.map { annotation ->
-                if (annotation.id !in inkSelection.selectedIds) annotation
-                else annotation.copy(identity = annotation.identity.afterEdit(), strokeWidth = thickness)
-            })
-        }
-    }
-
-    val onSelectionThicknessFinished = {
-        val snapshot = selectionStyleSnapshot
-        selectionStyleSnapshot = null
-        val page = inkSelection.pageIndex
-        if (snapshot != null && page != null && !inkSelection.isEmpty) {
-            val after = (allAnnotations[page] ?: emptyList()).toList()
-            if (after != snapshot) {
-                undoStack.add(
-                    HistoryAction.StyleChange(page, snapshot, after)
-                )
-                redoStack.clear()
-                persistInkAnnotationsNow(
-                    allAnnotations,
-                    emptyList(),
-                    "selection_style"
-                )
-            }
-        }
-    }
-
-    val onSelectionClear = {
-        inkSelection = PdfInkSelection()
-        selectionTransformSnapshot = null
-        selectionStyleSnapshot = null
-        selectionActiveRotation = null
-    }
-
-    // The lasso UI is driven by selection state, not by mode
-    // visibility: leaving annotation mode (back nav, toolbar
-    // toggle, dock close) must drop it, or the box/handles/
-    // edit bar linger over the reader.
+    val editor = surfaceState.inkEditor
+    val inkSelection = editor.inkSelection
     LaunchedEffect(isEditMode) {
-        if (!isEditMode) onSelectionClear()
+        if (!isEditMode) editor.clear()
     }
-
-    val selectionEditState = remember(inkSelection, allAnnotations) {
-        val selected = currentSelectedAnnotations()
+    val selectionEditState = remember(inkSelection, allAnnotations, currentStrokeWidth) {
+        val selected = editor.currentSelectedAnnotations()
         val color = selected.map { it.color.toArgb() and 0x00FFFFFF }.distinct()
             .singleOrNull()?.let { rgb ->
                 selected.first().color
@@ -6005,20 +5991,20 @@ private fun PdfVerticalViewport(
             stylusButtonHovering = stylusButtonHovering,
             isEditMode = isDrawingActive,
             inkSelection = inkSelection,
-            isSelectionTransformActive = selectionTransformSnapshot != null,
-            activeSelectionRotationDegrees = selectionActiveRotation,
-            onSelectionTapResult = onSelectionTapResult,
-            onSelectionLassoResult = onSelectionLassoResult,
-            onSelectionTransformStart = onSelectionTransformStart,
-            onSelectionTransformUpdate = onSelectionTransformUpdate,
-            onSelectionTransformEnd = onSelectionTransformEnd,
-            onSelectionDelete = onSelectionDelete,
-            onSelectionDuplicate = onSelectionDuplicate,
-            onSelectionColorLive = onSelectionColorLive,
-            onSelectionStyleReverted = onSelectionStyleReverted,
-            onSelectionPaletteChange = onSelectionPaletteChange,
-            onSelectionThickness = onSelectionThickness,
-            onSelectionThicknessFinished = onSelectionThicknessFinished,
+            isSelectionTransformActive = editor.transforming,
+            activeSelectionRotationDegrees = editor.selectionActiveRotation,
+            onSelectionTapResult = editor::onSelectionTapResult,
+            onSelectionLassoResult = editor::onSelectionLassoResult,
+            onSelectionTransformStart = editor::onSelectionTransformStart,
+            onSelectionTransformUpdate = editor::onSelectionTransformUpdate,
+            onSelectionTransformEnd = editor::onSelectionTransformEnd,
+            onSelectionDelete = editor::onSelectionDelete,
+            onSelectionDuplicate = editor::onSelectionDuplicate,
+            onSelectionColorLive = editor::onSelectionColorLive,
+            onSelectionStyleReverted = editor::onSelectionStyleReverted,
+            onSelectionPaletteChange = { onSelectionPaletteChanged(it, selectionEditState.third) },
+            onSelectionThickness = editor::onSelectionThickness,
+            onSelectionThicknessFinished = editor::onSelectionThicknessFinished,
             selectionEditColor = selectionEditState.first,
             selectionEditThickness = selectionEditState.second,
             selectionPalette = if (selectionEditState.third) {
@@ -7745,7 +7731,6 @@ private fun AnnotationTools(
     val context = surfaceState.context
     var isEditMode by surfaceState.isEditMode
     var showToolSettings by surfaceState.showToolSettings
-    var inkSelection by surfaceState.inkSelection
     var isStylusOnlyMode by surfaceState.isStylusOnlyMode
     val undoStack = surfaceState.undoStack
     val redoStack = surfaceState.redoStack
@@ -7776,13 +7761,13 @@ private fun AnnotationTools(
                 InkType.TEXT, InkType.SELECT -> {
                     annotationSettingsRepo.updateSelectedTool(clickedTool)
                     showToolSettings = false
-                    if (clickedTool == InkType.TEXT) inkSelection = PdfInkSelection()
+                    if (clickedTool == InkType.TEXT) surfaceState.inkEditor.clear()
                 }
                 selectedTool -> showToolSettings = !showToolSettings
                 else -> {
                     // Update the visible popup in place. A delayed reopen could undo a later tap.
                     annotationSettingsRepo.updateSelectedTool(clickedTool)
-                    inkSelection = PdfInkSelection()
+                    surfaceState.inkEditor.clear()
                 }
             }
         },
@@ -7791,7 +7776,7 @@ private fun AnnotationTools(
         onClose = {
             pdfRichLayoutDiag("exit.path=dockClose source=onClose")
             richTextController?.clearSelection()
-            inkSelection = PdfInkSelection()
+            surfaceState.inkEditor.clear()
             isEditMode = false
             isDockMinimized = false
             showBars = true
