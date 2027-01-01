@@ -93,6 +93,35 @@ internal fun shouldAutoStartTtsAudiobook(
     playback.playbackSource != "AUDIOBOOK_TTS" ||
     playback.bookId != requestedBookId
 
+@Composable
+internal fun ShelfDraftLifetime(
+    navController: NavHostController,
+    draft: LibraryShelves.AddDraft,
+    targetVisible: Boolean,
+    onCancel: (LibraryShelves.AddDraft) -> Unit,
+) {
+    if (!targetVisible) {
+        LaunchedEffect(draft.session) { onCancel(draft) }
+        return
+    }
+    // Recreating the composition removes the listener without dismissing the picker.
+    DisposableEffect(navController, draft.session) {
+        val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
+            if (SharedMobileAppDestination.fromRoute(destination.route) != SharedMobileAppDestination.MAIN) {
+                onCancel(draft)
+            }
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
+    if (draft.failed) {
+        val context = LocalContext.current
+        LaunchedEffect(draft.session) {
+            android.widget.Toast.makeText(context, R.string.error_shelf_add_books, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
 /** Android-only successor experiment for the separate Home and Library destinations. */
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(
@@ -417,23 +446,7 @@ fun UnifiedLibraryScreen(
         if (isViewingShelf) uiState.shelves.firstOrNull { it.id == selectedShelfId && it.id == active.shelfId } else null
     }
     if (draft != null) {
-        if (shelfBeingAddedTo == null) {
-            LaunchedEffect(draft.session) { viewModel.shelves.cancelAdding(draft) }
-        } else {
-            // Rotation removes the listener, but only leaving the main route ends the session.
-            DisposableEffect(navController, draft.session) {
-                val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, destination, _ ->
-                    if (SharedMobileAppDestination.fromRoute(destination.route) != SharedMobileAppDestination.MAIN) {
-                        viewModel.shelves.cancelAdding(draft)
-                    }
-                }
-                navController.addOnDestinationChangedListener(listener)
-                onDispose { navController.removeOnDestinationChangedListener(listener) }
-            }
-            if (draft.failed) LaunchedEffect(draft.session) {
-                android.widget.Toast.makeText(context, R.string.error_shelf_add_books, android.widget.Toast.LENGTH_LONG).show()
-            }
-        }
+        ShelfDraftLifetime(navController, draft, shelfBeingAddedTo != null, viewModel.shelves::cancelAdding)
     }
     val navigateBack = {
         when {
