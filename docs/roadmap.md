@@ -99,11 +99,11 @@ Consider the largest reader screens and `MainViewModel` first.
 | `TtsPlaybackManager.kt` | 3,272 | 3,281 | Retry and completion rules |
 | `CssParser.kt` | 2,195 | 2,203 | CSS tokenization |
 | `ReaderExtrasModels.kt` | 1,698 | 1,704 | Auto-scroll settings |
-| `MainViewModel.kt` | 10,608 | 5,920 | Retired the account backend. Separate local file imports from reader navigation next. |
+| `MainViewModel.kt` | 10,608 | 5,519 | Shared full-content opener extracted. Separate library preferences next. |
 | `PdfVerticalReader.kt` | 3,798 | 3,770 | Page visibility calculations |
 
 ### MVMD · MainViewModel extraction order
 
-1. Test opening A then B with A finishing last, including failure and a changed URI for the same book ID. Only the current request may replace the reader. Share the Android import path across open and restore while keeping metadata scans separate.
+1. **MVMD-01** Open, restore, recovery and tab switches share the Android full-content opener. Metadata scans stay separate. Keep regression tests for late completion, retry and close.
 2. Separate library preferences from the visible shelf list. Preserve manual shelf membership for cloud-only books. Check whether resolving the original file writes preferences on the main thread.
 3. Extract appearance preferences and search separately. Trace the external-file save prompt from request to response before changing close behavior. Leave split-pane navigation until those boundaries hold.

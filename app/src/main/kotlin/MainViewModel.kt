@@ -28,7 +28,6 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.database.Cursor
 import android.graphics.Bitmap
 import android.net.Uri
 import io.github.fpqc.doxa.audiobook.NowListeningHost
@@ -62,7 +61,6 @@ import io.github.fpqc.doxa.epub.CalibreBundleExtractor
 import io.github.fpqc.doxa.epub.CalibreBundleResult
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.ImportedFileCache
-import io.github.fpqc.doxa.epub.MobiParser
 import io.github.fpqc.doxa.search.GlobalSearchIndexRequest
 import io.github.fpqc.doxa.search.GlobalSearchIndexer
 import io.github.fpqc.doxa.search.GlobalSearchLog
@@ -164,6 +162,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -196,6 +195,7 @@ private const val BANNER_AUTO_DISMISS_MILLIS = 3_000L
 open class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext: Context = application.applicationContext
     private val appGraph = AndroidAppGraph(appContext)
+    private val reflowOpener = ReflowBookOpener(appContext, appGraph)
     private val bookStore = appGraph.bookStore
     private val folderMirrorStore = appGraph.folderMirrorStore
     private val bookArtifactStore = appGraph.bookArtifactStore
@@ -242,7 +242,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     val temporaryExternalOpenFinished = _temporaryExternalOpenFinished.receiveAsFlow()
     private var bannerDismissJob: Job? = null
     private var bannerDismissGeneration = 0L
-    private var pendingSwitchDeferred: CompletableDeferred<Boolean>? = null
     private var externalOpenedBookId: String? = null
     private var temporaryExternalSessionBookId: String? = null
     private var startedActivityCountForFlush = 0
@@ -1745,6 +1744,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
         viewModelScope.launch {
             val item = bookStore.getFileForReading(restoreBookId)
+            val latest = _internalState.value
+            if (latest.readerOpenId != currentState.readerOpenId || latest.selectedBookId != null ||
+                latest.selectedPdfUri != null || latest.selectedEpubUri != null) return@launch
             val restoreUri = item?.getUri()
             val restoreAction = androidReaderSessionRestoreAction(
                 restoreBookId,
@@ -1795,7 +1797,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 item.type in EPUB_READER_FILE_TYPES -> {
                     val resume = io.github.fpqc.doxa.tts.TaskRemovalResume.take(appContext, item) ?: SourceResume.read(item)
 
-                    _internalState.update { state ->
+                    val request = _internalState.updateAndGet { state ->
                         if (state.selectedBookId != null || state.selectedPdfUri != null || state.selectedEpubUri != null) {
                             state
                         } else {
@@ -1812,26 +1814,22 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                                 isOpeningFromTtsNotification = false
                             )
                         }
-                    }
+                    }.readerOpenId
 
                     runCatching {
-                        restoreEpubReaderBook(item, restoreUri)
+                        reflowOpener.open(item.type, item.bookId, item.displayName, restoreUri)
                     }.onSuccess { restoredBook ->
-                        _internalState.update { state ->
-                            if (state.selectedBookId != item.bookId) {
-                                state
-                            } else {
-                                markReaderSessionReady(state, item.bookId)
-                                    .copy(selectedEpubBook = restoredBook)
-                            }
-                        }
+                        if (!_internalState.value.isCurrentOpen(request, item.bookId)) return@launch
+                        _internalState.update { it.completeReflowOpen(request, item.bookId, restoredBook) }
                         persistReaderSession(item.bookId, item.type)
                         Timber.tag("ReaderRestore").i("Restored reader session for ${item.bookId} (${item.type}).")
                     }.onFailure { error ->
+                        if (error is CancellationException) throw error
+                        if (!_internalState.value.isCurrentOpen(request, item.bookId)) return@launch
                         Timber.tag("ReaderRestore").e(error, "Failed to restore EPUB-like session for ${item.bookId}")
                         clearPersistedReaderSession()
                         _internalState.update { state ->
-                            if (state.selectedBookId != item.bookId) {
+                            if (!state.isCurrentOpen(request, item.bookId)) {
                                 state
                             } else {
                                 markReaderSessionFailed(
@@ -1854,66 +1852,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private suspend fun restoreEpubReaderBook(item: RecentFileItem, uri: Uri): EpubBook {
-        return restoreEpubReaderBook(item.type, item.bookId, item.displayName, uri)
-    }
-
-    private suspend fun restoreEpubReaderBook(
-        type: FileType,
-        bookId: String,
-        displayName: String,
-        uri: Uri
-    ): EpubBook = withContext(Dispatchers.IO) {
-        appContext.contentResolver.openInputStream(uri).use { inputStream ->
-            if (inputStream == null) {
-                throw Exception("Could not open input stream for restore")
-            }
-
-            when (type) {
-                FileType.EPUB -> epubParser.createEpubBook(
-                    inputStream = inputStream,
-                    bookId = bookId,
-                    originalBookNameHint = displayName,
-                    sourceFingerprint = epubSourceFingerprint(uri)
-                )
-
-                FileType.MOBI -> mobiParser.createMobiBook(
-                    inputStream = inputStream,
-                    bookId = bookId,
-                    originalBookNameHint = displayName
-                ) ?: throw Exception(
-                    if (MobiParser.isNativeParserAvailable) {
-                        "MobiParser returned null. The file might be DRM-protected or invalid."
-                    } else {
-                        MobiParser.nativeParserUnavailableMessage()
-                    }
-                )
-
-                FileType.FB2 -> fb2Parser.createFb2Book(
-                    inputStream = inputStream,
-                    bookId = bookId,
-                    originalBookNameHint = displayName
-                )
-
-                FileType.ODT, FileType.FODT -> odtParser.createOdtBook(
-                    inputStream = inputStream,
-                    bookId = bookId,
-                    originalBookNameHint = displayName,
-                    isFlat = type == FileType.FODT
-                ).forNativeReading()
-
-                FileType.MD, FileType.TXT, FileType.HTML, FileType.DOCX, FileType.DOC -> singleFileImporter.importSingleFile(
-                    inputStream = inputStream,
-                    type = type,
-                    originalBookNameHint = displayName,
-                    bookId = bookId
-                ).forNativeReading()
-
-                else -> throw IllegalArgumentException("Unsupported reader restore type: $type")
-            }
-        }
-    }
-
     fun recoverSelectedEpubContent() {
         val state = _internalState.value
         val bookId = state.selectedBookId ?: return
@@ -1930,24 +1868,24 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             epubRecoveryMutex.withLock {
                 val latestState = _internalState.value
-                if (latestState.selectedBookId != bookId || latestState.selectedEpubUri != uri) {
+                if (!latestState.isCurrentOpen(state.readerOpenId, bookId) || latestState.selectedEpubUri != uri) {
                     return@withLock
                 }
                 if (latestState.selectedEpubBook?.hasReadableExtractedContent() == true) {
                     return@withLock
                 }
 
-                _internalState.update {
-                    if (it.selectedBookId == bookId) {
+                val request = _internalState.updateAndGet {
+                    if (it.isCurrentOpen(state.readerOpenId, bookId) && it.selectedEpubUri == uri) {
                         startReaderSession(it, bookId, type)
                     } else {
                         it
                     }
-                }
+                }.readerOpenId
 
                 runCatching {
                     val item = bookStore.getFileByBookId(bookId)
-                    restoreEpubReaderBook(
+                    reflowOpener.open(
                         type = item?.type ?: type,
                         bookId = bookId,
                         displayName = item?.displayName ?: displayName,
@@ -1955,7 +1893,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 }.onSuccess { restoredBook ->
                     _internalState.update {
-                        if (it.selectedBookId == bookId && it.selectedEpubUri == uri) {
+                        if (it.isCurrentOpen(request, bookId) && it.selectedEpubUri == uri) {
                             markReaderSessionReady(it, bookId)
                                 .copy(selectedEpubBook = restoredBook)
                         } else {
@@ -1964,9 +1902,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                     Timber.tag("EpubRecovery").i("Recovered missing extracted content for $bookId")
                 }.onFailure { error ->
+                    if (error is CancellationException) throw error
                     Timber.tag("EpubRecovery").e(error, "Failed to recover missing extracted content for $bookId")
                     _internalState.update {
-                        if (it.selectedBookId == bookId && it.selectedEpubUri == uri) {
+                        if (it.isCurrentOpen(request, bookId) && it.selectedEpubUri == uri) {
                             markReaderSessionFailed(
                                 it,
                                 bookId,
@@ -3431,37 +3370,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun getFileNameFromUri(uri: Uri, context: Context): String? {
-        var fileName: String? = null
-        if (uri.scheme == "content") {
-            try {
-                val cursor: Cursor? = context.contentResolver.query(uri, null, null, null, null)
-                cursor?.use {
-                    if (it.moveToFirst()) {
-                        val nameIndex = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                        if (nameIndex != -1) {
-                            fileName = it.getString(nameIndex)
-                        }
-                    }
-                }
-            } catch (e: SecurityException) {
-                Timber.w(e, "Permission denied while resolving display name for URI: $uri")
-            } catch (e: IllegalArgumentException) {
-                Timber.w(e, "Provider rejected display-name query for URI: $uri")
-            } catch (e: RuntimeException) {
-                Timber.w(e, "Unexpected failure while resolving display name for URI: $uri")
-            }
-        }
-        if (fileName == null) {
-            fileName = uri.path
-            val cut = fileName?.lastIndexOf('/')
-            if (cut != -1) {
-                fileName = fileName?.substring(cut!! + 1)
-            }
-        }
-        return fileName ?: uri.lastPathSegment
-    }
-
     fun onFilesSelected(uris: List<Uri>) {
         if (uris.isEmpty()) return
 
@@ -3829,15 +3737,15 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             Timber.tag("FileSwitch")
                 .d("Starting seamless switch to ${item.bookId}, position: $syncPosition")
 
+            // Keep the old page visible until the replacement is ready.
+            var request = _internalState.updateAndGet { it.copy(readerOpenId = it.readerOpenId + 1) }.readerOpenId
             // Callers hand us summary-projected items, which never carry
             // bookmarks/highlights; pull the full row so the seamlessly
             // opened reader starts with its saved state.
             val effectiveItem = runCatching {
                 bookStore.getFileByBookId(item.bookId)
-            }.getOrNull() ?: item
-
-            val stateUpdateDeferred = CompletableDeferred<Boolean>()
-            pendingSwitchDeferred = stateUpdateDeferred
+            }.getOrElse { if (it is CancellationException) throw it else null } ?: item
+            if (_internalState.value.readerOpenId != request) return@launch
 
             _internalState.update { it.copy(isLoading = true, errorMessage = null) }
 
@@ -3847,8 +3755,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         isLoading = false, errorMessage = appContext.getString(R.string.error_file_location_not_found)
                     )
                 }
-                stateUpdateDeferred.complete(false)
-                pendingSwitchDeferred = null
                 return@launch
             }
 
@@ -3857,9 +3763,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
             if (type in PDF_VIEWER_FILE_TYPES) {
                 val layout = pageLayoutRepository.getLayoutOrNull(bookId)
+                if (_internalState.value.readerOpenId != request) return@launch
                 val page = io.github.fpqc.doxa.pdf.displayPageForText(layout, syncPosition, effectiveItem.lastPage)
                 persistReaderSession(bookId, type)
-                _internalState.update { state ->
+                request = _internalState.updateAndGet { state ->
                     markReaderSessionReady(
                         startReaderSession(state, bookId, type),
                         bookId,
@@ -3872,9 +3779,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         isOpeningFromTtsNotification = false,
                         initialBookmarksJson = effectiveItem.bookmarksJson,
                     )
-                }
+                }.readerOpenId
 
                 delay(50)
+                if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
 
                 addFileToRecent(
                     uri,
@@ -3885,15 +3793,16 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     sourceFolderUri = null
                 )
 
+                if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
                 Timber.tag("FileSwitch").d("PDF state updated, emitting navigation event")
                 _navigationEvent.send(NavigationEvent("pdf_viewer", bookId, uri.toString()))
-                stateUpdateDeferred.complete(true)
 
             } else if (type in EPUB_READER_FILE_TYPES) {
-                persistReaderSession(bookId, type)
                 try {
-                    val epubBook = restoreEpubReaderBook(type, bookId, effectiveItem.displayName, uri)
-                    _internalState.update { state ->
+                    val epubBook = reflowOpener.open(type, bookId, effectiveItem.displayName, uri)
+                    if (_internalState.value.readerOpenId != request) return@launch
+                    persistReaderSession(bookId, type)
+                    request = _internalState.updateAndGet { state ->
                         markReaderSessionReady(
                             startReaderSession(state, bookId, type),
                             bookId,
@@ -3907,9 +3816,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                             initialBookmarksJson = effectiveItem.bookmarksJson,
                             initialHighlightsJson = effectiveItem.highlightsJson,
                         )
-                    }
+                    }.readerOpenId
 
                     delay(50)
+                    if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
 
                     addFileToRecent(
                         uri,
@@ -3921,10 +3831,13 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         sourceFolderUri = null
                     )
 
+                    if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
                     Timber.tag("FileSwitch").d("EPUB state updated, emitting navigation event")
                     _navigationEvent.send(NavigationEvent("epub_reader", bookId, uri.toString()))
-                    stateUpdateDeferred.complete(true)
+                } catch (cancel: CancellationException) {
+                    throw cancel
                 } catch (e: Exception) {
+                    if (_internalState.value.readerOpenId != request) return@launch
                     Timber.e(e, "Failed to switch seamlessly to $type book: $bookId")
                     _internalState.update {
                         it.copy(
@@ -3933,7 +3846,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                             readerSession = it.readerSession.reduce(AppReaderSessionAction.SeamlessSwitchFailed)
                         )
                     }
-                    stateUpdateDeferred.complete(false)
                 }
             } else {
                 _internalState.update {
@@ -3943,7 +3855,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         readerSession = it.readerSession.reduce(AppReaderSessionAction.SeamlessSwitchFailed)
                     )
                 }
-                stateUpdateDeferred.complete(false)
             }
         }
     }
@@ -4055,25 +3966,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun epubSourceFingerprint(uri: Uri): String? {
-        return try {
-            if (uri.scheme == "file") {
-                val path = uri.path ?: return null
-                val file = File(path)
-                if (!file.isFile) return null
-                "${file.length()}:${file.lastModified()}"
-            } else {
-                val document = DocumentFile.fromSingleUri(appContext, uri) ?: return null
-                val length = document.length()
-                val modified = document.lastModified()
-                if (length <= 0L && modified <= 0L) null else "$length:$modified"
-            }
-        } catch (e: Exception) {
-            Timber.w(e, "Failed to compute EPUB source fingerprint for $uri")
-            null
-        }
-    }
-
     private fun openBook(
         uri: Uri,
         bookId: String,
@@ -4168,7 +4060,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
 
         viewModelScope.launch {
-            _internalState.update { state ->
+            val request = _internalState.updateAndGet { state ->
                 startReaderSession(state, bookId, type).copy(
                     selectedPdfUri = null,
                     selectedEpubUri = null,
@@ -4180,106 +4072,108 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     isOpeningFromTtsNotification = preserveTtsOnOpen,
                     librarySearchDeepLink = librarySearchDeepLink
                 )
-            }
+            }.readerOpenId
 
             if (type in PDF_VIEWER_FILE_TYPES) {
-                viewModelScope.launch {
-                    val recentItem = bookStore.getFileByBookId(bookId)
-                    Timber.tag(PDF_RENAME_TRACE_TAG).i(
-                        "viewModel.openBook.pdfBranch bookId=$bookId uri=$uri " +
-                            "dbDisplayName=${recentItem?.displayName} dbTitle=${recentItem?.title} " +
-                            "dbCustomName=${recentItem?.customName} dbType=${recentItem?.type} " +
-                            "initialPage=${initialPageOverride ?: recentItem?.lastPage} persistToLibrary=$persistToLibrary"
+                val recentItem = bookStore.getFileByBookId(bookId)
+                if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
+                Timber.tag(PDF_RENAME_TRACE_TAG).i(
+                    "viewModel.openBook.pdfBranch bookId=$bookId uri=$uri " +
+                        "dbDisplayName=${recentItem?.displayName} dbTitle=${recentItem?.title} " +
+                        "dbCustomName=${recentItem?.customName} dbType=${recentItem?.type} " +
+                        "initialPage=${initialPageOverride ?: recentItem?.lastPage} persistToLibrary=$persistToLibrary"
+                )
+
+                Timber.tag("FileOpenPerf")
+                    .d("[$bookId] Branch: PDF | elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
+                _internalState.update { state ->
+                    markReaderSessionReady(state, bookId).copy(
+                        selectedPdfUri = uri,
+                        initialPageInBook = initialPageOverride ?: recentItem?.lastPage,
+                        initialPageInBookIsExplicit = isInitialPageExplicit,
+                        isOpeningFromTtsNotification = preserveTtsOnOpen,
+                        initialBookmarksJson = recentItem?.bookmarksJson,
                     )
+                }
+                ReaderPerfLog.d("FileOpen ready bookId=$bookId type=$type elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
+                if (persistToLibrary) {
+                    persistReaderSession(bookId, type)
+                    addFileToRecent(
+                        uri,
+                        type,
+                        bookId,
+                        customDisplayName = originalDisplayName,
+                        isRecent = true,
+                        sourceFolderUri = null,
+                        bundleResult = bundleResult
+                    )
+                }
 
-                    Timber.tag("FileOpenPerf")
-                        .d("[$bookId] Branch: PDF | elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
-                    _internalState.update { state ->
-                        markReaderSessionReady(state, bookId).copy(
-                            selectedPdfUri = uri,
-                            initialPageInBook = initialPageOverride ?: recentItem?.lastPage,
-                            initialPageInBookIsExplicit = isInitialPageExplicit,
-                            isOpeningFromTtsNotification = preserveTtsOnOpen,
-                            initialBookmarksJson = recentItem?.bookmarksJson,
-                        )
-                    }
-                    ReaderPerfLog.d("FileOpen ready bookId=$bookId type=$type elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
-                    if (persistToLibrary) {
-                        persistReaderSession(bookId, type)
-                        addFileToRecent(
-                            uri,
-                            type,
-                            bookId,
-                            customDisplayName = originalDisplayName,
-                            isRecent = true,
-                            sourceFolderUri = null,
-                            bundleResult = bundleResult
-                        )
-                    }
-
-                    if (!suppressNavigation) {
-                        Timber.tag("FileSwitch").d("PDF state updated, emitting navigation event")
-                        _navigationEvent.send(NavigationEvent("pdf_viewer", bookId, uri.toString()))
-                    } else {
-                        Timber.tag("FileSwitch").d("PDF state updated, suppressing navigation event for smooth transition")
-                    }
+                if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
+                if (!suppressNavigation) {
+                    Timber.tag("FileSwitch").d("PDF state updated, emitting navigation event")
+                    _navigationEvent.send(NavigationEvent("pdf_viewer", bookId, uri.toString()))
+                } else {
+                    Timber.tag("FileSwitch").d("PDF state updated, suppressing navigation event for smooth transition")
                 }
             } else if (type in EPUB_READER_FILE_TYPES) {
-                viewModelScope.launch {
-                    val recentItem = bookStore.getFileForReading(bookId)
-                    Timber.tag("FileOpenPerf")
-                        .d("[$bookId] Branch: ${type.name} | elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
-                    val fromSpeech = io.github.fpqc.doxa.tts.TaskRemovalResume.take(appContext, recentItem)
-                    val resume = (fromSpeech ?: SourceResume.read(recentItem)).takeIf { initialLocatorOverride == null }
-                    val locator = initialLocatorOverride ?: resume?.locator
-                    val cfi = initialCfiOverride ?: resume?.cfi
-                    logCloudSyncTrace {
-                        "android.reader.open_epub_position book=$bookId " +
-                            "overrideLocator=$initialLocatorOverride overrideCfi=${initialCfiOverride.cloudSyncPreview()} " +
-                            (recentItem?.cloudSyncTraceSummary("recent") ?: "recent=null") +
-                            " chosenLocator=$locator chosenCfi=${cfi.cloudSyncPreview()}"
-                    }
+                val recentItem = bookStore.getFileForReading(bookId)
+                if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
+                Timber.tag("FileOpenPerf")
+                    .d("[$bookId] Branch: ${type.name} | elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
+                val fromSpeech = io.github.fpqc.doxa.tts.TaskRemovalResume.take(appContext, recentItem)
+                val resume = (fromSpeech ?: SourceResume.read(recentItem)).takeIf { initialLocatorOverride == null }
+                val locator = initialLocatorOverride ?: resume?.locator
+                val cfi = initialCfiOverride ?: resume?.cfi
+                logCloudSyncTrace {
+                    "android.reader.open_epub_position book=$bookId " +
+                        "overrideLocator=$initialLocatorOverride overrideCfi=${initialCfiOverride.cloudSyncPreview()} " +
+                        (recentItem?.cloudSyncTraceSummary("recent") ?: "recent=null") +
+                        " chosenLocator=$locator chosenCfi=${cfi.cloudSyncPreview()}"
+                }
 
-                    _internalState.update {
-                        it.copy(
-                            selectedEpubUri = uri,
-                            initialLocator = locator,
-                            initialCfi = cfi,
-                            initialBookmarksJson = recentItem?.bookmarksJson,
-                            initialHighlightsJson = recentItem?.highlightsJson,
+                _internalState.update {
+                    it.copy(
+                        selectedEpubUri = uri,
+                        initialLocator = locator,
+                        initialCfi = cfi,
+                        initialBookmarksJson = recentItem?.bookmarksJson,
+                        initialHighlightsJson = recentItem?.highlightsJson,
+                    )
+                }
+                ReaderPerfLog.d("FileOpen ready bookId=$bookId type=$type elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
+                if (persistToLibrary) {
+                    persistReaderSession(bookId, type)
+                }
+
+                if (!suppressNavigation) {
+                    Timber.tag("FileSwitch").d("EPUB state updated, emitting navigation event")
+                    _navigationEvent.send(NavigationEvent("epub_reader", bookId, uri.toString()))
+                }
+
+                if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
+                try {
+                    val book = reflowOpener.open(type, bookId, originalDisplayName, uri)
+                    if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
+                    if (persistToLibrary) {
+                        addFileToRecent(
+                            uri, type, bookId, book, originalDisplayName,
+                            isRecent = true, sourceFolderUri = null, bundleResult = bundleResult
                         )
                     }
-                    ReaderPerfLog.d("FileOpen ready bookId=$bookId type=$type elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
-                    if (persistToLibrary) {
-                        persistReaderSession(bookId, type)
+                    _internalState.update { it.completeReflowOpen(request, bookId, book) }
+                    Timber.tag("FileOpenPerf").d("[$bookId] $type complete in ${System.currentTimeMillis() - openBookStartTime}ms")
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
+                    Timber.e(error, "Error opening $type for $bookId")
+                    val message = when (type) {
+                        FileType.EPUB -> R.string.error_load_epub
+                        FileType.MOBI -> R.string.error_load_mobi
+                        FileType.FB2 -> R.string.error_load_fb2
+                        else -> R.string.error_load_file
                     }
-
-                    if (!suppressNavigation) {
-                        Timber.tag("FileSwitch").d("EPUB state updated, emitting navigation event")
-                        _navigationEvent.send(NavigationEvent("epub_reader", bookId, uri.toString()))
-                    }
-
-                    when (type) {
-                        FileType.EPUB -> {
-                            loadEpub(uri, bookId, customDisplayName = originalDisplayName, bundleResult = bundleResult, persistToLibrary = persistToLibrary)
-                        }
-
-                        FileType.MOBI -> {
-                            loadMobi(uri, bookId, customDisplayName = originalDisplayName, bundleResult = bundleResult, persistToLibrary = persistToLibrary)
-                        }
-
-                        FileType.FB2 -> {
-                            loadFb2(uri, bookId, customDisplayName = originalDisplayName, bundleResult = bundleResult, persistToLibrary = persistToLibrary)
-                        }
-                        FileType.ODT, FileType.FODT -> {
-                            loadOdt(uri, bookId, type == FileType.FODT, customDisplayName = originalDisplayName, bundleResult = bundleResult, persistToLibrary = persistToLibrary)
-                        }
-                        else -> {
-                            loadSingleFile(
-                                uri, bookId, type, customDisplayName = originalDisplayName, bundleResult = bundleResult, persistToLibrary = persistToLibrary
-                            )
-                        }
-                    }
+                    _internalState.update { it.failReflowOpen(request, bookId, appContext.getString(message, error.message)) }
                 }
             } else {
                 _internalState.update { state ->
@@ -4294,176 +4188,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         selectedEpubBook = null,
                         initialPageInBookIsExplicit = false,
                         isOpeningFromTtsNotification = false
-                    )
-                }
-            }
-        }
-    }
-
-    private fun loadFb2(
-        uri: Uri,
-        bookId: String,
-        customDisplayName: String? = null,
-        bundleResult: CalibreBundleResult? = null,
-        persistToLibrary: Boolean = true
-    ) {
-        val loadStart = System.currentTimeMillis()
-        Timber.tag("FileOpenPerf").d("[$bookId] loadFb2 START")
-        viewModelScope.launch {
-            if (!_internalState.value.isLoading) {
-                _internalState.update { it.copy(isLoading = true, errorMessage = null) }
-            }
-            Timber.d("Starting FB2 parsing for URI: $uri")
-            try {
-                val fb2Book = withContext(Dispatchers.IO) {
-                    appContext.contentResolver.openInputStream(uri).use { inputStream ->
-                        if (inputStream == null) throw Exception("Could not open input stream")
-                        fb2Parser.createFb2Book(
-                            inputStream = inputStream,
-                            bookId = bookId,
-                            originalBookNameHint = customDisplayName ?: getFileNameFromUri(uri, appContext) ?: "unknown.fb2"
-                        )
-                    }
-                }
-                Timber.i("FB2 parsing successful. Title: ${fb2Book.title}")
-                Timber.tag("FileOpenPerf").d("[$bookId] loadFb2 completed | chapters=${fb2Book.chapters.size} | elapsed=${System.currentTimeMillis() - loadStart}ms")
-
-                if (persistToLibrary) {
-                    addFileToRecent(
-                        uri, FileType.FB2, bookId, fb2Book, customDisplayName, isRecent = true, sourceFolderUri = null, bundleResult = bundleResult
-                    )
-                }
-
-                _internalState.update { state ->
-                    markReaderSessionReady(state, bookId).copy(selectedEpubBook = fb2Book)
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Error parsing FB2 for URI: $uri")
-                _internalState.update {
-                    markReaderSessionFailed(
-                        it, bookId, appContext.getString(R.string.error_load_fb2, e.message)
-                    )
-                }
-            }
-        }
-    }
-
-    private fun loadOdt(
-        uri: Uri,
-        bookId: String,
-        isFlat: Boolean,
-        customDisplayName: String? = null,
-        bundleResult: CalibreBundleResult? = null,
-        persistToLibrary: Boolean = true
-    ) {
-        val loadStart = System.currentTimeMillis()
-        Timber.tag("FileOpenPerf").d("[$bookId] loadOdt START | isFlat=$isFlat")
-        viewModelScope.launch {
-            if (!_internalState.value.isLoading) {
-                _internalState.update { it.copy(isLoading = true, errorMessage = null) }
-            }
-            Timber.d("Starting ODT parsing for URI: $uri")
-            try {
-                val odtBook = withContext(Dispatchers.IO) {
-                    appContext.contentResolver.openInputStream(uri).use { inputStream ->
-                        if (inputStream == null) throw Exception("Could not open input stream")
-                        odtParser.createOdtBook(
-                            inputStream = inputStream,
-                            bookId = bookId,
-                            originalBookNameHint = customDisplayName ?: getFileNameFromUri(uri, appContext) ?: if (isFlat) "unknown.fodt" else "unknown.odt",
-                            isFlat = isFlat
-                        ).forNativeReading()
-                    }
-                }
-                Timber.i("ODT parsing successful. Title: ${odtBook.title}")
-                Timber.tag("FileOpenPerf").d("[$bookId] loadOdt completed | chapters=${odtBook.chapters.size} | elapsed=${System.currentTimeMillis() - loadStart}ms")
-
-                if (persistToLibrary) {
-                    addFileToRecent(
-                        uri, if (isFlat) FileType.FODT else FileType.ODT, bookId, odtBook, customDisplayName, isRecent = true, sourceFolderUri = null, bundleResult = bundleResult
-                    )
-                }
-
-                _internalState.update { state ->
-                    markReaderSessionReady(state, bookId).copy(selectedEpubBook = odtBook)
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Error parsing ODT for URI: $uri")
-                _internalState.update {
-                    markReaderSessionFailed(
-                        it, bookId, appContext.getString(R.string.error_load_file, e.message)
-                    )
-                }
-            }
-        }
-    }
-
-    private fun loadSingleFile(
-        uri: Uri,
-        bookId: String,
-        type: FileType,
-        customDisplayName: String? = null,
-        bundleResult: CalibreBundleResult? = null,
-        persistToLibrary: Boolean = true
-    ) {
-        val loadStart = System.currentTimeMillis()
-        Timber.tag("FileOpenPerf").d("[$bookId] loadSingleFile START | type=$type")
-        viewModelScope.launch {
-            if (type !in EPUB_READER_FILE_TYPES) {
-                _internalState.update {
-                    markReaderSessionFailed(
-                        it, bookId, appContext.getString(R.string.error_unsupported_file_type)
-                    )
-                }
-                return@launch
-            }
-            if (!_internalState.value.isLoading) {
-                _internalState.update { it.copy(isLoading = true, errorMessage = null) }
-            }
-            Timber.d("Starting Single File import ($type) for URI: $uri")
-            try {
-                val epubBook = withContext(Dispatchers.IO) {
-                    appContext.contentResolver.openInputStream(uri).use { inputStream ->
-                        if (inputStream == null) {
-                            throw Exception("Could not open input stream for URI")
-                        }
-                        singleFileImporter.importSingleFile(
-                            inputStream,
-                            type,
-                            originalBookNameHint = customDisplayName ?: getFileNameFromUri(
-                                uri, appContext
-                            ) ?: "unknown_doc",
-                            bookId = bookId
-                        ).forNativeReading()
-                    }
-                }
-
-                Timber.tag("FileOpenPerf")
-                    .d("[$bookId] loadSingleFile: importSingleFile completed | chapters=${epubBook.chapters.size} | elapsed=${System.currentTimeMillis() - loadStart}ms")
-                Timber.i("Import successful ($type). Title: ${epubBook.title}")
-                if (persistToLibrary) {
-                    addFileToRecent(
-                        uri,
-                        type,
-                        bookId,
-                        epubBook,
-                        customDisplayName,
-                        isRecent = true,
-                        sourceFolderUri = null,
-                        bundleResult = bundleResult
-                    )
-                }
-
-                _internalState.update { state ->
-                    markReaderSessionReady(state, bookId).copy(selectedEpubBook = epubBook)
-                }
-                Timber.tag("FileOpenPerf")
-                    .d("[$bookId] loadSingleFile COMPLETE | totalElapsed=${System.currentTimeMillis() - loadStart}ms")
-            } catch (e: Exception) {
-                Timber.e(e, "Error parsing file ($type) for URI: $uri")
-                _internalState.update {
-                    markReaderSessionFailed(
-                        it, bookId, appContext.getString(R.string.error_load_file, e.message)
                     )
                 }
             }
@@ -4493,131 +4217,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         Timber.d("Determining type for: $uri | Mime: $mimeType | Name: $fileName")
 
         return resolveFileTypeFromMetadata(fileName, mimeType)
-    }
-
-    private fun loadMobi(
-        uri: Uri,
-        bookId: String,
-        customDisplayName: String? = null,
-        bundleResult: CalibreBundleResult? = null,
-        persistToLibrary: Boolean = true
-    ) {
-        viewModelScope.launch {
-            if (!_internalState.value.isLoading) {
-                _internalState.update { it.copy(isLoading = true, errorMessage = null) }
-            }
-            Timber.d("Starting MOBI parsing for URI: $uri")
-            try {
-                val mobiAsEpubBook = withContext(Dispatchers.IO) {
-                    appContext.contentResolver.openInputStream(uri).use { inputStream ->
-                        if (inputStream == null) {
-                            throw Exception("Could not open input stream for URI")
-                        }
-                        mobiParser.createMobiBook(
-                            inputStream = inputStream,
-                            bookId = bookId,
-                            originalBookNameHint = customDisplayName ?: getFileNameFromUri(uri, appContext) ?: "unknown.mobi"
-                        )
-                    }
-                }
-
-                if (mobiAsEpubBook != null) {
-                    Timber.i("MOBI parsing successful. Title: ${mobiAsEpubBook.title}")
-                    if (persistToLibrary) {
-                        addFileToRecent(
-                            uri,
-                            FileType.MOBI,
-                            bookId,
-                            mobiAsEpubBook,
-                            customDisplayName,
-                            isRecent = true,
-                            sourceFolderUri = null,
-                            bundleResult = bundleResult
-                        )
-                    }
-                    _internalState.update {
-                        markReaderSessionReady(it, bookId)
-                            .copy(selectedEpubBook = mobiAsEpubBook)
-                    }
-                } else {
-                    throw Exception(
-                        if (MobiParser.isNativeParserAvailable) {
-                            "MobiParser returned null. The file might be DRM-protected or invalid."
-                        } else {
-                            MobiParser.nativeParserUnavailableMessage()
-                        }
-                    )
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Error parsing MOBI for URI: $uri")
-                _internalState.update {
-                    markReaderSessionFailed(
-                        it, bookId, appContext.getString(R.string.error_load_mobi, e.message)
-                    )
-                }
-            }
-        }
-    }
-
-    private fun loadEpub(
-        uri: Uri,
-        bookId: String,
-        customDisplayName: String? = null,
-        bundleResult: CalibreBundleResult? = null,
-        persistToLibrary: Boolean = true
-    ) {
-        val loadStart = System.currentTimeMillis()
-        Timber.tag("FileOpenPerf").d("[$bookId] loadEpub START")
-        viewModelScope.launch {
-            if (!_internalState.value.isLoading) {
-                _internalState.update { it.copy(isLoading = true, errorMessage = null) }
-            }
-            Timber.d("Starting EPUB parsing for URI: $uri")
-            try {
-                val epubBook = withContext(Dispatchers.IO) {
-                    appContext.contentResolver.openInputStream(uri).use { inputStream ->
-                        if (inputStream == null) {
-                            throw Exception("Could not open input stream for URI")
-                        }
-                        epubParser.createEpubBook(
-                            inputStream = inputStream,
-                            bookId = bookId,
-                            originalBookNameHint = customDisplayName ?: getFileNameFromUri(uri, appContext) ?: "unknown.epub",
-                            sourceFingerprint = epubSourceFingerprint(uri)
-                        )
-                    }
-                }
-                Timber.i("EPUB parsing successful. Title: ${epubBook.title}")
-                Timber.tag("FileOpenPerf")
-                    .d("[$bookId] loadEpub: createEpubBook completed | chapters=${epubBook.chapters.size} | elapsed=${System.currentTimeMillis() - loadStart}ms")
-
-                if (persistToLibrary) {
-                    addFileToRecent(
-                        uri,
-                        FileType.EPUB,
-                        bookId,
-                        epubBook,
-                        customDisplayName,
-                        isRecent = true,
-                        sourceFolderUri = null,
-                        bundleResult = bundleResult
-                    )
-                }
-
-                _internalState.update { state ->
-                    markReaderSessionReady(state, bookId).copy(selectedEpubBook = epubBook)
-                }
-                Timber.tag("FileOpenPerf")
-                    .d("[$bookId] loadEpub COMPLETE | totalElapsed=${System.currentTimeMillis() - loadStart}ms")
-            } catch (e: Exception) {
-                Timber.e(e, "Error parsing EPUB for URI: $uri")
-                _internalState.update {
-                    markReaderSessionFailed(
-                        it, bookId, appContext.getString(R.string.error_load_epub, e.message)
-                    )
-                }
-            }
-        }
     }
 
     internal fun saveEpubReadingPosition(

@@ -33,6 +33,8 @@ data class ReaderScreenState(
     val selectedEpubBook: EpubBook? = null,
     val selectedEpubUri: Uri? = null,
     val readerSession: AppReaderSessionState = AppReaderSessionState(),
+    // Reopening the same book can select a different source while the first parse is still running.
+    val readerOpenId: Long = 0L,
     /** The Android PDF split workspace uses a portable shared model for future iOS adoption. */
     val pdfSplitWorkspace: PdfSplitWorkspaceState = PdfSplitWorkspaceState(),
     val tabState: AppTabState = AppTabState(),

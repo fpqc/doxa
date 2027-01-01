@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.data.BookTagCrossRef
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.TagEntity
@@ -354,6 +355,31 @@ class AndroidLibraryProjectionAdapterTest {
         assertEquals(null, failed.selectedFileType)
         assertEquals("broken", failed.errorMessage)
         assertEquals("keep", failed.initialCfi)
+    }
+
+    @Test
+    fun `late parse cannot attach its book or error to another reader`() {
+        val first = startReaderSession(ReaderScreenState(), "a", FileType.EPUB)
+        val second = startReaderSession(first, "b", FileType.FB2)
+        val book = EpubBook("b.fb2", "B", "", "en", null)
+        val ready = second.completeReflowOpen(second.readerOpenId, "b", book)
+        assertEquals(book, ready.selectedEpubBook)
+        assertEquals(false, ready.isLoading)
+        val old = book.copy(fileName = "a.epub")
+        assertTrue(ready === ready.completeReflowOpen(first.readerOpenId, "a", old))
+        assertTrue(ready === ready.failReflowOpen(first.readerOpenId, "a", "stale"))
+    }
+
+    @Test
+    fun `reopening the same ID or closing it invalidates the pending parse`() {
+        val first = startReaderSession(ReaderScreenState(), "a", FileType.EPUB)
+        val retry = startReaderSession(first, "a", FileType.EPUB)
+        val old = EpubBook("old.epub", "Old", "", "en", null)
+        assertTrue(retry === retry.completeReflowOpen(first.readerOpenId, "a", old))
+        assertTrue(retry === retry.failReflowOpen(first.readerOpenId, "a", "stale"))
+        assertEquals("current", retry.failReflowOpen(retry.readerOpenId, "a", "current").errorMessage)
+        val closed = closeReaderSession(retry)
+        assertTrue(closed === closed.completeReflowOpen(retry.readerOpenId, "a", old))
     }
 
     private fun recentFile(
