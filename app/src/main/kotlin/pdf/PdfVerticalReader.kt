@@ -22,12 +22,9 @@
 
 package io.github.fpqc.doxa.pdf
 
-import androidx.compose.runtime.structuralEqualityPolicy
 import kotlinx.coroutines.CoroutineScope
+import androidx.compose.runtime.structuralEqualityPolicy
 import android.graphics.Bitmap
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -38,7 +35,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,8 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -85,38 +79,20 @@ import io.github.fpqc.doxa.pdf.data.VirtualPage
 import io.github.fpqc.doxa.shared.HighlightStyle
 import io.github.fpqc.doxa.shared.ReaderTheme
 import io.github.fpqc.doxa.shared.SearchResult
-import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import io.github.fpqc.doxa.shared.pdf.SHARED_PDF_INK_MIN_SAMPLE_DISTANCE_PX
 import io.github.fpqc.doxa.shared.pdf.SharedPdfInkSample
-import io.github.fpqc.doxa.shared.pdf.calculatePdfVerticalPageLayoutPx
-import io.github.fpqc.doxa.shared.pdf.isSharedPdfTextBoxTapHit
-import io.github.fpqc.doxa.shared.pdf.pdfVerticalPageGapDp
 import io.github.fpqc.doxa.shared.pdf.sharedPdfInkEventTimeOrigin
 import io.github.fpqc.doxa.shared.pdf.sharedPdfInkSamplesForChange
 import io.github.fpqc.doxa.shared.pdf.sharedPdfIsEraserOverride
 import io.github.fpqc.doxa.shared.sharedPdfStylusBarrelPressed
-import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 import timber.log.Timber
 
 internal const val SCROLL_BOUNDS_TAG = "PdfScrollBounds"
 
 /** A measure/place pass slower than this is worth a log line. */
 private const val PDF_SLOW_LAYOUT_THRESHOLD_MS = 2f
-
-/**
- * Largest height a single page item may request. Compose packs both constraint dimensions
- * into 31 bits and treats any value >= 262143 as unrepresentable, so measuring a page
- * taller than this throws "Can't represent a ... in Constraints" from the measure pass.
- * A malformed PDF (e.g. a page whose width/height ratio is ~1/775) can produce such a
- * height, and one bad page must not crash the whole reader.
- */
-private const val MAX_PAGE_ITEM_HEIGHT_PX = 262_142
 
 @Stable
 class VerticalPdfReaderState {
@@ -279,7 +255,7 @@ fun mostVisiblePdfVerticalPageIndex(
     return bestIndex ?: pages[start.coerceIn(pages.indices)].index
 }
 
-private data class DividerLayout(val yPx: Int, val widthPx: Int, val heightPx: Int) {
+internal data class DividerLayout(val yPx: Int, val widthPx: Int, val heightPx: Int) {
     val y: Float
         get() = yPx.toFloat()
 
@@ -309,13 +285,6 @@ internal fun PdfVerticalReader(
     headerHeight: Dp,
     footerHeight: Dp,
     onZoomChange: (Float) -> Unit,
-    /**
-     * Whether [onZoomAndPanChanged] has a consumer.
-     *
-     * The vertical reader owns its camera outright, so the host's camera mirror is only needed by
-     * callers that read it back - currently the pagination spread/page camera. Reporting every frame
-     * regardless costs two snapshot writes at host scope for values nobody reads.
-     */
     reportsCameraToHost: Boolean = false,
     onPageClick: () -> Unit,
     showAllTextHighlights: Boolean,
@@ -347,10 +316,6 @@ internal fun PdfVerticalReader(
     onTextBoxSelect: (String) -> Unit = {},
     onTextBoxMenuAction: (PdfTextBoxMenuAction) -> Unit = {},
     textBoxState: PdfViewerTextBoxSurfaceState,
-    /**
-     * Currently retired page editor: taps in TEXT mode create a text box at
-     * the tap instead of focusing page rich text. Relative 0..1 coords.
-     */
     onTextBoxCreateAt: (pageIndex: Int, xRel: Float, yRel: Float) -> Unit = { _, _, _ -> },
     dragClearancePx: Float = 0f,
     reserveDragKeyboard: Boolean = false,
@@ -401,32 +366,12 @@ internal fun PdfVerticalReader(
     selectionEditThickness: Float = 0.008f,
     selectionThicknessRange: ClosedFloatingPointRange<Float> = 0.001f..0.015f,
     selectionPalette: List<androidx.compose.ui.graphics.Color> = emptyList(),
-    // True when the text toolbar sits at the bottom (sticky bottom or
-    // floating), so cursor-follow keeps the caret above the bar instead of
-    // under it. False when top-anchored.
     textDockCoversBottom: Boolean = false,
 ) {
-    DisposableEffect(state) {
-        onDispose {
-            state.scrollToPageHandler = null
-            state.snapToPageHandler = null
-            state.scrollByHandler = null
-            state.scrollToTopHandler = null
-            state.scrollToBottomHandler = null
-        }
-    }
-    val ink = remember(documentKey) { PdfVerticalInk() }
-    // A lasso abandoned by leaving annotation mode (back nav, toolbar
-    // toggle) must not linger into the next session.
-    LaunchedEffect(isEditMode) {
-        if (!isEditMode) ink.selectLassoDocPoints = null
-    }
+    DisposeScrollHandlers(state)
+    val ink = rememberVerticalInk(documentKey, isEditMode, selectedTool)
     val isDarkMode = activeTheme.isDark || activeTheme.id == "reverse"
-    val effectiveReverseColorMode = if (activeTheme.id == "reverse") {
-        reverseColorMode
-    } else {
-        PdfReverseColorMode.RGB
-    }
+    val effectiveReverseColorMode = if (activeTheme.id == "reverse") reverseColorMode else PdfReverseColorMode.RGB
     val verticalPageBackgroundColor = remember(activeTheme) {
         resolvePdfVerticalPageBackgroundColor(activeTheme)
     }
@@ -437,11 +382,8 @@ internal fun PdfVerticalReader(
             .onGloballyPositioned { readerRootCoordinates.value = it },
         contentAlignment = Alignment.TopStart
     ) {
-        val imeInsets = WindowInsets.ime
         val density = LocalDensity.current
         val viewConfiguration = LocalViewConfiguration.current
-        val ratios = pageAspectRatios.item
-        val bookmarkSet = bookmarks.item
         val effectiveTextBoxesByPage = remember(textBoxes, textBoxesByPage) {
             textBoxesByPage.ifEmpty { textBoxes.groupBy { it.pageIndex } }
         }
@@ -451,87 +393,38 @@ internal fun PdfVerticalReader(
 
         val scope = rememberCoroutineScope()
 
-        val dividerHeightDp = pdfVerticalPageGapDp(showPageGap, 8.dp)
-        val dividerHeightPx = with(density) { dividerHeightDp.toPx() }
-        val dividerHeightPxInt = dividerHeightPx.roundToInt().coerceAtLeast(0)
-
-        val layoutState = remember(ratios, constraints.maxWidth, constraints.maxHeight, density, showPageGap, dividerHeightPxInt) {
-            data class LayoutResult(val pages: List<PdfPageLayout>, val totalHeight: Float)
-
-            val verticalLayout = calculatePdfVerticalPageLayoutPx(
-                pageAspectRatios = ratios,
-                viewportWidthPx = constraints.maxWidth,
-                viewportHeightPx = constraints.maxHeight,
-                pageGapPx = dividerHeightPxInt,
-                maxPageHeightPx = MAX_PAGE_ITEM_HEIGHT_PX
-            )
-
-            val pages = verticalLayout.pages.map { page ->
-                PdfPageLayout(
-                    index = page.pageIndex,
-                    yPx = page.topPx,
-                    heightPx = page.heightPx,
-                    widthPx = page.widthPx,
-                    widthDp = with(density) { page.widthPx.toDp() },
-                    heightDp = with(density) { page.heightPx.toDp() }
-                )
-            }
-
-            LayoutResult(pages, verticalLayout.totalHeightPx.toFloat())
-        }
-
-        val layoutInfo = layoutState.pages
-        val layoutHeight = layoutState.totalHeight
-        val screenWidthPx = constraints.maxWidth.toFloat()
-        val screenHeightPx = constraints.maxHeight.toFloat()
-        val fit = remember(ratios, screenWidthPx, screenHeightPx) {
-            pdfVerticalFitZoomScale(
-                pageAspectRatios = ratios,
-                viewportWidthPx = screenWidthPx,
-                viewportHeightPx = screenHeightPx,
-            )
-        }
-        val camera = rememberPdfVerticalCamera(
-            screenWidthPx, screenHeightPx, with(density) { headerHeight.toPx() },
-            with(density) { footerHeight.toPx() }, layoutHeight, fit,
+        val pageInk = PdfPageInk(
+            isEditMode, drawingState, selectedTool, activeToolThickness, eraserToolThickness,
+            isStylusOnlyMode, stylusButtonHovering, isHighlighterSnapEnabled,
         )
-        val fullPagePositions = remember(layoutInfo) {
-            layoutInfo.map { page ->
-                PdfVerticalPagePosition(
-                    index = page.index,
-                    top = page.y,
-                    height = page.height,
-                )
-            }
-        }
-        val selectionDismissal = remember { PdfSelectionDismissal() }
+        val actions = PdfPageActions(
+            onWordSelectedForAiDefinition, onTranslateText, onSearchText, onLinkClicked,
+            onInternalLinkClicked, onHighlightAdd, onHighlightUpdate, onHighlightDelete,
+            onNoteRequested, onTts, customHighlightColors, onPaletteClick,
+        )
+        val boxes = PdfPageBoxes(
+            selectedTextBoxId, onTextBoxChange, onTextBoxSelect, onTextBoxMenuAction, textBoxState,
+        )
+        val layout = rememberPdfVerticalLayout(pageAspectRatios.item, constraints, density, showPageGap)
+        val layoutInfo = layout.pages
+        val fullPagePositions = layout.positions
+        val camera = rememberPdfVerticalCamera(
+            constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(),
+            with(density) { headerHeight.toPx() }, with(density) { footerHeight.toPx() },
+            layout.totalHeight, layout.fit,
+        )
+        val selectionDismissal = remember(documentKey) { PdfSelectionDismissal() }
         val drag = remember(documentKey) { PdfVerticalBoxDrag() }
         DisposableEffect(drag) { onDispose { drag.cancel() } }
-        val imeBottom = imeInsets.getBottom(density)
-        val oneHandZoomDistancePx = with(density) {
-            PDF_ONE_HAND_ZOOM_DRAG_DISTANCE_FOR_DOUBLE_DP.dp.toPx()
-        }
-        val distance = rememberUpdatedState(oneHandZoomDistancePx)
-        val locked = rememberUpdatedState(isScrollLocked)
-        val changed = rememberUpdatedState(onZoomChange)
-        val tapZoom = remember(camera) { PdfVerticalTapZoom(camera, scope, distance, locked, changed) }
-
+        val imeBottom = WindowInsets.ime.getBottom(density)
+        val tapZoom = camera.rememberTapZoom(scope, density, isScrollLocked, onZoomChange)
         with(camera) {
-            LaunchedEffect(constraints, density) {
-                Timber.d(
-                    "Screen Dims: width=$screenWidth, height=$screenHeight, constraints=$constraints"
-                )
-            }
-
-            Timber.tag(SCROLL_BOUNDS_TAG)
-                .d("Layout Recalculated. Page Count: ${layoutInfo.size}, TotalDocHeight: $totalDocHeight")
-
             ObserveCamera(
                 state, documentKey, reportsCameraToHost, onZoomAndPanChanged, layoutInfo, fullPagePositions,
             )
             RestoreCamera(
                 state, onZoomChange, isScrollLocked, lockedState, onZoomAndPanChanged, layoutInfo,
-                layoutHeight,
+                layout.totalHeight,
             )
             BindScroll(
                 state, pdfDocument, documentKey, onZoomChange, isScrollLocked, zoomResets, layoutInfo,
@@ -562,171 +455,24 @@ internal fun PdfVerticalReader(
                     globalDrawingModifier, tapZoom,
                 )
             ) {
-                val visiblePages = rememberVisiblePages(
-                    state, textBoxes, layoutInfo, fullPagePositions, drag,
-                )
+                val visiblePages = rememberVisiblePages(state, textBoxes, layoutInfo, fullPagePositions, drag)
                 VerticalPagesLayout {
                     visiblePages.forEach { page ->
                         key(documentKey, page.index) {
-                            val isBookmarked by remember(bookmarkSet, page.index) {
-                                derivedStateOf {
-                                    bookmarkSet.any { it.pageIndex == page.index }
-                                }
-                            }
-
-                            val visibleScreenRectLambda = rememberPageViewport(page)
-
-                            val pageTtsData =
-                                if (ttsReadingPage == page.index) ttsHighlightData else null
-
-                            val searchResultForPage =
-                                if (searchResultToHighlight?.locationInSource == page.index) {
-                                    searchResultToHighlight
-                                } else {
-                                    null
-                                }
-
-                            val onDrawStartLambda = remember(page.index, onDrawStart) {
-                                { point: PdfPoint, isEraserOverride: Boolean ->
-                                    onDrawStart(page.index, point, isEraserOverride)
-                                }
-                            }
-
-                            val currentOnDraw by rememberUpdatedState(onDraw)
-                            val onDrawLambda = remember(page.index) {
-                                { point: PdfPoint, isEraserOverride: Boolean ->
-                                    currentOnDraw(page.index, point, isEraserOverride)
-                                }
-                            }
-
-                            val onSingleTapLambda = remember(onPageClick) {
-                                { _: Offset? ->
-                                    if (!selectionDismissal.dismiss()) onPageClick()
-                                    Unit
-                                }
-                            }
-
-                            val onRichTextTapLambda = rememberPdfTextTap(
-                                isEditMode, selectedTool, textBoxes, selectedTextBoxId, onTextBoxSelect,
-                                onTextBoxCreateAt,
+                            VerticalSheet(
+                                page, layout, pageInk, actions, boxes, selectionDismissal, drag,
+                                tapZoom, readerRootCoordinates, scope, density, pdfDocument,
+                                documentKey, activeTheme, activeTextureAlpha, excludeImages,
+                                effectiveReverseColorMode, totalPages, virtualPages, onPageClick,
+                                showAllTextHighlights, onHighlightLoading, searchQuery,
+                                searchHighlightMode, searchResultToHighlight, ttsHighlightData,
+                                ttsReadingPage, onBookmarkClick, allAnnotations, onDrawStart, onDraw,
+                                onDrawEnd, richTextController, effectiveTextBoxesByPage,
+                                onTextBoxCreateAt, onTextBoxMoved, isAutoScrollPlaying,
+                                isScrollLocked, effectiveUserHighlightsByPage,
+                                isBubbleZoomModeActive, showPageNumberOverlay, onDetectBubbles,
+                                bookmarks.item,
                             )
-                            val onTtsHighlightCenter: (Float) -> Unit = { center ->
-                                if (page.index == ttsReadingPage) centerHighlight(scope, page, center)
-                            }
-                            val onSearchHighlightCenter: (Float) -> Unit = { center ->
-                                if (searchResultForPage != null) centerHighlight(scope, page, center)
-                            }
-
-                            val pageAnnotationsProvider = remember(page.index, allAnnotations) {
-                                { allAnnotations()[page.index] ?: emptyList() }
-                            }
-                            val virtualPage =
-                                if (virtualPages.isNotEmpty()) virtualPages.getOrNull(page.index)
-                                else VirtualPage.PdfPage(page.index)
-
-                            Box(modifier = Modifier
-                                .layoutId(page)
-                            ) {
-                                PdfPageComposable(
-                                    pdfDocument = pdfDocument,
-                                    documentKey = documentKey,
-                                    pageIndex = page.index,
-                                    virtualPage = virtualPage,
-                                    totalPages = totalPages,
-                                    activeTheme = activeTheme,
-                                    activeTextureAlpha = activeTextureAlpha,
-                                    excludeImages = excludeImages,
-                                    reverseColorMode = effectiveReverseColorMode,
-                                    externalScale = highResScale,
-                                    onScaleChanged = {},
-                                    showAllTextHighlights = showAllTextHighlights,
-                                    onHighlightLoading = onHighlightLoading,
-                                    searchQuery = searchQuery,
-                                    searchHighlightMode = searchHighlightMode,
-                                    searchResultToHighlight = searchResultForPage,
-                                    onSingleTap = onSingleTapLambda,
-                                    onRichTextTap = onRichTextTapLambda,
-                                    onWordSelectedForAiDefinition = onWordSelectedForAiDefinition,
-                                    onTranslateText = onTranslateText,
-                                    onSearchText = onSearchText,
-                                    ttsHighlightData = pageTtsData,
-                                    onLinkClicked = onLinkClicked,
-                                    onInternalLinkClicked = onInternalLinkClicked,
-                                    isBookmarked = isBookmarked,
-                                    onBookmarkClick = { onBookmarkClick(page.index) },
-                                    isZoomEnabled = false,
-                                    isScrolling = isDragging ||
-                                        isFlinging ||
-                                        isScrollPreparing ||
-                                        isTileRenderIdleCooldownActive,
-                                    isVerticalScroll = true,
-                                    showPageNumberOverlay = showPageNumberOverlay,
-                                    isScrollLocked = isScrollLocked,
-                                    visualScaleProvider = currentScaleProvider,
-                                    doubleTapReaderCoordinates = { readerRootCoordinates.value },
-                                    onDoubleTap = tapZoom.onDoubleTapToZoom,
-                                    selectionDismissal = selectionDismissal,
-                                    onTtsHighlightCenterCalculated = onTtsHighlightCenter,
-                                    onSearchHighlightCenterCalculated = onSearchHighlightCenter,
-                                    isEditMode = isEditMode,
-                                    pageAnnotations = pageAnnotationsProvider,
-                                    drawingState = drawingState,
-                                    onDrawStart = onDrawStartLambda,
-                                    onDraw = onDrawLambda,
-                                    onDrawEnd = onDrawEnd,
-                                    visibleScreenRect = visibleScreenRectLambda,
-                                    selectedTool = selectedTool,
-                                    richTextController = richTextController,
-                                    isStylusOnlyMode = isStylusOnlyMode,
-                                    stylusButtonHovering = stylusButtonHovering,
-                                    isAutoScrollPlaying = isAutoScrollPlaying,
-                                    textBoxes = effectiveTextBoxesByPage[page.index].orEmpty(),
-                                    selectedTextBoxId = selectedTextBoxId,
-                                    onTextBoxChange = onTextBoxChange,
-                                    onTextBoxSelect = onTextBoxSelect,
-                                    onTextBoxMenuAction = onTextBoxMenuAction,
-                                    textBoxState = textBoxState,
-                                    userHighlights = effectiveUserHighlightsByPage[page.index].orEmpty(),
-                                    onHighlightAdd = onHighlightAdd,
-                                    onHighlightUpdate = onHighlightUpdate,
-                                    onHighlightDelete = onHighlightDelete,
-                                    onNoteRequested = onNoteRequested,
-                                    onTts = onTts,
-                                    activeToolThickness = activeToolThickness,
-                                    eraserToolThickness = eraserToolThickness,
-                                    customHighlightColors = customHighlightColors,
-                                    onPaletteClick = onPaletteClick,
-                                    onTextBoxDragStart = { box, localTopLeft, _ ->
-                                        beginBoxDrag(drag, page, box, localTopLeft)
-                                    },
-                                    onTextBoxDrag = { delta -> drag.draggingBoxOffset += delta * cameraZoom },
-                                    onTextBoxDragEnd = {
-                                        drag.finish(scope) { id ->
-                                            finishBoxDrag(drag, id, layoutInfo, density, onTextBoxMoved)
-                                        }
-                                    },
-                                    onTextBoxDragCancel = drag::cancel,
-                                    draggingBoxId = drag.draggingBoxId,
-                                    isBubbleZoomModeActive = isBubbleZoomModeActive,
-                                    onDetectBubbles = onDetectBubbles
-                                )
-                            }
-
-                            if (page.index < totalPages - 1 && dividerHeightPxInt > 0) {
-                                val dividerYPx = page.yPx + page.heightPx
-                                Box(
-                                    modifier = Modifier
-                                        .layoutId(
-                                            DividerLayout(
-                                                yPx = dividerYPx,
-                                                widthPx = page.widthPx,
-                                                heightPx = dividerHeightPxInt
-                                            )
-                                        )
-                                        .background(
-                                            MaterialTheme.colorScheme.surfaceVariant
-                                        ))
-                            }
                         }
                     }
                     VerticalInkSelection(
@@ -748,6 +494,46 @@ internal fun PdfVerticalReader(
                 selectionEditColor, selectionEditThickness, selectionThicknessRange, selectionPalette, ink,
                 drag, isDarkMode, density, layoutInfo,
             )
+        }
+    }
+}
+
+@Composable
+private fun rememberVerticalInk(documentKey: String, isEditMode: Boolean, selectedTool: InkType): PdfVerticalInk {
+    val ink = remember(documentKey) { PdfVerticalInk() }
+    // A lasso abandoned by leaving annotation mode (back nav, toolbar
+    // toggle) must not linger into the next session.
+    LaunchedEffect(ink, isEditMode, selectedTool) {
+        if (!isEditMode || selectedTool != InkType.SELECT) ink.selectLassoDocPoints = null
+    }
+    return ink
+}
+
+@Composable
+private fun PdfVerticalCamera.rememberTapZoom(
+    scope: CoroutineScope,
+    density: Density,
+    isScrollLocked: Boolean,
+    onZoomChange: (Float) -> Unit,
+): PdfVerticalTapZoom {
+    val oneHandZoomDistancePx = with(density) {
+        PDF_ONE_HAND_ZOOM_DRAG_DISTANCE_FOR_DOUBLE_DP.dp.toPx()
+    }
+    val distance = rememberUpdatedState(oneHandZoomDistancePx)
+    val locked = rememberUpdatedState(isScrollLocked)
+    val changed = rememberUpdatedState(onZoomChange)
+    return remember(this, scope) { PdfVerticalTapZoom(this, scope, distance, locked, changed) }
+}
+
+@Composable
+private fun DisposeScrollHandlers(state: VerticalPdfReaderState) {
+    DisposableEffect(state) {
+        onDispose {
+            state.scrollToPageHandler = null
+            state.snapToPageHandler = null
+            state.scrollByHandler = null
+            state.scrollToTopHandler = null
+            state.scrollToBottomHandler = null
         }
     }
 }
@@ -1195,223 +981,4 @@ private fun PdfVerticalCamera.VerticalPagesLayout(content: @Composable () -> Uni
         }
         measureResult
     }
-}
-
-@Composable
-private fun PdfVerticalCamera.rememberPageViewport(
-    page: PdfPageLayout,
-): () -> androidx.compose.ui.unit.IntRect? {
-    return remember(this, page, screenWidth, screenHeight) {
-        {
-            val zoom = cameraZoom
-            val panX = cameraPanX
-            val panY = cameraPanY
-
-            val viewportLeft = -panX / zoom
-            val viewportTop = -panY / zoom
-            val viewportRight = (-panX + screenWidth) / zoom
-            val viewportBottom = (-panY + screenHeight) / zoom
-
-            val pageLeft = 0f
-            val pageRight = page.width
-            val pageTop = page.y
-            val pageBottom = page.y + page.height
-
-            val visibleLeft = max(viewportLeft, pageLeft)
-            val visibleTop = max(viewportTop, pageTop)
-            val visibleRight = min(viewportRight, pageRight)
-            val visibleBottom = min(viewportBottom, pageBottom)
-
-            if (visibleLeft < visibleRight && visibleTop < visibleBottom) {
-                val localLeft = (visibleLeft - pageLeft).toInt()
-                val localTop = (visibleTop - pageTop).toInt()
-                val localRight = (visibleRight - pageLeft).toInt()
-                val localBottom = (visibleBottom - pageTop).toInt()
-
-                val result = androidx.compose.ui.unit.IntRect(
-                    left = localLeft,
-                    top = localTop,
-                    right = localRight,
-                    bottom = localBottom
-                )
-                result
-            } else {
-                null
-            }
-        }
-    }
-}
-
-@Composable
-private fun rememberPdfTextTap(
-    isEditMode: Boolean,
-    selectedTool: InkType,
-    textBoxes: List<PdfTextBox>,
-    selectedTextBoxId: String?,
-    onTextBoxSelect: (String) -> Unit,
-    onTextBoxCreateAt: (pageIndex: Int, xRel: Float, yRel: Float) -> Unit,
-): (Int, Float, Float, Float, Float) -> Boolean {
-    // TEXT tool tap (no box selected): page rich text is
-    // retired, so a tap inside the editor rect creates
-    // a text box at the tap. bitmap space maps 1:1 to
-    // relative page coords; only the 10%/8% margins
-    // come off. A tap on a text box (full padded frame
-    // plus finger slop, shared isSharedPdfTextBoxTapHit)
-    // selects that box instead — the old raw-bounds skip
-    // let frame-band taps fall through and create a new
-    // box stacked on the tapped one. Out-of-editor taps
-    // fall through to the normal single-tap behavior.
-    return remember(
-        isEditMode,
-        selectedTool,
-        selectedTextBoxId,
-        onTextBoxCreateAt,
-        onTextBoxSelect,
-        textBoxes
-    ) {
-        { tappedIndex: Int, xBitmap: Float, yBitmap: Float, bitmapW: Float, bitmapH: Float ->
-            if (!isEditMode || selectedTool != InkType.TEXT ||
-                selectedTextBoxId != null ||
-                bitmapW <= 0f || bitmapH <= 0f
-            ) {
-                false
-            } else {
-                val hitBox = textBoxes.firstOrNull { box ->
-                    box.pageIndex == tappedIndex &&
-                        PdfPageBounds(
-                            box.relativeBounds.left,
-                            box.relativeBounds.top,
-                            box.relativeBounds.right,
-                            box.relativeBounds.bottom,
-                        ).isSharedPdfTextBoxTapHit(
-                            x = xBitmap / bitmapW,
-                            y = yBitmap / bitmapH,
-                            pageWidthPx = bitmapW,
-                            pageHeightPx = bitmapH,
-                        )
-                }
-                if (hitBox != null) {
-                    pdfRichCursorTrace("tap page=$tappedIndex selectBox=${hitBox.id}")
-                    onTextBoxSelect(hitBox.id)
-                    true
-                } else {
-                    val marginX = bitmapW * 0.1f
-                    val marginY = bitmapH * 0.08f
-                    val editorX = xBitmap - marginX
-                    val editorY = yBitmap - marginY
-                    if (editorX < 0f || editorY < 0f ||
-                        editorX > bitmapW - marginX * 2f ||
-                        editorY > bitmapH - marginY * 2f
-                    ) {
-                        pdfRichCursorTrace("tap page=$tappedIndex outsideEditor skip")
-                        false
-                    } else {
-                        pdfRichCursorTrace(
-                            "tap page=$tappedIndex bitmap=(${xBitmap.roundToInt()},${yBitmap.roundToInt()}) " +
-                                "editor=(${editorX.roundToInt()},${editorY.roundToInt()})"
-                        )
-                        onTextBoxCreateAt(
-                            tappedIndex,
-                            (xBitmap / bitmapW).coerceIn(0f, 1f),
-                            (yBitmap / bitmapH).coerceIn(0f, 1f)
-                        )
-                        true
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun PdfVerticalCamera.centerHighlight(scope: CoroutineScope, page: PdfPageLayout, highlightCenterY: Float) {
-    if (isInteracting) return
-    val currentZ = cameraZoom
-    val absoluteHighlightY = page.y + highlightCenterY
-    val targetPanY =
-        (screenHeight / 2) - (absoluteHighlightY * currentZ)
-    val zoomedDocHeight = totalDocHeight * currentZ
-    val minPanY =
-        (screenHeight - footerHeightPx - zoomedDocHeight).coerceAtMost(
-            headerHeightPx
-        )
-
-    val clampedPanY = targetPanY.coerceIn(
-        minPanY, headerHeightPx
-    )
-
-    scope.launch {
-        panYAnimatable.animateTo(
-            clampedPanY, animationSpec = tween(500)
-        )
-        commitRenderedCamera(cameraZoom, cameraPanX, clampedPanY)
-    }
-}
-
-private fun PdfVerticalCamera.beginBoxDrag(
-    drag: PdfVerticalBoxDrag,
-    page: PdfPageLayout,
-    box: PdfTextBox,
-    localTopLeft: Offset,
-) {
-    val currentZoom = cameraZoom
-    val panX = cameraPanX
-    val panY = cameraPanY
-    val pageScreenY = page.y * currentZoom + panY
-
-    val boxScreenX = panX + (localTopLeft.x * currentZoom)
-    val boxScreenY = pageScreenY + (localTopLeft.y * currentZoom)
-
-    drag.draggingBoxSize = Size(
-        box.relativeBounds.width * page.width,
-        box.relativeBounds.height * page.height
-    )
-    drag.draggingBoxPageHeight = page.height
-
-    drag.draggingBoxOffset = Offset(boxScreenX, boxScreenY)
-    drag.begin(box.id)
-}
-
-internal fun pdfVerticalDropPage(
-    pages: List<PdfPageLayout>,
-    screenTop: Float,
-    documentHeight: Float,
-    panY: Float,
-    zoom: Float,
-): PdfPageLayout? {
-    if (!zoom.isFinite() || zoom <= 0f) return null
-    val center = (screenTop - panY) / zoom + documentHeight / 2f
-    // Nearest center picks the wrong page next to a much shorter sheet.
-    return pages.minByOrNull { page ->
-        abs(center - center.coerceIn(page.y, page.y + page.height))
-    }
-}
-
-internal fun pdfVerticalDropStart(origin: Float, fraction: Float, padding: Float): Float {
-    val room = (1f - fraction).coerceAtLeast(0f)
-    val inset = padding.coerceIn(0f, room / 2f)
-    return origin.coerceIn(inset, room - inset)
-}
-
-private suspend fun PdfVerticalCamera.finishBoxDrag(
-    drag: PdfVerticalBoxDrag,
-    id: String,
-    layoutInfo: List<PdfPageLayout>,
-    density: Density,
-    onTextBoxMoved: (String, Int, Rect) -> Unit,
-) {
-    val zoom = cameraZoom
-    val start = drag.draggingBoxOffset
-    val size = drag.draggingBoxSize
-    val page = pdfVerticalDropPage(layoutInfo, start.y, size.height, cameraPanY, zoom) ?: return
-    if (page.widthPx <= 0 || page.heightPx <= 0) return
-    val width = (size.width / page.width).coerceIn(0f, 1f)
-    val height = (size.height / page.height).coerceIn(0f, 1f)
-    val padding = with(density) { 12.dp.toPx() } / zoom
-    val x = pdfVerticalDropStart((start.x - cameraPanX) / zoom / page.width, width, padding / page.width)
-    val y = pdfVerticalDropStart(((start.y - cameraPanY) / zoom - page.y) / page.height, height, padding / page.height)
-    val target = Offset(cameraPanX + x * page.width * zoom, cameraPanY + (page.y + y * page.height) * zoom)
-    Animatable(0f).animateTo(1f) {
-        drag.draggingBoxOffset = lerp(start, target, value)
-    }
-    onTextBoxMoved(id, page.index, Rect(x, y, x + width, y + height))
 }
