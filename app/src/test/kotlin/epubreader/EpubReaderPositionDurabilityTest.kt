@@ -9,7 +9,7 @@ class EpubReaderPositionDurabilityTest {
     @Test
     fun screenBindsCurrentPositionAndSpeechToTheReaderLifecycle() {
         val screen = readEpubReaderScreenSource()
-        val binding = screen.substringAfter("ReaderPositionEffects(").substringBefore("val runRecap =")
+        val binding = screen.substringAfter("ReaderPositionEffects(").substringBefore("LaunchedEffect(currentChapterIndex, bookReplacementSignature)")
         assertTrue(binding.contains("flush = ::flushInMemoryReadingPosition"))
         assertTrue(binding.contains("followsSpeech = followsSpeech && isActiveReaderTtsForCurrentBook()"))
         val effects = readSource("epubreader/EpubReaderLifecycle.kt")

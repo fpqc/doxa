@@ -14,7 +14,6 @@ import io.github.fpqc.doxa.ReaderScreenOrientationMode
 import io.github.fpqc.doxa.saveReaderScreenOrientationMode
 import io.github.fpqc.doxa.loadReaderScreenOrientationMode
 import io.github.fpqc.doxa.paginatedreader.Locator
-import io.github.fpqc.doxa.shared.AiDefinitionResult
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
 import io.github.fpqc.doxa.tts.loadTtsMode
 import kotlinx.coroutines.Job
@@ -25,11 +24,6 @@ import kotlinx.coroutines.Job
  * the original inline `remember { mutableStateOf(load...) }` blocks.
  */
 internal class EpubReaderDictionaryToolsState(context: Context) {
-    var showAiDefinitionPopup by mutableStateOf(false)
-    var selectedTextForAi by mutableStateOf<String?>(null)
-    var aiDefinitionResult by mutableStateOf<AiDefinitionResult?>(null)
-    var isAiDefinitionLoading by mutableStateOf(false)
-
     var showDictionarySettingsSheet by mutableStateOf(false)
 
     var useOnlineDictionary by mutableStateOf(loadUseOnlineDict(context))

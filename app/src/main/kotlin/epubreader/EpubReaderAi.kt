@@ -21,15 +21,10 @@ package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
 import timber.log.Timber
-import androidx.compose.runtime.Composable
-import io.github.fpqc.doxa.AiDefinitionPopup
 import io.github.fpqc.doxa.shared.ReaderAiFeature as AiFeature
 import io.github.fpqc.doxa.shared.SUMMARY_LANGUAGE_INSTRUCTION
-import io.github.fpqc.doxa.shared.AiDefinitionResult
-import io.github.fpqc.doxa.AiHubBottomSheet
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.R
-import io.github.fpqc.doxa.shared.SummarizationResult
 import io.github.fpqc.doxa.SummaryCacheManager
 import io.github.fpqc.doxa.callByokTextAi
 import io.github.fpqc.doxa.epub.EpubBook
@@ -209,65 +204,4 @@ suspend fun executeRecapLogic(
         onError = { error -> request.ensureActive(); onError(error) },
         onFinish = { onFinish() }
     )
-}
-
-/**
- * Container for all AI-related popups and dialogs (Summary, Recap, Definition).
- */
-@Composable
-fun EpubReaderAiOverlays(
-    bookTitle: String,
-    currentChapterIndex: Int,
-    chapterTitle: String,
-    summaryCacheManager: SummaryCacheManager,
-    showAiHubSheet: Boolean,
-    summarizationResult: SummarizationResult?,
-    isSummarizationLoading: Boolean,
-    onGenerateSummary: (Boolean) -> Unit,
-    recapResult: SummarizationResult?,
-    isRecapLoading: Boolean,
-    onGenerateRecap: () -> Unit,
-    onDismissAiHub: () -> Unit,
-    onClearSummary: () -> Unit = {},
-    onClearRecap: () -> Unit = {},
-    showAiDefinitionPopup: Boolean,
-    selectedTextForAi: String?,
-    aiDefinitionResult: AiDefinitionResult?,
-    isAiDefinitionLoading: Boolean,
-    onDismissAiDefinition: () -> Unit,
-    isTtsSessionActive: Boolean,
-    onOpenExternalDictionary: (String) -> Unit,
-) {
-    if (showAiHubSheet) {
-        AiHubBottomSheet(
-            bookTitle = bookTitle,
-            currentChapterIndex = currentChapterIndex,
-            chapterTitle = chapterTitle,
-            summaryCacheManager = summaryCacheManager,
-            summarizationResult = summarizationResult,
-            isSummarizationLoading = isSummarizationLoading,
-            onGenerateSummary = onGenerateSummary,
-            recapResult = recapResult,
-            isRecapLoading = isRecapLoading,
-            onGenerateRecap = onGenerateRecap,
-            onDismiss = onDismissAiHub,
-            onClearSummary = onClearSummary,
-            onClearRecap = onClearRecap,
-            isMainTtsActive = isTtsSessionActive,
-        )
-    }
-
-    if (showAiDefinitionPopup) {
-        AiDefinitionPopup(
-            word = selectedTextForAi,
-            result = aiDefinitionResult,
-            isLoading = isAiDefinitionLoading,
-            onDismiss = onDismissAiDefinition,
-            isMainTtsActive = isTtsSessionActive,
-            onOpenExternalDictionary = {
-                selectedTextForAi?.let { text -> onOpenExternalDictionary(text) }
-            },
-        )
-    }
-
 }

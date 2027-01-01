@@ -133,7 +133,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.util.UnstableApi
-import io.github.fpqc.doxa.shared.AiDefinitionResult
 import io.github.fpqc.doxa.shared.EInkAppearance
 import io.github.fpqc.doxa.shared.LocalEInkDisplay
 import io.github.fpqc.doxa.shared.toEInkGrey
@@ -147,11 +146,8 @@ import io.github.fpqc.doxa.ReaderFileInfoDialogs
 import io.github.fpqc.doxa.ReaderBrightnessSheet
 import io.github.fpqc.doxa.ReaderScreenOrientationEffect
 import io.github.fpqc.doxa.RenderMode
-import io.github.fpqc.doxa.shared.SummarizationResult
 import io.github.fpqc.doxa.shared.FileType
-import io.github.fpqc.doxa.SummaryCacheManager
 import io.github.fpqc.doxa.TtsSettingsSheet
-import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
 import io.github.fpqc.doxa.shared.ui.animatedPadding
 import io.github.fpqc.doxa.shared.ui.rememberAnimatedDpState
 import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
@@ -159,7 +155,6 @@ import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
 import io.github.fpqc.doxa.data.CustomFontEntity
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.hasReadableExtractedContent
-import io.github.fpqc.doxa.fetchAiDefinition
 import io.github.fpqc.doxa.loadBookReplacementPreferences
 import io.github.fpqc.doxa.loadReaderBrightnessSettings
 import io.github.fpqc.doxa.loadReaderTextureBitmap
@@ -519,59 +514,10 @@ internal fun EpubReaderHost(
 
     val highlightPalette = remember(context) { EpubHighlightPalette(context) }
 
-    // Dictionary
-
-    @Suppress("KotlinConstantConditions") val onDictionaryLookup: (String) -> Unit = { word ->
-        val effectiveUseOnline = areReaderAiFeaturesEnabled(context) && dictTools.useOnlineDictionary
-
-        if (effectiveUseOnline) {
-            dictTools.selectedTextForAi = word
-            dictTools.showAiDefinitionPopup = true
-            scope.launch {
-                dictTools.isAiDefinitionLoading = true
-                dictTools.aiDefinitionResult = null
-                fetchAiDefinition(
-                    text = word,
-                    onUpdate = { chunk ->
-                        val currentDefinition = dictTools.aiDefinitionResult?.definition ?: ""
-                        dictTools.aiDefinitionResult = AiDefinitionResult(definition = currentDefinition + chunk)
-                    },
-                    onError = { error ->
-                        dictTools.aiDefinitionResult = AiDefinitionResult(error = error)
-                    },
-                    onFinish = { dictTools.isAiDefinitionLoading = false },
-                    context = context
-                )
-            }
-        } else {
-            if (!dictTools.selectedDictPackage.isNullOrEmpty()) {
-                ExternalDictionaryHelper.launchDictionary(context, dictTools.selectedDictPackage!!, word)
-            } else {
-                Toast.makeText(context, context.getString(R.string.toast_select_dictionary_first), Toast.LENGTH_SHORT).show()
-                dictTools.showDictionarySettingsSheet = true
-            }
-        }
-    }
-
-    val onTranslateLookup: (String) -> Unit = { text ->
-        if (!dictTools.selectedTranslatePackage.isNullOrEmpty()) {
-            ExternalDictionaryHelper.launchTranslate(context, dictTools.selectedTranslatePackage!!, text)
-        } else {
-            Toast.makeText(context, context.getString(R.string.toast_select_translate_first), Toast.LENGTH_SHORT).show()
-            dictTools.showDictionarySettingsSheet = true
-        }
-    }
-
-    val onSearchLookup: (String) -> Unit = { text ->
-        if (!dictTools.selectedSearchPackage.isNullOrEmpty()) {
-            ExternalDictionaryHelper.launchSearch(context, dictTools.selectedSearchPackage!!, text)
-        } else {
-            Toast.makeText(context, context.getString(R.string.toast_select_search_first), Toast.LENGTH_SHORT).show()
-            dictTools.showDictionarySettingsSheet = true
-        }
-    }
-
-    val summaryCacheManager = remember(context) { SummaryCacheManager(context) }
+    val ai = rememberEpubAi(bookId, epubBook, context, dictTools, scope)
+    val onDictionaryLookup = ai.lookups::dictionary
+    val onTranslateLookup = ai.lookups::translate
+    val onSearchLookup = ai.lookups::search
 
     val currentRenderModeState = remember(renderMode) { mutableStateOf(renderMode) }
     var currentRenderMode by currentRenderModeState
@@ -615,16 +561,6 @@ internal fun EpubReaderHost(
     val savedViewport = rememberSaveable(bookId) { mutableStateOf(SpeechViewport.Attached) }
     val speechFollow = remember(context, bookId) { EpubSpeechFollow(loadReadAloudSync(context), savedViewport) }
     val syncSpeechOnTurn by speechFollow.syncState
-
-    var showAiHubSheet by remember(bookId) { mutableStateOf(false) }
-    val summary = remember(bookId) { ReaderAiRequest() }
-    val recap = remember(bookId) { ReaderAiRequest() }
-    DisposableEffect(summary, recap) {
-        onDispose {
-            summary.clear()
-            recap.clear()
-        }
-    }
 
     // Declared before the searcher: search must scan the text the reader
     // actually renders, replacements included, or every occurrence ordinal
@@ -1741,20 +1677,6 @@ internal fun EpubReaderHost(
         )
     )
 
-    val runRecap = { chapterIdx: Int, charLimit: Int ->
-        showAiHubSheet = true
-        val source = paginator
-        recap.start(scope, chapterIdx, revealOnFirstChunk = true) { emit ->
-            executeRecapLogic(
-                epubBook, chapterIdx, charLimit, summaryCacheManager, source, context,
-                onProgressUpdate = {},
-                onResultUpdate = { emit(SummarizationResult(summary = it)) },
-                onError = { emit(SummarizationResult(error = it)) },
-                onFinish = {},
-            )
-        }
-    }
-
     LaunchedEffect(currentChapterIndex, bookReplacementSignature) {
         navigation.activeFragmentId = null
     }
@@ -2650,86 +2572,6 @@ internal fun EpubReaderHost(
             )
         }
     ) {
-        val handleGenerateSummary: (Boolean) -> Unit = { force ->
-            showAiHubSheet = true
-            val index = when (currentRenderMode) {
-                RenderMode.VERTICAL_SCROLL -> currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex
-                RenderMode.PAGINATED -> (paginator as? BookPaginator)?.findChapterIndexForPage(currentSpreadFirstBookPage())
-            }
-            val source = paginator
-            summary.start(scope, index ?: currentChapterIndex, save = { text ->
-                if (index != null) {
-                    val title = chapters.getOrNull(index)?.title ?: context.getString(R.string.chapter_number_format, index + 1)
-                    withContext(Dispatchers.IO) { summaryCacheManager.saveSummary(epubBook.title, index, title, text) }
-                }
-            }) { emit ->
-                if (index == null) {
-                    emit(SummarizationResult(error = context.getString(R.string.error_could_not_determine_chapter)))
-                    return@start
-                }
-                val cached = if (force) null else withContext(Dispatchers.IO) {
-                    summaryCacheManager.getSummary(epubBook.title, index)
-                }
-                if (cached != null) {
-                    emit(SummarizationResult(summary = cached, isCacheHit = true))
-                    return@start
-                }
-                val text = withContext(Dispatchers.IO) { source?.getPlainTextForChapter(index) }
-                if (text.isNullOrBlank()) {
-                    emit(SummarizationResult(error = context.getString(R.string.error_could_not_get_chapter_content)))
-                    return@start
-                }
-                summarizeBookContent(
-                    text, context,
-                    onUpdate = { emit(SummarizationResult(summary = it)) },
-                    onError = { emit(SummarizationResult(error = it)) },
-                    onFinish = {},
-                )
-            }
-        }
-
-        val handleGenerateRecap: () -> Unit = {
-            showAiHubSheet = true
-            when (currentRenderMode) {
-                RenderMode.VERTICAL_SCROLL -> {
-                    val bookPaginator = paginator as? BookPaginator
-                    val locator = currentNativeVerticalLocator()
-                    val chapterIndex = locator?.chapterIndex ?: currentChapterIndex
-                    if (bookPaginator != null) {
-                        val charsScrolled = locator?.charOffset?.coerceAtLeast(0)
-                            ?: run {
-                                val startPage = bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0
-                                val currentPageInChapter = nativeVerticalCurrentPage - startPage
-                                bookPaginator.getCharactersScrolledInChapter(
-                                    chapterIndex,
-                                    currentPageInChapter
-                                ).toInt()
-                            }
-                        runRecap(chapterIndex, charsScrolled)
-                    } else {
-                        showBanner("Wait for book to load fully.", isError = true)
-                    }
-                }
-
-                RenderMode.PAGINATED -> {
-                    val bookPaginator = paginator as? BookPaginator
-                    val chapterIndex = currentChapterInPaginatedMode
-
-                    if (bookPaginator != null && chapterIndex != null) {
-                        val startPage = bookPaginator.chapterStartPageIndices[chapterIndex] ?: 0
-                        val currentPageInChapter = currentSpreadFirstBookPage() - startPage
-                        val charsScrolled = bookPaginator.getCharactersScrolledInChapter(
-                            chapterIndex,
-                            currentPageInChapter
-                        )
-                        runRecap(chapterIndex, charsScrolled.toInt())
-                    } else {
-                        showBanner("Wait for book to load fully.", isError = true)
-                    }
-                }
-            }
-        }
-
         val speechReturn: @Composable BoxScope.() -> Unit = {
             val chapter = activeSpeechSource()
             val cfi = ttsState.sourceCfi
@@ -3231,7 +3073,7 @@ internal fun EpubReaderHost(
                     onOpenScreenOrientation = { prefs.showScreenOrientationSheet = true },
                     onOpenPerceptionLines = { prefs.showPerceptionLinesSheet = true },
                     perceptionLinesVisible = prefs.perceptionLines.enabled,
-                    onOpenAiHub = { showAiHubSheet = true },
+                    onOpenAiHub = ai::open,
                     onOpenDrawer = openChapters,
                     onToggleFormat = {
                         navigation.showFormatAdjustmentBars = !navigation.showFormatAdjustmentBars
@@ -3435,62 +3277,22 @@ internal fun EpubReaderHost(
                     onClose = { navigation.showFormatAdjustmentBars = false },
                 )
 
-                val effectiveCurrentChapterIndex = when {
-                    !showAiHubSheet -> currentChapterIndex
-                    currentRenderMode == RenderMode.PAGINATED -> currentChapterInPaginatedMode ?: currentChapterIndex
-                    else -> currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex
-                }
-                // Closing the sheet leaves work running. A different chapter retires both slots.
-                if (showAiHubSheet) {
-                    LaunchedEffect(effectiveCurrentChapterIndex) {
-                        summary.retainChapter(effectiveCurrentChapterIndex)
-                        recap.retainChapter(effectiveCurrentChapterIndex)
-                    }
-                }
-                val visibleSummary = if (showAiHubSheet) summary.forChapter(effectiveCurrentChapterIndex) else null
-                val visibleRecap = if (showAiHubSheet) recap.forChapter(effectiveCurrentChapterIndex) else null
-
-                EpubReaderAiOverlays(
-                    bookTitle = epubBook.title,
-                    summaryCacheManager = summaryCacheManager,
-                    summarizationResult = visibleSummary?.result,
-                    isSummarizationLoading = visibleSummary?.loading == true,
-                    recapResult = visibleRecap?.result,
-                    isRecapLoading = visibleRecap?.loading == true,
-                    showAiDefinitionPopup = dictTools.showAiDefinitionPopup,
-                    selectedTextForAi = dictTools.selectedTextForAi,
-                    aiDefinitionResult = dictTools.aiDefinitionResult,
-                    isAiDefinitionLoading = dictTools.isAiDefinitionLoading,
-                    onDismissAiDefinition = {
-                        dictTools.showAiDefinitionPopup = false
-                        dictTools.selectedTextForAi = null
-                        dictTools.aiDefinitionResult = null
+                ai.Overlays(
+                    active = isTtsSessionActive,
+                    chapter = {
+                        when (currentRenderMode) {
+                            RenderMode.VERTICAL_SCROLL -> currentNativeVerticalLocator()?.chapterIndex
+                            RenderMode.PAGINATED -> currentChapterInPaginatedMode
+                        } ?: currentChapterIndex
                     },
-                    isTtsSessionActive = isTtsSessionActive,
-                    onOpenExternalDictionary = { text ->
-                        if (!dictTools.selectedDictPackage.isNullOrEmpty()) {
-                            ExternalDictionaryHelper.launchDictionary(
-                                context,
-                                dictTools.selectedDictPackage!!,
-                                text
-                            )
-                        } else {
-                            Toast.makeText(
-                                context,
-                                "Select an offline dictionary first.",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            dictTools.showDictionarySettingsSheet = true
-                        }
+                    target = {
+                        val vertical = currentRenderMode == RenderMode.VERTICAL_SCROLL
+                        EpubAiTarget(
+                            paginator, if (vertical) nativeVerticalCurrentPage else currentSpreadFirstBookPage(),
+                            currentChapterIndex, vertical, if (vertical) currentNativeVerticalLocator() else null,
+                        )
                     },
-                    currentChapterIndex = effectiveCurrentChapterIndex,
-                    chapterTitle = chapters.getOrNull(effectiveCurrentChapterIndex)?.title ?: context.getString(R.string.chapter_number_format, effectiveCurrentChapterIndex + 1),
-                    showAiHubSheet = showAiHubSheet,
-                    onGenerateSummary = handleGenerateSummary,
-                    onGenerateRecap = handleGenerateRecap,
-                    onDismissAiHub = { showAiHubSheet = false },
-                    onClearSummary = summary::clear,
-                    onClearRecap = recap::clear
+                    error = { showBanner(it, isError = true) },
                 )
 
                 if (navigation.isNavigatingToPosition && currentRenderMode == RenderMode.PAGINATED && !searchState.isSearchActive) {
