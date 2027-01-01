@@ -64,15 +64,25 @@ class PaginatedReaderCompositionStabilityTest {
     @Test
     fun spreadGapWaitsForAnchorCaptureBeforeChangingBothLayoutAndDrawing() {
         val source = sourceFile("paginatedreader/PaginatedReader.kt").readText()
-        val format = source.substringAfter("LaunchedEffect(fontSizeMultiplier").substringBefore("val typography =")
-        assertTrue("pageSpreadGutterDp" in format.substringBefore(") {"))
-        assertTrue("pageSpreadGutterDp != debouncedGutterDp" in format)
-        assertTrue("debouncedGutterDp = pageSpreadGutterDp" in format.substringAfter("anchorLocatorForReconfig = locator"))
-        assertTrue("debouncedGutterDp.dp.roundToPx()" in source)
-        assertTrue("spreadGutterDp = debouncedGutterDp" in source)
-        assertFalse("pageSpreadGutterDp" in source.substringAfter("val typography ="))
+        val apply = source.substringAfter("LaunchedEffect(requested, pager)").substringBefore("format = requested")
+        assertTrue("anchor = position(pager, latestFallback)" in apply)
+        assertTrue("format.pageSpreadGutterDp, isTwoPageSpread" in source)
+        assertTrue("spreadGutterDp = format.pageSpreadGutterDp" in source)
+        assertFalse("spreadGutterDp = pageSpreadGutterDp" in source)
     }
 
+    @Test
+    fun pageMarginsUseOneRoundedSlotForBothModes() {
+        val bounds = androidx.compose.ui.unit.Constraints(maxWidth = 803, maxHeight = 400)
+        val density = androidx.compose.ui.unit.Density(2f)
+        val single = readerPageSpace(bounds, density, 1f, 1f)
+        val spread = readerPageSpace(bounds, density, 1f, 1f, 10f, true)
+        val clamped = readerPageSpace(bounds, density, 12f, 12f, 10f, true)
+        assertTrue(single.text.maxWidth == 739)
+        assertTrue(spread.text.maxWidth == 327)
+        assertTrue(clamped.text.maxWidth == 193)
+        assertTrue(clamped.text.maxHeight == 320)
+    }
     private fun sourceFile(relativePath: String): File {
         val candidates = listOf(
             File("src/main/kotlin/$relativePath"),

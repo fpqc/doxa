@@ -139,6 +139,435 @@ private suspend fun PagerState.scrollToPageWhenReady(targetPage: Int, waitMs: Lo
 }
 
 
+
+private data class PageFormat(
+    val fontSizeMultiplier: Float,
+    val lineHeightMultiplier: Float,
+    val paragraphGapMultiplier: Float,
+    val imageSizeMultiplier: Float,
+    val hideImages: Boolean = false,
+    val horizontalMarginMultiplier: Float,
+    val verticalMarginMultiplier: Float,
+    val fontFamily: FontFamily,
+    val fontWeight: Int,
+    val letterSpacing: Float,
+    val textAlign: ReaderTextAlign,
+    val pageSpreadGutterDp: Float = EpubPageSpread.SpreadGutterDp.toFloat(),
+    val bookReplacementPreferences: ReaderBookReplacementPreferences,
+    val bookReplacementFileId: String?,
+    val bookReplacementSignature: String,
+)
+
+private class PageReflow(initial: PageFormat, private var bounds: Constraints, private var spread: Boolean) {
+    var format by mutableStateOf(initial)
+        private set
+    var anchor by mutableStateOf<Locator?>(null)
+    var paginator: BookPaginator? = null
+
+    private fun position(pager: PagerState, fallback: () -> Locator?): Locator? {
+        val active = paginator
+        val page = active?.spreads?.spreadToBookPage(pager.currentPage, active.totalPageCount, spread)
+        return resolvePaginatedReconfigurationAnchor(
+            currentPageLocator = page?.let { active.getLocatorForPage(it) },
+            fallbackLocator = fallback(),
+        )
+    }
+
+    // The outgoing spread determines the book page, even when a rotation changes both dimensions.
+    fun resize(next: Constraints, paired: Boolean, pager: PagerState, fallback: () -> Locator?) {
+        if (bounds == next && spread == paired) return
+        anchor = position(pager, fallback) ?: anchor
+        bounds = next
+        spread = paired
+    }
+
+    @Composable
+    fun Apply(requested: PageFormat, pager: PagerState, fallback: () -> Locator?) {
+        val latestFallback by rememberUpdatedState(fallback)
+        LaunchedEffect(requested, pager) {
+            if (requested == format) return@LaunchedEffect
+            delay(400L)
+            anchor = position(pager, latestFallback) ?: anchor
+            format = requested
+        }
+    }
+}
+
+@Composable
+internal fun rememberReaderTextStyle(
+    fontSizeMultiplier: Float,
+    lineHeightMultiplier: Float,
+    fontFamily: FontFamily,
+    fontWeight: Int,
+    letterSpacing: Float,
+): TextStyle {
+    val baseTextStyle = MaterialTheme.typography.bodyLarge
+    return remember(
+        baseTextStyle,
+        fontSizeMultiplier,
+        lineHeightMultiplier,
+        fontFamily,
+        fontWeight,
+        letterSpacing
+    ) {
+        val adjustedFontSize = baseTextStyle.fontSize * fontSizeMultiplier
+        val adjustedLineHeight = adjustedFontSize * nativeLineHeightMultiplier(lineHeightMultiplier)
+
+        baseTextStyle.copy(
+            color = Color.Unspecified,
+            // The style a block inherits where the publication declares nothing:
+            // declared values override it in the block's own CSS.
+            fontSize = adjustedFontSize,
+            lineHeight = adjustedLineHeight,
+            fontFamily = fontFamily,
+            fontWeight = fontWeight.takeIf { it > 0 }?.let(::FontWeight),
+            lineBreak = LineBreak.Simple,
+            letterSpacing = letterSpacing.em,
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+            lineHeightStyle = LineHeightStyle(
+                alignment = LineHeightStyle.Alignment.Proportional,
+                trim = LineHeightStyle.Trim.None
+            )
+        )
+    }
+}
+
+internal data class ReaderPageSpace(val horizontal: Dp, val vertical: Dp, val text: Constraints)
+
+internal fun readerPageSpace(
+    bodyConstraints: Constraints, density: Density, horizontalMargin: Float, verticalMargin: Float,
+    gutterDp: Float = 0f, paired: Boolean = false,
+): ReaderPageSpace = with(density) {
+    val width = if (paired) ((bodyConstraints.maxWidth - gutterDp.dp.roundToPx()) / 2).coerceAtLeast(1)
+        else bodyConstraints.maxWidth
+    val height = bodyConstraints.maxHeight
+    val horizontal = (16.dp * horizontalMargin).roundToPx().coerceAtMost(((width - 96.dp.roundToPx()) / 2).coerceAtLeast(0))
+    val vertical = (16.dp * verticalMargin).roundToPx().coerceAtMost(((height - 160.dp.roundToPx()) / 2).coerceAtLeast(0))
+    ReaderPageSpace(horizontal.toDp(), vertical.toDp(), bodyConstraints.copy(
+        minWidth = 0, minHeight = 0,
+        maxWidth = (width - horizontal * 2).coerceAtLeast(1),
+        maxHeight = (height - vertical * 2).coerceAtLeast(1),
+    ))
+}
+
+@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalSerializationApi::class, FlowPreview::class)
+@Composable
+private fun rememberPagePaginator(
+    book: EpubBook,
+    bookId: String?,
+    isDarkTheme: Boolean,
+    effectiveBg: Color,
+    effectiveText: Color,
+    isTwoPageSpread: Boolean,
+    initialChapterIndexInBook: () -> Int?,
+    textConstraints: Constraints,
+    layoutTextStyle: TextStyle,
+    reflow: PageReflow,
+): BookPaginator {
+    val format = reflow.format
+    val anchorLocatorForReconfig = reflow.anchor
+    val textMeasurer = rememberTextMeasurer()
+    val resolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
+    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val typography = remember(format.textAlign, format.lineHeightMultiplier, format.paragraphGapMultiplier) {
+        readerParagraphTypographyLayer(
+            textAlign = format.textAlign.toSharedReaderTextAlign(),
+            lineHeightMultiplier = format.lineHeightMultiplier,
+            paragraphGapMultiplier = format.paragraphGapMultiplier
+        )
+    }
+
+    val density = LocalDensity.current
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val fonts = rememberReaderBookFonts(book, bookId, textConstraints)
+    val mathMLRenderer = remember { MathMLRenderer(context.applicationContext) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            mathMLRenderer.destroy()
+            Timber.d("PaginatedReaderScreen disposed, MathMLRenderer destroyed.")
+        }
+    }
+    return remember(
+        resolver, layoutDirection, density,
+        book,
+        bookId,
+        textConstraints,
+        isTwoPageSpread,
+        format.pageSpreadGutterDp,
+        layoutTextStyle,
+        typography,
+        format.lineHeightMultiplier,
+        format.paragraphGapMultiplier,
+        format.imageSizeMultiplier,
+        format.hideImages,
+        format.verticalMarginMultiplier,
+        format.bookReplacementSignature,
+        format.bookReplacementFileId
+    ) {
+        val bookCacheDao =
+            BookCacheDatabase.getDatabase(context.applicationContext).bookCacheDao()
+        val proto = ProtoBuf { serializersModule = semanticBlockModule }
+
+        val uniqueBookId = bookId ?: if (book.fileName.length > 20) book.fileName else book.title
+
+        val effectiveInitialChapter = anchorLocatorForReconfig?.chapterIndex ?: initialChapterIndexInBook() ?: 0
+        Timber.d("Recreating BookPaginator for ID: $uniqueBookId. TextAlign: " + typography.textAlign)
+        Timber.tag("ReflowPaginationDiag").d("PaginatedReaderScreen: Instantiating BookPaginator. book.chaptersForPagination.size=${book.chaptersForPagination.size}, initialChapter=$effectiveInitialChapter")
+
+        BookPaginator(
+            coroutineScope = coroutineScope,
+            chapters = book.chaptersForPagination, sourceSpine = book.sourceSpine,
+            textMeasurer = textMeasurer,
+            chapterMeasurer = { androidx.compose.ui.text.TextMeasurer(resolver, density, layoutDirection) },
+            constraints = textConstraints,
+            textStyle = layoutTextStyle,
+            extractionBasePath = book.extractionBasePath,
+            density = density,
+            fontFamilyMap = fonts.families,
+            isDarkTheme = isDarkTheme,
+            themeBackgroundColor = effectiveBg,
+            themeTextColor = effectiveText,
+            bookId = uniqueBookId,
+            bookCacheDao = bookCacheDao,
+            proto = proto,
+            initialChapterToPaginate = effectiveInitialChapter, reflowTarget = anchorLocatorForReconfig,
+            bookCss = book.css,
+            userAgentStylesheet = UserAgentStylesheet.default, bookLanguage = book.language,
+            allFontFaces = fonts.faces,
+            context = context.applicationContext,
+            mathMLRenderer = mathMLRenderer,
+            typography = typography,
+            imageSizeMultiplier = format.imageSizeMultiplier,
+            hideImages = format.hideImages,
+            verticalMarginMultiplier = format.verticalMarginMultiplier,
+            bookReplacementPreferences = format.bookReplacementPreferences,
+            bookReplacementFileId = format.bookReplacementFileId
+        )
+    }
+
+}
+
+private class PageLinkAnchor {
+    var locator: Locator? = null
+    var epoch = 0L
+}
+
+@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalSerializationApi::class, FlowPreview::class)
+@Composable
+private fun PagePositionEffects(
+    paginator: BookPaginator, pagerState: PagerState, isTwoPageSpread: Boolean,
+    landing: SourceLanding, reflow: PageReflow, paginatedJump: PaginatedJump,
+    link: PaginatedLinkRequest, local: PageLinkAnchor, isPagerInitialized: Boolean,
+    fallbackLocatorForReconfiguration: () -> Locator? = { null },
+    explicitNavigationAnchor: Locator? = null,
+    explicitNavigationEpoch: Long = 0L,
+    isExternalNavigationInProgress: Boolean = false,
+) {
+    val latestExternalNavigationAnchor by rememberUpdatedState(explicitNavigationAnchor)
+    val latestExternalNavigationEpoch by rememberUpdatedState(explicitNavigationEpoch)
+    val latestIsExternalNavigationInProgress by rememberUpdatedState(isExternalNavigationInProgress)
+    val latestFallbackLocatorForReconfiguration by rememberUpdatedState(fallbackLocatorForReconfiguration)
+    LaunchedEffect(paginator) {
+        if (reflow.anchor != null) {
+            Timber.tag("POS_DIAG").d("Restoration Triggered. Anchor Locator: $reflow.anchor")
+
+            try {
+                snapshotFlow { paginator.isLoading }.filter { !it }.first()
+
+                val destination = landing.destination(
+                    paginator.layoutSources, reflow.anchor
+                ) ?: return@LaunchedEffect
+                val targetLocator = destination.locator
+                if (targetLocator != null) {
+                    val page = paginator.readablePage(targetLocator, isTwoPageSpread)
+                        ?: paginator.findStablePageForLocator(targetLocator)
+
+                    Timber.tag("POS_DIAG").d("Restoration Result: Paginator resolved locator to page: $page")
+
+                    if (page != null) {
+                        val totalBookPages = paginator.totalPageCount
+                        val spread = paginator.spreads.bookPageToSpread(page, totalBookPages, isTwoPageSpread)
+                        Timber.tag(EpubSpreadBlinkTag).d(
+                            "restore book=$page spread=$spread totalBook=$totalBookPages twoPage=$isTwoPageSpread"
+                        )
+                        pagerState.scrollToPage(spread)
+                        paginator.onUserScrolledTo(page)
+                        val head = paginator.spreads.spreadToBookPage(spread, totalBookPages, isTwoPageSpread)
+                        destination.complete(paginator.getLocatorForPage(head))
+                        Timber.tag("POS_DIAG").i("Restoration: Pager scrolled to $spread (book page $page)")
+                    } else {
+                        val startPage = paginator.chapterStartPageIndices[targetLocator.chapterIndex]
+                        if (startPage != null) {
+                            Timber.tag("POS_DIAG").w("Restoration: Precise page not found, falling back to chapter start: $startPage")
+                            val totalBookPages = paginator.totalPageCount
+                            pagerState.scrollToPage(paginator.spreads.bookPageToSpread(startPage, totalBookPages, isTwoPageSpread))
+                            paginator.onUserScrolledTo(startPage)
+                            destination.complete()
+                        }
+                    }
+                }
+            } finally {
+                if (reflow.paginator === paginator) reflow.anchor = null
+            }
+        }
+    }
+
+    // The retained viewport owns the drag. PagerState only starts scrolling
+    // on release. Keep low-priority layout and prefix renumbering off both.
+    val dragging = paginatedJump.contentDrags.collectIsDraggedAsState()
+    val restoringPage by rememberUpdatedState(!isPagerInitialized || reflow.anchor != null)
+    LaunchedEffect(paginator, pagerState, dragging) {
+        snapshotFlow { pagerState.isScrollInProgress || dragging.value }
+            .collect { paginator.browsing.value = it }
+    }
+    LaunchedEffect(paginator, pagerState, dragging) {
+        snapshotFlow {
+            if (!restoringPage && canRenumberSpreads(
+                    dragging.value, pagerState.isScrollInProgress, pagerState.currentPageOffsetFraction,
+                    paginator.preparingPageCounts, pagerState.currentPage
+                )
+            ) paginator.spreads.origin else 0
+        }.collect { origin ->
+            if (origin != 0 && !(origin == -1 && isTwoPageSpread)) {
+                val target = paginator.spreads.settle(pagerState.currentPage, isTwoPageSpread)
+                pagerState.requestScrollToPage(target)
+            }
+        }
+    }
+
+    LaunchedEffect(pagerState, paginator) {
+        snapshotFlow { pagerState.currentPage }.debounce(500)
+            .collectLatest { spread ->
+                if (!restoringPage) {
+                    val totalBookPages = paginator.totalPageCount
+                    paginator.onUserScrolledTo(
+                        paginator.spreads.spreadToBookPage(spread, totalBookPages, isTwoPageSpread)
+                    )
+                }
+            }
+    }
+
+    LaunchedEffect(paginator, pagerState) {
+        paginator.pageShiftRequest.collect { shiftAmount ->
+            if (restoringPage || paginator.spreads.active) return@collect
+            if (pagerState.pageCount <= 0) {
+                Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG)
+                    .w("shift_drop reason=emptyPager shift=$shiftAmount")
+                return@collect
+            }
+
+            val bookPaginator = paginator
+            val currentSpreadBeforeShift = pagerState.currentPage
+            val totalBookPagesForShift = bookPaginator.totalPageCount
+            val currentPageBeforeShift = paginator.spreads.spreadToBookPage(
+                currentSpreadBeforeShift, totalBookPagesForShift, isTwoPageSpread
+            )
+            val now = System.currentTimeMillis()
+            val externalAgeMs = if (latestExternalNavigationEpoch > 0L) {
+                now - latestExternalNavigationEpoch
+            } else {
+                -1L
+            }
+            val localAgeMs = if (local.epoch > 0L) {
+                now - local.epoch
+            } else {
+                -1L
+            }
+            val recentExternalNavigation =
+                externalAgeMs in 0L..EXPLICIT_NAVIGATION_SHIFT_ANCHOR_WINDOW_MS
+            val recentLocalNavigation =
+                localAgeMs in 0L..EXPLICIT_NAVIGATION_SHIFT_ANCHOR_WINDOW_MS
+            val activeExplicitAnchor = when {
+                latestIsExternalNavigationInProgress -> latestExternalNavigationAnchor
+                link.resolving -> local.locator
+                else -> null
+            }
+            val recentExplicitAnchor = when {
+                recentExternalNavigation -> latestExternalNavigationAnchor
+                recentLocalNavigation -> local.locator
+                else -> null
+            }
+            val activeExplicitAnchorSource = when {
+                activeExplicitAnchor == null -> null
+                latestIsExternalNavigationInProgress -> "explicit_external_active"
+                else -> "explicit_link"
+            }
+            val recentExplicitAnchorSource = when {
+                recentExplicitAnchor == null -> null
+                recentExternalNavigation -> "explicit_external_recent"
+                else -> "explicit_link_recent"
+            }
+            val currentPageLocator = bookPaginator.getLocatorForPage(currentPageBeforeShift)
+            val fallbackLocator = latestFallbackLocatorForReconfiguration()
+            var anchorSource = "none"
+            val anchor = when {
+                reflow.anchor != null -> {
+                    anchorSource = "reconfiguration"
+                    reflow.anchor
+                }
+                activeExplicitAnchor != null -> {
+                    anchorSource = activeExplicitAnchorSource ?: "explicit_active"
+                    activeExplicitAnchor
+                }
+                fallbackLocator != null -> {
+                    anchorSource = "last_known"
+                    fallbackLocator
+                }
+                recentExplicitAnchor != null -> {
+                    anchorSource = recentExplicitAnchorSource ?: "explicit_recent"
+                    recentExplicitAnchor
+                }
+                currentPageLocator != null -> {
+                    anchorSource = "current_page"
+                    currentPageLocator
+                }
+                else -> null
+            }
+
+            Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
+                "shift_received shift=$shiftAmount currentPage=$currentPageBeforeShift anchorSource=$anchorSource anchor=$anchor currentLocator=$currentPageLocator fallback=$fallbackLocator externalInProgress=$latestIsExternalNavigationInProgress linkInProgress=${link.resolving} externalAgeMs=$externalAgeMs localAgeMs=$localAgeMs"
+            )
+
+            val resolvedPage = anchor?.let { locator ->
+                bookPaginator.findStablePageForLocator(locator)
+            }
+
+            if (resolvedPage != null) {
+                Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
+                    "shift_apply_stable shift=$shiftAmount from=$currentPageBeforeShift to=$resolvedPage anchorSource=$anchorSource anchor=$anchor"
+                )
+                val totalBookPages = bookPaginator.totalPageCount
+                val targetSpread = paginator.spreads.bookPageToSpread(
+                    resolvedPage, totalBookPages, isTwoPageSpread
+                )
+                val pageCountBeforeScroll = pagerState.pageCount
+                pagerState.scrollToPageWhenReady(targetSpread)
+                Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
+                    "shift_scroll_complete target=$targetSpread current=${pagerState.currentPage} " +
+                        "pageCountBefore=$pageCountBeforeScroll pageCountAfter=${pagerState.pageCount}"
+                )
+                paginator.onUserScrolledTo(resolvedPage)
+            } else {
+                val maxPage = (pagerState.pageCount - 1).coerceAtLeast(0)
+                val totalBookPages = bookPaginator.totalPageCount
+                val shiftedBookPage = (currentPageBeforeShift + shiftAmount)
+                    .coerceIn(0, (totalBookPages - 1).coerceAtLeast(0))
+                val newPage = paginator.spreads.bookPageToSpread(shiftedBookPage, totalBookPages, isTwoPageSpread)
+                    .coerceIn(0, maxPage)
+                Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).w(
+                    "shift_apply_relative shift=$shiftAmount from=$currentPageBeforeShift to=$newPage anchorSource=$anchorSource anchor=$anchor"
+                )
+                pagerState.scrollToPageWhenReady(newPage)
+                paginator.onUserScrolledTo(shiftedBookPage)
+            }
+        }
+    }
+}
+
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @OptIn(ExperimentalFoundationApi::class, ExperimentalSerializationApi::class, FlowPreview::class)
 @Composable
@@ -209,263 +638,38 @@ internal fun PaginatedReaderScreen(
     onOpenPaletteManager: () -> Unit,
     texture: PageTexture? = null
 ) {
-    LaunchedEffect(userHighlights) {
-        Timber.d("PaginatedReaderScreen: Received ${userHighlights.size} highlights.")
-        userHighlights.forEach {
-            Timber.d(" -> Received Highlight: CFI=${it.cfi}, Text='${it.text.take(20)}...'")
-        }
-    }
-
-    val context = LocalContext.current
-    var localExplicitNavigationAnchor by remember { mutableStateOf<Locator?>(null) }
-    var localExplicitNavigationEpoch by remember { mutableLongStateOf(0L) }
-    val latestExternalNavigationAnchor by rememberUpdatedState(explicitNavigationAnchor)
-    val latestExternalNavigationEpoch by rememberUpdatedState(explicitNavigationEpoch)
-    val latestIsExternalNavigationInProgress by rememberUpdatedState(isExternalNavigationInProgress)
+    val local = remember { PageLinkAnchor() }
     val bookReplacementSignature = remember(bookReplacementPreferences, bookReplacementFileId) {
         bookReplacementPreferences.signatureForFile(bookReplacementFileId)
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(effectiveBg)) {
-        val textMeasurer = rememberTextMeasurer()
-        val resolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
-        val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-        val baseTextStyle = MaterialTheme.typography.bodyLarge
-
-        var debouncedFontSizeMult by remember { mutableFloatStateOf(fontSizeMultiplier) }
-        var debouncedLineHeightMult by remember { mutableFloatStateOf(lineHeightMultiplier) }
-        var debouncedParagraphGapMult by remember { mutableFloatStateOf(paragraphGapMultiplier) }
-        var debouncedImageSizeMult by remember { mutableFloatStateOf(imageSizeMultiplier) }
-        var debouncedHideImages by remember { mutableStateOf(hideImages) }
-        var debouncedHorizontalMarginMult by remember { mutableFloatStateOf(horizontalMarginMultiplier) }
-        var debouncedVerticalMarginMult by remember { mutableFloatStateOf(verticalMarginMultiplier) }
-        var debouncedGutterDp by remember { mutableFloatStateOf(pageSpreadGutterDp) }
-        var debouncedFontFamily by remember { mutableStateOf(fontFamily) }
-        var debouncedFontWeight by remember { mutableIntStateOf(fontWeight) }
-        var debouncedLetterSpacing by remember { mutableFloatStateOf(letterSpacing) }
-        var debouncedTextAlign by remember { mutableStateOf(textAlign) }
-        var debouncedBookReplacementSignature by remember { mutableStateOf(bookReplacementSignature) }
-        var debouncedBookReplacementPreferences by remember { mutableStateOf(bookReplacementPreferences) }
-        var debouncedBookReplacementFileId by remember { mutableStateOf(bookReplacementFileId) }
-
-        var anchorLocatorForReconfig by remember { mutableStateOf<Locator?>(null) }
-        val currentPaginatorRef = remember { mutableStateOf<IPaginator?>(null) }
-        val latestFallbackLocatorForReconfiguration by rememberUpdatedState(fallbackLocatorForReconfiguration)
-
         val bodyConstraints = readout.bodyConstraints(this.constraints, LocalDensity.current)
-        var previousConstraints by remember {
-            mutableStateOf(bodyConstraints)
-        }
-
-        if (previousConstraints != bodyConstraints) {
-            val activePaginator = currentPaginatorRef.value
-            val currentPage = pagerState.currentPage
-            val totalBookPages = (activePaginator as? BookPaginator)?.totalPageCount ?: 0
-            val bookPage = (activePaginator as? BookPaginator)?.spreads?.spreadToBookPage(currentPage, totalBookPages, isTwoPageSpread) ?: currentPage
-            val locator = resolvePaginatedReconfigurationAnchor(
-                currentPageLocator = (activePaginator as? BookPaginator)?.getLocatorForPage(bookPage),
-                fallbackLocator = fallbackLocatorForReconfiguration()
-            )
-            anchorLocatorForReconfig = locator
-
-            Timber.tag("ThemeReconfig").d("""
-            RECONFIG DETECTED
-            - Reason: Constraints
-            - Current Page: $currentPage
-            - Saved Locator: $locator
-        """.trimIndent())
-            previousConstraints = bodyConstraints
-        }
-
-        // Two-page split view toggle: the pager speaks spreads while the
-        // paginator speaks book pages, so capture a book-page locator with the
-        // outgoing mapping before the halved-constraints paginator below
-        // recreates. The restoration effect then re-seats the pager on the
-        // spread containing the same content.
-        var previousTwoPageSpread by remember { mutableStateOf(isTwoPageSpread) }
-        if (previousTwoPageSpread != isTwoPageSpread) {
-            val activePaginator = currentPaginatorRef.value
-            val oldSpread = pagerState.currentPage
-            val totalBookPages = (activePaginator as? BookPaginator)?.totalPageCount ?: 0
-            val bookPage = (activePaginator as? BookPaginator)?.spreads?.spreadToBookPage(oldSpread, totalBookPages, previousTwoPageSpread) ?: oldSpread
-            val locator = resolvePaginatedReconfigurationAnchor(
-                currentPageLocator = (activePaginator as? BookPaginator)?.getLocatorForPage(bookPage),
-                fallbackLocator = fallbackLocatorForReconfiguration()
-            )
-            anchorLocatorForReconfig = locator
-
-            Timber.tag("ThemeReconfig").d("""
-            RECONFIG DETECTED
-            - Reason: PageSpread
-            - Old spread: $oldSpread
-            - Book page: $bookPage
-            - Saved Locator: $locator
-        """.trimIndent())
-            previousTwoPageSpread = isTwoPageSpread
-        }
-
-        val layoutTextStyle = remember(
-            baseTextStyle,
-            debouncedFontSizeMult,
-            debouncedLineHeightMult,
-            debouncedFontFamily,
-            debouncedFontWeight,
-            debouncedLetterSpacing
-        ) {
-            val adjustedFontSize = baseTextStyle.fontSize * debouncedFontSizeMult
-            val adjustedLineHeight = adjustedFontSize * nativeLineHeightMultiplier(debouncedLineHeightMult)
-
-            baseTextStyle.copy(
-                color = Color.Unspecified,
-                // The style a block inherits where the publication declares nothing:
-                // declared values override it in the block's own CSS.
-                fontSize = adjustedFontSize,
-                lineHeight = adjustedLineHeight,
-                fontFamily = debouncedFontFamily,
-                fontWeight = debouncedFontWeight.takeIf { it > 0 }?.let(::FontWeight),
-                lineBreak = LineBreak.Simple,
-                letterSpacing = debouncedLetterSpacing.em,
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                lineHeightStyle = LineHeightStyle(
-                    alignment = LineHeightStyle.Alignment.Proportional,
-                    trim = LineHeightStyle.Trim.None
-                )
-            )
-        }
+        val requested = PageFormat(
+            fontSizeMultiplier, lineHeightMultiplier, paragraphGapMultiplier, imageSizeMultiplier,
+            hideImages, horizontalMarginMultiplier, verticalMarginMultiplier, fontFamily, fontWeight,
+            letterSpacing, textAlign, pageSpreadGutterDp, bookReplacementPreferences,
+            bookReplacementFileId, bookReplacementSignature,
+        )
+        val reflow = remember(bookId) { PageReflow(requested, bodyConstraints, isTwoPageSpread) }
+        reflow.resize(bodyConstraints, isTwoPageSpread, pagerState, fallbackLocatorForReconfiguration)
+        reflow.Apply(requested, pagerState, fallbackLocatorForReconfiguration)
+        val format = reflow.format
+        val layoutTextStyle = rememberReaderTextStyle(
+            format.fontSizeMultiplier, format.lineHeightMultiplier, format.fontFamily,
+            format.fontWeight, format.letterSpacing,
+        )
         val textStyle = remember(layoutTextStyle, effectiveText) {
             layoutTextStyle.copy(color = effectiveText)
         }
 
-        if (DEBUG_PAGE_TURN_DIAG) {
-            LaunchedEffect(pagerState) {
-                snapshotFlow { pagerState.currentPage }.collect { page ->
-                    Timber.tag("PageTurnDiag").i("Pager Settled: Now on page $page at ${System.currentTimeMillis()}")
-                }
-            }
-
-            LaunchedEffect(pagerState) {
-                snapshotFlow { pagerState.isScrollInProgress }.collect { isScrolling ->
-                    Timber.tag("PageTurnDiag").d("Pager Scroll State: isScrolling=$isScrolling")
-                }
-            }
-        }
-
-        LaunchedEffect(fontSizeMultiplier, lineHeightMultiplier, paragraphGapMultiplier, imageSizeMultiplier, hideImages, horizontalMarginMultiplier, verticalMarginMultiplier, pageSpreadGutterDp, fontFamily, fontWeight, letterSpacing, textAlign, bookReplacementSignature, bookReplacementFileId) {
-            if (fontSizeMultiplier != debouncedFontSizeMult ||
-                lineHeightMultiplier != debouncedLineHeightMult ||
-                paragraphGapMultiplier != debouncedParagraphGapMult ||
-                imageSizeMultiplier != debouncedImageSizeMult ||
-                hideImages != debouncedHideImages ||
-                horizontalMarginMultiplier != debouncedHorizontalMarginMult ||
-                verticalMarginMultiplier != debouncedVerticalMarginMult ||
-                pageSpreadGutterDp != debouncedGutterDp ||
-                fontFamily != debouncedFontFamily ||
-                fontWeight != debouncedFontWeight ||
-                letterSpacing != debouncedLetterSpacing ||
-                textAlign != debouncedTextAlign ||
-                bookReplacementSignature != debouncedBookReplacementSignature ||
-                bookReplacementFileId != debouncedBookReplacementFileId
-            ) {
-                Timber.d("Formatting changed. Waiting for debounce.")
-                delay(400L)
-
-                val activePaginator = currentPaginatorRef.value
-                val currentPage = pagerState.currentPage
-                val totalBookPages = (activePaginator as? BookPaginator)?.totalPageCount ?: 0
-                val bookPage = (activePaginator as? BookPaginator)?.spreads?.spreadToBookPage(currentPage, totalBookPages, isTwoPageSpread) ?: currentPage
-                val locator = resolvePaginatedReconfigurationAnchor(
-                    currentPageLocator = (activePaginator as? BookPaginator)?.getLocatorForPage(bookPage),
-                    fallbackLocator = fallbackLocatorForReconfiguration()
-                )
-                if (locator != null) {
-                    anchorLocatorForReconfig = locator
-                }
-
-                debouncedFontSizeMult = fontSizeMultiplier
-                debouncedLineHeightMult = lineHeightMultiplier
-                debouncedParagraphGapMult = paragraphGapMultiplier
-                debouncedImageSizeMult = imageSizeMultiplier
-                debouncedHideImages = hideImages
-                debouncedHorizontalMarginMult = horizontalMarginMultiplier
-                debouncedVerticalMarginMult = verticalMarginMultiplier
-                debouncedGutterDp = pageSpreadGutterDp
-                debouncedFontFamily = fontFamily
-                debouncedFontWeight = fontWeight
-                debouncedLetterSpacing = letterSpacing
-                debouncedTextAlign = textAlign
-                debouncedBookReplacementSignature = bookReplacementSignature
-                debouncedBookReplacementPreferences = bookReplacementPreferences
-                debouncedBookReplacementFileId = bookReplacementFileId
-                Timber.d("Debounce complete. Applying new format settings.")
-            }
-        }
-
-        val typography = remember(debouncedTextAlign, debouncedLineHeightMult, debouncedParagraphGapMult) {
-            readerParagraphTypographyLayer(
-                textAlign = debouncedTextAlign.toSharedReaderTextAlign(),
-                lineHeightMultiplier = debouncedLineHeightMult,
-                paragraphGapMultiplier = debouncedParagraphGapMult
-            )
-        }
-
         val density = LocalDensity.current
-        val requestedHorizontalPadding = 16.dp * debouncedHorizontalMarginMult
-        val requestedVerticalPadding = 16.dp * debouncedVerticalMarginMult
-        // Two-page split view: each book page is laid out in half the viewport
-        // (minus the inter-page gutter), matching the shared measured paginator
-        // geometry. This repaginates (more, narrower pages) via textConstraints.
-        val spreadGutterPx = with(density) { debouncedGutterDp.dp.roundToPx() }
-        val pageSlotMaxWidthPx = if (isTwoPageSpread) {
-            ((bodyConstraints.maxWidth - spreadGutterPx) / 2).coerceAtLeast(1)
-        } else {
-            bodyConstraints.maxWidth
+        val (horizontalPadding, verticalPadding, textConstraints) = remember(bodyConstraints, density, format, isTwoPageSpread) {
+            readerPageSpace(bodyConstraints, density, format.horizontalMarginMultiplier,
+                format.verticalMarginMultiplier, format.pageSpreadGutterDp, isTwoPageSpread)
         }
-        val effectiveReaderPadding =
-            remember(bodyConstraints, density, requestedHorizontalPadding, requestedVerticalPadding, pageSlotMaxWidthPx) {
-                val requestedHorizontalPaddingPx = with(density) { requestedHorizontalPadding.roundToPx() }
-                val requestedVerticalPaddingPx = with(density) { requestedVerticalPadding.roundToPx() }
-                val minReadableWidthPx = with(density) { 96.dp.roundToPx() }
-                    .coerceAtMost(pageSlotMaxWidthPx)
-                val minReadableHeightPx = with(density) { 160.dp.roundToPx() }
-                    .coerceAtMost(bodyConstraints.maxHeight)
-                val horizontalPaddingPx = requestedHorizontalPaddingPx.coerceAtMost(
-                    ((pageSlotMaxWidthPx - minReadableWidthPx) / 2).coerceAtLeast(0)
-                )
-                val verticalPaddingPx = requestedVerticalPaddingPx.coerceAtMost(
-                    ((bodyConstraints.maxHeight - minReadableHeightPx) / 2).coerceAtLeast(0)
-                )
-                with(density) {
-                    horizontalPaddingPx.toDp() to verticalPaddingPx.toDp()
-                }
-            }
-        val horizontalPadding = effectiveReaderPadding.first
-        val verticalPadding = effectiveReaderPadding.second
-
-        val textConstraints =
-            remember(bodyConstraints, density, horizontalPadding, verticalPadding, pageSlotMaxWidthPx) {
-                val horizontalPaddingPx = with(density) { horizontalPadding.roundToPx() }
-                val verticalPaddingPx = with(density) { verticalPadding.roundToPx() }
-                val finalConstraints = bodyConstraints.copy(
-                    minWidth = 0,
-                    maxWidth = (pageSlotMaxWidthPx - (2 * horizontalPaddingPx)).coerceAtLeast(1),
-                    minHeight = 0,
-                    maxHeight = (bodyConstraints.maxHeight - (2 * verticalPaddingPx)).coerceAtLeast(1)
-                )
-                finalConstraints
-            }
-
         val coroutineScope = rememberCoroutineScope()
-        val context = LocalContext.current
-        val fonts = rememberReaderBookFonts(book, bookId, textConstraints)
-        val mathMLRenderer = remember { MathMLRenderer(context.applicationContext) }
-
-        DisposableEffect(Unit) {
-            onDispose {
-                mathMLRenderer.destroy()
-                Timber.d("PaginatedReaderScreen disposed, MathMLRenderer destroyed.")
-            }
-        }
-
+        val anchorLocatorForReconfig = reflow.anchor
         // Scope the shield to the pending anchor. A cancelled worker from the
         // previous layout must never drop the shield on its replacement.
         if (anchorLocatorForReconfig != null) {
@@ -478,275 +682,31 @@ internal fun PaginatedReaderScreen(
             }
         }
 
-        val paginator = remember(
-            resolver, layoutDirection, density,
-            book,
-            bookId,
-            textConstraints,
-            isTwoPageSpread,
-            debouncedGutterDp,
-            layoutTextStyle,
-            typography,
-            debouncedLineHeightMult,
-            debouncedParagraphGapMult,
-            debouncedImageSizeMult,
-            debouncedHideImages,
-            debouncedVerticalMarginMult,
-            debouncedBookReplacementSignature,
-            debouncedBookReplacementFileId
-        ) {
-            val bookCacheDao =
-                BookCacheDatabase.getDatabase(context.applicationContext).bookCacheDao()
-            val proto = ProtoBuf { serializersModule = semanticBlockModule }
-
-            val uniqueBookId = bookId ?: if (book.fileName.length > 20) book.fileName else book.title
-
-            val effectiveInitialChapter = anchorLocatorForReconfig?.chapterIndex ?: initialChapterIndexInBook() ?: 0
-            Timber.d("Recreating BookPaginator for ID: $uniqueBookId. TextAlign: " + typography.textAlign)
-            Timber.tag("ReflowPaginationDiag").d("PaginatedReaderScreen: Instantiating BookPaginator. book.chaptersForPagination.size=${book.chaptersForPagination.size}, initialChapter=$effectiveInitialChapter")
-
-            BookPaginator(
-                coroutineScope = coroutineScope,
-                chapters = book.chaptersForPagination, sourceSpine = book.sourceSpine,
-                textMeasurer = textMeasurer,
-                chapterMeasurer = { androidx.compose.ui.text.TextMeasurer(resolver, density, layoutDirection) },
-                constraints = textConstraints,
-                textStyle = layoutTextStyle,
-                extractionBasePath = book.extractionBasePath,
-                density = density,
-                fontFamilyMap = fonts.families,
-                isDarkTheme = isDarkTheme,
-                themeBackgroundColor = effectiveBg,
-                themeTextColor = effectiveText,
-                bookId = uniqueBookId,
-                bookCacheDao = bookCacheDao,
-                proto = proto,
-                initialChapterToPaginate = effectiveInitialChapter, reflowTarget = anchorLocatorForReconfig,
-                bookCss = book.css,
-                userAgentStylesheet = UserAgentStylesheet.default, bookLanguage = book.language,
-                allFontFaces = fonts.faces,
-                context = context.applicationContext,
-                mathMLRenderer = mathMLRenderer,
-                typography = typography,
-                imageSizeMultiplier = debouncedImageSizeMult,
-                hideImages = debouncedHideImages,
-                verticalMarginMultiplier = debouncedVerticalMarginMult,
-                bookReplacementPreferences = debouncedBookReplacementPreferences,
-                bookReplacementFileId = debouncedBookReplacementFileId
-            )
-        }
-
+        val paginator = rememberPagePaginator(
+            book, bookId, isDarkTheme, effectiveBg, effectiveText, isTwoPageSpread, initialChapterIndexInBook,
+            textConstraints, layoutTextStyle, reflow,
+        )
         LaunchedEffect(paginator) {
             onPaginatorReady(paginator)
-            currentPaginatorRef.value = paginator
+            reflow.paginator = paginator
         }
 
         val link = remember(paginator) { PaginatedLinkRequest(coroutineScope) }
         DisposableEffect(paginator) {
             onDispose {
                 link.dispose()
-                if (currentPaginatorRef.value === paginator) {
-                    currentPaginatorRef.value = null
+                if (reflow.paginator === paginator) {
+                    reflow.paginator = null
                 }
                 paginator.dispose()
             }
         }
 
-        LaunchedEffect(paginator) {
-            if (anchorLocatorForReconfig != null) {
-                Timber.tag("POS_DIAG").d("Restoration Triggered. Anchor Locator: $anchorLocatorForReconfig")
-
-                try {
-                    snapshotFlow { paginator.isLoading }.filter { !it }.first()
-
-                    val destination = landing.destination(
-                        (paginator as? BookPaginator)?.layoutSources, anchorLocatorForReconfig
-                    ) ?: return@LaunchedEffect
-                    val targetLocator = destination.locator
-                    if (targetLocator != null) {
-                        val page = paginator.readablePage(targetLocator, isTwoPageSpread)
-                            ?: paginator.findStablePageForLocator(targetLocator)
-
-                        Timber.tag("POS_DIAG").d("Restoration Result: Paginator resolved locator to page: $page")
-
-                        if (page != null) {
-                            val totalBookPages = (paginator as? BookPaginator)?.totalPageCount ?: 0
-                            val spread = paginator.spreads.bookPageToSpread(page, totalBookPages, isTwoPageSpread)
-                            Timber.tag(EpubSpreadBlinkTag).d(
-                                "restore book=$page spread=$spread totalBook=$totalBookPages twoPage=$isTwoPageSpread"
-                            )
-                            pagerState.scrollToPage(spread)
-                            paginator.onUserScrolledTo(page)
-                            val head = paginator.spreads.spreadToBookPage(spread, totalBookPages, isTwoPageSpread)
-                            destination.complete(paginator.getLocatorForPage(head))
-                            Timber.tag("POS_DIAG").i("Restoration: Pager scrolled to $spread (book page $page)")
-                        } else {
-                            val startPage = paginator.chapterStartPageIndices[targetLocator.chapterIndex]
-                            if (startPage != null) {
-                                Timber.tag("POS_DIAG").w("Restoration: Precise page not found, falling back to chapter start: $startPage")
-                                val totalBookPages = (paginator as? BookPaginator)?.totalPageCount ?: 0
-                                pagerState.scrollToPage(paginator.spreads.bookPageToSpread(startPage, totalBookPages, isTwoPageSpread))
-                                paginator.onUserScrolledTo(startPage)
-                                destination.complete()
-                            }
-                        }
-                    }
-                } finally {
-                    if (currentPaginatorRef.value === paginator) anchorLocatorForReconfig = null
-                }
-            }
-        }
-
-        // The retained viewport owns the drag. PagerState only starts scrolling
-        // on release. Keep low-priority layout and prefix renumbering off both.
-        val dragging = paginatedJump.contentDrags.collectIsDraggedAsState()
-        val restoringPage by rememberUpdatedState(!isPagerInitialized || anchorLocatorForReconfig != null)
-        LaunchedEffect(paginator, pagerState, dragging) {
-            snapshotFlow { pagerState.isScrollInProgress || dragging.value }
-                .collect { paginator.browsing.value = it }
-        }
-        LaunchedEffect(paginator, pagerState, dragging) {
-            snapshotFlow {
-                if (!restoringPage && canRenumberSpreads(
-                        dragging.value, pagerState.isScrollInProgress, pagerState.currentPageOffsetFraction,
-                        paginator.preparingPageCounts, pagerState.currentPage
-                    )
-                ) paginator.spreads.origin else 0
-            }.collect { origin ->
-                if (origin != 0 && !(origin == -1 && isTwoPageSpread)) {
-                    val target = paginator.spreads.settle(pagerState.currentPage, isTwoPageSpread)
-                    pagerState.requestScrollToPage(target)
-                }
-            }
-        }
-
-        LaunchedEffect(pagerState, paginator) {
-            snapshotFlow { pagerState.currentPage }.debounce(500)
-                .collectLatest { spread ->
-                    if (!restoringPage) {
-                        val totalBookPages = (paginator as? BookPaginator)?.totalPageCount ?: 0
-                        paginator.onUserScrolledTo(
-                            paginator.spreads.spreadToBookPage(spread, totalBookPages, isTwoPageSpread)
-                        )
-                    }
-                }
-        }
-
-        LaunchedEffect(paginator, pagerState) {
-            paginator.pageShiftRequest.collect { shiftAmount ->
-                if (restoringPage || paginator.spreads.active) return@collect
-                if (pagerState.pageCount <= 0) {
-                    Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG)
-                        .w("shift_drop reason=emptyPager shift=$shiftAmount")
-                    return@collect
-                }
-
-                val bookPaginator = paginator as? BookPaginator
-                val currentSpreadBeforeShift = pagerState.currentPage
-                val totalBookPagesForShift = bookPaginator?.totalPageCount ?: 0
-                val currentPageBeforeShift = paginator.spreads.spreadToBookPage(
-                    currentSpreadBeforeShift, totalBookPagesForShift, isTwoPageSpread
-                )
-                val now = System.currentTimeMillis()
-                val externalAgeMs = if (latestExternalNavigationEpoch > 0L) {
-                    now - latestExternalNavigationEpoch
-                } else {
-                    -1L
-                }
-                val localAgeMs = if (localExplicitNavigationEpoch > 0L) {
-                    now - localExplicitNavigationEpoch
-                } else {
-                    -1L
-                }
-                val recentExternalNavigation =
-                    externalAgeMs in 0L..EXPLICIT_NAVIGATION_SHIFT_ANCHOR_WINDOW_MS
-                val recentLocalNavigation =
-                    localAgeMs in 0L..EXPLICIT_NAVIGATION_SHIFT_ANCHOR_WINDOW_MS
-                val activeExplicitAnchor = when {
-                    latestIsExternalNavigationInProgress -> latestExternalNavigationAnchor
-                    link.resolving -> localExplicitNavigationAnchor
-                    else -> null
-                }
-                val recentExplicitAnchor = when {
-                    recentExternalNavigation -> latestExternalNavigationAnchor
-                    recentLocalNavigation -> localExplicitNavigationAnchor
-                    else -> null
-                }
-                val activeExplicitAnchorSource = when {
-                    activeExplicitAnchor == null -> null
-                    latestIsExternalNavigationInProgress -> "explicit_external_active"
-                    else -> "explicit_link"
-                }
-                val recentExplicitAnchorSource = when {
-                    recentExplicitAnchor == null -> null
-                    recentExternalNavigation -> "explicit_external_recent"
-                    else -> "explicit_link_recent"
-                }
-                val currentPageLocator = bookPaginator?.getLocatorForPage(currentPageBeforeShift)
-                val fallbackLocator = latestFallbackLocatorForReconfiguration()
-                var anchorSource = "none"
-                val anchor = when {
-                    anchorLocatorForReconfig != null -> {
-                        anchorSource = "reconfiguration"
-                        anchorLocatorForReconfig
-                    }
-                    activeExplicitAnchor != null -> {
-                        anchorSource = activeExplicitAnchorSource ?: "explicit_active"
-                        activeExplicitAnchor
-                    }
-                    fallbackLocator != null -> {
-                        anchorSource = "last_known"
-                        fallbackLocator
-                    }
-                    recentExplicitAnchor != null -> {
-                        anchorSource = recentExplicitAnchorSource ?: "explicit_recent"
-                        recentExplicitAnchor
-                    }
-                    currentPageLocator != null -> {
-                        anchorSource = "current_page"
-                        currentPageLocator
-                    }
-                    else -> null
-                }
-
-                Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
-                    "shift_received shift=$shiftAmount currentPage=$currentPageBeforeShift anchorSource=$anchorSource anchor=$anchor currentLocator=$currentPageLocator fallback=$fallbackLocator externalInProgress=$latestIsExternalNavigationInProgress linkInProgress=${link.resolving} externalAgeMs=$externalAgeMs localAgeMs=$localAgeMs"
-                )
-
-                val resolvedPage = anchor?.let { locator ->
-                    bookPaginator?.findStablePageForLocator(locator)
-                }
-
-                if (resolvedPage != null) {
-                    Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
-                        "shift_apply_stable shift=$shiftAmount from=$currentPageBeforeShift to=$resolvedPage anchorSource=$anchorSource anchor=$anchor"
-                    )
-                    val totalBookPages = bookPaginator?.totalPageCount ?: 0
-                    val targetSpread = paginator.spreads.bookPageToSpread(
-                        resolvedPage, totalBookPages, isTwoPageSpread
-                    )
-                    val pageCountBeforeScroll = pagerState.pageCount
-                    pagerState.scrollToPageWhenReady(targetSpread)
-                    Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
-                        "shift_scroll_complete target=$targetSpread current=${pagerState.currentPage} " +
-                            "pageCountBefore=$pageCountBeforeScroll pageCountAfter=${pagerState.pageCount}"
-                    )
-                    paginator.onUserScrolledTo(resolvedPage)
-                } else {
-                    val maxPage = (pagerState.pageCount - 1).coerceAtLeast(0)
-                    val totalBookPages = bookPaginator?.totalPageCount ?: 0
-                    val shiftedBookPage = (currentPageBeforeShift + shiftAmount)
-                        .coerceIn(0, (totalBookPages - 1).coerceAtLeast(0))
-                    val newPage = paginator.spreads.bookPageToSpread(shiftedBookPage, totalBookPages, isTwoPageSpread)
-                        .coerceIn(0, maxPage)
-                    Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).w(
-                        "shift_apply_relative shift=$shiftAmount from=$currentPageBeforeShift to=$newPage anchorSource=$anchorSource anchor=$anchor"
-                    )
-                    pagerState.scrollToPageWhenReady(newPage)
-                    paginator.onUserScrolledTo(shiftedBookPage)
-                }
-            }
-        }
+        PagePositionEffects(
+            paginator, pagerState, isTwoPageSpread, landing, reflow, paginatedJump, link, local,
+            isPagerInitialized, fallbackLocatorForReconfiguration, explicitNavigationAnchor,
+            explicitNavigationEpoch, isExternalNavigationInProgress,
+        )
 
         if (io.github.fpqc.doxa.BuildConfig.DEBUG) {
             RenderComparison.run(paginator, pagerState, paginatedJump,
@@ -765,28 +725,19 @@ internal fun PaginatedReaderScreen(
             overviewAnimationMillis = overviewAnimationMillis,
             isRightToLeftPagination = isRightToLeftPagination,
             isTwoPageSpread = isTwoPageSpread,
-            spreadGutterDp = debouncedGutterDp,
+            spreadGutterDp = format.pageSpreadGutterDp,
             effectiveBg = effectiveBg,
             selectedMark = searchMark,
             playbackFragment = ttsHighlightInfo,
             wordAtPlayback = wordAtPlayback,
             speechChapter = speechChapter,
             textStyle = textStyle,
-            imageSizeMultiplier = debouncedImageSizeMult,
-            hideImages = debouncedHideImages,
+            imageSizeMultiplier = format.imageSizeMultiplier,
+            hideImages = format.hideImages,
             horizontalPadding = horizontalPadding,
             verticalPadding = verticalPadding,
             onGetCachedPage = remember(paginator) { paginator::cachedPage },
-            onGetPage = { pageIndex, prefetchAdjacent ->
-                val startTime = System.currentTimeMillis()
-                val result = paginator.getPageContent(pageIndex, prefetchAdjacent)
-                val duration = System.currentTimeMillis() - startTime
-                if (DEBUG_PAGE_TURN_DIAG && duration > 16) {
-                    Timber.tag("PageTurnDiag")
-                        .w("HEAVY TASK: paginator.getPageContent($pageIndex) took ${duration}ms on Thread ${Thread.currentThread().name}")
-                }
-                result
-            },
+            onGetPage = { page, prefetch -> paginator.getPageContent(page, prefetch) },
             onGetChapterIndex = { pageIndex -> paginator.findChapterIndexForPage(pageIndex) },
             onGetChapterPath = { pageIndex -> paginator.getChapterPathForPage(pageIndex) },
             onGetChapterInfo = { pageIndex ->
@@ -814,7 +765,7 @@ internal fun PaginatedReaderScreen(
                             "nav_resolve_start currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} " +
                                 "href=${href.readerLinkDiagPreview()}"
                         )
-                        (paginator as? BookPaginator)?.findStablePageForHref(currentChapterPath, href)
+                        paginator.findStablePageForHref(currentChapterPath, href)
                     },
                     showFootnote = { footnoteHtml ->
                         Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
@@ -824,10 +775,10 @@ internal fun PaginatedReaderScreen(
                     },
                     navigate = { targetPage ->
                         if (targetPage != null) {
-                            val targetAnchor = (paginator as? BookPaginator)?.getLocatorForPage(targetPage)
+                            val targetAnchor = paginator.getLocatorForPage(targetPage)
                             val navigationEpoch = System.currentTimeMillis()
-                            localExplicitNavigationAnchor = targetAnchor
-                            localExplicitNavigationEpoch = navigationEpoch
+                            local.locator = targetAnchor
+                            local.epoch = navigationEpoch
                             Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
                                 "link_resolved href=$href targetPage=$targetPage anchor=$targetAnchor epoch=$navigationEpoch"
                             )
