@@ -26,7 +26,7 @@ internal class LibraryShelves(
 ) {
     private fun applyShelf(action: AppShelfAction, persist: Boolean = false) {
         state.update { it.copy(shelfState = it.shelfState.reduce(action)) }
-        if (persist) prefs.saveLibraryLanding(state.value, projected.value)
+        if (persist) prefs.saveShelfAddMode(projected.value.isAddingBooksToShelf)
     }
 
     private fun applySelection(action: SharedLibraryAction) {

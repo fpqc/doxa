@@ -7,7 +7,7 @@ import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection
 private const val KEY_SORT_ORDER = "sort_order"
 private const val KEY_ADD_BOOKS_SOURCE = "add_books_source"
 
-internal fun maxLibraryPageIndex() = if (BuildConfig.IS_OFFLINE) 2 else 3
+private fun maxLibraryPageIndex() = if (BuildConfig.IS_OFFLINE) 2 else 3
 internal fun maxLibrarySectionIndex() = MobileUnifiedLibrarySection.MAX_PERSISTED_VALUE
 
 internal fun SharedPreferences.readMainPage() = getInt(KEY_MAIN_SCREEN_START_PAGE, 0).coerceIn(0, 2)
@@ -47,13 +47,8 @@ internal fun SharedPreferences.saveLibraryFilters(filters: LibraryFilters) = edi
     putStringSet(KEY_FILTER_TAG_IDS, filters.tagIds)
 }
 
-// Page controls update immediately. Only the projection resolves shelf membership.
-internal fun SharedPreferences.saveLibraryLanding(state: ReaderScreenState, projected: ReaderScreenState) = edit {
-    putInt(KEY_MAIN_SCREEN_START_PAGE, state.mainScreenStartPage)
-    putInt(KEY_LIBRARY_SCREEN_START_PAGE, state.libraryScreenStartPage)
-    putInt(KEY_UNIFIED_LIBRARY_SECTION, state.unifiedLibrarySection)
-    putString(KEY_LIBRARY_LAYOUT, state.libraryLayout.name)
-    putBoolean(KEY_UNIFIED_LIBRARY_SHELF_LIST_VIEW, state.unifiedShelfListView)
-    putBoolean(KEY_SEARCH_INSIDE_FILES, state.libraryState.searchInsideFiles)
-    putBoolean(KEY_LAST_ADDING_BOOKS_TO_SHELF, projected.isAddingBooksToShelf)
-}
+// Each control owns its key. A delayed shelf projection must not overwrite a newer choice.
+internal fun SharedPreferences.saveLibrarySection(section: Int) = edit { putInt(KEY_UNIFIED_LIBRARY_SECTION, section) }
+internal fun SharedPreferences.saveLibraryLayout(layout: LibraryLayout) = edit { putString(KEY_LIBRARY_LAYOUT, layout.name) }
+internal fun SharedPreferences.saveShelfListView(enabled: Boolean) = edit { putBoolean(KEY_UNIFIED_LIBRARY_SHELF_LIST_VIEW, enabled) }
+internal fun SharedPreferences.saveShelfAddMode(adding: Boolean) = edit { putBoolean(KEY_LAST_ADDING_BOOKS_TO_SHELF, adding) }

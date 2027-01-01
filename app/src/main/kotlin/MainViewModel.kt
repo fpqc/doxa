@@ -3440,53 +3440,23 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         _internalState.update { it.copy(startupBehavior = behavior) }
     }
 
-    /**
-     * Library Beta is the only main destination, so the persisted page index no longer
-     * selects anything. It is still written so older installs migrating through this
-     * release land on Library Beta rather than on a retired Home or Library screen.
-     */
-    fun setMainScreenPage(page: Int) {
-        val sanitizedPage = page.coerceIn(0, 2)
-        if (_internalState.value.mainScreenStartPage == sanitizedPage) return
-        _internalState.update {
-            it.copy(
-                mainScreenStartPage = sanitizedPage,
-            ).withClearedLibraryBookSelection()
-        }
-        persistLibraryLandingState()
-    }
-
-    fun setLibraryScreenPage(page: Int) {
-        val maxLibraryPage = maxLibraryPageIndex()
-        val sanitizedPage = page.coerceIn(0, maxLibraryPage)
-        if (_internalState.value.libraryScreenStartPage == sanitizedPage) return
-        _internalState.update {
-            it.copy(
-                libraryState = it.libraryState.reduce(
-                    SharedLibraryAction.LibraryPageChanged(sanitizedPage),
-                ),
-            )
-        }
-        persistLibraryLandingState()
-    }
-
     fun setUnifiedLibrarySection(section: Int) {
         val sanitizedSection = section.coerceIn(0, maxLibrarySectionIndex())
         if (_internalState.value.unifiedLibrarySection == sanitizedSection) return
         _internalState.update { it.copy(unifiedLibrarySection = sanitizedSection) }
-        persistLibraryLandingState()
+        prefs.saveLibrarySection(sanitizedSection)
     }
 
     fun setLibraryLayout(layout: LibraryLayout) {
         if (_internalState.value.libraryLayout == layout) return
         _internalState.update { it.copy(libraryLayout = layout) }
-        persistLibraryLandingState()
+        prefs.saveLibraryLayout(layout)
     }
 
     fun setUnifiedShelfListView(useListView: Boolean) {
         if (_internalState.value.unifiedShelfListView == useListView) return
         _internalState.update { it.copy(unifiedShelfListView = useListView) }
-        persistLibraryLandingState()
+        prefs.saveShelfListView(useListView)
     }
 
     fun setSearchInsideFiles(enabled: Boolean) {
@@ -3494,9 +3464,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun searchLibraryContent(query: String) = contentSearch.search(query, uiState)
-
-    private fun persistLibraryLandingState() =
-        prefs.saveLibraryLanding(_internalState.value, uiState.value)
 
     fun deleteContextualItemsPermanently() {
         val requestState = _internalState.value

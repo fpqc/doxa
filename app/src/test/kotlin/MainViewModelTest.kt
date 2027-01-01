@@ -834,19 +834,6 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `setMainScreenPage clamps to bottom navigation bounds and persists`() = runTest(testDispatcher) {
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect {}
-        }
-
-        viewModel.setMainScreenPage(99)
-
-        val state = viewModel.uiState.first { it.mainScreenStartPage == 2 }
-        assertEquals(2, state.mainScreenStartPage)
-        verify { mockEditor.putInt(KEY_MAIN_SCREEN_START_PAGE, 2) }
-    }
-
-    @Test
     fun `navigateToFolderSync opens Library Beta folders section without a retired page index`() =
         runTest(testDispatcher) {
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -861,20 +848,6 @@ class MainViewModelTest {
             }
             assertEquals(0, state.libraryScreenStartPage)
         }
-
-    @Test
-    fun `setLibraryScreenPage clamps to available library tabs and persists`() = runTest(testDispatcher) {
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect {}
-        }
-
-        viewModel.setLibraryScreenPage(99)
-
-        val expectedMaxPage = if (BuildConfig.IS_OFFLINE) 2 else 3
-        val state = viewModel.uiState.first { it.libraryScreenStartPage == expectedMaxPage }
-        assertEquals(expectedMaxPage, state.libraryScreenStartPage)
-        verify { mockEditor.putInt(KEY_LIBRARY_SCREEN_START_PAGE, expectedMaxPage) }
-    }
 
     @Test
     fun `create shelf dialog state opens and dismisses`() = runTest(testDispatcher) {
@@ -1090,23 +1063,13 @@ class MainViewModelTest {
     }
 
     @Test
-    fun savingLibraryLandingKeepsTheProjectedAddModeButNeverReopensTheShelf() {
-        val state = ReaderScreenState()
-        val projected = state.copy(shelfState = AppShelfState(viewingShelfId = "manual", isAddingBooks = true))
-        mockPrefs.saveLibraryLanding(state, projected)
-        verify { mockEditor.putBoolean(KEY_LAST_ADDING_BOOKS_TO_SHELF, true) }
-        verify(exactly = 0) { mockEditor.putString("last_viewing_shelf_id", any()) }
-        verify(exactly = 0) { mockEditor.remove("last_viewing_shelf_id") }
-        every { mockPrefs.getString("last_viewing_shelf_id", any()) } returns "manual"
-        assertNull(mockPrefs.readLibraryShelfState().viewingShelfId)
-    }
-
-    @Test
     fun `older library choices restore safely without reopening the standalone shelf`() {
         every { mockPrefs.getString("sort_order", any()) } returns "RETIRED"
         every { mockPrefs.getString(KEY_FILTER_READ_STATUS, any()) } returns "RETIRED"
         every { mockPrefs.getString("add_books_source", any()) } returns "RETIRED"
         every { mockPrefs.getString("last_viewing_shelf_id", any()) } returns "old"
+        every { mockPrefs.getInt(KEY_MAIN_SCREEN_START_PAGE, 0) } returns Int.MAX_VALUE
+        assertEquals(2, mockPrefs.readMainPage())
         every { mockPrefs.getInt(KEY_LIBRARY_SCREEN_START_PAGE, 0) } returns Int.MAX_VALUE
         val library = mockPrefs.readLibraryState()
         assertEquals(SortOrder.RECENT, library.sortOrder)
