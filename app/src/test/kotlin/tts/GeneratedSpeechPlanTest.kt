@@ -85,6 +85,15 @@ class GeneratedSpeechPlanTest {
         }
     }
 
+    @Test fun untimedReplacementDropsPriorAlignmentWithoutMutatingSource() {
+        val previous = source.copy(timedWords = listOf(TimedWord("one", 1.0, 10)))
+        for (use in Use.entries) {
+            val untimed = plan(previous).resolve(valid.copy(wordTimings = null), use) as Result.Ready
+            assertTrue(untimed.unit.timedWords.isEmpty())
+        }
+        assertEquals(1, previous.timedWords.size)
+    }
+
     @Test
     fun repeatedWordsUseAbsoluteOffsetsAndSkipUnmatchedProviderWords() {
         val reply = valid.copy(wordTimings = listOf(

@@ -21,7 +21,6 @@ package io.github.fpqc.doxa.tts
 
 import androidx.media3.common.util.UnstableApi
 import io.github.fpqc.doxa.BuildConfig
-import io.github.fpqc.doxa.paginatedreader.TtsChunk
 import io.github.fpqc.doxa.tts.GeneratedSpeechPlan.Result
 import io.github.fpqc.doxa.tts.GeneratedSpeechPlan.Use
 import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode
@@ -112,7 +111,7 @@ internal class GeneratedSpeechSynthesis(
         count: Int,
         current: () -> Boolean,
         planAt: (Int) -> GeneratedSpeechPlan,
-        publish: (Int, TtsChunk) -> Unit,
+        publish: (Int) -> Unit,
     ) {
         if (lifetime.released || !current()) return
         val next = resolveNextPlayableTtsChunkIndex(from, count) ?: return
@@ -129,9 +128,9 @@ internal class GeneratedSpeechSynthesis(
                 val plan = planAt(index)
                 val job = launch(io) produce@{
                     val ready = prepare(plan, Use.PREFETCH, current) as? Result.Ready ?: return@produce
-                    cache.publish(index, ready.file, current) {
+                    cache.publish(index, ready, current) {
                         accepted(index)
-                        publish(index, ready.unit)
+                        publish(index)
                     }
                 }
                 jobs[index] = job

@@ -2,6 +2,9 @@ package io.github.fpqc.doxa.tts
 
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import io.github.fpqc.doxa.paginatedreader.TimedWord
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.tts.GeneratedSpeechPlan.Result.Ready
 import java.io.File
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.CompletableDeferred
@@ -16,6 +19,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE, application = android.app.Application::class)
 class GeneratedSpeechPlaylistTest {
+    private fun audio(index: Int) = Ready(File("cached_chunk_$index"), TtsChunk("line", "cfi", index))
+
     private fun item(index: Int) = MediaItem.Builder().setMediaId(index.toString()).build()
     private val items = mutableListOf(item(0))
     private var reads = 0
@@ -42,10 +47,27 @@ class GeneratedSpeechPlaylistTest {
         }
     } as Player
 
+    @Test fun pendingSuccessorPublishesItsOwnAlignedAudioAfterGapCloses() = runTest {
+        val cache = GeneratedSpeechCache(TtsPlaybackLifetime(), StandardTestDispatcher(testScheduler))
+        val successor = Ready(File("cached_chunk_2"), audio(2).unit.copy(
+            timedWords = listOf(TimedWord("line", 0.75, 2)),
+        ))
+        val published = mutableListOf<Ready>()
+        val playlist = GeneratedSpeechPlaylist(player, cache, { true }) { index, ready ->
+            published.add(ready)
+            item(index)
+        }
+        cache.publish(2, successor, { true }) { playlist.insertReady(2, generation) }
+        assertTrue(published.isEmpty())
+        cache.publish(1, audio(1), { true }) { playlist.insertReady(1, generation) }
+        assertSame(successor, published.last())
+        assertEquals(0.75, published.last().unit.timedWords.single().startTime, 0.0)
+    }
+
     @Test fun latePredecessorPublishesContiguousTailOnceAndReverseSkipRebuilds() = runTest {
         val cache = GeneratedSpeechCache(TtsPlaybackLifetime(), StandardTestDispatcher(testScheduler))
         val list = GeneratedSpeechPlaylist(player, cache, { it == generation }) { index, _ -> item(index) }
-        suspend fun ready(index: Int) = cache.publish(index, File("cached_chunk_$index"), { true }) {
+        suspend fun ready(index: Int) = cache.publish(index, audio(index), { true }) {
             list.insertReady(index, 1)
         }
         ready(2)
@@ -74,11 +96,11 @@ class GeneratedSpeechPlaylistTest {
         val cache = GeneratedSpeechCache(TtsPlaybackLifetime(), StandardTestDispatcher(testScheduler))
         val list = GeneratedSpeechPlaylist(player, cache, { it == generation }) { index, _ -> item(index) }
         for (id in 1 until 512) items.add(item(id))
-        cache.publish(512, File("cached_chunk_512"), { true }) { list.insertReady(512, generation) }
+        cache.publish(512, audio(512), { true }) { list.insertReady(512, generation) }
         assertEquals(512, reads)
         assertEquals("512", items.last().mediaId)
         items[300] = MediaItem.Builder().setMediaId("unknown").build()
-        cache.publish(513, File("cached_chunk_513"), { true }) { list.insertReady(513, generation) }
+        cache.publish(513, audio(513), { true }) { list.insertReady(513, generation) }
         assertEquals(513, items.size)
     }
 

@@ -208,8 +208,9 @@ class TtsPlaybackManager(
 
     private val program = SpeechProgram(_ttsState, initialTtsMode)
     private val words = GeneratedSpeechWords(scope, player, _ttsState)
-    private val playlist = GeneratedSpeechPlaylist(player, generated, program::current) { index, file ->
-        program.chunks.getOrNull(index)?.let { program.publication.mediaItem(appContext, it, index, program.chunks, file) }
+    private val playlist = GeneratedSpeechPlaylist(player, generated, program::current) { index, ready ->
+        val chunks = program.chunks
+        if (index in chunks.indices) program.publication.mediaItem(appContext, ready.unit, index, chunks, ready.file) else null
     }
 
     private val synthesis = GeneratedSpeechSynthesis(
@@ -952,9 +953,8 @@ class TtsPlaybackManager(
         val audioFile = ready.file
         val updatedChunk = ready.unit
         val mediaItem = plan.metadata.mediaItem(appContext, updatedChunk, startAtIndex, chunks, audioFile)
-        generated.publish(startAtIndex, audioFile, current) {
+        generated.publish(startAtIndex, ready, current) {
             synthesis.accepted(startAtIndex)
-            replaceChunk(startAtIndex, updatedChunk)
             val prepStartTime = System.currentTimeMillis()
             logChunkNavMain(
                 "prepare-first-set-media-before",
@@ -1197,8 +1197,7 @@ class TtsPlaybackManager(
         synthesis.prefetch(currentIndex, program.chunks.size, ::current, { index ->
             val chunks = program.chunks
             planSpeech(index, chunks[index], chunks.size)
-        }) { index, unit ->
-            replaceChunk(index, unit)
+        }) { index ->
             val wasLoading = _ttsState.value.isLoading
             playlist.insertReady(index, generation)
             val active = playlist.currentIndex

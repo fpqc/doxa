@@ -64,7 +64,7 @@ class GeneratedSpeechSynthesisTest {
 
     private fun GeneratedSpeechSynthesis.start() {
         val ticket = generation
-        prefetch(0, 4, { ticket == generation }, ::plan) { index, _ -> published.add(index) }
+        prefetch(0, 4, { ticket == generation }, ::plan) { index -> published.add(index) }
     }
 
     @Test fun missingSuccessorBlocksTailAndRetriesOnlyWhileBuffering() = runTest {

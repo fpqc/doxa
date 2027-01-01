@@ -22,7 +22,7 @@ package io.github.fpqc.doxa.tts
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import java.io.File
+import io.github.fpqc.doxa.tts.GeneratedSpeechPlan.Result.Ready
 import kotlinx.coroutines.Job
 
 /** Main looper only. The live Media3 timeline is the only source of playlist positions. */
@@ -30,7 +30,7 @@ internal class GeneratedSpeechPlaylist(
     private val player: Player,
     private val cache: GeneratedSpeechCache,
     private val current: (Int) -> Boolean,
-    private val item: (Int, File) -> MediaItem?,
+    private val item: (Int, Ready) -> MediaItem?,
 ) {
     val currentIndex get() = player.currentMediaItem?.mediaId?.toIntOrNull() ?: player.currentMediaItemIndex
 
@@ -53,11 +53,11 @@ internal class GeneratedSpeechPlaylist(
     fun insertReady(first: Int, generation: Int) {
         var index = first
         while (current(generation)) {
-            val file = cache[index] ?: return
+            val ready = cache[index] ?: return
             val slot = resolveContiguousTtsPlaylistInsertPosition(index, player.mediaItemCount) {
                 player.getMediaItemAt(it).mediaId.toIntOrNull() ?: return
             } ?: return
-            player.addMediaItem(slot, item(index, file) ?: return)
+            player.addMediaItem(slot, item(index, ready) ?: return)
             index++
         }
     }

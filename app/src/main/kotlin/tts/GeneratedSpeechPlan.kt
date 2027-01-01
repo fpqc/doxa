@@ -47,9 +47,10 @@ internal class GeneratedSpeechPlan(
     }
 
     private fun timedChunk(timings: List<WordTimingInfo>?): TtsChunk {
-        if (timings.isNullOrEmpty()) return chunk
-        // Replacement speech has no reliable word offsets in the original text.
-        if (chunk.spokenText != chunk.text) return chunk.copy(timedWords = emptyList())
+        // An untimed replacement must not inherit the previous voice's timing.
+        if (timings.isNullOrEmpty() || chunk.spokenText != chunk.text) {
+            return if (chunk.timedWords.isEmpty()) chunk else chunk.copy(timedWords = emptyList())
+        }
         val words = ArrayList<TimedWord>(timings.size)
         var from = 0
         for (timing in timings) {

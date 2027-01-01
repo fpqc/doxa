@@ -1,5 +1,7 @@
 package io.github.fpqc.doxa.tts
 
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.tts.GeneratedSpeechPlan.Result.Ready
 import java.io.File
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -17,6 +19,8 @@ import org.junit.rules.TemporaryFolder
 class GeneratedSpeechCacheTest {
     @get:Rule val temp = TemporaryFolder()
 
+    private fun File.ready() = Ready(this, TtsChunk(name, "test", 0))
+
     private fun chunk() = File.createTempFile("tts_audio_chunk_", ".wav", temp.root)
 
     // Keep IO disposal queued while the test drives the player and replaces the playlist.
@@ -29,12 +33,12 @@ class GeneratedSpeechCacheTest {
         val (lifetime, cache) = fixture()
         val old = chunk()
         val replacement = chunk()
-        cache.publish(0, old, { true }) {}
+        cache.publish(0, old.ready(), { true }) {}
         // Queue the new publication first, then stop the old session before the player runs.
         val publish = launch(start = CoroutineStart.UNDISPATCHED) {
-            cache.publish(0, replacement, { true }) {
+            cache.publish(0, replacement.ready(), { true }) {
                 assertTrue(old.exists())
-                assertEquals(replacement, cache[0])
+                assertEquals(replacement, cache[0]?.file)
             }
         }
         cache.clear()
@@ -44,7 +48,7 @@ class GeneratedSpeechCacheTest {
         testScheduler.advanceUntilIdle()
         assertFalse(old.exists())
         assertTrue(replacement.exists())
-        assertEquals(replacement, cache[0])
+        assertEquals(replacement, cache[0]?.file)
         lifetime.release({}, { cache.finish() })
         testScheduler.advanceUntilIdle()
         assertFalse(replacement.exists())
@@ -54,16 +58,17 @@ class GeneratedSpeechCacheTest {
         val (lifetime, cache) = fixture()
         val current = chunk()
         val stale = chunk()
-        cache.publish(2, current, { true }) {}
+        cache.publish(2, current.ready(), { true }) {}
         var generation = 7
         var text = "current"
         val producer = launch(start = CoroutineStart.UNDISPATCHED) {
-            cache.publish(2, stale, { generation == 7 }) { text = "stale" }
+            cache.publish(2, stale.ready(), { generation == 7 }) { text = "stale" }
         }
         generation++
         producer.join()
         assertEquals("current", text)
-        assertEquals(current, cache[2])
+        assertEquals(current, cache[2]?.file)
+        assertEquals(current.name, cache[2]?.unit?.text)
         assertTrue(current.exists())
         assertFalse(stale.exists())
         lifetime.release({}, { cache.finish() })
@@ -73,7 +78,7 @@ class GeneratedSpeechCacheTest {
     @Test fun delayedSkipCannotTrimOrStartPrefetchForAReplacementPlaylist() = runTest {
         val (lifetime, cache) = fixture()
         val replacement = chunk()
-        cache.publish(0, replacement, { true }) {}
+        cache.publish(0, replacement.ready(), { true }) {}
         var generation = 1
         val registrations = mutableListOf<Int>()
         fun resume(index: Int, request: Int) = launch(start = CoroutineStart.UNDISPATCHED) {
@@ -89,7 +94,7 @@ class GeneratedSpeechCacheTest {
         late.join()
         live.join()
         assertEquals(listOf(0), registrations)
-        assertEquals(replacement, cache[0])
+        assertEquals(replacement, cache[0]?.file)
         lifetime.release({}, { cache.finish() })
         testScheduler.advanceUntilIdle()
         assertFalse(replacement.exists())
@@ -99,7 +104,7 @@ class GeneratedSpeechCacheTest {
         val (lifetime, cache) = fixture()
         val pending = chunk()
         val producer = launch(start = CoroutineStart.UNDISPATCHED) {
-            cache.publish(1, pending, { true }) { error("cancelled producer published") }
+            cache.publish(1, pending.ready(), { true }) { error("cancelled producer published") }
         }
         producer.cancel()
         producer.join()
@@ -114,11 +119,11 @@ class GeneratedSpeechCacheTest {
         val accepted = chunk()
         val producer = launch(start = CoroutineStart.UNDISPATCHED) {
             val job = coroutineContext[kotlinx.coroutines.Job]!!
-            cache.publish(1, accepted, { true }) { job.cancel() }
+            cache.publish(1, accepted.ready(), { true }) { job.cancel() }
         }
         producer.join()
         assertTrue(producer.isCancelled)
-        assertEquals(accepted, cache[1])
+        assertEquals(accepted, cache[1]?.file)
         assertTrue(accepted.exists())
         lifetime.release({}, { cache.finish() })
         testScheduler.advanceUntilIdle()
@@ -128,7 +133,7 @@ class GeneratedSpeechCacheTest {
     @Test fun transitionsFlushAndSkipKeepExactlyTheRequiredFiles() = runTest {
         val (lifetime, cache) = fixture()
         val files = List(5) { chunk() }
-        files.forEachIndexed { i, file -> cache.publish(i, file, { true }) {} }
+        files.forEachIndexed { i, file -> cache.publish(i, file.ready(), { true }) {} }
         cache.remove(0)
         cache.discardAfter(2)
         assertEquals(setOf(1, 2), cache.indices)
@@ -145,9 +150,9 @@ class GeneratedSpeechCacheTest {
         val (lifetime, cache) = fixture()
         val persistent = temp.newFile("cached_chunk_voice_hash.mp3")
         val replacement = chunk()
-        cache.publish(2, persistent, { true }) {}
-        cache.publish(2, replacement, { true }) {}
-        cache.publish(3, persistent, { true }) {}
+        cache.publish(2, persistent.ready(), { true }) {}
+        cache.publish(2, replacement.ready(), { true }) {}
+        cache.publish(3, persistent.ready(), { true }) {}
         lifetime.release({}, { cache.finish() })
         testScheduler.advanceUntilIdle()
         assertTrue(persistent.exists())
