@@ -6,6 +6,13 @@ import androidx.room.RoomDatabase
 import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
 import io.github.fpqc.doxa.shared.EpubBookmark
 import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.ExternalDocuments
+import io.github.fpqc.doxa.ReaderScreenState
+import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -521,6 +528,74 @@ class ReadingProgressDaoTest {
             check(repository.retireExternalCopy(item.bookId, uri))
         } finally {
             copy.delete()
+        }
+    }
+
+    @Test
+    fun restartAfterRowDeletionUnlinksOnlyTheUnclaimedCopy() = runTest {
+        val app = RuntimeEnvironment.getApplication()
+        val name = "external-replay-" + System.nanoTime()
+        val prefs = app.getSharedPreferences(name, android.content.Context.MODE_PRIVATE)
+        val dir = app.filesDir.resolve("books").apply { mkdirs() }
+        fun file(suffix: String) = dir.resolve("$name-$suffix.epub").apply { writeText("same bytes") }
+        val retired = file("retired")
+        val kept = file("kept")
+        val orphan = file("orphan").apply { writeText("other bytes") }
+        val original = book().copy(uriString = Uri.fromFile(kept).toString())
+        val old = original.copy(uriString = Uri.fromFile(retired).toString())
+        val other = book().copy(bookId = "other", uriString = Uri.fromFile(orphan).toString())
+        val position = progressEntity(2, "/4/2", 52f, 3_000L)
+        fun open() = Room.databaseBuilder(app, AppDatabase::class.java, name).build()
+        fun journal(scope: CoroutineScope, database: AppDatabase) = ExternalDocuments(
+            scope, prefs, MutableStateFlow(ReaderScreenState()), RecentFilesRepository(app, database),
+            mockk(relaxUnitFun = true), mockk(relaxUnitFun = true),
+        )
+        try {
+            check(prefs.edit().putString("external_file_behavior", "DELETE").commit())
+            val before = open()
+            try {
+                val files = journal(this, before)
+                val dao = before.recentFileDao()
+                for (row in listOf(old, other)) {
+                    dao.insertOrUpdateFile(row)
+                    files.imported(row.bookId, requireNotNull(row.uriString), Job().apply { complete() })
+                    // Simulate a crash after the Room transaction but before unlink and journal removal.
+                    dao.deleteFilePermanently(listOf(row.bookId))
+                }
+                // Another import has already claimed the same content at a new private URI.
+                dao.insertOrUpdateFile(original)
+                before.readingProgressDao().upsert(position)
+            } finally {
+                before.close()
+            }
+
+            val after = open()
+            try {
+                coroutineScope {
+                    val files = journal(this, after)
+                    assertEquals(2, files.pending().size)
+                    files.recover()
+                }
+                // DELETE applies to new imports only, never existing rows or direct temporary views.
+                coroutineScope {
+                    val files = journal(this, after)
+                    val uri = requireNotNull(original.uriString)
+                    check(!files.close(original.bookId, uri))
+                    check(files.close(files.temporary(), uri))
+                    check(files.pending().isEmpty())
+                }
+                assertEquals(original, after.recentFileDao().getFileByBookId(original.bookId))
+                assertEquals(position, after.readingProgressDao().getByBookId(original.bookId))
+                assertEquals("same bytes", kept.readText())
+                assertEquals("same bytes", retired.readText())
+                check(!orphan.exists())
+            } finally {
+                after.close()
+            }
+        } finally {
+            app.deleteDatabase(name)
+            app.deleteSharedPreferences(name)
+            listOf(kept, retired, orphan).forEach { it.delete() }
         }
     }
 
