@@ -72,12 +72,6 @@ class MainViewModelTest {
     }
 
     private inner class TestMainViewModel(application: Application) : MainViewModel(application) {
-        val locallyCleanedBookIds = mutableListOf<String>()
-
-        override suspend fun cleanupBookDataLocally(bookId: String) {
-            locallyCleanedBookIds += bookId
-        }
-
         fun clearForTest() {
             // ViewModel.clear is internal with a version-mangled JVM name
             // (clear$lifecycle_viewmodel[_release]); resolve it by prefix so the test

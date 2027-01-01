@@ -50,7 +50,6 @@ import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.TagEntity
 import io.github.fpqc.doxa.data.effectiveReadingPositionModifiedTimestamp
 import io.github.fpqc.doxa.data.getUri
-import io.github.fpqc.doxa.epub.ImportedFileCache
 import io.github.fpqc.doxa.search.LibraryContentSearch
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
 import io.github.fpqc.doxa.paginatedreader.Locator
@@ -130,7 +129,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val bookArtifactStore = appGraph.bookArtifactStore
     private val legacyMigrationStore = appGraph.legacyMigrationStore
     private val libraryStore = appGraph.libraryStore
-    private val pdfTextRepository get() = appGraph.pdfTextRepository
     private val bookCacheDao get() = appGraph.bookCacheDao
     internal val legacyPdfSidecars by lazy {
         LegacyPdfSidecars(
@@ -420,8 +418,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     suspend fun getRecentFileSnapshot(bookId: String): RecentFileItem? =
         runCatching { bookStore.getFileByBookId(bookId) }.getOrNull()
 
+    internal val removals = LibraryRemovals(appContext, appGraph, contentSearch, viewModelScope, _internalState)
     internal val folders = LibraryFolders(
-        appContext, prefs, viewModelScope, _internalState, bookStore, folderMirrorStore, ::cleanupBookDataLocally,
+        appContext, prefs, viewModelScope, _internalState, bookStore, folderMirrorStore, removals,
     )
     private val documents = ReaderDocuments(appContext, prefs, appGraph, intake, viewModelScope, _internalState)
     private val pendingOpens = documents.pending
@@ -674,30 +673,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun deleteStreamedBooksForCatalog(catalogId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val filesToDelete = bookStore.getAllFilesForSync().filter {
-                it.isOpdsStream() && it.getUri()?.getQueryParameter("catalogId") == catalogId
-            }
-            if (filesToDelete.isNotEmpty()) {
-                val ids = filesToDelete.map { it.bookId }
-                ids.forEach { bookId ->
-                    cleanupBookDataLocally(bookId)
-                    try {
-                        val cacheDir = File(appContext.cacheDir, "$OPDS_STREAM_CACHE_PREFIX${bookId.hashCode()}")
-                        if (cacheDir.exists()) cacheDir.deleteRecursively()
-                    } catch (e: Exception) {
-                        Timber.e(e, "Failed to clean stream cache for $bookId")
-                    }
-                }
-                bookStore.deleteFilePermanently(ids)
-                withContext(Dispatchers.Main) {
-                    showBanner(appContext.getString(R.string.banner_removed_streaming_books, filesToDelete.size))
-                }
-            }
-        }
-    }
-
     suspend fun loadPageLayout(bookId: String, totalPdfPages: Int): List<VirtualPage> {
         return pageLayoutRepository.loadLayout(bookId, totalPdfPages)
     }
@@ -875,21 +850,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             }
             if (uniqueFontIds.any { _internalState.value.appFontPreference.referencesCustomFont(it) }) {
                 setAppFontPreference(AppFontPreference.System)
-            }
-        }
-    }
-
-    fun deleteBookPermanently(bookId: String, onDeleted: () -> Unit = {}) {
-        viewModelScope.launch {
-            @Suppress("UnusedVariable", "Unused") val item = bookStore.getFileByBookId(bookId) ?: return@launch
-
-            Timber.d("Deleting book permanently from reader: $bookId")
-
-            cleanupBookDataLocally(bookId)
-            bookStore.deleteFilePermanently(listOf(bookId))
-
-            withContext(Dispatchers.Main) {
-                onDeleted()
             }
         }
     }
@@ -1598,22 +1558,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    protected open suspend fun cleanupBookDataLocally(bookId: String) {
-        pdfTextRepository.clearBookText(bookId)
-        clearImportedFileCache(bookId)
-        bookCacheDao.deleteEntireBookCache(bookId)
-        contentSearch.remove(bookId)
-    }
-
-    private suspend fun clearImportedFileCache(bookId: String) {
-        try {
-            ImportedFileCache.clearBookCache(appContext, bookId)
-            Timber.tag("FileCleanup").d("Deleted imported cache for $bookId")
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to clear imported file cache for $bookId")
-        }
-    }
-
     private fun openBook(target: ReaderOpenTarget) {
         val uri = target.uri
         val bookId = target.bookId
@@ -1965,84 +1909,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun searchLibraryContent(query: String) = contentSearch.search(query, uiState)
 
-    fun deleteContextualItemsPermanently() {
-        val requestState = _internalState.value
-        val itemsToRemove = requestState.contextualActionItems
-        if (itemsToRemove.isNotEmpty()) {
-            _internalState.update { it.withClearedLibraryBookSelection() }
-
-            viewModelScope.launch {
-                val (folderBooks, managedBooks) = itemsToRemove.partition { it.sourceFolderUri != null }
-                withContext(Dispatchers.IO) {
-                    if (folderBooks.isNotEmpty()) {
-                        Timber.d("Processing ${folderBooks.size} folder books for deletion.")
-
-                        val idsToDeleteLocally = mutableListOf<String>()
-
-                        folderBooks.forEach { item ->
-                            idsToDeleteLocally.add(item.bookId)
-                            cleanupBookDataLocally(item.bookId)
-
-                            clearImportedFileCache(item.bookId)
-
-                            if (item.uriString != null) {
-                                try {
-                                    val fileUri = item.uriString.toUri()
-                                    val fileDoc = DocumentFile.fromSingleUri(appContext, fileUri)
-                                    if (fileDoc != null && fileDoc.exists()) {
-                                        if (fileDoc.delete()) {
-                                            Timber.i("Physically deleted folder file: ${item.displayName}")
-                                        } else {
-                                            Timber.e("Failed to delete folder file via SAF: ${item.displayName}")
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                    Timber.e(e, "Error deleting physical file for ${item.bookId}")
-                                }
-                            }
-
-                            if (item.sourceFolderUri != null) {
-                                try {
-                                    val rootUri = item.sourceFolderUri.toUri()
-                                    val rootDoc = DocumentFile.fromTreeUri(appContext, rootUri)
-
-                                    if (rootDoc != null) {
-                                        val hiddenMeta = rootDoc.findFile(".${item.bookId}.json")
-                                        val legacyVisibleMeta = rootDoc.findFile("${item.bookId}.json")
-
-                                        hiddenMeta?.delete()
-                                        legacyVisibleMeta?.delete()
-
-                                        Timber.tag("FolderSync")
-                                            .d("Deleted metadata for ${item.bookId} from root.")
-                                    }
-                                } catch (e: Exception) {
-                                    Timber.e(e, "Error deleting metadata file for ${item.bookId}")
-                                }
-                            }
-                        }
-
-                        bookStore.deleteFilePermanently(idsToDeleteLocally)
-                    }
-
-                    if (managedBooks.isNotEmpty()) {
-                        bookStore.deleteFilePermanently(managedBooks.map { it.bookId })
-                        managedBooks.forEach { cleanupBookDataLocally(it.bookId) }
-                    }
-                }
-
-                val count = itemsToRemove.size
-                _internalState.update {
-                    it.copy(bannerDelivery = BannerDelivery(appContext.resources.getQuantityString(
-                        R.plurals.banner_books_removed_library, count, count
-                    )))
-                }
-            }
-        } else {
-            Timber.w("Attempted to remove contextual items, but none were selected.")
-        }
-    }
-
     /** Library Beta's Folders section is index 2, so this only needs to switch sections. */
     fun navigateToFolderSync() {
         setUnifiedLibrarySection(
@@ -2058,34 +1924,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         if (nowListeningHostDelegate.isInitialized()) nowListeningHost.release()
 
         Timber.d("ViewModel instance cleared (onCleared).")
-    }
-
-    fun clearReflowCache() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val reflowDir = File(appContext.cacheDir, "reflow_cache")
-            if (reflowDir.exists()) {
-                reflowDir.deleteRecursively()
-            }
-            val imagesDir = File(appContext.cacheDir, "reflow_images")
-            if (imagesDir.exists()) {
-                imagesDir.deleteRecursively()
-            }
-
-            val reflowBookIds = bookStore.getAllBookIdsForMaintenance()
-                .filter { it.endsWith("_reflow") }
-
-            if (reflowBookIds.isNotEmpty()) {
-                reflowBookIds.forEach { bookId ->
-                    cleanupBookDataLocally(bookId)
-                }
-
-                bookStore.deleteFilePermanently(reflowBookIds)
-            }
-
-            withContext(Dispatchers.Main) {
-                showBanner(appContext.getString(R.string.banner_reflow_cache_cleared))
-            }
-        }
     }
 
     fun updateCustomName(bookId: String, newName: String?) {

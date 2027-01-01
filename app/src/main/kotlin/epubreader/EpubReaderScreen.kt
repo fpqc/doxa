@@ -336,7 +336,7 @@ internal fun EpubReaderScreen(
         onDeleteReflow = if (isReflowFile) {
             {
                 uiState.selectedBookId?.let { id ->
-                    viewModel.deleteBookPermanently(id) {
+                    viewModel.removals.deleteReflow(id) {
                         onNavigateBack()
                     }
                 }

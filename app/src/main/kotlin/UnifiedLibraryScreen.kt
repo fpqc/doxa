@@ -907,7 +907,7 @@ fun UnifiedLibraryScreen(
                                             onStreamBook = { entry, catalog ->
                                                 viewModel.streamOpdsBook(entry.id, entry.title, entry.pseUrlTemplate!!, entry.pseCount!!, catalog?.id)
                                             },
-                                            onDeleteCatalogStreams = viewModel::deleteStreamedBooksForCatalog,
+                                            onDeleteCatalogStreams = viewModel.removals::deleteStreamedBooksForCatalog,
                                             onShowBanner = viewModel::showBanner,
                                             syncedFolders = uiState.syncedFolders
                                         )
@@ -978,7 +978,7 @@ fun UnifiedLibraryScreen(
             dismiss = { showPermanentDeleteConfirmation = false },
             confirm = {
                 if (cloudActions != null) removeCloudBooks(selectedItems, true)
-                else viewModel.deleteContextualItemsPermanently()
+                else viewModel.removals.deleteSelected(selectedItems)
                 showPermanentDeleteConfirmation = false
             },
         )

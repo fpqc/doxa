@@ -61,7 +61,7 @@ internal class LibraryFolders(
     private val state: MutableStateFlow<ReaderScreenState>,
     private val bookStore: AndroidBookStore,
     private val folderMirrorStore: AndroidFolderMirrorStore,
-    private val cleanupBookDataLocally: suspend (String) -> Unit,
+    private val removals: LibraryRemovals,
 ) {
     private val scanFeedback = FolderScanFeedback(state)
 
@@ -140,7 +140,7 @@ internal class LibraryFolders(
 
             val filesToRemove = bookStore.getFilesBySourceFolder(folder.uriString)
             folderMirrorStore.deleteFilesBySourceFolder(folder.uriString)
-            filesToRemove.forEach { cleanupBookDataLocally(it.bookId) }
+            filesToRemove.forEach { removals.cleanupLocal(it.bookId) }
             try {
                 appContext.contentResolver.releasePersistableUriPermission(
                     folder.uriString.toUri(),
@@ -307,7 +307,7 @@ internal class LibraryFolders(
                     val idsToRemove = filesToRemove.map { it.bookId }
 
                     idsToRemove.forEach { bookId ->
-                        cleanupBookDataLocally(bookId)
+                        removals.cleanupLocal(bookId)
                     }
                     bookStore.deleteFilePermanently(idsToRemove)
                 }

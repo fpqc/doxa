@@ -438,7 +438,7 @@ fun SettingsScreen(
             title = context.getString(R.string.dialog_clear_reflow_cache),
             message = context.getString(R.string.dialog_clear_reflow_cache_desc),
             onConfirm = {
-                viewModel.clearReflowCache()
+                viewModel.removals.clearReflowCache()
                 showClearReflowCacheDialog = false
             },
             onDismiss = { showClearReflowCacheDialog = false }
