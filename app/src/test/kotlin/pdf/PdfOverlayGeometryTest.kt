@@ -1,11 +1,44 @@
 package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.shared.SystemUiMode
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PdfOverlayGeometryTest {
+    private fun top(
+        mode: SystemUiMode = SystemUiMode.DEFAULT,
+        visible: Boolean = true,
+        edit: Boolean = false,
+        enabled: Boolean = true,
+        split: Boolean = false,
+        tabs: Boolean = false,
+    ) = pdfTopInset(visible, edit, enabled, mode, 24.dp, tabs, split)
+
+    @Test fun toolbarVisibilityAndSplitStatusBar() {
+        assertEquals(80.dp, top())
+        assertEquals(128.dp, top(SystemUiMode.SYNC, tabs = true))
+        assertEquals(104.dp, top(split = true, tabs = true))
+        assertEquals(56.dp, top(SystemUiMode.HIDDEN))
+        assertEquals(0.dp, top(visible = false, tabs = true))
+        assertEquals(0.dp, top(edit = true))
+        assertEquals(0.dp, top(enabled = false))
+    }
+
+    @Test fun dockReleasesItsEdgeDuringDragAndReservesThePreview() {
+        fun height(edge: DockLocation, drag: Boolean, preview: DockLocation?, inset: Int = 24,
+                   mode: SystemUiMode = SystemUiMode.DEFAULT, edit: Boolean = true) =
+            pdfDockInset(edge, edit, DockLocation.TOP, drag, preview, mode, inset.dp)
+        assertEquals(88.dp, height(DockLocation.TOP, false, null))
+        assertEquals(0.dp, height(DockLocation.TOP, true, null))
+        assertEquals(0.dp, height(DockLocation.TOP, true, DockLocation.BOTTOM))
+        assertEquals(94.dp, height(DockLocation.BOTTOM, true, DockLocation.BOTTOM, 30))
+        assertEquals(64.dp, height(DockLocation.BOTTOM, true, DockLocation.BOTTOM, 0))
+        assertEquals(64.dp, height(DockLocation.TOP, false, null, mode = SystemUiMode.SYNC))
+        assertEquals(0.dp, height(DockLocation.TOP, false, null, edit = false))
+    }
+
     private fun bottom(
         mode: SystemUiMode = SystemUiMode.DEFAULT,
         editing: Boolean = false,
