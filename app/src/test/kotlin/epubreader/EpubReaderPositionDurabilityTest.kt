@@ -34,8 +34,11 @@ class EpubReaderPositionDurabilityTest {
             .contains("selectReaderTab(tabBookId)"))
         assertTrue(source.substringAfter("val textTabStrip:").substringBefore("onClose =")
             .contains("selectReaderTab(it)"))
-        assertTrue(source.substringAfter("EpubNewTabSheet(").substringBefore("if (showFontSelectionSheet)")
-            .contains("selectReaderTab(target)"))
+        assertTrue(source.substringAfter("sheets.Present(").contains("selectReaderTab = ::selectReaderTab"))
+        val picker = readSource("epubreader/EpubReaderSheets.kt").substringAfter("EpubNewTabSheet(")
+            .substringBefore("request(EpubSheet.Font)")
+        assertTrue(picker.contains("selectReaderTab(target)"))
+        assertTrue(picker.contains("newTabSheetState.hide()"))
     }
 
     @Test

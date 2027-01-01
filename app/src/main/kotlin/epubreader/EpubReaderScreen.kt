@@ -83,7 +83,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -138,12 +137,8 @@ import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.cardTitle
 import io.github.fpqc.doxa.shared.isDerivedReflowBookId
 import io.github.fpqc.doxa.ReaderBrightnessEffect
-import io.github.fpqc.doxa.ReaderFileInfoDialogs
-import io.github.fpqc.doxa.ReaderBrightnessSheet
 import io.github.fpqc.doxa.ReaderScreenOrientationEffect
 import io.github.fpqc.doxa.RenderMode
-import io.github.fpqc.doxa.shared.FileType
-import io.github.fpqc.doxa.TtsSettingsSheet
 import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
 import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
 import io.github.fpqc.doxa.data.CustomFontEntity
@@ -382,7 +377,6 @@ internal fun EpubReaderHost(
     val activity = context as? Activity
     val scope = rememberCoroutineScope()
     var readerBrightnessSettings by remember { mutableStateOf(loadReaderBrightnessSettings(context)) }
-    var showBrightnessSheet by remember { mutableStateOf(false) }
     ReaderBrightnessEffect(window, readerBrightnessSettings)
 
     val updateReaderBrightness: (io.github.fpqc.doxa.ReaderBrightnessSettings) -> Unit = { settings ->
@@ -411,6 +405,7 @@ internal fun EpubReaderHost(
         formatBookId(stableBookId, epubBook.fileName, epubBook.title)
     }
     val bookId = readerCacheBookId
+    val sheets = remember(bookId) { EpubReaderSheets() }
 
 
     val locatorConverter = remember(context, readerCacheBookId) {
@@ -670,9 +665,6 @@ internal fun EpubReaderHost(
 
     val styles = rememberStyleEditor(bookId)
     val displayedStyle = styles.displayed
-    var showFontSelectionSheet by remember { mutableStateOf(false) }
-    var showNewTabSheet by remember { mutableStateOf(false) }
-    val newTabSheetState = rememberModalBottomSheetState()
 
     val configuration = LocalConfiguration.current
     LaunchedEffect(ttsState.errorMessage) {
@@ -790,9 +782,6 @@ internal fun EpubReaderHost(
     val isMusicianMode by isMusicianModeState
 
 
-    var showTtsSettingsSheet by remember { mutableStateOf(false) }
-    var highlightSpeechSettings by remember { mutableStateOf(false) }
-    var showBookReplacementsSheet by remember { mutableStateOf(false) }
     var ttsReplacementPreferences by remember { mutableStateOf(loadTtsReplacementPreferences(context)) }
     val updateTtsReplacementPreferences: (ReaderTtsReplacementPreferences) -> Unit = { next ->
         ttsReplacementPreferences = next
@@ -1160,7 +1149,6 @@ internal fun EpubReaderHost(
         }
     )
 
-    var showAnnotationExportDialog by remember { mutableStateOf(false) }
     val permissionStart = remember(bookId) { PendingSpeechPermission() }
     val requestSpeechPermission = rememberSpeechPermissionRequest(permissionStart) {
         isActiveReaderTtsForCurrentBook() && !ttsState.sessionEndedByStop && !ttsState.sessionFinished
@@ -2318,7 +2306,7 @@ internal fun EpubReaderHost(
                 activeHighlightPalette = highlightPalette.colors,
                 onOpenPaletteManager = highlightPalette::open,
                 onHighlightColorChange = onHighlightColorChange,
-                onExportAnnotations = { showAnnotationExportDialog = true },
+                onExportAnnotations = { sheets.open(EpubSheet.Export) },
                 textTabs = if (uiState.isTabsEnabled && !reflowSession) uiState.textOpenTabs else emptyList(),
                 activeTextTabBookId = uiState.activeTextTabBookId,
                 useFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
@@ -2327,7 +2315,7 @@ internal fun EpubReaderHost(
                     scope.launch { drawerState.close() }
                 },
                 onTextTabClosed = { tabBookId -> viewModel.closeTab(tabBookId) },
-                onNewTextTab = { showNewTabSheet = true },
+                onNewTextTab = { sheets.open(EpubSheet.NewTab) },
                 onNavigateToImage = { navigateToDrawerItem(it.chapterIndex, it) },
                 onDownloadImage = { image ->
                     pendingImageDownload = image
@@ -2397,7 +2385,7 @@ internal fun EpubReaderHost(
                     activeBookId = uiState.activeTextTabBookId,
                     onSelect = { selectReaderTab(it) },
                     onClose = { tabBookId -> viewModel.closeTab(tabBookId) },
-                    onNewTab = { showNewTabSheet = true },
+                    onNewTab = { sheets.open(EpubSheet.NewTab) },
                     // The bar already paints the chrome surface; a second fill would stack.
                     onSurface = true,
                     newTabContentDescription = stringResource(R.string.content_desc_new_tab),
@@ -2830,10 +2818,10 @@ internal fun EpubReaderHost(
                     topInset = stableChromeTopPadding,
                     hostTopInset = effectiveTopPadding,
                     modifier = Modifier.align(Alignment.TopCenter),
-                    onOpenTtsSettings = { highlightSpeechSettings = true; showTtsSettingsSheet = true },
-                    onOpenBookReplacements = { showBookReplacementsSheet = true },
+                    onOpenTtsSettings = { sheets.open(EpubSheet.SpeechFromTools) },
+                    onOpenBookReplacements = { sheets.open(EpubSheet.Replacements) },
                     onOpenDictionarySettings = { dictTools.showDictionarySettingsSheet = true },
-                    onOpenBrightness = { showBrightnessSheet = true },
+                    onOpenBrightness = { sheets.open(EpubSheet.Brightness) },
                     brightness = readerBrightnessSettings,
                     onBrightnessChange = updateReaderBrightness,
                     onOpenVisualOptions = { prefs.showVisualOptionsSheet = true },
@@ -2855,7 +2843,7 @@ internal fun EpubReaderHost(
                     },
                     onToggleSearch = searchActions.open,
                     onToggleTts = onToggleReadAloud,
-                    onOpenFileInfo = { navigation.showFileInfoDialog = true },
+                    onOpenFileInfo = { sheets.open(EpubSheet.FileInfo) },
                     onToggleReflow = if (onToggleReflow != null) {
                         {
                             val head = if (isNativeVerticalMode) viewport.currentNativeVerticalLocator() else lastKnownLocator
@@ -2866,7 +2854,7 @@ internal fun EpubReaderHost(
                         }
                     } else null,
                     onDeleteReflow = onDeleteReflow,
-                    onExportAnnotations = { showAnnotationExportDialog = true },
+                    onExportAnnotations = { sheets.open(EpubSheet.Export) },
                     readerMotionPolicy = motionPolicy,
                     tabStrip = textTabStrip,
                 )
@@ -2893,7 +2881,7 @@ internal fun EpubReaderHost(
                     narration, epubBook.mediaOverlays.narrator, speechReturn,
                     onSyncChange = changePageSync,
                     applySync = ::applySync,
-                    openSettings = { showTtsSettingsSheet = true },
+                    openSettings = { sheets.open(EpubSheet.Speech) },
                 )
 
                 EpubAutoScrollOverlay(
@@ -2940,12 +2928,14 @@ internal fun EpubReaderHost(
                     readerMotionPolicy = motionPolicy
                 )
 
-                if (showBookReplacementsSheet) ReplacementsDrawer(
-                    controlPanel.layout.home(ReaderTool.BOOK_REPLACEMENTS.control),
-                    bookId, epubBook.title, bookReplacementPreferences, ttsReplacementPreferences,
-                    { saveBookReplacementPreferences(context, it) },
-                    { bookReplacementPreferences = it }, updateTtsReplacementPreferences,
-                ) { showBookReplacementsSheet = false }
+                sheets.request(EpubSheet.Replacements)?.let { request ->
+                    ReplacementsDrawer(
+                        controlPanel.layout.home(ReaderTool.BOOK_REPLACEMENTS.control),
+                        bookId, epubBook.title, bookReplacementPreferences, ttsReplacementPreferences,
+                        { saveBookReplacementPreferences(context, it) },
+                        { bookReplacementPreferences = it }, updateTtsReplacementPreferences,
+                    ) { request.dismiss() }
+                }
 
                 EpubFormatPanel(
                     styles = styles,
@@ -2958,7 +2948,7 @@ internal fun EpubReaderHost(
                     customFonts = customFonts,
                     isTwoPageSpread = isTwoPageSpread,
                     paginated = currentRenderMode == RenderMode.PAGINATED,
-                    openFonts = { showFontSelectionSheet = true },
+                    openFonts = { sheets.open(EpubSheet.Font) },
                     warnJustify = { navigation.showJustifyWarningDialog = true },
                     onClose = { navigation.showFormatAdjustmentBars = false },
                 )
@@ -3016,86 +3006,12 @@ internal fun EpubReaderHost(
             }
         }
 
-        if (showTtsSettingsSheet) {
-            TtsSettingsSheet(
-                isVisible = true,
-                showParagraphSpeech = true,
-                highlightTitle = highlightSpeechSettings,
-                onDismiss = { showTtsSettingsSheet = false; highlightSpeechSettings = false },
-                currentMode = prefs.currentTtsMode,
-                onModeChange = { newMode ->
-                    prefs.currentTtsMode = newMode
-                    saveTtsMode(context, newMode.name)
-                    ttsController.changeTtsMode(newMode.name)
-                },
-                currentSpeakerId = ttsState.speakerId,
-                onSpeakerChange = { newSpeaker ->
-                    ttsController.changeSpeaker(newSpeaker)
-                },
-                onDeviceVoiceChanged = ttsController::changeDeviceVoice,
-                bookTitle = epubBook.title
-            )
-        }
-
-        ReaderFileInfoDialogs(
-            isFileInfoVisible = navigation.showFileInfoDialog,
-            onFileInfoVisibleChange = { navigation.showFileInfoDialog = it },
-            uiState = uiState,
-            primaryBookId = uiState.selectedBookId ?: stableBookId,
-            uriString = uiState.selectedEpubUri?.toString(),
-            viewModel = viewModel
+        sheets.Present(
+            uiState, viewModel, uiState.selectedBookId ?: stableBookId, epubBook.title, annotations,
+            prefs, currentRenderMode == RenderMode.PAGINATED, ttsController, speechState,
+            readerBrightnessSettings, updateReaderBrightness, dictTools, highlightPalette,
+            styles, customFonts, onImportFonts, selectReaderTab = ::selectReaderTab,
         )
-
-        EpubAnnotationExport(
-            visible = showAnnotationExportDialog,
-            dismiss = { showAnnotationExportDialog = false },
-            annotations = annotations,
-            title = epubBook.title,
-            sourceType = {
-                uiState.recentFiles.firstOrNull { it.bookId == (uiState.selectedBookId ?: stableBookId) }?.type
-                    ?: FileType.EPUB
-            },
-            save = viewModel::saveAnnotationExport,
-            error = { viewModel.showBanner(context.getString(it), isError = true) },
-        )
-
-        if (showBrightnessSheet) {
-            ReaderBrightnessSheet(
-                settings = readerBrightnessSettings,
-                onSettingsChange = updateReaderBrightness,
-                onDismiss = { showBrightnessSheet = false }
-            )
-        }
-
-        if (dictTools.showDictionarySettingsSheet) {
-            ReaderLookupSettings(dictTools) { dictTools.showDictionarySettingsSheet = false }
-        }
-
-        EpubDisplaySheets(prefs, currentRenderMode == RenderMode.PAGINATED)
-
-        if (showNewTabSheet) {
-            EpubNewTabSheet(
-                uiState.rawLibraryFiles, uiState.textOpenTabIds, uiState.usePdfFileNameAsDisplayName,
-                newTabSheetState, dismiss = { showNewTabSheet = false },
-            ) { target ->
-                selectReaderTab(target) {
-                    newTabSheetState.hide()
-                    showNewTabSheet = false
-                }
-            }
-        }
-
-        if (showFontSelectionSheet) {
-            EpubFontPicker(styles.format, customFonts, onImportFonts) { showFontSelectionSheet = false }
-        }
-
-        if (highlightPalette.visible) {
-            PaletteManagerDialog(
-                currentPalette = highlightPalette.colors,
-                onDismiss = highlightPalette::dismiss,
-                onSave = highlightPalette::save,
-            )
-        }
     }
 }
 

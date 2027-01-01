@@ -176,7 +176,6 @@ internal class EpubReaderNavigationState {
         isNavigatingToPosition = false
     }
 
-    var showFileInfoDialog by mutableStateOf(false)
 
     var chapterToLoadOnSwitch by mutableStateOf<Int?>(null)
     var paginatedReconfigurationAnchor by mutableStateOf<Locator?>(null)
