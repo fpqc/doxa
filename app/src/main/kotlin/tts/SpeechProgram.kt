@@ -50,6 +50,7 @@ internal class SpeechProgram(
 
     var chunks: List<TtsChunk> = emptyList()
     @Volatile var publication = TtsBookMetadata()
+    val generatedActive get() = mode == TtsMode.CLOUD && chunks.isNotEmpty()
     val deviceActive get() = mode == TtsMode.BASE && chunks.isNotEmpty()
 
     @Volatile var dispatch: SpeechDispatch? = null
@@ -94,6 +95,19 @@ internal class SpeechProgram(
             completionCount = previous?.completionCount ?: 0L,
             completionRequest = previous?.completionRequest,
         )
+    }
+
+    // Publish failure and stop together. StateFlow can coalesce a separate error update.
+    fun stopped(userInitiated: Boolean, errorMessage: String?): TtsPlaybackManager.TtsState {
+        val previous = state.value
+        return TtsPlaybackManager.TtsState(
+            sessionEndedByStop = userInitiated,
+            errorMessage = errorMessage,
+            speakerId = previous.speakerId,
+            ttsMode = mode.name,
+            // Watchers compare this counter with the last chapter end handled.
+            completionCount = previous.completionCount,
+        ).also { state.value = it }
     }
 
     val awaitingFirstChunk get() = state.value.let { it.isLoading && it.currentChunkIndex == -1 }

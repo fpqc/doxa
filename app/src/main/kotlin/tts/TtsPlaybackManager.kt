@@ -991,7 +991,7 @@ class TtsPlaybackManager(
         }
     }
 
-    private fun handleStopTts(clearState: Boolean = true, userInitiated: Boolean = false) {
+    private fun handleStopTts(clearState: Boolean = true, userInitiated: Boolean = false, errorMessage: String? = null) {
         Timber.tag("TTS_CLOUD_DIAG").d("handleStopTts called. clearState=$clearState, userInitiated=$userInitiated")
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
             "handleStopTts. clearState=$clearState, userInitiated=$userInitiated"
@@ -1002,15 +1002,7 @@ class TtsPlaybackManager(
         device.stop(userInitiated)
         ReaderSpeechRequests.interruptedBook = null
         if (clearState) {
-            val finalState = TtsState(
-                sessionEndedByStop = userInitiated,
-                speakerId = _ttsState.value.speakerId,
-                ttsMode = program.mode.name,
-                // Never reset: a watcher compares against the last count it handled, and a
-                // counter that fell back to 0 would stop matching on the next session.
-                completionCount = _ttsState.value.completionCount
-            )
-            _ttsState.value = finalState
+            val finalState = program.stopped(userInitiated, errorMessage)
             updateSessionControls(finalState)
         }
 
@@ -1181,10 +1173,14 @@ class TtsPlaybackManager(
     }
 
     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+        // Device speech only uses Media3 for metadata. A decoder failure belongs to generated audio.
+        if (lifetime.released || !program.generatedActive) return
         Timber.tag("TTS_CLOUD_DIAG").e(error, "Player error: [${error.errorCodeName}] ${error.message}")
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).e(error, "Player error. code=${error.errorCodeName}, message=${error.message}")
-        _ttsState.update { it.copy(errorMessage = appContext.getString(R.string.tts_error_playback, error.message.orEmpty())) }
-        handleStopTts(userInitiated = true)
+        handleStopTts(
+            userInitiated = true,
+            errorMessage = appContext.getString(R.string.tts_error_playback, error.message.orEmpty()),
+        )
     }
 
     @androidx.annotation.MainThread

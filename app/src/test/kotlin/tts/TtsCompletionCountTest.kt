@@ -16,6 +16,24 @@ import org.junit.Test
  */
 @UnstableApi
 class TtsCompletionCountTest {
+    @Test fun decoderFailureSurvivesTheStopWithoutFinishingAChapter() {
+        val state = MutableStateFlow(TtsState(
+            currentText = "line", isPlaying = true, completionCount = 6, speakerId = "voice",
+        ))
+        val program = SpeechProgram(state, TtsMode.CLOUD)
+        assertEquals(false, program.generatedActive)
+        program.chunks = listOf(TtsChunk("line", "start", 0))
+        assertEquals(true, program.generatedActive)
+        val stopped = program.stopped(userInitiated = true, errorMessage = "Decoder failed")
+        assertSame(stopped, state.value)
+        assertEquals(TtsState(
+            sessionEndedByStop = true, errorMessage = "Decoder failed", speakerId = "voice", completionCount = 6,
+        ), stopped)
+        program.mode = TtsMode.BASE
+        assertEquals(false, program.generatedActive)
+        assertEquals(null, program.stopped(userInitiated = true, errorMessage = null).errorMessage)
+    }
+
     @Test fun onlyContinuationCarriesThePreviousEventAndText() {
         val state = MutableStateFlow(TtsState(
             currentText = "last", sessionFinished = true, completionCount = 4, completionRequest = 8,
