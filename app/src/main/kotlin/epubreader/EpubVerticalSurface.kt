@@ -69,7 +69,7 @@ internal fun EpubRenderState.EpubVerticalSurface(
                 onSyncToChunk = onSyncToChunk,
                 syncScrollWhilePlaying = onSyncToChunk != null && !showBars && ttsState.isPlaying,
                 book = epubBook,
-                bookId = readerCacheBookId,
+                bookId = bookId,
                 isDarkTheme = isDarkTheme,
                 effectiveBg = effectiveBg,
                 effectiveText = effectiveText,

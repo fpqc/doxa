@@ -11,6 +11,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import io.github.fpqc.doxa.shared.ReaderLocator
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
@@ -31,6 +32,44 @@ internal class EpubOverviewVisit(
     private var visitOrigin by origin
     val overviewReturn get() = visitOrigin?.marker
     val visiblePageReturn by visible
+
+    class Markers(val origin: Int?, val history: ReaderLocator?, val bookmarks: List<Int>)
+
+    @Composable
+    fun markers(
+        jumpTrail: EpubJumpTrail, bookmarkIndex: EpubBookmarkIndex, widthDp: Int,
+        pageOverviewOpen: Boolean, returnBookPage: Int?,
+    ): Markers {
+        val isNativeVerticalMode = viewport.currentRenderMode == RenderMode.VERTICAL_SCROLL
+        val isTwoPageSpread = viewport.isTwoPageSpread
+        val bookmarkLimit = overviewBookmarkLimit(widthDp)
+        val epubJumpHistory = jumpTrail.history
+        val historyReturn by remember(historyVisit, epubJumpHistory, isNativeVerticalMode, viewport.layout) {
+            historyVisit.markerState(epubJumpHistory) {
+                if (isNativeVerticalMode) viewport.nativeVerticalTotalPages else (paginator as? BookPaginator)?.totalPageCount ?: 0
+            }
+        }
+        // Wait for the jump itself before expiring on the next full-size turn (including playback).
+        LaunchedEffect(historyReturn, epubJumpHistory, pageOverviewOpen, isNativeVerticalMode, historyVisit) {
+            if (historyReturn == null || pageOverviewOpen || isNativeVerticalMode) return@LaunchedEffect
+            val page = epubJumpHistory.locators.getOrNull(epubJumpHistory.cursor)?.pageIndex ?: return@LaunchedEffect
+            val destination = viewport.bookPageToSpread(page)
+            snapshotFlow { paginatedPagerState.settledPage }.first { it == destination }
+            snapshotFlow { paginatedPagerState.settledPage }.first { it != destination }
+            historyVisit.dismiss()
+        }
+        val sliderOrigin = historyReturn?.pageIndex ?: returnBookPage.takeIf { pageOverviewOpen }
+        // Only a visible preview can consume one of the quick bookmark slots.
+        val visibleOrigin by remember(sliderOrigin, paginatedPagerState, paginator, isTwoPageSpread) {
+            derivedStateOf { sliderOrigin?.takeUnless { viewport.bookPageToSpread(it) == paginatedPagerState.currentPage } }
+        }
+        val recentBookmarkPages by remember(bookmarkIndex, bookmarkLimit, visibleOrigin, isTwoPageSpread) {
+            derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) {
+                bookmarkIndex.recent(bookmarkLimit, visibleOrigin, viewport.totalBookPageCount(), isTwoPageSpread)
+            }
+        }
+        return Markers(sliderOrigin, historyReturn, recentBookmarkPages)
+    }
 
     fun setSliderJumpOrigin(origin: EpubOverviewReturn, searchAnchor: Locator? = null) {
         historyVisit.dismiss()

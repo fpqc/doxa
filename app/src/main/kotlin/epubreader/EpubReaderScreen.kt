@@ -71,7 +71,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -303,25 +302,24 @@ internal fun EpubReaderHost(
 
     val dictTools = rememberEpubReaderDictionaryToolsState(context)
 
-    val readerCacheBookId = remember(stableBookId, epubBook.title, epubBook.fileName) {
+    val bookId = remember(stableBookId, epubBook.title, epubBook.fileName) {
         formatBookId(stableBookId, epubBook.fileName, epubBook.title)
     }
-    val bookId = readerCacheBookId
     val sheets = remember(bookId) { EpubReaderSheets() }
 
-    val locatorConverter = remember(context, readerCacheBookId) {
+    val locatorConverter = remember(context, bookId) {
         LocatorConverter(
             bookCacheDao = BookCacheDatabase.getDatabase(context).bookCacheDao(),
             proto = ProtoBuf { serializersModule = semanticBlockModule },
             context = context,
-            stableBookId = readerCacheBookId
+            stableBookId = bookId
         )
     }
 
     // Resolve the saved chapter before creating pager or scroll state. Late
     // annotation snapshots still use the same book-scoped mapping below.
     val seed = remember(storedLocator, initialCfi) { SourceResume.seed(storedLocator, initialCfi) }
-    val landing = remember(readerCacheBookId) {
+    val landing = remember(bookId) {
         val pdfPage = uiState.initialPageInBook.takeIf { onToggleReflow != null && uiState.initialPageInBookIsExplicit }
         SourceLanding(seed, pdfPage)
     }
@@ -337,13 +335,13 @@ internal fun EpubReaderHost(
     val isPagerInitialized by layoutSession.initializedState
     val bookProgress = remember(epubBook.chapters) { EpubBookProgress(epubBook.chapters) }
     val persistPosition by rememberUpdatedState(onSavePosition)
-    val bookPosition = remember(readerCacheBookId, bookProgress) {
+    val bookPosition = remember(bookId, bookProgress) {
         EpubBookPosition(initialLocator, initialCfi.takeIf { seed == null }, bookProgress) { point, cfi, percent, capture ->
             persistPosition(point, cfi, percent, capture)
         }
     }
     val annotations = rememberBookAnnotations(
-        readerCacheBookId, epubBook.title, stableBookId ?: uiState.selectedBookId, uiState.selectedEpubUri,
+        bookId, epubBook.title, stableBookId ?: uiState.selectedBookId, uiState.selectedEpubUri,
         restored.records, quoteMigration, paginator as? BookPaginator, initialHighlightsJson, initialBookmarksJson,
         viewModel, onBookmarksChanged,
     )
@@ -373,13 +371,12 @@ internal fun EpubReaderHost(
     val currentChapterIndexState = renderState.currentChapterIndexState
     val currentChapterIndex by currentChapterIndexState
     val nativeVerticalLocationState = renderState.nativeVerticalLocationState
-    val nativeVerticalLocation by nativeVerticalLocationState
     val nativeVerticalTotalPagesState = renderState.nativeVerticalTotalPagesState
     val nativeVerticalTotalPages by nativeVerticalTotalPagesState
     val nativeVerticalCurrentPage by renderState.nativeVerticalCurrentPageState
-    val jumpTrail = remember(readerCacheBookId) { EpubJumpTrail() }
+    val jumpTrail = remember(bookId) { EpubJumpTrail() }
     val lastKnownLocatorState = bookPosition.locator
-    var lastKnownLocator by lastKnownLocatorState
+    val lastKnownLocator by lastKnownLocatorState
 
     val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val readerControlsState = rememberReaderControls(context)
@@ -424,7 +421,7 @@ internal fun EpubReaderHost(
     }
 
     val drawerImages = remember(epubBook) { EpubDrawerImages(epubBook) }
-    val saveDrawerImage = key(readerCacheBookId) {
+    val saveDrawerImage = key(bookId) {
         drawerImages.rememberImageSave(drawerState.isOpen, prefs.hideImages)
     }
 
@@ -478,13 +475,13 @@ internal fun EpubReaderHost(
     // The modal formatting drawer covers the overview without changing its geometry.
     val pageOverviewOpen = currentRenderMode == RenderMode.PAGINATED && showBars
     val visit = rememberEpubOverviewVisit(
-        readerCacheBookId, viewport, paginatedPagerState, isTwoPageSpread, isPagerInitialized,
-        if (isNativeVerticalMode && showBars) nativeVerticalLocation?.compatPageIndex ?: nativeVerticalCurrentPage else null,
+        bookId, viewport, paginatedPagerState, isTwoPageSpread, isPagerInitialized,
+        if (isNativeVerticalMode && showBars) viewport.verticalBookmarkPage() else null,
     )
     val returnBookPage = visit.returnPage(pageOverviewOpen, searchState.isSearchActive, footerReady)
     val countingProgress = (paginator as? BookPaginator)?.paginationProgress.takeIf { pageWaitState == PageWait.COUNTING }
     val rsvpBook = paginator as? BookPaginator
-    val rsvpSession = rememberReaderRsvp(readerCacheBookId, rsvpBook)
+    val rsvpSession = rememberReaderRsvp(bookId, rsvpBook)
     val rsvpPages = rsvpSession.pages(rsvpBook, isNativeVerticalMode, isTwoPageSpread, paginatedPagerState, viewport)
     ReaderWakePolicy(prefs.keepScreenOn, rsvpSession)
     val scrollSession = rememberAutoScroll(
@@ -671,42 +668,9 @@ internal fun EpubReaderHost(
     val pageInfoBarHeight = readout.height
     val isPageInfoVisible = readout.visible(showBars)
 
-    LaunchedEffect(showBars, prefs.pageInfoMode, currentRenderMode, isNativeVerticalMode) {
-        Timber.tag("ReaderInteractionDiag").d(
-            "chrome_state mode=$currentRenderMode nativeVertical=$isNativeVerticalMode showBars=$showBars " +
-                "prefs.pageInfoMode=$prefs.pageInfoMode pageInfoVisible=$isPageInfoVisible " +
-                "reservePageInfoSpace=${shouldReserveEpubPageInfoBarSpace(prefs.pageInfoMode, showBars, isNativeVerticalMode)} " +
-                "pagerInitialized=$isPagerInitialized reconfigurationRestoring=$navigation.isPaginatedReconfigurationRestoring"
-        )
-    }
-
-    val bookmarkLimit = overviewBookmarkLimit(configuration.smallestScreenWidthDp)
-    val epubJumpHistory = jumpTrail.history
-    val historyReturn by remember(visit.historyVisit, epubJumpHistory, isNativeVerticalMode, layoutSession, nativeVerticalTotalPagesState) {
-        visit.historyVisit.markerState(epubJumpHistory) {
-            if (isNativeVerticalMode) nativeVerticalTotalPages else (paginator as? BookPaginator)?.totalPageCount ?: 0
-        }
-    }
-    // Wait for the jump itself before expiring on the next full-size turn (including playback).
-    LaunchedEffect(historyReturn, epubJumpHistory, pageOverviewOpen, isNativeVerticalMode, visit.historyVisit) {
-        if (historyReturn == null || pageOverviewOpen || isNativeVerticalMode) return@LaunchedEffect
-        val page = epubJumpHistory.locators.getOrNull(epubJumpHistory.cursor)?.pageIndex ?: return@LaunchedEffect
-        val destination = viewport.bookPageToSpread(page)
-        snapshotFlow { paginatedPagerState.settledPage }.first { it == destination }
-        snapshotFlow { paginatedPagerState.settledPage }.first { it != destination }
-        visit.historyVisit.dismiss()
-    }
-    val sliderOrigin = historyReturn?.pageIndex ?: returnBookPage.takeIf { pageOverviewOpen }
-    // Only a visible preview can consume one of the quick bookmark slots.
-    val visibleOrigin by remember(sliderOrigin, paginatedPagerState, paginator, isTwoPageSpread) {
-        derivedStateOf { sliderOrigin?.takeUnless { viewport.bookPageToSpread(it) == paginatedPagerState.currentPage } }
-    }
-    val recentBookmarkPages by remember(bookmarkIndex, bookmarkLimit, visibleOrigin, isTwoPageSpread) {
-        derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy()) {
-            bookmarkIndex.recent(bookmarkLimit, visibleOrigin, viewport.totalBookPageCount(), isTwoPageSpread)
-        }
-    }
-
+    val markers = visit.markers(
+        jumpTrail, bookmarkIndex, configuration.smallestScreenWidthDp, pageOverviewOpen, returnBookPage,
+    )
     val readingSection = viewport.readingSection(epubBook, replacements.signature)
     val activeSection = readingSection.section
 
@@ -839,16 +803,13 @@ internal fun EpubReaderHost(
             format = displayedStyle.text,
             pageInfoBarHeight = pageInfoBarHeight,
             prefs = prefs,
-            readerCacheBookId = readerCacheBookId,
             scope = scope,
-            verticalScrollRequests = verticalScrollRequests,
             motionPolicy = motionPolicy,
             navigation = navigation,
             searchSession = search,
             onBrowse = ::manualBrowse,
             speechBook = speechBook,
             overlaySource = narration?.projection?.chapterIndex,
-            paginatedPagerState = paginatedPagerState,
             userHighlights = userHighlights,
             epubBook = epubBook,
             isDarkTheme = paper.dark,
@@ -860,7 +821,6 @@ internal fun EpubReaderHost(
             viewport = viewport,
             recordEpubJump = jumps::recordEpubJump,
             overviewChrome = overviewChrome,
-            paginatedJump = paginatedJump,
             verticalPreview = visit.verticalPreview,
             captureOverviewPage = { spread ->
                 val page = when {
@@ -970,7 +930,7 @@ internal fun EpubReaderHost(
             EpubReaderPageSliderLayer(
                 slider, jumps, paginatedJump, search, searchActions, scope, ::takeViewport, openChapters,
                 pageOverviewOpen, epubSliderChromeVisible, countingProgress, rsvpPages,
-                sliderOrigin, historyReturn, recentBookmarkPages, sliderBottomPadding, floatingPageInfo,
+                markers.origin, markers.history, markers.bookmarks, sliderBottomPadding, floatingPageInfo,
                 prefs.pageInfoPosition, pageInfoBarHeight, effectiveBg, effectiveText, motionPolicy,
             )
         }
@@ -1061,7 +1021,7 @@ internal fun EpubReaderHost(
                     )
                 }
 
-                val markerInset = if (rsvpPages == null && (pageOverviewOpen || historyReturn != null)) {
+                val markerInset = if (rsvpPages == null && (pageOverviewOpen || markers.history != null)) {
                     SharedEpubSliderMarkerHeight
                 } else 0.dp
                 val searchInset = if (epubSliderChromeVisible) with(density) {

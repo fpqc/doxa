@@ -79,7 +79,7 @@ internal fun EpubRenderState.EpubPaginatedSurface(
             overviewAnimationMillis = motionPolicy.durationMillis(220),
             onSyncToChunk = onSyncToChunk,
             book = epubBook,
-            bookId = readerCacheBookId,
+            bookId = bookId,
             isDarkTheme = isDarkTheme,
             effectiveBg = effectiveBg,
             effectiveText = effectiveText,

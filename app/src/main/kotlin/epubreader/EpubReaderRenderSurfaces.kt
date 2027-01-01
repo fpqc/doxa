@@ -1,7 +1,6 @@
 package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +63,6 @@ internal class EpubSurfaceContent(
     val format: FormatSettings,
     val pageInfoBarHeight: Dp,
     val prefs: EpubReaderReadingPrefsState,
-    val readerCacheBookId: String,
     val motionPolicy: ReaderMotionPolicy,
     val navigation: EpubReaderNavigationState,
     val searchSession: EpubSearchSession,
@@ -98,16 +96,13 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     format: FormatSettings,
     pageInfoBarHeight: Dp,
     prefs: EpubReaderReadingPrefsState,
-    readerCacheBookId: String,
     scope: CoroutineScope,
-    verticalScrollRequests: EpubReaderVerticalScrollRequests,
     motionPolicy: ReaderMotionPolicy,
     navigation: EpubReaderNavigationState,
     searchSession: EpubSearchSession,
     onBrowse: () -> Unit,
     speechBook: ReaderSpeechBook?,
     overlaySource: Int?,
-    paginatedPagerState: PagerState,
     userHighlights: SnapshotStateList<UserHighlight>,
     epubBook: EpubBook,
     isDarkTheme: Boolean,
@@ -126,7 +121,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     viewport: EpubViewport,
     recordEpubJump: (SharedReaderLocator?, SharedReaderLocator?) -> Unit,
     overviewChrome: OverviewChrome,
-    paginatedJump: PaginatedJump,
     verticalPreview: EpubOverviewReturn? = null,
     captureOverviewPage: @Composable (Int) -> Modifier = { Modifier },
     spreadLabel: (@Composable (Int, Dp) -> Unit)?,
@@ -177,7 +171,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
         format = format,
         pageInfoBarHeight = pageInfoBarHeight,
         prefs = prefs,
-        readerCacheBookId = readerCacheBookId,
         motionPolicy = motionPolicy,
         navigation = navigation,
         searchSession = searchSession,
@@ -201,13 +194,13 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     when (currentRenderModeState.value) {
         RenderMode.VERTICAL_SCROLL -> EpubVerticalSurface(
             content,
-            chapters, verticalScrollRequests, onBrowse, speechBook,
+            chapters, viewport.verticalScrollRequests, onBrowse, speechBook,
             verticalPreview,
         )
         RenderMode.PAGINATED -> EpubPaginatedSurface(
             content,
-            scope, paginatedPagerState, currentChapterInPaginatedMode, liveSpeech,
-            highlightWords, overviewChrome, paginatedJump, captureOverviewPage,
+            scope, viewport.paginatedPagerState, currentChapterInPaginatedMode, liveSpeech,
+            highlightWords, overviewChrome, viewport.paginatedJump, captureOverviewPage,
             spreadLabel, bookmarkCorner, onOverviewPageSelected, turnReaderPage,
         )
     }
