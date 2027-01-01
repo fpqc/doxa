@@ -222,7 +222,6 @@ fun SharedMobileAutoScrollControls(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showModeMenu by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
     var resumeAfterHelp by remember { mutableStateOf(false) }
     Surface(
@@ -267,49 +266,7 @@ fun SharedMobileAutoScrollControls(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { showModeMenu = true }
-                                    .padding(4.dp)
-                            ) {
-                                Text(
-                                    text = if (isLocalMode) labels.localSpeed else labels.globalSpeed,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                Icon(
-                                    Icons.Default.ArrowDropDown,
-                                    contentDescription = labels.selectMode,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            SharedDropdownMenu(
-                                expanded = showModeMenu,
-                                onDismissRequest = { showModeMenu = false }
-                            ) {
-                                SharedMobileAutoScrollModeMenuItem(
-                                    selected = !isLocalMode,
-                                    title = labels.globalSpeed,
-                                    subtitle = labels.appliesToAllFiles,
-                                    onSelect = { onLocalModeChange(false); showModeMenu = false }
-                                )
-                                HorizontalDivider()
-                                SharedMobileAutoScrollModeMenuItem(
-                                    selected = isLocalMode,
-                                    title = labels.localSpeed,
-                                    subtitle = labels.savedForThisFile,
-                                    onSelect = { onLocalModeChange(true); showModeMenu = false }
-                                )
-                            }
-                        }
+                        ScrollSpeedModeMenu(labels, isLocalMode, onLocalModeChange)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             IconButton(
                                 onClick = {
@@ -482,4 +439,56 @@ private fun SharedMobileAutoScrollModeMenuItem(
             if (selected) Icon(Icons.Default.Check, contentDescription = null)
         }
     )
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.ScrollSpeedModeMenu(
+    labels: SharedMobileAutoScrollLabels,
+    isLocalMode: Boolean,
+    onLocalModeChange: (Boolean) -> Unit,
+) {
+    var showModeMenu by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.weight(1f)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { showModeMenu = true }
+                .padding(4.dp)
+        ) {
+            Text(
+                text = if (isLocalMode) labels.localSpeed else labels.globalSpeed,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Icon(
+                Icons.Default.ArrowDropDown,
+                contentDescription = labels.selectMode,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        SharedDropdownMenu(
+            expanded = showModeMenu,
+            onDismissRequest = { showModeMenu = false }
+        ) {
+            SharedMobileAutoScrollModeMenuItem(
+                selected = !isLocalMode,
+                title = labels.globalSpeed,
+                subtitle = labels.appliesToAllFiles,
+                onSelect = { onLocalModeChange(false); showModeMenu = false }
+            )
+            HorizontalDivider()
+            SharedMobileAutoScrollModeMenuItem(
+                selected = isLocalMode,
+                title = labels.localSpeed,
+                subtitle = labels.savedForThisFile,
+                onSelect = { onLocalModeChange(true); showModeMenu = false }
+            )
+        }
+    }
 }
