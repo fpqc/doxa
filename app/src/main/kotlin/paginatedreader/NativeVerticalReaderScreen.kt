@@ -20,7 +20,6 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +45,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.magnifier
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -129,7 +127,6 @@ import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -1136,23 +1133,7 @@ internal fun NativeVerticalReaderScreen(
         // mechanism in PaginatedReaderContent.
         val selectionBlockHighlights =
             remember { mutableStateOf<PaginatedPageHighlights?>(null) }
-        var isDraggingHandle by remember { mutableStateOf(false) }
-        var selectionEdgeScrollDelta by remember { mutableFloatStateOf(0f) }
-        var selectionEdgeDragWindowPos by remember { mutableStateOf(Offset.Unspecified) }
-        var selectionEdgeDragHandle by remember { mutableStateOf<SelectionHandle?>(null) }
-        val activeDragHandleForDisplay = selectionEdgeDragHandle
-        var magnifierCenter by remember { mutableStateOf(Offset.Unspecified) }
-        val magnifierModifier = if (magnifierCenter.isSpecified) {
-            Modifier.magnifier(
-                sourceCenter = { magnifierCenter },
-                zoom = 1.5f,
-                size = DpSize(140.dp, 48.dp),
-                cornerRadius = 24.dp,
-                elevation = 4.dp
-            )
-        } else {
-            Modifier
-        }
+        val handleDrags = remember { SelectionHandleDrags() }
         var showExternalLinkDialog by remember { mutableStateOf<String?>(null) }
         val imageLoader = context.imageLoader
 
@@ -1203,7 +1184,7 @@ internal fun NativeVerticalReaderScreen(
                     rootCoords = coords
                     rootWindowBounds = Rect(coords.positionInWindow(), coords.size.toSize())
                 }
-                .then(magnifierModifier)
+                .then(handleDrags.magnifierModifier())
         ) {
             if (isFlowLoading || renderedFlowChapters == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1397,7 +1378,7 @@ internal fun NativeVerticalReaderScreen(
                     }
                 }
 
-                if (!isDraggingHandle && selectedBlocks.isNotEmpty()) {
+                if (!handleDrags.dragging && selectedBlocks.isNotEmpty()) {
                     val handleSizePx = with(density) { 36.dp.toPx() }
                     val menuAnchorRect = selectionWindowBounds(sel, selectedBlocks, handleSizePx)
                     val highlightUnderSelection = remember(sel, selectionBlockHighlights.value) {
@@ -1546,24 +1527,21 @@ internal fun NativeVerticalReaderScreen(
 
                 val latestUpdateSelection by rememberUpdatedState(updateSelection)
 
-                LaunchedEffect(isDraggingHandle) {
-                    while (isDraggingHandle && isActive) {
-                        val delta = selectionEdgeScrollDelta
+                val activeDrag = handleDrags.current
+                LaunchedEffect(activeDrag, listState) {
+                    val drag = activeDrag ?: return@LaunchedEffect
+                    while (handleDrags.current === drag && isActive) {
+                        val delta = drag.scrollDelta
                         if (abs(delta) > 0.5f) {
                             listState.scrollBy(delta)
                             withFrameNanos { }
-                            val handle = selectionEdgeDragHandle
-                            val targetWindowPos = selectionEdgeDragWindowPos
-                            if (handle != null && targetWindowPos.isSpecified) {
-                                selectionEdgeDragHandle = latestUpdateSelection(targetWindowPos, handle, false)
+                            handleDrags.afterScroll(drag) { target, handle ->
+                                latestUpdateSelection(target, handle, false)
                             }
                         } else {
                             withFrameNanos { }
                         }
                     }
-                    selectionEdgeScrollDelta = 0f
-                    selectionEdgeDragWindowPos = Offset.Unspecified
-                    selectionEdgeDragHandle = null
                 }
 
                 Box(
@@ -1585,9 +1563,8 @@ internal fun NativeVerticalReaderScreen(
                                     blockLayoutMap = blockLayoutMap,
                                     rootCoords = rootCoords
                                 )
-                                val shouldShowHandle = !isDraggingHandle ||
-                                    activeDragHandleForDisplay == null ||
-                                    activeDragHandleForDisplay == handleType
+                                val activeHandle = handleDrags.current?.handle
+                                val shouldShowHandle = activeHandle == null || activeHandle == handleType
 
                                 if (pos.isSpecified && shouldShowHandle) {
                                     translationX = pos.x - 18.dp.toPx()
@@ -1601,55 +1578,9 @@ internal fun NativeVerticalReaderScreen(
                             .onGloballyPositioned { handleCoords = it }
                             .pointerInput(handleType, listState) {
                                 awaitEachGesture {
-                                    val down = awaitFirstDown()
-                                    down.consume()
-                                    if (isDraggingHandle && selectionEdgeDragHandle != null) {
-                                        while (true) {
-                                            val event = awaitPointerEvent()
-                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                            change.consume()
-                                            if (!change.pressed) break
-                                        }
-                                        return@awaitEachGesture
-                                    }
-                                    isDraggingHandle = true
-                                    var currentDragHandle = handleType
-                                    selectionEdgeDragHandle = currentDragHandle
-                                    selectionEdgeDragWindowPos = Offset.Unspecified
                                     var downPointerRoot = Offset.Unspecified
                                     var downHandleAnchorRoot = Offset.Unspecified
-                                    if (
-                                        handleCoords != null &&
-                                        rootCoords != null &&
-                                        handleCoords!!.isAttached &&
-                                        rootCoords!!.isAttached
-                                    ) {
-                                        try {
-                                            val pointerWindow = handleCoords!!.localToWindow(down.position)
-                                            downPointerRoot = rootCoords!!.windowToLocal(pointerWindow)
-                                            downHandleAnchorRoot = latestActiveSelection?.let { currentSelection ->
-                                                selectionHandleRootPosition(
-                                                    selection = currentSelection,
-                                                    isStart = isStart,
-                                                    blockLayoutMap = blockLayoutMap,
-                                                    rootCoords = rootCoords
-                                                )
-                                            } ?: Offset.Unspecified
-                                        } catch (_: Exception) {
-                                            downPointerRoot = Offset.Unspecified
-                                            downHandleAnchorRoot = Offset.Unspecified
-                                        }
-                                    }
-
-                                    while (true) {
-                                        val event = awaitPointerEvent()
-                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                        if (!change.pressed) {
-                                            change.consume()
-                                            break
-                                        }
-                                        change.consume()
-
+                                    trackSelectionHandle(handleDrags, handleType, exclusive = true, onDown = { position ->
                                         if (
                                             handleCoords != null &&
                                             rootCoords != null &&
@@ -1657,8 +1588,30 @@ internal fun NativeVerticalReaderScreen(
                                             rootCoords!!.isAttached
                                         ) {
                                             try {
-                                                selectionEdgeDragHandle?.let { currentDragHandle = it }
-                                                val pointerWindow = handleCoords!!.localToWindow(change.position)
+                                                val pointerWindow = handleCoords!!.localToWindow(position)
+                                                downPointerRoot = rootCoords!!.windowToLocal(pointerWindow)
+                                                downHandleAnchorRoot = latestActiveSelection?.let { currentSelection ->
+                                                    selectionHandleRootPosition(
+                                                        selection = currentSelection,
+                                                        isStart = isStart,
+                                                        blockLayoutMap = blockLayoutMap,
+                                                        rootCoords = rootCoords
+                                                    )
+                                                } ?: Offset.Unspecified
+                                            } catch (_: Exception) {
+                                                downPointerRoot = Offset.Unspecified
+                                                downHandleAnchorRoot = Offset.Unspecified
+                                            }
+                                        }
+                                    }) { drag, position ->
+                                        if (
+                                            handleCoords != null &&
+                                            rootCoords != null &&
+                                            handleCoords!!.isAttached &&
+                                            rootCoords!!.isAttached
+                                        ) {
+                                            try {
+                                                val pointerWindow = handleCoords!!.localToWindow(position)
                                                 val pointerRoot = rootCoords!!.windowToLocal(pointerWindow)
                                                 val edgeSize = 64.dp.toPx()
                                                 val maxScrollStep = 28.dp.toPx()
@@ -1672,7 +1625,6 @@ internal fun NativeVerticalReaderScreen(
                                                             .coerceIn(2.dp.toPx(), maxScrollStep)
                                                     else -> 0f
                                                 }
-                                                selectionEdgeScrollDelta = edgeScrollDelta
 
                                                 val targetRootPos = if (
                                                     downPointerRoot.isSpecified &&
@@ -1682,25 +1634,19 @@ internal fun NativeVerticalReaderScreen(
                                                 } else {
                                                     pointerRoot
                                                 }
-                                                magnifierCenter = targetRootPos
 
                                                 val textHitRootPos = targetRootPos.copy(
                                                     y = targetRootPos.y - 2.dp.toPx()
                                                 )
                                                 val targetWindowPos = rootCoords!!.localToWindow(textHitRootPos)
-                                                currentDragHandle = latestUpdateSelection(targetWindowPos, currentDragHandle, true)
-                                                selectionEdgeDragWindowPos = targetWindowPos
-                                                selectionEdgeDragHandle = currentDragHandle
+                                                drag.move(targetRootPos, targetWindowPos, edgeScrollDelta) { target, handle ->
+                                                    latestUpdateSelection(target, handle, true)
+                                                }
                                             } catch (_: Exception) {
                                                 // Ignore detachment during fast scroll/drag handoff.
                                             }
                                         }
                                     }
-                                    isDraggingHandle = false
-                                    selectionEdgeScrollDelta = 0f
-                                    selectionEdgeDragWindowPos = Offset.Unspecified
-                                    selectionEdgeDragHandle = null
-                                    magnifierCenter = Offset.Unspecified
                                 }
                             },
                         contentAlignment = Alignment.TopCenter

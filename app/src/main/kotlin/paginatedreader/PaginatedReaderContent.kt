@@ -17,7 +17,6 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -37,7 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.magnifier
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -107,7 +105,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -367,7 +364,7 @@ internal fun PaginatedReaderContent(
 
     var pagerWindowBounds by remember { mutableStateOf(Rect.Zero) }
     val hapticFeedback = LocalHapticFeedback.current
-    var isDraggingHandle by remember { mutableStateOf(false) }
+    val handleDrags = remember { SelectionHandleDrags() }
     val crossPage = remember { CrossPageSelection() }
 
     // Keep the current page count and spread mode in the long-running turn tracker.
@@ -481,8 +478,8 @@ internal fun PaginatedReaderContent(
         }
 
         val lastTextBlock = remember(pageTextBlocks) { pageTextBlocks.lastOrNull { it.cfi != null } }
-        LaunchedEffect(bookPageIndex, activeSelection, lastTextBlock, isDraggingHandle) {
-            crossPage.observeEdge(bookPageIndex, activeSelection, lastTextBlock, isDraggingHandle)
+        LaunchedEffect(bookPageIndex, activeSelection, lastTextBlock, handleDrags.dragging) {
+            crossPage.observeEdge(bookPageIndex, activeSelection, lastTextBlock, handleDrags.dragging)
         }
 
         val request = crossPage.requestFor(bookPageIndex)
@@ -1879,19 +1876,7 @@ internal fun PaginatedReaderContent(
         if (uiState.totalPageCount > 0) {
 
             var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-            var magnifierCenter by remember { mutableStateOf(Offset.Unspecified) }
-
-            val magnifierModifier = if (magnifierCenter.isSpecified) {
-                Modifier.magnifier(
-                    sourceCenter = { magnifierCenter },
-                    zoom = 1.5f,
-                    size = DpSize(140.dp, 48.dp),
-                    cornerRadius = 24.dp,
-                    elevation = 4.dp
-                )
-            } else Modifier
-
-            Box(modifier = Modifier.fillMaxSize().onGloballyPositioned { rootCoords = it }.then(magnifierModifier)) {
+            Box(modifier = Modifier.fillMaxSize().onGloballyPositioned { rootCoords = it }.then(handleDrags.magnifierModifier())) {
                 run {
                     // The pager mirror the curl has to cancel: reverseLayout plus the
                     // extra placeRelative flip an Rtl host applies. See
@@ -2044,7 +2029,7 @@ internal fun PaginatedReaderContent(
                         }
                     }
 
-                    if (!isDraggingHandle && visibleSelectedBlocks.isNotEmpty()) {
+                    if (!handleDrags.dragging && visibleSelectedBlocks.isNotEmpty()) {
                         val menuAnchorRect = run {
                             var minLeft = Float.MAX_VALUE
                             var minTop = Float.MAX_VALUE
@@ -2539,38 +2524,21 @@ internal fun PaginatedReaderContent(
                                 .onGloballyPositioned { handleCoords = it }
                                 .pointerInput(handleType) {
                                     awaitEachGesture {
-                                        val down = awaitFirstDown()
-                                        down.consume()
-                                        isDraggingHandle = true
-                                        var currentDragHandle = handleType
-
-                                        while (true) {
-                                            val event = awaitPointerEvent()
-                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                            if (!change.pressed) {
-                                                change.consume()
-                                                break
-                                            }
-                                            change.consume()
-
+                                        trackSelectionHandle(handleDrags, handleType) { drag, position ->
                                             if (handleCoords != null && rootCoords != null && handleCoords!!.isAttached && rootCoords!!.isAttached) {
                                                 try {
-                                                    val pointerWindow = handleCoords!!.localToWindow(change.position)
+                                                    val pointerWindow = handleCoords!!.localToWindow(position)
                                                     val pointerRoot = rootCoords!!.windowToLocal(pointerWindow)
                                                     val targetRootY = pointerRoot.y - 36.dp.toPx()
                                                     val targetRootPos = Offset(pointerRoot.x, targetRootY)
 
-                                                    magnifierCenter = targetRootPos
-
                                                     val targetWindowPos = rootCoords!!.localToWindow(targetRootPos)
-                                                    currentDragHandle = latestUpdateSelection(targetWindowPos, currentDragHandle)
+                                                    drag.move(targetRootPos, targetWindowPos, 0f, latestUpdateSelection)
                                                 } catch (e: Exception) {
                                                     // Ignore detachment crashes during fast scrolls
                                                 }
                                             }
                                         }
-                                        isDraggingHandle = false
-                                        magnifierCenter = Offset.Unspecified
                                     }
                                 },
                             contentAlignment = Alignment.TopCenter
