@@ -597,6 +597,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private val scanFeedback = FolderScanFeedback(_internalState)
     private val pendingOpens = PendingReaderOpens(_internalState)
     private val listenNotification = ListenNotificationTarget(_internalState)
     private val pdfWorkspace = PdfWorkspace(_internalState, prefs)
@@ -2244,79 +2245,38 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             )
             .build()
 
-        val enqueued = SafeWorkManager.enqueueUniqueWork(
-            appContext,
-            FolderSyncWorker.WORK_NAME_ONETIME, ExistingWorkPolicy.REPLACE, request
-        )
-        // WorkManager can be unavailable on devices with a broken JobScheduler
-        // (see SafeWorkManager); report it like any other sync failure instead
-        // of observing a request that will never run.
-        val workInfoFlow = if (enqueued) {
-            SafeWorkManager.getWorkInfoByIdFlow(appContext, request.id)
-        } else {
-            null
+        val failure = appContext.getString(R.string.error_sync_failed)
+        val enqueued = scanFeedback.replace(request.id, showFeedback, failure) {
+            SafeWorkManager.enqueueUniqueWork(
+                appContext, FolderSyncWorker.WORK_NAME_ONETIME, ExistingWorkPolicy.REPLACE, request
+            )
         }
-        if (workInfoFlow == null) {
-            if (showFeedback) {
-                _internalState.update {
-                    it.copy(
-                        isLoading = false,
-                        isRefreshing = false,
-                        errorMessage = appContext.getString(R.string.error_sync_failed),
-                        bannerMessage = null
-                    )
-                }
-            }
+        if (!enqueued) return
+        val work = SafeWorkManager.getWorkInfoByIdFlow(appContext, request.id)
+        if (work == null) {
+            scanFeedback.failed(request.id, failure)
             return
         }
 
         viewModelScope.launch {
-            workInfoFlow.filterNotNull().first { workInfo ->
-                when (workInfo.state) {
+            if (!scanFeedback.observe(request.id, requireNotNull(coroutineContext[Job]))) return@launch
+            work.filterNotNull().first { info ->
+                when (info.state) {
                     WorkInfo.State.RUNNING, WorkInfo.State.ENQUEUED -> {
-                        if (showFeedback) {
-                            val msg = if (metadataOnly) appContext.getString(R.string.banner_folder_sync_updating) else appContext.getString(R.string.banner_folder_sync_scanning)
-                            _internalState.update {
-                                it.copy(
-                                    isLoading = false,
-                                    isRefreshing = true,
-                                    bannerMessage = BannerMessage(msg, isPersistent = true)
-                                )
-                            }
-                        }
+                        val message = if (metadataOnly) R.string.banner_folder_sync_updating
+                        else R.string.banner_folder_sync_scanning
+                        scanFeedback.running(info.id, appContext.getString(message))
                     }
-
-                    WorkInfo.State.SUCCEEDED -> {
-                        val folders = loadSyncedFoldersFromPrefs()
-                        _internalState.update {
-                            it.copy(
-                                isLoading = false,
-                                isRefreshing = false,
-                                bannerMessage = if (showFeedback) BannerMessage(appContext.getString(R.string.banner_folder_sync_complete)) else it.bannerMessage,
-                                lastFolderScanTime = System.currentTimeMillis(),
-                                syncedFolders = folders
-                            )
-                        }
-                    }
-
-                    WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> {
-                        _internalState.update {
-                            it.copy(
-                                isLoading = false,
-                                isRefreshing = false,
-                                errorMessage = if (showFeedback) appContext.getString(R.string.error_sync_failed) else it.errorMessage,
-                                bannerMessage = null
-                            )
-                        }
-                    }
-
+                    WorkInfo.State.SUCCEEDED -> scanFeedback.succeeded(
+                        info.id, loadSyncedFoldersFromPrefs(), System.currentTimeMillis(),
+                        appContext.getString(R.string.banner_folder_sync_complete),
+                    )
+                    WorkInfo.State.FAILED, WorkInfo.State.CANCELLED ->
+                        scanFeedback.failed(info.id, appContext.getString(R.string.error_sync_failed))
                     else -> Unit
                 }
-
-                if (workInfo.state.isFinished) {
-                    SafeWorkManager.pruneWork(appContext)
-                }
-                workInfo.state.isFinished
+                if (info.state.isFinished) SafeWorkManager.pruneWork(appContext)
+                info.state.isFinished
             }
         }
     }
