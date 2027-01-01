@@ -1,7 +1,7 @@
 package io.github.fpqc.doxa.shared
 
 /**
- * Reader-only motion decisions shared by the native and WebView readers.
+ * Motion settings for the reader.
  *
  * The policy is intentionally small: a system setting can turn transitions
  * into an immediate state change, but it must not alter reading or formatting
@@ -23,7 +23,4 @@ data class ReaderMotionPolicy(
 
     fun durationMillis(normalDurationMillis: Int): Int =
         if (animationsEnabled) normalDurationMillis else 0
-
-    fun webViewScrollBehavior(requestedSmooth: Boolean = true): String =
-        if (requestedSmooth && animationsEnabled) "smooth" else "auto"
 }
