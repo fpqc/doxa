@@ -7792,10 +7792,12 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             showShareDialog = false
             showCustomizeToolsSheet = false
             pendingSaveMode = null
-            // Decide once at focus loss. Word updates must never restart the drawer close.
-            val stopSpeech = surfaceState.speech.playback.bookId == bookId
-            drawerState.close()
-            if (stopSpeech) ttsController.stop()
+            surfaceState.speech.loseFocus(
+                bookId = bookId,
+                closeDrawer = { drawerState.close() },
+                currentBook = { ttsController.ttsState.value.bookId },
+                stop = { ttsController.stop() },
+            )
             showBars = false
         }
     }

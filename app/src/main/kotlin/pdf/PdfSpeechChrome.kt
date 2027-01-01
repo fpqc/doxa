@@ -17,6 +17,19 @@ internal class PdfSpeechChrome {
         private set
     val speakerId by derivedStateOf(structuralEqualityPolicy()) { playback.speakerId }
 
+    // The split reader shares one controller. A different pane may start reading
+    // during drawer dismissal, even if this book owned playback at focus loss.
+    suspend fun loseFocus(
+        bookId: String,
+        closeDrawer: suspend () -> Unit,
+        currentBook: () -> String?,
+        stop: () -> Unit,
+    ) {
+        val owned = playback.bookId == bookId
+        closeDrawer()
+        if (owned && currentBook() == bookId) stop()
+    }
+
     fun update(state: TtsState, belongsToPane: Boolean, autoPaging: Boolean) {
         playback = state
         sessionActive = belongsToPane && (

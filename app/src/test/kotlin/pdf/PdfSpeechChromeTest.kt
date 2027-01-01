@@ -3,6 +3,9 @@ package io.github.fpqc.doxa.pdf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -65,5 +68,29 @@ class PdfSpeechChromeTest {
             observer.stop()
             observer.clear()
         }
+    }
+
+    @Test fun switchingBooksDuringDrawerCloseDoesNotStopTheOtherPane() = runTest {
+        chrome.update(reading, true, false)
+        val drawer = CompletableDeferred<Unit>()
+        var liveBook = "a"
+        val close = launch {
+            chrome.loseFocus("a", { drawer.await() }, { liveBook }, { error("stopped new book") })
+        }
+        testScheduler.runCurrent()
+        liveBook = "b"
+        drawer.complete(Unit)
+        close.join()
+    }
+
+    @Test fun onlyContinuousOwnershipStopsSpeechAndAlwaysClosesTheDrawer() = runTest {
+        var closed = 0
+        var stopped = 0
+        chrome.update(reading, true, false)
+        chrome.loseFocus("b", { closed++ }, { "b" }, { stopped++ })
+        assertEquals(0, stopped)
+        chrome.loseFocus("a", { closed++ }, { "a" }, { stopped++ })
+        assertEquals(2, closed)
+        assertEquals(1, stopped)
     }
 }
