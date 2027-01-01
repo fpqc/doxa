@@ -62,17 +62,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -2306,7 +2301,6 @@ internal fun EpubReaderHost(
                     isTwoPageSpread = isTwoPageSpread,
                     paginated = currentRenderMode == RenderMode.PAGINATED,
                     openFonts = { sheets.open(EpubSheet.Font) },
-                    warnJustify = { navigation.showJustifyWarningDialog = true },
                     onClose = { navigation.showFormatAdjustmentBars = false },
                 )
 
@@ -2332,19 +2326,6 @@ internal fun EpubReaderHost(
                     SharedMobileEpubLoading(label = stringResource(R.string.navigating_to_position))
                 }
 
-                if (navigation.showJustifyWarningDialog) {
-                    AlertDialog(
-                        onDismissRequest = { navigation.showJustifyWarningDialog = false },
-                        icon = { Icon(Icons.Default.Info, contentDescription = null) },
-                        title = { Text(stringResource(R.string.dialog_justified_text_limitation)) },
-                        text = { Text(stringResource(R.string.dialog_justified_text_limitation_desc)) },
-                        confirmButton = {
-                            TextButton(onClick = { navigation.showJustifyWarningDialog = false }) {
-                                Text(stringResource(R.string.action_i_understand))
-                            }
-                        }
-                    )
-                }
                 EpubHighlightNoteEditorSheet(
                     navigation = navigation,
                     userHighlights = userHighlights,

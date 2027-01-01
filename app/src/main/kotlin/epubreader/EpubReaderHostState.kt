@@ -151,7 +151,6 @@ internal class EpubReaderNavigationState {
     }
 
     var activeFootnoteHtml by mutableStateOf<String?>(null)
-    var showJustifyWarningDialog by mutableStateOf(false)
     val moves = EpubViewportMoves()
     val isNavigatingByToc get() = moves.navigatingByToc
 
