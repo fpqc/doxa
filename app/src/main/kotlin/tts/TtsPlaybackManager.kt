@@ -206,11 +206,10 @@ class TtsPlaybackManager(
         val transcriptChunks: List<String> = emptyList(),
     )
 
-    private val initialSpeakerId = loadTtsSpeaker(appContext)
     private val initialTtsMode = loadTtsMode(appContext)
     private val _ttsState = MutableStateFlow(
         TtsState(
-            speakerId = initialSpeakerId,
+            speakerId = loadTtsSpeaker(appContext),
             ttsMode = initialTtsMode.name
         )
     )
@@ -227,7 +226,6 @@ class TtsPlaybackManager(
         { appContext.getString(R.string.tts_unknown_book) }, ::onSynthesisFailure,
     )
 
-    private var currentSpeakerId = initialSpeakerId
     private val device = DeviceSpeechPlayback(appContext, scope, player, program) { index, direction, generation ->
         projectedDestination(index, direction, generation)
     }
@@ -445,21 +443,15 @@ class TtsPlaybackManager(
                     args = args,
                 )
             }
-            STOP_TTS_COMMAND -> {
-                notifyReaderStop()
-                Timber.d("Received STOP command.")
-                Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i("STOP command received.")
-                handleStopTts(userInitiated = true)
-                onExplicitStopRequested()
-            }
+            STOP_TTS_COMMAND -> stopFromTransport()
             CHANGE_LISTEN_VOICE_COMMAND -> {
                 val state = _ttsState.value
                 if (state.playbackSource == TTS_PLAYBACK_SOURCE_AUDIOBOOK && !state.sessionFinished &&
                     state.bookId != null && state.bookId == args.getString(KEY_BOOK_ID)) {
                     val previous = program.mode
                     program.mode = loadListenTtsMode(appContext)
-                    currentSpeakerId = loadListenTtsSpeaker(appContext)
-                    _ttsState.update { it.copy(ttsMode = program.mode.name, speakerId = currentSpeakerId) }
+                    val speaker = loadListenTtsSpeaker(appContext)
+                    _ttsState.update { it.copy(ttsMode = program.mode.name, speakerId = speaker) }
                     applyReaderVoice(previous, listen = true)
                 }
             }
@@ -468,10 +460,7 @@ class TtsPlaybackManager(
                     applyReaderVoice(program.mode)
                 }
             }
-            CHANGE_SPEAKER_COMMAND -> {
-                val newSpeakerId = args.getString(KEY_SPEAKER_ID, DEFAULT_SPEAKER_ID)
-                handleChangeSpeaker(newSpeakerId)
-            }
+            CHANGE_SPEAKER_COMMAND -> handleChangeSpeaker(args.getString(KEY_SPEAKER_ID, DEFAULT_SPEAKER_ID))
             CHANGE_TTS_MODE_COMMAND -> {
                 val newModeName = args.getString(KEY_TTS_MODE, TtsMode.CLOUD.name)
                 val newMode = resolveTtsModeForCurrentBuild(appContext, newModeName)
@@ -514,12 +503,8 @@ class TtsPlaybackManager(
                     device.restart()
                 }
             }
-            SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND -> {
-                handleSkipTtsChunk(direction = -1)
-            }
-            SKIP_TO_NEXT_TTS_CHUNK_COMMAND -> {
-                handleSkipTtsChunk(direction = 1)
-            }
+            SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND -> skipToPreviousChunkFromTransport()
+            SKIP_TO_NEXT_TTS_CHUNK_COMMAND -> skipToNextChunkFromTransport()
         }
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }
@@ -562,14 +547,8 @@ class TtsPlaybackManager(
     fun readerConsumesPlay() = program.visibleReader()?.externalPlay() == true
     fun notifyReaderPause() = program.notifyReaderPause()
 
-    private fun notifyReaderStop() {
-        if (_ttsState.value.playbackSource == "READER") {
-            ReaderSpeechRequests.stop(program.visibleReader())
-        }
-    }
-
     fun stopFromTransport() {
-        notifyReaderStop()
+        if (_ttsState.value.playbackSource == "READER") ReaderSpeechRequests.stop(program.visibleReader())
         logMediaTransport("tts-transport-stop", mediaTransportSnapshot())
         // Transport stop (notification dismissal, headset stop) terminates the complete session
         // for every playback mode so audio can never outlive its session or notification.
@@ -818,7 +797,7 @@ class TtsPlaybackManager(
 
     private fun handleChangeTtsMode(newMode: TtsMode) {
         if (program.mode == newMode) return
-        if (_ttsState.value.playbackSource == "AUDIOBOOK_TTS") return
+        if (_ttsState.value.playbackSource == TTS_PLAYBACK_SOURCE_AUDIOBOOK) return
         val previous = program.mode
         program.mode = newMode
         _ttsState.update { it.copy(ttsMode = newMode.name) }
@@ -874,10 +853,9 @@ class TtsPlaybackManager(
         )
         onPlaybackSessionPreparing(publication.bookTitle, publication.chapterTitle, continueSession)
 
-        currentSpeakerId = normalizeTtsSpeakerId(speakerId)
         val stream = if (playbackSource == "READER") SpeechDispatch.forStream(publication.bookId, chunks) else null
         if (ttsMode == TtsMode.CLOUD) stream?.onFence = ::fenceCloudSpeech
-        program.begin(chunks, publication, ttsMode, currentSpeakerId, playbackSource, continueSession, stream)
+        program.begin(chunks, publication, ttsMode, normalizeTtsSpeakerId(speakerId), playbackSource, continueSession, stream)
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
             "TTS state set to loading. bookProgress=${_ttsState.value.bookProgressPercent}, currentTextRetained=${_ttsState.value.currentText != null}"
         )
@@ -900,21 +878,9 @@ class TtsPlaybackManager(
         }
     }
 
-    fun forceStopWithError(errorMessage: String) {
-        scope.launch(Dispatchers.Main) {
-            _ttsState.update { it.copy(
-                isLoading = false,
-                isPlaying = false,
-                errorMessage = errorMessage
-            ) }
-            handleStopTts(clearState = false)
-        }
-    }
-
     private fun handleChangeSpeaker(newSpeakerId: String) {
         val safeSpeakerId = normalizeTtsSpeakerId(newSpeakerId)
-        if (currentSpeakerId == safeSpeakerId || _ttsState.value.playbackSource == "AUDIOBOOK_TTS") return
-        currentSpeakerId = safeSpeakerId
+        if (_ttsState.value.speakerId == safeSpeakerId || _ttsState.value.playbackSource == TTS_PLAYBACK_SOURCE_AUDIOBOOK) return
         saveTtsSpeaker(appContext, safeSpeakerId)
         _ttsState.update { it.copy(speakerId = safeSpeakerId) }
         if (program.mode == TtsMode.CLOUD) applyReaderVoice(program.mode)
@@ -936,7 +902,7 @@ class TtsPlaybackManager(
     }
 
     private fun planSpeech(index: Int, chunk: TtsChunk, count: Int) =
-        GeneratedSpeechPlan(index, chunk, count, program.publication, currentSpeakerId, program.mode)
+        GeneratedSpeechPlan(index, chunk, count, program.publication, _ttsState.value.speakerId, program.mode)
 
     private fun onSynthesisFailure(result: SpeechResult) {
         when (result) {
@@ -1047,7 +1013,7 @@ class TtsPlaybackManager(
         if (clearState) {
             val finalState = TtsState(
                 sessionEndedByStop = userInitiated,
-                speakerId = currentSpeakerId,
+                speakerId = _ttsState.value.speakerId,
                 ttsMode = program.mode.name,
                 // Never reset: a watcher compares against the last count it handled, and a
                 // counter that fell back to 0 would stop matching on the next session.
