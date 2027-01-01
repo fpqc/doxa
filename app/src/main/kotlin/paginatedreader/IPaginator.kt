@@ -20,7 +20,6 @@
 package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.runtime.Stable
-import io.github.fpqc.doxa.shared.SearchResult
 import kotlinx.coroutines.flow.Flow
 
 // Read all three fields in the caller's Compose snapshot. Independent flows used to
@@ -54,19 +53,8 @@ interface IPaginator {
      */
     suspend fun getChapterTextBlocks(chapterIndex: Int): List<TextContentBlock>?
     fun getPlainTextForChapter(chapterIndex: Int): String?
-    fun findPageForSearchResult(
-        result: SearchResult,
-        onResult: (pageIndex: Int) -> Unit
-    )
-    fun findPageForAnchor(
-        chapterIndex: Int,
-        anchor: String?,
-        onResult: (pageIndex: Int) -> Unit
-    )
-    fun findPageForCfi(chapterIndex: Int, cfi: String, onResult: (pageIndex: Int) -> Unit)
     fun findPageForCfiAndOffset(chapterIndex: Int, cfi: String, charOffset: Int): Int?
     fun findChapterIndexForPage(pageIndex: Int): Int?
-    fun getCfiForPage(pageIndex: Int): String?
     fun onUserScrolledTo(pageIndex: Int)
     fun getActiveAnchorForPage(pageIndex: Int, tocAnchors: List<String>): String?
     fun dispose() = Unit

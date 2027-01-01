@@ -64,8 +64,7 @@ class SharedMediaOverlayContentAnchorTest {
     }
 
     /**
-     * `-1` is the "unset" end on blocks written by older caches, and `findPageForCfi` reads it the
-     * same way. Falling back to the block's text length is what keeps the band paintably wide
+     * Older caches store `-1` for an unset end. Falling back to the block length keeps the band visible
      * instead of resolving to a backwards range that never draws.
      */
     @Test

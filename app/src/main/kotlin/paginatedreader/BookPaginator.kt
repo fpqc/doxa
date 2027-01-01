@@ -1350,39 +1350,6 @@ class BookPaginator(
             ?.takeIf { it.value <= pageIndex }?.key
     }
 
-    override fun getCfiForPage(pageIndex: Int): String? {
-        val chapterIndex = findChapterIndexForPage(pageIndex) ?: return null
-        val chapterStart = chapterStartPageIndices[chapterIndex] ?: 0
-        val pageInChapterIndex = pageIndex - chapterStart
-        chapterPageNavigationIndex[chapterIndex]
-            ?.getOrNull(pageInChapterIndex)
-            ?.firstCfi
-            ?.let { cfi ->
-                val offset = chapterPageNavigationIndex[chapterIndex]
-                    ?.getOrNull(pageInChapterIndex)
-                    ?.firstTextCharOffset
-                    ?: 0
-                return if (offset > 0 && !cfi.contains(':')) "$cfi:$offset" else cfi
-            }
-
-        val chapterPages = pageCache[chapterIndex]
-        if (chapterPages == null) {
-            Timber.w("getCfiForPage: Chapter $chapterIndex not in cache for page $pageIndex.")
-            return null
-        }
-        val pageContent = chapterPages.getOrNull(pageInChapterIndex)?.content ?: return null
-
-        val firstTextBlock = pageContent.firstOrNull { it is TextContentBlock } as? TextContentBlock
-        val firstAnyBlock = pageContent.firstOrNull()
-
-        if (firstTextBlock != null) {
-            val baseCfi = firstTextBlock.cfi ?: return null
-            val offset = firstTextBlock.startCharOffsetInSource
-            return if (offset > 0) "$baseCfi:$offset" else baseCfi
-        } else {
-            return firstAnyBlock?.cfi
-        }
-    }
 
     private suspend fun paginateSpineItem(spineIndex: Int): List<Page>? {
         coroutineContext.ensureActive()
@@ -1667,18 +1634,6 @@ class BookPaginator(
             ?: indexEntry?.let { Locator(it.chapterIndex, it.blockIndex, 0) }
     }
 
-    override fun findPageForAnchor(
-        chapterIndex: Int,
-        anchor: String?,
-        onResult: (pageIndex: Int) -> Unit
-    ) {
-        if (isDisposed()) return
-        paginatorScope.launch(Dispatchers.IO) {
-            if (isDisposed()) return@launch
-            val page = findStablePageForAnchor(chapterIndex, anchor) ?: return@launch
-            withContext(Dispatchers.Main) { onResult(page) }
-        }
-    }
 
     private fun containsAnchor(block: ContentBlock, anchor: String): Boolean {
         if (block.elementId == anchor) return true
@@ -1802,14 +1757,6 @@ class BookPaginator(
         findLocatorForSearchResultInBlocks(result, blocks)
     }
 
-    override fun findPageForSearchResult(result: SearchResult, onResult: (pageIndex: Int) -> Unit) {
-        if (isDisposed()) return
-        paginatorScope.launch(Dispatchers.IO) {
-            if (isDisposed()) return@launch
-            val page = findStablePageForSearchResult(result) ?: return@launch
-            withContext(Dispatchers.Main) { onResult(page) }
-        }
-    }
 
     override fun findPageForCfiAndOffset(chapterIndex: Int, cfi: String, charOffset: Int): Int? {
         val index = chapterCharacterIndex[chapterIndex]
@@ -1981,97 +1928,4 @@ class BookPaginator(
         }
     }
 
-    override fun findPageForCfi(chapterIndex: Int, cfi: String, onResult: (pageIndex: Int) -> Unit) {
-        if (isDisposed()) return
-        paginatorScope.launch(Dispatchers.IO) {
-            if (isDisposed()) return@launch
-            Timber.i("findPageForCfi: Starting search for CFI: '$cfi' in chapter: '$chapterIndex'")
-
-            val chapterPages = ensureSpineItemPaginated(chapterIndex)
-            val chapterStartPage = ensureStableSpineStart(chapterIndex)
-            Timber.d("findPageForCfi: Chapter $chapterIndex starts at absolute page $chapterStartPage.")
-
-            if (chapterPages == null || chapterStartPage == null) {
-                Timber.e("CFI Navigation failed: Could not stabilize target chapter $chapterIndex.")
-                return@launch
-            }
-            Timber.d("findPageForCfi: Chapter $chapterIndex has ${chapterPages.size} pages.")
-
-            val (basePath, offset) = cfi.split(':').let {
-                it[0] to (it.getOrNull(1)?.toIntOrNull() ?: 0)
-            }
-
-            val sanitizedBasePath = if (basePath.startsWith("/2/")) {
-                "/" + basePath.substring(3)
-            } else {
-                basePath
-            }
-
-            Timber.d("findPageForCfi: Parsed CFI into sanitizedBasePath='$sanitizedBasePath' (from '$basePath') and offset=$offset.")
-
-            var targetPageInChapter = 0
-            var foundMatch = false
-
-            pageLoop@ for ((pageIndex, page) in chapterPages.withIndex()) {
-                for (block in page.content) {
-                    val blockCfi = block.cfi ?: continue
-
-                    if (blockCfi.endsWith(sanitizedBasePath)) {
-                        val index = blockCfi.lastIndexOf(sanitizedBasePath)
-                        val isGenuineSuffix = (index == 0) || (index > 0 && blockCfi[index - 1] == '/')
-                        if (!isGenuineSuffix) continue
-
-                        Timber.d("findPageForCfi: Potential CFI match on page $pageIndex. Input base: '$basePath', Block CFI: '$blockCfi'.")
-
-                        val blockMatches = when (block) {
-                            is TextContentBlock -> {
-                                val start = block.startCharOffsetInSource
-                                val end = block.endCharOffsetInSource
-                                val contentLength = block.content.length
-                                val finalEnd = if (end >= 0) end else (start + contentLength)
-                                val match = offset in start..<finalEnd
-                                Timber.d("findPageForCfi: TextBlock check: offset ($offset) in range [$start, $finalEnd)? -> $match")
-                                match
-                            }
-                            else -> {
-                                val match = offset == 0
-                                Timber.d("findPageForCfi: Non-TextBlock check: offset is 0? -> $match")
-                                match
-                            }
-                        }
-
-                        if (blockMatches) {
-                            targetPageInChapter = pageIndex
-                            foundMatch = true
-                            Timber.i("findPageForCfi: SUCCESS. Found precise match on page $pageIndex of chapter.")
-                            break@pageLoop
-                        }
-                    }
-                }
-            }
-
-            if (!foundMatch) {
-                Timber.w("Could not find a precise character-offset match for CFI '$cfi'. Falling back to best-effort suffix match.")
-                var bestMatchLength = -1
-                chapterPages.forEachIndexed { pageIndex, page ->
-                    for (block in page.content) {
-                        val blockCfi = block.cfi ?: continue
-                        if (blockCfi.endsWith(sanitizedBasePath)) {
-                            val index = blockCfi.lastIndexOf(sanitizedBasePath)
-                            val isGenuineSuffix = (index == 0) || (index > 0 && blockCfi[index - 1] == '/')
-                            if (isGenuineSuffix && blockCfi.length > bestMatchLength) {
-                                targetPageInChapter = pageIndex
-                                bestMatchLength = blockCfi.length
-                                Timber.d("findPageForCfi: Fallback found better prefix match on page $pageIndex. New best match length: $bestMatchLength (Block CFI: '$blockCfi')")
-                            }
-                        }
-                    }
-                }
-            }
-
-            val finalPageIndex = chapterStartPage + targetPageInChapter
-            Timber.i("findPageForCfi: Search complete. finalPageIndex: $finalPageIndex (start: $chapterStartPage + pageInChapter: $targetPageInChapter)")
-            withContext(Dispatchers.Main) { onResult(finalPageIndex) }
-        }
-    }
 }

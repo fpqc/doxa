@@ -93,8 +93,8 @@ private fun ContentBlock.findMediaOverlayFragment(elementId: String): SharedPlay
 /**
  * The block's text end, in chapter-absolute offsets.
  *
- * `endCharOffsetInSource` is chapter-absolute and exclusive — the same convention `findPageForCfi`
- * uses — and is unset (`-1`) on blocks produced by older caches, so the end falls back to the
+ * `endCharOffsetInSource` is chapter-absolute and exclusive. Older caches leave it
+ * unset (`-1`), so the end falls back to the
  * block's own text length. A backwards or empty range would resolve to nothing on every surface,
  * and the band would silently never paint.
  */
