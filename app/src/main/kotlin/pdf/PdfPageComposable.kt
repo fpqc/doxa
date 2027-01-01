@@ -38,7 +38,6 @@ import io.github.fpqc.doxa.ml.SpeechBubble
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import io.github.fpqc.doxa.pdf.data.VirtualPage
-import io.github.fpqc.doxa.shared.HighlightStyle
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.rememberUpdatedState
@@ -139,12 +138,7 @@ internal fun PdfPageComposable(
     // bitmap-space coords when a tap lands inside page content. Return true
     // to consume (bars stay put while editing). Null everywhere else.
     onRichTextTap: ((pageIndex: Int, xInBitmapPx: Float, yInBitmapPx: Float, bitmapWidthPx: Float, bitmapHeightPx: Float) -> Boolean)? = null,
-    onWordSelectedForAiDefinition: (String) -> Unit,
-    onTranslateText: (String) -> Unit,
-    onSearchText: (String) -> Unit,
     ttsHighlightData: TtsHighlightData?,
-    onLinkClicked: (String) -> Unit,
-    onInternalLinkClicked: (Int) -> Unit,
     isBookmarked: Boolean,
     onBookmarkClick: () -> Unit,
     onTwoFingerSwipe: (direction: Int) -> Unit = {},
@@ -176,21 +170,13 @@ internal fun PdfPageComposable(
     reverseColorMode: PdfReverseColorMode = PdfReverseColorMode.RGB,
     onDoubleTap: ((Offset) -> Unit)? = null,
     doubleTapReaderCoordinates: (() -> LayoutCoordinates?)? = null,
-    isEditMode: Boolean = false,
-    drawingState: PdfDrawingState? = null,
     pageAnnotations: () -> List<PdfAnnotation> = { emptyList() },
     onDrawStart: (PdfPoint, Boolean) -> Unit = { _, _ -> },
     onDraw: (PdfPoint, Boolean) -> Unit = { _, _ -> },
     onDrawEnd: () -> Unit = {},
     visibleScreenRect: () -> IntRect? = { null },
-    selectedTool: InkType = InkType.PEN,
     richTextController: RichTextController? = null,
     textBoxes: List<PdfTextBox> = emptyList(),
-    selectedTextBoxId: String? = null,
-    onTextBoxChange: (PdfTextBox) -> Unit = {},
-    onTextBoxSelect: (String) -> Unit = {},
-    onTextBoxMenuAction: (PdfTextBoxMenuAction) -> Unit = {},
-    textBoxState: PdfViewerTextBoxSurfaceState,
     onTextBoxDragStart: (PdfTextBox, Offset, Offset) -> Unit = { _, _, _ -> },
     onTextBoxDrag: (Offset) -> Unit = {},
     onTextBoxDragEnd: () -> Unit = {},
@@ -201,36 +187,15 @@ internal fun PdfPageComposable(
     isVisible: Boolean = true,
     isActivePage: Boolean = true,
     isBubbleZoomModeActive: Boolean = false,
-    isStylusOnlyMode: Boolean = false,
-    stylusButtonHovering: Boolean = false,
     isAutoScrollPlaying: Boolean = false,
-    isHighlighterSnapEnabled: Boolean = false,
     userHighlights: List<PdfUserHighlight> = emptyList(),
-    onHighlightAdd: (Int, Pair<Int, Int>, String, PdfHighlightColor, HighlightStyle) -> Unit = { _,_,_,_,_ -> },
-    onHighlightUpdate: (String, PdfHighlightColor, HighlightStyle?) -> Unit = { _,_,_ -> },
-    onHighlightDelete: (String) -> Unit = {},
-    onNoteRequested: (String?) -> Unit = {},
-    onTts: (Int, Int) -> Unit = { _, _ -> },
-    activeToolThickness: Float = 0f,
-    eraserToolThickness: Float = 0f,
-    customHighlightColors: Map<PdfHighlightColor, Color> = emptyMap(),
-    onPaletteClick: (() -> Unit)? = null,
     lockedState: Triple<Float, Float, Float>? = null,
     onZoomAndPanChanged: ((Float, Offset) -> Unit)? = null,
     onDetectBubbles: suspend (Int, Bitmap) -> List<SpeechBubble> = { _, _ -> emptyList() },
+    ink: PdfPageInk,
+    actions: PdfPageActions,
+    boxes: PdfPageBoxes,
 ) {
-    val ink = PdfPageInk(
-        isEditMode, drawingState, selectedTool, activeToolThickness, eraserToolThickness, isStylusOnlyMode,
-        stylusButtonHovering, isHighlighterSnapEnabled,
-    )
-    val actions = PdfPageActions(
-        onWordSelectedForAiDefinition, onTranslateText, onSearchText, onLinkClicked, onInternalLinkClicked,
-        onHighlightAdd, onHighlightUpdate, onHighlightDelete, onNoteRequested, onTts, customHighlightColors,
-        onPaletteClick,
-    )
-    val boxes = PdfPageBoxes(
-        selectedTextBoxId, onTextBoxChange, onTextBoxSelect, onTextBoxMenuAction, textBoxState,
-    )
     val pdfDocumentItem = pdfDocument.item
     val targetPageId = remember(documentKey, virtualPage, pageIndex) {
         pdfRenderPageId(documentKey, pageIndex, virtualPage)
