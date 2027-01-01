@@ -167,7 +167,7 @@ internal fun EpubRenderState.EpubVerticalSurface(
                     navigation.activeFootnoteHtml = html
                 },
                 onInternalLinkNavigated = { targetPageIndex, targetLocatorFromLink ->
-                    val currentLocator = currentEpubJumpLocator()
+                    val currentLocator = viewport.currentEpubJumpLocator()
                     val bookPaginator = paginator as? BookPaginator
                     val targetChapter = targetLocatorFromLink?.chapterIndex
                         ?: bookPaginator?.findChapterIndexForPage(targetPageIndex)
@@ -178,7 +178,7 @@ internal fun EpubRenderState.EpubVerticalSurface(
                     if (targetLocator != null) {
                         lastKnownLocator = targetLocator
                     }
-                    paginatedJumpLocatorForPageFn(targetPageIndex, targetLocator, targetChapter, false)?.let { recordEpubJump(it, currentLocator) }
+                    viewport.paginatedJumpLocatorForPage(targetPageIndex, targetLocator, targetChapter, false)?.let { recordEpubJump(it, currentLocator) }
                 },
             )
         }
