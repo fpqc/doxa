@@ -63,21 +63,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import android.widget.Toast
 import io.github.fpqc.doxa.R
-import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.copyPlainTextToClipboard
-import io.github.fpqc.doxa.epub.EpubBook
-import io.github.fpqc.doxa.epub.EpubChapter
-import io.github.fpqc.doxa.paginatedreader.BookPaginator
-import io.github.fpqc.doxa.paginatedreader.IPaginator
-import io.github.fpqc.doxa.paginatedreader.Locator
-import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 internal fun EpubReflowOverlay(
@@ -193,61 +184,17 @@ internal fun EpubHighlightNoteEditorSheet(
 
 @Composable
 internal fun EpubFootnoteNavigationSheet(
-    navigation: EpubReaderNavigationState,
-    epubBook: EpubBook,
-    chapters: List<EpubChapter>,
-    paginator: IPaginator?,
-    scope: CoroutineScope,
-    currentChapterIndex: Int,
-    currentRenderMode: RenderMode,
-    jumpToBookPage: suspend (Int, Locator?) -> Unit,
+    jumps: EpubBookJumps,
     effectiveBg: Color,
     effectiveText: Color,
-    currentJumpLocator: () -> SharedReaderLocator?,
-    onDestinationResolved: (Locator, SharedReaderLocator?, Int?, SharedReaderLocator?) -> Unit,
-    scrollToNativeLocator: (Locator?, Int?, Int?) -> Unit,
 ) {
+    val navigation = jumps.navigation
     val activeFootnoteHtml = navigation.activeFootnoteHtml ?: return
     FootnoteBottomSheet(
         htmlContent = activeFootnoteHtml,
         effectiveBg = effectiveBg,
         effectiveText = effectiveText,
-        onInternalLinkClick = { href ->
-            scope.launch {
-                val currentLocator = currentJumpLocator()
-                val bookPaginator = paginator as? BookPaginator
-                val currentChapterPath = chapters.getOrNull(currentChapterIndex)?.absPath.orEmpty()
-                val extractionBaseUrl = "file://${epubBook.extractionBasePath.trimEnd('/')}/"
-                // Preserve escapes through navigation. Decode only the comparison key.
-                val bookRelativeHref = href.removePrefix(extractionBaseUrl).trimStart('/')
-                val hrefPath = io.github.fpqc.doxa.epub.EpubFragmentLookup.resolveHref("", bookRelativeHref).first
-                val hasBookRootPath = chapters.any { chapter ->
-                    chapter.absPath.trimStart('/') == hrefPath
-                }
-                val hrefForNavigation = if (hasBookRootPath) bookRelativeHref else href
-                val resolutionBase = if (hasBookRootPath) "" else currentChapterPath
-                val (targetLocator, targetPage) = withContext(Dispatchers.IO) {
-                    val locator = bookPaginator?.findStableLocatorForHref(resolutionBase, hrefForNavigation)
-                    locator to (locator?.let { bookPaginator.findStablePageForLocator(it) }
-                        ?: bookPaginator?.findStablePageForHref(resolutionBase, hrefForNavigation))
-                }
-                if (targetLocator == null && targetPage == null) return@launch
-
-                val destination = targetLocator
-                    ?: targetPage?.let { bookPaginator?.getLocatorForPage(it) }
-                destination?.let {
-                    onDestinationResolved(it, currentLocator, targetPage, it.toEpubJumpLocator(targetPage))
-                }
-                when {
-                    currentRenderMode == RenderMode.VERTICAL_SCROLL -> scrollToNativeLocator(
-                        destination,
-                        targetPage,
-                        destination?.chapterIndex
-                    )
-                    targetPage != null -> jumpToBookPage(targetPage, destination)
-                }
-            }
-        },
+        onInternalLinkClick = jumps::followFootnote,
         onDismiss = { navigation.activeFootnoteHtml = null }
     )
 }

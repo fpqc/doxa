@@ -1654,30 +1654,7 @@ internal fun EpubReaderHost(
         } else null
 
         val navigationLayers: @Composable BoxScope.(androidx.compose.ui.unit.Dp) -> Unit = { sliderBottomPadding ->
-            EpubFootnoteNavigationSheet(
-                navigation = navigation,
-                epubBook = epubBook,
-                chapters = chapters,
-                paginator = paginator,
-                scope = scope,
-                currentChapterIndex = currentChapterIndex,
-                currentRenderMode = currentRenderMode,
-                jumpToBookPage = { page, locator -> viewport.scrollPaginatedToJumpPage(page, locator) },
-                effectiveBg = effectiveBg,
-                effectiveText = effectiveText,
-                currentJumpLocator = { viewport.currentEpubJumpLocator() },
-                onDestinationResolved = { destination, currentOrigin, targetPage, jumpTarget ->
-                    lastKnownLocator = destination
-                    jumps.recordEpubJump(jumpTarget, currentOrigin)
-                },
-                scrollToNativeLocator = { locator, fallbackPage, fallbackChapterIndex ->
-                    viewport.requestNativeVerticalLocatorScroll(
-                        locator = locator,
-                        fallbackPage = fallbackPage,
-                        fallbackChapterIndex = fallbackChapterIndex
-                    )
-                },
-            )
+            EpubFootnoteNavigationSheet(jumps, effectiveBg, effectiveText)
 
             EpubReaderPageSliderLayer(
                 slider, jumps, paginatedJump, search, searchActions, scope, ::takeViewport, openChapters,

@@ -8,6 +8,8 @@ import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.LocatorConverter
 import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -29,6 +31,38 @@ internal class EpubBookJumps(
     private val clearPendingTtsRelocationState: (String) -> Unit,
 ) {
     private val chapters get() = epubBook.chapters
+
+    fun followFootnote(href: String) {
+        navigation.moves.launch(scope) {
+            val book = viewport.paginator as? BookPaginator ?: return@launch
+            val mode = viewport.currentRenderMode
+            val origin = viewport.currentEpubJumpLocator()
+            val currentChapterPath = chapters.getOrNull(viewport.currentChapterIndex)?.absPath.orEmpty()
+            val extractionBaseUrl = "file://${epubBook.extractionBasePath.trimEnd('/')}/"
+            // Preserve escapes through navigation. Decode only the comparison key.
+            val bookRelativeHref = href.removePrefix(extractionBaseUrl).trimStart('/')
+            val hrefPath = io.github.fpqc.doxa.epub.EpubFragmentLookup.resolveHref("", bookRelativeHref).first
+            val hasBookRootPath = chapters.any { chapter ->
+                chapter.absPath.trimStart('/') == hrefPath
+            }
+            val hrefForNavigation = if (hasBookRootPath) bookRelativeHref else href
+            val resolutionBase = if (hasBookRootPath) "" else currentChapterPath
+            val (targetLocator, targetPage) = resolve {
+                withContext(Dispatchers.IO) {
+                    val locator = book.findStableLocatorForHref(resolutionBase, hrefForNavigation)
+                    locator to (locator?.let { book.findStablePageForLocator(it) }
+                        ?: book.findStablePageForHref(resolutionBase, hrefForNavigation))
+                }
+            }
+            if (viewport.paginator !== book || viewport.currentRenderMode != mode) return@launch
+            if (targetLocator == null && targetPage == null) return@launch
+
+            val destination = targetLocator ?: targetPage?.let { book.getLocatorForPage(it) }
+            if (mode == RenderMode.PAGINATED && targetPage == null) return@launch
+            destination?.let { recordEpubJump(it.toEpubJumpLocator(targetPage), origin) }
+            viewport.land(this, mode, destination?.chapterIndex, targetPage, destination)
+        }
+    }
 
     fun overviewJump(page: Int) {
         navigation.moves.cancel()

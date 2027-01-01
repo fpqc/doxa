@@ -34,7 +34,8 @@ internal class EpubViewport(
     private val nativeVerticalLocation by state.nativeVerticalLocationState
     val nativeVerticalCurrentPage by state.nativeVerticalCurrentPageState
     private var lastKnownLocator by state.lastKnownLocatorState
-    private var currentChapterIndex by state.currentChapterIndexState
+    var currentChapterIndex by state.currentChapterIndexState
+        private set
     private var paginatedExplicitNavigationEpoch by state.paginatedExplicitNavigationEpochState
     private var paginatedExplicitNavigationAnchor by state.paginatedExplicitNavigationAnchorState
 
