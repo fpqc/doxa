@@ -74,6 +74,20 @@ class EpubPageInputTest {
         assertEquals(listOf(0, 2), requests)
     }
 
+    @Test fun searchSuppressesVolumeTurnsUntilClosedWithoutQueryingAudio() {
+        for (key in listOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            fun owns(enabled: Boolean, searching: Boolean) =
+                readerOwnsVolumeKey(key, volumeNavigationEnabled(enabled, searching), false) {
+                    if (searching) error("search must not query audio")
+                    false
+                }
+            assertTrue(owns(enabled = true, searching = false))
+            assertFalse(owns(enabled = true, searching = true))
+            assertTrue(owns(enabled = true, searching = false))
+            assertFalse(owns(enabled = false, searching = false))
+        }
+    }
+
     @Test fun musicChangesApplyOnTheNextVolumePress() {
         var active = false
         fun owns() = readerOwnsVolumeKey(KeyEvent.KEYCODE_VOLUME_DOWN, true, false) { active }

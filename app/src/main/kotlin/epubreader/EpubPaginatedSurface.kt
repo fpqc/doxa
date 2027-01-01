@@ -143,7 +143,7 @@ internal fun EpubRenderState.EpubPaginatedSurface(
                     rightToLeft = prefs.rightToLeftPagination,
                 )
                 if (action == EpubPageTap.Controls) focusManager.clearFocus()
-                if (prefs.volumeScrollEnabled && !searchSession.state.isSearchActive) {
+                if (volumeNavigationEnabled(prefs.volumeScrollEnabled, searchSession.state.isSearchActive)) {
                     containerFocusRequester.requestFocus()
                 }
                 if (action == EpubPageTap.Controls) {

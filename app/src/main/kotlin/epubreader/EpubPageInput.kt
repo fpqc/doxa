@@ -21,6 +21,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
+// The search field is a descendant. Preview receives its keys even after it gains focus.
+internal fun volumeNavigationEnabled(enabled: Boolean, searching: Boolean) = enabled && !searching
+
 /** Read the current page at key dispatch. No page-by-page subscription or music polling. */
 @Composable
 internal fun EpubRenderState.pageInput(
@@ -75,7 +78,7 @@ internal fun EpubRenderState.pageInput(
 
     return Modifier.focusRequester(focus).focusable()
         .volumeScrollHandler(
-            prefs.volumeScrollEnabled, mode, readingAloud, audio,
+            volumeNavigationEnabled(prefs.volumeScrollEnabled, searching), mode, readingAloud, audio,
             onVerticalStep = { scroll(vertical.volumeStep(it)) },
             onNextPage = { navigate(1) }, onPrevPage = { navigate(-1) },
         )

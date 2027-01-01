@@ -142,7 +142,7 @@ internal fun EpubRenderState.EpubVerticalSurface(
                 },
                 onTap = {
                     focusManager.clearFocus()
-                    if (prefs.volumeScrollEnabled && !searchState.isSearchActive) {
+                    if (volumeNavigationEnabled(prefs.volumeScrollEnabled, searchState.isSearchActive)) {
                         containerFocusRequester.requestFocus()
                     }
                     if (showBars || navigation.showFormatAdjustmentBars) {
