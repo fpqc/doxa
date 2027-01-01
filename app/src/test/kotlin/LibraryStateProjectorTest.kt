@@ -870,7 +870,7 @@ class LibraryStateProjectorTest {
         assertSame(alias, unshelved[1])
         val available = androidBooksAvailableForShelfAddition(all, shelves, "manual", AddBooksSource.ALL_BOOKS)
         assertEquals(listOf("first", "a", "b"), available.ids())
-        assertEquals(4, unrelatedReads)
+        assertEquals(0, unrelatedReads)
     }
 
     @Test

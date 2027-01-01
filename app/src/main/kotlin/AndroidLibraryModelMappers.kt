@@ -144,9 +144,16 @@ internal fun androidBooksAvailableForShelfAddition(
     if (allLibraryBooks.isEmpty()) return emptyList()
     val bookItemCache = SharedProjectionBookItemCache(maxEntries = allLibraryBooks.size)
     val androidBooksById = allLibraryBooks.associateBy { it.bookId }
-    val sharedShelves = shelves.map { shelf -> shelf.toSharedShelf(bookItemCache::map) }
+    // Shared policy reads only target membership and one source. Preserve
+    // its path-based de-duplication and the original Android rows on return.
+    val sharedShelves = shelves.mapNotNull { shelf ->
+        if (shelf.id != shelfId && !(source == AddBooksSource.UNSHELVED && shelf.id == "unshelved")) {
+            return@mapNotNull null
+        }
+        SharedShelf(shelf.id, shelf.name, shelf.type, bookItemCache.map(shelf.books))
+    }
     return booksAvailableForShelfAddition(
-        allLibraryBooks = bookItemCache.map(allLibraryBooks),
+        allLibraryBooks = if (source == AddBooksSource.ALL_BOOKS) bookItemCache.map(allLibraryBooks) else emptyList(),
         shelves = sharedShelves,
         shelfId = shelfId,
         source = source,
