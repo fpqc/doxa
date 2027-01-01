@@ -649,6 +649,29 @@ class MainViewModelTest {
     }
 
     @Test
+    fun lateReflowCannotOpenOverANewerUnresolvedNotification() = runTest(testDispatcher) {
+        val reflow = kotlinx.coroutines.CompletableDeferred<RecentFileItem?>()
+        val newer = kotlinx.coroutines.CompletableDeferred<RecentFileItem?>()
+        coEvery { anyConstructed<RecentFilesRepository>().getFileByBookId("pdf_reflow") } coAnswers {
+            reflow.await()
+        }
+        coEvery { anyConstructed<RecentFilesRepository>().getFileByBookId("newer") } coAnswers {
+            newer.await()
+        }
+        viewModel.generateAndImportReflowFile("pdf", mockk(), "paper", 4)
+        runCurrent()
+        viewModel.openTtsNotificationTarget("newer", null, null, null, null)
+        runCurrent()
+        reflow.complete(RecentFileItem("pdf_reflow", null, FileType.HTML, "paper", 1L))
+        runCurrent()
+        newer.complete(null)
+        runCurrent()
+        // A stale switch would look up the reflow again and steal the missing-book message.
+        coVerify(exactly = 1) { anyConstructed<RecentFilesRepository>().getFileByBookId("pdf_reflow") }
+        verify { mockApplication.getString(R.string.error_recent_item_not_found) }
+    }
+
+    @Test
     fun `a superseded folder lookup cannot delete the old row or post its banner`() =
         runTest(testDispatcher) {
             pauseFolderLookup(search = false) {

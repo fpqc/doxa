@@ -1520,38 +1520,34 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         pdfBookId: String,
         pdfUri: Uri,
         originalTitle: String,
-        autoOpenPage: Int? = null
+        autoOpenPage: Int
     ) {
         val reflowBookId = "${pdfBookId}_reflow"
-        val reader = _internalState.value.readerOpenId
+        val request = pendingOpens.begin()
         reflowRequests.launch {
+            if (!request.isCurrent()) return@launch
             val existing = bookStore.getFileByBookId(reflowBookId)
-            if (_internalState.value.readerOpenId != reader) return@launch
+            if (!request.isCurrent()) return@launch
             if (existing != null) {
-                if (autoOpenPage != null) switchToFileSeamlessly(existing, autoOpenPage)
-                else onRecentFileClicked(existing)
+                switchToFileSeamlessly(existing, autoOpenPage)
                 return@launch
             }
 
             // Generation writes its own HTML and library row. Waiting for it must never
             // lock out metadata parsing for unrelated imports.
             val result = reflowRequests.generate(appContext, pdfBookId, pdfUri, originalTitle)
-            if (_internalState.value.readerOpenId != reader) return@launch
-            if (result != null) {
-                if (autoOpenPage == null) return@launch
-                if (result != WorkInfo.State.SUCCEEDED) {
-                    showBanner(appContext.getString(R.string.error_text_view_generation_failed), true)
-                    return@launch
-                }
+            if (!request.isCurrent()) return@launch
+            if (result != null && result != WorkInfo.State.SUCCEEDED) {
+                showBanner(appContext.getString(R.string.error_text_view_generation_failed), true)
+                return@launch
             }
 
             // ReflowWorker commits the row before reporting success. It can also finish
             // and be pruned before the first work observation reaches us.
             val generated = bookStore.getFileByBookId(reflowBookId)
-            if (_internalState.value.readerOpenId != reader) return@launch
+            if (!request.isCurrent()) return@launch
             when {
-                generated != null && autoOpenPage != null -> switchToFileSeamlessly(generated, autoOpenPage)
-                generated != null -> return@launch
+                generated != null -> switchToFileSeamlessly(generated, autoOpenPage)
                 result == WorkInfo.State.SUCCEEDED ->
                     showBanner(appContext.getString(R.string.error_load_generated_text_view), true)
                 else -> showBanner(appContext.getString(R.string.error_text_view_generation_failed), true)
