@@ -40,8 +40,6 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.tween
 import io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle
@@ -135,10 +133,8 @@ import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
 import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
 import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.saveEpubRightToLeftPagination
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.protobuf.ProtoBuf
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderDrawer
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderScaffold
@@ -475,9 +471,8 @@ internal fun EpubReaderHost(
     }
 
     val drawerImages = remember(epubBook) { EpubDrawerImages(epubBook) }
-    val hideImages = prefs.hideImages
-    LaunchedEffect(drawerImages, drawerState.isOpen, hideImages) {
-        drawerImages.loadIfNeeded(drawerState.isOpen, hideImages)
+    val saveDrawerImage = key(readerCacheBookId) {
+        drawerImages.rememberImageSave(drawerState.isOpen, prefs.hideImages)
     }
 
     val currentChapterIndexState = rememberSaveable(epubBook.title) {
@@ -832,33 +827,6 @@ internal fun EpubReaderHost(
         speechSession.begin(request, if (syncSpeechOnTurn) visibleSpeechPosition() else null)
         scope.launch { startNativeSpeech(request) }
     }
-
-    var pendingImageDownload by remember { mutableStateOf<EpubReaderImageReference?>(null) }
-    val imageSaveLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("image/*"),
-        onResult = { uri ->
-            val image = pendingImageDownload
-            pendingImageDownload = null
-            if (uri != null && image != null) {
-                scope.launch {
-                    val saved = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val bytes = image.readDownloadBytes() ?: error("Image bytes are unavailable")
-                            context.contentResolver.openOutputStream(uri)?.use { output ->
-                                output.write(bytes)
-                            } ?: error("Could not open image destination")
-                        }.isSuccess
-                    }
-                    val message = if (saved) {
-                        context.getString(R.string.saved_image_message, image.suggestedDownloadFileName())
-                    } else {
-                        context.getString(R.string.error_save_image)
-                    }
-                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-    )
 
     val permissionStart = speechSession.permission
     val requestSpeechPermission = rememberSpeechPermissionRequest(permissionStart) {
@@ -1368,7 +1336,7 @@ internal fun EpubReaderHost(
                 chapters = chapters,
                 tableOfContents = epubBook.tableOfContents,
                 activeFragmentId = readingSection.fragment,
-                readerImages = drawerImages.visible(hideImages),
+                readerImages = drawerImages.visible(prefs.hideImages),
                 bookmarks = bookmarkIndex.bookmarks,
                 userHighlights = userHighlights,
                 currentChapterIndex = activeSection?.marker?.start?.sourceIndex ?: currentChapterIndex,
@@ -1391,10 +1359,7 @@ internal fun EpubReaderHost(
                 onTextTabClosed = { tabBookId -> viewModel.closeTab(tabBookId) },
                 onNewTextTab = { sheets.open(EpubSheet.NewTab) },
                 onNavigateToImage = { jumps.navigateToDrawerItem(it.chapterIndex, it) },
-                onDownloadImage = { image ->
-                    pendingImageDownload = image
-                    imageSaveLauncher.launch(image.suggestedDownloadFileName())
-                },
+                onDownloadImage = saveDrawerImage,
                 onNavigateToTocEntry = { tocIndex, _ ->
                     jumps.navigateToToc(tocIndex)
                 },

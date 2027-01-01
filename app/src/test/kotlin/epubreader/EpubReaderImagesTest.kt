@@ -17,6 +17,20 @@ class EpubReaderImagesTest {
     val temp = TemporaryFolder()
 
     @Test
+    fun pickerResultAfterRecreationResolvesOnlyTheRequestedImage() = runTest {
+        val root = temp.newFolder("picker")
+        val book = epubBook(root, listOf(chapter(path = "index.xhtml", title = "One")))
+        writeFile(root, "index.xhtml", """<img src="a.png"/><img src="b.png"/>""")
+        val original = EpubDrawerImages(book)
+        original.loadIfNeeded(open = true, hidden = false)
+        val requested = original.visible(false).last()
+        val recreated = EpubDrawerImages(book)
+        assertEquals(requested, recreated.resolveDownload(requested.id))
+        writeFile(root, "index.xhtml", """<img src="a.png"/><img src="changed.png"/>""")
+        assertEquals(null, recreated.resolveDownload(requested.id))
+    }
+
+    @Test
     fun drawerCanRevealImagesAfterOpeningHiddenAndHideThemAgain() = runTest {
         val root = temp.newFolder("visibility")
         val drawer = EpubDrawerImages(epubBook(root, listOf(chapter(path = "index.xhtml", title = "One"))))

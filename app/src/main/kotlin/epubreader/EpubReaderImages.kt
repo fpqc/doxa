@@ -75,6 +75,11 @@ internal class EpubDrawerImages(private val book: EpubBook) {
 
     fun visible(hidden: Boolean) = if (hidden) emptyList() else images.orEmpty()
 
+    suspend fun resolveDownload(id: String): EpubReaderImageReference? {
+        val candidates = images ?: withContext(Dispatchers.IO) { book.readerImageReferencesForDrawer() }
+        return candidates.firstOrNull { it.id == id }
+    }
+
     suspend fun loadIfNeeded(open: Boolean, hidden: Boolean) {
         if (!open || hidden || images != null) return
         images = withContext(Dispatchers.IO) { book.readerImageReferencesForDrawer() }
