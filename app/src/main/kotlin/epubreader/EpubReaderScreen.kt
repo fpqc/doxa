@@ -605,7 +605,6 @@ internal fun EpubReaderHost(
     }
 
     val summaryCacheManager = remember(context) { SummaryCacheManager(context) }
-    var showRecapPopup by remember { mutableStateOf(false) }
 
     val currentRenderModeState = remember(renderMode) { mutableStateOf(renderMode) }
     var currentRenderMode by currentRenderModeState
@@ -660,18 +659,15 @@ internal fun EpubReaderHost(
         }
     })
 
-    val showAiHubSheetState = remember { mutableStateOf(false) }
-    var showAiHubSheet by showAiHubSheetState
-    val summarizationResultState = remember { mutableStateOf<SummarizationResult?>(null) }
-    var summarizationResult by summarizationResultState
-    val isSummarizationLoadingState = remember { mutableStateOf(false) }
-    var isSummarizationLoading by isSummarizationLoadingState
-
-    val recapResultState = remember { mutableStateOf<SummarizationResult?>(null) }
-    var recapResult by recapResultState
-    val isRecapLoadingState = remember { mutableStateOf(false) }
-    var isRecapLoading by isRecapLoadingState
-    var recapProgressMessage by remember { mutableStateOf("") }
+    var showAiHubSheet by remember(bookId) { mutableStateOf(false) }
+    val summary = remember(bookId) { ReaderAiRequest() }
+    val recap = remember(bookId) { ReaderAiRequest() }
+    DisposableEffect(summary, recap) {
+        onDispose {
+            summary.clear()
+            recap.clear()
+        }
+    }
 
     // Declared before the searcher: search must scan the text the reader
     // actually renders, replacements included, or every occurrence ordinal
@@ -2085,31 +2081,13 @@ internal fun EpubReaderHost(
 
     val runRecap = { chapterIdx: Int, charLimit: Int ->
         showAiHubSheet = true
-        isRecapLoading = true
-        recapResult = null
-        recapProgressMessage = "Checking past chapters..."
-
-        scope.launch {
-
+        recap.start(scope, revealOnFirstChunk = true) { emit ->
             executeRecapLogic(
-                epubBook = epubBook,
-                chapterIndex = chapterIdx,
-                characterLimit = charLimit,
-                summaryCacheManager = summaryCacheManager,
-                paginator = paginator,
-                context = context,
-                onProgressUpdate = { recapProgressMessage = it },
-                onResultUpdate = { chunk ->
-                    isRecapLoading = false
-                    val current = recapResult?.summary ?: ""
-                    recapResult = SummarizationResult(
-                        summary = current + chunk,
-                    )
-                },
-                onError = { error ->
-                    recapResult = SummarizationResult(error = error)
-                },
-                onFinish = { isRecapLoading = false }
+                epubBook, chapterIdx, charLimit, summaryCacheManager, paginator, context,
+                onProgressUpdate = {},
+                onResultUpdate = { emit(SummarizationResult(summary = it)) },
+                onError = { emit(SummarizationResult(error = it)) },
+                onFinish = {},
             )
         }
     }
@@ -3067,7 +3045,6 @@ internal fun EpubReaderHost(
             onDictionaryLookupFn = { p0 -> onDictionaryLookup(p0) },
             onHighlightColorChangeFn = onHighlightColorChange,
             onHighlightStyleChangeFn = onHighlightStyleChange,
-            runRecapFn = { p0, p1 -> runRecap(p0, p1) },
         )
     }
 
@@ -3163,143 +3140,41 @@ internal fun EpubReaderHost(
             }
         }
 
-        fun generateSummaryFromPlainChapter(chapterIndex: Int?, force: Boolean) {
-            scope.launch {
-                val resolvedChapterIndex = chapterIndex
-                if (resolvedChapterIndex == null) {
-                    summarizationResult =
-                        SummarizationResult(error = context.getString(R.string.error_could_not_determine_chapter))
-                    isSummarizationLoading = false
-                    return@launch
-                }
-
-                val cached = if (!force) summaryCacheManager.getSummary(
-                    epubBook.title,
-                    resolvedChapterIndex
-                ) else null
-                if (cached != null) {
-                    summarizationResult = SummarizationResult(summary = cached, isCacheHit = true)
-                    isSummarizationLoading = false
-                    return@launch
-                }
-
-                val text = paginator?.getPlainTextForChapter(resolvedChapterIndex)
-                if (!text.isNullOrBlank()) {
-                    val finalSummaryBuilder = StringBuilder()
-                    summarizeBookContent(
-                        content = text,
-                        context = context,
-                        onUpdate = { chunk ->
-                            finalSummaryBuilder.append(chunk)
-                            val currentSummary = summarizationResult?.summary ?: ""
-                            summarizationResult = SummarizationResult(
-                                summary = currentSummary + chunk,
-                            )
-                        },
-                        onError = { error ->
-                            summarizationResult = SummarizationResult(error = error)
-                        },
-                        onFinish = {
-                            isSummarizationLoading = false
-                            val fullSummary = finalSummaryBuilder.toString()
-                            if (fullSummary.isNotBlank()) {
-                                val chapterTitle =
-                                    chapters.getOrNull(resolvedChapterIndex)?.title
-                                        ?: context.getString(R.string.chapter_number_format, resolvedChapterIndex + 1)
-                                summaryCacheManager.saveSummary(
-                                    epubBook.title,
-                                    resolvedChapterIndex,
-                                    chapterTitle,
-                                    fullSummary
-                                )
-                            }
-                        }
-                    )
-                } else {
-                    summarizationResult =
-                        SummarizationResult(error = context.getString(R.string.error_could_not_get_chapter_content))
-                    isSummarizationLoading = false
-                }
-            }
-        }
-
         val handleGenerateSummary: (Boolean) -> Unit = { force ->
             showAiHubSheet = true
-            isSummarizationLoading = true
-            summarizationResult = null
-            when (currentRenderMode) {
-                RenderMode.VERTICAL_SCROLL -> {
-                    generateSummaryFromPlainChapter(
-                        currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex,
-                        force
-                    )
+            val index = when (currentRenderMode) {
+                RenderMode.VERTICAL_SCROLL -> currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex
+                RenderMode.PAGINATED -> (paginator as? BookPaginator)?.findChapterIndexForPage(currentSpreadFirstBookPage())
+            }
+            val source = paginator
+            summary.start(scope, save = { text ->
+                if (index != null) {
+                    val title = chapters.getOrNull(index)?.title ?: context.getString(R.string.chapter_number_format, index + 1)
+                    withContext(Dispatchers.IO) { summaryCacheManager.saveSummary(epubBook.title, index, title, text) }
                 }
-
-                RenderMode.PAGINATED -> {
-                    scope.launch {
-                        val currentPage = currentSpreadFirstBookPage()
-                        val chapterIndex =
-                            (paginator as? BookPaginator)?.findChapterIndexForPage(currentPage)
-
-                        Timber.tag("POS_DIAG")
-                            .d("handleGenerateSummary (Paginated): currentPage=$currentPage -> resolved chapterIndex=$chapterIndex")
-
-                        if (chapterIndex != null) {
-                            val cached = if (!force) summaryCacheManager.getSummary(
-                                epubBook.title,
-                                chapterIndex
-                            ) else null
-                            if (cached != null) {
-                                summarizationResult =
-                                    SummarizationResult(summary = cached, isCacheHit = true)
-                                isSummarizationLoading = false
-                                return@launch
-                            }
-
-                            val text = paginator?.getPlainTextForChapter(chapterIndex)
-                            if (!text.isNullOrBlank()) {
-                                val finalSummaryBuilder = StringBuilder()
-                                summarizeBookContent(
-                                    content = text,
-                                    context = context,
-                                    onUpdate = { chunk ->
-                                        finalSummaryBuilder.append(chunk)
-                                        val currentSummary = summarizationResult?.summary ?: ""
-                                        summarizationResult = SummarizationResult(
-                                            summary = currentSummary + chunk,
-                                        )
-                                    },
-                                    onError = { error ->
-                                        summarizationResult =
-                                            SummarizationResult(error = error)
-                                    },
-                                    onFinish = {
-                                        isSummarizationLoading = false
-                                        val fullSummary = finalSummaryBuilder.toString()
-                                        if (fullSummary.isNotBlank()) {
-                                            val chapterTitle =
-                                                chapters.getOrNull(chapterIndex)?.title
-                                                    ?: context.getString(R.string.chapter_number_format, chapterIndex + 1)
-                                            summaryCacheManager.saveSummary(
-                                                epubBook.title,
-                                                chapterIndex,
-                                                chapterTitle,
-                                                fullSummary
-                                            )
-                                        }
-                                    })
-                            } else {
-                                summarizationResult =
-                                    SummarizationResult(error = context.getString(R.string.error_could_not_get_chapter_content))
-                                isSummarizationLoading = false
-                            }
-                        } else {
-                            summarizationResult =
-                                SummarizationResult(error = context.getString(R.string.error_could_not_determine_chapter))
-                            isSummarizationLoading = false
-                        }
-                    }
+            }) { emit ->
+                if (index == null) {
+                    emit(SummarizationResult(error = context.getString(R.string.error_could_not_determine_chapter)))
+                    return@start
                 }
+                val cached = if (force) null else withContext(Dispatchers.IO) {
+                    summaryCacheManager.getSummary(epubBook.title, index)
+                }
+                if (cached != null) {
+                    emit(SummarizationResult(summary = cached, isCacheHit = true))
+                    return@start
+                }
+                val text = withContext(Dispatchers.IO) { source?.getPlainTextForChapter(index) }
+                if (text.isNullOrBlank()) {
+                    emit(SummarizationResult(error = context.getString(R.string.error_could_not_get_chapter_content)))
+                    return@start
+                }
+                summarizeBookContent(
+                    text, context,
+                    onUpdate = { emit(SummarizationResult(summary = it)) },
+                    onError = { emit(SummarizationResult(error = it)) },
+                    onFinish = {},
+                )
             }
         }
 
@@ -4345,10 +4220,10 @@ internal fun EpubReaderHost(
                 EpubReaderAiOverlays(
                     bookTitle = epubBook.title,
                     summaryCacheManager = summaryCacheManager,
-                    summarizationResult = summarizationResult,
-                    isSummarizationLoading = isSummarizationLoading,
-                    recapResult = recapResult,
-                    isRecapLoading = isRecapLoading,
+                    summarizationResult = summary.result,
+                    isSummarizationLoading = summary.loading,
+                    recapResult = recap.result,
+                    isRecapLoading = recap.loading,
                     showAiDefinitionPopup = dictTools.showAiDefinitionPopup,
                     selectedTextForAi = dictTools.selectedTextForAi,
                     aiDefinitionResult = dictTools.aiDefinitionResult,
@@ -4381,8 +4256,8 @@ internal fun EpubReaderHost(
                     onGenerateSummary = handleGenerateSummary,
                     onGenerateRecap = handleGenerateRecap,
                     onDismissAiHub = { showAiHubSheet = false },
-                    onClearSummary = { summarizationResult = null },
-                    onClearRecap = { recapResult = null }
+                    onClearSummary = summary::clear,
+                    onClearRecap = recap::clear
                 )
 
                 if (navigation.isNavigatingToPosition && currentRenderMode == RenderMode.PAGINATED && !searchState.isSearchActive) {

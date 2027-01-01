@@ -148,7 +148,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     onDictionaryLookupFn: (String)->Unit,
     onHighlightColorChangeFn: (UserHighlight, Int) -> Unit,
     onHighlightStyleChangeFn: (UserHighlight, HighlightStyle) -> Unit,
-    runRecapFn: (Int, Int) -> Unit,
 ) {
     val assets = androidx.compose.ui.platform.LocalContext.current.assets
     val activeFont = remember(format.font, format.customPath, assets) {
@@ -188,7 +187,6 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     val onSearchLookup: (String)->Unit = { p0 -> onSearchLookupFn(p0) }
     val onTranslateLookup: (String)->Unit = { p0 -> onTranslateLookupFn(p0) }
     val onDictionaryLookup: (String)->Unit = { p0 -> onDictionaryLookupFn(p0) }
-    val runRecap: (Int, Int) -> Unit = { p0, p1 -> runRecapFn(p0, p1) }
 
     /**
      * Writes back locators that a paginated surface corrected in place.
