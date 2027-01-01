@@ -8598,82 +8598,23 @@ private fun PdfViewerPaginationPage(
     val diagPaneContext = "pane=${surfaceState.paneBookId ?: "solo"} session=${surfaceState.paneSessionId}"
     val boxMaxWidthFloat = paginationPageState.boxMaxWidth.toFloat()
     val boxMaxHeightFloat = paginationPageState.boxMaxHeight.toFloat()
-    val stablePdfDocument = paginationPageState.stablePdfDocument
-    val stylusButtonHovering = paginationPageState.stylusButtonHovering
-    val richTextController = surfaceState.richTextController
     val selectedTool = surfaceState.selectedTool.value
     val density = surfaceState.density.value
-    val searchState = surfaceState.searchState
     val activeTheme = surfaceState.activeTheme.value
     val pdfSpreadSettings = surfaceState.pdfSpreadSettings
     val totalDisplayPages = surfaceState.totalDisplayPages
     val pagerState = surfaceState.pagerState
     val coroutineScope = surfaceState.coroutineScope
-    var isEditMode by surfaceState.isEditMode
-    val startTtsWithPermissionCheck = surfaceState.startTtsWithPermissionCheck
-    val onBookmarkClick = surfaceState.onBookmarkClick
-    val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
-    val isHighlighterSnapEnabled = surfaceState.isHighlighterSnapEnabled
-    var pdfDocument by surfaceState.pdfDocument
-    var totalPages by surfaceState.totalPages
     var tapToNavigateEnabled by surfaceState.tapToNavigateEnabled
     var currentPageScale by surfaceState.currentPageScale
     var isScrollLocked by surfaceState.isScrollLocked
     var rightToLeftPagination by surfaceState.rightToLeftPagination
-    // Keep the fitted sheet mounted throughout zoom. Pager and tap handlers
-    // independently decide whether the reader may turn the page.
     val realisticPageTurnActive = pageTurnAnimationEnabled
     val pagePaperColor = pdfPaginatedPagePaperColor(activeTheme)
-    val textBoxes = surfaceState.textBoxes
-    var paginationDraggingBoxId by surfaceState.paginationDraggingBoxId
     val isDrawingActive = surfaceState.isDrawingActive
-    var currentActiveScale by surfaceState.currentActiveScale
-    var currentActiveOffset by surfaceState.currentActiveOffset
     var showVerticalPageGap by surfaceState.showVerticalPageGap
-    val visibleUserHighlightsByPage = surfaceState.visibleUserHighlightsByPage
-    val visibleTextBoxesByPage = surfaceState.textBoxSurfaceState.data.value.byPage
-    val onDictionaryLookupStable = surfaceState.onDictionaryLookupStable
-    val onTranslateTextStable = surfaceState.onTranslateTextStable
-    val onSearchTextStable = surfaceState.onSearchTextStable
-    val onInternalLinkNav = surfaceState.onInternalLinkNav
-    val onToggleBookmark = surfaceState.onToggleBookmark
-    val drawingState = surfaceState.drawingState
-    var selectedTextBoxId by surfaceState.selectedTextBoxId
     val displayPageRatios = surfaceState.displayPageRatios
-    val onHighlightAdd = surfaceState.onHighlightAdd
-    val onHighlightUpdate = surfaceState.onHighlightUpdate
-    val onHighlightDelete = surfaceState.onHighlightDelete
-    val onNoteRequested = surfaceState.onNoteRequested
-    var bookmarks by surfaceState.bookmarks
-    var searchHighlightTarget by surfaceState.searchHighlightTarget
-    val allAnnotationsProvider = surfaceState.allAnnotationsProvider
-    val currentStrokeWidth = surfaceState.currentStrokeWidth
-    val currentEraserStrokeWidth = surfaceState.currentEraserStrokeWidth
-    var virtualPages by surfaceState.virtualPages
-    var globalTextureTransparency by surfaceState.globalTextureTransparency
-    var excludeImages by surfaceState.excludeImages
-    var reverseColorMode by surfaceState.reverseColorMode
-    var customHighlightColors by surfaceState.customHighlightColors
-    var ttsDisplayPageIndex by surfaceState.ttsDisplayPageIndex
-    var ttsHighlightData by surfaceState.ttsHighlightData
-    var searchHighlightMode by surfaceState.searchHighlightMode
-    var showAllTextHighlights by surfaceState.showAllTextHighlights
-    var showPageNumberOverlay by surfaceState.showPageNumberOverlay
-    var lockedState by surfaceState.lockedState
-    var isStylusOnlyMode by surfaceState.isStylusOnlyMode
-    var isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
-    var clickedLinkUrl by surfaceState.clickedLinkUrl
-    var paginationOriginalRelSize by surfaceState.paginationOriginalRelSize
-    var paginationDraggingSize by surfaceState.paginationDraggingSize
-    var paginationDragPageHeight by surfaceState.paginationDragPageHeight
-    var paginationDraggingOffset by surfaceState.paginationDraggingOffset
-    var highlightColorPickerInitialSlot by surfaceState.highlightColorPickerInitialSlot
-    var showHighlightColorPicker by surfaceState.showHighlightColorPicker
-    val onSingleTapStable = surfaceState.onSingleTapStable
     val paginationDisplayPageForPagerPage = surfaceState.paginationDisplayPageForPagerPage
-    val animatePaginationToDisplayPage = surfaceState.animatePaginationToDisplayPage
-    val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
-    val detectSpeechBubblesForPage = surfaceState.detectSpeechBubblesForPage
     val onPaginationPreSingleTap: (Offset, Float) -> Boolean = { tapOffset, pageLeft ->
         val canTurnPagesByTap = tapToNavigateEnabled &&
             !pdfInkOwnsPageGesture(isDrawingActive, selectedTool) &&
@@ -8724,7 +8665,6 @@ private fun PdfViewerPaginationPage(
     val useSharedSpreadZoom = spreadPageIndices.size > 1
     val spreadPageGap = if (showVerticalPageGap) 8.dp else 0.dp
     val spreadPageGapPx = with(density) { spreadPageGap.toPx() }
-    val spreadPageCount = spreadPageIndices.size
     // The pager mirror the curl has to cancel: reverseLayout plus the extra
     // placeRelative flip an Rtl host applies. See sharedPaginatedPagerRightToLeft.
     val pagerRightToLeft = sharedPaginatedPagerRightToLeft(
@@ -8784,6 +8724,15 @@ private fun PdfViewerPaginationPage(
     } else {
         Modifier
     }
+    val layoutRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val sheets = remember(spreadPageIndices, paginationPageState, spreadPageGapPx, layoutRtl, displayPageRatios.values) {
+        pdfSpreadSheets(
+            spreadPageIndices, boxMaxWidthFloat, boxMaxHeightFloat, spreadPageGapPx, layoutRtl, displayPageRatios::get
+        )
+    }
+    val drag = remember(paginationPageState, spreadPageGapPx, layoutRtl, pagerRightToLeft) {
+        PdfPaginationDrag(paginationPageState, spreadPageGapPx, layoutRtl, pagerRightToLeft)
+    }
     Row(
         modifier = Modifier
             .then(turnSlotModifier)
@@ -8808,25 +8757,108 @@ private fun PdfViewerPaginationPage(
     ) {
         spreadPageIndices.forEach { pageIndex ->
             key(pageIndex) {
-                val spreadPageWidth = if (spreadPageCount > 1) {
-                    val pageAspectRatio = displayPageRatios[pageIndex]
-                    with(density) {
-                        pdfSpreadPageSlotWidth(
-                            containerWidth = boxMaxWidthFloat,
-                            containerHeight = boxMaxHeightFloat,
-                            pageGap = spreadPageGapPx,
-                            spreadPageCount = spreadPageCount,
-                            pageAspectRatio = pageAspectRatio
-                        ).toDp()
-                    }
-                } else {
-                    with(density) { boxMaxWidthFloat.toDp() }
-                }
+                PdfPaginationSlot(
+                    paginationPageState, pageIndex, sheets.getValue(pageIndex), useSharedSpreadZoom,
+                    isActivePagerPage, isVisiblePage, realisticPageTurnActive, turnPageOffset,
+                    turnSheetModifier, onTextBoxCreateAt, onPaginationPreSingleTap, drag
+                )
+            }
+        }
+    }
+}
+
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+private fun PdfPaginationSlot(
+    paginationPageState: PdfViewerPaginationPageState,
+    pageIndex: Int,
+    sheet: Rect,
+    useSharedSpreadZoom: Boolean,
+    isActivePagerPage: Boolean,
+    isVisiblePage: Boolean,
+    realisticPageTurnActive: Boolean,
+    turnPageOffset: Float,
+    turnSheetModifier: Modifier,
+    onTextBoxCreateAt: (Int, Float, Float) -> Unit,
+    onPaginationPreSingleTap: (Offset, Float) -> Boolean,
+    drag: PdfPaginationDrag,
+) {
+    val surfaceState = paginationPageState.surfaceState
+    val diagPaneContext = "pane=${surfaceState.paneBookId ?: "solo"} session=${surfaceState.paneSessionId}"
+    val boxMaxWidthFloat = paginationPageState.boxMaxWidth.toFloat()
+    val boxMaxHeightFloat = paginationPageState.boxMaxHeight.toFloat()
+    val stablePdfDocument = paginationPageState.stablePdfDocument
+    val stylusButtonHovering = paginationPageState.stylusButtonHovering
+    val richTextController = surfaceState.richTextController
+    val selectedTool = surfaceState.selectedTool.value
+    val density = surfaceState.density.value
+    val searchState = surfaceState.searchState
+    val activeTheme = surfaceState.activeTheme.value
+    val pdfSpreadSettings = surfaceState.pdfSpreadSettings
+    val totalDisplayPages = surfaceState.totalDisplayPages
+    val pagerState = surfaceState.pagerState
+    val coroutineScope = surfaceState.coroutineScope
+    var isEditMode by surfaceState.isEditMode
+    val startTtsWithPermissionCheck = surfaceState.startTtsWithPermissionCheck
+    val onBookmarkClick = surfaceState.onBookmarkClick
+    val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
+    val isHighlighterSnapEnabled = surfaceState.isHighlighterSnapEnabled
+    var pdfDocument by surfaceState.pdfDocument
+    var totalPages by surfaceState.totalPages
+    var currentPageScale by surfaceState.currentPageScale
+    var isScrollLocked by surfaceState.isScrollLocked
+    val textBoxes = surfaceState.textBoxes
+    var paginationDraggingBoxId by surfaceState.paginationDraggingBoxId
+    val isDrawingActive = surfaceState.isDrawingActive
+    var currentActiveScale by surfaceState.currentActiveScale
+    var currentActiveOffset by surfaceState.currentActiveOffset
+    val visibleUserHighlightsByPage = surfaceState.visibleUserHighlightsByPage
+    val visibleTextBoxesByPage = surfaceState.textBoxSurfaceState.data.value.byPage
+    val onDictionaryLookupStable = surfaceState.onDictionaryLookupStable
+    val onTranslateTextStable = surfaceState.onTranslateTextStable
+    val onSearchTextStable = surfaceState.onSearchTextStable
+    val onInternalLinkNav = surfaceState.onInternalLinkNav
+    val onToggleBookmark = surfaceState.onToggleBookmark
+    val drawingState = surfaceState.drawingState
+    var selectedTextBoxId by surfaceState.selectedTextBoxId
+    val displayPageRatios = surfaceState.displayPageRatios
+    val onHighlightAdd = surfaceState.onHighlightAdd
+    val onHighlightUpdate = surfaceState.onHighlightUpdate
+    val onHighlightDelete = surfaceState.onHighlightDelete
+    val onNoteRequested = surfaceState.onNoteRequested
+    var bookmarks by surfaceState.bookmarks
+    var searchHighlightTarget by surfaceState.searchHighlightTarget
+    val allAnnotationsProvider = surfaceState.allAnnotationsProvider
+    val currentStrokeWidth = surfaceState.currentStrokeWidth
+    val currentEraserStrokeWidth = surfaceState.currentEraserStrokeWidth
+    var virtualPages by surfaceState.virtualPages
+    var globalTextureTransparency by surfaceState.globalTextureTransparency
+    var excludeImages by surfaceState.excludeImages
+    var reverseColorMode by surfaceState.reverseColorMode
+    var customHighlightColors by surfaceState.customHighlightColors
+    var ttsDisplayPageIndex by surfaceState.ttsDisplayPageIndex
+    var ttsHighlightData by surfaceState.ttsHighlightData
+    var searchHighlightMode by surfaceState.searchHighlightMode
+    var showAllTextHighlights by surfaceState.showAllTextHighlights
+    var showPageNumberOverlay by surfaceState.showPageNumberOverlay
+    var lockedState by surfaceState.lockedState
+    var isStylusOnlyMode by surfaceState.isStylusOnlyMode
+    var isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
+    var clickedLinkUrl by surfaceState.clickedLinkUrl
+    var highlightColorPickerInitialSlot by surfaceState.highlightColorPickerInitialSlot
+    var showHighlightColorPicker by surfaceState.showHighlightColorPicker
+    val onSingleTapStable = surfaceState.onSingleTapStable
+    val animatePaginationToDisplayPage = surfaceState.animatePaginationToDisplayPage
+    val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
+    val detectSpeechBubblesForPage = surfaceState.detectSpeechBubblesForPage
+    val spreadPageWidth = with(density) {
+        if (useSharedSpreadZoom) sheet.width.toDp() else boxMaxWidthFloat.toDp()
+    }
                 // Fold the drawn page, not the slot: each display page uses its own
                 // aspect ratio, so mixed page sizes turn with their own fitted rect.
                 // A resting single page needs the full viewport for pan, zoom and hit testing.
                 // Only fit its sheet while curling. Spreads have a separate row camera.
-                val turnSheetSize = if (realisticPageTurnActive && (spreadPageCount > 1 || turnPageOffset != 0f)) {
+                val turnSheetSize = if (realisticPageTurnActive && (useSharedSpreadZoom || turnPageOffset != 0f)) {
                     pdfPaginationTurnSheetSize(
                         availableWidth = spreadPageWidth,
                         availableHeight = with(density) { boxMaxHeightFloat.toDp() },
@@ -8847,8 +8879,6 @@ private fun PdfViewerPaginationPage(
                     ?: emptyList()
             }
         }
-
-
     val virtualPage =
         if (virtualPages.isNotEmpty()) virtualPages.getOrNull(
             pageIndex
@@ -8901,46 +8931,32 @@ private fun PdfViewerPaginationPage(
         }
     }
 
-    // 2-page spread: report the shared Row camera plus this slot's placement
-    // so the page's high-res tiles track the real viewport under pan/zoom.
-    // The zoom transform lives on the Row's graphicsLayer (scale about the Row
-    // center + translation); slot geometry mirrors the Row's
-    // spacedBy(gap, CenterHorizontally) layout, and the slot fills the Row
-    // height so pageTopInRow = 0. A provider on purpose: the camera state is
-    // read inside the page's tile snapshotFlow instead of recomposing the page
-    // on every pan/zoom frame.
-    val spreadSlotIndex = spreadPageIndices.indexOf(pageIndex)
+    // Resolve the camera in the page's tile snapshotFlow, not at composition time.
     val spreadCameraProvider: (() -> PdfSpreadCameraContext?)? =
-        if (useSharedSpreadZoom && spreadSlotIndex >= 0) {
+        if (useSharedSpreadZoom) {
             {
-                val slotWidths = spreadPageIndices.map { displayIndex ->
-                    pdfSpreadPageSlotWidth(
-                        containerWidth = boxMaxWidthFloat,
-                        containerHeight = boxMaxHeightFloat,
-                        pageGap = spreadPageGapPx,
-                        spreadPageCount = spreadPageCount,
-                        pageAspectRatio = displayPageRatios[displayIndex]
-                    )
-                }
-                val contentLeft = (
-                    boxMaxWidthFloat -
-                        (slotWidths.sum() + spreadPageGapPx * (spreadPageCount - 1))
-                    ) / 2f
                 PdfSpreadCameraContext(
                     scale = currentActiveScale,
                     offset = currentActiveOffset,
                     rowWidth = boxMaxWidthFloat,
                     rowHeight = boxMaxHeightFloat,
-                    pageLeftInRow = contentLeft +
-                        slotWidths.take(spreadSlotIndex).sum() +
-                        spreadPageGapPx * spreadSlotIndex,
+                    pageLeftInRow = sheet.left,
                     pageTopInRow = 0f,
                 )
             }
-        } else {
-            null
-        }
+        } else null
 
+    val turn: (Int) -> Unit = { direction ->
+        coroutineScope.launch {
+            val current = currentPaginationDisplayPage()
+            val targetPage = if (direction > 0) {
+                PdfSpreadLayout.nextPageIndex(current, totalDisplayPages, pdfSpreadSettings)
+            } else {
+                PdfSpreadLayout.previousPageIndex(current, totalDisplayPages, pdfSpreadSettings)
+            }
+            animatePaginationToDisplayPage(targetPage)
+        }
+    }
     PdfPageComposable(
         pdfDocument = stablePdfDocument,
         documentKey = activeDocumentRenderKey,
@@ -8981,7 +8997,7 @@ private fun PdfViewerPaginationPage(
         modifier = turnSheetModifier.then(
             when {
                 turnSheetSize != null -> Modifier.size(turnSheetSize)
-                spreadPageIndices.size > 1 -> Modifier.width(spreadPageWidth).fillMaxHeight()
+                useSharedSpreadZoom -> Modifier.width(spreadPageWidth).fillMaxHeight()
                 else -> Modifier.fillMaxSize()
             }
         ),
@@ -9040,18 +9056,7 @@ private fun PdfViewerPaginationPage(
         onDetectBubbles = { sourcePageIndex, bitmap ->
             detectSpeechBubblesForPage(sourcePageIndex, bitmap)
         },
-
-        onTwoFingerSwipe = { direction ->
-            coroutineScope.launch {
-                val current = currentPaginationDisplayPage()
-                val targetPage = if (direction > 0) {
-                    PdfSpreadLayout.nextPageIndex(current, totalDisplayPages, pdfSpreadSettings)
-                } else {
-                    PdfSpreadLayout.previousPageIndex(current, totalDisplayPages, pdfSpreadSettings)
-                }
-                animatePaginationToDisplayPage(targetPage)
-            }
-        },
+        onTwoFingerSwipe = turn,
         richTextController = richTextController,
         isStylusOnlyMode = isStylusOnlyMode,
         stylusButtonHovering = stylusButtonHovering,
@@ -9086,170 +9091,145 @@ private fun PdfViewerPaginationPage(
         textBoxState = surfaceState.textBoxSurfaceState,
         onTextBoxMenuAction = surfaceState.onTextBoxMenuAction,
         draggingBoxId = paginationDraggingBoxId,
-        onTextBoxDragStart = { box, _, _ ->
-            Timber.tag("PdfTextBoxDebug").d("Pagination onTextBoxDragStart [ID: ${box.id}] initialized")
-            val pageAspectRatio = displayPageRatios[pageIndex]
-
-            val containerWidthPx = paginationPageState.boxMaxWidth
-            val containerHeightPx = paginationPageState.boxMaxHeight
-
-            var renderedWidthInt = containerWidthPx
-            var renderedHeightInt = (renderedWidthInt / pageAspectRatio).toInt()
-            if (renderedHeightInt > containerHeightPx) {
-                renderedHeightInt = containerHeightPx
-                renderedWidthInt = (renderedHeightInt * pageAspectRatio).toInt()
-            }
-
-            val renderedWidth = renderedWidthInt.toFloat()
-            val renderedHeight = renderedHeightInt.toFloat()
-
-            val offsetX = (containerWidthPx - renderedWidth) / 2f
-            val offsetY = (containerHeightPx - renderedHeight) / 2f
-
-            paginationDraggingBoxId = box.id
-            paginationOriginalRelSize = Size(box.relativeBounds.width, box.relativeBounds.height)
-
-            paginationDraggingSize = Size(
-                box.relativeBounds.width * renderedWidth,
-                box.relativeBounds.height * renderedHeight
-            )
-            paginationDragPageHeight = renderedHeight
-
-            val baseBoxLeft = offsetX + (box.relativeBounds.left * renderedWidth)
-            val baseBoxTop = offsetY + (box.relativeBounds.top * renderedHeight)
-            val centerX = containerWidthPx / 2f
-            val centerY = containerHeightPx / 2f
-            val screenX = (baseBoxLeft - centerX) * currentActiveScale + centerX + currentActiveOffset.x
-            val screenY = (baseBoxTop - centerY) * currentActiveScale + centerY + currentActiveOffset.y
-
-            paginationDraggingOffset = Offset(screenX, screenY)
-        },
-        onTextBoxDrag = { dragDelta ->
-            Timber.tag("PdfTextBoxDebug").v("Pagination onTextBoxDrag delta=$dragDelta | currentOffset=$paginationDraggingOffset")
-            paginationDraggingOffset += dragDelta
-
-            val edgeThreshold = 60f
-            val screenWidth = paginationPageState.boxMaxWidth.toFloat()
-
-            val isMovingLeft = dragDelta.x < 0
-            val isMovingRight = dragDelta.x > 0
-
-            if (paginationDraggingOffset.x < edgeThreshold && isMovingLeft) {
-                coroutineScope.launch {
-                    if (pagerState.currentPage > 0 && !pagerState.isScrollInProgress) {
-                        pagerState.animateScrollToPage(pagerState.currentPage - 1)
-                    }
-                }
-            } else if (paginationDraggingOffset.x + paginationDraggingSize.width > screenWidth - edgeThreshold && isMovingRight) {
-                coroutineScope.launch {
-                    if (pagerState.currentPage < pagerState.pageCount - 1 && !pagerState.isScrollInProgress) {
-                        pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                    }
-                }
-            }
-        },
-        onTextBoxDragEnd = {
-            Timber.tag("PdfTextBoxDebug").d("Pagination onTextBoxDragEnd called [ID: $paginationDraggingBoxId] | EndOffset=$paginationDraggingOffset")
-            val boxId = paginationDraggingBoxId
-            if (boxId != null) {
-                coroutineScope.launch {
-                    val currentSpreadPageIndices = PdfSpreadLayout.visiblePageIndices(
-                        pageIndex = currentPaginationDisplayPage(),
-                        pageCount = totalDisplayPages,
-                        settings = pdfSpreadSettings
-                    )
-                    val targetPage = if (pageIndex in currentSpreadPageIndices) {
-                        pageIndex
-                    } else {
-                        currentSpreadPageIndices.firstOrNull() ?: currentPaginationDisplayPage()
-                    }
-                    val pageAspectRatio = displayPageRatios[targetPage]
-
-                    val containerWidthPx = paginationPageState.boxMaxWidth
-                    val containerHeightPx = paginationPageState.boxMaxHeight
-
-                    var renderedWidthInt = containerWidthPx
-                    var renderedHeightInt = (renderedWidthInt / pageAspectRatio).toInt()
-                    if (renderedHeightInt > containerHeightPx) {
-                        renderedHeightInt = containerHeightPx
-                        renderedWidthInt = (renderedHeightInt * pageAspectRatio).toInt()
-                    }
-
-                    val renderedWidth = renderedWidthInt.toFloat()
-                    val renderedHeight = renderedHeightInt.toFloat()
-                    val offsetX = (containerWidthPx - renderedWidth) / 2f
-                    val offsetY = (containerHeightPx - renderedHeight) / 2f
-
-                    val paddingPx = with(density) { 14.dp.toPx() }
-                    val padRelX = if (renderedWidth > 0) paddingPx / renderedWidth else 0f
-                    val padRelY = if (renderedHeight > 0) paddingPx / renderedHeight else 0f
-
-                    val relW = paginationOriginalRelSize.width
-                    val relH = paginationOriginalRelSize.height
-
-                    val centerX = containerWidthPx / 2f
-                    val centerY = containerHeightPx / 2f
-
-                    val unzoomedX = (paginationDraggingOffset.x - currentActiveOffset.x - centerX) / currentActiveScale + centerX
-                    val unzoomedY = (paginationDraggingOffset.y - currentActiveOffset.y - centerY) / currentActiveScale + centerY
-
-                    val rawRelX = (unzoomedX - offsetX) / renderedWidth
-                    val rawRelY = (unzoomedY - offsetY) / renderedHeight
-
-                    val maxRelX = (1f - relW - padRelX).coerceAtLeast(padRelX)
-                    val maxRelY = (1f - relH - padRelY).coerceAtLeast(padRelY)
-
-                    val finalRelX = rawRelX.coerceIn(padRelX, maxRelX)
-                    val finalRelY = rawRelY.coerceIn(padRelY, maxRelY)
-
-                    val targetOffsetUnzoomedX = offsetX + (finalRelX * renderedWidth)
-                    val targetOffsetUnzoomedY = offsetY + (finalRelY * renderedHeight)
-                    val targetOffset = Offset(
-                        (targetOffsetUnzoomedX - centerX) * currentActiveScale + centerX + currentActiveOffset.x,
-                        (targetOffsetUnzoomedY - centerY) * currentActiveScale + centerY + currentActiveOffset.y
-                    )
-
-                    val startOffset = paginationDraggingOffset
-                    Animatable(0f).animateTo(1f) {
-                        paginationDraggingOffset = lerp(startOffset, targetOffset, value)
-                    }
-
-                    val idx = textBoxes.indexOfFirst { it.id == boxId }
-                    if (idx != -1) {
-                        val oldBox = textBoxes[idx]
-                        val fontScale = if (paginationDragPageHeight > 0 && renderedHeight > 0)
-                            paginationDragPageHeight / renderedHeight else 1f
-
-                        textBoxes[idx] = oldBox.copy(identity = oldBox.identity.afterEdit(),
-                            pageIndex = targetPage,
-                            relativeBounds = Rect(finalRelX, finalRelY, finalRelX + relW, finalRelY + relH),
-                            fontSize = oldBox.fontSize * fontScale
-                        )
-                        selectedTextBoxId = boxId
-                    }
-                    paginationDraggingBoxId = null
-                }
-            } else {
-                paginationDraggingBoxId = null
-            }
-        },
-        onDragPageTurn = { direction ->
-            coroutineScope.launch {
-                val current = currentPaginationDisplayPage()
-                val targetPage = if (direction > 0) {
-                    PdfSpreadLayout.nextPageIndex(current, totalDisplayPages, pdfSpreadSettings)
-                } else {
-                    PdfSpreadLayout.previousPageIndex(current, totalDisplayPages, pdfSpreadSettings)
-                }
-                animatePaginationToDisplayPage(targetPage)
-            }
-        },
+        onTextBoxDragStart = { box, _, _ -> drag.start(box, sheet) },
+        onTextBoxDrag = drag::move,
+        onTextBoxDragEnd = drag::finish,
+        onDragPageTurn = turn,
         isBubbleZoomModeActive = isBubbleZoomModeActive,
         isVisible = isVisiblePage,
         isActivePage = isActivePagerPage,
         isScrolling = pagerState.isScrollInProgress
     )
+}
+
+private class PdfPaginationDrag(
+    private val paginationPageState: PdfViewerPaginationPageState,
+    private val gap: Float,
+    private val layoutRtl: Boolean,
+    private val pagerRtl: Boolean,
+) {
+    private val surfaceState = paginationPageState.surfaceState
+    private val width = paginationPageState.boxMaxWidth.toFloat()
+    private val height = paginationPageState.boxMaxHeight.toFloat()
+
+    fun start(box: PdfTextBox, sheet: Rect) {
+        var paginationDraggingBoxId by surfaceState.paginationDraggingBoxId
+        var currentActiveScale by surfaceState.currentActiveScale
+        var currentActiveOffset by surfaceState.currentActiveOffset
+        var paginationOriginalRelSize by surfaceState.paginationOriginalRelSize
+        var paginationDraggingSize by surfaceState.paginationDraggingSize
+        var paginationDragPageHeight by surfaceState.paginationDragPageHeight
+        var paginationDraggingOffset by surfaceState.paginationDraggingOffset
+        if (sheet.isEmpty) return
+        val renderedWidth = sheet.width
+        val renderedHeight = sheet.height
+        paginationDraggingBoxId = box.id
+        paginationOriginalRelSize = Size(box.relativeBounds.width, box.relativeBounds.height)
+
+        paginationDraggingSize = Size(
+            box.relativeBounds.width * renderedWidth,
+            box.relativeBounds.height * renderedHeight
+        )
+        paginationDragPageHeight = renderedHeight
+        val origin = Offset(box.relativeBounds.left * sheet.width, box.relativeBounds.top * sheet.height)
+        paginationDraggingOffset = pdfPageContentToScreenPoint(
+            origin, width, height, sheet.topLeft, currentActiveScale, currentActiveOffset
+        )
+    }
+
+    fun move(dragDelta: Offset) {
+        val pagerState = surfaceState.pagerState
+        val coroutineScope = surfaceState.coroutineScope
+        var paginationDraggingBoxId by surfaceState.paginationDraggingBoxId
+        var currentActiveScale by surfaceState.currentActiveScale
+        var paginationDraggingSize by surfaceState.paginationDraggingSize
+        var paginationDraggingOffset by surfaceState.paginationDraggingOffset
+        if (paginationDraggingBoxId == null) return
+        paginationDraggingOffset += dragDelta
+        val right = paginationDraggingOffset.x + paginationDraggingSize.width * currentActiveScale
+        val edge = when {
+            dragDelta.x < 0 && paginationDraggingOffset.x < 60f -> -1
+            dragDelta.x > 0 && right > width - 60f -> 1
+            else -> return
+        }
+        coroutineScope.launch {
+            val target = pagerState.currentPage + if (pagerRtl) -edge else edge
+            if (target in 0 until pagerState.pageCount && !pagerState.isScrollInProgress) {
+                pagerState.animateScrollToPage(target)
             }
+        }
+    }
+
+    fun finish() {
+        val coroutineScope = surfaceState.coroutineScope
+        val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
+        var paginationDraggingBoxId by surfaceState.paginationDraggingBoxId
+        val boxId = paginationDraggingBoxId ?: return
+        val key = activeDocumentRenderKey
+        coroutineScope.launch {
+            try {
+                drop(boxId)
+            } finally {
+                if (key == surfaceState.activeDocumentRenderKey && paginationDraggingBoxId == boxId) {
+                    paginationDraggingBoxId = null
+                }
+            }
+        }
+    }
+
+    private suspend fun drop(boxId: String) {
+        val density = surfaceState.density.value
+        val pdfSpreadSettings = surfaceState.pdfSpreadSettings
+        val totalDisplayPages = surfaceState.totalDisplayPages
+        val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
+        var rightToLeftPagination by surfaceState.rightToLeftPagination
+        val textBoxes = surfaceState.textBoxes
+        var paginationDraggingBoxId by surfaceState.paginationDraggingBoxId
+        var currentActiveScale by surfaceState.currentActiveScale
+        var currentActiveOffset by surfaceState.currentActiveOffset
+        var selectedTextBoxId by surfaceState.selectedTextBoxId
+        val displayPageRatios = surfaceState.displayPageRatios
+        var paginationOriginalRelSize by surfaceState.paginationOriginalRelSize
+        var paginationDraggingSize by surfaceState.paginationDraggingSize
+        var paginationDragPageHeight by surfaceState.paginationDragPageHeight
+        var paginationDraggingOffset by surfaceState.paginationDraggingOffset
+        val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
+        val pages = PdfSpreadLayout.visiblePageIndicesForDisplay(
+            currentPaginationDisplayPage(), totalDisplayPages, pdfSpreadSettings, rightToLeftPagination
+        )
+        val sheets = pdfSpreadSheets(pages, width, height, gap, layoutRtl, displayPageRatios::get)
+        val startOffset = paginationDraggingOffset
+        val origin = pdfPageScreenToContentPoint(
+            startOffset, width, height, Offset.Zero, currentActiveScale, currentActiveOffset
+        )
+        val targetPage = sheets.pdfDropPage(origin.x + paginationDraggingSize.width / 2f) ?: return
+        val sheet = sheets.getValue(targetPage)
+        if (sheet.isEmpty) return
+        val bounds = sheet.pdfTextBoxDrop(origin, paginationOriginalRelSize, with(density) { 14.dp.toPx() })
+        val targetOffset = pdfPageContentToScreenPoint(
+            Offset(bounds.left * sheet.width, bounds.top * sheet.height), width, height, sheet.topLeft,
+            currentActiveScale, currentActiveOffset
+        )
+        val key = activeDocumentRenderKey
+        Animatable(0f).animateTo(1f) {
+            if (key == surfaceState.activeDocumentRenderKey && paginationDraggingBoxId == boxId) {
+                paginationDraggingOffset = lerp(startOffset, targetOffset, value)
+            }
+        }
+        if (key != surfaceState.activeDocumentRenderKey || paginationDraggingBoxId != boxId) return
+        val renderedHeight = sheet.height
+        val idx = textBoxes.indexOfFirst { it.id == boxId }
+        if (idx != -1) {
+            val oldBox = textBoxes[idx]
+            val fontScale = if (paginationDragPageHeight > 0 && renderedHeight > 0)
+                paginationDragPageHeight / renderedHeight else 1f
+
+            textBoxes[idx] = oldBox.copy(identity = oldBox.identity.afterEdit(),
+                pageIndex = targetPage,
+                relativeBounds = bounds,
+                fontSize = oldBox.fontSize * fontScale
+            )
+            selectedTextBoxId = boxId
         }
     }
 }
