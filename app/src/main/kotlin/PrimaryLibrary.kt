@@ -129,7 +129,7 @@ internal class PrimaryLibrary(
     val prefs=context.getSharedPreferences("primary_v4",Context.MODE_PRIVATE)
     private val lock=Mutex()
 
-    private val requestedOpen=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val requestedOpen = java.util.concurrent.ConcurrentHashMap<String, PendingReaderOpens.Request>()
     private val transfers get() = ui.transfers
     private var task:Job?=null
     var status by mutableStateOf<TransferStatus?>(null)
@@ -782,13 +782,22 @@ internal class PrimaryLibrary(
             if (manager.state == binding && canManageLibrary) request(rows)
         }
     }
-    fun request(items:List<RecentFileItem>,read:Boolean=false,manual:Boolean=false,
+    private suspend fun openDownloaded(row: RecentFileItem, previous: RecentFileItem? = null) {
+        val lookup = requestedOpen[row.bookId] ?: return
+        withContext(Dispatchers.Main) {
+            if (requestedOpen.remove(row.bookId, lookup) && lookup.canOpenDownload()) {
+                open(previous?.copy(uriString = row.uriString, isAvailable = true) ?: row)
+            }
+        }
+    }
+
+    fun request(items:List<RecentFileItem>,openAfter: PendingReaderOpens.Request? = null,manual:Boolean=false,
                 original: TransferRequestScope = TransferRequestScope(manager)) {
         if(items.isEmpty()) return
         val connection = original.binding ?: run { ui.requireSignIn(); return }
         val id = connection.binding.libraryId
         if (!original.current() || items.any { it.isAvailable } && !allowManagement()) return
-        if(read) requestedOpen.addAll(items.map { it.bookId })
+        if (openAfter != null) requestedOpen[items.single().bookId] = openAfter
         items.forEach(transfers::queue)
         launch(items.first().displayName) {
             require(library==id)
@@ -1108,7 +1117,7 @@ internal class PrimaryLibrary(
                         job.ensureActive()
                         stamp(record)
                         done=true
-                        if (requestedOpen.remove(id)) withContext(Dispatchers.Main) { open(current) }
+                        openDownloaded(current)
                         continue
                     }
                     val file=BookImporter(context).createBookFile(UUID.randomUUID().toString()+"."+row.type.name.lowercase())
@@ -1138,10 +1147,7 @@ internal class PrimaryLibrary(
                             if (!installed) throw SetupFailure(cloudText(R.string.cl_lib_the_local_entry_changed_or_belongs_to_a))
                             stamp(record)
                         }
-                        if (requestedOpen.remove(id)) {
-                            val restored = if (local == null) newRow else local.copy(uriString = newRow.uriString, isAvailable = true)
-                            withContext(Dispatchers.Main) { open(restored) }
-                        }
+                        openDownloaded(newRow, local)
                     } finally {
                         if(!installed && store.getFileByBookId(id)?.uriString!=file.toUri().toString()) file.delete()
                     }

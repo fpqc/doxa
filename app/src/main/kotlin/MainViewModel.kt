@@ -1677,7 +1677,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         val lookup = pendingOpens.begin()
-        if (sftp?.downloadOnOpen(item) == true) return
+        if (sftp?.downloadOnOpen(item, lookup) == true) return
         sftp?.client?.opened(item.bookId)
         if (item.sourceFolderUri == null || item.uriString == null) {
             val uri = if (item.isAvailable) item.getUri() else null

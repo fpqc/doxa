@@ -78,6 +78,19 @@ class PendingReaderOpensTest {
         assertSame(current, current.forTabAction(emptyList()).open(io.github.fpqc.doxa.shared.ReaderTabKind.TEXT, "second"))
     }
 
+    @Test fun lateDownloadCannotStealANewerLookupOrToggleASelection() {
+        val download = pending.begin()
+        assertTrue(download.canOpenDownload())
+        val newer = pending.begin()
+        assertFalse(download.canOpenDownload())
+        val book = io.github.fpqc.doxa.data.RecentFileItem("id", null, FileType.PDF, "Title", 1L)
+        reader.value = active.copy(contextualActionItems = setOf(book))
+        assertFalse(newer.canOpenDownload())
+        reader.value = active
+        pending.close()
+        assertFalse(newer.canOpenDownload())
+    }
+
     @Test fun searchClaimRejectsReplacedHitsAndReopenedSessions() {
         val hit = SharedGlobalSearchHit("first", 0, ReaderLocator(chapterIndex = 1), "word", score = 1.0)
         val link = SharedLibrarySearchDeepLink("first", "word", hit)

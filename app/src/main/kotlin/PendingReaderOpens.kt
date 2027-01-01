@@ -27,6 +27,10 @@ internal class PendingReaderOpens(private val reader: MutableStateFlow<ReaderScr
         @MainThread
         fun isCurrent(): Boolean = latest === this && reader.value.readerOpenId == session
 
+        // Replaying a tap in selection mode would silently toggle the downloaded row.
+        @MainThread
+        fun canOpenDownload(): Boolean = isCurrent() && reader.value.contextualActionItems.isEmpty()
+
         /** Release only our own provider spinner, before handing off to a reader or another lookup. */
         @MainThread
         fun finishImport(error: String? = null): Boolean {

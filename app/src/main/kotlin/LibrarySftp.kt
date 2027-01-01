@@ -647,12 +647,12 @@ internal class LibrarySftp(
 
     fun refresh() = client.refresh()
     fun added(ids: List<String>) = client.added(ids)
-    fun request(books: List<RecentFileItem>, read: Boolean = false) = client.request(books, read)
+    fun request(books: List<RecentFileItem>) = client.request(books)
     fun remove(items: List<RecentFileItem>, permanent: Boolean) = client.remove(items, permanent)
 
-    fun downloadOnOpen(item: RecentFileItem): Boolean {
+    fun downloadOnOpen(item: RecentFileItem, lookup: PendingReaderOpens.Request): Boolean {
         if (item.isAvailable || item.bookId !in catalog.value.books) return false
-        request(listOf(item), read = true)
+        client.request(listOf(item), openAfter = lookup)
         return true
     }
 
