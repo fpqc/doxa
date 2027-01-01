@@ -1733,29 +1733,17 @@
 
     <string name="listen_chapter_number">Глава %1$d</string>
 
-    <string name="drawer_folder_sync">Синхронизация папок</string>
 
-    <string name="drawer_folder_sync_desc">Выберите, какие папки создавать резервные копии в Google Drive.</string>
 
-    <string name="folder_sync_settings_title">Синхронизация папок</string>
 
-    <string name="folder_sync_library_sync_title">Синхронизация библиотеки</string>
 
-    <string name="folder_sync_library_sync_on">Облачная синхронизация включена</string>
 
-    <string name="folder_sync_library_sync_off">Облачная синхронизация выключена</string>
 
-    <string name="folder_sync_cloud_backup_on">Резервное копирование включено</string>
 
-    <string name="folder_sync_cloud_sync_off">Облачная синхронизация выключена</string>
 
-    <string name="folder_sync_device_only">Только на устройстве</string>
 
-    <string name="folder_sync_cloud_downloaded">Скачано с Google Drive</string>
 
-    <string name="folder_sync_cloud_available">Доступно на Google Drive</string>
 
-    <string name="folder_sync_cloud_choose_action">Выберите вариант скачивания</string>
 
     <string name="external_file_behavior_ask_desc">После закрытия файла, открытого из другого приложения, спрашивать, оставить ли его в библиотеке или удалить.</string>
 
@@ -1870,7 +1858,6 @@
     <string name="settings_hub_export_logs_summary">Поделиться недавними журналами диагностики, собранными приложением</string>
     <string name="settings_hub_export_logs_title">Экспорт журналов</string>
     <string name="settings_hub_external_file_title">Поведение внешних файлов</string>
-    <string name="settings_hub_folder_sync_title">Резервные копии и синхронизация папок</string>
     <string name="settings_hub_help_about_summary">Отзывы, поддержка и информация о приложении</string>
     <string name="settings_hub_help_about_title">Справка и о приложении</string>
     <string name="settings_hub_help_feedback_summary">Отправить отзыв или сообщить о проблеме</string>
@@ -2340,10 +2327,6 @@
     <string name="listen_source_narration_by">Озвучка · %1$s</string>
     <string name="listen_overlay_transcript">Озвучка издателя — расшифровки нет</string>
     <string name="listen_overlay_transcript_by">Озвучка издателя, читает %1$s</string>
-    <string name="settings_folder_sync_add">Добавить папку</string>
-    <string name="settings_folder_sync_delete_icloud">Удалить из iCloud</string>
-    <string name="settings_folder_sync_now">Синхронизировать сейчас</string>
-    <string name="settings_folder_sync_remote_icloud">Доступно в iCloud</string>
     <string name="eink_appearance">Внешний вид</string>
     <string name="eink_appearance_ink">Чернила</string>
     <string name="eink_appearance_paper">Бумага</string>
@@ -2706,7 +2689,6 @@
     <string name="settings_hub_epub_visual_summary">Системный интерфейс, индикаторы страниц, изображения и переходы между главами</string>
     <string name="settings_hub_epub_visual_title">Параметры отображения</string>
     <string name="settings_hub_external_file_summary">Копировать ли в библиотеку файлы, открытые из других приложений</string>
-    <string name="settings_hub_folder_sync_summary">Выберите локальные папки для резервного копирования на Диск</string>
     <string name="settings_hub_fps_overlay_summary">Показывать счётчик частоты кадров поверх приложения</string>
     <string name="settings_hub_fps_overlay_title">Показывать счётчик FPS</string>
     <string name="settings_hub_language_summary">Выберите язык приложения</string>
@@ -2916,26 +2898,6 @@
     <string name="search_results_count_one">1 результат</string>
     <string name="search_results_count_other">Результатов: %1$d</string>
     <string name="selected_count">Выбрано: %1$d</string>
-    <string name="settings_folder_sync_bind_folder">Выбрать локальную папку</string>
-    <string name="settings_folder_sync_cloud_only">Оставить в облаке</string>
-    <string name="settings_folder_sync_conflicts">Нужно ваше решение</string>
-    <string name="settings_folder_sync_device_only">Только на устройстве</string>
-    <string name="settings_folder_sync_download_all">Скачать всё</string>
-    <string name="settings_folder_sync_empty">В облаке пока нет папок. Добавьте локальную папку, а затем выберите её здесь для синхронизации.</string>
-    <string name="settings_folder_sync_files">Файлов: %1$d</string>
-    <string name="settings_folder_sync_incoming_desc">Другое устройство предоставило доступ к файлам. Количество: %1$d. Выберите, как хранить их на этом устройстве.</string>
-    <string name="settings_folder_sync_incoming_title">Синхронизировать папку «%1$s» с этим устройством?</string>
-    <string name="settings_folder_sync_keep_local">Оставить мою версию</string>
-    <string name="settings_folder_sync_keep_remote">Оставить версию из облака</string>
-    <string name="settings_folder_sync_manage">Управление</string>
-    <string name="settings_folder_sync_manage_desc">Уберите папку с этого устройства или удалите её из iCloud на всех устройствах.</string>
-    <string name="settings_folder_sync_pro_required">Для синхронизации папок нужна версия Pro. До активации Pro локальные папки останутся на этом устройстве.</string>
-    <string name="settings_folder_sync_remove_device">Убрать с этого устройства</string>
-    <string name="settings_folder_sync_scanning">Сканирование…</string>
-    <string name="settings_folder_sync_selected_count">Выбрано папок: %1$d из %2$d</string>
-    <string name="settings_folder_sync_sync_off">Включите облачную синхронизацию, чтобы выбрать папки для синхронизации между устройствами.</string>
-    <string name="settings_folder_sync_syncing">Синхронизация…</string>
-    <string name="settings_folder_sync_title">Синхронизация папок</string>
     <string name="source_local_folder">· Локальная папка</string>
     <string name="text_annotation_dock_title">Текстовый блок</string>
     <string name="tts_cloud_pause_reading">Приостановить облачное озвучивание</string>

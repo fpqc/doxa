@@ -235,8 +235,6 @@
     <!-- "Doxa Pro" is a product tier name — do not translate "Doxa". -->
     <string name="drawer_upgrade_pro">Doxa Pro and Credits</string>
     <string name="drawer_sync_library">Sync Library</string>
-    <string name="drawer_folder_sync">Folder sync</string>
-    <string name="drawer_folder_sync_desc">Choose which folders are backed up to Drive.</string>
     <!-- "Google Drive" is a brand name — do not translate. -->
     <string name="drawer_backup_local_folders">Cloud sync for Local Folders</string>
     <!-- "Google Drive" is a brand name — do not translate. -->
@@ -305,16 +303,6 @@
     <string name="scanning">Scanning…</string>
     <!-- Button label on a folder sync card — triggers syncing only the metadata (not the actual files). -->
     <string name="sync_meta">Sync Meta</string>
-    <string name="folder_sync_settings_title">Folder sync</string>
-    <string name="folder_sync_library_sync_title">Library sync</string>
-    <string name="folder_sync_library_sync_on">Cloud sync is on</string>
-    <string name="folder_sync_library_sync_off">Cloud sync is off</string>
-    <string name="folder_sync_cloud_backup_on">Cloud backup on</string>
-    <string name="folder_sync_cloud_sync_off">Cloud sync off</string>
-    <string name="folder_sync_device_only">Device only</string>
-    <string name="folder_sync_cloud_downloaded">Downloaded from Drive</string>
-    <string name="folder_sync_cloud_available">Available in Drive</string>
-    <string name="folder_sync_cloud_choose_action">Choose download option</string>
     <!-- Small uppercase label on a folder sync card, followed by a date/time stamp. -->
     <string name="last_sync">LAST SCAN</string>
     <!-- Small uppercase label on a folder sync card, followed by the count of synced books. -->
@@ -1501,8 +1489,6 @@
     <string name="settings_hub_export_logs_title">Export logs</string>
     <string name="settings_hub_external_file_summary">Whether files opened from other apps are copied into the library</string>
     <string name="settings_hub_external_file_title">External file behavior</string>
-    <string name="settings_hub_folder_sync_summary">Choose which local folders back up to Drive</string>
-    <string name="settings_hub_folder_sync_title">Folder backup and sync</string>
     <string name="settings_hub_fps_overlay_summary">Draw a frame-rate meter over the app</string>
     <string name="settings_hub_fps_overlay_title">Show FPS overlay</string>
     <string name="settings_hub_help_about_summary">Feedback, support, and app information</string>
@@ -3101,10 +3087,6 @@
     <string name="listen_source_narration_by">Narration · %1$s</string>
     <!-- Accessibility label for the thumbnail that returns the reader to where they started. %1$d is the page number. -->
     <string name="return_to_page">Return to page %1$d</string>
-    <string name="settings_folder_sync_add">Add folder</string>
-    <string name="settings_folder_sync_delete_icloud">Delete from iCloud</string>
-    <string name="settings_folder_sync_now">Sync now</string>
-    <string name="settings_folder_sync_remote_icloud">Available in iCloud</string>
     <string name="epub_query_failed">Could not search this book. Try again.</string>
     <string name="epub_query_empty">No results in this book</string>
     <plurals name="epub_query_ordinal">
@@ -3259,34 +3241,6 @@
     <string name="search_results_count_other">%1$d results</string>
     <!-- %1$d counts selected items. Example: 2 selected. -->
     <string name="selected_count">%1$d selected</string>
-    <string name="settings_folder_sync_bind_folder">Choose local folder</string>
-    <string name="settings_folder_sync_cloud_only">Keep in cloud</string>
-    <string name="settings_folder_sync_conflicts">Needs your decision</string>
-    <string name="settings_folder_sync_device_only">Device only</string>
-    <string name="settings_folder_sync_download_all">Download all</string>
-    <!-- Empty list of cloud folders. The user must add a local folder first. -->
-    <string name="settings_folder_sync_empty">No cloud folders yet. Add a local folder, then choose it here to sync.</string>
-    <!-- %1$d counts files. Example: 3 files. -->
-    <string name="settings_folder_sync_files">%1$d files</string>
-    <!-- %1$d is the file count sent from another device. Example: Another device shared 3 files. -->
-    <string name="settings_folder_sync_incoming_desc">Another device shared %1$d file(s). Choose how this device keeps it.</string>
-    <!-- %1$s is the folder name. Example: Sync "History" to this device? -->
-    <string name="settings_folder_sync_incoming_title">Sync \"%1$s\" to this device?</string>
-    <string name="settings_folder_sync_keep_local">Keep mine</string>
-    <string name="settings_folder_sync_keep_remote">Keep cloud</string>
-    <string name="settings_folder_sync_manage">Manage</string>
-    <!-- Distinguish removal on this device from deletion on every device using iCloud. -->
-    <string name="settings_folder_sync_manage_desc">Remove this folder from this device, or delete it from iCloud for all devices.</string>
-    <!-- iOS folder sync requires Pro. Local files stay on this device. -->
-    <string name="settings_folder_sync_pro_required">Folder sync requires Pro. Local folders stay on this device until Pro is active.</string>
-    <string name="settings_folder_sync_remove_device">Remove from this device</string>
-    <string name="settings_folder_sync_scanning">Scanning…</string>
-    <!-- %1$d is the selected count and %2$d the total. Example: 3 of 7 folders selected. -->
-    <string name="settings_folder_sync_selected_count">%1$d of %2$d folders selected</string>
-    <!-- Appears when cloud sync is off. The next step enables folder selection. -->
-    <string name="settings_folder_sync_sync_off">Turn on cloud sync to choose which folders sync across devices.</string>
-    <string name="settings_folder_sync_syncing">Syncing…</string>
-    <string name="settings_folder_sync_title">Folder sync</string>
     <string name="source_local_folder">· Local folder</string>
     <string name="text_annotation_dock_title">Text box</string>
     <string name="tts_cloud_pause_reading">Pause cloud reading</string>
