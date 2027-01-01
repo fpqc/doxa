@@ -10,6 +10,8 @@ import java.io.FileOutputStream
 import java.io.OutputStream
 import java.util.UUID
 import kotlin.math.max
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Owns the short-lived files that Android sends to another application.
@@ -61,20 +63,14 @@ object AndroidShareArtifactManager {
         nowMillis: Long = System.currentTimeMillis(),
     ): Artifact {
         val prepared = prepare(context, requestedFileName, nowMillis)
-        val output = try {
-            FileOutputStream(prepared.file)
+        try {
+            FileOutputStream(prepared.file).use { write(it) }
+            // A provider copy can finish after the initiating screen disappears.
+            currentCoroutineContext().ensureActive()
+            return artifactFor(context, prepared)
         } catch (error: Throwable) {
             prepared.requestDirectory.deleteRecursively()
             throw error
-        }
-        return try {
-            write(output)
-            artifactFor(context, prepared)
-        } catch (error: Throwable) {
-            prepared.requestDirectory.deleteRecursively()
-            throw error
-        } finally {
-            output.close()
         }
     }
 

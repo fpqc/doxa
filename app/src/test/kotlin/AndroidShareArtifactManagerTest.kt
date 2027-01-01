@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import io.github.fpqc.doxa.shared.AndroidShareArtifactManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
 import org.junit.Assert.assertEquals
@@ -50,6 +54,21 @@ class AndroidShareArtifactManagerTest {
             AndroidShareArtifactManager.requestDirectoryName(UUID.randomUUID().toString()),
             AndroidShareArtifactManager.requestDirectoryName(UUID.randomUUID().toString()),
         )
+    }
+
+    @Test
+    fun cancelledShareCannotPublishAfterABlockingCopy() = runTest {
+        var failure: Throwable? = null
+        launch {
+            failure = runCatching {
+                AndroidShareArtifactManager.createSuspending(context, "cancelled.pdf", write = {
+                    it.write(42)
+                    cancel()
+                })
+            }.exceptionOrNull()
+        }.join()
+        assertTrue(failure.toString(), failure is CancellationException)
+        assertTrue(shareRoot.listFiles().isNullOrEmpty())
     }
 
     @Test
