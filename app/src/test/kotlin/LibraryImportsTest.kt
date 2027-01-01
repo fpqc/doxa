@@ -10,6 +10,9 @@ import io.mockk.*
 import java.io.File
 import java.io.InputStream
 import java.util.concurrent.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -121,5 +124,76 @@ class LibraryImportsTest {
         val failure = runCatching { imports.batch(listOf(uri)) }.exceptionOrNull()
         assertTrue(failure is CancellationException)
         verify { listOf(intake, cloud) wasNot Called }
+    }
+
+    @get:org.junit.Rule val tmp = org.junit.rules.TemporaryFolder()
+
+    private fun preparedCopy(name: String = "${java.util.UUID.randomUUID()}.pdf"): File {
+        val file = File(tmp.root, "books/$name").apply {
+            parentFile!!.mkdirs()
+            writeText("same bytes")
+        }
+        every { context.filesDir } returns tmp.root
+        val result = mockk<Uri> {
+            every { scheme } returns "file"
+            every { path } returns file.path
+        }
+        every { Uri.fromFile(file) } returns result
+        coEvery { store.getFileByUri(any()) } returns null
+        coEvery { importer.importBook(any()) } returns file
+        return file
+    }
+
+    @Test fun supersededOrCancelledCopyIsNeverPublishedAndDoesNotLeakBytes() = runBlocking {
+        mockkStatic(Uri::class) {
+            for (cancel in listOf(false, true)) {
+                val input = source("reading.pdf")
+                val pending = PendingReaderOpens(MutableStateFlow(ReaderScreenState()))
+                val request = pending.beginImport(false)
+                val copy = preparedCopy()
+                val original = File(copy.parentFile, "${java.util.UUID.randomUUID()}.pdf").apply { writeText("same bytes") }
+                val writing = CompletableDeferred<Unit>()
+                val release = CompletableDeferred<Unit>()
+                coEvery { importer.importBook(input) } coAnswers {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        writing.complete(Unit)
+                        release.await()
+                        copy
+                    }
+                }
+                val job = launch { imports.openSelection(input, request, { fail() }) { error("stale handoff") } }
+                writing.await()
+                if (cancel) job.cancel() else pending.begin()
+                release.complete(Unit)
+                job.join()
+                assertFalse("cancel=$cancel", copy.exists())
+                assertTrue(original.exists())
+            }
+        }
+    }
+
+    @Test fun onlyRejectedUnpublishedCopiesCanBeDiscarded() = runBlocking {
+        mockkStatic(Uri::class) {
+            val input = source("reading.pdf")
+            val pending = PendingReaderOpens(MutableStateFlow(ReaderScreenState()))
+            suspend fun select(admitted: Boolean) =
+                imports.openSelection(input, pending.beginImport(false), { fail() }) { admitted }
+            val rejected = preparedCopy()
+            select(false)
+            assertFalse(rejected.exists())
+            val admitted = preparedCopy()
+            select(true)
+            assertTrue(admitted.exists())
+            val registered = preparedCopy()
+            coEvery { store.getFileByUri(any()) } returns row
+            select(false)
+            assertTrue(registered.exists())
+            val unknown = preparedCopy("not-generated.pdf")
+            select(false)
+            assertTrue(unknown.exists())
+            val outside = preparedCopy("../${java.util.UUID.randomUUID()}.pdf")
+            select(false)
+            assertTrue(outside.exists())
+        }
     }
 }

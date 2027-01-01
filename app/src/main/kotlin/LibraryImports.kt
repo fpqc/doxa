@@ -27,8 +27,13 @@ import io.github.fpqc.doxa.epub.CalibreBundleExtractor
 import io.github.fpqc.doxa.shared.MobileImportOutcome
 import io.github.fpqc.doxa.shared.SharedImportOutcomeCounts
 import io.github.fpqc.doxa.shared.record
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
@@ -64,8 +69,10 @@ internal class LibraryImports(
         Source(name, resolveFileTypeFromMetadata(name, mime))
     }
 
-    suspend fun prepare(uri: Uri): PreparedBook = withContext(Dispatchers.IO) {
-        try {
+    suspend fun prepare(uri: Uri): PreparedBook = withContext(Dispatchers.IO) { prepareOnIo(uri) }
+
+    private suspend fun prepareOnIo(uri: Uri): PreparedBook {
+        return try {
             prepareCopy(uri, describe(uri))
         } catch (cancel: CancellationException) {
             throw cancel
@@ -95,15 +102,67 @@ internal class LibraryImports(
         val name = source.name ?: "Unknown File"
         var type = source.type
         if (name.endsWith(".zip", ignoreCase = true) || type == FileType.CBZ) {
-            val bundle = CalibreBundleExtractor.processZip(context, uri, hash, graph.bookImporter, graph.bookArtifactStore)
+            currentCoroutineContext().ensureActive()
+            val bundle = withContext(NonCancellable) {
+                CalibreBundleExtractor.processZip(context, uri, hash, graph.bookImporter, graph.bookArtifactStore)
+            }
             if (bundle != null) {
                 return PreparedBook.Copied(ReaderOpenTarget(bundle.internalBookUri, hash, bundle.type, name, bundle))
             }
             if (type == null) type = FileType.CBZ
         }
         if (type == null) return PreparedBook.Unsupported
-        val copy = graph.bookImporter.importBook(uri) ?: return PreparedBook.Failed
+        // Once the importer starts its atomic write, take delivery of the unique path
+        // even if cancellation reaches its internal dispatcher before it returns.
+        currentCoroutineContext().ensureActive()
+        val copy = withContext(NonCancellable) { graph.bookImporter.importBook(uri) } ?: return PreparedBook.Failed
         return PreparedBook.Copied(ReaderOpenTarget(copy.toUri(), hash, type, name))
+    }
+
+    /** Keep custody of a freshly allocated copy until Main accepts the document. */
+    suspend fun openSelection(
+        uri: Uri,
+        request: PendingReaderOpens.Request,
+        reopen: (RecentFileItem) -> Unit,
+        admit: (ReaderOpenTarget) -> Boolean,
+    ) {
+        if (!request.isCurrent()) return
+        var prepared: PreparedBook? = null
+        try {
+            // Cancellation may discard the return value while dispatching back to Main.
+            withContext(Dispatchers.IO) { prepared = prepareOnIo(uri) }
+        } catch (cancel: CancellationException) {
+            (prepared as? PreparedBook.Copied)?.let { discardUnclaimed(it) }
+            throw cancel
+        }
+        when (val book = checkNotNull(prepared)) {
+            is PreparedBook.Copied -> if (!request.finishImport() || !admit(book.target)) discardUnclaimed(book)
+            is PreparedBook.Duplicate -> if (request.finishImport()) reopen(book.item)
+            is PreparedBook.Restored -> if (request.finishImport()) reopen(book.item)
+            PreparedBook.Unsupported -> request.finishImport(context.getString(R.string.error_unsupported_file_type))
+            PreparedBook.Failed -> request.finishImport(context.getString(R.string.error_import_file_failed))
+            PreparedBook.RestoreFailed -> request.finishImport(context.getString(R.string.error_restore_missing_original))
+        }
+    }
+
+    private suspend fun discardUnclaimed(copy: PreparedBook.Copied) = withContext(NonCancellable + Dispatchers.IO) {
+        val target = copy.target
+        try {
+            // Only these two fresh UUID forms prove ownership. Never delete by book ID or hash.
+            val file = target.uri.path?.let(::File) ?: return@withContext
+            val books = File(context.filesDir, "books")
+            if (target.uri.scheme != "file" || file.parentFile != books ||
+                file.canonicalFile != File(File(context.filesDir.canonicalFile, "books"), file.name) ||
+                !file.isFile
+            ) return@withContext
+            val prefix = if (target.bundleResult == null) "" else "${target.bookId}-"
+            val token = file.nameWithoutExtension.removePrefix(prefix)
+            if (!file.name.startsWith(prefix) || UUID.fromString(token).toString() != token) return@withContext
+            if (graph.bookStore.getFileByUri(target.uri.toString()) != null) return@withContext
+            if (!file.delete()) Timber.w("Could not release unclaimed copy for ${target.bookId}")
+        } catch (failure: Exception) {
+            Timber.w(failure, "Keeping unconfirmed import for ${target.bookId}")
+        }
     }
 
     /** Preserve picker order and publish the eligible IDs once, back on the caller's dispatcher. */

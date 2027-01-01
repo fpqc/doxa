@@ -39,7 +39,7 @@ class MainViewModelIoPolicyTest {
         val single = viewModel.substringAfter("private fun importExternalFile(")
             .substringBefore("internal suspend fun saveHighlights")
         val multiple = viewModel.substringAfter("fun onFilesSelected(").substringBefore("fun onFileSelected(")
-        assertTrue(single.contains("imports.prepare(externalUri)"))
+        assertTrue(single.contains("imports.openSelection(externalUri, request,"))
         assertTrue(single.contains("imports.describe(externalUri)"))
         assertTrue(multiple.contains("imports.batch(uris)"))
         for (body in listOf(single, multiple)) {

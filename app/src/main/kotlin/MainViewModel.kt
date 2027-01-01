@@ -1445,19 +1445,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
         val request = pendingOpens.beginImport(temporary = false)
         viewModelScope.launch {
-            when (val book = imports.prepare(externalUri)) {
-                is PreparedBook.Copied -> {
-                    if (!request.finishImport()) return@launch
-                    if (isExternalIntent) {
-                        externalDocuments.imported(book.target.bookId, book.target.uri.toString())
-                    }
-                    openBook(book.target)
-                }
-                is PreparedBook.Duplicate -> if (request.finishImport()) onRecentFileClicked(book.item)
-                is PreparedBook.Restored -> if (request.finishImport()) onRecentFileClicked(book.item)
-                PreparedBook.Unsupported -> request.finishImport(appContext.getString(R.string.error_unsupported_file_type))
-                PreparedBook.Failed -> request.finishImport(appContext.getString(R.string.error_import_file_failed))
-                PreparedBook.RestoreFailed -> request.finishImport(appContext.getString(R.string.error_restore_missing_original))
+            imports.openSelection(externalUri, request, ::onRecentFileClicked) { target ->
+                openBook(target, externalCopy = isExternalIntent)
             }
         }
     }
@@ -1555,7 +1544,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun openBook(target: ReaderOpenTarget) {
+    private fun openBook(target: ReaderOpenTarget, externalCopy: Boolean = false): Boolean {
         val uri = target.uri
         val bookId = target.bookId
         // Resolve old OPDS URLs before publishing reader state, diagnostics or recent-file writes.
@@ -1563,16 +1552,23 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             prepareStream({ vault, dao -> vault.upgrade(dao, bookId, uri) }) { secured ->
                 openBook(target.copy(uri = secured))
             }
-            return
+            return true
         }
         // Derived reflow views reopen from their PDF and never own a tab.
         val tabs = _internalState.value.tabState
         val tabKind = target.type.readerTabKind()
         if (tabs.isEnabled && tabKind != null && !bookId.isDerivedReflowBookId()) {
             val admission = tabs.forTabAction(uiState.value.rawLibraryFiles)
-            applyTabState(admission.open(tabKind, bookId) ?: return showTabLimit())
+            val next = admission.open(tabKind, bookId)
+            if (next == null) {
+                showTabLimit()
+                return false
+            }
+            applyTabState(next)
         }
+        if (externalCopy) externalDocuments.imported(bookId, uri.toString())
         documents.open(target)
+        return true
     }
 
     fun setRenderMode(newMode: RenderMode) {
