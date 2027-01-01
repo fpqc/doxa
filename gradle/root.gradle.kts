@@ -36,9 +36,9 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
         // Lower these ceilings as files shrink. Temporary increases are tracked in docs/roadmap.md.
         // Keep the 1,500-line default for new files and enforce import rules everywhere.
         val ratchetedExceptions = mapOf(
-            "app/src/main/kotlin/pdf/PdfViewerScreen.kt" to 11_367,
+            "app/src/main/kotlin/pdf/PdfViewerScreen.kt" to 11_050,
             "app/src/main/kotlin/MainViewModel.kt" to 4_788,
-            "app/src/main/kotlin/epubreader/EpubReaderScreen.kt" to 4_516,
+            "app/src/main/kotlin/epubreader/EpubReaderScreen.kt" to 4_401,
             "app/src/main/kotlin/pdf/PdfPageComposable.kt" to 4_187,
             "app/src/main/kotlin/pdf/PdfVerticalReader.kt" to 3_751,
             "app/src/main/kotlin/paginatedreader/NativeVerticalReaderScreen.kt" to 3_252,
