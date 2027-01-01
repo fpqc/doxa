@@ -42,10 +42,8 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
             "modules/shared/src/mobileMain/kotlin/shared/ui/SharedMobileAudiobooksUi.kt" to 2_977,
             "modules/shared/src/commonMain/kotlin/shared/pdf/SharedPdfRichText.kt" to 2_702,
             "app/src/main/kotlin/paginatedreader/Paginator.kt" to 2_440,
-            "modules/shared/src/commonMain/kotlin/shared/reader/SharedMeasuredEpubPaginator.kt" to 2_369,
             "app/src/main/kotlin/paginatedreader/BookPaginator.kt" to 2_141,
             "modules/shared/src/commonMain/kotlin/paginatedreader/CssParser.kt" to 2_203,
-            "modules/shared/src/commonMain/kotlin/shared/ui/SharedPdfAnnotationUi.kt" to 2_195,
             "app/src/main/kotlin/paginatedreader/PaginatedReaderSelection.kt" to 2_096,
             "modules/shared/src/commonMain/kotlin/shared/reader/SharedEpubSemanticBlocks.kt" to 2_007,
             "modules/shared/src/commonMain/kotlin/shared/CloudFolderSync.kt" to 1_944,
@@ -58,8 +56,6 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
             "modules/shared/src/commonMain/kotlin/shared/ReaderExtrasModels.kt" to 1_704,
             "modules/shared/src/commonMain/kotlin/androidx/compose/material/icons/filled/FilledIcons.kt" to 1_620,
             "app/src/main/kotlin/data/LocalSyncUtils.kt" to 1_587,
-            "modules/shared/src/commonMain/kotlin/shared/ui/SharedNativeVerticalRendering.kt" to 1_531,
-            "modules/shared/src/commonMain/kotlin/shared/ui/ReaderWorkspaceShell.kt" to 1_505,
         )
         val retiredDumpingGrounds = setOf("Common.kt")
         val forbiddenPortableImport = Regex("(?m)^import\\s+(android|java|javax)\\.")
