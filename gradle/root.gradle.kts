@@ -38,8 +38,8 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
         val ratchetedExceptions = mapOf(
             "app/src/main/kotlin/pdf/PdfViewerScreen.kt" to 7_700,
             "app/src/main/kotlin/MainViewModel.kt" to 1_800,
-            "app/src/main/kotlin/paginatedreader/NativeVerticalReaderScreen.kt" to 2_550,
-            "modules/shared/src/mobileMain/kotlin/shared/ui/SharedMobileAudiobooksUi.kt" to 2_977,
+            "app/src/main/kotlin/paginatedreader/NativeVerticalReaderScreen.kt" to 2_260,
+            "modules/shared/src/mobileMain/kotlin/shared/ui/SharedMobileAudiobooksUi.kt" to 2_100,
             "modules/shared/src/commonMain/kotlin/shared/pdf/SharedPdfRichText.kt" to 2_702,
             "app/src/main/kotlin/paginatedreader/Paginator.kt" to 2_000,
             "app/src/main/kotlin/paginatedreader/BookPaginator.kt" to 2_141,
