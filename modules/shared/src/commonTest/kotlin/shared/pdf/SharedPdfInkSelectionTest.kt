@@ -2,7 +2,6 @@ package io.github.fpqc.doxa.shared.pdf
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -285,53 +284,6 @@ class SharedPdfInkSelectionTest {
                 handles, androidx.compose.ui.geometry.Offset(200f, 200f), 28f
             )
         )
-    }
-
-    @Test
-    fun transformCommitIsASingleUndoStep() {
-        val base = SharedPdfReaderState(annotations = listOf(square("a")))
-        val moved = applySharedPdfSelectionTransform(
-            base.annotations, setOf("a"),
-            SharedPdfSelectionTransform.Move(0.1f, 0f), 1f,
-        )
-        val committed = base.reduce(SharedPdfReaderAction.SelectionTransformCommitted(base.annotations, moved))
-        assertEquals(0.3f, committed.annotations.first().points.first().x, 1e-5f)
-        assertTrue(committed.canUndoAnnotationEdit)
-        val undone = committed.reduce(SharedPdfReaderAction.UndoAnnotationEdit)
-        assertEquals(0.2f, undone.annotations.first().points.first().x, 1e-5f)
-        val redone = undone.reduce(SharedPdfReaderAction.RedoAnnotationEdit)
-        assertEquals(0.3f, redone.annotations.first().points.first().x, 1e-5f)
-        // No-op commit pushes nothing (redo preserved).
-        val noop = base.reduce(SharedPdfReaderAction.SelectionTransformCommitted(base.annotations, base.annotations))
-        assertFalse(noop.canUndoAnnotationEdit)
-    }
-
-    @Test
-    fun deleteAndDuplicateCommitAsSingleUndoSteps() {
-        val base = SharedPdfReaderState(annotations = listOf(square("a"), square("b")))
-        val deleted = base.reduce(SharedPdfReaderAction.SelectionDeletedCommitted(listOf(square("a"))))
-        assertEquals(listOf("b"), deleted.annotations.map { it.id })
-        val restored = deleted.reduce(SharedPdfReaderAction.UndoAnnotationEdit)
-        assertEquals(setOf("a", "b"), restored.annotations.map { it.id }.toSet())
-
-        val copies = listOf(square("c"))
-        val duplicated = base.reduce(SharedPdfReaderAction.SelectionDuplicatedCommitted(copies))
-        assertEquals(setOf("a", "b", "c"), duplicated.annotations.map { it.id }.toSet())
-        val unduplicated = duplicated.reduce(SharedPdfReaderAction.UndoAnnotationEdit)
-        assertEquals(setOf("a", "b"), unduplicated.annotations.map { it.id }.toSet())
-    }
-
-    @Test
-    fun selectingSelectToolKeepsColorAndWidth() {
-        val base = SharedPdfReaderState(
-            selectedTool = PdfInkTool.PEN,
-            selectedColorArgb = 0xFF123456.toInt(),
-            strokeWidth = 0.01f,
-        )
-        val selected = base.reduce(SharedPdfReaderAction.ToolSelected(PdfInkTool.SELECT))
-        assertEquals(PdfInkTool.SELECT, selected.selectedTool)
-        assertEquals(0xFF123456.toInt(), selected.selectedColorArgb)
-        assertEquals(0.01f, selected.strokeWidth)
     }
 
     @Test

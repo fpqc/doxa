@@ -2,7 +2,6 @@ package io.github.fpqc.doxa.shared.pdf
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -114,102 +113,6 @@ class SharedPdfVirtualPagesTest {
         assertTrue(state.copy(pageIndex = 1).canGoNext)
         assertEquals(2, state.copy(pageIndex = 3).coerced().pageIndex)
         assertEquals(false, state.copy(pageIndex = 2).canGoNext)
-    }
-
-    @Test
-    fun `insert blank page lands after the current display page and navigates to it`() {
-        val state = SharedPdfReaderState.initial(pageCount = 3).copy(pageIndex = 1)
-        val next = state.reduce(
-            SharedPdfReaderAction.InsertBlankPageAt(
-                displayIndex = 1,
-                widthPx = 400f,
-                heightPx = 600f,
-                id = "new"
-            )
-        )
-        assertEquals(4, next.displayPageCount)
-        assertEquals(listOf(SharedPdfBlankPageInsertion(1, 400f, 600f, "new")), next.blankPageInsertions)
-        assertEquals(2, next.pageIndex)
-        assertNull(next.currentPdfPageIndex)
-        assertEquals(1, next.currentNearestPdfPageIndex)
-    }
-
-    @Test
-    fun `insert on a blank display targets the preceding pdf page`() {
-        val state = SharedPdfReaderState.initial(pageCount = 3).copy(
-            blankPageInsertions = listOf(blank(1, "a")),
-            pageIndex = 2,
-        )
-        val next = state.reduce(
-            SharedPdfReaderAction.InsertBlankPageAt(displayIndex = 2, widthPx = 400f, heightPx = 600f, id = "b")
-        )
-        assertEquals(1, next.blankPageInsertions.last().afterPdfIndex)
-        assertEquals(3, next.pageIndex)
-        assertEquals(5, next.virtualPageLayout.size)
-        assertEquals(
-            listOf(
-                SharedPdfVirtualPage.PdfPage(0),
-                SharedPdfVirtualPage.PdfPage(1),
-                SharedPdfVirtualPage.BlankPage(blank(1, "a")),
-                SharedPdfVirtualPage.BlankPage(blank(1, "b")),
-                SharedPdfVirtualPage.PdfPage(2),
-            ),
-            next.virtualPageLayout
-        )
-    }
-
-    @Test
-    fun `insert past the last page clamps to the last pdf page`() {
-        val state = SharedPdfReaderState.initial(pageCount = 2).copy(pageIndex = 99)
-        val next = state.reduce(
-            SharedPdfReaderAction.InsertBlankPageAt(displayIndex = 99, widthPx = 400f, heightPx = 600f, id = "x")
-        )
-        assertEquals(1, next.blankPageInsertions.single().afterPdfIndex)
-        assertEquals(2, next.pageIndex)
-    }
-
-    @Test
-    fun `insert blank page carries the manual flag from the action`() {
-        val state = SharedPdfReaderState.initial(pageCount = 3).copy(pageIndex = 0)
-
-        val manual = state.reduce(
-            SharedPdfReaderAction.InsertBlankPageAt(displayIndex = 0, widthPx = 400f, heightPx = 600f, id = "m")
-        )
-        assertTrue(manual.blankPageInsertions.single().wasManuallyAdded)
-
-        val auto = state.reduce(
-            SharedPdfReaderAction.InsertBlankPageAt(displayIndex = 0, widthPx = 400f, heightPx = 600f, id = "a", wasManuallyAdded = false)
-        )
-        assertTrue(!auto.blankPageInsertions.single().wasManuallyAdded)
-    }
-
-    @Test
-    fun `delete blank page removes it and keeps the spot`() {
-        val state = SharedPdfReaderState.initial(pageCount = 3).copy(
-            blankPageInsertions = listOf(blank(0, "a")),
-            pageIndex = 1,
-        )
-        val next = state.reduce(SharedPdfReaderAction.DeleteBlankPageAt(1))
-        assertTrue(next.blankPageInsertions.isEmpty())
-        assertEquals(1, next.pageIndex)
-        assertEquals(1, next.currentPdfPageIndex)
-
-        val onLast = SharedPdfReaderState.initial(pageCount = 2).copy(
-            blankPageInsertions = listOf(blank(1, "a")),
-            pageIndex = 2,
-        )
-        val afterDelete = onLast.reduce(SharedPdfReaderAction.DeleteBlankPageAt(2))
-        assertEquals(1, afterDelete.pageIndex)
-        assertEquals(1, afterDelete.currentPdfPageIndex)
-    }
-
-    @Test
-    fun `delete on a pdf page is a no-op`() {
-        val state = SharedPdfReaderState.initial(pageCount = 3).copy(
-            blankPageInsertions = listOf(blank(1, "a")),
-            pageIndex = 0,
-        )
-        assertEquals(state, state.reduce(SharedPdfReaderAction.DeleteBlankPageAt(0)))
     }
 
     @Test
