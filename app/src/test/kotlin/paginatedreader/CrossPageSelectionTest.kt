@@ -7,6 +7,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
 
 class CrossPageSelectionTest {
     private val state = CrossPageSelection()
@@ -19,6 +23,35 @@ class CrossPageSelectionTest {
         startPageIndex = 9, endPageIndex = 9, startBlockCharOffset = 23, endBlockCharOffset = 23,
         textPerBlock = mapOf("9_5_23" to "words h")
     )
+
+    @Test
+    fun targetCanAttachAfterASlowTurnAndReplacementCancelsTheWait() = runTest {
+        val layout = mutableStateOf<String?>(null)
+        val active = mutableStateOf<PaginatedSelection?>(selection)
+        fun turn(): PendingCrossPageSelection {
+            state.observeEdge(9, selection, edge, true)
+            state.onTurn(9, 10, 9)
+            return requireNotNull(state.requestFor(10))
+        }
+
+        val first = turn()
+        val wait = async { state.awaitTarget(first, { active.value }) { layout.value } }
+        kotlinx.coroutines.delay(2_000)
+        assertFalse(wait.isCompleted)
+        layout.value = "placed"
+        Snapshot.sendApplyNotifications()
+        assertEquals("placed", wait.await())
+        assertNull(state.requestFor(10))
+
+        layout.value = null
+        val second = turn()
+        val stale = async { state.awaitTarget(second, { active.value }) { layout.value } }
+        kotlinx.coroutines.yield()
+        active.value = null
+        Snapshot.sendApplyNotifications()
+        assertNull(stale.await())
+        assertNull(state.requestFor(10))
+    }
 
     @Test
     fun twoPageTurnContinuesOnlyOnFirstIncomingBookPageAndKeepsSourceOffsets() {

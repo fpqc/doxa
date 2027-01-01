@@ -98,7 +98,6 @@ import io.github.fpqc.doxa.shared.HighlightStyle
 import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
 import io.github.fpqc.doxa.shared.ui.sharedNativeCssBox
 import io.github.fpqc.doxa.shared.ui.sharedPaginatedPagerRightToLeft
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -446,17 +445,9 @@ internal fun PaginatedReaderContent(
                 return@LaunchedEffect
             }
 
-            var layoutInfo: Triple<TextLayoutResult, LayoutCoordinates, TextContentBlock>? =
-                null
-            for (i in 0 until 20) {
-                layoutInfo = blockLayoutMap["${firstTextBlock.cfi}_$bookPageIndex"]
-                if (layoutInfo != null && layoutInfo.second.isAttached) break
-                delay(50)
-            }
-
-            if (!crossPage.consume(request, selectionState.active) || layoutInfo == null || !layoutInfo.second.isAttached) {
-                return@LaunchedEffect
-            }
+            val layoutInfo = crossPage.awaitTarget(request, { selectionState.active }) {
+                blockLayoutMap["${firstTextBlock.cfi}_$bookPageIndex"]?.takeIf { it.second.isAttached }
+            } ?: return@LaunchedEffect
             val endIndex = crossPagePrefixEnd(firstTextBlock.content.text)
             if (endIndex == 0) return@LaunchedEffect
 

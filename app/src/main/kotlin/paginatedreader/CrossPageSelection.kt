@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * One drag can arm one adjacent forward turn. Only the last book page of the
@@ -38,6 +40,18 @@ internal class CrossPageSelection {
 
     fun requestFor(page: Int): PendingCrossPageSelection? =
         pending?.takeIf { it.fromPageIndex + 1 == page }
+
+    // Layout registration writes a snapshot map. Await that write without polling,
+    // but release the request if the selection or target changes in the meantime.
+    suspend fun <T : Any> awaitTarget(
+        request: PendingCrossPageSelection,
+        current: () -> PaginatedSelection?,
+        attached: () -> T?,
+    ): T? {
+        snapshotFlow { pending !== request || current() !== request.source || attached() != null }.first { it }
+        if (!consume(request, current())) return null
+        return attached()
+    }
 
     // The target may have spent several frames waiting for an attached layout.
     fun consume(request: PendingCrossPageSelection, current: PaginatedSelection?): Boolean {
