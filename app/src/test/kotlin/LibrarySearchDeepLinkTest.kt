@@ -1,8 +1,12 @@
 package io.github.fpqc.doxa
 
+import android.net.Uri
 import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.ReaderLocator
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
+import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
+import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -78,5 +82,26 @@ class LibrarySearchDeepLinkTest {
         val origin = libraryHitEpubOrigin(saved)
         assertEquals(3, origin?.chapterIndex)
         assertEquals("cfi-1", origin?.cfi)
+    }
+
+    @Test fun searchTargetKeepsTheOriginalEpubPositionSeparateFromTheHit() {
+        val saved = recent(3, cfi = SourceResume(Locator(3, 2, 10), "saved").encode())
+            .copy(locatorBlockIndex = 2, locatorCharOffset = 10)
+        val link = SharedLibrarySearchDeepLink("b1", "words",
+            hit().copy(locator = ReaderLocator(blockIndex = -1, charOffset = 42, cfi = "hit")))
+        val target = requireNotNull(link.openTarget(mockk<Uri>(), recent(), saved))
+        assertEquals(Locator(3, 0, 42), target.initialLocatorOverride)
+        assertEquals("hit", target.initialCfiOverride)
+        assertEquals(link.copy(epubOrigin = libraryHitEpubOrigin(saved)), target.librarySearchDeepLink)
+    }
+
+    @Test fun searchMapsSlidesToPagesAndLeavesUnsupportedFormatsToTheLibrary() {
+        val uri = mockk<Uri>()
+        val link = SharedLibrarySearchDeepLink("b1", "words", hit(chapter = 4))
+        val target = requireNotNull(link.openTarget(uri, recent().copy(type = FileType.PPTX), recent(page = 9)))
+        assertEquals(4, target.initialPageOverride)
+        assertEquals(true, target.isInitialPageExplicit)
+        assertEquals(link.copy(pdfOriginPage = 9), target.librarySearchDeepLink)
+        assertNull(link.openTarget(uri, recent().copy(type = FileType.UNKNOWN), null))
     }
 }

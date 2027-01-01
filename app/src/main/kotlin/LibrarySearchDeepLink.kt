@@ -1,14 +1,42 @@
 package io.github.fpqc.doxa
 
+import android.net.Uri
 import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
+import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
 
-/**
- * Pure mapping for library inside-files deep-links ([MainViewModel.openLibrarySearchHit]).
- * Kept free of stores/scopes so it stays unit-testable; the ViewModel only
- * resolves the URI and forwards these params to `openBook`.
- */
+/** Return null for formats that must use the regular library open path. */
+internal fun SharedLibrarySearchDeepLink.openTarget(
+    uri: Uri,
+    item: RecentFileItem,
+    recent: RecentFileItem?,
+): ReaderOpenTarget? = when (item.type) {
+    in PDF_VIEWER_FILE_TYPES -> {
+        val page = libraryHitPdfTargetPage(hit, recent?.lastPage)
+        ReaderOpenTarget(
+            uri, item.bookId, item.type, item.displayName,
+            initialPageOverride = page,
+            isInitialPageExplicit = page != null,
+            librarySearchDeepLink = copy(pdfOriginPage = recent?.lastPage),
+        )
+    }
+    in EPUB_READER_FILE_TYPES -> {
+        val origin = libraryHitEpubOrigin(recent)
+        ReaderOpenTarget(
+            uri, item.bookId, item.type, item.displayName,
+            initialLocatorOverride = Locator(
+                chapterIndex = libraryHitEpubTargetChapter(hit, origin?.chapterIndex),
+                blockIndex = (hit.locator.blockIndex ?: 0).coerceAtLeast(0),
+                charOffset = (hit.locator.charOffset ?: 0).coerceAtLeast(0),
+            ),
+            initialCfiOverride = hit.locator.cfi,
+            librarySearchDeepLink = copy(epubOrigin = origin),
+        )
+    }
+    else -> null
+}
 
 /** EPUB landing chapter: hit chapter, else resume, else book start. */
 internal fun libraryHitEpubTargetChapter(hit: SharedGlobalSearchHit, resumeChapter: Int?): Int =

@@ -672,6 +672,53 @@ class MainViewModelTest {
     }
 
     @Test
+    fun newerCoverTapWinsWhileSearchLoadsItsReturnPosition() = runTest(testDispatcher) {
+        val old = recentFile("search")
+        val path = requireNotNull(old.uriString)
+        val started = CountDownLatch(1)
+        val release = kotlinx.coroutines.CompletableDeferred<RecentFileItem?>()
+        coEvery { anyConstructed<RecentFilesRepository>().getFileForReading(old.bookId) } coAnswers {
+            started.countDown()
+            release.await()
+        }
+        mockkStatic(Uri::class)
+        try {
+            val uri = mockUri(path)
+            every { Uri.parse(path) } returns uri
+            val scope = viewModel.viewModelScope.coroutineContext.job
+            val before = scope.children.toSet()
+            val hit = mockk<io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit>()
+            viewModel.openLibrarySearchHit(old, hit, "query")
+            val requests = scope.children.filterNot { it in before }.toList()
+            runCurrent()
+            assertTrue(started.await(10, TimeUnit.SECONDS))
+            viewModel.onRecentFileClicked(recentFile("newer").copy(isAvailable = false))
+            verify { mockApplication.getString(R.string.error_file_location_not_found) }
+            release.complete(old)
+            requests.forEach { it.join() }
+            verify(exactly = 0) { hit.chapterIndex }
+        } finally {
+            release.complete(null)
+            unmockkStatic(Uri::class)
+        }
+    }
+
+    @Test
+    fun unavailableSearchHitSkipsBothProviderAndOriginRead() = runTest(testDispatcher) {
+        val item = recentFile("offline").copy(sourceFolderUri = "content://folder", isAvailable = false)
+        mockkStatic(Uri::class)
+        try {
+            viewModel.openLibrarySearchHit(item, mockk(), "query")
+            runCurrent()
+            verify(exactly = 0) { Uri.parse("content://folder") }
+            coVerify(exactly = 0) { anyConstructed<RecentFilesRepository>().getFileForReading("offline") }
+            verify { mockApplication.getString(R.string.error_file_location_not_found) }
+        } finally {
+            unmockkStatic(Uri::class)
+        }
+    }
+
+    @Test
     fun unavailableFolderTapNeverDeletesTheCurrentLibraryRow() = runTest(testDispatcher) {
         // Even an unsuperseded tap can outlive a grant or a same-ID reimport.
         pauseFolderLookup(search = false) {}

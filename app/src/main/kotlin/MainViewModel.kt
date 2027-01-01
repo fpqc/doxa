@@ -1450,104 +1450,45 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     "usePdfFileName=${_internalState.value.usePdfFileNameAsDisplayName}"
             )
         }
+        openLibraryItem(item, null)
+    }
+
+    /** Search hits carry a destination and the saved position for Back. Cover taps just resume. */
+    fun openLibrarySearchHit(item: RecentFileItem, hit: SharedGlobalSearchHit, query: String) =
+        openLibraryItem(item, SharedLibrarySearchDeepLink(item.bookId, query, hit))
+
+    private fun openLibraryItem(item: RecentFileItem, link: SharedLibrarySearchDeepLink?) {
         if (_internalState.value.contextualActionItems.isNotEmpty()) {
             _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.BookSelectionToggled(item.bookId)) }
             return
         }
         val lookup = pendingOpens.begin()
-        if (sftp?.downloadOnOpen(item, lookup) == true) return
-        sftp?.client?.opened(item.bookId)
-        if (item.sourceFolderUri == null || item.uriString == null) {
-            val uri = if (item.isAvailable) item.getUri() else null
+        val folder = item.sourceFolderUri != null && item.uriString != null
+        if (link == null) {
+            if (sftp?.downloadOnOpen(item, lookup) == true) return
+            sftp?.client?.opened(item.bookId)
+        }
+
+        fun finish(uri: Uri?, recent: RecentFileItem? = null) {
             if (!lookup.finishLookup()) return
-            if (uri == null) return showMissingLocation()
-            openBook(ReaderOpenTarget(uri, item.bookId, item.type, item.displayName))
-            return
+            if (uri == null || !item.isAvailable) return showMissingLocation()
+            if (link == null) {
+                openBook(ReaderOpenTarget(uri, item.bookId, item.type, item.displayName))
+                return
+            }
+            val target = link.openTarget(uri, item, recent)
+            if (target == null) onRecentFileClicked(item) else openBook(target)
         }
-        viewModelScope.launch {
-            val uri = withContext(Dispatchers.IO) { resolveFolderBookLocation(item) }
-            if (!lookup.finishLookup()) return@launch
-            if (uri == null || !item.isAvailable) return@launch showMissingLocation()
-            openBook(ReaderOpenTarget(uri, item.bookId, item.type, item.displayName))
-        }
-    }
 
-    /**
-     * Library inside-files hit tap: opens the book at the hit's location
-     * with the library query pre-loaded in the reader's own search UI, and
-     * seeds jump history with the saved position so Back returns to it.
-     * Header/cover taps keep [onRecentFileClicked] (resume position).
-     */
-    fun openLibrarySearchHit(item: RecentFileItem, hit: SharedGlobalSearchHit, query: String) {
-        if (_internalState.value.contextualActionItems.isNotEmpty()) {
-            _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.BookSelectionToggled(item.bookId)) }
-            return
-        }
-        val lookup = pendingOpens.begin()
+        // A local cover tap publishes synchronously. Search must first read the origin.
+        if (!folder && link == null) return finish(if (item.isAvailable) item.getUri() else null)
         viewModelScope.launch {
             if (!lookup.isCurrent()) return@launch
-            val uri = when {
-                !item.isAvailable -> null
-                item.sourceFolderUri != null && item.uriString != null ->
-                    withContext(Dispatchers.IO) { resolveFolderBookLocation(item) }
-                else -> item.getUri()
-            }
+            if (link != null && !item.isAvailable) return@launch finish(null)
+            val uri = if (folder) withContext(Dispatchers.IO) { resolveFolderBookLocation(item) } else item.getUri()
             if (!lookup.isCurrent()) return@launch
-            if (uri == null) {
-                lookup.finishLookup()
-                return@launch showMissingLocation()
-            }
-            val recent = withContext(Dispatchers.IO) { bookStore.getFileForReading(item.bookId) }
-            if (lookup.finishLookup()) openLibrarySearchHitAtUri(uri, item, hit, query, recent)
-        }
-    }
-
-    private fun openLibrarySearchHitAtUri(
-        uri: Uri,
-        item: RecentFileItem,
-        hit: SharedGlobalSearchHit,
-        query: String,
-        recent: RecentFileItem?,
-    ) {
-        if (item.type in PDF_VIEWER_FILE_TYPES) {
-            // PPTX indexes slides on the chapter axis; PDF pages follow slide order.
-            val targetPage = libraryHitPdfTargetPage(hit, recent?.lastPage)
-            openBook(ReaderOpenTarget(
-                uri,
-                item.bookId,
-                item.type,
-                item.displayName,
-                initialPageOverride = targetPage,
-                isInitialPageExplicit = targetPage != null,
-                librarySearchDeepLink = SharedLibrarySearchDeepLink(
-                    bookId = item.bookId,
-                    query = query,
-                    hit = hit,
-                    pdfOriginPage = recent?.lastPage,
-                ),
-            ))
-        } else if (item.type in EPUB_READER_FILE_TYPES) {
-            val chapter = libraryHitEpubTargetChapter(hit, SourceResume.read(recent)?.locator?.chapterIndex)
-            openBook(ReaderOpenTarget(
-                uri,
-                item.bookId,
-                item.type,
-                item.displayName,
-                initialLocatorOverride = Locator(
-                    chapterIndex = chapter,
-                    blockIndex = (hit.locator.blockIndex ?: 0).coerceAtLeast(0),
-                    charOffset = (hit.locator.charOffset ?: 0).coerceAtLeast(0),
-                ),
-                initialCfiOverride = hit.locator.cfi,
-                librarySearchDeepLink = SharedLibrarySearchDeepLink(
-                    bookId = item.bookId,
-                    query = query,
-                    hit = hit,
-                    epubOrigin = libraryHitEpubOrigin(recent),
-                ),
-            ))
-        } else {
-            onRecentFileClicked(item)
+            if (uri == null || link == null) return@launch finish(uri)
+            finish(uri, withContext(Dispatchers.IO) { bookStore.getFileForReading(item.bookId) })
         }
     }
 
