@@ -44,31 +44,22 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle
 import io.github.fpqc.doxa.shared.ui.PageTurnStyle
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -157,7 +148,6 @@ import io.github.fpqc.doxa.paginatedreader.LocatorConverter
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
 import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
 import io.github.fpqc.doxa.paginatedreader.locatorForPersistence
-import io.github.fpqc.doxa.paginatedreader.nativeVerticalChapterPageInfo
 import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
 import io.github.fpqc.doxa.saveBookReplacementPreferences
 import io.github.fpqc.doxa.saveReaderBrightnessSettings
@@ -187,13 +177,10 @@ import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
 import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesOverlay
 import io.github.fpqc.doxa.shared.ui.SharedEpubSliderMarkerHeight
 import io.github.fpqc.doxa.shared.ui.SharedEpubSliderRowHeight
-import io.github.fpqc.doxa.shared.ui.SharedReaderPageInfoBarSidePadding
 import io.github.fpqc.doxa.shared.ui.SharedReaderEpubBottomBarHeight
 import io.github.fpqc.doxa.shared.ui.SharedReaderEpubTopBarHeight
 import io.github.fpqc.doxa.shared.ui.SharedReaderTabStripHeight
 import io.github.fpqc.doxa.paginatedreader.OverviewChrome
-import io.github.fpqc.doxa.shared.ui.sharedMobileEpubPageInfoBarContentHeight
-import io.github.fpqc.doxa.shared.ui.sharedMobileEpubPageInfoCornerClearance
 import io.github.fpqc.doxa.shared.SharedNowListeningBarState
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLoading
 import io.github.fpqc.doxa.shared.reader.MobileEpubReaderBackAction
@@ -525,7 +512,6 @@ internal fun EpubReaderHost(
     } else bottomPadding
     val bottomChromePadding = chromeInset + if (bottomBarTools.isEmpty()) 0.dp else SharedReaderEpubBottomBarHeight
     val roundedCornerBottomPadding = rememberBottomRoundedCornerPadding(view)
-    val pageInfoCornerBottomPadding = roundedCornerBottomPadding.coerceAtMost(8.dp)
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val readerExit = remember(epubBook) { EpubReaderExit() }
@@ -606,7 +592,7 @@ internal fun EpubReaderHost(
     val speechState = remember(liveSpeech, isNativeVerticalMode) { readerSpeechState(liveSpeech, isNativeVerticalMode) }
     val ttsState by speechState
 
-    val totalBookLengthChars = bookProgress.total
+
 
     LaunchedEffect(Unit) {
         Timber.tag("POS_DIAG").d("Reader Opening: initialLocator=$initialLocator, initialCfi=$initialCfi")
@@ -844,15 +830,6 @@ internal fun EpubReaderHost(
             )
         }
     } ?: Modifier
-
-    val infoBarBgColor = remember(effectiveBg, isDarkTheme) {
-        val overlayAlpha = if (isDarkTheme) 0.08f else 0.06f
-        val overlayColor = if (isDarkTheme) Color.White else Color.Black
-        val outR = overlayColor.red * overlayAlpha + effectiveBg.red * (1 - overlayAlpha)
-        val outG = overlayColor.green * overlayAlpha + effectiveBg.green * (1 - overlayAlpha)
-        val outB = overlayColor.blue * overlayAlpha + effectiveBg.blue * (1 - overlayAlpha)
-        Color(outR, outG, outB)
-    }
 
     val currentChapterInPaginatedMode by remember(isTwoPageSpread, currentRenderModeState, paginatorState, paginatedPagerState) {
         derivedStateOf {
@@ -1399,41 +1376,6 @@ internal fun EpubReaderHost(
 
     EpubReaderSearchEffects(search, searchFocusRequester, paginatedPagerState, currentRenderMode == RenderMode.PAGINATED)
 
-    val nativeVerticalDisplayPageInfo = remember(
-        isNativeVerticalMode,
-        nativeVerticalLocation,
-        nativeVerticalCurrentPage,
-        nativeVerticalTotalPages,
-        currentChapterIndex,
-        if (isNativeVerticalMode) lastKnownLocator else null,
-        paginator
-    ) {
-        if (!isNativeVerticalMode) {
-            null
-        } else {
-            nativeVerticalLocation?.chapterPageInfo ?: run {
-                val bookPaginator = paginator as? BookPaginator
-                val locationLocator = nativeVerticalLocation?.locator
-                val chapterIndex = nativeVerticalLocation?.chapterIndex
-                    ?: locationLocator?.chapterIndex
-                    ?: lastKnownLocator?.chapterIndex
-                    ?: currentChapterIndex
-                val locatorForChapter = locationLocator
-                    ?.takeIf { it.chapterIndex == chapterIndex }
-                    ?: lastKnownLocator?.takeIf { it.chapterIndex == chapterIndex }
-                val chapterLengthChars = bookProgress.length(chapterIndex).toInt()
-
-                nativeVerticalChapterPageInfo(
-                    chapterCharOffset = locatorForChapter?.charOffset,
-                    chapterLengthChars = chapterLengthChars,
-                    chapterPageCount = bookPaginator?.chapterPageCounts?.get(chapterIndex),
-                    compatPageIndex = nativeVerticalCurrentPage,
-                    chapterStartPageIndex = bookPaginator?.chapterStartPageIndices?.get(chapterIndex)
-                )
-            }
-        }
-    }
-
     fun currentEpubSliderPage(): Int {
         return when (currentRenderMode) {
             RenderMode.VERTICAL_SCROLL ->
@@ -1621,14 +1563,9 @@ internal fun EpubReaderHost(
         savePaginatedPositionAt(pageToSave, paginatedPagerState.pageCount)
     }
 
-    val pageInfoBarContentHeight = sharedMobileEpubPageInfoBarContentHeight()
-    val pageInfoCornerClearance = sharedMobileEpubPageInfoCornerClearance()
-    val pageInfoBarHeight = pageInfoBarContentHeight + pageInfoCornerBottomPadding
-
-    val isPageInfoVisible = shouldShowEpubPageInfoBar(
-        pageInfoMode = prefs.pageInfoMode,
-        showReaderChrome = showBars
-    )
+    val readout = rememberEpubReadout(bookId, prefs.pageInfoMode, roundedCornerBottomPadding)
+    val pageInfoBarHeight = readout.height
+    val isPageInfoVisible = readout.visible(showBars)
 
     LaunchedEffect(showBars, prefs.pageInfoMode, currentRenderMode, isNativeVerticalMode) {
         Timber.tag("ReaderInteractionDiag").d(
@@ -2076,42 +2013,19 @@ internal fun EpubReaderHost(
         }
     }
 
-    var showingBookPages by rememberSaveable(bookId) { mutableStateOf(false) }
-    var spreadDisplay by rememberSaveable(bookId, prefs.pageInfoMode) { mutableStateOf(SpreadDisplay.CHAPTER) }
-    val floatingPageInfo = currentRenderMode == RenderMode.VERTICAL_SCROLL && isPageInfoVisible
+    val floatingPageInfo = isNativeVerticalMode && isPageInfoVisible
     val spreadLabel: @Composable (Int, androidx.compose.ui.unit.Dp) -> Unit = { spread, textMargin ->
-        val book = paginator as? BookPaginator
-        if (book != null) {
-            Box(
-                modifier = Modifier.fillMaxWidth().height(pageInfoBarHeight)
-                    .background(effectiveBg).then(activeTextureModifier)
-                    .then(if (!showBars) {
-                        Modifier.cycleSpreadDisplay(spreadDisplay) { spreadDisplay = spreadDisplay.next() }
-                    } else Modifier)
-                    .padding(
-                        start = maxOf(textMargin, SharedReaderPageInfoBarSidePadding + pageInfoCornerClearance.start),
-                        end = maxOf(textMargin, SharedReaderPageInfoBarSidePadding + pageInfoCornerClearance.end),
-                    ),
-                contentAlignment = if (prefs.pageInfoPosition == PageInfoPosition.TOP)
-                    Alignment.TopCenter else Alignment.BottomCenter,
-            ) {
-                val ink = effectiveText.copy(alpha = 0.8f)
-                if (spreadDisplay != SpreadDisplay.HIDDEN) {
-                    EpubSpreadReadout(
-                        book, spread, isTwoPageSpread, activeSection, bookProgress,
-                        landing, !slider.followingPreview && paginatedPagerState.settledPage == spread, ink, spreadDisplay,
-                    )
-                }
-            }
-        }
+        readout.Spread(
+            paginator as? BookPaginator, spread, textMargin, isTwoPageSpread, activeSection,
+            bookProgress, landing, slider, paginatedPagerState, showBars, prefs.pageInfoPosition,
+            effectiveText, effectiveBg, activeTextureModifier,
+        )
     }
 
     val showTextTabs = !searchState.isSearchActive && uiState.isTabsEnabled &&
         uiState.textOpenTabs.isNotEmpty() && !reflowSession
     val searchPreview = searchState.isSearchActive && !searchState.showSearchResultsPanel &&
         searchState.currentSearchResultIndex in searchState.searchResults.indices
-    val hiddenReadout = spreadDisplay == SpreadDisplay.HIDDEN ||
-        !shouldShowEpubPageInfoBar(prefs.pageInfoMode, true)
     val overviewCaption: @Composable (Int) -> String? = { spread ->
         if (!footerReady) null else spreadCaption(
             paginator as? BookPaginator, spread, isTwoPageSpread, activeSection, chapters, searchPreview
@@ -2128,11 +2042,7 @@ internal fun EpubReaderHost(
         else -> 0.dp
     }
     val belowPaper = bottomChromePadding + SharedEpubSliderRowHeight + SharedEpubSliderMarkerHeight
-    val captionCenter = when {
-        searchPreview -> 44.dp
-        hiddenReadout && !searchState.isSearchActive -> 24.dp
-        else -> 0.dp
-    }
+    val captionCenter = readout.captionCenter(searchPreview, searchState.isSearchActive)
 
     // Keep the render callbacks out of the already large scaffold content method.
     val renderSurfaces: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { paperInset ->
@@ -2536,85 +2446,11 @@ internal fun EpubReaderHost(
                 }
 
                 val topBarVisible = showBars || searchState.isSearchActive
-                val pageInfoChromeTopPadding = epubPageInfoTopPadding(
-                    prefs.pageInfoPosition, topBarVisible, textTabStrip != null,
+                VerticalReadout(
+                    readout, renderState, viewport, chapters, activeSection, bookProgress,
+                    prefs.pageInfoPosition, topBarVisible, textTabStrip != null, bottomChromePadding,
+                    motionPolicy.reduceMotion, effectiveText, effectiveBg, isDarkTheme, activeTextureModifier,
                 )
-                val pageInfoChromeBottomPadding =
-                    if (prefs.pageInfoPosition == PageInfoPosition.BOTTOM && showBars) {
-                        bottomChromePadding
-                    } else {
-                        0.dp
-                    }
-
-                // Page Info Bar (Vertical)
-                AnimatedVisibility(
-                    visible = currentRenderMode == RenderMode.VERTICAL_SCROLL && isPageInfoVisible,
-                    enter = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.EnterTransition.None
-                    } else {
-                        fadeIn(animationSpec = tween(200))
-                    },
-                    exit = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.ExitTransition.None
-                    } else {
-                        fadeOut(animationSpec = tween(200))
-                    },
-                    modifier = Modifier
-                        .align(if (prefs.pageInfoPosition == PageInfoPosition.TOP) Alignment.TopCenter else Alignment.BottomCenter)
-                        .padding(top = pageInfoChromeTopPadding, bottom = pageInfoChromeBottomPadding)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(pageInfoBarHeight)
-                            .background(infoBarBgColor)
-                            .then(activeTextureModifier)
-                            // Keep both edge labels inside the system insets and rounded corners.
-                            .windowInsetsPadding(
-                                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
-                            )
-                            // Plus the measured corner radius: safeDrawing covers
-                            // bars/cutouts/waterfall, never the rounded corners, which
-                            // on a bezel-less phone in portrait has no inset at all.
-                            // Per side: the corner radii and the system insets
-                            // both differ per edge, so a single symmetric value
-                            // would sit the labels off-centre.
-                            .padding(
-                                start = SharedReaderPageInfoBarSidePadding +
-                                    pageInfoCornerClearance.start,
-                                end = SharedReaderPageInfoBarSidePadding +
-                                    pageInfoCornerClearance.end
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val chapterTitle =
-                            footerChapterTitle(chapters.getOrNull(currentChapterIndex)?.title, currentChapterIndex)
-
-                        val displayPageInfo = when {
-                            isNativeVerticalMode && nativeVerticalDisplayPageInfo != null ->
-                                " (${nativeVerticalDisplayPageInfo.currentPage}/${nativeVerticalDisplayPageInfo.totalPages})"
-                            else -> ""
-                        }
-
-                        val progressText = landing.percentage(
-                            viewport.currentNativeVerticalLocator(), nativeVerticalProgress >= 100f
-                        ) ?: if (totalBookLengthChars > 0 && nativeVerticalTotalPages > 0) {
-                                "%.1f%%".format(nativeVerticalProgress.coerceIn(0f, 100f))
-                            } else {
-                                null
-                            }
-
-                        val pageText = when {
-                            !showingBookPages -> activeSection?.let { it.label(listOf(viewport.sectionJump?.first ?: nativeVerticalCurrentPage.coerceIn(it.pages))) } ?: "$chapterTitle$displayPageInfo"
-                            isNativeVerticalMode && nativeVerticalTotalPages > 0 ->
-                                stringResource(R.string.epub_book_pages, (nativeVerticalCurrentPage + 1).toString(), nativeVerticalTotalPages)
-                            else -> "—"
-                        }
-                        EpubPageInfoRow(pageText, progressText, effectiveText.copy(alpha = 0.8f), showingBookPages) {
-                            showingBookPages = !showingBookPages
-                        }
-                    }
-                }
 
                 if (isMusicianMode && scrollSession.active) {
                     EpubReaderMusicianAutoScrollOverlay(
