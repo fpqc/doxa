@@ -2967,7 +2967,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 val importResult = prepareBookForImport(externalUri)
 
                 importResult?.restoredBook?.let { restored ->
-                    onRecentFileClicked(restored)
+                    withContext(Dispatchers.Main.immediate) { onRecentFileClicked(restored) }
                     _internalState.update { it.copy(isLoading = false) }
                     return@launch
                 }
@@ -3002,7 +3002,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                                     isTemporaryExternalIntent = true
                                 )
                             }
-                            onRecentFileClicked(existingItem)
+                            withContext(Dispatchers.Main.immediate) { onRecentFileClicked(existingItem) }
                             _internalState.update { it.copy(isLoading = false) }
                             return@launch
                         }
