@@ -40,10 +40,6 @@ internal class EpubSurfaceHighlights(
         highlights[index] = if (updated.style == style) updated else updated.copy(style = style)
     }
 
-    fun delete(cfi: String) {
-        highlights.firstOrNull { it.cfi == cfi }?.let { highlights.remove(it) }
-    }
-
     fun repair(repaired: List<UserHighlight>) {
         for (updated in repaired) {
             val index = highlights.indexOfFirst { it.id == updated.id }

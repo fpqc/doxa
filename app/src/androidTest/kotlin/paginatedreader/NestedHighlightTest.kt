@@ -9,12 +9,14 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.imageLoader
@@ -31,6 +33,36 @@ class NestedHighlightTest {
     @Test fun paginatedListInsideCaption() = verify(false)
     @Test fun continuousListInsideCaption() = verify(true)
 
+    @Test fun repeatedTextSelectsTheNewPageAfterRebinding() {
+        val page = mutableIntStateOf(1)
+        val text = AnnotatedString("repeated")
+        var selected: PaginatedSelection? = null
+        ui.setContent {
+            val index = page.intValue
+            TextWithEmphasis(
+                text = text, modifier = Modifier.width(140.dp).testTag("paragraph"),
+                style = TextStyle(color = Color.Black, fontSize = 18.sp),
+                pageIndex = index, onLinkClick = {}, onGeneralTap = {},
+                block = ListItemBlock(text, null, style = BlockStyle(), blockIndex = index, cfi = "item-$index"),
+                highlightRanges = emptyMap(), userHighlights = emptyList(),
+                activeSelection = null, onSelectionChange = { selected = it },
+                onHighlightClick = { _, _ -> }, isDarkTheme = false,
+                themeBackgroundColor = Color.White, themeTextColor = Color.Black,
+            )
+        }
+        for (index in 1..2) {
+            ui.runOnIdle { page.intValue = index; selected = null }
+            ui.onNodeWithTag("paragraph").performTouchInput {
+                longClick(androidx.compose.ui.geometry.Offset(12.dp.toPx(), center.y))
+            }
+            ui.runOnIdle {
+                val word = requireNotNull(selected)
+                org.junit.Assert.assertEquals(index, word.startPageIndex)
+                org.junit.Assert.assertEquals("item-$index", word.startBaseCfi)
+            }
+        }
+    }
+
     private fun verify(continuous: Boolean) {
         val item = ListItemBlock(AnnotatedString("Item [22] marked"), "•", style = BlockStyle(), blockIndex = 7)
         val list = FlexContainerBlock(listOf(item.copy(blockIndex = 6), item), blockIndex = 8)
@@ -45,7 +77,7 @@ class NestedHighlightTest {
                         pageIndex = 0, textStyle = TextStyle(color = Color.Black, fontSize = 16.sp),
                         imageSizeMultiplier = 1f, searchMark = null, searchHighlightColor = Color.Transparent,
                         ttsHighlightInfo = null, ttsHighlightColor = Color.Transparent,
-                        textMeasurer = rememberTextMeasurer(), onLinkClickCallback = {}, onGeneralTapCallback = {},
+                        onLinkClickCallback = {}, onGeneralTapCallback = {},
                         pageHighlights = scope,
                         activeSelection = null, onSelectionChange = {}, onHighlightClick = { _, _ -> },
                         isDarkTheme = false, themeBackgroundColor = Color.White, themeTextColor = Color.Black,
@@ -57,7 +89,7 @@ class NestedHighlightTest {
                         pageIndex = 0, textStyle = TextStyle(color = Color.Black, fontSize = 16.sp),
                         imageSizeMultiplier = 1f, searchMark = null, searchHighlightColor = Color.Transparent,
                         ttsHighlightInfo = null, ttsHighlightColor = Color.Transparent,
-                        textMeasurer = rememberTextMeasurer(), onLinkClickCallback = {}, onGeneralTapCallback = {},
+                        onLinkClickCallback = {}, onGeneralTapCallback = {},
                         pageHighlights = scope,
                         activeSelection = null, onSelectionChange = {}, onHighlightClick = { _, _ -> },
                         isDarkTheme = false, themeBackgroundColor = Color.White, themeTextColor = Color.Black,

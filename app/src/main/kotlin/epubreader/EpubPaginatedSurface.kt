@@ -175,7 +175,6 @@ internal fun EpubRenderState.EpubPaginatedSurface(
                 highlights.create(cfi, text, token, locator, style, currentChapterInPaginatedMode() ?: 0)
             },
             onHighlightRecolored = highlights::recolor,
-            onHighlightDeleted = highlights::delete,
             onNoteRequested = navigation::requestHighlightNote,
             onFootnoteRequested = { html ->
                 navigation.activeFootnoteHtml = html

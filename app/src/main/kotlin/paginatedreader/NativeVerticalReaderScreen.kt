@@ -25,7 +25,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -49,7 +48,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -83,14 +81,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -100,42 +92,26 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.LineBreak
-import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
@@ -144,7 +120,6 @@ import coil3.request.ImageRequest.Builder
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epubreader.HighlightColor
-import io.github.fpqc.doxa.epubreader.PaginatedTextSelectionMenu
 import io.github.fpqc.doxa.epubreader.ReaderTextAlign
 import io.github.fpqc.doxa.epubreader.UserHighlight
 import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
@@ -166,17 +141,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.isActive
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
-import org.jsoup.Jsoup
 import timber.log.Timber
 import java.io.File
-import java.net.URI
-import java.net.URLDecoder
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 
 // List content padding scrolls away on the first locator refinement. Keep the
@@ -699,7 +669,6 @@ internal fun NativeVerticalReaderScreen(
      * of writing a second one over the same words.
      */
     onHighlightRecolored: (highlightId: String, colorArgb: Int, style: HighlightStyle) -> Unit,
-    onHighlightDeleted: (String) -> Unit,
     activeHighlightPalette: List<Int>,
     onOpenPaletteManager: () -> Unit,
     /**
@@ -936,7 +905,6 @@ internal fun NativeVerticalReaderScreen(
                                     ttsHighlightInfo = if (rsvp != null) rsvp.highlight(chapterIndex, itemTextBlocks)
                                         else ttsHighlightInfo.takeIf { speechMatchesChapter(speechSource, chapterIndex) },
                                     ttsHighlightColor = ttsHighlightColor,
-                                    textMeasurer = textMeasurer,
                                     onLinkClickCallback = onLinkClickCallback,
                                     onGeneralTapCallback = onGeneralTapCallback,
                                     pageHighlights = pageUserHighlights,
@@ -1005,7 +973,6 @@ internal fun NativeVerticalContentBlock(
     searchHighlightColor: Color,
     ttsHighlightInfo: SharedPlaybackFragment?,
     ttsHighlightColor: Color,
-    textMeasurer: TextMeasurer,
     onLinkClickCallback: (String) -> Unit,
     onGeneralTapCallback: (Offset) -> Unit,
     pageHighlights: PaginatedPageHighlights,
@@ -1086,7 +1053,6 @@ internal fun NativeVerticalContentBlock(
                     searchHighlightColor = searchHighlightColor,
                     ttsHighlightInfo = ttsHighlightInfo,
                     ttsHighlightColor = ttsHighlightColor,
-                    textMeasurer = textMeasurer,
                     onLinkClickCallback = onLinkClickCallback,
                     onGeneralTapCallback = onGeneralTapCallback,
                     pageHighlights = pageHighlights,
@@ -1170,7 +1136,6 @@ internal fun NativeVerticalContentBlock(
                     searchHighlightColor = searchHighlightColor,
                     ttsHighlightInfo = ttsHighlightInfo,
                     ttsHighlightColor = ttsHighlightColor,
-                    textMeasurer = textMeasurer,
                     onLinkClickCallback = onLinkClickCallback,
                     onGeneralTapCallback = onGeneralTapCallback,
                     pageHighlights = pageHighlights,
@@ -1647,7 +1612,6 @@ internal fun TextWithEmphasis(
     modifier: Modifier = Modifier,
     style: TextStyle,
     pageIndex: Int,
-    @Suppress("unused") textMeasurer: TextMeasurer,
     onLinkClick: (String) -> Unit,
     onGeneralTap: (Offset) -> Unit,
     block: TextContentBlock,

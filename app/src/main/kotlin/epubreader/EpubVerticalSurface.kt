@@ -134,7 +134,6 @@ internal fun EpubRenderState.EpubVerticalSurface(
                     highlights.create(cfi, text, token, locator, style, currentChapterIndex)
                 },
                 onHighlightRecolored = highlights::recolor,
-                onHighlightDeleted = highlights::delete,
                 onNoteRequested = navigation::requestHighlightNote,
                 onFootnoteRequested = { html ->
                     navigation.activeFootnoteHtml = html

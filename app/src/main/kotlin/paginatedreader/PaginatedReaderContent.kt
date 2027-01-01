@@ -67,23 +67,19 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import coil3.ImageLoader
@@ -240,7 +236,6 @@ internal fun PaginatedReaderContent(
      * the annotation list grew.
      */
     onHighlightRecolored: (highlightId: String, colorArgb: Int, style: HighlightStyle) -> Unit,
-    onHighlightDeleted: (String) -> Unit,
     activeHighlightPalette: List<Int>,
     onOpenPaletteManager: () -> Unit,
     isDarkTheme: Boolean,
@@ -253,7 +248,6 @@ internal fun PaginatedReaderContent(
     var showExternalLinkDialog by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val imageLoader = context.imageLoader
-    val textMeasurer = rememberTextMeasurer()
     val selectionState = remember { PageSelection() }
     val rsvp = io.github.fpqc.doxa.epubreader.LocalRsvpPages.current
     val handleWordPress: (PaginatedSelection?) -> Unit = { selection ->
@@ -382,7 +376,6 @@ internal fun PaginatedReaderContent(
                     displayPage = themedPageContent,
                     bookPageIndex = bookPageIndex,
                     textStyle = textStyle,
-                    textMeasurer = textMeasurer,
                     imageLoader = imageLoader,
                     imageSizeMultiplier = imageSizeMultiplier,
                     hideImages = hideImages,
@@ -941,7 +934,6 @@ internal fun RenderFlexChildBlock(
     searchHighlightColor: Color,
     ttsHighlightInfo: SharedPlaybackFragment?,
     ttsHighlightColor: Color,
-    textMeasurer: TextMeasurer,
     onLinkClickCallback: (String) -> Unit,
     onGeneralTapCallback: (Offset) -> Unit,
     pageHighlights: PaginatedPageHighlights,
@@ -1024,7 +1016,6 @@ internal fun RenderFlexChildBlock(
             style = finalStyle,
             modifier = Modifier,
             pageIndex = pageIndex,
-            textMeasurer = textMeasurer,
             onLinkClick = onLinkClickCallback,
             onGeneralTap = onGeneralTapCallback,
             block = block,
@@ -1178,7 +1169,6 @@ internal fun RenderFlexChildBlock(
                         searchHighlightColor = searchHighlightColor,
                         ttsHighlightInfo = ttsHighlightInfo,
                         ttsHighlightColor = ttsHighlightColor,
-                        textMeasurer = textMeasurer,
                         onLinkClickCallback = onLinkClickCallback,
                         onGeneralTapCallback = onGeneralTapCallback,
                         pageHighlights = pageHighlights,

@@ -41,7 +41,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -70,7 +69,6 @@ internal fun PaginatedPageBody(
     displayPage: Page,
     bookPageIndex: Int,
     textStyle: TextStyle,
-    textMeasurer: TextMeasurer,
     imageLoader: ImageLoader,
     imageSizeMultiplier: Float,
     hideImages: Boolean,
@@ -160,7 +158,6 @@ internal fun PaginatedPageBody(
             style = style,
             modifier = modifier,
             pageIndex = bookPageIndex,
-            textMeasurer = textMeasurer,
             onLinkClick = onLinkClickCallback,
             onGeneralTap = onGeneralTapCallback,
             block = block,
@@ -313,7 +310,6 @@ internal fun PaginatedPageBody(
                                         searchHighlightColor = searchHighlightColor,
                                         ttsHighlightInfo = ttsHighlightInfo,
                                         ttsHighlightColor = ttsHighlightColor,
-                                        textMeasurer = textMeasurer,
                                         onLinkClickCallback = onLinkClickCallback,
                                         onGeneralTapCallback = onGeneralTapCallback,
                                         pageHighlights = pageUserHighlights,

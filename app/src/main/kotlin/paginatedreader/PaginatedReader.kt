@@ -13,23 +13,15 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -38,9 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,47 +43,28 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.toSize
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.core.net.toUri
 import io.github.fpqc.doxa.epubreader.PageTexture
 import io.github.fpqc.doxa.epub.EpubBook
-import io.github.fpqc.doxa.epub.plainTextCharacterCount
 import io.github.fpqc.doxa.epubreader.ReaderTextAlign
 import io.github.fpqc.doxa.epubreader.UserHighlight
 import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
@@ -111,9 +81,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
 import timber.log.Timber
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
 import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
 
 /**
@@ -373,7 +340,7 @@ private fun PagePositionEffects(
     val latestFallbackLocatorForReconfiguration by rememberUpdatedState(fallbackLocatorForReconfiguration)
     LaunchedEffect(paginator) {
         if (reflow.anchor != null) {
-            Timber.tag("POS_DIAG").d("Restoration Triggered. Anchor Locator: $reflow.anchor")
+            Timber.tag("POS_DIAG").d("Restoration Triggered. Anchor Locator: ${reflow.anchor}")
 
             try {
                 snapshotFlow { paginator.isLoading }.filter { !it }.first()
@@ -628,7 +595,6 @@ internal fun PaginatedReaderScreen(
     userHighlights: List<UserHighlight>,
     onHighlightCreated: (String, String, String, SharedReaderLocator, HighlightStyle) -> Unit,
     onHighlightRecolored: (highlightId: String, colorArgb: Int, style: HighlightStyle) -> Unit,
-    onHighlightDeleted: (String) -> Unit,
     /**
      * The reader-wide chapter indexes highlights are placed against, built and repaired by the reader
      * rather than by each surface, so switching reading modes reuses one answer.
@@ -678,7 +644,7 @@ internal fun PaginatedReaderScreen(
                 onDispose { onReconfigurationRestoreActiveChanged(false) }
             }
             LaunchedEffect(anchorLocatorForReconfig) {
-                anchorLocatorForReconfig?.let(onReconfigurationAnchorCaptured)
+                onReconfigurationAnchorCaptured(anchorLocatorForReconfig)
             }
         }
 
@@ -810,7 +776,6 @@ internal fun PaginatedReaderScreen(
             userHighlights = userHighlights,
             onHighlightCreated = onHighlightCreated,
             onHighlightRecolored = onHighlightRecolored,
-            onHighlightDeleted = onHighlightDeleted,
             chapterHighlightIndexes = chapterHighlightIndexes,
             isDarkTheme = isDarkTheme,
             activeHighlightPalette = activeHighlightPalette,
