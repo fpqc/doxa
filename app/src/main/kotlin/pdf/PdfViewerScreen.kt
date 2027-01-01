@@ -125,6 +125,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -328,7 +329,6 @@ import io.github.fpqc.doxa.shared.ui.androidRollingPageCurl
 import io.github.fpqc.doxa.shared.ui.realisticPageCurl
 import io.github.fpqc.doxa.shared.ui.sharedPaginatedCurlTranslationX
 import io.github.fpqc.doxa.shared.ui.sharedPaginatedPagerRightToLeft
-import io.github.fpqc.doxa.shared.ui.SharedPdfRichTextHiddenInput
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderDrawer
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderScaffold
 import io.github.fpqc.doxa.shared.reader.MobilePdfReaderBackAction
@@ -775,7 +775,6 @@ private fun PdfViewerScreenContent(
     inputs: PdfViewerScreenContentInputs,
 ) {
     val activeTheme = inputs.activeTheme
-    val activity = inputs.activity
     val annotationSettingsRepo = inputs.annotationSettingsRepo
     var backgroundIndexingProgress by inputs.backgroundIndexingProgress
     val bottomTools = inputs.bottomTools
@@ -797,7 +796,6 @@ private fun PdfViewerScreenContent(
     var globalTextureTransparency by inputs.globalTextureTransparency
     val hiddenTools = inputs.hiddenTools
     val initialBookmarksJson = inputs.initialBookmarksJson
-    val initialPage = inputs.initialPage
     var isBackgroundIndexing by inputs.isBackgroundIndexing
     val isOss = inputs.isOss
     val isPaneFocused = inputs.isPaneFocused
@@ -843,67 +841,35 @@ private fun PdfViewerScreenContent(
     val toolOrder = inputs.toolOrder
     val toolSettings = inputs.toolSettings
     val ttsController = inputs.ttsController
-    val ttsState = inputs.ttsState
     val uiState = inputs.uiState
     val viewModel = inputs.viewModel
 
-    val paneInitialPage = surfaceState.paneInitialPage
     val selectedBookIdForPane = surfaceState.selectedBookIdForPane
     val effectivePdfUri = surfaceState.effectivePdfUri
-    val effectiveFileType = surfaceState.effectiveFileType
-    val effectiveInitialPage = surfaceState.effectiveInitialPage
-    val effectiveInitialBookmarksJson = surfaceState.effectiveInitialBookmarksJson
-    var documentPassword by surfaceState.documentPassword
-    var isPrintBlockedForPasswordProtectedPdf by surfaceState.isPrintBlockedForPasswordProtectedPdf
-    val activeTabBookId = surfaceState.activeTabBookId
-    val originalFileName = surfaceState.originalFileName
-    var documentMetadataTitle by surfaceState.documentMetadataTitle
-    val activeLibraryItem = surfaceState.activeLibraryItem
-    val effectiveReaderBookTitle = surfaceState.effectiveReaderBookTitle
     var currentBookId by surfaceState.currentBookId
     val bookId = surfaceState.bookId
-    val view = surfaceState.view
     var initialScrollDone by surfaceState.initialScrollDone
     var isMusicianMode by surfaceState.isMusicianMode
-    val isTtsPlaybackForThisPane = surfaceState.isTtsPlaybackForThisPane
-    var currentTtsMode by surfaceState.currentTtsMode
     var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
     var showTtsReplacementsSheet by surfaceState.showTtsReplacementsSheet
-    var ttsReplacementPreferences by surfaceState.ttsReplacementPreferences
     var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
     var useOnlineDictionary by surfaceState.useOnlineDictionary
     var selectedDictPackage by surfaceState.selectedDictPackage
     var selectedTranslatePackage by surfaceState.selectedTranslatePackage
     var selectedSearchPackage by surfaceState.selectedSearchPackage
     var paginationDraggingBoxId by surfaceState.paginationDraggingBoxId
-    val showBanner = surfaceState.showBanner
-    var showZoomIndicator by surfaceState.showZoomIndicator
     var bookmarks by surfaceState.bookmarks
     var isEditMode by surfaceState.isEditMode
-    var pendingNoteForNewHighlight by surfaceState.pendingNoteForNewHighlight
-    var highlightToNoteId by surfaceState.highlightToNoteId
-    val isDrawingActive = surfaceState.isDrawingActive
-    var customHighlightColors by surfaceState.customHighlightColors
     // Keep all chrome visibility derived from the state this composable observes. The setup
     // sibling also computes this value for system UI effects, but its plain bridge snapshot can
     // otherwise lag behind a document tap during the same frame.
     val showStandardBars = showBars && !isEditMode
-    val showTopBar = showStandardBars && isTopToolbarEnabled
     val showBottomBar = showStandardBars && isBottomToolbarEnabled
-    val density = surfaceState.density.value
     val searchState = surfaceState.searchState
-    var errorMessage by surfaceState.errorMessage
-    val pdfTextRepository = surfaceState.pdfTextRepository
     val annotationRepository = surfaceState.annotationRepository
     val textBoxRepository = surfaceState.textBoxRepository
     val highlightRepository = surfaceState.highlightRepository
     var allAnnotations by surfaceState.allAnnotations
-    val undoStack = surfaceState.undoStack
-    val redoStack = surfaceState.redoStack
-    val erasedAnnotationsFromStroke = surfaceState.erasedAnnotationsFromStroke
-    var inkSelection by surfaceState.inkSelection
-    var selectionTransformSnapshot by surfaceState.selectionTransformSnapshot
-    var selectionStyleSnapshot by surfaceState.selectionStyleSnapshot
     var annotationSession by surfaceState.annotationSession
     val richTextController = surfaceState.richTextController
     var pdfDocument by surfaceState.pdfDocument
@@ -912,17 +878,12 @@ private fun PdfViewerScreenContent(
     val textBoxes = surfaceState.textBoxes
     var selectedTextBoxId by surfaceState.selectedTextBoxId
     val userHighlights = surfaceState.userHighlights
-    val drawingState = surfaceState.drawingState
-    val pdfiumCore = surfaceState.pdfiumCore
-    val verticalReaderState = surfaceState.verticalReaderState
     var virtualPages by surfaceState.virtualPages
-    var loadedPageLayoutBookId by surfaceState.loadedPageLayoutBookId
     var pageLayoutMutationVersion by surfaceState.pageLayoutMutationVersion
     val totalDisplayPages = surfaceState.totalDisplayPages
     val pdfSpreadSettings = surfaceState.pdfSpreadSettings
     val pagerState = surfaceState.pagerState
     val paginationPagerPageForDisplayPage = surfaceState.paginationPagerPageForDisplayPage
-    val scrollPaginationToDisplayPage = surfaceState.scrollPaginationToDisplayPage
     val animatePaginationToDisplayPage = surfaceState.animatePaginationToDisplayPage
     val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
     val currentPage = surfaceState.currentPage
@@ -955,7 +916,6 @@ private fun PdfViewerScreenContent(
 
     val diagPaneContext = "pane=${surfaceState.paneBookId ?: "solo"} session=${surfaceState.paneSessionId} " +
         "focused=$isPaneFocused ownsGlobals=$ownsPaneGlobals"
-    val currentDiagPaneContext by rememberUpdatedState(diagPaneContext)
 
     if (BuildConfig.DEBUG) {
         val previousDiagScale = remember { mutableFloatStateOf(Float.NaN) }
@@ -1057,20 +1017,18 @@ private fun PdfViewerScreenContent(
         Timber.d("PdfViewerScreen init: Loaded ${bookmarks.size} bookmarks initially.")
     }
 
-    var flatTableOfContents by remember { mutableStateOf<List<TocEntry>>(emptyList()) }
+    val outline = remember { mutableStateOf<List<TocEntry>>(emptyList()) }
+    var flatTableOfContents by outline
     val definition = surfaceState.definition
     DisposableEffect(definition, effectivePdfUri, currentBookId) {
         onDispose { definition.dismiss() }
     }
 
-    var isAutoPagingForTts by remember { mutableStateOf(false) }
     var showAllTextHighlights by remember { mutableStateOf(false) }
     var isHighlightingLoading by remember { mutableStateOf(false) }
 
-    var ttsPageData by remember { mutableStateOf<TtsPageData?>(null) }
-    var ttsDisplayPageIndex by remember { mutableStateOf<Int?>(null) }
-    var ttsHighlightData by remember { mutableStateOf<TtsHighlightData?>(null) }
-    var isLoadingDocument by remember(effectivePdfUri, selectedBookIdForPane) { mutableStateOf(true) }
+    val loading = remember(effectivePdfUri, selectedBookIdForPane) { mutableStateOf(true) }
+    var isLoadingDocument by loading
 
     val displayPageRatios = remember { PdfDisplayRatios({ pageAspectRatios }, { virtualPages }) }
 
@@ -1117,36 +1075,6 @@ private fun PdfViewerScreenContent(
         }.takeIf { it >= 0 }
     }
 
-    // Currently retired: page rich text is hidden on Android, so tool style
-    // is no longer mirrored into the page controller (boxes read the dock
-    // default directly). Kept structure for one-line re-enable.
-    @Suppress("DEPRECATION")
-    LaunchedEffect(richTextController, toolSettings.textStyle) {
-        if (ENABLE_PAGE_RICH_TEXT) {
-            richTextController?.let { controller ->
-                val config = toolSettings.textStyle
-                val style = SpanStyle(
-                    color = Color(config.colorArgb),
-                    background = Color(config.backgroundColorArgb),
-                    fontSize = config.fontSize.sp,
-                    fontWeight = if (config.isBold) FontWeight.Bold else FontWeight.Normal,
-                    fontStyle = if (config.isItalic) FontStyle.Italic else FontStyle.Normal,
-                    fontFamily = PdfFontCache.getFontFamily(config.fontPath),
-                    textDecoration = run {
-                        val decorations = mutableListOf<TextDecoration>()
-                        if (config.isUnderline) decorations.add(TextDecoration.Underline)
-                        if (config.isStrikeThrough) decorations.add(TextDecoration.LineThrough)
-                        if (decorations.isEmpty()) TextDecoration.None
-                        else TextDecoration.combine(decorations)
-                    })
-
-                if (controller.currentStyle != style || controller.currentFontPath != config.fontPath) {
-                    controller.updateCurrentStyle(style, config.fontPath, config.fontName)
-                }
-            }
-        }
-    }
-
     LaunchedEffect(richTextController) {
         richTextController?.load()
     }
@@ -1170,124 +1098,806 @@ private fun PdfViewerScreenContent(
 
     Timber.d("Derived currentPage recomposed. New value: $currentPage (Mode: $displayMode)")
 
-    suspend fun rebuildMissingHighlightBounds(
-        document: ReaderDocument,
-        highlights: List<PdfUserHighlight>
-    ): List<PdfUserHighlight> = withContext(Dispatchers.IO) {
-        highlights.map { highlight ->
-            if (highlight.bounds.isNotEmpty()) return@map highlight
-            val start = highlight.range.first
-            val end = highlight.range.second
-            if (highlight.pageIndex < 0 || end <= start) return@map highlight
+    PdfHighlightActions(surfaceState, inputs)
 
-            runCatching {
-                document.openPage(highlight.pageIndex)?.use { page ->
-                    page.openTextPage().use { textPage ->
-                        val rects = textPage.textPageGetRectsForRanges(intArrayOf(start, end - start))
-                            ?.map { it.rect }
-                            .orEmpty()
-                        val merged = mergePdfRectsIntoLines(rects)
-                        if (merged.isEmpty()) highlight else highlight.copy(bounds = merged)
-                    }
-                } ?: highlight
-            }.getOrDefault(highlight)
+    PdfPageEdits(surfaceState, inputs, saves, saveBookId)
+
+    PdfTextBoxActions(surfaceState, inputs, displayPageRatios)
+
+    val onSingleTapStable = remember {
+        tap@{
+            if (surfaceState.selectionDismissal.dismiss()) return@tap
+            if (surfaceState.autoScroll.active) {
+                surfaceState.autoScroll.toggle()
+                Timber.d("PDF Auto-scroll toggled via tap: ${surfaceState.autoScroll.playing}")
+            }
+
+            if (selectedTextBoxId != null) {
+                val box = textBoxes.find { it.id == selectedTextBoxId }
+                if (box != null && box.text.trim().isEmpty()) {
+                    textBoxes.remove(box)
+                }
+                selectedTextBoxId = null
+            } else {
+                if (!(isMusicianMode && surfaceState.autoScroll.active))  {
+                    val showBarsBeforeTap = showBars
+                    showBars = !showBars
+                    Timber.tag("PdfToolbarTrace").d(
+                        "singleTap dispatched before=$showBarsBeforeTap after=$showBars " +
+                            "isSplitPane=$isSplitPane ownsPaneGlobals=$ownsPaneGlobals"
+                    )
+                    Timber.d("Vertical Reader Clicked. showBars now: $showBars")
+                }
+            }
         }
     }
 
-    val onHighlightAdd = remember(pdfDocument, currentBookId, customHighlightColors) {
-        { pageIndex: Int, range: Pair<Int, Int>, text: String, color: PdfHighlightColor, style: HighlightStyle ->
-            Timber.tag("PdfExportDebug").i("onHighlightAdd: Adding persistent highlight. Page: $pageIndex, Text: ${text.take(20)}...")
-            coroutineScope.launch {
-                val doc = pdfDocument
-                if (doc == null) {
-                    Timber.tag("PdfHighlightDebug").e("onHighlightAdd failed: pdfDocument is null")
-                    return@launch
-                }
+    PdfVirtualPageMaintenance(surfaceState, inputs)
 
-                val existingOnPage = userHighlights.filter {
-                    it.pageIndex == pageIndex && it.color == color
-                }
+    PdfRestoreDisplayPosition(surfaceState, inputs)
 
-                var newStart = range.first
-                var newEnd = range.second
-                val highlightsToRemove = mutableListOf<PdfUserHighlight>()
+    PdfRestorePageLayout(surfaceState, inputs)
 
-                existingOnPage.forEach { h ->
-                    if (max(newStart, h.range.first) <= min(newEnd, h.range.second)) {
-                        newStart = min(newStart, h.range.first)
-                        newEnd = max(newEnd, h.range.second)
-                        highlightsToRemove.add(h)
+    PdfBookmarks(surfaceState, inputs, outline)
+
+    val reflowInfo by viewModel.reflowWorkInfo.collectAsStateWithLifecycle(initialValue = null)
+
+    val isReflowingThisBook by remember(reflowInfo, bookId) {
+        derivedStateOf {
+            reflowInfo?.tags?.contains("book_$bookId") == true &&
+                    (reflowInfo?.state == WorkInfo.State.RUNNING || reflowInfo?.state == WorkInfo.State.ENQUEUED)
+        }
+    }
+
+    val reflowProgressValue by remember(reflowInfo, isReflowingThisBook) {
+        derivedStateOf {
+            if (isReflowingThisBook) {
+                reflowInfo?.progress?.getFloat(ReflowWorker.KEY_PROGRESS, 0f) ?: 0f
+            } else 0f
+        }
+    }
+
+    PdfLoadAnnotations(surfaceState, readerPersistence)
+
+    PdfRepairHighlightBounds(surfaceState, userHighlightsSnapshot, sidecarsReadyForCurrentBook)
+
+    PdfExportActions(surfaceState, inputs, sidecarsReadyForCurrentBook, visibleAllAnnotations, visibleTextBoxes, visibleUserHighlights)
+
+    var showAiHubSheet by remember { mutableStateOf(false) }
+
+    var isPageSliderVisible by rememberReaderSliderVisibility(context)
+    val pageScrub = surfaceState.pageScrub
+    DisposableEffect(bookId, pdfDocument, displayMode, pagerState, totalDisplayPages, pageLayoutMutationVersion) {
+        onDispose { pageScrub.cancel() }
+    }
+    val pdfSliderChromeVisible = shouldRenderReaderSlider(
+        isToggledOn = isPageSliderVisible,
+        isBottomChromeVisible = showBottomBar,
+        isSearchActive = searchState.isSearchActive
+    )
+
+    LaunchedEffect(bookId, pdfDocument, displayMode, pagerState, totalDisplayPages, pageLayoutMutationVersion, isPageSliderVisible) {
+        if (isPageSliderVisible) {
+            pageScrub.sync(readerSliderBookmarkPosition(currentPage).currentPage)
+        }
+    }
+
+    val speakerPlayer = remember(context, coroutineScope) {
+        SpeakerSamplePlayer(
+            context = context,
+            scope = coroutineScope,
+        )
+    }
+
+    var clickedLinkUrl by remember { mutableStateOf<String?>(null) }
+    val uriHandler = LocalUriHandler.current
+    @Suppress("DEPRECATION") val clipboardManager = LocalClipboardManager.current
+
+    val saveStateAndExit = {
+        if (ownsPaneGlobals) {
+            if (isLoadingDocument) {
+                onNavigateBack()
+            } else {
+                ttsController.stop()
+
+                viewModel.viewModelScope.launch {
+                    initialScrollDone = true
+
+                    saveAllData(true).join()
+
+                    withContext(Dispatchers.Main) {
+                        Timber.tag("PdfPositionDebug").d("Exit save complete. Navigating back.")
+                        onNavigateBack()
                     }
                 }
+            }
+        }
+    }
 
-                userHighlights.removeAll(highlightsToRemove)
+    val previousReportedScale = remember { mutableFloatStateOf(Float.NaN) }
+    val onZoomChangeStable = remember {
+        { scale: Float ->
+            val previous = previousReportedScale.floatValue
+            previousReportedScale.floatValue = scale
+            if (previous.isNaN() || abs(scale - previous) > 0.01f) {
+                pdfSplitZoomDiag(
+                    "zoom.onZoomChange pane=${surfaceState.paneBookId ?: "solo"} " +
+                        "session=${surfaceState.paneSessionId} scale=${scale.diagF()} " +
+                        "previous=${if (previous.isNaN()) "init" else previous.diagF()}"
+                )
+            }
+            currentPageScale = scale
+        }
+    }
 
-                withContext(Dispatchers.IO) {
-                    try {
-                        doc.openPage(pageIndex)?.use { page ->
-                            page.openTextPage().use { textPage ->
-                                val fullText = textPage.textPageGetText(newStart, newEnd - newStart) ?: text
-                                val rects = textPage.textPageGetRectsForRanges(intArrayOf(newStart, newEnd - newStart))
+    val onHighlightLoadingStable = remember {
+        { isLoading: Boolean -> isHighlightingLoading = isLoading }
+    }
 
-                                val rawPdfRects = rects?.map { r -> r.rect } ?: emptyList()
-                                val mergedPdfRects = mergePdfRectsIntoLines(rawPdfRects)
+    val onDictionaryLookupStable = remember(useOnlineDictionary, selectedDictPackage, ownsPaneGlobals, effectivePdfUri) {
+        { text: String ->
+            if (ownsPaneGlobals && surfaceState.ownsPaneGlobals && effectivePdfUri == surfaceState.effectivePdfUri) {
+                if (areReaderAiFeaturesEnabled(context) && useOnlineDictionary) {
+                    definition.lookup(coroutineScope, context, text)
+                } else {
+                    if (!selectedDictPackage.isNullOrEmpty()) {
+                        ExternalDictionaryHelper.launchDictionary(context, selectedDictPackage!!, text)
+                    } else {
+                        Toast.makeText(context, context.getString(R.string.toast_select_dictionary_first), Toast.LENGTH_SHORT).show()
+                        showDictionarySettingsSheet = true
+                    }
+                }
+            }
+        }
+    }
 
-                                val newHighlight = PdfUserHighlight(
-                                    pageIndex = pageIndex,
-                                    bounds = mergedPdfRects,
-                                    color = color,
-                                    colorArgb = customHighlightColors[color]?.toArgb() ?: color.color.toArgb(),
-                                    style = style,
-                                    text = fullText,
-                                    range = Pair(newStart, newEnd)
-                                )
+    val onTranslateTextStable = remember(selectedTranslatePackage, ownsPaneGlobals) {
+        { text: String ->
+            if (ownsPaneGlobals) {
+                if (!selectedTranslatePackage.isNullOrEmpty()) {
+                    ExternalDictionaryHelper.launchTranslate(context, selectedTranslatePackage!!, text)
+                } else {
+                    Toast.makeText(context, context.getString(R.string.toast_select_translate_first), Toast.LENGTH_SHORT).show()
+                    showDictionarySettingsSheet = true
+                }
+            }
+        }
+    }
 
-                                withContext(Dispatchers.Main) {
-                                    userHighlights.add(newHighlight)
-                                    Timber.tag("PdfExportDebug").d("userHighlights now contains ${userHighlights.size} items.")
-                                    if (pendingNoteForNewHighlight) {
-                                        pendingNoteForNewHighlight = false
-                                        highlightToNoteId = newHighlight.id
-                                    }
-                                }
+    val onSearchTextStable = remember(selectedSearchPackage, ownsPaneGlobals) {
+        { text: String ->
+            if (ownsPaneGlobals) {
+                if (!selectedSearchPackage.isNullOrEmpty()) {
+                    ExternalDictionaryHelper.launchSearch(context, selectedSearchPackage!!, text)
+                } else {
+                    Toast.makeText(context, context.getString(R.string.toast_select_search_first), Toast.LENGTH_SHORT).show()
+                    showDictionarySettingsSheet = true
+                }
+            }
+        }
+    }
+
+    val onLinkClickedStable = remember { { url: String -> clickedLinkUrl = url } }
+
+    val onInternalLinkNavStable: (Int) -> Unit = { targetPage ->
+        pdfPageToDisplayPage(targetPage)?.let { targetDisplayPage ->
+            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.INTERNAL_LINK)
+        }
+    }
+
+    val resumeSpeech = rememberPdfSpeechContinuation(surfaceState, inputs, ::displayPageToPdfPage, ::pdfPageToDisplayPage)
+    var showPermissionRationaleDialog by surfaceState.showPermissionRationaleDialog
+    DisposableEffect(Unit) {
+        onDispose {
+            Timber.d("Disposing sample MediaPlayer.")
+            speakerPlayer.release()
+            if (!isSplitPane) {
+                PdfBitmapPool.clear()
+                PdfThumbnailCache.clear()
+            }
+        }
+    }
+
+    LaunchedEffect(isPageSliderVisible, pdfSliderChromeVisible, currentPage) {
+        if (isPageSliderVisible && !pdfSliderChromeVisible) {
+            pageScrub.sync(readerSliderBookmarkPosition(currentPage).currentPage)
+        }
+    }
+
+    PdfOpenDocument(surfaceState, inputs, outline, loading)
+
+    // Reset the document before a page change can resume speech.
+    PdfSpeechPageChanges(surfaceState, inputs, resumeSpeech)
+    PdfPageZoomEffects(surfaceState, inputs, diagPaneContext)
+
+    DisposableEffect(Unit) {
+        onDispose {
+            Timber.d("DisposableEffect: Screen disposing. Releasing document cache.")
+            if (isSplitPane) {
+                // Header close/replacement removes the composition without
+                // dispatching an Android lifecycle event. Flush this pane's
+                // latest session before releasing its renderer resources.
+                latestSaves.flush()
+            }
+            if (!isSplitPane) {
+                ttsController.stop()
+                PdfBitmapPool.clear()
+                PdfThumbnailCache.clear()
+            }
+            // Published documents belong to the cache. The opener closes unpublished documents.
+            pdfDocument = null
+            documentCache.dispose()
+        }
+    }
+
+    PdfSearchIndexing(surfaceState, inputs)
+
+    PdfSearchResults(surfaceState, inputs, ::pdfPageToDisplayPage)
+
+    val onInternalLinkNav: (Int) -> Unit = { targetPage ->
+        pdfPageToDisplayPage(targetPage)?.let { targetDisplayPage ->
+            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.INTERNAL_LINK)
+        }
+    }
+
+    val paginationDraggingOriginPage = remember(paginationDraggingBoxId, textBoxes) {
+        if (paginationDraggingBoxId == null) null
+        else textBoxes.find { it.id == paginationDraggingBoxId }?.pageIndex
+    }
+
+    val dynamicBeyondViewportPageCount = remember(
+        paginationDraggingOriginPage,
+        currentPaginationDisplayPage()
+    ) {
+        if (paginationDraggingOriginPage != null) {
+            val originPagerPage = paginationPagerPageForDisplayPage(paginationDraggingOriginPage)
+            val distance = abs(pagerState.currentPage - originPagerPage)
+            (distance + 1).coerceAtLeast(1)
+        } else {
+            1
+        }
+    }
+
+    // A split workspace delegates back to the focused pane first so its
+    // dialogs/search/editor state close before the workspace itself exits.
+    if (ownsPaneGlobals) BackHandler(enabled = true) {
+        val backAction = selectMobilePdfReaderBackAction(
+            MobilePdfReaderBackState(
+                passwordPromptVisible = showPasswordDialog,
+                visualOptionsVisible = showVisualOptionsSheet,
+                autoScrollActive = surfaceState.autoScroll.active,
+                drawerOpen = drawerState.isOpen,
+                richTextEditing = isEditMode,
+                aiHubVisible = showAiHubSheet,
+                permissionRationaleVisible = showPermissionRationaleDialog,
+                summarizationUpsellVisible = false,
+                aiDefinitionVisible = definition.word != null,
+                dictionaryUpsellVisible = false,
+                toolCustomizationVisible = showCustomizeToolsSheet,
+                searchActive = searchState.isSearchActive,
+                ttsSettingsVisible = showTtsSettingsSheet,
+                ttsReplacementsVisible = showTtsReplacementsSheet,
+                themePanelVisible = showThemePanel,
+            )
+        )
+        when (backAction) {
+            MobilePdfReaderBackAction.EXIT_PASSWORD_PROMPT -> onNavigateBack()
+            MobilePdfReaderBackAction.CLOSE_VISUAL_OPTIONS -> showVisualOptionsSheet = false
+            MobilePdfReaderBackAction.STOP_AUTO_SCROLL -> {
+                surfaceState.autoScroll.stop()
+                showBars = true
+            }
+            MobilePdfReaderBackAction.CLOSE_DRAWER -> coroutineScope.launch { drawerState.close() }
+            MobilePdfReaderBackAction.STOP_RICH_TEXT_EDITING -> {
+                pdfRichLayoutDiag("exit.path=backGesture source=STOP_RICH_TEXT_EDITING")
+                richTextController?.clearSelection()
+                isEditMode = false
+                showBars = true
+            }
+            MobilePdfReaderBackAction.CLOSE_AI_HUB -> showAiHubSheet = false
+            MobilePdfReaderBackAction.CLOSE_PERMISSION_RATIONALE -> showPermissionRationaleDialog = false
+            MobilePdfReaderBackAction.CLOSE_SUMMARIZATION_UPSELL -> Unit
+            MobilePdfReaderBackAction.CLOSE_AI_DEFINITION -> definition.dismiss()
+            MobilePdfReaderBackAction.CLOSE_DICTIONARY_UPSELL -> Unit
+            MobilePdfReaderBackAction.CLOSE_TOOL_CUSTOMIZATION -> showCustomizeToolsSheet = false
+            MobilePdfReaderBackAction.CLOSE_SEARCH -> {
+                searchState.isSearchActive = false
+                searchState.onQueryChange("")
+            }
+            MobilePdfReaderBackAction.CLOSE_TTS_SETTINGS -> showTtsSettingsSheet = false
+            MobilePdfReaderBackAction.CLOSE_TTS_REPLACEMENTS -> showTtsReplacementsSheet = false
+            MobilePdfReaderBackAction.CLOSE_THEME_PANEL -> showThemePanel = false
+            MobilePdfReaderBackAction.SAVE_AND_EXIT -> saveStateAndExit()
+        }
+    }
+
+    // Keep the typed surface writes in bounded groups. A single Compose lambda
+    // over all local state produces a verifier-sensitive generated constructor;
+    // these groups keep each capture set small while preserving the pane-local
+    // state accessors used by the extracted chrome and document composables.
+    bindPdfViewerSurfaceChunk {
+        surfaceState.isPageSliderVisible = pdfViewerMutableValue({ isPageSliderVisible }, { isPageSliderVisible = it })
+        surfaceState.pendingRestorePage = pdfViewerMutableValue({ pendingRestorePage }, { pendingRestorePage = it })
+        surfaceState.isLoadingDocument = pdfViewerMutableValue({ isLoadingDocument }, { isLoadingDocument = it })
+        surfaceState.displayMode = pdfViewerMutableValue({ displayMode }, { displayMode = it })
+        surfaceState.tapToNavigateEnabled = pdfViewerMutableValue({ tapToNavigateEnabled }, { tapToNavigateEnabled = it })
+        surfaceState.pageTurnAnimationEnabled = pdfViewerMutableValue({ pageTurnAnimationEnabled }, { pageTurnAnimationEnabled = it })
+        surfaceState.isScrollLocked = pdfViewerMutableValue({ isScrollLocked }, { isScrollLocked = it })
+        surfaceState.rightToLeftPagination = pdfViewerMutableValue({ rightToLeftPagination }, { rightToLeftPagination = it })
+        surfaceState.currentActiveScale = pdfViewerMutableValue({ currentActiveScale }, { currentActiveScale = it })
+        surfaceState.currentActiveOffset = pdfViewerMutableValue({ currentActiveOffset }, { currentActiveOffset = it })
+        surfaceState.showVerticalPageGap = pdfViewerMutableValue({ showVerticalPageGap }, { showVerticalPageGap = it })
+        surfaceState.globalTextureTransparency = pdfViewerMutableValue({ globalTextureTransparency }, { globalTextureTransparency = it })
+        surfaceState.excludeImages = pdfViewerMutableValue({ excludeImages }, { excludeImages = it })
+        surfaceState.reverseColorMode = pdfViewerMutableValue({ reverseColorMode }, { reverseColorMode = it })
+
+    }
+
+    bindPdfViewerSurfaceChunk {
+        surfaceState.searchHighlightMode = pdfViewerMutableValue({ searchHighlightMode }, { searchHighlightMode = it })
+        surfaceState.showAllTextHighlights = pdfViewerMutableValue({ showAllTextHighlights }, { showAllTextHighlights = it })
+        surfaceState.showPageNumberOverlay = pdfViewerMutableValue({ showPageNumberOverlay }, { showPageNumberOverlay = it })
+        surfaceState.lockedState = pdfViewerMutableValue({ lockedState }, { lockedState = it })
+        surfaceState.clickedLinkUrl = pdfViewerMutableValue({ clickedLinkUrl }, { clickedLinkUrl = it })
+        surfaceState.poppedUpPanelBitmap = pdfViewerMutableValue({ poppedUpPanelBitmap }, { poppedUpPanelBitmap = it })
+        surfaceState.systemUiMode = pdfViewerMutableValue({ systemUiMode }, { systemUiMode = it })
+        surfaceState.showThemePanel = pdfViewerMutableValue({ showThemePanel }, { showThemePanel = it })
+        surfaceState.showVisualOptionsSheet = pdfViewerMutableValue({ showVisualOptionsSheet }, { showVisualOptionsSheet = it })
+        surfaceState.showScreenOrientationSheet = pdfViewerMutableValue({ showScreenOrientationSheet }, { showScreenOrientationSheet = it })
+        surfaceState.showAiHubSheet = pdfViewerMutableValue({ showAiHubSheet }, { showAiHubSheet = it })
+
+    }
+
+    bindPdfViewerSurfaceChunk {
+        surfaceState.showCustomizeToolsSheet = pdfViewerMutableValue({ showCustomizeToolsSheet }, { showCustomizeToolsSheet = it })
+        surfaceState.showBars = pdfViewerMutableValue({ showBars }, { showBars = it })
+        surfaceState.isHighlightingLoading = pdfViewerMutableValue({ isHighlightingLoading }, { isHighlightingLoading = it })
+        surfaceState.isBackgroundIndexing = pdfViewerMutableValue({ isBackgroundIndexing }, { isBackgroundIndexing = it })
+        surfaceState.backgroundIndexingProgress = pdfViewerMutableValue({ backgroundIndexingProgress }, { backgroundIndexingProgress = it })
+    }
+
+    bindPdfViewerSurfaceChunk {
+        surfaceState.activeTheme.value = activeTheme
+        surfaceState.pdfSliderChromeVisible = pdfSliderChromeVisible
+        surfaceState.ownsPaneGlobals = ownsPaneGlobals
+        surfaceState.drawerState = drawerState
+        surfaceState.ttsController = ttsController
+        surfaceState.context = context
+        surfaceState.coroutineScope = coroutineScope
+        surfaceState.keyboardController = keyboardController
+        surfaceState.isSplitPane = isSplitPane
+        surfaceState.onOpenSplit = onOpenSplit
+        surfaceState.focusRequester = focusRequester
+        surfaceState.focusManager = focusManager
+        surfaceState.hiddenTools = hiddenTools
+        surfaceState.toolOrder = toolOrder
+        surfaceState.bottomTools = bottomTools
+        surfaceState.saveStateAndExit = saveStateAndExit
+        surfaceState.viewModel = viewModel
+        surfaceState.saveAllData = saveAllData
+        surfaceState.documentSaves = saves
+        surfaceState.uiState = uiState
+        surfaceState.onNavigateBack = onNavigateBack
+        surfaceState.dynamicBeyondViewportPageCount = dynamicBeyondViewportPageCount
+        surfaceState.visibleUserHighlightsByPage = visibleUserHighlightsByPage
+        surfaceState.onDictionaryLookupStable = onDictionaryLookupStable
+        surfaceState.onTranslateTextStable = onTranslateTextStable
+    }
+
+    bindPdfViewerSurfaceChunk {
+        surfaceState.onSearchTextStable = onSearchTextStable
+        surfaceState.onInternalLinkNav = onInternalLinkNav
+        surfaceState.persistInkAnnotationsNow = persistInkAnnotationsNow
+        surfaceState.displayPageRatios = displayPageRatios
+        surfaceState.allAnnotationsProvider = allAnnotationsProvider
+        surfaceState.isPdfDarkMode = isPdfDarkMode
+        surfaceState.onZoomChangeStable = onZoomChangeStable
+        surfaceState.onHighlightLoadingStable = onHighlightLoadingStable
+        surfaceState.onLinkClickedStable = onLinkClickedStable
+        surfaceState.onInternalLinkNavStable = onInternalLinkNavStable
+        surfaceState.textBoxSurfaceState.data.value = PdfViewerTextBoxSurfaceData(
+            all = visibleTextBoxes,
+            byPage = visibleTextBoxesByPage,
+        )
+        surfaceState.visibleUserHighlights = visibleUserHighlights
+        surfaceState.bubbleZoomDownloadProgress = bubbleZoomDownloadProgress
+        surfaceState.isReflowingThisBook = isReflowingThisBook
+        surfaceState.isOss = isOss
+        surfaceState.tabStateMap = tabStateMap
+        surfaceState.reflowProgressValue = reflowProgressValue
+        surfaceState.annotationSettingsRepo = annotationSettingsRepo
+        surfaceState.toolSettings = toolSettings
+        surfaceState.customFonts = customFonts
+        surfaceState.onSingleTapStable = onSingleTapStable
+    }
+
+    bindPdfViewerSurfaceChunk {
+        surfaceState.currentThemeId = pdfViewerMutableValue({ currentThemeId }, { currentThemeId = it })
+        surfaceState.customThemes = pdfViewerMutableValue({ customThemes }, { customThemes = it })
+        surfaceState.flatTableOfContents = pdfViewerMutableValue({ flatTableOfContents }, { flatTableOfContents = it })
+        surfaceState.isPasswordError = pdfViewerMutableValue({ isPasswordError }, { isPasswordError = it })
+        surfaceState.onUpdateBottomTools = onUpdateBottomTools
+        surfaceState.onUpdateHiddenTools = onUpdateHiddenTools
+        surfaceState.onUpdateToolOrder = onUpdateToolOrder
+        surfaceState.pdfFirstPageStandaloneInSpread = pdfViewerMutableValue({ pdfFirstPageStandaloneInSpread }, { pdfFirstPageStandaloneInSpread = it })
+        surfaceState.pdfPageSpreadMode = pdfViewerMutableValue({ pdfPageSpreadMode }, { pdfPageSpreadMode = it })
+        surfaceState.pendingPaginationSpreadRestorePage = pdfViewerMutableValue({ pendingPaginationSpreadRestorePage }, { pendingPaginationSpreadRestorePage = it })
+        surfaceState.clipboardManager = clipboardManager
+        surfaceState.screenOrientationMode = pdfViewerMutableValue({ screenOrientationMode }, { screenOrientationMode = it })
+        surfaceState.showPasswordDialog = pdfViewerMutableValue({ showPasswordDialog }, { showPasswordDialog = it })
+        surfaceState.showTopTabStrip = pdfViewerMutableValue({ showTopTabStrip }, { showTopTabStrip = it })
+        surfaceState.isTopToolbarEnabled = pdfViewerMutableValue({ isTopToolbarEnabled }, { isTopToolbarEnabled = it })
+        surfaceState.isBottomToolbarEnabled = pdfViewerMutableValue({ isBottomToolbarEnabled }, { isBottomToolbarEnabled = it })
+        surfaceState.uriHandler = uriHandler
+    }
+
+    PdfViewerScreenOverlays(surfaceState)
+}
+
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfVirtualPageMaintenance(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+) {
+    val onBookmarksChanged = inputs.onBookmarksChanged
+    val viewModel = inputs.viewModel
+    val effectivePdfUri = surfaceState.effectivePdfUri
+    var currentBookId by surfaceState.currentBookId
+    val bookId = surfaceState.bookId
+    val showBanner = surfaceState.showBanner
+    var bookmarks by surfaceState.bookmarks
+    var allAnnotations by surfaceState.allAnnotations
+    val richTextController = surfaceState.richTextController
+    var pdfDocument by surfaceState.pdfDocument
+    var totalPages by surfaceState.totalPages
+    val textBoxes = surfaceState.textBoxes
+    val userHighlights = surfaceState.userHighlights
+    var virtualPages by surfaceState.virtualPages
+    var loadedPageLayoutBookId by surfaceState.loadedPageLayoutBookId
+    var pageLayoutMutationVersion by surfaceState.pageLayoutMutationVersion
+    var isDocumentReady by surfaceState.isDocumentReady
+
+    val highestRequiredTextPageIndex by remember(richTextController?.pageLayouts) {
+        derivedStateOf {
+            val maxIdx = richTextController?.pageLayouts?.maxOfOrNull { it.pageIndex } ?: -1
+            Timber.tag("CursorDebug").v("Calc highestRequiredTextPageIndex: $maxIdx")
+            maxIdx
+        }
+    }
+
+    val hasTextOnPage = remember(richTextController?.pageLayouts) {
+        { pageIndex: Int ->
+            richTextController?.pageLayouts?.any {
+                it.pageIndex == pageIndex && it.visibleText.isNotBlank()
+            } == true
+        }
+    }
+
+    LaunchedEffect(highestRequiredTextPageIndex, virtualPages.size, allAnnotations, loadedPageLayoutBookId) {
+        val activeBookId = currentBookId
+        if (
+            richTextController == null ||
+            !canManagePdfVirtualPages(
+                isDocumentReady = isDocumentReady,
+                currentBookId = activeBookId,
+                loadedPageLayoutBookId = loadedPageLayoutBookId,
+                virtualPageCount = virtualPages.size
+            )
+        ) {
+            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).d(
+                "ui.autoPage.skip bookId=$activeBookId hasRichController=${richTextController != null} " +
+                    "isReady=$isDocumentReady loadedLayoutBookId=$loadedPageLayoutBookId " +
+                    "virtualCount=${virtualPages.size} highestRequired=$highestRequiredTextPageIndex"
+            )
+            return@LaunchedEffect
+        }
+
+        delay(500)
+
+        @Suppress("UnusedVariable", "Unused") val lastPageIndex = virtualPages.size - 1
+        val requiredPages = highestRequiredTextPageIndex + 1
+
+        // Expansion Logic
+        if (requiredPages > virtualPages.size) {
+            Timber.tag("RichTextFlow").i("Text overflow detected. Required pages: $requiredPages, current: ${virtualPages.size}. Adding page.")
+            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
+                "ui.autoPage.expand.start bookId=$activeBookId requiredPages=$requiredPages " +
+                    "current=${virtualPages.pdfLayoutDebugSummary()}"
+            )
+
+            val lastPage = virtualPages.lastOrNull()
+            val (refWidth, refHeight) = when(lastPage) {
+                is VirtualPage.PdfPage -> {
+                    var w = 595; var h = 842
+                    pdfDocument?.openPage(lastPage.pdfIndex)?.use { page ->
+                        w = page.getPageWidthPoint()
+                        h = page.getPageHeightPoint()
+                    }
+                    Pair(w, h)
+                }
+                is VirtualPage.BlankPage -> Pair(lastPage.width, lastPage.height)
+                null -> Pair(595, 842)
+            }
+
+            val objectList = bookmarks.map { bookmark ->
+                JSONObject().apply {
+                    put("pageIndex", bookmark.pageIndex)
+                    put("title", bookmark.title)
+                    put("totalPages", bookmark.totalPages)
+                }
+            }
+            val currentJson = JSONArray(objectList).toString()
+
+            val result = viewModel.addPage(
+                bookId = activeBookId!!,
+                currentLayout = virtualPages,
+                insertIndex = virtualPages.size,
+                currentAnnotations = allAnnotations,
+                currentBookmarksJson = currentJson,
+                referenceWidth = refWidth,
+                referenceHeight = refHeight,
+                wasManuallyAdded = false // Auto-added page
+            )
+            pageLayoutMutationVersion++
+
+            virtualPages = result.layout
+            allAnnotations = result.annotations
+            bookmarks = loadPdfBookmarksFromJson(result.bookmarksJson)
+            activeBookId?.let {
+                surfaceState.bookmarkCache[it] = bookmarks
+                surfaceState.bookmarkDirtyBookIds.add(it)
+                // Explicit user edit (auto page-expand remapped bookmarks).
+                viewModel.saveBookmarksUserEdit(it, result.bookmarksJson, effectivePdfUri)
+            } ?: onBookmarksChanged(result.bookmarksJson)
+            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
+                "ui.autoPage.expand.done bookId=$activeBookId mutation=$pageLayoutMutationVersion " +
+                    "result=${virtualPages.pdfLayoutDebugSummary()}"
+            )
+        }
+        // Contraction Logic
+        else {
+            var lastPage = virtualPages.lastOrNull()
+            var currentLastIndex = virtualPages.size - 1
+            var pageRemoved = false
+
+            while (shouldAutoPrunePdfBlankPage(
+                    lastPage = lastPage,
+                    currentLastIndex = currentLastIndex,
+                    highestRequiredTextPageIndex = highestRequiredTextPageIndex,
+                    hasText = hasTextOnPage(currentLastIndex),
+                    hasAnnotations = !allAnnotations[currentLastIndex].isNullOrEmpty(),
+                    hasTextBoxes = textBoxes.any { it.pageIndex == currentLastIndex },
+                    hasHighlights = userHighlights.any { it.pageIndex == currentLastIndex },
+                    hasBookmark = bookmarks.any { it.pageIndex == currentLastIndex },
+                )) {
+                Timber.tag("RichTextFlow").i("Auto-pruning empty page at index $currentLastIndex.")
+                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
+                    "ui.autoPage.prune.start bookId=$activeBookId removeIndex=$currentLastIndex " +
+                        "highestRequired=$highestRequiredTextPageIndex before=${virtualPages.pdfLayoutDebugSummary()}"
+                )
+                pageRemoved = true
+
+                val objectList = bookmarks.map {
+                    JSONObject().apply {
+                        put("pageIndex", it.pageIndex)
+                        put("title", it.title)
+                        put("totalPages", it.totalPages)
+                    }
+                }
+                val currentJson = JSONArray(objectList).toString()
+
+                val result = viewModel.removePage(
+                    activeBookId!!, virtualPages, currentLastIndex, allAnnotations, currentJson
+                )
+                pageLayoutMutationVersion++
+
+                virtualPages = result.layout
+                allAnnotations = result.annotations
+                bookmarks = loadPdfBookmarksFromJson(result.bookmarksJson)
+                activeBookId?.let {
+                    surfaceState.bookmarkCache[it] = bookmarks
+                    surfaceState.bookmarkDirtyBookIds.add(it)
+                    // Explicit user edit (auto page-prune remapped bookmarks).
+                    viewModel.saveBookmarksUserEdit(it, result.bookmarksJson, effectivePdfUri)
+                } ?: onBookmarksChanged(result.bookmarksJson)
+                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
+                    "ui.autoPage.prune.done bookId=$activeBookId mutation=$pageLayoutMutationVersion " +
+                        "result=${virtualPages.pdfLayoutDebugSummary()}"
+                )
+
+                currentLastIndex--
+                lastPage = virtualPages.getOrNull(currentLastIndex)
+            }
+
+            if (pageRemoved) {
+                showBanner("Extra page removed")
+            }
+        }
+    }
+}
+
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfRestoreDisplayPosition(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+) {
+    var displayMode by inputs.displayMode
+    var isScrollLocked by inputs.isScrollLocked
+    var pendingRestorePage by inputs.pendingRestorePage
+    var currentBookId by surfaceState.currentBookId
+    var initialScrollDone by surfaceState.initialScrollDone
+    val verticalReaderState = surfaceState.verticalReaderState
+    val totalDisplayPages = surfaceState.totalDisplayPages
+    val scrollPaginationToDisplayPage = surfaceState.scrollPaginationToDisplayPage
+    val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
+    val currentPage = surfaceState.currentPage
+    var isDocumentReady by surfaceState.isDocumentReady
+
+    LaunchedEffect(isDocumentReady, totalDisplayPages, displayMode, currentBookId) {
+        if (isDocumentReady && !initialScrollDone) {
+            val pageCount = totalDisplayPages
+            if (pageCount <= 0) return@LaunchedEffect
+
+            val targetPage = pendingRestorePage?.coerceIn(0, pageCount - 1) ?: 0
+            Timber.tag("PdfPositionDebug").i("UI: Restoration Start | Target: $targetPage | Mode: $displayMode | Total: $pageCount | BookId: $currentBookId")
+
+            delay(100)
+
+            try {
+                when (displayMode) {
+                    DisplayMode.PAGINATION -> {
+                        if (currentPaginationDisplayPage() != targetPage) {
+                            scrollPaginationToDisplayPage(targetPage)
+                        }
+                    }
+                    DisplayMode.VERTICAL_SCROLL -> {
+                        var attempts = 0
+                        while (verticalReaderState.snapToPageHandler == null && attempts < 100) {
+                            delay(16)
+                            attempts++
+                        }
+                        if (verticalReaderState.snapToPageHandler != null) {
+                            if (!isScrollLocked) {
+                                Timber.tag("PdfPositionDebug").d("UI: Executing Vertical snapToPage($targetPage)")
+                                verticalReaderState.snapToPage(targetPage)
+                            } else {
+                                Timber.tag("PdfLockDiagnostic").d("UI: Skipping snapToPage request because Scroll is Locked.")
                             }
                         }
-                    } catch (e: Exception) {
-                        Timber.tag("PdfHighlightDebug").e(e, "Failed to create highlight")
                     }
                 }
+
+                delay(50)
+                initialScrollDone = true
+                Timber.tag("PdfPositionDebug").i("UI: Restoration Complete | Now at Page: $currentPage | initialScrollDone: $initialScrollDone")
+            } catch (e: Exception) {
+                if (e is CancellationException || e.javaClass.name.contains("CancellationException")) {
+                    Timber.tag("PdfPositionDebug").w("UI: Restoration cancelled (likely new recomposition)")
+                    throw e
+                } else {
+                    Timber.tag("PdfPositionDebug").e(e, "UI: Restoration error.")
+                    initialScrollDone = true
+                }
             }
-            Unit
         }
     }
+    LaunchedEffect(displayMode) {
+        if (initialScrollDone) {
+            if (displayMode == DisplayMode.VERTICAL_SCROLL) {
+                val pageToScroll = currentPaginationDisplayPage()
 
-    val onHighlightUpdate = remember(customHighlightColors) {
-        { id: String, newColor: PdfHighlightColor, newStyle: HighlightStyle? ->
-            Timber.tag("PdfHighlightDebug").d("onHighlightUpdate triggered: id=$id, newColor=$newColor")
-            val index = userHighlights.indexOfFirst { it.id == id }
-            if (index != -1) {
-                val old = userHighlights[index]
-                userHighlights[index] = old.copy(
-                    identity = old.identity.afterEdit(),
-                    color = newColor,
-                    colorArgb = customHighlightColors[newColor]?.toArgb() ?: newColor.color.toArgb(),
-                    style = newStyle ?: old.style
-                )
-                Timber.tag("PdfHighlightDebug").d("Highlight successfully updated")
+                var attempts = 0
+                while (verticalReaderState.snapToPageHandler == null && attempts < 50) {
+                    delay(16)
+                    attempts++
+                }
+                verticalReaderState.snapToPage(pageToScroll)
             } else {
-                Timber.tag("PdfHighlightDebug").w("Highlight update failed: ID $id not found")
+                val pageToScroll = verticalReaderState.currentPage
+                scrollPaginationToDisplayPage(pageToScroll)
             }
         }
     }
+}
 
-    val onHighlightDelete = remember(currentBookId) {
-        { id: String ->
-            val item = userHighlights.find { it.id == id }?.identity?.itemId
-            if (item != null) currentBookId?.let { viewModel?.sftp?.client?.reading?.deleted(it, listOf(item)) }
-            userHighlights.removeAll { it.id == id }
-            Unit
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfRestorePageLayout(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+) {
+    var displayMode by inputs.displayMode
+    val initialPage = inputs.initialPage
+    val viewModel = inputs.viewModel
+    var currentBookId by surfaceState.currentBookId
+    val bookId = surfaceState.bookId
+    var totalPages by surfaceState.totalPages
+    val verticalReaderState = surfaceState.verticalReaderState
+    var virtualPages by surfaceState.virtualPages
+    var loadedPageLayoutBookId by surfaceState.loadedPageLayoutBookId
+    var pageLayoutMutationVersion by surfaceState.pageLayoutMutationVersion
+    val scrollPaginationToDisplayPage = surfaceState.scrollPaginationToDisplayPage
+    var isDocumentReady by surfaceState.isDocumentReady
+
+    LaunchedEffect(isDocumentReady, currentBookId, totalPages) {
+        val loadingBookId = currentBookId
+        if (isDocumentReady && loadingBookId != null && totalPages > 0) {
+            val loadMutationVersion = pageLayoutMutationVersion
+            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
+                "ui.layoutLoad.start bookId=$loadingBookId totalPdfPages=$totalPages " +
+                    "mutationAtStart=$loadMutationVersion currentMutation=$pageLayoutMutationVersion " +
+                    "loadedLayoutBookId=$loadedPageLayoutBookId current=${virtualPages.pdfLayoutDebugSummary()}"
+            )
+            val layout = viewModel.loadPageLayout(loadingBookId, totalPages)
+            if (currentBookId != loadingBookId || loadMutationVersion != pageLayoutMutationVersion) {
+                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).w(
+                    "ui.layoutLoad.stale bookId=$loadingBookId currentBookId=$currentBookId " +
+                        "mutationAtStart=$loadMutationVersion currentMutation=$pageLayoutMutationVersion " +
+                        "loaded=${layout.pdfLayoutDebugSummary()}"
+                )
+                Timber.tag("RichTextMigration").w(
+                    "Skipping stale page layout load for $loadingBookId; mutation version changed."
+                )
+                return@LaunchedEffect
+            }
+            virtualPages = layout
+            loadedPageLayoutBookId = loadingBookId
+            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
+                "ui.layoutLoad.applied bookId=$loadingBookId loadedLayoutBookId=$loadedPageLayoutBookId " +
+                    "mutation=$pageLayoutMutationVersion layout=${layout.pdfLayoutDebugSummary()}"
+            )
+
+            if (initialPage != null && initialPage >= totalPages && initialPage < layout.size) {
+                Timber.d("Restoring position to added page: $initialPage")
+                if (displayMode == DisplayMode.PAGINATION) {
+                    scrollPaginationToDisplayPage(initialPage)
+                } else {
+                    verticalReaderState.scrollToPage(initialPage)
+                }
+            }
+        } else {
+            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).d(
+                "ui.layoutLoad.skip isReady=$isDocumentReady bookId=$loadingBookId totalPdfPages=$totalPages " +
+                    "loadedLayoutBookId=$loadedPageLayoutBookId current=${virtualPages.pdfLayoutDebugSummary()}"
+            )
         }
     }
+}
+
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfPageEdits(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+    saves: PdfDocumentSaves,
+    saveBookId: String?,
+) {
+    val coroutineScope = inputs.coroutineScope
+    var displayMode by inputs.displayMode
+    val viewModel = inputs.viewModel
+    val effectivePdfUri = surfaceState.effectivePdfUri
+    var currentBookId by surfaceState.currentBookId
+    val bookId = surfaceState.bookId
+    val showBanner = surfaceState.showBanner
+    var bookmarks by surfaceState.bookmarks
+    var allAnnotations by surfaceState.allAnnotations
+    val undoStack = surfaceState.undoStack
+    val redoStack = surfaceState.redoStack
+    val richTextController = surfaceState.richTextController
+    var pdfDocument by surfaceState.pdfDocument
+    var totalPages by surfaceState.totalPages
+    val textBoxes = surfaceState.textBoxes
+    val userHighlights = surfaceState.userHighlights
+    val verticalReaderState = surfaceState.verticalReaderState
+    var virtualPages by surfaceState.virtualPages
+    var loadedPageLayoutBookId by surfaceState.loadedPageLayoutBookId
+    var pageLayoutMutationVersion by surfaceState.pageLayoutMutationVersion
+    val pagerState = surfaceState.pagerState
+    val scrollPaginationToDisplayPage = surfaceState.scrollPaginationToDisplayPage
+    val currentPage = surfaceState.currentPage
+    var isDocumentReady by surfaceState.isDocumentReady
 
     val onInsertPage: () -> Unit = {
         saves.launchPageEdit(coroutineScope, { surfaceState.documentSaves === saves && currentBookId == saveBookId }) {
@@ -1605,6 +2215,29 @@ private fun PdfViewerScreenContent(
         }
     }
 
+    surfaceState.onInsertPage = onInsertPage
+    surfaceState.onDeletePage = onDeletePage
+}
+
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfTextBoxActions(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+    displayPageRatios: PdfDisplayRatios,
+) {
+    var displayMode by inputs.displayMode
+    var showBars by inputs.showBars
+    val toolSettings = inputs.toolSettings
+    val view = surfaceState.view
+    val isDrawingActive = surfaceState.isDrawingActive
+    val density = surfaceState.density.value
+    val richTextController = surfaceState.richTextController
+    val textBoxes = surfaceState.textBoxes
+    var selectedTextBoxId by surfaceState.selectedTextBoxId
+    val verticalReaderState = surfaceState.verticalReaderState
+    val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
+
     // Page rich text is retired: boxes are the only text annotation and a tap
     // in TEXT mode creates one anchored at the tap (docs/...retirement.md).
     // Both display modes share this core; callers differ only in how they
@@ -1705,488 +2338,152 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    val onSingleTapStable = remember {
-        tap@{
-            if (surfaceState.selectionDismissal.dismiss()) return@tap
-            if (surfaceState.autoScroll.active) {
-                surfaceState.autoScroll.toggle()
-                Timber.d("PDF Auto-scroll toggled via tap: ${surfaceState.autoScroll.playing}")
-            }
+    surfaceState.onInsertTextBox = onInsertTextBox
+    surfaceState.onTextBoxCreateAt = onTextBoxCreateAtTap
+    surfaceState.onTextBoxMenuAction = onTextBoxMenuAction
+}
 
-            if (selectedTextBoxId != null) {
-                val box = textBoxes.find { it.id == selectedTextBoxId }
-                if (box != null && box.text.trim().isEmpty()) {
-                    textBoxes.remove(box)
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfHighlightActions(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+) {
+    val coroutineScope = inputs.coroutineScope
+    val viewModel = inputs.viewModel
+    var currentBookId by surfaceState.currentBookId
+    var pendingNoteForNewHighlight by surfaceState.pendingNoteForNewHighlight
+    var highlightToNoteId by surfaceState.highlightToNoteId
+    var customHighlightColors by surfaceState.customHighlightColors
+    var pdfDocument by surfaceState.pdfDocument
+    val userHighlights = surfaceState.userHighlights
+
+    val onHighlightAdd = remember(pdfDocument, currentBookId, customHighlightColors) {
+        { pageIndex: Int, range: Pair<Int, Int>, text: String, color: PdfHighlightColor, style: HighlightStyle ->
+            Timber.tag("PdfExportDebug").i("onHighlightAdd: Adding persistent highlight. Page: $pageIndex, Text: ${text.take(20)}...")
+            coroutineScope.launch {
+                val doc = pdfDocument
+                if (doc == null) {
+                    Timber.tag("PdfHighlightDebug").e("onHighlightAdd failed: pdfDocument is null")
+                    return@launch
                 }
-                selectedTextBoxId = null
-            } else {
-                if (!(isMusicianMode && surfaceState.autoScroll.active))  {
-                    val showBarsBeforeTap = showBars
-                    showBars = !showBars
-                    Timber.tag("PdfToolbarTrace").d(
-                        "singleTap dispatched before=$showBarsBeforeTap after=$showBars " +
-                            "isSplitPane=$isSplitPane ownsPaneGlobals=$ownsPaneGlobals"
-                    )
-                    Timber.d("Vertical Reader Clicked. showBars now: $showBars")
+
+                val existingOnPage = userHighlights.filter {
+                    it.pageIndex == pageIndex && it.color == color
                 }
-            }
-        }
-    }
 
-    val highestRequiredTextPageIndex by remember(richTextController?.pageLayouts) {
-        derivedStateOf {
-            val maxIdx = richTextController?.pageLayouts?.maxOfOrNull { it.pageIndex } ?: -1
-            Timber.tag("CursorDebug").v("Calc highestRequiredTextPageIndex: $maxIdx")
-            maxIdx
-        }
-    }
+                var newStart = range.first
+                var newEnd = range.second
+                val highlightsToRemove = mutableListOf<PdfUserHighlight>()
 
-    val hasTextOnPage = remember(richTextController?.pageLayouts) {
-        { pageIndex: Int ->
-            richTextController?.pageLayouts?.any {
-                it.pageIndex == pageIndex && it.visibleText.isNotBlank()
-            } == true
-        }
-    }
-
-    LaunchedEffect(highestRequiredTextPageIndex, virtualPages.size, allAnnotations, loadedPageLayoutBookId) {
-        val activeBookId = currentBookId
-        if (
-            richTextController == null ||
-            !canManagePdfVirtualPages(
-                isDocumentReady = isDocumentReady,
-                currentBookId = activeBookId,
-                loadedPageLayoutBookId = loadedPageLayoutBookId,
-                virtualPageCount = virtualPages.size
-            )
-        ) {
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).d(
-                "ui.autoPage.skip bookId=$activeBookId hasRichController=${richTextController != null} " +
-                    "isReady=$isDocumentReady loadedLayoutBookId=$loadedPageLayoutBookId " +
-                    "virtualCount=${virtualPages.size} highestRequired=$highestRequiredTextPageIndex"
-            )
-            return@LaunchedEffect
-        }
-
-        delay(500)
-
-        @Suppress("UnusedVariable", "Unused") val lastPageIndex = virtualPages.size - 1
-        val requiredPages = highestRequiredTextPageIndex + 1
-
-        // Expansion Logic
-        if (requiredPages > virtualPages.size) {
-            Timber.tag("RichTextFlow").i("Text overflow detected. Required pages: $requiredPages, current: ${virtualPages.size}. Adding page.")
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                "ui.autoPage.expand.start bookId=$activeBookId requiredPages=$requiredPages " +
-                    "current=${virtualPages.pdfLayoutDebugSummary()}"
-            )
-
-            val lastPage = virtualPages.lastOrNull()
-            val (refWidth, refHeight) = when(lastPage) {
-                is VirtualPage.PdfPage -> {
-                    var w = 595; var h = 842
-                    pdfDocument?.openPage(lastPage.pdfIndex)?.use { page ->
-                        w = page.getPageWidthPoint()
-                        h = page.getPageHeightPoint()
-                    }
-                    Pair(w, h)
-                }
-                is VirtualPage.BlankPage -> Pair(lastPage.width, lastPage.height)
-                null -> Pair(595, 842)
-            }
-
-            val objectList = bookmarks.map { bookmark ->
-                JSONObject().apply {
-                    put("pageIndex", bookmark.pageIndex)
-                    put("title", bookmark.title)
-                    put("totalPages", bookmark.totalPages)
-                }
-            }
-            val currentJson = JSONArray(objectList).toString()
-
-            val result = viewModel.addPage(
-                bookId = activeBookId!!,
-                currentLayout = virtualPages,
-                insertIndex = virtualPages.size,
-                currentAnnotations = allAnnotations,
-                currentBookmarksJson = currentJson,
-                referenceWidth = refWidth,
-                referenceHeight = refHeight,
-                wasManuallyAdded = false // Auto-added page
-            )
-            pageLayoutMutationVersion++
-
-            virtualPages = result.layout
-            allAnnotations = result.annotations
-            bookmarks = loadPdfBookmarksFromJson(result.bookmarksJson)
-            activeBookId?.let {
-                surfaceState.bookmarkCache[it] = bookmarks
-                surfaceState.bookmarkDirtyBookIds.add(it)
-                // Explicit user edit (auto page-expand remapped bookmarks).
-                viewModel.saveBookmarksUserEdit(it, result.bookmarksJson, effectivePdfUri)
-            } ?: onBookmarksChanged(result.bookmarksJson)
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                "ui.autoPage.expand.done bookId=$activeBookId mutation=$pageLayoutMutationVersion " +
-                    "result=${virtualPages.pdfLayoutDebugSummary()}"
-            )
-        }
-        // Contraction Logic
-        else {
-            var lastPage = virtualPages.lastOrNull()
-            var currentLastIndex = virtualPages.size - 1
-            var pageRemoved = false
-
-            while (shouldAutoPrunePdfBlankPage(
-                    lastPage = lastPage,
-                    currentLastIndex = currentLastIndex,
-                    highestRequiredTextPageIndex = highestRequiredTextPageIndex,
-                    hasText = hasTextOnPage(currentLastIndex),
-                    hasAnnotations = !allAnnotations[currentLastIndex].isNullOrEmpty(),
-                    hasTextBoxes = textBoxes.any { it.pageIndex == currentLastIndex },
-                    hasHighlights = userHighlights.any { it.pageIndex == currentLastIndex },
-                    hasBookmark = bookmarks.any { it.pageIndex == currentLastIndex },
-                )) {
-                Timber.tag("RichTextFlow").i("Auto-pruning empty page at index $currentLastIndex.")
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                    "ui.autoPage.prune.start bookId=$activeBookId removeIndex=$currentLastIndex " +
-                        "highestRequired=$highestRequiredTextPageIndex before=${virtualPages.pdfLayoutDebugSummary()}"
-                )
-                pageRemoved = true
-
-                val objectList = bookmarks.map {
-                    JSONObject().apply {
-                        put("pageIndex", it.pageIndex)
-                        put("title", it.title)
-                        put("totalPages", it.totalPages)
-                    }
-                }
-                val currentJson = JSONArray(objectList).toString()
-
-                val result = viewModel.removePage(
-                    activeBookId!!, virtualPages, currentLastIndex, allAnnotations, currentJson
-                )
-                pageLayoutMutationVersion++
-
-                virtualPages = result.layout
-                allAnnotations = result.annotations
-                bookmarks = loadPdfBookmarksFromJson(result.bookmarksJson)
-                activeBookId?.let {
-                    surfaceState.bookmarkCache[it] = bookmarks
-                    surfaceState.bookmarkDirtyBookIds.add(it)
-                    // Explicit user edit (auto page-prune remapped bookmarks).
-                    viewModel.saveBookmarksUserEdit(it, result.bookmarksJson, effectivePdfUri)
-                } ?: onBookmarksChanged(result.bookmarksJson)
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                    "ui.autoPage.prune.done bookId=$activeBookId mutation=$pageLayoutMutationVersion " +
-                        "result=${virtualPages.pdfLayoutDebugSummary()}"
-                )
-
-                currentLastIndex--
-                lastPage = virtualPages.getOrNull(currentLastIndex)
-            }
-
-            if (pageRemoved) {
-                showBanner("Extra page removed")
-            }
-        }
-    }
-
-    LaunchedEffect(isDocumentReady, totalDisplayPages, displayMode, currentBookId) {
-        if (isDocumentReady && !initialScrollDone) {
-            val pageCount = totalDisplayPages
-            if (pageCount <= 0) return@LaunchedEffect
-
-            val targetPage = pendingRestorePage?.coerceIn(0, pageCount - 1) ?: 0
-            Timber.tag("PdfPositionDebug").i("UI: Restoration Start | Target: $targetPage | Mode: $displayMode | Total: $pageCount | BookId: $currentBookId")
-
-            delay(100)
-
-            try {
-                when (displayMode) {
-                    DisplayMode.PAGINATION -> {
-                        if (currentPaginationDisplayPage() != targetPage) {
-                            scrollPaginationToDisplayPage(targetPage)
-                        }
-                    }
-                    DisplayMode.VERTICAL_SCROLL -> {
-                        var attempts = 0
-                        while (verticalReaderState.snapToPageHandler == null && attempts < 100) {
-                            delay(16)
-                            attempts++
-                        }
-                        if (verticalReaderState.snapToPageHandler != null) {
-                            if (!isScrollLocked) {
-                                Timber.tag("PdfPositionDebug").d("UI: Executing Vertical snapToPage($targetPage)")
-                                verticalReaderState.snapToPage(targetPage)
-                            } else {
-                                Timber.tag("PdfLockDiagnostic").d("UI: Skipping snapToPage request because Scroll is Locked.")
-                            }
-                        }
+                existingOnPage.forEach { h ->
+                    if (max(newStart, h.range.first) <= min(newEnd, h.range.second)) {
+                        newStart = min(newStart, h.range.first)
+                        newEnd = max(newEnd, h.range.second)
+                        highlightsToRemove.add(h)
                     }
                 }
 
-                delay(50)
-                initialScrollDone = true
-                Timber.tag("PdfPositionDebug").i("UI: Restoration Complete | Now at Page: $currentPage | initialScrollDone: $initialScrollDone")
-            } catch (e: Exception) {
-                if (e is CancellationException || e.javaClass.name.contains("CancellationException")) {
-                    Timber.tag("PdfPositionDebug").w("UI: Restoration cancelled (likely new recomposition)")
-                    throw e
-                } else {
-                    Timber.tag("PdfPositionDebug").e(e, "UI: Restoration error.")
-                    initialScrollDone = true
-                }
-            }
-        }
-    }
+                userHighlights.removeAll(highlightsToRemove)
 
-    LaunchedEffect(isDocumentReady, currentBookId, totalPages) {
-        val loadingBookId = currentBookId
-        if (isDocumentReady && loadingBookId != null && totalPages > 0) {
-            val loadMutationVersion = pageLayoutMutationVersion
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                "ui.layoutLoad.start bookId=$loadingBookId totalPdfPages=$totalPages " +
-                    "mutationAtStart=$loadMutationVersion currentMutation=$pageLayoutMutationVersion " +
-                    "loadedLayoutBookId=$loadedPageLayoutBookId current=${virtualPages.pdfLayoutDebugSummary()}"
-            )
-            val layout = viewModel.loadPageLayout(loadingBookId, totalPages)
-            if (currentBookId != loadingBookId || loadMutationVersion != pageLayoutMutationVersion) {
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).w(
-                    "ui.layoutLoad.stale bookId=$loadingBookId currentBookId=$currentBookId " +
-                        "mutationAtStart=$loadMutationVersion currentMutation=$pageLayoutMutationVersion " +
-                        "loaded=${layout.pdfLayoutDebugSummary()}"
-                )
-                Timber.tag("RichTextMigration").w(
-                    "Skipping stale page layout load for $loadingBookId; mutation version changed."
-                )
-                return@LaunchedEffect
-            }
-            virtualPages = layout
-            loadedPageLayoutBookId = loadingBookId
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                "ui.layoutLoad.applied bookId=$loadingBookId loadedLayoutBookId=$loadedPageLayoutBookId " +
-                    "mutation=$pageLayoutMutationVersion layout=${layout.pdfLayoutDebugSummary()}"
-            )
-
-            if (initialPage != null && initialPage >= totalPages && initialPage < layout.size) {
-                Timber.d("Restoring position to added page: $initialPage")
-                if (displayMode == DisplayMode.PAGINATION) {
-                    scrollPaginationToDisplayPage(initialPage)
-                } else {
-                    verticalReaderState.scrollToPage(initialPage)
-                }
-            }
-        } else {
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).d(
-                "ui.layoutLoad.skip isReady=$isDocumentReady bookId=$loadingBookId totalPdfPages=$totalPages " +
-                    "loadedLayoutBookId=$loadedPageLayoutBookId current=${virtualPages.pdfLayoutDebugSummary()}"
-            )
-        }
-    }
-
-    if (BuildConfig.DEBUG) {
-        LaunchedEffect(pagerState.currentPage) {
-            Timber.d("Pager state changed: pagerState.currentPage is now ${pagerState.currentPage}")
-        }
-    }
-
-    LaunchedEffect(displayMode) {
-        if (initialScrollDone) {
-            if (displayMode == DisplayMode.VERTICAL_SCROLL) {
-                val pageToScroll = currentPaginationDisplayPage()
-
-                var attempts = 0
-                while (verticalReaderState.snapToPageHandler == null && attempts < 50) {
-                    delay(16)
-                    attempts++
-                }
-                verticalReaderState.snapToPage(pageToScroll)
-            } else {
-                val pageToScroll = verticalReaderState.currentPage
-                scrollPaginationToDisplayPage(pageToScroll)
-            }
-        }
-    }
-
-    val isBookmarked by remember(
-        bookmarks, currentPage, verticalReaderState.currentPage, displayMode
-    ) {
-        derivedStateOf {
-            val currentPage = if (displayMode == DisplayMode.PAGINATION) {
-                currentPaginationDisplayPage()
-            } else {
-                verticalReaderState.currentPage
-            }
-            bookmarks.any { it.pageIndex == currentPage }
-        }
-    }
-
-    val zoomIndicatorPercentage = pdfZoomIndicatorPercent(currentPageScale)
-    LaunchedEffect(zoomIndicatorPercentage) {
-        if (shouldShowPdfZoomIndicator(zoomIndicatorPercentage)) {
-            showZoomIndicator = true
-            delay(1500)
-            showZoomIndicator = false
-        } else {
-            showZoomIndicator = false
-        }
-    }
-
-    // Late snapshot fill (#556): openBook loads `initialBookmarksJson` asynchronously,
-    // so the open effect above may run with null first. Fill once the real value
-    // arrives, but never wipe user edits or non-empty local state.
-    LaunchedEffect(effectiveInitialBookmarksJson, currentBookId) {
-        val activeId = currentBookId ?: return@LaunchedEffect
-        if (activeId in surfaceState.bookmarkDirtyBookIds) return@LaunchedEffect
-        val snapshotBookmarks = loadPdfBookmarksFromJson(effectiveInitialBookmarksJson)
-        if (snapshotBookmarks.isEmpty()) return@LaunchedEffect
-        val cachedBookmarks = surfaceState.bookmarkCache[activeId]
-        if (io.github.fpqc.doxa.shared.shouldApplyAnnotationSnapshot(
-                hasLocalEdits = false,
-                localCount = cachedBookmarks?.size ?: bookmarks.size,
-                snapshotJson = effectiveInitialBookmarksJson,
-                snapshotCount = snapshotBookmarks.size,
-            ) && bookmarks.isEmpty()
-        ) {
-            bookmarks = snapshotBookmarks
-            surfaceState.bookmarkCache[activeId] = snapshotBookmarks
-        }
-    }
-
-    val onToggleBookmark: (Int) -> Unit = { pageIndex ->
-        // Snapshot the book id at invocation: text extraction below is async and
-        // a tab switch mid-extraction must not attribute the edit to the new book.
-        val insertionId = (virtualPages.getOrNull(pageIndex) as? VirtualPage.BlankPage)?.id
-        val toggleBookId = currentBookId
-        val toggleUri = effectivePdfUri
-        coroutineScope.launch {
-            Timber.d("onToggleBookmark triggered for page index: $pageIndex")
-
-            if (bookmarks.any { it.pageIndex == pageIndex }) {
-                Timber.d("Bookmark exists. Removing...")
-                val updatedBookmarks = bookmarks - bookmarks.first { it.pageIndex == pageIndex }
-                bookmarks = updatedBookmarks
-                toggleBookId?.let {
-                    surfaceState.bookmarkCache[it] = updatedBookmarks
-                    surfaceState.bookmarkDirtyBookIds.add(it)
-                    // Explicit user edit: bypasses the stale-snapshot wipe guard
-                    // so delete-all persists (autosave path stays protected).
-                    viewModel.saveBookmarksUserEdit(
-                        it,
-                        serializePdfBookmarksToJson(updatedBookmarks),
-                        toggleUri
-                    )
-                } ?: onBookmarksChanged(serializePdfBookmarksToJson(updatedBookmarks))
-            } else {
-                Timber.d("Creating new bookmark. Attempting text extraction...")
-                var extractedText = ""
-
-                if (pdfDocument != null) {
+                withContext(Dispatchers.IO) {
                     try {
-                        withContext(Dispatchers.IO) {
-                            pdfDocument!!.openPage(pageIndex)?.use { page ->
-                                page.openTextPage().use { textPage ->
-                                    val count = textPage.textPageCountChars()
+                        doc.openPage(pageIndex)?.use { page ->
+                            page.openTextPage().use { textPage ->
+                                val fullText = textPage.textPageGetText(newStart, newEnd - newStart) ?: text
+                                val rects = textPage.textPageGetRectsForRanges(intArrayOf(newStart, newEnd - newStart))
 
-                                    if (count > 0) {
-                                        // Attempt to get text
-                                        val rawText = textPage.textPageGetText(0, min(count, 200))
-                                        extractedText = rawText ?: ""
-                                    } else {
-                                        Timber.w(
-                                            "Pdfium: Character count is 0. Page might be image-only."
-                                        )
+                                val rawPdfRects = rects?.map { r -> r.rect } ?: emptyList()
+                                val mergedPdfRects = mergePdfRectsIntoLines(rawPdfRects)
+
+                                val newHighlight = PdfUserHighlight(
+                                    pageIndex = pageIndex,
+                                    bounds = mergedPdfRects,
+                                    color = color,
+                                    colorArgb = customHighlightColors[color]?.toArgb() ?: color.color.toArgb(),
+                                    style = style,
+                                    text = fullText,
+                                    range = Pair(newStart, newEnd)
+                                )
+
+                                withContext(Dispatchers.Main) {
+                                    userHighlights.add(newHighlight)
+                                    Timber.tag("PdfExportDebug").d("userHighlights now contains ${userHighlights.size} items.")
+                                    if (pendingNoteForNewHighlight) {
+                                        pendingNoteForNewHighlight = false
+                                        highlightToNoteId = newHighlight.id
                                     }
                                 }
                             }
                         }
                     } catch (e: Exception) {
-                        Timber.e(e, "Bookmark: Direct text extraction failed")
-                    }
-                } else {
-                    Timber.e("pdfDocument is null. Cannot extract text.")
-                }
-
-                if (extractedText.isBlank() && currentBookId != null && pdfDocument != null) {
-                    Timber.d("Extracted text is blank. Attempting repository fallback...")
-                    try {
-                        val pdfDocKt = (pdfDocument as? PdfDocumentWrapper)?.pdfDocument
-                        if (pdfDocKt != null) {
-                            extractedText = pdfTextRepository.getOrExtractText(
-                                currentBookId!!, pdfDocKt, pageIndex
-                            )
-                            Timber.d("Repository: Extracted text length: ${extractedText.length}")
-                        }
-                    } catch (e: Exception) {
-                        Timber.w(e, "Bookmark: Repository extraction failed")
+                        Timber.tag("PdfHighlightDebug").e(e, "Failed to create highlight")
                     }
                 }
+            }
+            Unit
+        }
+    }
 
-                val cleanText = extractedText.replace("\\s+".toRegex(), " ").trim()
-                val words = cleanText.split(" ").filter { it.isNotBlank() }
-
-                val contentTitle = if (words.isNotEmpty()) {
-                    words.take(6).joinToString(" ") + "..."
-                } else {
-                    Timber.d("No words found. Falling back to 'Page X' title.")
-                    context.getString(R.string.pdf_page_short, pageIndex + 1)
-                }
-
-                val chapterTitle =
-                    flatTableOfContents.lastOrNull { it.pageIndex <= pageIndex }?.title
-
-                val finalTitle = if (!chapterTitle.isNullOrBlank()) {
-                    "$contentTitle\n$chapterTitle"
-                } else {
-                    contentTitle
-                }
-
-                Timber.d("Final Bookmark Title: '$finalTitle'")
-
-                val updatedBookmarks = bookmarks + PdfBookmark(
-                    identity = AnnotationIds.create(),
-                    insertionId = insertionId,
-                    pageIndex = pageIndex, title = finalTitle, totalPages = totalPages
+    val onHighlightUpdate = remember(customHighlightColors) {
+        { id: String, newColor: PdfHighlightColor, newStyle: HighlightStyle? ->
+            Timber.tag("PdfHighlightDebug").d("onHighlightUpdate triggered: id=$id, newColor=$newColor")
+            val index = userHighlights.indexOfFirst { it.id == id }
+            if (index != -1) {
+                val old = userHighlights[index]
+                userHighlights[index] = old.copy(
+                    identity = old.identity.afterEdit(),
+                    color = newColor,
+                    colorArgb = customHighlightColors[newColor]?.toArgb() ?: newColor.color.toArgb(),
+                    style = newStyle ?: old.style
                 )
-                bookmarks = updatedBookmarks
-                toggleBookId?.let {
-                    surfaceState.bookmarkCache[it] = updatedBookmarks
-                    surfaceState.bookmarkDirtyBookIds.add(it)
-                    viewModel.saveBookmarksUserEdit(
-                        it,
-                        serializePdfBookmarksToJson(updatedBookmarks),
-                        toggleUri
-                    )
-                } ?: onBookmarksChanged(serializePdfBookmarksToJson(updatedBookmarks))
+                Timber.tag("PdfHighlightDebug").d("Highlight successfully updated")
+            } else {
+                Timber.tag("PdfHighlightDebug").w("Highlight update failed: ID $id not found")
             }
         }
     }
 
-    val reflowInfo by viewModel.reflowWorkInfo.collectAsStateWithLifecycle(initialValue = null)
-
-    val isReflowingThisBook by remember(reflowInfo, bookId) {
-        derivedStateOf {
-            reflowInfo?.tags?.contains("book_$bookId") == true &&
-                    (reflowInfo?.state == WorkInfo.State.RUNNING || reflowInfo?.state == WorkInfo.State.ENQUEUED)
+    val onHighlightDelete = remember(currentBookId) {
+        { id: String ->
+            val item = userHighlights.find { it.id == id }?.identity?.itemId
+            if (item != null) currentBookId?.let { viewModel?.sftp?.client?.reading?.deleted(it, listOf(item)) }
+            userHighlights.removeAll { it.id == id }
+            Unit
         }
     }
 
-    val reflowProgressValue by remember(reflowInfo, isReflowingThisBook) {
-        derivedStateOf {
-            if (isReflowingThisBook) {
-                reflowInfo?.progress?.getFloat(ReflowWorker.KEY_PROGRESS, 0f) ?: 0f
-            } else 0f
-        }
-    }
+    surfaceState.onHighlightAdd = onHighlightAdd
+    surfaceState.onHighlightUpdate = onHighlightUpdate
+    surfaceState.onHighlightDelete = onHighlightDelete
+}
 
-    val onBookmarkClick: () -> Unit = {
-        val currentPage = if (displayMode == DisplayMode.PAGINATION) {
-            currentPaginationDisplayPage()
-        } else {
-            verticalReaderState.currentPage
-        }
-        onToggleBookmark(currentPage)
-    }
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfLoadAnnotations(
+    surfaceState: PdfViewerSurfaceState,
+    readerPersistence: PdfReaderPersistence,
+) {
+    var currentBookId by surfaceState.currentBookId
+    val bookId = surfaceState.bookId
+    val annotationRepository = surfaceState.annotationRepository
+    val textBoxRepository = surfaceState.textBoxRepository
+    val highlightRepository = surfaceState.highlightRepository
+    var allAnnotations by surfaceState.allAnnotations
+    val undoStack = surfaceState.undoStack
+    val redoStack = surfaceState.redoStack
+    val erasedAnnotationsFromStroke = surfaceState.erasedAnnotationsFromStroke
+    var inkSelection by surfaceState.inkSelection
+    var selectionTransformSnapshot by surfaceState.selectionTransformSnapshot
+    var selectionStyleSnapshot by surfaceState.selectionStyleSnapshot
+    var annotationSession by surfaceState.annotationSession
+    val textBoxes = surfaceState.textBoxes
+    var selectedTextBoxId by surfaceState.selectedTextBoxId
+    val userHighlights = surfaceState.userHighlights
+    val drawingState = surfaceState.drawingState
+    var virtualPages by surfaceState.virtualPages
+    var loadedPageLayoutBookId by surfaceState.loadedPageLayoutBookId
 
     LaunchedEffect(currentBookId) {
         val loadingBookId = currentBookId
@@ -2252,7 +2549,43 @@ private fun PdfViewerScreenContent(
                 "textBoxes=${loadedBoxes.size} highlights=${loadedHighlights.size}"
         )
     }
+}
 
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfRepairHighlightBounds(
+    surfaceState: PdfViewerSurfaceState,
+    userHighlightsSnapshot: List<PdfUserHighlight>,
+    sidecarsReadyForCurrentBook: Boolean,
+) {
+    var currentBookId by surfaceState.currentBookId
+    var pdfDocument by surfaceState.pdfDocument
+    val userHighlights = surfaceState.userHighlights
+
+    suspend fun rebuildMissingHighlightBounds(
+        document: ReaderDocument,
+        highlights: List<PdfUserHighlight>
+    ): List<PdfUserHighlight> = withContext(Dispatchers.IO) {
+        highlights.map { highlight ->
+            if (highlight.bounds.isNotEmpty()) return@map highlight
+            val start = highlight.range.first
+            val end = highlight.range.second
+            if (highlight.pageIndex < 0 || end <= start) return@map highlight
+
+            runCatching {
+                document.openPage(highlight.pageIndex)?.use { page ->
+                    page.openTextPage().use { textPage ->
+                        val rects = textPage.textPageGetRectsForRanges(intArrayOf(start, end - start))
+                            ?.map { it.rect }
+                            .orEmpty()
+                        val merged = mergePdfRectsIntoLines(rects)
+                        if (merged.isEmpty()) highlight else highlight.copy(bounds = merged)
+                    }
+                } ?: highlight
+            }.getOrDefault(highlight)
+        }
+    }
     var isRebuildingSyncedHighlightBounds by remember(currentBookId) { mutableStateOf(false) }
     LaunchedEffect(pdfDocument, currentBookId, userHighlightsSnapshot, sidecarsReadyForCurrentBook) {
         val document = pdfDocument ?: return@LaunchedEffect
@@ -2271,6 +2604,31 @@ private fun PdfViewerScreenContent(
             isRebuildingSyncedHighlightBounds = false
         }
     }
+}
+
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfExportActions(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+    sidecarsReadyForCurrentBook: Boolean,
+    visibleAllAnnotations: Map<Int, List<PdfAnnotation>>,
+    visibleTextBoxes: List<PdfTextBox>,
+    visibleUserHighlights: List<PdfUserHighlight>,
+) {
+    val context = inputs.context
+    val coroutineScope = inputs.coroutineScope
+    val ownsPaneGlobals = inputs.ownsPaneGlobals
+    val pdfUri = inputs.pdfUri
+    val viewModel = inputs.viewModel
+    val effectivePdfUri = surfaceState.effectivePdfUri
+    val originalFileName = surfaceState.originalFileName
+    var currentBookId by surfaceState.currentBookId
+    var customHighlightColors by surfaceState.customHighlightColors
+    val richTextController = surfaceState.richTextController
+    val textBoxes = surfaceState.textBoxes
+    val userHighlights = surfaceState.userHighlights
+    var virtualPages by surfaceState.virtualPages
 
     var pendingSaveMode by remember { mutableStateOf<SaveMode?>(null) }
 
@@ -2426,413 +2784,596 @@ private fun PdfViewerScreenContent(
         }
     }
 
+    surfaceState.showSaveDialog = pdfViewerMutableValue({ showSaveDialog }, { showSaveDialog = it })
+    surfaceState.showShareDialog = pdfViewerMutableValue({ showShareDialog }, { showShareDialog = it })
+    surfaceState.pendingSaveMode = pdfViewerMutableValue({ pendingSaveMode }, { pendingSaveMode = it })
+    surfaceState.requestShare = requestShare
+    surfaceState.requestSaveCopy = requestSaveCopy
+    surfaceState.isShareLoading = pdfViewerMutableValue({ isShareLoading }, { isShareLoading = it })
+    surfaceState.launchAnnotatedSaveCopy = launchAnnotatedSaveCopy
+    surfaceState.launchOriginalSaveCopy = launchOriginalSaveCopy
+    surfaceState.shareAnnotatedPdf = shareAnnotatedPdf
+    surfaceState.shareOriginalPdf = shareOriginalPdf
+}
 
-    var showAiHubSheet by remember { mutableStateOf(false) }
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfBookmarks(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+    outline: MutableState<List<TocEntry>>,
+) {
+    val flatTableOfContents by outline
+    val context = inputs.context
+    val coroutineScope = inputs.coroutineScope
+    var displayMode by inputs.displayMode
+    val initialBookmarksJson = inputs.initialBookmarksJson
+    val onBookmarksChanged = inputs.onBookmarksChanged
+    val viewModel = inputs.viewModel
+    val effectivePdfUri = surfaceState.effectivePdfUri
+    val effectiveInitialBookmarksJson = surfaceState.effectiveInitialBookmarksJson
+    var currentBookId by surfaceState.currentBookId
+    var showZoomIndicator by surfaceState.showZoomIndicator
+    var bookmarks by surfaceState.bookmarks
+    val pdfTextRepository = surfaceState.pdfTextRepository
+    var pdfDocument by surfaceState.pdfDocument
+    var totalPages by surfaceState.totalPages
+    var currentPageScale by surfaceState.currentPageScale
+    val verticalReaderState = surfaceState.verticalReaderState
+    var virtualPages by surfaceState.virtualPages
+    val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
+    val currentPage = surfaceState.currentPage
 
-    var isPageSliderVisible by rememberReaderSliderVisibility(context)
-    val pageScrub = surfaceState.pageScrub
-    DisposableEffect(bookId, pdfDocument, displayMode, pagerState, totalDisplayPages, pageLayoutMutationVersion) {
-        onDispose { pageScrub.cancel() }
-    }
-    val pdfSliderChromeVisible = shouldRenderReaderSlider(
-        isToggledOn = isPageSliderVisible,
-        isBottomChromeVisible = showBottomBar,
-        isSearchActive = searchState.isSearchActive
-    )
-
-    LaunchedEffect(bookId, pdfDocument, displayMode, pagerState, totalDisplayPages, pageLayoutMutationVersion, isPageSliderVisible) {
-        if (isPageSliderVisible) {
-            pageScrub.sync(readerSliderBookmarkPosition(currentPage).currentPage)
-        }
-    }
-
-    val speakerPlayer = remember(context, coroutineScope) {
-        SpeakerSamplePlayer(
-            context = context,
-            scope = coroutineScope,
-        )
-    }
-
-    var clickedLinkUrl by remember { mutableStateOf<String?>(null) }
-    val uriHandler = LocalUriHandler.current
-    @Suppress("DEPRECATION") val clipboardManager = LocalClipboardManager.current
-
-    var showRenameBookmarkDialog by remember { mutableStateOf<PdfBookmark?>(null) }
-
-    val saveStateAndExit = {
-        if (ownsPaneGlobals) {
-            if (isLoadingDocument) {
-                onNavigateBack()
+    val isBookmarked by remember(
+        bookmarks, currentPage, verticalReaderState.currentPage, displayMode
+    ) {
+        derivedStateOf {
+            val currentPage = if (displayMode == DisplayMode.PAGINATION) {
+                currentPaginationDisplayPage()
             } else {
-                ttsController.stop()
-
-                viewModel.viewModelScope.launch {
-                    initialScrollDone = true
-
-                    saveAllData(true).join()
-
-                    withContext(Dispatchers.Main) {
-                        Timber.tag("PdfPositionDebug").d("Exit save complete. Navigating back.")
-                        onNavigateBack()
-                    }
-                }
+                verticalReaderState.currentPage
             }
+            bookmarks.any { it.pageIndex == currentPage }
         }
     }
 
-    val previousReportedScale = remember { mutableFloatStateOf(Float.NaN) }
-    val onZoomChangeStable = remember {
-        { scale: Float ->
-            val previous = previousReportedScale.floatValue
-            previousReportedScale.floatValue = scale
-            if (previous.isNaN() || abs(scale - previous) > 0.01f) {
-                pdfSplitZoomDiag(
-                    "zoom.onZoomChange pane=${surfaceState.paneBookId ?: "solo"} " +
-                        "session=${surfaceState.paneSessionId} scale=${scale.diagF()} " +
-                        "previous=${if (previous.isNaN()) "init" else previous.diagF()}"
+    val zoomIndicatorPercentage = pdfZoomIndicatorPercent(currentPageScale)
+    LaunchedEffect(zoomIndicatorPercentage) {
+        if (shouldShowPdfZoomIndicator(zoomIndicatorPercentage)) {
+            showZoomIndicator = true
+            delay(1500)
+            showZoomIndicator = false
+        } else {
+            showZoomIndicator = false
+        }
+    }
+
+    // Late snapshot fill (#556): openBook loads `initialBookmarksJson` asynchronously,
+    // so the open effect above may run with null first. Fill once the real value
+    // arrives, but never wipe user edits or non-empty local state.
+    LaunchedEffect(effectiveInitialBookmarksJson, currentBookId) {
+        val activeId = currentBookId ?: return@LaunchedEffect
+        if (activeId in surfaceState.bookmarkDirtyBookIds) return@LaunchedEffect
+        val snapshotBookmarks = loadPdfBookmarksFromJson(effectiveInitialBookmarksJson)
+        if (snapshotBookmarks.isEmpty()) return@LaunchedEffect
+        val cachedBookmarks = surfaceState.bookmarkCache[activeId]
+        if (io.github.fpqc.doxa.shared.shouldApplyAnnotationSnapshot(
+                hasLocalEdits = false,
+                localCount = cachedBookmarks?.size ?: bookmarks.size,
+                snapshotJson = effectiveInitialBookmarksJson,
+                snapshotCount = snapshotBookmarks.size,
+            ) && bookmarks.isEmpty()
+        ) {
+            bookmarks = snapshotBookmarks
+            surfaceState.bookmarkCache[activeId] = snapshotBookmarks
+        }
+    }
+
+    val onToggleBookmark: (Int) -> Unit = { pageIndex ->
+        // Snapshot the book id at invocation: text extraction below is async and
+        // a tab switch mid-extraction must not attribute the edit to the new book.
+        val insertionId = (virtualPages.getOrNull(pageIndex) as? VirtualPage.BlankPage)?.id
+        val toggleBookId = currentBookId
+        val toggleUri = effectivePdfUri
+        coroutineScope.launch {
+            Timber.d("onToggleBookmark triggered for page index: $pageIndex")
+
+            if (bookmarks.any { it.pageIndex == pageIndex }) {
+                Timber.d("Bookmark exists. Removing...")
+                val updatedBookmarks = bookmarks - bookmarks.first { it.pageIndex == pageIndex }
+                bookmarks = updatedBookmarks
+                toggleBookId?.let {
+                    surfaceState.bookmarkCache[it] = updatedBookmarks
+                    surfaceState.bookmarkDirtyBookIds.add(it)
+                    // Explicit user edit: bypasses the stale-snapshot wipe guard
+                    // so delete-all persists (autosave path stays protected).
+                    viewModel.saveBookmarksUserEdit(
+                        it,
+                        serializePdfBookmarksToJson(updatedBookmarks),
+                        toggleUri
+                    )
+                } ?: onBookmarksChanged(serializePdfBookmarksToJson(updatedBookmarks))
+            } else {
+                Timber.d("Creating new bookmark. Attempting text extraction...")
+                var extractedText = ""
+
+                if (pdfDocument != null) {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            pdfDocument!!.openPage(pageIndex)?.use { page ->
+                                page.openTextPage().use { textPage ->
+                                    val count = textPage.textPageCountChars()
+
+                                    if (count > 0) {
+                                        // Attempt to get text
+                                        val rawText = textPage.textPageGetText(0, min(count, 200))
+                                        extractedText = rawText ?: ""
+                                    } else {
+                                        Timber.w(
+                                            "Pdfium: Character count is 0. Page might be image-only."
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Timber.e(e, "Bookmark: Direct text extraction failed")
+                    }
+                } else {
+                    Timber.e("pdfDocument is null. Cannot extract text.")
+                }
+
+                if (extractedText.isBlank() && currentBookId != null && pdfDocument != null) {
+                    Timber.d("Extracted text is blank. Attempting repository fallback...")
+                    try {
+                        val pdfDocKt = (pdfDocument as? PdfDocumentWrapper)?.pdfDocument
+                        if (pdfDocKt != null) {
+                            extractedText = pdfTextRepository.getOrExtractText(
+                                currentBookId!!, pdfDocKt, pageIndex
+                            )
+                            Timber.d("Repository: Extracted text length: ${extractedText.length}")
+                        }
+                    } catch (e: Exception) {
+                        Timber.w(e, "Bookmark: Repository extraction failed")
+                    }
+                }
+
+                val cleanText = extractedText.replace("\\s+".toRegex(), " ").trim()
+                val words = cleanText.split(" ").filter { it.isNotBlank() }
+
+                val contentTitle = if (words.isNotEmpty()) {
+                    words.take(6).joinToString(" ") + "..."
+                } else {
+                    Timber.d("No words found. Falling back to 'Page X' title.")
+                    context.getString(R.string.pdf_page_short, pageIndex + 1)
+                }
+
+                val chapterTitle =
+                    flatTableOfContents.lastOrNull { it.pageIndex <= pageIndex }?.title
+
+                val finalTitle = if (!chapterTitle.isNullOrBlank()) {
+                    "$contentTitle\n$chapterTitle"
+                } else {
+                    contentTitle
+                }
+
+                Timber.d("Final Bookmark Title: '$finalTitle'")
+
+                val updatedBookmarks = bookmarks + PdfBookmark(
+                    identity = AnnotationIds.create(),
+                    insertionId = insertionId,
+                    pageIndex = pageIndex, title = finalTitle, totalPages = totalPages
                 )
-            }
-            currentPageScale = scale
-        }
-    }
-
-    val onHighlightLoadingStable = remember {
-        { isLoading: Boolean -> isHighlightingLoading = isLoading }
-    }
-
-    val onDictionaryLookupStable = remember(useOnlineDictionary, selectedDictPackage, ownsPaneGlobals, effectivePdfUri) {
-        { text: String ->
-            if (ownsPaneGlobals && surfaceState.ownsPaneGlobals && effectivePdfUri == surfaceState.effectivePdfUri) {
-                if (areReaderAiFeaturesEnabled(context) && useOnlineDictionary) {
-                    definition.lookup(coroutineScope, context, text)
-                } else {
-                    if (!selectedDictPackage.isNullOrEmpty()) {
-                        ExternalDictionaryHelper.launchDictionary(context, selectedDictPackage!!, text)
-                    } else {
-                        Toast.makeText(context, context.getString(R.string.toast_select_dictionary_first), Toast.LENGTH_SHORT).show()
-                        showDictionarySettingsSheet = true
-                    }
-                }
+                bookmarks = updatedBookmarks
+                toggleBookId?.let {
+                    surfaceState.bookmarkCache[it] = updatedBookmarks
+                    surfaceState.bookmarkDirtyBookIds.add(it)
+                    viewModel.saveBookmarksUserEdit(
+                        it,
+                        serializePdfBookmarksToJson(updatedBookmarks),
+                        toggleUri
+                    )
+                } ?: onBookmarksChanged(serializePdfBookmarksToJson(updatedBookmarks))
             }
         }
     }
-
-    val onTranslateTextStable = remember(selectedTranslatePackage, ownsPaneGlobals) {
-        { text: String ->
-            if (ownsPaneGlobals) {
-                if (!selectedTranslatePackage.isNullOrEmpty()) {
-                    ExternalDictionaryHelper.launchTranslate(context, selectedTranslatePackage!!, text)
-                } else {
-                    Toast.makeText(context, context.getString(R.string.toast_select_translate_first), Toast.LENGTH_SHORT).show()
-                    showDictionarySettingsSheet = true
-                }
-            }
+    val onBookmarkClick: () -> Unit = {
+        val currentPage = if (displayMode == DisplayMode.PAGINATION) {
+            currentPaginationDisplayPage()
+        } else {
+            verticalReaderState.currentPage
         }
+        onToggleBookmark(currentPage)
     }
-
-    val onSearchTextStable = remember(selectedSearchPackage, ownsPaneGlobals) {
-        { text: String ->
-            if (ownsPaneGlobals) {
-                if (!selectedSearchPackage.isNullOrEmpty()) {
-                    ExternalDictionaryHelper.launchSearch(context, selectedSearchPackage!!, text)
-                } else {
-                    Toast.makeText(context, context.getString(R.string.toast_select_search_first), Toast.LENGTH_SHORT).show()
-                    showDictionarySettingsSheet = true
-                }
-            }
-        }
-    }
-
-    val onLinkClickedStable = remember { { url: String -> clickedLinkUrl = url } }
-
-    val onInternalLinkNavStable: (Int) -> Unit = { targetPage ->
-        pdfPageToDisplayPage(targetPage)?.let { targetDisplayPage ->
-            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.INTERNAL_LINK)
-        }
-    }
-
     val onBookmarkClickStable =
         remember(bookmarks, pdfDocument, currentBookId, flatTableOfContents, totalPages) {
             { pageIndex: Int -> onToggleBookmark(pageIndex) }
         }
 
-    fun startTts(
-        pageToReadOverride: Int? = null,
-        startCharIndex: Int? = null,
-        continueSession: Boolean = false
+    surfaceState.onBookmarkClick = onBookmarkClick
+    surfaceState.onToggleBookmark = onToggleBookmark
+    surfaceState.onBookmarkClickStable = onBookmarkClickStable
+    surfaceState.isBookmarked = isBookmarked
+    surfaceState.zoomIndicatorPercentage = zoomIndicatorPercentage
+}
+
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfPageZoomEffects(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+    diagPaneContext: String,
+) {
+    val currentDiagPaneContext by rememberUpdatedState(diagPaneContext)
+    var currentActiveOffset by inputs.currentActiveOffset
+    var currentActiveScale by inputs.currentActiveScale
+    var displayMode by inputs.displayMode
+    var isScrollLocked by inputs.isScrollLocked
+    var lockedState by inputs.lockedState
+    var pdfDocument by surfaceState.pdfDocument
+    var currentPageScale by surfaceState.currentPageScale
+    val totalDisplayPages = surfaceState.totalDisplayPages
+    val pdfSpreadSettings = surfaceState.pdfSpreadSettings
+    val pagerState = surfaceState.pagerState
+    val currentPage = surfaceState.currentPage
+
+    LaunchedEffect(
+        currentPage,
+        displayMode,
+        isScrollLocked,
+        lockedState,
+        totalDisplayPages,
+        pdfSpreadSettings.pageSpreadMode,
+        pdfSpreadSettings.pdfFirstPageStandaloneInSpread
     ) {
-        if (isSplitPane && !isPaneFocused) {
-            return
-        }
-        if (pdfDocument == null || totalPages == 0) {
-            return
-        }
-        if (continueSession && !PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return
-        val request = if (continueSession) ReaderSpeechRequests.next() else requestReaderSpeech()
-        coroutineScope.launch {
-            // Live read: startTts can be reached through long-lived remembered callbacks
-            // whose captured snapshot predates the document load.
-            val requestedDisplayPage = pageToReadOverride ?: surfaceState.currentPage
-            val pageToRead = displayPageToPdfPage(requestedDisplayPage)
-            if (pageToRead == null) {
-                Timber.w("TTS: Ignoring blank or invalid display page $requestedDisplayPage.")
-                return@launch
-            }
-            val displayPageForTts = pdfPageToDisplayPage(pageToRead) ?: requestedDisplayPage
-            // PDFium highlights use offsets in the original, untrimmed text.
-            val rawPageText = try {
-                withContext(Dispatchers.IO) {
-                    pdfDocument?.openPage(pageToRead)?.use { page ->
-                        page.openTextPage().use { text ->
-                            val count = text.textPageCountChars()
-                            if (count > 0) text.textPageGetText(0, count) else null
-                        }
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Timber.e(e, "TTS: Error extracting text via Pdfium for page $pageToRead")
-                null
-            }
-            if (!ReaderSpeechRequests.valid(request)) return@launch
-            if (!rawPageText.isNullOrBlank()) {
-                val processedText = preprocessTextForTts(rawPageText)
-                ttsPageData = TtsPageData(pageToRead, processedText)
-                ttsDisplayPageIndex = displayPageForTts
-
-                val cleanStartIndex = if (startCharIndex != null && startCharIndex >= 0) {
-                    val mappedIndex = processedText.indexMap.indexOfFirst { it >= startCharIndex }
-                    if (mappedIndex >= 0) mappedIndex else processedText.cleanText.lastIndex.coerceAtLeast(0)
+        if (displayMode == DisplayMode.PAGINATION) {
+            val nextPageScale = currentPageScaleAfterPdfPageChange(
+                displayMode = displayMode,
+                isScrollLocked = isScrollLocked,
+                lockedState = lockedState,
+                currentActiveScale = currentActiveScale
+            )
+            pdfSplitZoomDiag(
+                "pag.pageChangeScaleReset $currentDiagPaneContext page=$currentPage " +
+                    "currentScale=${currentActiveScale.diagF()} nextPageScale=${nextPageScale.diagF()} " +
+                    "locked=$isScrollLocked lockedState=${lockedState != null}"
+            )
+            currentPageScale = nextPageScale
+            val isCurrentTwoPageSpread =
+                PdfSpreadLayout.visiblePageIndices(currentPage, totalDisplayPages, pdfSpreadSettings).size > 1
+            if (isCurrentTwoPageSpread) {
+                val currentLockedState = lockedState
+                val nextPageOffset = if (isScrollLocked && currentLockedState != null) {
+                    Offset(currentLockedState.second, currentLockedState.third)
                 } else {
-                    0
+                    Offset.Zero
                 }
-
-                val chunks = splitTextIntoChunks(processedText.cleanText)
-                val chunkStartOffsets = mutableListOf<Int>()
-                var searchIndex = 0
-                chunks.forEach { chunk ->
-                    val foundIndex = processedText.cleanText.indexOf(chunk, searchIndex)
-                        .takeIf { it >= 0 }
-                        ?: searchIndex
-                    chunkStartOffsets.add(foundIndex)
-                    searchIndex = foundIndex + chunk.length
-                }
-                var startChunkIndex = 0
-                for (index in chunks.indices) {
-                    val chunkStart = chunkStartOffsets.getOrNull(index) ?: 0
-                    val chunkEnd = chunkStart + chunks[index].length
-                    if (cleanStartIndex >= chunkStart && cleanStartIndex < chunkEnd) {
-                        startChunkIndex = index
-                        break
-                    }
-                    if (cleanStartIndex < chunkStart) {
-                        startChunkIndex = index
-                        break
-                    }
-                }
-
-                val bookTitle = (pdfDocument as? PdfDocumentWrapper)?.pdfDocument?.getDocumentMeta()?.title?.takeIf { it.isNotBlank() }
-                    ?: effectivePdfUri.lastPathSegment ?: context.getString(R.string.default_document_title)
-                val pageTitle = context.getString(R.string.pdf_page_short, pageToRead + 1)
-
-                val ttsChunks = chunks.mapIndexed { index, text ->
-                    val chunkStart = chunkStartOffsets.getOrNull(index) ?: 0
-                    val textForChunk = if (index == startChunkIndex && cleanStartIndex > chunkStart) {
-                        text.substring((cleanStartIndex - chunkStart).coerceIn(0, text.length))
-                    } else {
-                        text
-                    }
-                    TtsChunk(textForChunk, "", index)
-                }
-
-                ttsController.start(
-                    readerRequest = request,
-                    chunks = ttsChunks.withTtsReplacements(ttsReplacementPreferences, bookId),
-                    bookTitle = bookTitle,
-                    chapterTitle = pageTitle,
-                    coverImageUri = null,
-                    bookId = bookId,
-                    pageIndex = displayPageForTts,
-                    startChunkIndex = startChunkIndex,
-                    continueSession = continueSession,
-                    ttsMode = currentTtsMode,
-                    playbackSource = "READER",
+                currentActiveScale = nextPageScale
+                currentActiveOffset = nextPageOffset
+            } else if (!isScrollLocked) {
+                pdfSplitZoomDiag(
+                    "pag.resetToBase $currentDiagPaneContext page=$currentPage " +
+                        "wasScale=${currentActiveScale.diagF()} reason=nonSpreadPageChange"
                 )
-
-                if (isAutoPagingForTts) {
-                    delay(500)
-                    isAutoPagingForTts = false
-                }
-            } else {
-                val finalError = context.getString(R.string.error_page_text_not_extractable)
-
-                val nextPage = pageToRead + 1
-                if (nextPage < totalPages) {
-                    Timber.i("TTS found no text on page $pageToRead. Skipping to $nextPage.")
-                    isAutoPagingForTts = true
-                    val nextDisplayPage = pdfPageToDisplayPage(nextPage)
-                    if (displayMode == DisplayMode.PAGINATION) {
-                        nextDisplayPage?.let { coroutineScope.launch { pagerState.animateScrollToPage(it) } }
-                    } else {
-                        if (nextDisplayPage != null) {
-                            startTts(pageToReadOverride = nextDisplayPage, continueSession = true)
-                        } else {
-                            ttsController.stop()
-                            isAutoPagingForTts = false
-                        }
-                    }
-                } else {
-                    ttsController.stop()
-                    isAutoPagingForTts = false
-                    Timber.w("TTS start failed (reached end of document): $finalError")
-                }
+                currentActiveScale = 1f
+                currentActiveOffset = Offset.Zero
             }
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(), onResult = { _ -> startTts() })
-
-    var showPermissionRationaleDialog by remember { mutableStateOf(false) }
-
-    val startTtsWithPermissionCheck: (Int?, Int?) -> Unit = remember(
-        context,
-        activity,
-        ownsPaneGlobals,
+    PdfZoomResetEffect(
+        if (displayMode == DisplayMode.PAGINATION && PdfSpreadLayout.isTwoPageSpreadEnabled(pdfSpreadSettings))
+            surfaceState.zoomResets else null,
+        pdfDocument, pagerState, currentPage, totalDisplayPages, isScrollLocked,
     ) {
-        { pageOverride, startCharIndex ->
-            if (ownsPaneGlobals) {
-                when {
-                    ContextCompat.checkSelfPermission(
-                        context, Manifest.permission.POST_NOTIFICATIONS
-                    ) == PackageManager.PERMISSION_GRANTED -> {
-                        startTts(pageOverride, startCharIndex)
-                    }
-
-                    activity?.shouldShowRequestPermissionRationale(
-                        Manifest.permission.POST_NOTIFICATIONS
-                    ) == true -> {
-                        showPermissionRationaleDialog = true
-                    }
-
-                    else -> {
-                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                }
-            }
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            Timber.d("Disposing sample MediaPlayer.")
-            speakerPlayer.release()
-            if (!isSplitPane) {
-                PdfBitmapPool.clear()
-                PdfThumbnailCache.clear()
-            }
-        }
-    }
-
-    LaunchedEffect(ttsState.sessionFinished, isTtsPlaybackForThisPane, isPaneFocused) {
         if (
-            isSplitPane && (!isPaneFocused || !isTtsPlaybackForThisPane)
-        ) return@LaunchedEffect
-        if (ttsState.sessionFinished && ttsState.playbackSource == "READER" && isTtsPlaybackForThisPane) {
-            val lastPlayedPage = ttsPageData?.pageIndex ?: (currentPage - 1)
-            val nextPage = lastPlayedPage + 1
-            if (nextPage < totalPages) {
-                when (displayMode) {
-                    DisplayMode.PAGINATION -> {
-                        Timber.d("TTS auto-paging to next page: ${nextPage + 1}")
-                        isAutoPagingForTts = true
-                        val nextDisplayPage = pdfPageToDisplayPage(nextPage)
-                        if (nextDisplayPage != null) {
-                            coroutineScope.launch { pagerState.animateScrollToPage(nextDisplayPage) }
-                        } else {
-                            ttsController.stop()
-                            isAutoPagingForTts = false
+            needsPdfZoomReset(currentActiveScale, 1f, isScrollLocked) &&
+            PdfSpreadLayout.visiblePageIndices(currentPage, totalDisplayPages, pdfSpreadSettings).size > 1
+        ) {
+            pdfSplitZoomDiag(
+                "pag.resetZoomTrigger $currentDiagPaneContext from=${currentActiveScale.diagF()} " +
+                    "page=$currentPage"
+            )
+            val startScale = currentActiveScale
+            val startOffset = currentActiveOffset
+            Animatable(0f).animateTo(1f, animationSpec = tween(durationMillis = 300)) {
+                currentActiveScale = androidx.compose.ui.util.lerp(startScale, 1f, value)
+                currentActiveOffset = lerp(startOffset, Offset.Zero, value)
+                currentPageScale = currentActiveScale
+            }
+            currentActiveScale = 1f
+            currentActiveOffset = Offset.Zero
+            currentPageScale = 1f
+        }
+    }
+}
+
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfSearchIndexing(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+) {
+    var backgroundIndexingProgress by inputs.backgroundIndexingProgress
+    val context = inputs.context
+    var isBackgroundIndexing by inputs.isBackgroundIndexing
+    val effectivePdfUri = surfaceState.effectivePdfUri
+    val effectiveFileType = surfaceState.effectiveFileType
+    var documentPassword by surfaceState.documentPassword
+    var currentBookId by surfaceState.currentBookId
+    val bookId = surfaceState.bookId
+    val pdfTextRepository = surfaceState.pdfTextRepository
+    var totalPages by surfaceState.totalPages
+    val pdfiumCore = surfaceState.pdfiumCore
+
+
+    val indexingOwner = remember { mutableStateOf<Any?>(null) }
+    LaunchedEffect(effectivePdfUri, currentBookId, totalPages, pdfiumCore, effectiveFileType) {
+        val owner = Any()
+        indexingOwner.value = owner
+        isBackgroundIndexing = false
+        backgroundIndexingProgress = 0f
+        val bookId = currentBookId ?: return@LaunchedEffect
+        val pageCount = totalPages
+        val type = effectiveFileType
+        if (pageCount <= 0 || (type != FileType.PDF && type != FileType.PPTX)) return@LaunchedEffect
+        val core = pdfiumCore ?: return@LaunchedEffect
+        val progress: (Float) -> Unit = { if (indexingOwner.value === owner) backgroundIndexingProgress = it }
+        isBackgroundIndexing = true
+        try {
+            withContext(Dispatchers.IO) {
+                val existing = pdfTextRepository.getIndexedPages(bookId)
+                if ((0 until pageCount).all { it in existing }) {
+                    progress(1f)
+                    return@withContext
+                }
+                if (type == FileType.PDF) {
+                    context.contentResolver.openFileDescriptor(effectivePdfUri, "r")?.use { descriptor ->
+                        val doc = PdfiumEngineProvider.withPdfium { core.newDocument(descriptor, documentPassword) }
+                        try {
+                            indexMissingPages(existing, pageCount, progress) { page ->
+                                pdfTextRepository.indexPage(bookId, doc, page)
+                            }
+                        } finally {
+                            closeIndexedPdf { doc.close() }
                         }
                     }
-
-                    DisplayMode.VERTICAL_SCROLL -> {
-                        Timber.d("TTS auto-starting on next page (no scroll): ${nextPage + 1}")
-                        val nextDisplayPage = pdfPageToDisplayPage(nextPage)
-                        if (nextDisplayPage != null) {
-                            startTts(pageToReadOverride = nextDisplayPage, continueSession = true)
-                        } else {
-                            ttsController.stop()
-                            isAutoPagingForTts = false
+                } else {
+                    DocumentFactory.loadDocument(context, effectivePdfUri, type, null, core).use { doc ->
+                        indexMissingPages(existing, pageCount, progress) { page ->
+                            pdfTextRepository.indexReaderPage(bookId, doc, page)
                         }
                     }
                 }
-            } else {
-                Timber.d("TTS finished on the last page.")
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.e(e, "Indexer: Fatal error")
+        } finally {
+            if (indexingOwner.value === owner) isBackgroundIndexing = false
+        }
+    }
+}
+
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfSearchResults(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+    pdfPageToDisplayPage: (Int) -> Int?,
+) {
+    val context = inputs.context
+    val focusRequester = inputs.focusRequester
+    val initialPage = inputs.initialPage
+    val uiState = inputs.uiState
+    val viewModel = inputs.viewModel
+    var currentBookId by surfaceState.currentBookId
+    val searchState = surfaceState.searchState
+    val pdfTextRepository = surfaceState.pdfTextRepository
+    val totalDisplayPages = surfaceState.totalDisplayPages
+    var isDocumentReady by surfaceState.isDocumentReady
+    val navigateToPdfPage = surfaceState.navigateToPdfPage
+
+    var searchHighlightTarget by remember { mutableStateOf<SearchResult?>(null) }
+    var activeQuery by remember { mutableStateOf("") }
+
+    var smartSearchResult by remember { mutableStateOf<SmartSearchResult?>(null) }
+    var currentPdfSearchResult by remember { mutableStateOf<SearchResult?>(null) }
+
+    LaunchedEffect(searchState.searchQuery, currentBookId) {
+        val query = searchState.searchQuery
+        if (query.isBlank() || currentBookId == null) {
+            smartSearchResult = null
+            currentPdfSearchResult = null
+            return@LaunchedEffect
+        }
+
+        pdfTextRepository.searchBookSmart(currentBookId!!, query).conflate().collect { result ->
+            smartSearchResult = result
+        }
+    }
+
+    fun parseSnippet(rawSnippet: String): AnnotatedString {
+        return buildAnnotatedString {
+            val boldStyle = SpanStyle(fontWeight = FontWeight.Bold, color = Color.Blue)
+
+            val regex = "<b>(.*?)</b>".toRegex()
+            val matches = regex.findAll(rawSnippet)
+
+            var lastAppendPosition = 0
+
+            for (match in matches) {
+                append(rawSnippet.substring(lastAppendPosition, match.range.first))
+                val content = match.groupValues[1]
+                pushStyle(boldStyle)
+                append(content)
+                pop()
+                lastAppendPosition = match.range.last + 1
+            }
+            if (lastAppendPosition < rawSnippet.length) {
+                append(rawSnippet.substring(lastAppendPosition))
             }
         }
     }
 
-    LaunchedEffect(isPageSliderVisible, pdfSliderChromeVisible, currentPage) {
-        if (isPageSliderVisible && !pdfSliderChromeVisible) {
-            pageScrub.sync(readerSliderBookmarkPosition(currentPage).currentPage)
-        }
-    }
-
-    LaunchedEffect(ttsState.currentText, ttsPageData, ttsState.startOffsetInSource, isTtsPlaybackForThisPane) {
-        if (!isTtsPlaybackForThisPane) {
-            ttsHighlightData = null
-            return@LaunchedEffect
-        }
-        val currentText = ttsState.currentText
-        val currentTtsData = ttsPageData
-        val chunkIndex = ttsState.startOffsetInSource
-
-        if (currentText == null || currentTtsData == null) {
-            ttsHighlightData = null
+    LaunchedEffect(activeQuery, currentBookId) {
+        val query = activeQuery
+        if (query.isBlank() || currentBookId == null) {
+            searchState.searchResults = emptyList()
+            searchState.isSearchInProgress = false
             return@LaunchedEffect
         }
 
-        var cleanStartIndex = -1
+        searchState.isSearchInProgress = true
+        delay(300)
 
-        if (chunkIndex >= 0) {
-            val chunks = splitTextIntoChunks(currentTtsData.processedText.cleanText)
-            if (chunkIndex < chunks.size) {
-                var runningIndex = 0
-                for (i in 0 until chunkIndex) {
-                    val prevChunk = chunks[i]
-                    val foundAt = currentTtsData.processedText.cleanText.indexOf(
-                        prevChunk, runningIndex
+        pdfTextRepository.searchBookFlow(currentBookId!!, query).conflate().collect { matches ->
+            val results = mutableListOf<SearchResult>()
+
+            val regexPattern = try {
+                Regex("(?i)\\b${Regex.escape(query)}")
+            } catch (_: Exception) {
+                Regex("(?i)${Regex.escape(query)}")
+            }
+
+            matches.forEach { match ->
+                val regexMatches = regexPattern.findAll(match.content)
+                var hasFoundMatch = false
+
+                regexMatches.forEachIndexed { occurrenceIndex, _ ->
+                    hasFoundMatch = true
+                    results.add(
+                        SearchResult(
+                            locationInSource = match.pageIndex,
+                            locationTitle = context.getString(R.string.pdf_page_short, match.pageIndex + 1),
+                            snippet = parseSnippet(match.snippet),
+                            query = query,
+                            occurrenceIndexInLocation = occurrenceIndex,
+                            chunkIndex = match.pageIndex
+                        )
                     )
-                    if (foundAt != -1) {
-                        runningIndex = foundAt + prevChunk.length
-                    }
                 }
-                cleanStartIndex = currentTtsData.processedText.cleanText.indexOf(
-                    currentText, runningIndex
-                )
-            }
-        }
 
-        if (cleanStartIndex == -1) {
-            cleanStartIndex = currentTtsData.processedText.cleanText.indexOf(currentText)
-        }
-
-        if (cleanStartIndex != -1) {
-            val cleanEndIndex = cleanStartIndex + currentText.length
-            if (cleanEndIndex <= currentTtsData.processedText.indexMap.size) {
-                val originalStartIndex = currentTtsData.processedText.indexMap[cleanStartIndex]
-                val originalEndIndex = currentTtsData.processedText.indexMap[cleanEndIndex - 1]
-                val originalLength = originalEndIndex - originalStartIndex + 1
-                ttsHighlightData = TtsHighlightData(originalStartIndex, originalLength)
-            } else {
-                ttsHighlightData = null
+                if (!hasFoundMatch) {
+                    results.add(
+                        SearchResult(
+                            locationInSource = match.pageIndex,
+                            locationTitle = context.getString(R.string.pdf_page_short, match.pageIndex + 1),
+                            snippet = parseSnippet(match.snippet),
+                            query = query,
+                            occurrenceIndexInLocation = 0,
+                            chunkIndex = match.pageIndex
+                        )
+                    )
+                }
             }
-        } else {
-            ttsHighlightData = null
+
+            searchState.searchResults = results
+            searchState.isSearchInProgress = false
+
+            delay(250)
+        }
+    }
+    fun navigateToPdfSearchResult(result: SearchResult) {
+        currentPdfSearchResult = result
+        searchHighlightTarget = result
+        pdfPageToDisplayPage(result.locationInSource)?.let { targetDisplayPage ->
+            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.SEARCH_RESULT)
         }
     }
 
+    LaunchedEffect(searchState.isSearchActive) {
+        if (searchState.isSearchActive) {
+            delay(100)
+            focusRequester.requestFocus()
+        } else {
+            searchHighlightTarget = null
+        }
+    }
+
+    // Library inside-files deep-link: the book already opened at the hit's
+    // page (initialPage). Seed jump history with the saved page so Back
+    // returns to it, and pre-load the library query in the PDF search UI
+    // (highlight-all + prev/next). Page-level hits need no auto-step.
+    val libraryPdfSearch = uiState.librarySearchDeepLink?.takeIf { it.bookId == currentBookId }
+    LaunchedEffect(uiState.readerOpenId, libraryPdfSearch, currentBookId, isDocumentReady, totalDisplayPages) {
+        val deepLink = libraryPdfSearch ?: return@LaunchedEffect
+        if (!isDocumentReady || totalDisplayPages <= 0) return@LaunchedEffect
+        if (!viewModel.consumeLibrarySearchDeepLink(uiState.readerOpenId, deepLink)) return@LaunchedEffect
+        val targetDisplay = (deepLink.hit.pageIndex ?: deepLink.hit.chapterIndex)
+            ?.let { pdfPageToDisplayPage(it) }
+        val originDisplay = deepLink.pdfOriginPage?.let { pdfPageToDisplayPage(it) }
+        if (originDisplay != null && targetDisplay != null && originDisplay != targetDisplay) {
+            surfaceState.jumpHistory.value.record(originDisplay, targetDisplay, totalDisplayPages)
+        }
+        searchState.onQueryChange(deepLink.query)
+        searchState.isSearchActive = true
+        searchState.showSearchResultsPanel = false
+    }
+
+    surfaceState.searchHighlightTarget = pdfViewerMutableValue({ searchHighlightTarget }, { searchHighlightTarget = it })
+    surfaceState.smartSearchResult = pdfViewerMutableValue({ smartSearchResult }, { smartSearchResult = it })
+    surfaceState.currentPdfSearchResult = pdfViewerMutableValue({ currentPdfSearchResult }, { currentPdfSearchResult = it })
+    surfaceState.navigateToPdfSearchResult = { result: SearchResult -> navigateToPdfSearchResult(result) }
+}
+
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfOpenDocument(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+    outline: MutableState<List<TocEntry>>,
+    loading: MutableState<Boolean>,
+) {
+    val context = inputs.context
+    val documentCache = inputs.documentCache
+    val initialPage = inputs.initialPage
+    var isPasswordError by inputs.isPasswordError
+    val isSplitPane = inputs.isSplitPane
+    var pageAspectRatios by inputs.pageAspectRatios
+    var pendingRestorePage by inputs.pendingRestorePage
+    var showPasswordDialog by inputs.showPasswordDialog
+    val tabStateMap = inputs.tabStateMap
+    val ttsController = inputs.ttsController
+    val ttsState = inputs.ttsState
+    val uiState = inputs.uiState
+    val viewModel = inputs.viewModel
+    val paneInitialPage = surfaceState.paneInitialPage
+    val selectedBookIdForPane = surfaceState.selectedBookIdForPane
+    val effectivePdfUri = surfaceState.effectivePdfUri
+    val effectiveFileType = surfaceState.effectiveFileType
+    val effectiveInitialPage = surfaceState.effectiveInitialPage
+    val effectiveInitialBookmarksJson = surfaceState.effectiveInitialBookmarksJson
+    var documentPassword by surfaceState.documentPassword
+    var isPrintBlockedForPasswordProtectedPdf by surfaceState.isPrintBlockedForPasswordProtectedPdf
+    val activeTabBookId = surfaceState.activeTabBookId
+    var documentMetadataTitle by surfaceState.documentMetadataTitle
+    val activeLibraryItem = surfaceState.activeLibraryItem
+    val effectiveReaderBookTitle = surfaceState.effectiveReaderBookTitle
+    var currentBookId by surfaceState.currentBookId
+    val bookId = surfaceState.bookId
+    var initialScrollDone by surfaceState.initialScrollDone
+    var bookmarks by surfaceState.bookmarks
+    var errorMessage by surfaceState.errorMessage
+    val pdfTextRepository = surfaceState.pdfTextRepository
+    var allAnnotations by surfaceState.allAnnotations
+    val undoStack = surfaceState.undoStack
+    val redoStack = surfaceState.redoStack
+    val erasedAnnotationsFromStroke = surfaceState.erasedAnnotationsFromStroke
+    var annotationSession by surfaceState.annotationSession
+    var pdfDocument by surfaceState.pdfDocument
+    var totalPages by surfaceState.totalPages
+    val textBoxes = surfaceState.textBoxes
+    val userHighlights = surfaceState.userHighlights
+    val drawingState = surfaceState.drawingState
+    val pdfiumCore = surfaceState.pdfiumCore
+    var virtualPages by surfaceState.virtualPages
+    var loadedPageLayoutBookId by surfaceState.loadedPageLayoutBookId
+    var isDocumentReady by surfaceState.isDocumentReady
+
+    var flatTableOfContents by outline
+    var isLoadingDocument by loading
     LaunchedEffect(effectivePdfUri, selectedBookIdForPane, effectiveFileType, pdfiumCore, documentPassword) {
         // No core means Pdfium's native libraries failed to load on this install (broken or
         // partial split APK, or a linker namespace that refuses the platform fallback — see
@@ -3086,6 +3627,328 @@ private fun PdfViewerScreenContent(
             }
         }
     }
+}
+
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun rememberPdfSpeechContinuation(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+    displayPageToPdfPage: (Int) -> Int?,
+    pdfPageToDisplayPage: (Int) -> Int?,
+): () -> Unit {
+    val activity = inputs.activity
+    val context = inputs.context
+    val coroutineScope = inputs.coroutineScope
+    var displayMode by inputs.displayMode
+    val isPaneFocused = inputs.isPaneFocused
+    val isSplitPane = inputs.isSplitPane
+    val ownsPaneGlobals = inputs.ownsPaneGlobals
+    val ttsController = inputs.ttsController
+    val ttsState = inputs.ttsState
+    val effectivePdfUri = surfaceState.effectivePdfUri
+    val bookId = surfaceState.bookId
+    val isTtsPlaybackForThisPane = surfaceState.isTtsPlaybackForThisPane
+    var currentTtsMode by surfaceState.currentTtsMode
+    var ttsReplacementPreferences by surfaceState.ttsReplacementPreferences
+    var pdfDocument by surfaceState.pdfDocument
+    var totalPages by surfaceState.totalPages
+    val pagerState = surfaceState.pagerState
+    val currentPage = surfaceState.currentPage
+
+    var ttsPageData by remember { mutableStateOf<TtsPageData?>(null) }
+    var ttsDisplayPageIndex by remember { mutableStateOf<Int?>(null) }
+    var ttsHighlightData by remember { mutableStateOf<TtsHighlightData?>(null) }
+
+    var isAutoPagingForTts by remember { mutableStateOf(false) }
+
+    fun startTts(
+        pageToReadOverride: Int? = null,
+        startCharIndex: Int? = null,
+        continueSession: Boolean = false
+    ) {
+        if (isSplitPane && !isPaneFocused) {
+            return
+        }
+        if (pdfDocument == null || totalPages == 0) {
+            return
+        }
+        if (continueSession && !PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return
+        val request = if (continueSession) ReaderSpeechRequests.next() else requestReaderSpeech()
+        coroutineScope.launch {
+            // Live read: startTts can be reached through long-lived remembered callbacks
+            // whose captured snapshot predates the document load.
+            val requestedDisplayPage = pageToReadOverride ?: surfaceState.currentPage
+            val pageToRead = displayPageToPdfPage(requestedDisplayPage)
+            if (pageToRead == null) {
+                Timber.w("TTS: Ignoring blank or invalid display page $requestedDisplayPage.")
+                return@launch
+            }
+            val displayPageForTts = pdfPageToDisplayPage(pageToRead) ?: requestedDisplayPage
+            // PDFium highlights use offsets in the original, untrimmed text.
+            val rawPageText = try {
+                withContext(Dispatchers.IO) {
+                    pdfDocument?.openPage(pageToRead)?.use { page ->
+                        page.openTextPage().use { text ->
+                            val count = text.textPageCountChars()
+                            if (count > 0) text.textPageGetText(0, count) else null
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "TTS: Error extracting text via Pdfium for page $pageToRead")
+                null
+            }
+            if (!ReaderSpeechRequests.valid(request)) return@launch
+            if (!rawPageText.isNullOrBlank()) {
+                val processedText = preprocessTextForTts(rawPageText)
+                ttsPageData = TtsPageData(pageToRead, processedText)
+                ttsDisplayPageIndex = displayPageForTts
+
+                val cleanStartIndex = if (startCharIndex != null && startCharIndex >= 0) {
+                    val mappedIndex = processedText.indexMap.indexOfFirst { it >= startCharIndex }
+                    if (mappedIndex >= 0) mappedIndex else processedText.cleanText.lastIndex.coerceAtLeast(0)
+                } else {
+                    0
+                }
+
+                val chunks = splitTextIntoChunks(processedText.cleanText)
+                val chunkStartOffsets = mutableListOf<Int>()
+                var searchIndex = 0
+                chunks.forEach { chunk ->
+                    val foundIndex = processedText.cleanText.indexOf(chunk, searchIndex)
+                        .takeIf { it >= 0 }
+                        ?: searchIndex
+                    chunkStartOffsets.add(foundIndex)
+                    searchIndex = foundIndex + chunk.length
+                }
+                var startChunkIndex = 0
+                for (index in chunks.indices) {
+                    val chunkStart = chunkStartOffsets.getOrNull(index) ?: 0
+                    val chunkEnd = chunkStart + chunks[index].length
+                    if (cleanStartIndex >= chunkStart && cleanStartIndex < chunkEnd) {
+                        startChunkIndex = index
+                        break
+                    }
+                    if (cleanStartIndex < chunkStart) {
+                        startChunkIndex = index
+                        break
+                    }
+                }
+
+                val bookTitle = (pdfDocument as? PdfDocumentWrapper)?.pdfDocument?.getDocumentMeta()?.title?.takeIf { it.isNotBlank() }
+                    ?: effectivePdfUri.lastPathSegment ?: context.getString(R.string.default_document_title)
+                val pageTitle = context.getString(R.string.pdf_page_short, pageToRead + 1)
+
+                val ttsChunks = chunks.mapIndexed { index, text ->
+                    val chunkStart = chunkStartOffsets.getOrNull(index) ?: 0
+                    val textForChunk = if (index == startChunkIndex && cleanStartIndex > chunkStart) {
+                        text.substring((cleanStartIndex - chunkStart).coerceIn(0, text.length))
+                    } else {
+                        text
+                    }
+                    TtsChunk(textForChunk, "", index)
+                }
+
+                ttsController.start(
+                    readerRequest = request,
+                    chunks = ttsChunks.withTtsReplacements(ttsReplacementPreferences, bookId),
+                    bookTitle = bookTitle,
+                    chapterTitle = pageTitle,
+                    coverImageUri = null,
+                    bookId = bookId,
+                    pageIndex = displayPageForTts,
+                    startChunkIndex = startChunkIndex,
+                    continueSession = continueSession,
+                    ttsMode = currentTtsMode,
+                    playbackSource = "READER",
+                )
+
+                if (isAutoPagingForTts) {
+                    delay(500)
+                    isAutoPagingForTts = false
+                }
+            } else {
+                val finalError = context.getString(R.string.error_page_text_not_extractable)
+
+                val nextPage = pageToRead + 1
+                if (nextPage < totalPages) {
+                    Timber.i("TTS found no text on page $pageToRead. Skipping to $nextPage.")
+                    isAutoPagingForTts = true
+                    val nextDisplayPage = pdfPageToDisplayPage(nextPage)
+                    if (displayMode == DisplayMode.PAGINATION) {
+                        nextDisplayPage?.let { coroutineScope.launch { pagerState.animateScrollToPage(it) } }
+                    } else {
+                        if (nextDisplayPage != null) {
+                            startTts(pageToReadOverride = nextDisplayPage, continueSession = true)
+                        } else {
+                            ttsController.stop()
+                            isAutoPagingForTts = false
+                        }
+                    }
+                } else {
+                    ttsController.stop()
+                    isAutoPagingForTts = false
+                    Timber.w("TTS start failed (reached end of document): $finalError")
+                }
+            }
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(), onResult = { _ -> startTts() })
+
+    var showPermissionRationaleDialog by remember { mutableStateOf(false) }
+
+    val startTtsWithPermissionCheck: (Int?, Int?) -> Unit = remember(
+        context,
+        activity,
+        ownsPaneGlobals,
+    ) {
+        { pageOverride, startCharIndex ->
+            if (ownsPaneGlobals) {
+                when {
+                    ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED -> {
+                        startTts(pageOverride, startCharIndex)
+                    }
+
+                    activity?.shouldShowRequestPermissionRationale(
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == true -> {
+                        showPermissionRationaleDialog = true
+                    }
+
+                    else -> {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
+        }
+    }
+    LaunchedEffect(ttsState.sessionFinished, isTtsPlaybackForThisPane, isPaneFocused) {
+        if (
+            isSplitPane && (!isPaneFocused || !isTtsPlaybackForThisPane)
+        ) return@LaunchedEffect
+        if (ttsState.sessionFinished && ttsState.playbackSource == "READER" && isTtsPlaybackForThisPane) {
+            val lastPlayedPage = ttsPageData?.pageIndex ?: (currentPage - 1)
+            val nextPage = lastPlayedPage + 1
+            if (nextPage < totalPages) {
+                when (displayMode) {
+                    DisplayMode.PAGINATION -> {
+                        Timber.d("TTS auto-paging to next page: ${nextPage + 1}")
+                        isAutoPagingForTts = true
+                        val nextDisplayPage = pdfPageToDisplayPage(nextPage)
+                        if (nextDisplayPage != null) {
+                            coroutineScope.launch { pagerState.animateScrollToPage(nextDisplayPage) }
+                        } else {
+                            ttsController.stop()
+                            isAutoPagingForTts = false
+                        }
+                    }
+
+                    DisplayMode.VERTICAL_SCROLL -> {
+                        Timber.d("TTS auto-starting on next page (no scroll): ${nextPage + 1}")
+                        val nextDisplayPage = pdfPageToDisplayPage(nextPage)
+                        if (nextDisplayPage != null) {
+                            startTts(pageToReadOverride = nextDisplayPage, continueSession = true)
+                        } else {
+                            ttsController.stop()
+                            isAutoPagingForTts = false
+                        }
+                    }
+                }
+            } else {
+                Timber.d("TTS finished on the last page.")
+            }
+        }
+    }
+    LaunchedEffect(ttsState.currentText, ttsPageData, ttsState.startOffsetInSource, isTtsPlaybackForThisPane) {
+        if (!isTtsPlaybackForThisPane) {
+            ttsHighlightData = null
+            return@LaunchedEffect
+        }
+        val currentText = ttsState.currentText
+        val currentTtsData = ttsPageData
+        val chunkIndex = ttsState.startOffsetInSource
+
+        if (currentText == null || currentTtsData == null) {
+            ttsHighlightData = null
+            return@LaunchedEffect
+        }
+
+        var cleanStartIndex = -1
+
+        if (chunkIndex >= 0) {
+            val chunks = splitTextIntoChunks(currentTtsData.processedText.cleanText)
+            if (chunkIndex < chunks.size) {
+                var runningIndex = 0
+                for (i in 0 until chunkIndex) {
+                    val prevChunk = chunks[i]
+                    val foundAt = currentTtsData.processedText.cleanText.indexOf(
+                        prevChunk, runningIndex
+                    )
+                    if (foundAt != -1) {
+                        runningIndex = foundAt + prevChunk.length
+                    }
+                }
+                cleanStartIndex = currentTtsData.processedText.cleanText.indexOf(
+                    currentText, runningIndex
+                )
+            }
+        }
+
+        if (cleanStartIndex == -1) {
+            cleanStartIndex = currentTtsData.processedText.cleanText.indexOf(currentText)
+        }
+
+        if (cleanStartIndex != -1) {
+            val cleanEndIndex = cleanStartIndex + currentText.length
+            if (cleanEndIndex <= currentTtsData.processedText.indexMap.size) {
+                val originalStartIndex = currentTtsData.processedText.indexMap[cleanStartIndex]
+                val originalEndIndex = currentTtsData.processedText.indexMap[cleanEndIndex - 1]
+                val originalLength = originalEndIndex - originalStartIndex + 1
+                ttsHighlightData = TtsHighlightData(originalStartIndex, originalLength)
+            } else {
+                ttsHighlightData = null
+            }
+        } else {
+            ttsHighlightData = null
+        }
+    }
+
+    surfaceState.speech.update(ttsState, isTtsPlaybackForThisPane, isAutoPagingForTts)
+    io.github.fpqc.doxa.ReadAloudSurface(surfaceState.speech.sessionActive && ttsState.isPlaying)
+
+    surfaceState.ttsDisplayPageIndex = pdfViewerMutableValue({ ttsDisplayPageIndex }, { ttsDisplayPageIndex = it })
+    surfaceState.ttsHighlightData = pdfViewerMutableValue({ ttsHighlightData }, { ttsHighlightData = it })
+    surfaceState.showPermissionRationaleDialog = pdfViewerMutableValue({ showPermissionRationaleDialog }, { showPermissionRationaleDialog = it })
+    surfaceState.isAutoPagingForTts = pdfViewerMutableValue({ isAutoPagingForTts }, { isAutoPagingForTts = it })
+    surfaceState.startTtsWithPermissionCheck = startTtsWithPermissionCheck
+    surfaceState.requestNotificationPermission = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    surfaceState.startTtsForOverlay = { startTts() }
+    return { startTts(continueSession = true) }
+}
+
+@Composable
+@OptIn(UnstableApi::class)
+private fun PdfSpeechPageChanges(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+    resumeSpeech: () -> Unit,
+) {
+    val isTtsPlaybackForThisPane = surfaceState.isTtsPlaybackForThisPane
+    val isAutoPagingForTts by surfaceState.isAutoPagingForTts
+    val currentPage = surfaceState.currentPage
+    val pagerState = surfaceState.pagerState
+    val displayMode by inputs.displayMode
+    val isPaneFocused = inputs.isPaneFocused
+    val isSplitPane = inputs.isSplitPane
+    val ttsState = inputs.ttsState
+    val ttsController = inputs.ttsController
 
     LaunchedEffect(pagerState.isScrollInProgress, isTtsPlaybackForThisPane, isPaneFocused) {
         if (pagerState.isScrollInProgress) {
@@ -3105,7 +3968,7 @@ private fun PdfViewerScreenContent(
     LaunchedEffect(currentPage, isTtsPlaybackForThisPane, isPaneFocused) {
         if (previousPage != -1 && previousPage != currentPage) {
             if (isAutoPagingForTts && isTtsPlaybackForThisPane && (!isSplitPane || isPaneFocused)) {
-                startTts(continueSession = true)
+                resumeSpeech()
             } else if (
                 isTtsPlaybackForThisPane &&
                 (!isSplitPane || isPaneFocused) &&
@@ -3118,523 +3981,6 @@ private fun PdfViewerScreenContent(
         }
         previousPage = currentPage
     }
-
-    LaunchedEffect(
-        currentPage,
-        displayMode,
-        isScrollLocked,
-        lockedState,
-        totalDisplayPages,
-        pdfSpreadSettings.pageSpreadMode,
-        pdfSpreadSettings.pdfFirstPageStandaloneInSpread
-    ) {
-        if (displayMode == DisplayMode.PAGINATION) {
-            val nextPageScale = currentPageScaleAfterPdfPageChange(
-                displayMode = displayMode,
-                isScrollLocked = isScrollLocked,
-                lockedState = lockedState,
-                currentActiveScale = currentActiveScale
-            )
-            pdfSplitZoomDiag(
-                "pag.pageChangeScaleReset $currentDiagPaneContext page=$currentPage " +
-                    "currentScale=${currentActiveScale.diagF()} nextPageScale=${nextPageScale.diagF()} " +
-                    "locked=$isScrollLocked lockedState=${lockedState != null}"
-            )
-            currentPageScale = nextPageScale
-            val isCurrentTwoPageSpread =
-                PdfSpreadLayout.visiblePageIndices(currentPage, totalDisplayPages, pdfSpreadSettings).size > 1
-            if (isCurrentTwoPageSpread) {
-                val currentLockedState = lockedState
-                val nextPageOffset = if (isScrollLocked && currentLockedState != null) {
-                    Offset(currentLockedState.second, currentLockedState.third)
-                } else {
-                    Offset.Zero
-                }
-                currentActiveScale = nextPageScale
-                currentActiveOffset = nextPageOffset
-            } else if (!isScrollLocked) {
-                pdfSplitZoomDiag(
-                    "pag.resetToBase $currentDiagPaneContext page=$currentPage " +
-                        "wasScale=${currentActiveScale.diagF()} reason=nonSpreadPageChange"
-                )
-                currentActiveScale = 1f
-                currentActiveOffset = Offset.Zero
-            }
-        }
-    }
-
-    PdfZoomResetEffect(
-        if (displayMode == DisplayMode.PAGINATION && PdfSpreadLayout.isTwoPageSpreadEnabled(pdfSpreadSettings))
-            surfaceState.zoomResets else null,
-        pdfDocument, pagerState, currentPage, totalDisplayPages, isScrollLocked,
-    ) {
-        if (
-            needsPdfZoomReset(currentActiveScale, 1f, isScrollLocked) &&
-            PdfSpreadLayout.visiblePageIndices(currentPage, totalDisplayPages, pdfSpreadSettings).size > 1
-        ) {
-            pdfSplitZoomDiag(
-                "pag.resetZoomTrigger $currentDiagPaneContext from=${currentActiveScale.diagF()} " +
-                    "page=$currentPage"
-            )
-            val startScale = currentActiveScale
-            val startOffset = currentActiveOffset
-            Animatable(0f).animateTo(1f, animationSpec = tween(durationMillis = 300)) {
-                currentActiveScale = androidx.compose.ui.util.lerp(startScale, 1f, value)
-                currentActiveOffset = lerp(startOffset, Offset.Zero, value)
-                currentPageScale = currentActiveScale
-            }
-            currentActiveScale = 1f
-            currentActiveOffset = Offset.Zero
-            currentPageScale = 1f
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            Timber.d("DisposableEffect: Screen disposing. Releasing document cache.")
-            if (isSplitPane) {
-                // Header close/replacement removes the composition without
-                // dispatching an Android lifecycle event. Flush this pane's
-                // latest session before releasing its renderer resources.
-                latestSaves.flush()
-            }
-            if (!isSplitPane) {
-                ttsController.stop()
-                PdfBitmapPool.clear()
-                PdfThumbnailCache.clear()
-            }
-            // Published documents belong to the cache. The opener closes unpublished documents.
-            pdfDocument = null
-            documentCache.dispose()
-        }
-    }
-
-    var searchHighlightTarget by remember { mutableStateOf<SearchResult?>(null) }
-
-
-    val indexingOwner = remember { mutableStateOf<Any?>(null) }
-    LaunchedEffect(effectivePdfUri, currentBookId, totalPages, pdfiumCore, effectiveFileType) {
-        val owner = Any()
-        indexingOwner.value = owner
-        isBackgroundIndexing = false
-        backgroundIndexingProgress = 0f
-        val bookId = currentBookId ?: return@LaunchedEffect
-        val pageCount = totalPages
-        val type = effectiveFileType
-        if (pageCount <= 0 || (type != FileType.PDF && type != FileType.PPTX)) return@LaunchedEffect
-        val core = pdfiumCore ?: return@LaunchedEffect
-        val progress: (Float) -> Unit = { if (indexingOwner.value === owner) backgroundIndexingProgress = it }
-        isBackgroundIndexing = true
-        try {
-            withContext(Dispatchers.IO) {
-                val existing = pdfTextRepository.getIndexedPages(bookId)
-                if ((0 until pageCount).all { it in existing }) {
-                    progress(1f)
-                    return@withContext
-                }
-                if (type == FileType.PDF) {
-                    context.contentResolver.openFileDescriptor(effectivePdfUri, "r")?.use { descriptor ->
-                        val doc = PdfiumEngineProvider.withPdfium { core.newDocument(descriptor, documentPassword) }
-                        try {
-                            indexMissingPages(existing, pageCount, progress) { page ->
-                                pdfTextRepository.indexPage(bookId, doc, page)
-                            }
-                        } finally {
-                            closeIndexedPdf { doc.close() }
-                        }
-                    }
-                } else {
-                    DocumentFactory.loadDocument(context, effectivePdfUri, type, null, core).use { doc ->
-                        indexMissingPages(existing, pageCount, progress) { page ->
-                            pdfTextRepository.indexReaderPage(bookId, doc, page)
-                        }
-                    }
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Timber.e(e, "Indexer: Fatal error")
-        } finally {
-            if (indexingOwner.value === owner) isBackgroundIndexing = false
-        }
-    }
-
-    var activeQuery by remember { mutableStateOf("") }
-
-    var smartSearchResult by remember { mutableStateOf<SmartSearchResult?>(null) }
-    var currentPdfSearchResult by remember { mutableStateOf<SearchResult?>(null) }
-
-    LaunchedEffect(searchState.searchQuery, currentBookId) {
-        val query = searchState.searchQuery
-        if (query.isBlank() || currentBookId == null) {
-            smartSearchResult = null
-            currentPdfSearchResult = null
-            return@LaunchedEffect
-        }
-
-        pdfTextRepository.searchBookSmart(currentBookId!!, query).conflate().collect { result ->
-            smartSearchResult = result
-        }
-    }
-
-    fun parseSnippet(rawSnippet: String): AnnotatedString {
-        return buildAnnotatedString {
-            val boldStyle = SpanStyle(fontWeight = FontWeight.Bold, color = Color.Blue)
-
-            val regex = "<b>(.*?)</b>".toRegex()
-            val matches = regex.findAll(rawSnippet)
-
-            var lastAppendPosition = 0
-
-            for (match in matches) {
-                append(rawSnippet.substring(lastAppendPosition, match.range.first))
-                val content = match.groupValues[1]
-                pushStyle(boldStyle)
-                append(content)
-                pop()
-                lastAppendPosition = match.range.last + 1
-            }
-            if (lastAppendPosition < rawSnippet.length) {
-                append(rawSnippet.substring(lastAppendPosition))
-            }
-        }
-    }
-
-    LaunchedEffect(activeQuery, currentBookId) {
-        val query = activeQuery
-        if (query.isBlank() || currentBookId == null) {
-            searchState.searchResults = emptyList()
-            searchState.isSearchInProgress = false
-            return@LaunchedEffect
-        }
-
-        searchState.isSearchInProgress = true
-        delay(300)
-
-        pdfTextRepository.searchBookFlow(currentBookId!!, query).conflate().collect { matches ->
-            val results = mutableListOf<SearchResult>()
-
-            val regexPattern = try {
-                Regex("(?i)\\b${Regex.escape(query)}")
-            } catch (_: Exception) {
-                Regex("(?i)${Regex.escape(query)}")
-            }
-
-            matches.forEach { match ->
-                val regexMatches = regexPattern.findAll(match.content)
-                var hasFoundMatch = false
-
-                regexMatches.forEachIndexed { occurrenceIndex, _ ->
-                    hasFoundMatch = true
-                    results.add(
-                        SearchResult(
-                            locationInSource = match.pageIndex,
-                            locationTitle = context.getString(R.string.pdf_page_short, match.pageIndex + 1),
-                            snippet = parseSnippet(match.snippet),
-                            query = query,
-                            occurrenceIndexInLocation = occurrenceIndex,
-                            chunkIndex = match.pageIndex
-                        )
-                    )
-                }
-
-                if (!hasFoundMatch) {
-                    results.add(
-                        SearchResult(
-                            locationInSource = match.pageIndex,
-                            locationTitle = context.getString(R.string.pdf_page_short, match.pageIndex + 1),
-                            snippet = parseSnippet(match.snippet),
-                            query = query,
-                            occurrenceIndexInLocation = 0,
-                            chunkIndex = match.pageIndex
-                        )
-                    )
-                }
-            }
-
-            searchState.searchResults = results
-            searchState.isSearchInProgress = false
-
-            delay(250)
-        }
-    }
-
-    surfaceState.speech.update(ttsState, isTtsPlaybackForThisPane, isAutoPagingForTts)
-    io.github.fpqc.doxa.ReadAloudSurface(surfaceState.speech.sessionActive && ttsState.isPlaying)
-
-    val onInternalLinkNav: (Int) -> Unit = { targetPage ->
-        pdfPageToDisplayPage(targetPage)?.let { targetDisplayPage ->
-            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.INTERNAL_LINK)
-        }
-    }
-
-    val paginationDraggingOriginPage = remember(paginationDraggingBoxId, textBoxes) {
-        if (paginationDraggingBoxId == null) null
-        else textBoxes.find { it.id == paginationDraggingBoxId }?.pageIndex
-    }
-
-    val dynamicBeyondViewportPageCount = remember(
-        paginationDraggingOriginPage,
-        currentPaginationDisplayPage()
-    ) {
-        if (paginationDraggingOriginPage != null) {
-            val originPagerPage = paginationPagerPageForDisplayPage(paginationDraggingOriginPage)
-            val distance = abs(pagerState.currentPage - originPagerPage)
-            (distance + 1).coerceAtLeast(1)
-        } else {
-            1
-        }
-    }
-
-    fun navigateToPdfSearchResult(result: SearchResult) {
-        currentPdfSearchResult = result
-        searchHighlightTarget = result
-        pdfPageToDisplayPage(result.locationInSource)?.let { targetDisplayPage ->
-            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.SEARCH_RESULT)
-        }
-    }
-
-    LaunchedEffect(searchState.isSearchActive) {
-        if (searchState.isSearchActive) {
-            delay(100)
-            focusRequester.requestFocus()
-        } else {
-            searchHighlightTarget = null
-        }
-    }
-
-    // Library inside-files deep-link: the book already opened at the hit's
-    // page (initialPage). Seed jump history with the saved page so Back
-    // returns to it, and pre-load the library query in the PDF search UI
-    // (highlight-all + prev/next). Page-level hits need no auto-step.
-    val libraryPdfSearch = uiState.librarySearchDeepLink?.takeIf { it.bookId == currentBookId }
-    LaunchedEffect(uiState.readerOpenId, libraryPdfSearch, currentBookId, isDocumentReady, totalDisplayPages) {
-        val deepLink = libraryPdfSearch ?: return@LaunchedEffect
-        if (!isDocumentReady || totalDisplayPages <= 0) return@LaunchedEffect
-        if (!viewModel.consumeLibrarySearchDeepLink(uiState.readerOpenId, deepLink)) return@LaunchedEffect
-        val targetDisplay = (deepLink.hit.pageIndex ?: deepLink.hit.chapterIndex)
-            ?.let { pdfPageToDisplayPage(it) }
-        val originDisplay = deepLink.pdfOriginPage?.let { pdfPageToDisplayPage(it) }
-        if (originDisplay != null && targetDisplay != null && originDisplay != targetDisplay) {
-            surfaceState.jumpHistory.value.record(originDisplay, targetDisplay, totalDisplayPages)
-        }
-        searchState.onQueryChange(deepLink.query)
-        searchState.isSearchActive = true
-        searchState.showSearchResultsPanel = false
-    }
-
-    // A split workspace delegates back to the focused pane first so its
-    // dialogs/search/editor state close before the workspace itself exits.
-    if (ownsPaneGlobals) BackHandler(enabled = true) {
-        val backAction = selectMobilePdfReaderBackAction(
-            MobilePdfReaderBackState(
-                passwordPromptVisible = showPasswordDialog,
-                visualOptionsVisible = showVisualOptionsSheet,
-                autoScrollActive = surfaceState.autoScroll.active,
-                drawerOpen = drawerState.isOpen,
-                richTextEditing = isEditMode,
-                aiHubVisible = showAiHubSheet,
-                permissionRationaleVisible = showPermissionRationaleDialog,
-                summarizationUpsellVisible = false,
-                aiDefinitionVisible = definition.word != null,
-                dictionaryUpsellVisible = false,
-                toolCustomizationVisible = showCustomizeToolsSheet,
-                searchActive = searchState.isSearchActive,
-                ttsSettingsVisible = showTtsSettingsSheet,
-                ttsReplacementsVisible = showTtsReplacementsSheet,
-                themePanelVisible = showThemePanel,
-            )
-        )
-        when (backAction) {
-            MobilePdfReaderBackAction.EXIT_PASSWORD_PROMPT -> onNavigateBack()
-            MobilePdfReaderBackAction.CLOSE_VISUAL_OPTIONS -> showVisualOptionsSheet = false
-            MobilePdfReaderBackAction.STOP_AUTO_SCROLL -> {
-                surfaceState.autoScroll.stop()
-                showBars = true
-            }
-            MobilePdfReaderBackAction.CLOSE_DRAWER -> coroutineScope.launch { drawerState.close() }
-            MobilePdfReaderBackAction.STOP_RICH_TEXT_EDITING -> {
-                pdfRichLayoutDiag("exit.path=backGesture source=STOP_RICH_TEXT_EDITING")
-                richTextController?.clearSelection()
-                isEditMode = false
-                showBars = true
-            }
-            MobilePdfReaderBackAction.CLOSE_AI_HUB -> showAiHubSheet = false
-            MobilePdfReaderBackAction.CLOSE_PERMISSION_RATIONALE -> showPermissionRationaleDialog = false
-            MobilePdfReaderBackAction.CLOSE_SUMMARIZATION_UPSELL -> Unit
-            MobilePdfReaderBackAction.CLOSE_AI_DEFINITION -> definition.dismiss()
-            MobilePdfReaderBackAction.CLOSE_DICTIONARY_UPSELL -> Unit
-            MobilePdfReaderBackAction.CLOSE_TOOL_CUSTOMIZATION -> showCustomizeToolsSheet = false
-            MobilePdfReaderBackAction.CLOSE_SEARCH -> {
-                searchState.isSearchActive = false
-                searchState.onQueryChange("")
-            }
-            MobilePdfReaderBackAction.CLOSE_TTS_SETTINGS -> showTtsSettingsSheet = false
-            MobilePdfReaderBackAction.CLOSE_TTS_REPLACEMENTS -> showTtsReplacementsSheet = false
-            MobilePdfReaderBackAction.CLOSE_THEME_PANEL -> showThemePanel = false
-            MobilePdfReaderBackAction.SAVE_AND_EXIT -> saveStateAndExit()
-        }
-    }
-
-    // Keep the typed surface writes in bounded groups. A single Compose lambda
-    // over all local state produces a verifier-sensitive generated constructor;
-    // these groups keep each capture set small while preserving the pane-local
-    // state accessors used by the extracted chrome and document composables.
-    bindPdfViewerSurfaceChunk {
-        surfaceState.isPageSliderVisible = pdfViewerMutableValue({ isPageSliderVisible }, { isPageSliderVisible = it })
-        surfaceState.pendingRestorePage = pdfViewerMutableValue({ pendingRestorePage }, { pendingRestorePage = it })
-        surfaceState.isLoadingDocument = pdfViewerMutableValue({ isLoadingDocument }, { isLoadingDocument = it })
-        surfaceState.displayMode = pdfViewerMutableValue({ displayMode }, { displayMode = it })
-        surfaceState.tapToNavigateEnabled = pdfViewerMutableValue({ tapToNavigateEnabled }, { tapToNavigateEnabled = it })
-        surfaceState.pageTurnAnimationEnabled = pdfViewerMutableValue({ pageTurnAnimationEnabled }, { pageTurnAnimationEnabled = it })
-        surfaceState.isScrollLocked = pdfViewerMutableValue({ isScrollLocked }, { isScrollLocked = it })
-        surfaceState.rightToLeftPagination = pdfViewerMutableValue({ rightToLeftPagination }, { rightToLeftPagination = it })
-        surfaceState.currentActiveScale = pdfViewerMutableValue({ currentActiveScale }, { currentActiveScale = it })
-        surfaceState.currentActiveOffset = pdfViewerMutableValue({ currentActiveOffset }, { currentActiveOffset = it })
-        surfaceState.showVerticalPageGap = pdfViewerMutableValue({ showVerticalPageGap }, { showVerticalPageGap = it })
-        surfaceState.searchHighlightTarget = pdfViewerMutableValue({ searchHighlightTarget }, { searchHighlightTarget = it })
-        surfaceState.globalTextureTransparency = pdfViewerMutableValue({ globalTextureTransparency }, { globalTextureTransparency = it })
-        surfaceState.excludeImages = pdfViewerMutableValue({ excludeImages }, { excludeImages = it })
-        surfaceState.reverseColorMode = pdfViewerMutableValue({ reverseColorMode }, { reverseColorMode = it })
-        surfaceState.ttsDisplayPageIndex = pdfViewerMutableValue({ ttsDisplayPageIndex }, { ttsDisplayPageIndex = it })
-        surfaceState.ttsHighlightData = pdfViewerMutableValue({ ttsHighlightData }, { ttsHighlightData = it })
-
-    }
-
-    bindPdfViewerSurfaceChunk {
-        surfaceState.searchHighlightMode = pdfViewerMutableValue({ searchHighlightMode }, { searchHighlightMode = it })
-        surfaceState.showAllTextHighlights = pdfViewerMutableValue({ showAllTextHighlights }, { showAllTextHighlights = it })
-        surfaceState.showPageNumberOverlay = pdfViewerMutableValue({ showPageNumberOverlay }, { showPageNumberOverlay = it })
-        surfaceState.lockedState = pdfViewerMutableValue({ lockedState }, { lockedState = it })
-        surfaceState.clickedLinkUrl = pdfViewerMutableValue({ clickedLinkUrl }, { clickedLinkUrl = it })
-        surfaceState.poppedUpPanelBitmap = pdfViewerMutableValue({ poppedUpPanelBitmap }, { poppedUpPanelBitmap = it })
-        surfaceState.systemUiMode = pdfViewerMutableValue({ systemUiMode }, { systemUiMode = it })
-        surfaceState.showThemePanel = pdfViewerMutableValue({ showThemePanel }, { showThemePanel = it })
-        surfaceState.showVisualOptionsSheet = pdfViewerMutableValue({ showVisualOptionsSheet }, { showVisualOptionsSheet = it })
-        surfaceState.showScreenOrientationSheet = pdfViewerMutableValue({ showScreenOrientationSheet }, { showScreenOrientationSheet = it })
-        surfaceState.showAiHubSheet = pdfViewerMutableValue({ showAiHubSheet }, { showAiHubSheet = it })
-        surfaceState.showPermissionRationaleDialog = pdfViewerMutableValue({ showPermissionRationaleDialog }, { showPermissionRationaleDialog = it })
-
-    }
-
-    bindPdfViewerSurfaceChunk {
-        surfaceState.showSaveDialog = pdfViewerMutableValue({ showSaveDialog }, { showSaveDialog = it })
-        surfaceState.showShareDialog = pdfViewerMutableValue({ showShareDialog }, { showShareDialog = it })
-        surfaceState.showCustomizeToolsSheet = pdfViewerMutableValue({ showCustomizeToolsSheet }, { showCustomizeToolsSheet = it })
-        surfaceState.pendingSaveMode = pdfViewerMutableValue({ pendingSaveMode }, { pendingSaveMode = it })
-        surfaceState.showBars = pdfViewerMutableValue({ showBars }, { showBars = it })
-        surfaceState.isHighlightingLoading = pdfViewerMutableValue({ isHighlightingLoading }, { isHighlightingLoading = it })
-        surfaceState.isAutoPagingForTts = pdfViewerMutableValue({ isAutoPagingForTts }, { isAutoPagingForTts = it })
-        surfaceState.isBackgroundIndexing = pdfViewerMutableValue({ isBackgroundIndexing }, { isBackgroundIndexing = it })
-        surfaceState.backgroundIndexingProgress = pdfViewerMutableValue({ backgroundIndexingProgress }, { backgroundIndexingProgress = it })
-        surfaceState.smartSearchResult = pdfViewerMutableValue({ smartSearchResult }, { smartSearchResult = it })
-        surfaceState.currentPdfSearchResult = pdfViewerMutableValue({ currentPdfSearchResult }, { currentPdfSearchResult = it })
-    }
-
-    bindPdfViewerSurfaceChunk {
-        surfaceState.activeTheme.value = activeTheme
-        surfaceState.pdfSliderChromeVisible = pdfSliderChromeVisible
-        surfaceState.ownsPaneGlobals = ownsPaneGlobals
-        surfaceState.drawerState = drawerState
-        surfaceState.ttsController = ttsController
-        surfaceState.context = context
-        surfaceState.coroutineScope = coroutineScope
-        surfaceState.keyboardController = keyboardController
-        surfaceState.startTtsWithPermissionCheck = startTtsWithPermissionCheck
-        surfaceState.isSplitPane = isSplitPane
-        surfaceState.onOpenSplit = onOpenSplit
-        surfaceState.focusRequester = focusRequester
-        surfaceState.focusManager = focusManager
-        surfaceState.hiddenTools = hiddenTools
-        surfaceState.toolOrder = toolOrder
-        surfaceState.bottomTools = bottomTools
-        surfaceState.saveStateAndExit = saveStateAndExit
-        surfaceState.viewModel = viewModel
-        surfaceState.onBookmarkClick = onBookmarkClick
-        surfaceState.onInsertPage = onInsertPage
-        surfaceState.onDeletePage = onDeletePage
-        surfaceState.saveAllData = saveAllData
-        surfaceState.documentSaves = saves
-        surfaceState.uiState = uiState
-        surfaceState.requestShare = requestShare
-        surfaceState.requestSaveCopy = requestSaveCopy
-        surfaceState.onNavigateBack = onNavigateBack
-        surfaceState.dynamicBeyondViewportPageCount = dynamicBeyondViewportPageCount
-        surfaceState.visibleUserHighlightsByPage = visibleUserHighlightsByPage
-        surfaceState.onDictionaryLookupStable = onDictionaryLookupStable
-        surfaceState.onTranslateTextStable = onTranslateTextStable
-    }
-
-    bindPdfViewerSurfaceChunk {
-        surfaceState.onSearchTextStable = onSearchTextStable
-        surfaceState.onInternalLinkNav = onInternalLinkNav
-        surfaceState.onToggleBookmark = onToggleBookmark
-        surfaceState.persistInkAnnotationsNow = persistInkAnnotationsNow
-        surfaceState.displayPageRatios = displayPageRatios
-        surfaceState.onHighlightAdd = onHighlightAdd
-        surfaceState.onHighlightUpdate = onHighlightUpdate
-        surfaceState.onHighlightDelete = onHighlightDelete
-        surfaceState.allAnnotationsProvider = allAnnotationsProvider
-        surfaceState.isPdfDarkMode = isPdfDarkMode
-        surfaceState.onZoomChangeStable = onZoomChangeStable
-        surfaceState.onHighlightLoadingStable = onHighlightLoadingStable
-        surfaceState.onLinkClickedStable = onLinkClickedStable
-        surfaceState.onInternalLinkNavStable = onInternalLinkNavStable
-        surfaceState.onBookmarkClickStable = onBookmarkClickStable
-        surfaceState.textBoxSurfaceState.data.value = PdfViewerTextBoxSurfaceData(
-            all = visibleTextBoxes,
-            byPage = visibleTextBoxesByPage,
-        )
-        surfaceState.visibleUserHighlights = visibleUserHighlights
-        surfaceState.bubbleZoomDownloadProgress = bubbleZoomDownloadProgress
-        surfaceState.isBookmarked = isBookmarked
-        surfaceState.isReflowingThisBook = isReflowingThisBook
-        surfaceState.isOss = isOss
-        surfaceState.tabStateMap = tabStateMap
-        surfaceState.reflowProgressValue = reflowProgressValue
-        surfaceState.annotationSettingsRepo = annotationSettingsRepo
-        surfaceState.zoomIndicatorPercentage = zoomIndicatorPercentage
-        surfaceState.toolSettings = toolSettings
-        surfaceState.onInsertTextBox = onInsertTextBox
-        surfaceState.onTextBoxCreateAt = onTextBoxCreateAtTap
-        surfaceState.onTextBoxMenuAction = onTextBoxMenuAction
-        surfaceState.customFonts = customFonts
-        surfaceState.onSingleTapStable = onSingleTapStable
-    }
-
-    bindPdfViewerSurfaceChunk {
-        surfaceState.navigateToPdfSearchResult = { result: SearchResult -> navigateToPdfSearchResult(result) }
-    }
-
-    bindPdfViewerSurfaceChunk {
-        surfaceState.currentThemeId = pdfViewerMutableValue({ currentThemeId }, { currentThemeId = it })
-        surfaceState.customThemes = pdfViewerMutableValue({ customThemes }, { customThemes = it })
-        surfaceState.flatTableOfContents = pdfViewerMutableValue({ flatTableOfContents }, { flatTableOfContents = it })
-        surfaceState.isPasswordError = pdfViewerMutableValue({ isPasswordError }, { isPasswordError = it })
-        surfaceState.isShareLoading = pdfViewerMutableValue({ isShareLoading }, { isShareLoading = it })
-        surfaceState.launchAnnotatedSaveCopy = launchAnnotatedSaveCopy
-        surfaceState.launchOriginalSaveCopy = launchOriginalSaveCopy
-        surfaceState.onUpdateBottomTools = onUpdateBottomTools
-        surfaceState.onUpdateHiddenTools = onUpdateHiddenTools
-        surfaceState.onUpdateToolOrder = onUpdateToolOrder
-        surfaceState.pdfFirstPageStandaloneInSpread = pdfViewerMutableValue({ pdfFirstPageStandaloneInSpread }, { pdfFirstPageStandaloneInSpread = it })
-        surfaceState.pdfPageSpreadMode = pdfViewerMutableValue({ pdfPageSpreadMode }, { pdfPageSpreadMode = it })
-        surfaceState.pendingPaginationSpreadRestorePage = pdfViewerMutableValue({ pendingPaginationSpreadRestorePage }, { pendingPaginationSpreadRestorePage = it })
-        surfaceState.requestNotificationPermission = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
-        surfaceState.startTtsForOverlay = { startTts() }
-        surfaceState.clipboardManager = clipboardManager
-        surfaceState.screenOrientationMode = pdfViewerMutableValue({ screenOrientationMode }, { screenOrientationMode = it })
-        surfaceState.shareAnnotatedPdf = shareAnnotatedPdf
-        surfaceState.shareOriginalPdf = shareOriginalPdf
-        surfaceState.showPasswordDialog = pdfViewerMutableValue({ showPasswordDialog }, { showPasswordDialog = it })
-        surfaceState.showTopTabStrip = pdfViewerMutableValue({ showTopTabStrip }, { showTopTabStrip = it })
-        surfaceState.isTopToolbarEnabled = pdfViewerMutableValue({ isTopToolbarEnabled }, { isTopToolbarEnabled = it })
-        surfaceState.isBottomToolbarEnabled = pdfViewerMutableValue({ isBottomToolbarEnabled }, { isBottomToolbarEnabled = it })
-        surfaceState.uriHandler = uriHandler
-    }
-
-    PdfViewerScreenOverlays(surfaceState)
 }
 
 @Composable
@@ -5971,32 +6317,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                 "scale=${currentActiveScale.diagF()} pageScale=${currentPageScale.diagF()} locked=$isScrollLocked"
         )
     }
-    val hiddenRichTextInputEnabled = isPdfRichTextInputEnabled(
-        isEditMode = isEditMode,
-        selectedTool = selectedTool,
-        selectedTextBoxId = selectedTextBoxId,
-    )
-
-    LaunchedEffect(isEditMode, selectedTool, selectedTextBoxId, isDrawingActive) {
-        Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
-            "event=viewport_input_state selectedTool=$selectedTool pageRichTextEditMode=$isEditMode " +
-                "textBoxEditMode=$isDrawingActive selectedTextBoxId=${selectedTextBoxId ?: "none"} " +
-                "hiddenRichTextInputEnabled=$hiddenRichTextInputEnabled"
-        )
-    }
-
-    if (richTextController != null) {
-        SharedPdfRichTextHiddenInput(
-            controller = richTextController.sharedDelegate,
-            // Currently retired: page rich text never takes the IME on Android.
-            enabled = hiddenRichTextInputEnabled && ENABLE_PAGE_RICH_TEXT,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                .padding(start = 16.dp, bottom = 120.dp)
-        )
-    }
-
     // --- Main Content Area ---
     Box(
         modifier = Modifier
