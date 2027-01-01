@@ -254,7 +254,7 @@ class TtsController(context: Context) : Player.Listener {
     }
 
     internal fun syncTransport(bookId: String, play: Boolean) {
-        mediaController?.sendCustomCommand(READER_SYNC_TRANSPORT, Bundle().apply {
+        mediaController?.sendCustomCommand(ttsSessionCommand(READER_SYNC_TRANSPORT), Bundle().apply {
             putString(KEY_BOOK_ID, bookId)
             putLong(KEY_READER_REQUEST, ReaderSpeechRequests.current())
             putBoolean("play", play)
@@ -288,7 +288,7 @@ class TtsController(context: Context) : Player.Listener {
             onStopped()
             return
         }
-        controller.sendCustomCommand(STOP_TTS_COMMAND, Bundle.EMPTY).addListener(
+        controller.sendCustomCommand(ttsSessionCommand(STOP_TTS_COMMAND), Bundle.EMPTY).addListener(
             {
                 // The service receives an explicit-stop callback and calls
                 // stopSelf(). Releasing our binding lets onDestroy shut down the
@@ -305,11 +305,11 @@ class TtsController(context: Context) : Player.Listener {
     @Suppress("unused")
     fun changeListenVoice(bookId: String) {
         val args = Bundle().apply { putString(KEY_BOOK_ID, bookId) }
-        mediaController?.sendCustomCommand(CHANGE_LISTEN_VOICE_COMMAND, args)
+        mediaController?.sendCustomCommand(ttsSessionCommand(CHANGE_LISTEN_VOICE_COMMAND), args)
     }
 
     fun changeDeviceVoice() {
-        mediaController?.sendCustomCommand(CHANGE_DEVICE_VOICE_COMMAND, Bundle.EMPTY)
+        mediaController?.sendCustomCommand(ttsSessionCommand(CHANGE_DEVICE_VOICE_COMMAND), Bundle.EMPTY)
     }
 
     fun changeSpeaker(speakerId: String) {
@@ -321,7 +321,7 @@ class TtsController(context: Context) : Player.Listener {
         val args = Bundle().apply {
             putString(KEY_SPEAKER_ID, safeSpeakerId)
         }
-        mediaController?.sendCustomCommand(CHANGE_SPEAKER_COMMAND, args)
+        mediaController?.sendCustomCommand(ttsSessionCommand(CHANGE_SPEAKER_COMMAND), args)
     }
 
     @Suppress("unused")
@@ -335,17 +335,17 @@ class TtsController(context: Context) : Player.Listener {
         val args = Bundle().apply {
             putString(KEY_TTS_MODE, effectiveMode.name)
         }
-        mediaController?.sendCustomCommand(CHANGE_TTS_MODE_COMMAND, args)
+        mediaController?.sendCustomCommand(ttsSessionCommand(CHANGE_TTS_MODE_COMMAND), args)
     }
 
     fun skipToPreviousChunk() {
         Timber.d("UI sending SKIP_TO_PREVIOUS_TTS_CHUNK command.")
-        mediaController?.sendCustomCommand(SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND, Bundle.EMPTY)
+        mediaController?.sendCustomCommand(ttsSessionCommand(SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND), Bundle.EMPTY)
     }
 
     fun skipToNextChunk() {
         Timber.d("UI sending SKIP_TO_NEXT_TTS_CHUNK command.")
-        mediaController?.sendCustomCommand(SKIP_TO_NEXT_TTS_CHUNK_COMMAND, Bundle.EMPTY)
+        mediaController?.sendCustomCommand(ttsSessionCommand(SKIP_TO_NEXT_TTS_CHUNK_COMMAND), Bundle.EMPTY)
     }
 
     override fun onEvents(player: Player, events: Player.Events) {
@@ -494,7 +494,7 @@ class TtsController(context: Context) : Player.Listener {
             putFloat("speed", speed)
             putFloat("pitch", pitch)
         }
-        mediaController?.sendCustomCommand(SET_PLAYBACK_PARAMS_COMMAND, args)
+        mediaController?.sendCustomCommand(ttsSessionCommand(SET_PLAYBACK_PARAMS_COMMAND), args)
     }
 
     private fun sendStartCommand(controller: MediaController, args: Bundle) {
@@ -502,7 +502,7 @@ class TtsController(context: Context) : Player.Listener {
             "TtsController sending START. Mode: ${args.getString(KEY_TTS_MODE)}, " +
                 "Chunks: ${args.speechInput?.units?.size ?: 0}"
         )
-        val result = controller.sendCustomCommand(START_TTS_COMMAND, args)
+        val result = controller.sendCustomCommand(ttsSessionCommand(START_TTS_COMMAND), args)
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
             "START command sent. playbackState=${controller.playbackState}, isPlaying=${controller.isPlaying}, mediaItems=${controller.mediaItemCount}, resultDone=${result.isDone}"
         )

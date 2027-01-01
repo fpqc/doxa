@@ -68,18 +68,18 @@ internal class TtsSessionPresentation(private val appContext: Context) {
     }
 
     fun allowedCommands(controllerUid: Int) = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-            .add(START_TTS_COMMAND)
-            .apply { if (controllerUid == android.os.Process.myUid()) add(READER_SYNC_TRANSPORT) }
-            .add(STOP_TTS_COMMAND)
-            .add(CHANGE_LISTEN_VOICE_COMMAND)
-            .add(CHANGE_DEVICE_VOICE_COMMAND)
-            .add(CHANGE_SPEAKER_COMMAND)
-            .add(CHANGE_TTS_MODE_COMMAND)
-            .add(FLUSH_PREFETCH_COMMAND)
-            .add(SLICE_CURRENT_AND_RELOAD_COMMAND)
-            .add(SET_PLAYBACK_PARAMS_COMMAND)
-            .add(SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND)
-            .add(SKIP_TO_NEXT_TTS_CHUNK_COMMAND)
+            .add(ttsSessionCommand(START_TTS_COMMAND))
+            .apply { if (controllerUid == android.os.Process.myUid()) add(ttsSessionCommand(READER_SYNC_TRANSPORT)) }
+            .add(ttsSessionCommand(STOP_TTS_COMMAND))
+            .add(ttsSessionCommand(CHANGE_LISTEN_VOICE_COMMAND))
+            .add(ttsSessionCommand(CHANGE_DEVICE_VOICE_COMMAND))
+            .add(ttsSessionCommand(CHANGE_SPEAKER_COMMAND))
+            .add(ttsSessionCommand(CHANGE_TTS_MODE_COMMAND))
+            .add(ttsSessionCommand(FLUSH_PREFETCH_COMMAND))
+            .add(ttsSessionCommand(SLICE_CURRENT_AND_RELOAD_COMMAND))
+            .add(ttsSessionCommand(SET_PLAYBACK_PARAMS_COMMAND))
+            .add(ttsSessionCommand(SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND))
+            .add(ttsSessionCommand(SKIP_TO_NEXT_TTS_CHUNK_COMMAND))
             .build()
 
     fun connect(

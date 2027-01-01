@@ -75,29 +75,18 @@ internal fun stableSortedIntSnapshot(values: Collection<Int>): List<Int> {
     }
 }
 
-val START_TTS_COMMAND: SessionCommand
-    get() = ttsSessionCommand("com.aryan.reader.tts.START")
-val STOP_TTS_COMMAND: SessionCommand
-    get() = ttsSessionCommand("com.aryan.reader.tts.STOP")
-val CHANGE_LISTEN_VOICE_COMMAND: SessionCommand
-    get() = ttsSessionCommand("io.github.fpqc.doxa.tts.CHANGE_LISTEN_VOICE")
-val CHANGE_DEVICE_VOICE_COMMAND: SessionCommand
-    get() = ttsSessionCommand("io.github.fpqc.doxa.tts.CHANGE_DEVICE_VOICE")
+internal const val START_TTS_COMMAND = "com.aryan.reader.tts.START"
+internal const val STOP_TTS_COMMAND = "com.aryan.reader.tts.STOP"
+internal const val CHANGE_LISTEN_VOICE_COMMAND = "io.github.fpqc.doxa.tts.CHANGE_LISTEN_VOICE"
+internal const val CHANGE_DEVICE_VOICE_COMMAND = "io.github.fpqc.doxa.tts.CHANGE_DEVICE_VOICE"
 
-val CHANGE_SPEAKER_COMMAND: SessionCommand
-    get() = ttsSessionCommand("com.aryan.reader.tts.CHANGE_SPEAKER")
-val FLUSH_PREFETCH_COMMAND: SessionCommand
-    get() = ttsSessionCommand("com.aryan.reader.tts.FLUSH_PREFETCH")
-val CHANGE_TTS_MODE_COMMAND: SessionCommand
-    get() = ttsSessionCommand("com.aryan.reader.tts.CHANGE_MODE")
-val SLICE_CURRENT_AND_RELOAD_COMMAND: SessionCommand
-    get() = ttsSessionCommand("com.aryan.reader.tts.SLICE_AND_RELOAD")
-val SET_PLAYBACK_PARAMS_COMMAND: SessionCommand
-    get() = ttsSessionCommand("com.aryan.reader.tts.SET_PLAYBACK_PARAMS")
-val SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND: SessionCommand
-    get() = ttsSessionCommand("com.aryan.reader.tts.SKIP_TO_PREVIOUS_CHUNK")
-val SKIP_TO_NEXT_TTS_CHUNK_COMMAND: SessionCommand
-    get() = ttsSessionCommand("com.aryan.reader.tts.SKIP_TO_NEXT_CHUNK")
+internal const val CHANGE_SPEAKER_COMMAND = "com.aryan.reader.tts.CHANGE_SPEAKER"
+internal const val FLUSH_PREFETCH_COMMAND = "com.aryan.reader.tts.FLUSH_PREFETCH"
+internal const val CHANGE_TTS_MODE_COMMAND = "com.aryan.reader.tts.CHANGE_MODE"
+internal const val SLICE_CURRENT_AND_RELOAD_COMMAND = "com.aryan.reader.tts.SLICE_AND_RELOAD"
+internal const val SET_PLAYBACK_PARAMS_COMMAND = "com.aryan.reader.tts.SET_PLAYBACK_PARAMS"
+internal const val SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND = "com.aryan.reader.tts.SKIP_TO_PREVIOUS_CHUNK"
+internal const val SKIP_TO_NEXT_TTS_CHUNK_COMMAND = "com.aryan.reader.tts.SKIP_TO_NEXT_CHUNK"
 const val TTS_NOTIFICATION_DIAG_TAG = "TTS_NOTIFICATION_DIAG"
 const val TTS_CHUNK_NAV_DIAG_TAG = "TTS_CHUNK_NAV_DIAG"
 
@@ -114,7 +103,7 @@ const val KEY_TOTAL_CHAPTERS = "KEY_TOTAL_CHAPTERS"
 const val KEY_CONTINUE_SESSION = "KEY_CONTINUE_SESSION"
 const val KEY_BOOK_ID = "KEY_BOOK_ID"
 const val KEY_PAGE_INDEX = "KEY_PAGE_INDEX"
-internal val READER_SYNC_TRANSPORT get() = ttsSessionCommand("com.aryan.reader.tts.READER_SYNC_TRANSPORT")
+internal const val READER_SYNC_TRANSPORT = "com.aryan.reader.tts.READER_SYNC_TRANSPORT"
 internal const val KEY_READER_REQUEST = "reader_request"
 internal const val KEY_START_PAUSED = "KEY_START_PAUSED"
 const val KEY_START_CHUNK_INDEX = "KEY_START_CHUNK_INDEX"
@@ -123,9 +112,11 @@ private const val NO_DEFERRED_TRANSITION_PREFETCH_GENERATION = -1
 
 internal const val MAX_CHUNK_GENERATION_FAILURES = 2
 
-private fun ttsSessionCommand(action: String): SessionCommand {
-    return SessionCommand(action, Bundle.EMPTY)
-}
+// SessionCommand copies its extras into a mutable Bundle. Build one only at the
+// send/advertise boundary. Media3 compares command code and action, ignoring extras.
+internal fun ttsSessionCommand(action: String) = SessionCommand(action, Bundle.EMPTY)
+internal val SessionCommand.ttsAction: String?
+    get() = if (commandCode == SessionCommand.COMMAND_CODE_CUSTOM) customAction else null
 
 internal fun shouldGiveUpTtsChunkGeneration(
     failureCount: Int,
@@ -413,7 +404,7 @@ class TtsPlaybackManager(
         customCommand: SessionCommand,
         args: Bundle
     ): ListenableFuture<SessionResult> {
-        when (customCommand) {
+        when (customCommand.ttsAction) {
             READER_SYNC_TRANSPORT -> {
                 if (program.publication.bookId == args.getString(KEY_BOOK_ID) && _ttsState.value.playbackSource == "READER") {
                     if (args.getBoolean("play")) {

@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.Process
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.SessionCommand
 import io.github.fpqc.doxa.paginatedreader.TimedWord
 import io.github.fpqc.doxa.paginatedreader.TtsChunk
 import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode
@@ -54,19 +55,29 @@ class TtsSessionPresentationTest {
         assertNull(TtsBookMetadata(Bundle.EMPTY).pageIndex)
     }
 
+    @Test fun commandDispatchPreservesMedia3EqualityWithoutSharingExtras() {
+        val start = ttsSessionCommand(START_TTS_COMMAND)
+        start.customExtras.putInt("extra", 1)
+        val other = ttsSessionCommand(START_TTS_COMMAND)
+        assertTrue(other.customExtras.isEmpty)
+        assertEquals(other, start)
+        assertEquals("com.aryan.reader.tts.START", start.ttsAction)
+        assertNull(SessionCommand(SessionCommand.COMMAND_CODE_SESSION_SET_RATING).ttsAction)
+    }
+
     @Test
     fun transportCommandsStayAvailableOutsideTheStateOnlyLayout() {
         assertTrue(presentation.buttonPreferences.isEmpty())
         val button = presentation.layout(TtsState(), emptyList(), null).single()
         assertEquals("com.aryan.reader.tts.STATE_UPDATE", button.sessionCommand?.customAction)
         val external = presentation.allowedCommands(Process.myUid() + 1)
-        assertTrue(external.contains(STOP_TTS_COMMAND))
-        assertTrue(external.contains(FLUSH_PREFETCH_COMMAND))
-        assertTrue(external.contains(SLICE_CURRENT_AND_RELOAD_COMMAND))
-        assertTrue(external.contains(SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND))
-        assertTrue(external.contains(SKIP_TO_NEXT_TTS_CHUNK_COMMAND))
-        assertFalse(external.contains(READER_SYNC_TRANSPORT))
-        assertTrue(presentation.allowedCommands(Process.myUid()).contains(READER_SYNC_TRANSPORT))
+        assertTrue(external.contains(ttsSessionCommand(STOP_TTS_COMMAND)))
+        assertTrue(external.contains(ttsSessionCommand(FLUSH_PREFETCH_COMMAND)))
+        assertTrue(external.contains(ttsSessionCommand(SLICE_CURRENT_AND_RELOAD_COMMAND)))
+        assertTrue(external.contains(ttsSessionCommand(SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND)))
+        assertTrue(external.contains(ttsSessionCommand(SKIP_TO_NEXT_TTS_CHUNK_COMMAND)))
+        assertFalse(external.contains(ttsSessionCommand(READER_SYNC_TRANSPORT)))
+        assertTrue(presentation.allowedCommands(Process.myUid()).contains(ttsSessionCommand(READER_SYNC_TRANSPORT)))
     }
 
     @Test
