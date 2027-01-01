@@ -8,6 +8,17 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SharedPdfReflowTest {
+    @Test
+    fun `ordinary body lines never scan the rest of the paragraph for drop caps`() {
+        val lines = List(512) { index ->
+            line("line $index continues here", baselineY = 10000f - index * 13f, startX = 0f, endX = 600f)
+        }
+        val layout = SharedPdfReflowLineLayout.of(lines, 12f)
+        for (line in lines) {
+            assertEquals(0f, layout.dropCapScaleOf(line) { error("Unexpected paragraph scan") })
+        }
+    }
+
     // --- Header / footer -------------------------------------------------------------------------
 
     @Test
