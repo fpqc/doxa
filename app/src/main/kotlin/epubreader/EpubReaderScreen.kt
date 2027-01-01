@@ -151,7 +151,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1292,10 +1291,6 @@ internal fun EpubReaderHost(
         )
     )
 
-    LaunchedEffect(currentChapterIndex, replacements.signature) {
-        navigation.activeFragmentId = null
-    }
-
     EpubReaderSystemUiController(
         window = window,
         view = view,
@@ -1362,52 +1357,8 @@ internal fun EpubReaderHost(
         }
     }
 
-    var activeSection by remember(paginator, currentRenderMode) { mutableStateOf<ReaderSection?>(null) }
-    LaunchedEffect(paginator, currentRenderMode, isTwoPageSpread, isPagerInitialized) {
-        val book = paginator as? BookPaginator ?: return@LaunchedEffect
-        if (book.layoutSources == null) return@LaunchedEffect
-        val sections = ReaderSections(book)
-        snapshotFlow {
-            val page = if (isNativeVerticalMode) nativeVerticalCurrentPage else viewport.spreadToBookPage(paginatedPagerState.settledPage)
-            val locator = if (isNativeVerticalMode) verticalScrollRequests.nativeEntry?.position ?: viewport.currentNativeVerticalLocator() else null
-            Triple(page to locator, viewport.sectionJump, book.totalPageCount)
-        }.collectLatest { (position, jump, count) ->
-            val (page, sourceLocator) = position
-            if (count <= 0) return@collectLatest
-            if (!isNativeVerticalMode && jump != null && page != jump.first) {
-                viewport.sectionJump = null
-                return@collectLatest
-            }
-            val at = sourceLocator ?: book.getLocatorForPage(page) ?: return@collectLatest
-            activeSection = sections.at(at, jump?.second)
-        }
-    }
-
-    PagerPageEffect(paginatedPagerState, paginator, currentRenderMode) {
-        if (currentRenderMode == RenderMode.PAGINATED && paginator != null && isPagerInitialized &&
-            (paginator as? BookPaginator)?.layoutSources == null) {
-            val chapterIndex = (paginator as? BookPaginator)?.findChapterIndexForPage(viewport.currentSpreadFirstBookPage())
-            if (chapterIndex != null) {
-                val chapterPath = chapters.getOrNull(chapterIndex)?.absPath
-                val relevantAnchors = epubBook.tableOfContents
-                    .filter { it.absolutePath == chapterPath && it.fragmentId != null }
-                    .mapNotNull { it.fragmentId }
-
-                if (relevantAnchors.isNotEmpty()) {
-                    val active = paginator!!.getActiveAnchorForPage(
-                        viewport.currentSpreadFirstBookPage(),
-                        relevantAnchors
-                    )
-                    if (navigation.activeFragmentId != active) {
-                        Timber.tag("FRAG_NAV_DEBUG").d("P-Mode Active Anchor: $active")
-                        navigation.activeFragmentId = active
-                    }
-                } else {
-                    if (navigation.activeFragmentId != null) navigation.activeFragmentId = null
-                }
-            }
-        }
-    }
+    val readingSection = viewport.readingSection(epubBook, replacements.signature)
+    val activeSection = readingSection.section
 
     fun triggerSaveAndExit() {
         readerExit.request(scope, onNavigateBack) {
@@ -1649,7 +1600,7 @@ internal fun EpubReaderHost(
             EpubReaderDrawerSheet(
                 chapters = chapters,
                 tableOfContents = epubBook.tableOfContents,
-                activeFragmentId = activeSection?.marker?.entry?.fragmentId ?: navigation.activeFragmentId,
+                activeFragmentId = readingSection.fragment,
                 readerImages = readerImages,
                 bookmarks = bookmarkIndex.bookmarks,
                 userHighlights = userHighlights,

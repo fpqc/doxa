@@ -179,7 +179,6 @@ internal class EpubReaderNavigationState {
     var chapterToLoadOnSwitch by mutableStateOf<Int?>(null)
     var paginatedReconfigurationAnchor by mutableStateOf<Locator?>(null)
     var isPaginatedReconfigurationRestoring by mutableStateOf(false)
-    var activeFragmentId by mutableStateOf<String?>(null)
 
     var showFormatAdjustmentBars by mutableStateOf(false)
 }

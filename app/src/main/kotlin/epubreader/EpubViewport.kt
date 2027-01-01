@@ -19,7 +19,7 @@ private const val TAG_STABLE_PAGE_NAV = "StablePageNav"
  * A layout can grow while a navigation request is waiting for the target. */
 internal class EpubViewport(
     state: EpubRenderState,
-    private val verticalScrollRequests: EpubReaderVerticalScrollRequests,
+    val verticalScrollRequests: EpubReaderVerticalScrollRequests,
     val paginatedPagerState: PagerState,
     private val paginatedJump: PaginatedJump,
     private val canonicalSpreads: ReadingSpreads,
