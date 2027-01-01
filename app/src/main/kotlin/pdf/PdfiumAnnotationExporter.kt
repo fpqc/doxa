@@ -576,12 +576,17 @@ internal object PdfiumAnnotationExporter {
         val pdfBottom = minOf(top, bottom)
         if (pdfRight <= pdfLeft || pdfTop <= pdfBottom) return null
 
-        return PdfPageBounds(
-            left = pdfLeft / pageWidth,
-            top = (pageHeight - pdfTop) / pageHeight,
-            right = pdfRight / pageWidth,
-            bottom = (pageHeight - pdfBottom) / pageHeight
-        )
+        // Highlight rectangles are in PDF points (y up). Invert the native
+        // display_point_to_mediabox mapping using the already rotated sizes.
+        val w = pageWidth
+        val h = pageHeight
+        return when (pageSize.rotationDegrees) {
+            0 -> PdfPageBounds(pdfLeft / w, (h - pdfTop) / h, pdfRight / w, (h - pdfBottom) / h)
+            90 -> PdfPageBounds(pdfBottom / w, pdfLeft / h, pdfTop / w, pdfRight / h)
+            180 -> PdfPageBounds((w - pdfRight) / w, pdfBottom / h, (w - pdfLeft) / w, pdfTop / h)
+            270 -> PdfPageBounds((w - pdfTop) / w, (h - pdfRight) / h, (w - pdfBottom) / w, (h - pdfLeft) / h)
+            else -> throw IOException("Unsupported PDF page rotation: ${pageSize.rotationDegrees}")
+        }
     }
 
     private fun buildTextRasterOverlays(

@@ -20,6 +20,23 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class PdfiumAnnotationExporterTest {
+    @Test
+    fun `raw highlights use the rotated display axes before native export`() {
+        val mark = PdfUserHighlight(pageIndex = 0, bounds = listOf(RectF(420f, 160f, 540f, 40f)),
+            color = PdfHighlightColor.YELLOW, text = "Mark", range = 0 to 4)
+        for ((size, expected) in listOf(
+            PdfiumPageSize(600, 400, 0) to floatArrayOf(.7f, .6f, .9f, .9f),
+            PdfiumPageSize(400, 600, 90) to floatArrayOf(.1f, .7f, .4f, .9f),
+            PdfiumPageSize(600, 400, 180) to floatArrayOf(.1f, .1f, .3f, .4f),
+            PdfiumPageSize(400, 600, 270) to floatArrayOf(.6f, .1f, .9f, .3f),
+        )) {
+            val payload = PdfiumAnnotationExporter.buildPayload(
+                emptyMap(), emptyList(), listOf(mark), pageSizes = listOf(size)
+            )
+            assertArrayEquals(expected, payload.highlightRects, .0001f)
+        }
+    }
+
 
     @Test
     fun `buildPayload flattens ink annotations and skips unsupported ink and text annotations`() {

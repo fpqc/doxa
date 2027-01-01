@@ -107,17 +107,25 @@ class PdfExportRoundTripTest {
             source.writeBytes(original)
             val box = PdfTextBox("rotated", 0, Rect(.1f, .1f, .9f, .45f),
                 "TTTT", Color.Black, Color.Transparent, .045f)
+            val mark = PdfUserHighlight(pageIndex = 0, bounds = listOf(RectF(420f, 160f, 540f, 40f)),
+                color = PdfHighlightColor.YELLOW, text = "Mark", range = 0 to 4)
             output.outputStream().use { stream ->
                 runBlocking {
                     PdfiumAnnotationExporter.exportAnnotatedPdf(context, Uri.fromFile(source), stream,
-                        null, emptyMap(), textBoxes = listOf(box))
+                        null, emptyMap(), textBoxes = listOf(box), highlights = listOf(mark))
                 }
             }
             check(source.readBytes().contentEquals(original))
             if (InstrumentationRegistry.getArguments().getString("keepFixture") == "true") {
                 output.copyTo(File(context.cacheDir, "rotated-export.pdf"), overwrite = true)
             }
-            check(output.readText(Charsets.ISO_8859_1).contains("(Original note)"))
+            val exported = output.readText(Charsets.ISO_8859_1)
+            check(exported.contains("(Original note)"))
+            val quad = exported.substringAfter("/QuadPoints").substringAfter('[').substringBefore(']')
+                .trim().split(Regex("""\s+""")).map { it.toFloat() }
+            val expected = listOf(420, 160, 540, 160, 420, 40, 540, 40)
+            check(quad.size == expected.size && quad.indices.all { kotlin.math.abs(quad[it] - expected[it]) < .01f })
+
             PdfRenderer(ParcelFileDescriptor.open(output, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
                 renderer.openPage(0).use { page ->
                     check(page.width == 400 && page.height == 600)

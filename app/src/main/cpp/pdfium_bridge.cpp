@@ -1317,7 +1317,11 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_readPageGeometry(
     geometry.reserve(static_cast<size_t>(pageCount) * 3);
     for (int pageIndex = 0; pageIndex < pageCount; pageIndex++) {
         void* page = load_page_func(document, pageIndex);
-        if (!page) continue;
+        // Never shift subsequent page indices when a page cannot be loaded.
+        if (!page) {
+            close_document_func(document);
+            return nullptr;
+        }
         geometry.push_back(static_cast<jint>(std::lround(get_page_width_bridge(page))));
         geometry.push_back(static_cast<jint>(std::lround(get_page_height_bridge(page))));
         geometry.push_back(static_cast<jint>(page_rotation_degrees(page)));
