@@ -4,15 +4,13 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** One cold collection on startup. Keep the gate only, never the inventory. */
 internal class LibraryStartup {
-    private val released = MutableStateFlow(false)
-    val ready = released.asStateFlow()
+    private val released = CompletableDeferred<Unit>()
 
     suspend fun awaitFirstInventory(inventory: Flow<*>) {
         try {
@@ -21,11 +19,11 @@ internal class LibraryStartup {
             // As before, a failed or empty stream cannot strand startup tasks.
         }
         currentCoroutineContext().ensureActive()
-        released.value = true
+        released.complete(Unit)
     }
 
     suspend fun awaitDelay(delayMillis: Long) {
-        ready.first { it }
+        released.await()
         delay(delayMillis)
     }
 }

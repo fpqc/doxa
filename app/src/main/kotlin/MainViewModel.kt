@@ -149,7 +149,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     // The splash can close before startup work is eligible. Neither signal
     // replaces collecting the actual inventory for reconciliation.
     private val libraryStartup = LibraryStartup()
-    val isLibraryReady: StateFlow<Boolean> = libraryStartup.ready
     private val _startupGatePassed = MutableStateFlow(false)
     val startupGatePassed: StateFlow<Boolean> = _startupGatePassed.asStateFlow()
 
@@ -1729,7 +1728,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     fun deleteCustomAppTheme(themeId: String) = changeAppearance(SharedAppAction.CustomAppThemeDeleted(themeId))
 
     companion object {
-        internal const val KEY_SYNCED_FOLDER_URI = "synced_folder_uri"
         internal const val KEY_LAST_FOLDER_SCAN_TIME = "last_folder_scan_time"
         internal const val KEY_PINNED_HOME = "pinned_home_books"
         internal const val KEY_PINNED_LIBRARY = "pinned_library_books"

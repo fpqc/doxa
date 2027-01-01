@@ -46,7 +46,7 @@ class StartupDeferralPolicyTest {
     fun `startup gate is exposed for splash`() {
         val source = readMainViewModelSource()
         assertTrue(source.contains("val startupGatePassed"))
-        assertTrue(source.contains("val isLibraryReady"))
+        assertTrue(source.contains("libraryStartup.awaitFirstInventory(libraryFlow)"))
     }
 
     @Test

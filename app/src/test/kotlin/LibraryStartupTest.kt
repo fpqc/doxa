@@ -18,6 +18,7 @@ import org.junit.Test
 class LibraryStartupTest {
     @Test fun oneCollectionReleasesAllWorkersWithTheirOwnDelays() = runTest {
         val gate = LibraryStartup()
+        val ready = launch { gate.awaitDelay(0) }
         var subscriptions = 0
         val inventory = flow {
             subscriptions++
@@ -29,9 +30,9 @@ class LibraryStartupTest {
         launch { gate.awaitFirstInventory(inventory) }
         val sweep = launch { gate.awaitDelay(2_000) }
         advanceTimeBy(4_000)
-        assertFalse(gate.ready.value)
+        assertFalse(ready.isCompleted)
         runCurrent()
-        assertTrue(gate.ready.value)
+        assertTrue(ready.isCompleted)
         val sync = launch { gate.awaitDelay(2_000) }
         advanceTimeBy(500)
         assertFalse(restore.isCompleted)
@@ -47,19 +48,20 @@ class LibraryStartupTest {
 
     @Test fun timeoutAndFailureRetainTheStartupFallback() = runTest {
         val gate = LibraryStartup()
+        val ready = launch { gate.awaitDelay(0) }
         launch { gate.awaitFirstInventory(flow<Unit> { awaitCancellation() }) }
         advanceTimeBy(10_000)
-        assertFalse(gate.ready.value)
+        assertFalse(ready.isCompleted)
         runCurrent()
-        assertTrue(gate.ready.value)
+        assertTrue(ready.isCompleted)
 
         val failed = LibraryStartup()
         failed.awaitFirstInventory(flow<Unit> { error("DB unavailable") })
-        assertTrue(failed.ready.value)
+        failed.awaitDelay(0)
 
         val interrupted = LibraryStartup()
         interrupted.awaitFirstInventory(flow<Unit> { throw kotlinx.coroutines.CancellationException("DB reset") })
-        assertTrue(interrupted.ready.value)
+        interrupted.awaitDelay(0)
     }
 
     @Test fun clearingTheScopeDoesNotReleaseWork() = runTest {
@@ -69,7 +71,7 @@ class LibraryStartupTest {
         runCurrent()
         loading.cancelAndJoin()
         runCurrent()
-        assertFalse(gate.ready.value)
+        assertTrue(waiting.isActive)
         waiting.cancelAndJoin()
     }
 }
