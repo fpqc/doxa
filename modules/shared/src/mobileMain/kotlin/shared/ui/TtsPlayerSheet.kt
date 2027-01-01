@@ -37,14 +37,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -101,9 +97,7 @@ fun SharedMobileTtsPlayerSheet(
     onListenSourceChange: ((SharedListenAudioSource) -> Unit)? = null,
 ) {
     androidx.compose.runtime.key(item.book.id) {
-        var showMenu by remember { mutableStateOf(false) }
-        var showSpeedDialog by remember { mutableStateOf(false) }
-        var showSleepDialog by remember { mutableStateOf(false) }
+        var dialog by remember { mutableStateOf<ListenDialog?>(null) }
         var panel by remember { mutableStateOf(TtsPlayerPanel.COVER) }
         val isActive = playback.connected && playback.bookId == item.book.id
         val hasNarration = item.hasMediaOverlayNarration
@@ -163,33 +157,10 @@ fun SharedMobileTtsPlayerSheet(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    Box {
-                        IconButton(onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = readerString("content_desc_more_options", "More options"))
-                        }
-                        SharedDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                            if (onOpenVoiceSettings != null && !inOverlayMode) {
-                                DropdownMenuItem(
-                                    text = { Text(readerString("menu_tts_voice_settings", "TTS Voice Settings")) },
-                                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                    onClick = {
-                                        showMenu = false
-                                        onOpenVoiceSettings()
-                                    },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text(readerString("audiobooks_stop_playback", "Stop playback")) },
-                                leadingIcon = { Icon(Icons.Default.Close, contentDescription = null) },
-                                enabled = isActive,
-                                onClick = {
-                                    showMenu = false
-                                    onStopPlayback()
-                                    onDismiss()
-                                },
-                            )
-                        }
-                    }
+                    ListenMenu(
+                        isActive, onStopPlayback, onDismiss,
+                        onOpenVoiceSettings = if (inOverlayMode) null else onOpenVoiceSettings,
+                    )
                 }
 
                 if (hasNarration && onListenSourceChange != null) {
@@ -249,35 +220,17 @@ fun SharedMobileTtsPlayerSheet(
                 TtsTransport(playback, chapterTitles, isActive, inOverlayMode, onSeekChapter, onSeekChunk, onTogglePlayback)
                 TtsDock(
                     playback, isActive, panel, { panel = it },
-                    { showSpeedDialog = true }, { showSleepDialog = true }, onSleepTimer,
+                    { dialog = ListenDialog.SPEED }, { dialog = ListenDialog.TIMER }, onSleepTimer,
                 )
                 Spacer(Modifier.height(20.dp))
             }
             }
         }
 
-        if (showSpeedDialog) {
-            SharedMobileAudiobookSpeedDialog(
-                currentSpeed = playback.speechRate.takeIf { it > 0f } ?: 1f,
-                onSpeedSelected = onSpeedChange,
-                onDismiss = { showSpeedDialog = false },
-            )
-        }
-        if (showSleepDialog) {
-            SharedMobileAudiobookSleepTimerDialog(
-                customDurations = customSleepTimerMinutes,
-                onCustomDurationsChange = onCustomSleepTimerMinutesChange,
-                onDurationSelected = { minutes ->
-                    onSleepTimer(minutes)
-                    showSleepDialog = false
-                },
-                onCancelSleep = {
-                    onSleepTimer(null)
-                    showSleepDialog = false
-                },
-                onDismiss = { showSleepDialog = false },
-            )
-        }
+        ListenDialogs(
+            dialog, playback.speechRate, onSpeedChange,
+            customSleepTimerMinutes, onCustomSleepTimerMinutesChange, onSleepTimer,
+        ) { dialog = null }
     }
 }
 

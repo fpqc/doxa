@@ -56,7 +56,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Sort
@@ -1242,9 +1241,7 @@ fun SharedMobileAudiobookPlayerSheet(
     bookmarks: SharedAudiobookBookmarkControls? = null,
 ) {
     val isActive = playback.connected && playback.bookId == audiobook.bookId
-    var showMenu by remember(audiobook.bookId, isActive) { mutableStateOf(false) }
-    var showSpeedDialog by remember(audiobook.bookId, isActive) { mutableStateOf(false) }
-    var showSleepDialog by remember(audiobook.bookId, isActive) { mutableStateOf(false) }
+    var dialog by remember(audiobook.bookId, isActive) { mutableStateOf<ListenDialog?>(null) }
     var panel by remember(audiobook.bookId) { mutableStateOf(AudiobookPlayerPanel.COVER) }
     val duration = playback.durationMs.takeIf { isActive && it > 0L } ?: audiobook.durationMs
     val position = playback.positionMs.takeIf { isActive && it >= 0L } ?: audiobook.positionMs
@@ -1316,25 +1313,8 @@ fun SharedMobileAudiobookPlayerSheet(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    Box {
-                        IconButton(onClick = { showMenu = true }) {
-                            Icon(
-                                Icons.Default.MoreVert,
-                                contentDescription = readerString("content_desc_more_options", "More options"),
-                            )
-                        }
-                        SharedDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(readerString("audiobooks_stop_playback", "Stop playback")) },
-                                leadingIcon = { Icon(Icons.Default.Close, contentDescription = null) },
-                                enabled = isActive,
-                                onClick = {
-                                    showMenu = false
-                                    onStopPlayback()
-                                    onDismiss()
-                                },
-                            )
-                        }
+                    androidx.compose.runtime.key(audiobook.bookId) {
+                        ListenMenu(isActive, onStopPlayback, onDismiss)
                     }
                 }
 
@@ -1356,7 +1336,7 @@ fun SharedMobileAudiobookPlayerSheet(
                         icon = SpeedIcon,
                         label = audiobookSpeedLabel(playbackSpeed),
                         selected = false,
-                        onClick = { if (isActive) showSpeedDialog = true },
+                        onClick = { if (isActive) dialog = ListenDialog.SPEED },
                     )
                     PlayerDockAction(
                         icon = SharedReaderIcons.Chapters,
@@ -1401,7 +1381,7 @@ fun SharedMobileAudiobookPlayerSheet(
                                 if (sleepTimerActive) {
                                     onSleepTimer(null)
                                 } else {
-                                    showSleepDialog = true
+                                    dialog = ListenDialog.TIMER
                                 }
                             }
                         },
@@ -1412,28 +1392,10 @@ fun SharedMobileAudiobookPlayerSheet(
         }
     }
 
-    if (showSpeedDialog) {
-        SharedMobileAudiobookSpeedDialog(
-            currentSpeed = playback.speed.takeIf { it > 0f } ?: 1f,
-            onSpeedSelected = onSpeedChange,
-            onDismiss = { showSpeedDialog = false },
-        )
-    }
-    if (showSleepDialog) {
-        SharedMobileAudiobookSleepTimerDialog(
-            customDurations = customSleepTimerMinutes,
-            onCustomDurationsChange = onCustomSleepTimerMinutesChange,
-            onDurationSelected = { minutes ->
-                onSleepTimer(minutes)
-                showSleepDialog = false
-            },
-            onCancelSleep = {
-                onSleepTimer(null)
-                showSleepDialog = false
-            },
-            onDismiss = { showSleepDialog = false },
-        )
-    }
+    ListenDialogs(
+        dialog, playbackSpeed, onSpeedChange,
+        customSleepTimerMinutes, onCustomSleepTimerMinutesChange, onSleepTimer,
+    ) { dialog = null }
 }
 
 @Composable
