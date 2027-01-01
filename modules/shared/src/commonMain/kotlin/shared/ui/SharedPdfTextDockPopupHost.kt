@@ -46,7 +46,7 @@ fun SharedPdfTextDockPopupHost(
         return
     }
     // Keep popups non-focusable on mobile: a focusable popup window steals
-    // focus from the hidden rich-text / text-box field, dismissing the IME and
+    // focus from the selected text-box field, dismissing the IME and
     // dropping the dock on phones and tablets. Inner controls (palette taps,
     // spectrum sliders, font rows) still receive touch; the hex field can still
     // gain focus on demand without a focusable window.

@@ -1260,18 +1260,8 @@ internal fun PdfPageRenderer(
                             controller = richTextController.sharedDelegate,
                             pageWidth = staticData.targetWidth.toFloat(),
                             pageHeight = staticData.targetHeight.toFloat(),
-                            isTextEditingEnabled = isPdfRichTextInputEnabled(
-                                isEditMode = isEditMode,
-                                selectedTool = selectedTool,
-                                selectedTextBoxId = selectedTextBoxId,
-                            ),
                             centeringOffsetX = staticData.centeringOffsetX,
                             centeringOffsetY = staticData.centeringOffsetY,
-                            isDarkMode = staticData.isDarkMode,
-                            isScrolling = isScrolling,
-                            // Currently retired: page rich text never handles
-                            // taps on Android (taps create text boxes).
-                            tapHandlingEnabled = false,
                         )
                     }
                 }

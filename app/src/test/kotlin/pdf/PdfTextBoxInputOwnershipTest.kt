@@ -1,32 +1,19 @@
 package io.github.fpqc.doxa.pdf
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PdfTextBoxInputOwnershipTest {
-
     @Test
-    fun selectedLegacyTextBoxDisablesPageRichTextInput() {
-        assertFalse(
-            isPdfRichTextInputEnabled(
-                isEditMode = true,
-                selectedTool = InkType.TEXT,
-                selectedTextBoxId = "box",
-            )
-        )
+    fun onlySelectedBoxCanRequestFocusAndAcceptInputInEditMode() {
+        assertTrue(pdfTextBoxOwnsInput(isEditMode = true, isSelected = true))
+        assertFalse(pdfTextBoxOwnsInput(isEditMode = true, isSelected = false))
     }
 
     @Test
-    fun pageRichTextInputStaysDisabledWhenNoLegacyTextBoxIsSelected() {
-        // Currently retired: page rich text is hidden on Android, text boxes
-        // only (docs/android-page-rich-text-retirement.md). The page editor
-        // never owns the IME, even with no box selected.
-        assertFalse(
-            isPdfRichTextInputEnabled(
-                isEditMode = true,
-                selectedTool = InkType.TEXT,
-                selectedTextBoxId = null,
-            )
-        )
+    fun leavingEditModeReleasesInputEvenIfSelectionPersists() {
+        assertFalse(pdfTextBoxOwnsInput(isEditMode = false, isSelected = true))
+        assertFalse(pdfTextBoxOwnsInput(isEditMode = false, isSelected = false))
     }
 }

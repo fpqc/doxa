@@ -1,99 +1,41 @@
 package io.github.fpqc.doxa.shared.ui
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import io.github.fpqc.doxa.shared.LocalEInkDisplay
 import io.github.fpqc.doxa.shared.pdf.SharedPdfRichLayoutDiag
 import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextController
 import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextLog
-import io.github.fpqc.doxa.shared.pdf.sharedPdfRichTextSelectionBounds
 import io.github.fpqc.doxa.shared.pdf.withoutTrailingSharedPdfPageBreak
 import kotlin.math.roundToInt
 
-@Composable
-fun SharedPdfRichTextHiddenInput(
-    controller: SharedPdfRichTextController,
-    enabled: Boolean,
-    modifier: Modifier = Modifier
-) {
-    if (!enabled) return
-
-    BasicTextField(
-        value = controller.editingValue,
-        onValueChange = controller::onValueChanged,
-        textStyle = TextStyle(
-            color = controller.currentStyle.color,
-            fontSize = controller.currentStyle.fontSize,
-            fontWeight = controller.currentStyle.fontWeight,
-            fontStyle = controller.currentStyle.fontStyle,
-            textDecoration = controller.currentStyle.textDecoration
-        ),
-        modifier = modifier
-            .size(1.dp)
-            .alpha(0f)
-            .clearAndSetSemantics { }
-            .focusRequester(controller.focusRequester)
-            .onKeyEvent { event ->
-                event.type == KeyEventType.KeyDown &&
-                    event.key == Key.Backspace &&
-                    controller.handleBackspaceAtStart()
-            }
-    )
-}
-
+/** Read-only rendering of legacy page text. Each editable text box owns its field. */
 @Composable
 fun SharedPdfRichTextLayer(
     pageIndex: Int,
     controller: SharedPdfRichTextController,
     pageWidth: Float,
     pageHeight: Float,
-    isTextEditingEnabled: Boolean,
     centeringOffsetX: Float = 0f,
     centeringOffsetY: Float = 0f,
-    isDarkMode: Boolean = false,
-    isScrolling: Boolean = false,
-    tapHandlingEnabled: Boolean = true,
-    onPageTapped: (Int) -> Unit = {}
 ) {
-    LaunchedEffect(pageIndex, pageWidth, pageHeight, isTextEditingEnabled) {
+    LaunchedEffect(pageIndex, pageWidth, pageHeight) {
         if (pageWidth <= 0f || pageHeight <= 0f) {
             SharedPdfRichTextLog.d(
-                "ui.layer invalidSize page=$pageIndex size=${pageWidth.richTextUiFloat()}x${pageHeight.richTextUiFloat()} " +
-                    "editing=$isTextEditingEnabled"
+                "ui.layer invalidSize page=$pageIndex size=${pageWidth.richTextUiFloat()}x${pageHeight.richTextUiFloat()}"
             )
         }
     }
@@ -115,19 +57,18 @@ fun SharedPdfRichTextLayer(
         pageIndex,
         pageWidth,
         pageHeight,
-        isTextEditingEnabled,
         controller.activePageIndex,
         pageLayout?.globalStartIndex,
         pageLayout?.globalEndIndex
     ) {
         SharedPdfRichTextLog.d(
             "ui.layer page=$pageIndex size=${pageWidth.richTextUiFloat()}x${pageHeight.richTextUiFloat()} " +
-                "editing=$isTextEditingEnabled activePage=${controller.activePageIndex} " +
+                "activePage=${controller.activePageIndex} " +
                 "layout=${pageLayout?.globalStartIndex}-${pageLayout?.globalEndIndex} " +
                 "visibleLen=${pageLayout?.visibleText?.length ?: 0}"
         )
         SharedPdfRichLayoutDiag.d(
-            "layer.render page=$pageIndex editing=$isTextEditingEnabled " +
+            "layer.render page=$pageIndex " +
                 "active=${controller.activePageIndex} hasLayout=${pageLayout != null} " +
                 "global=${pageLayout?.globalStartIndex}-${pageLayout?.globalEndIndex} " +
                 "visibleLen=${pageLayout?.visibleText?.length ?: 0} " +
@@ -153,23 +94,6 @@ fun SharedPdfRichTextLayer(
             }
             .size(editorWidthDp, editorHeightDp)
             .graphicsLayer()
-            .then(
-                if (isTextEditingEnabled && tapHandlingEnabled) {
-                    Modifier.pointerInput(pageIndex) {
-                        detectTapGestures { tapOffset ->
-                            SharedPdfRichTextLog.d(
-                                "ui.layer.tap page=$pageIndex offset=${tapOffset.richTextUiOffsetSummary()} " +
-                                    "editor=${editorWidth.richTextUiFloat()}x${editorHeight.richTextUiFloat()} " +
-                                    "activePage=${controller.activePageIndex} hasLayout=${pageLayout != null}"
-                            )
-                            onPageTapped(pageIndex)
-                            controller.handleTapOnPage(pageIndex, tapOffset)
-                        }
-                    }
-                } else {
-                    Modifier
-                }
-            )
     ) {
         val textToRender = if (controller.activePageIndex == pageIndex) {
             controller.localTextFieldValue.annotatedString
@@ -253,7 +177,7 @@ fun SharedPdfRichTextLayer(
                 if (src.length > limit) append("...")
             }
             SharedPdfRichLayoutDiag.d(
-                "measure page=$pageIndex editing=$isTextEditingEnabled " +
+                "measure page=$pageIndex " +
                     "active=${controller.activePageIndex} " +
                     "src=${if (controller.activePageIndex == pageIndex) "local" else "layout"} " +
                     "len=${textToRender.length} newlines=${textToRender.text.count { it == '\n' }} " +
@@ -275,57 +199,6 @@ fun SharedPdfRichTextLayer(
         Canvas(modifier = Modifier.fillMaxSize()) {
             measureResult.multiParagraph.paint(drawContext.canvas)
         }
-
-        if (isTextEditingEnabled && controller.activePageIndex == pageIndex) {
-            val selection = controller.editingValue.selection
-
-            sharedPdfRichTextSelectionBounds(
-                selectionStart = selection.start,
-                selectionEnd = selection.end,
-                textLength = textToRender.length
-            )?.let { (localStart, localEnd) ->
-                val selectionPath = measureResult.getPathForRange(localStart, localEnd)
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawPath(selectionPath, Color(0xFFB3D7FF).copy(alpha = 0.5f))
-                }
-            }
-
-            if (selection.collapsed && controller.isCursorVisible) {
-                val localStart = selection.start.coerceIn(0, textToRender.length)
-                // A blinking caret is a repaint twice a second, forever. On an e-ink panel
-                // it sits on screen solid instead: the caret marks an insertion point, and
-                // the insertion point does not need to flash to do that.
-                val alpha = if (isScrolling || LocalEInkDisplay.current.enabled) {
-                    1f
-                } else {
-                    val infiniteTransition = rememberInfiniteTransition(label = "pdfRichCursor")
-                    infiniteTransition.animateFloat(
-                        initialValue = 1f,
-                        targetValue = 0f,
-                        animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse),
-                        label = "pdfRichCursorAlpha"
-                    ).value
-                }
-                val cursorRect = measureResult.getCursorRect(localStart)
-                val styleFontSize = controller.currentStyle.fontSize
-                val cursorHeight = if (styleFontSize.isSpecified) {
-                    with(density) { styleFontSize.toPx() } * 1.2f
-                } else {
-                    cursorRect.height
-                }
-                val centerY = cursorRect.center.y
-                val cursorColor = if (isDarkMode) Color.White else Color.Black
-
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawLine(
-                        color = cursorColor.copy(alpha = alpha),
-                        start = Offset(cursorRect.left, centerY - cursorHeight / 2f),
-                        end = Offset(cursorRect.left, centerY + cursorHeight / 2f),
-                        strokeWidth = 2.dp.toPx()
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -336,8 +209,4 @@ private fun Float.richTextUiFloat(): String {
     } else {
         toString()
     }
-}
-
-private fun Offset.richTextUiOffsetSummary(): String {
-    return "(${x.richTextUiFloat()},${y.richTextUiFloat()})"
 }

@@ -68,15 +68,7 @@ import java.io.File
 
 const val PAGE_BREAK_CHAR = SHARED_PDF_PAGE_BREAK_CHAR
 
-/**
- * Currently retired: the flowing page (word-like) editor is hidden on
- * Android and text boxes are the only text annotation. The controller below
- * is kept for loading/rendering/exporting legacy page text and for the
- * one-tap legacy converter — editing entry points are deprecated, not
- * deleted. See docs/android-page-rich-text-retirement.md.
- */
-const val ENABLE_PAGE_RICH_TEXT = false
-
+// Retained for rendering, conversion and export of existing page text.
 private const val RETIRED_PAGE_RICH_TEXT =
     "Currently retired: page rich text is hidden on Android, text boxes only."
 

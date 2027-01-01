@@ -190,18 +190,8 @@ data class TextBoxPendingSelection(
     val token: Long,
 )
 
-/** A selected legacy text box owns the IME instead of the page rich-text editor. */
-internal fun isPdfRichTextInputEnabled(
-    isEditMode: Boolean,
-    selectedTool: InkType,
-    selectedTextBoxId: String?,
-): Boolean {
-    // Currently retired: page rich text is hidden on Android, text boxes only
-    // (docs/android-page-rich-text-retirement.md). The page editor never owns
-    // the IME; a selected box owns its own field. Kept (not deleted) so
-    // re-enabling is a one-line change via ENABLE_PAGE_RICH_TEXT.
-    return false
-}
+internal fun pdfTextBoxOwnsInput(isEditMode: Boolean, isSelected: Boolean): Boolean =
+    isEditMode && isSelected
 
 // Eagerly consumes pointer events so parent scaled pan/zoom gestures don't intercept it
 suspend fun PointerInputScope.detectEagerDragGestures(
@@ -300,7 +290,7 @@ fun ResizableTextBox(
 
     var isDraggingOrResizing by remember { mutableStateOf(false) }
     var isTextFieldFocused by remember { mutableStateOf(false) }
-    val isTextInputEnabled = isEditMode && isSelected
+    val isTextInputEnabled = pdfTextBoxOwnsInput(isEditMode, isSelected)
 
     val fontFamily = remember(box.fontPath, box.fontName) {
         Timber.tag("PdfFontDebug").d("Rendering Box ${box.id}: FontPath=${box.fontPath}, FontName=${box.fontName}")
@@ -499,7 +489,7 @@ fun ResizableTextBox(
                 "editMode=$isEditMode enabled=$isTextInputEnabled focused=$isTextFieldFocused " +
                 "textLength=${box.text.length}"
         )
-        if (isSelected && isEditMode) {
+        if (isTextInputEnabled) {
             val requestResult = runCatching { focusRequester.requestFocus() }
             Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
                 "event=request_focus id=${box.id} page=${box.pageIndex} reason=selection_or_style " +
@@ -756,7 +746,7 @@ fun ResizableTextBox(
                         }
                     ),
                     cursorBrush = SolidColor(if (isDarkMode) Color.White else MaterialTheme.colorScheme.primary),
-                    enabled = isEditMode && isSelected,
+                    enabled = isTextInputEnabled,
                     readOnly = !isEditMode
                 )
             }
