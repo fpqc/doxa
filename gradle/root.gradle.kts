@@ -44,7 +44,6 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
             "app/src/main/kotlin/paginatedreader/NativeVerticalReaderScreen.kt" to 3_252,
             "app/src/main/kotlin/paginatedreader/PaginatedReaderContent.kt" to 3_025,
             "app/src/main/kotlin/tts/TtsPlaybackManager.kt" to 2_350,
-            "modules/shared/src/mobileMain/kotlin/shared/ui/SharedMobileLibraryScreens.kt" to 3_114,
             "modules/shared/src/mobileMain/kotlin/shared/ui/SharedMobileAudiobooksUi.kt" to 2_977,
             "modules/shared/src/commonMain/kotlin/shared/pdf/SharedPdfRichText.kt" to 2_702,
             "app/src/main/kotlin/paginatedreader/Paginator.kt" to 2_440,
