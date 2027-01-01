@@ -144,6 +144,21 @@ internal class PdfPageMotion(slotCoordinates: MutableState<LayoutCoordinates?>) 
     var isPaginationPageGestureActive by mutableStateOf(false)
     var isPageTileRenderIdleCooldownActive by mutableStateOf(false)
     var paginationPanFlingJob by mutableStateOf<Job?>(null)
+        private set
+
+    fun cancelFling() {
+        paginationPanFlingJob?.cancel()
+        paginationPanFlingJob = null
+    }
+
+    fun trackFling(job: Job) {
+        paginationPanFlingJob = job
+        job.invokeOnCompletion {
+            // A cancelled fling can finish after the next gesture launches its own.
+            if (paginationPanFlingJob === job) paginationPanFlingJob = null
+        }
+    }
+
     var eraserPosition by mutableStateOf<Offset?>(null)
 }
 

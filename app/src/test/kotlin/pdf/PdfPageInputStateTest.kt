@@ -73,6 +73,48 @@ class PdfPageInputStateTest {
     }
 
     @Test
+    fun oldFlingCompletionCannotDropItsSuccessor() = runTest {
+        val motion = PdfPageMotion(mutableStateOf(null))
+        val first = launch { awaitCancellation() }
+        motion.trackFling(first)
+        motion.cancelFling()
+        val next = launch { awaitCancellation() }
+        motion.trackFling(next)
+        first.join()
+        assertTrue(motion.paginationPanFlingJob === next)
+        next.cancelAndJoin()
+        assertNull(motion.paginationPanFlingJob)
+        motion.trackFling(next)
+        assertNull(motion.paginationPanFlingJob)
+    }
+
+    @Test
+    fun pinchPreservesPivotAndClampsWhenReturningToBaseScale() {
+        val camera = PdfPageCamera(1f to Offset.Zero)
+        val raster = PdfPageRaster("pinch").apply {
+            actualBitmapWidthPx = 400
+            actualBitmapHeightPx = 300
+        }
+        val viewport = androidx.compose.ui.unit.IntSize(400, 300)
+        camera.pinch(raster, viewport, Offset(210f, 130f), 2f, Offset(2f, 1f))
+        assertEquals(Offset(-8f, 21f), camera.offset)
+        camera.pinch(raster, viewport, Offset.Zero, .25f, Offset(200f, 100f))
+        assertEquals(1f, camera.scale)
+        assertEquals(Offset.Zero, camera.offset)
+    }
+
+    @Test
+    fun holdDoesNotClaimMotionAndOnlyEligibleContactsTurn() {
+        val horizontal = Offset(20f, 0f)
+        assertEquals(PdfPanMode.Pending, pdfPanMode(1, true, false, 1f, Offset.Zero, 8f))
+        assertEquals(PdfPanMode.Pending, pdfPanMode(3, false, false, 1f, horizontal, 8f))
+        assertEquals(PdfPanMode.Pending, pdfPanMode(2, false, false, 1f, horizontal, 8f))
+        assertEquals(PdfPanMode.Turn, pdfPanMode(2, false, true, 1f, horizontal, 8f))
+        assertEquals(PdfPanMode.Pan, pdfPanMode(2, true, true, 1f, horizontal, 8f))
+        assertEquals(PdfPanMode.Pinch, pdfPanMode(2, true, true, 1.2f, horizontal, 8f))
+    }
+
+    @Test
     fun invalidOrAbortedPressLeavesNoLiveHandle() {
         for (result in listOf(
             null,

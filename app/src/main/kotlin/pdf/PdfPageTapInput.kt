@@ -355,8 +355,7 @@ internal fun Modifier.pdfTapInput(
                 )
                 camera.isOneHandZooming = true
                 if (isZoomEnabled && !isVerticalScroll && !isScrollLocked && raster.actualBitmapWidthPx > 0) {
-                    motion.paginationPanFlingJob?.cancel()
-                    motion.paginationPanFlingJob = null
+                    motion.cancelFling()
                     oneHandZoomStartScale = latestScale
                     oneHandZoomStartOffset = latestOffset
                 } else if (isVerticalScroll && !isScrollLocked) {
