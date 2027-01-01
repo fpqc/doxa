@@ -16,6 +16,27 @@ import org.junit.Test
  */
 @UnstableApi
 class TtsCompletionCountTest {
+    @Test fun onlyContinuationCarriesThePreviousEventAndText() {
+        val state = MutableStateFlow(TtsState(
+            currentText = "last", sessionFinished = true, completionCount = 4, completionRequest = 8,
+        ))
+        val program = SpeechProgram(state, TtsMode.BASE)
+        val metadata = TtsBookMetadata("book", "Title", "Chapter", chapterIndex = 1, totalChapters = 4, pageIndex = 2)
+        val units = listOf(TtsChunk("line", "cfi", 0))
+        program.begin(units, metadata, TtsMode.CLOUD, "voice", "AUDIOBOOK_TTS", continuation = true)
+        assertSame(metadata, program.publication)
+        assertEquals(TtsState(
+            isLoading = true, bookId = "book", bookTitle = "Title", chapterTitle = "Chapter",
+            chapterIndex = 1, totalChapters = 4, pageIndex = 2, totalChunks = 1, bookProgressPercent = 25,
+            speakerId = "voice", playbackSource = "AUDIOBOOK_TTS", ttsMode = "CLOUD",
+            currentText = "last", completionCount = 4, completionRequest = 8,
+        ), state.value)
+        program.begin(units, TtsBookMetadata(), TtsMode.BASE, "other", "READER", continuation = false)
+        assertEquals(TtsState(
+            isLoading = true, totalChunks = 1, speakerId = "other", playbackSource = "READER", ttsMode = "BASE",
+        ), state.value)
+    }
+
     @Test fun generatedAndDeviceCompletionShareOneCursorAndEvent() {
         for (mode in TtsMode.entries) {
             val state = MutableStateFlow(TtsState(

@@ -43,6 +43,16 @@ internal class TtsBookMetadata(
     val totalChapters: Int? = null,
     val pageIndex: Int? = null,
 ) {
+    constructor(args: Bundle) : this(
+        bookId = args.getString(KEY_BOOK_ID),
+        bookTitle = args.getString(KEY_BOOK_TITLE),
+        chapterTitle = args.getString(KEY_CHAPTER_TITLE),
+        coverImageUri = args.getString(KEY_COVER_IMAGE_URI),
+        chapterIndex = args.getInt(KEY_CHAPTER_INDEX, -1).takeIf { it >= 0 },
+        totalChapters = args.getInt(KEY_TOTAL_CHAPTERS, -1).takeIf { it > 0 },
+        pageIndex = args.getInt(KEY_PAGE_INDEX, -1).takeIf { it >= 0 },
+    )
+
     fun progress(textChunks: List<TtsChunk>, chunkIndex: Int): Int? {
         if (textChunks is StartingSpeech) return null
         if (textChunks.firstOrNull()?.sentenceId != null) {

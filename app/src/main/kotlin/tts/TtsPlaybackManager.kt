@@ -271,15 +271,17 @@ class TtsPlaybackManager(
         handleStartTts(
             chunks = content.chunks,
             speakerId = speakerId,
-            bookId = book.bookId,
-            // Canonical cache titles (same strings the Reader TTS path uses)
-            // so identical chunks share cloud cache files across surfaces.
-            bookTitle = book.cacheTitle,
-            chapterTitle = content.chapter.cacheTitle,
-            coverImageUri = book.coverPath?.let { File(it).toURI().toString() },
-            chapterIndex = content.chapter.index,
-            totalChapters = book.chapters.size,
-            pageIndex = if (book.type == io.github.fpqc.doxa.FileType.PDF) content.chapter.index else null,
+            publication = TtsBookMetadata(
+                bookId = book.bookId,
+                // Canonical cache titles (same strings the Reader TTS path uses)
+                // so identical chunks share cloud cache files across surfaces.
+                bookTitle = book.cacheTitle,
+                chapterTitle = content.chapter.cacheTitle,
+                coverImageUri = book.coverPath?.let { File(it).toURI().toString() },
+                chapterIndex = content.chapter.index,
+                totalChapters = book.chapters.size,
+                pageIndex = if (book.type == io.github.fpqc.doxa.FileType.PDF) content.chapter.index else null,
+            ),
             startChunkIndex = startChunkIndex,
             ttsMode = ttsMode,
             playbackSource = TTS_PLAYBACK_SOURCE_AUDIOBOOK,
@@ -418,7 +420,7 @@ class TtsPlaybackManager(
                 if (program.publication.bookId == args.getString(KEY_BOOK_ID) && _ttsState.value.playbackSource == "READER") {
                     if (args.getBoolean("play")) {
                         if (ReaderSpeechRequests.valid(args.getLong(KEY_READER_REQUEST)) &&
-                            !readerSuppressesPlayback() && !device.interrupted) {
+                            !program.readerSuppressesPlayback() && !device.interrupted) {
                             playFromTransport()
                         }
                     } else pauseFromTransport()
@@ -431,25 +433,17 @@ class TtsPlaybackManager(
                 }
                 val chunks = args.speechInput?.units?.takeIf { it.isNotEmpty() }
                     ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
-                Timber.d("TtsService: START command received. Size: ${chunks.size}")
-                Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
-                    "START command received. chunks=${chunks.size}, continueSession=${args.getBoolean(KEY_CONTINUE_SESSION, false)}, source=${args.getString(KEY_PLAYBACK_SOURCE)}, mode=${args.getString(KEY_TTS_MODE)}, chapterIndex=${args.getInt(KEY_CHAPTER_INDEX, -1)}, totalChapters=${args.getInt(KEY_TOTAL_CHAPTERS, -1)}"
-                )
-                val speakerId = args.getString(KEY_SPEAKER_ID, DEFAULT_SPEAKER_ID)
-                val bookTitle = args.getString(KEY_BOOK_TITLE)
-                val chapterTitle = args.getString(KEY_CHAPTER_TITLE)
-                val coverImageUri = args.getString(KEY_COVER_IMAGE_URI)
-                val chapterIndex = args.getInt(KEY_CHAPTER_INDEX, -1).takeIf { it >= 0 }
-                val totalChapters = args.getInt(KEY_TOTAL_CHAPTERS, -1).takeIf { it > 0 }
-                val bookId = args.getString(KEY_BOOK_ID)
-                val pageIndex = args.getInt(KEY_PAGE_INDEX, -1).takeIf { it >= 0 }
-                val startChunkIndex = args.getInt(KEY_START_CHUNK_INDEX, 0)
-                val ttsModeName = args.getString(KEY_TTS_MODE, TtsMode.CLOUD.name)
-                val playbackSource = args.getString(KEY_PLAYBACK_SOURCE)
-                val ttsMode = resolveTtsModeForCurrentBuild(appContext, ttsModeName)
-
+                val mode = resolveTtsModeForCurrentBuild(appContext, args.getString(KEY_TTS_MODE, TtsMode.CLOUD.name))
                 onReaderStart()
-                handleStartTts(chunks, speakerId, bookId, bookTitle, chapterTitle, coverImageUri, chapterIndex, totalChapters, pageIndex, startChunkIndex, ttsMode, playbackSource, args)
+                handleStartTts(
+                    chunks = chunks,
+                    speakerId = args.getString(KEY_SPEAKER_ID, DEFAULT_SPEAKER_ID),
+                    publication = TtsBookMetadata(args),
+                    startChunkIndex = args.getInt(KEY_START_CHUNK_INDEX, 0),
+                    ttsMode = mode,
+                    playbackSource = args.getString(KEY_PLAYBACK_SOURCE),
+                    args = args,
+                )
             }
             STOP_TTS_COMMAND -> {
                 notifyReaderStop()
@@ -565,7 +559,6 @@ class TtsPlaybackManager(
         program.visibleReader()?.interruption(false)
     }
 
-    fun readerSuppressesPlayback() = program.readerSuppressesPlayback()
     fun readerConsumesPlay() = program.visibleReader()?.externalPlay() == true
     fun notifyReaderPause() = program.notifyReaderPause()
 
@@ -605,7 +598,7 @@ class TtsPlaybackManager(
      */
     fun isActivelySpeaking(): Boolean {
         val state = _ttsState.value
-        return state.isPlaying || state.isLoading || localIsPlaying()
+        return state.isPlaying || state.isLoading
     }
 
     private fun canSkipTtsChunk(direction: Int): Boolean {
@@ -673,7 +666,7 @@ class TtsPlaybackManager(
                     if (cause == null && generated.contains(target)) {
                         playlist.insertReady(target, generation)
                         if (playlist.seek(target, generation)) {
-                            val play = resume && !readerSuppressesPlayback()
+                            val play = resume && !program.readerSuppressesPlayback()
                             player.playWhenReady = play
                             if (play) player.play()
                             _ttsState.update { it.copy(isLoading = false, isPlaying = play) }
@@ -694,7 +687,7 @@ class TtsPlaybackManager(
         publishCloudTarget(target, loading = !skip.reusable)
         if (skip.reusable && playlist.seek(target, generation)) {
             prefetchNextChunkAudio(target, generation)
-            player.playWhenReady = resume && !readerSuppressesPlayback()
+            player.playWhenReady = resume && !program.readerSuppressesPlayback()
             return
         }
         if (skip.reusable) publishCloudTarget(target, loading = true)
@@ -801,7 +794,7 @@ class TtsPlaybackManager(
             state.playbackSource, state.sessionFinished,
             state.currentChunkIndex.takeIf { it >= 0 } ?: preparingIndex, program.chunks.size,
             state.isPlaying, if (local) state.isLoading else player.playWhenReady || (state.isLoading && preparingPlay),
-            readerSuppressesPlayback() || device.interrupted, listen,
+            program.readerSuppressesPlayback() || device.interrupted, listen,
         ) ?: return
         val index = restart.index
         program.dispatch?.onFence = if (program.mode == TtsMode.CLOUD) ::fenceCloudSpeech else null
@@ -835,13 +828,7 @@ class TtsPlaybackManager(
     private fun handleStartTts(
         chunks: List<TtsChunk>,
         speakerId: String,
-        bookId: String?,
-        bookTitle: String?,
-        chapterTitle: String?,
-        coverImageUri: String?,
-        chapterIndex: Int?,
-        totalChapters: Int?,
-        pageIndex: Int?,
+        publication: TtsBookMetadata,
         startChunkIndex: Int,
         ttsMode: TtsMode,
         playbackSource: String?,
@@ -852,7 +839,7 @@ class TtsPlaybackManager(
             Timber.tag(TTS_NOTIFICATION_DIAG_TAG).w("handleStartTts aborted because chunks is empty.")
             return
         }
-        ReaderSpeechRequests.sessionStarting(bookId, playbackSource, args.containsKey(KEY_READER_REQUEST))
+        ReaderSpeechRequests.sessionStarting(publication.bookId, playbackSource, args.containsKey(KEY_READER_REQUEST))
         if (!args.getBoolean(KEY_START_PAUSED, false)) {
             MediaButtonRouting.recordPlaybackService(appContext, TtsService::class.java.name)
         }
@@ -871,7 +858,7 @@ class TtsPlaybackManager(
         }
 
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
-            "handleStartTts. continueSession=$continueSession, chunks=${chunks.size}, startChunkIndex=$startChunkIndex, book='${bookTitle.orEmpty().take(60)}', chapter='${chapterTitle.orEmpty().take(60)}', chapterIndex=$chapterIndex, totalChapters=$totalChapters, mode=$ttsMode, playbackSource=$playbackSource"
+            "handleStartTts. continueSession=$continueSession, chunks=${chunks.size}, startChunkIndex=$startChunkIndex, book='${publication.bookTitle.orEmpty().take(60)}', chapter='${publication.chapterTitle.orEmpty().take(60)}', chapterIndex=${publication.chapterIndex}, totalChapters=${publication.totalChapters}, mode=$ttsMode, playbackSource=$playbackSource"
         )
 
         if (!continueSession) {
@@ -885,43 +872,12 @@ class TtsPlaybackManager(
             "start-session",
             "chunks=${chunks.size} startChunk=$startChunkIndex resolvedStart=${resolveTtsStartChunkIndex(startChunkIndex, chunks.size)} continueSession=$continueSession generation=$startGeneration"
         )
-        onPlaybackSessionPreparing(bookTitle, chapterTitle, continueSession)
+        onPlaybackSessionPreparing(publication.bookTitle, publication.chapterTitle, continueSession)
 
-        val effectiveSpeakerId = normalizeTtsSpeakerId(speakerId)
-
-        program.chunks = chunks
-        program.dispatch = if (playbackSource == "READER") SpeechDispatch.forStream(bookId, chunks)?.also {
-            if (ttsMode == TtsMode.CLOUD) it.onFence = ::fenceCloudSpeech
-        } else null
-        currentSpeakerId = effectiveSpeakerId
-        program.mode = ttsMode
-        program.publication = TtsBookMetadata(
-            bookId, bookTitle, chapterTitle, coverImageUri, chapterIndex, totalChapters, pageIndex,
-        )
-
-        val previousState = _ttsState.value
-        _ttsState.value = TtsState(
-            isLoading = true,
-            bookId = bookId,
-            bookTitle = bookTitle,
-            chapterTitle = chapterTitle,
-            chapterIndex = chapterIndex,
-            totalChapters = totalChapters,
-            pageIndex = pageIndex,
-            currentChunkIndex = -1,
-            totalChunks = chunks.size,
-            bookProgressPercent = calculateBookProgressPercent(-1),
-            speakerId = effectiveSpeakerId,
-            playbackSource = playbackSource,
-            ttsMode = ttsMode.name,
-            currentText = if (continueSession) previousState.currentText else null,
-            // A chapter continuation keeps the event count alive so the hand-off that started
-            // this session is not replayed; a fresh session starts a new count so a finished
-            // session from another book can never advance this one.
-            bookStream = chunks.first().sentenceId != null,
-            completionCount = if (continueSession) previousState.completionCount else 0L,
-            completionRequest = if (continueSession) previousState.completionRequest else null,
-        )
+        currentSpeakerId = normalizeTtsSpeakerId(speakerId)
+        val stream = if (playbackSource == "READER") SpeechDispatch.forStream(publication.bookId, chunks) else null
+        if (ttsMode == TtsMode.CLOUD) stream?.onFence = ::fenceCloudSpeech
+        program.begin(chunks, publication, ttsMode, currentSpeakerId, playbackSource, continueSession, stream)
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
             "TTS state set to loading. bookProgress=${_ttsState.value.bookProgressPercent}, currentTextRetained=${_ttsState.value.currentText != null}"
         )
@@ -932,7 +888,7 @@ class TtsPlaybackManager(
         }
 
         val resolvedStartChunkIndex = resolveTtsStartChunkIndex(startChunkIndex, chunks.size)
-        val startPaused = args.getBoolean(KEY_START_PAUSED, false) || readerSuppressesPlayback()
+        val startPaused = args.getBoolean(KEY_START_PAUSED, false) || program.readerSuppressesPlayback()
         preparingIndex = resolvedStartChunkIndex
         preparingPlay = !startPaused
         if (ttsMode == TtsMode.BASE) {
@@ -1049,7 +1005,7 @@ class TtsPlaybackManager(
             )
             player.setMediaItem(mediaItem)
             player.prepare()
-            val shouldPlay = playWhenReady && !readerSuppressesPlayback() &&
+            val shouldPlay = playWhenReady && !program.readerSuppressesPlayback() &&
                 readerRequest?.let(ReaderSpeechRequests::valid) != false
             player.playWhenReady = shouldPlay
             program.notifyReaderReady()
@@ -1292,7 +1248,7 @@ class TtsPlaybackManager(
             if (index != resolveNextPlayableTtsChunkIndex(active, program.chunks.size)) return@prefetch
             if (player.playbackState == Player.STATE_ENDED && player.playWhenReady) {
                 logChunkNavMain("prefetch-ended-immediate-next", "currentChunk=$active targetChunk=$index")
-                if (playlist.seek(index, generation) && !readerSuppressesPlayback()) player.play()
+                if (playlist.seek(index, generation) && !program.readerSuppressesPlayback()) player.play()
             } else if (wasLoading) {
                 _ttsState.update { it.copy(isLoading = false) }
             }

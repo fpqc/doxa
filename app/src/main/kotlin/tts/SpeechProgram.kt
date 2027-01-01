@@ -61,6 +61,41 @@ internal class SpeechProgram(
 
     var readerLoadRequest: Long? = null
 
+    fun begin(
+        units: List<TtsChunk>,
+        metadata: TtsBookMetadata,
+        output: TtsMode,
+        speakerId: String,
+        playbackSource: String?,
+        continuation: Boolean,
+        stream: SpeechDispatch? = null,
+    ) {
+        chunks = units
+        mode = output
+        publication = metadata
+        dispatch = stream
+        // A continuation carries its last event forward so a watcher cannot replay the handoff.
+        val previous = state.value.takeIf { continuation }
+        state.value = TtsPlaybackManager.TtsState(
+            isLoading = true,
+            bookId = metadata.bookId,
+            bookTitle = metadata.bookTitle,
+            chapterTitle = metadata.chapterTitle,
+            chapterIndex = metadata.chapterIndex,
+            totalChapters = metadata.totalChapters,
+            pageIndex = metadata.pageIndex,
+            totalChunks = units.size,
+            bookProgressPercent = metadata.progress(units, -1),
+            speakerId = speakerId,
+            playbackSource = playbackSource,
+            ttsMode = output.name,
+            currentText = previous?.currentText,
+            bookStream = units.first().sentenceId != null,
+            completionCount = previous?.completionCount ?: 0L,
+            completionRequest = previous?.completionRequest,
+        )
+    }
+
     val awaitingFirstChunk get() = state.value.let { it.isLoading && it.currentChunkIndex == -1 }
 
     /** Ignore a late end from the retired player while its replacement has no cursor. */

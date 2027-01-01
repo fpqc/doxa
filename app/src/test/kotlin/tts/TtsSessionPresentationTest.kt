@@ -3,6 +3,7 @@ package io.github.fpqc.doxa.tts
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
 import android.os.Process
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -30,6 +31,28 @@ class TtsSessionPresentationTest {
     private val context: Context = RuntimeEnvironment.getApplication()
     private val presentation = TtsSessionPresentation(context)
     private val chunks = List(10) { TtsChunk("line $it", "cfi-$it", it * 10) }
+
+    @Test fun readerCommandKeepsZeroBasedPositionsButDropsUnknownCounts() {
+        val args = Bundle().apply {
+            putString(KEY_BOOK_ID, "bk")
+            putString(KEY_BOOK_TITLE, "Title")
+            putString(KEY_CHAPTER_TITLE, "First")
+            putString(KEY_COVER_IMAGE_URI, "file:///cover.jpg")
+            putInt(KEY_CHAPTER_INDEX, 0)
+            putInt(KEY_TOTAL_CHAPTERS, 0)
+            putInt(KEY_PAGE_INDEX, 0)
+        }
+        val metadata = TtsBookMetadata(args)
+        assertEquals("bk", metadata.bookId)
+        assertEquals("Title", metadata.bookTitle)
+        assertEquals("First", metadata.chapterTitle)
+        assertEquals("file:///cover.jpg", metadata.coverImageUri)
+        assertEquals(0, metadata.chapterIndex)
+        assertEquals(0, metadata.pageIndex)
+        assertNull(metadata.totalChapters)
+        assertNull(TtsBookMetadata(Bundle.EMPTY).chapterIndex)
+        assertNull(TtsBookMetadata(Bundle.EMPTY).pageIndex)
+    }
 
     @Test
     fun transportCommandsStayAvailableOutsideTheStateOnlyLayout() {
