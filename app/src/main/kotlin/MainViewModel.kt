@@ -108,16 +108,6 @@ import java.util.UUID
 import android.os.Bundle
 import java.util.concurrent.CancellationException
 
-/**
- * Result of checking a folder-backed book before opening it. A malformed or
- * unregistered app-private URI is deliberately not treated as a missing file:
- * deleting the library row would hide an account/path-integrity problem.
- */
-private data class FolderBookLocation(
-    val uri: Uri?,
-    val canConfirmMissing: Boolean,
-)
-
 @kotlin.OptIn(ExperimentalSerializationApi::class)
 @UnstableApi
 open class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -1506,21 +1496,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         viewModelScope.launch {
-            val location = withContext(Dispatchers.IO) { resolveFolderBookLocation(item) }
+            val uri = withContext(Dispatchers.IO) { resolveFolderBookLocation(item) }
             if (!lookup.isCurrent()) return@launch
-            when {
-                location.uri == null && location.canConfirmMissing -> {
-                    Timber.tag("FolderSync").i("LazyCleanup: File ${item.displayName} missing. Removing.")
-                    bookStore.deleteFilePermanently(listOf(item.bookId))
-                    if (lookup.isCurrent()) showBanner(appContext.getString(R.string.banner_file_deleted_from_folder))
-                }
-                location.uri == null -> {
-                    Timber.tag(CLOUD_FOLDER_SYNC_LOG_TAG).w("event=book_open_blocked reason=unverified_folder_uri")
-                    showMissingLocation()
-                }
-                !item.isAvailable -> showMissingLocation()
-                else -> openBook(ReaderOpenTarget(location.uri, item.bookId, item.type, item.displayName))
-            }
+            if (uri == null || !item.isAvailable) return@launch showMissingLocation()
+            openBook(ReaderOpenTarget(uri, item.bookId, item.type, item.displayName))
         }
     }
 
@@ -1541,7 +1520,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             val uri = when {
                 !item.isAvailable -> null
                 item.sourceFolderUri != null && item.uriString != null ->
-                    withContext(Dispatchers.IO) { resolveFolderBookLocation(item).uri }
+                    withContext(Dispatchers.IO) { resolveFolderBookLocation(item) }
                 else -> item.getUri()
             }
             if (!lookup.isCurrent()) return@launch
@@ -1603,31 +1582,18 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     fun consumeLibrarySearchDeepLink(readerOpenId: Long, expected: SharedLibrarySearchDeepLink): Boolean =
         _internalState.claimSearchLink(readerOpenId, expected)
 
-    /**
-     * Resolve a folder-backed book without asking DocumentFile to interpret a
-     * `file://` URI. App-private cloud roots are account-scoped and must stay
-     * beneath the registered cloud-folder directory; SAF roots retain the
-     * provider existence check used by older builds.
-     */
-    private fun resolveFolderBookLocation(item: RecentFileItem): FolderBookLocation {
-        val sourceFolderUriString = item.sourceFolderUri ?: return FolderBookLocation(null, false)
-        val fileUriString = item.uriString ?: return FolderBookLocation(null, true)
-        val sourceFolderUri = runCatching { sourceFolderUriString.toUri() }.getOrNull()
-            ?: return FolderBookLocation(null, true)
-
-        if (sourceFolderUri.scheme.equals("file", ignoreCase = true)) {
-            // An old private root cannot be verified. Keep the row and refuse arbitrary paths.
-            return FolderBookLocation(null, false)
-        }
-
-        val fileUri = runCatching { fileUriString.toUri() }.getOrNull()
-            ?: return FolderBookLocation(null, true)
-        val document = runCatching { DocumentFile.fromSingleUri(appContext, fileUri) }
-            .getOrNull()
-        return when {
-            document?.exists() == true && document.isFile -> FolderBookLocation(fileUri, true)
-            document?.exists() == true -> FolderBookLocation(null, false)
-            else -> FolderBookLocation(null, true)
+    // SAF cannot distinguish a missing file from revoked access or an offline provider.
+    // A tap has no authority to delete a row by ID, which may now point to a new copy.
+    private fun resolveFolderBookLocation(item: RecentFileItem): Uri? {
+        val root = item.sourceFolderUri ?: return null
+        val location = item.uriString ?: return null
+        return try {
+            if (root.toUri().scheme.equals("file", ignoreCase = true)) return null
+            val uri = location.toUri()
+            uri.takeIf { DocumentFile.fromSingleUri(appContext, it)?.isFile == true }
+        } catch (error: RuntimeException) {
+            Timber.w(error, "Could not resolve folder book")
+            null
         }
     }
 

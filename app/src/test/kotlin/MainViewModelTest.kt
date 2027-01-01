@@ -672,6 +672,14 @@ class MainViewModelTest {
     }
 
     @Test
+    fun unavailableFolderTapNeverDeletesTheCurrentLibraryRow() = runTest(testDispatcher) {
+        // Even an unsuperseded tap can outlive a grant or a same-ID reimport.
+        pauseFolderLookup(search = false) {}
+        coVerify(exactly = 0) { anyConstructed<RecentFilesRepository>().deleteFilePermanently(any()) }
+        verify { mockApplication.getString(R.string.error_file_location_not_found) }
+    }
+
+    @Test
     fun `a superseded folder lookup cannot delete the old row or post its banner`() =
         runTest(testDispatcher) {
             pauseFolderLookup(search = false) {
