@@ -40,8 +40,6 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 import java.security.MessageDigest
-import kotlin.math.ln
-import kotlin.math.pow
 
 const val fishDirectTtsUrl = "https://api.fish.audio/v1/tts"
 const val FISH_BYOK_MODEL_HEADER = "s2.1-pro"
@@ -211,13 +209,6 @@ data class TtsChapterCacheInfo(
     val matchingFiles: List<File> = emptyList()
 )
 
-fun formatBytes(bytes: Long): String {
-    if (bytes < 1024) return "$bytes B"
-    val exp = (ln(bytes.toDouble()) / ln(1024.0)).toInt()
-    val pre = "KMGTPE"[exp - 1]
-    return String.format("%.1f %cB", bytes / 1024.0.pow(exp.toDouble()), pre)
-}
-
 class TtsCacheManager(private val context: Context) {
     private val baseDir: File
         get() = File(context.filesDir, "TTS_Cache")
@@ -329,12 +320,6 @@ class TtsCacheManager(private val context: Context) {
                 )
             }
         }?.sortedWith(compareByNatural { it.chapterTitle }) ?: emptyList()
-    }
-
-    fun deleteChapterCache(chapterDir: File) {
-        if (chapterDir.isInsideBaseDir()) {
-            chapterDir.deleteRecursively()
-        }
     }
 
     fun deleteSpecificFiles(files: List<File>, chapterDir: File) {
