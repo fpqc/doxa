@@ -42,6 +42,33 @@ internal class AnnotationSession(
 
     private fun visible() = AnnotationRecords(highlights.toList(), bookmarks)
 
+    private inline fun edit(target: UserHighlight, change: (UserHighlight) -> UserHighlight) {
+        val index = highlights.indexOfFirst { it.id == target.id }
+        if (index >= 0) highlights[index] = change(highlights[index])
+    }
+
+    fun recolor(target: UserHighlight, argb: Int) = edit(target) { it.recoloredTo(argb) }
+    fun restyle(target: UserHighlight, style: HighlightStyle) = edit(target) { it.copy(style = style) }
+    fun remove(target: UserHighlight) {
+        val index = highlights.indexOfFirst { it.id == target.id }
+        if (index >= 0) highlights.removeAt(index)
+    }
+
+    /** Snapshot echoes cannot replace edits, including a deliberate deletion. Avoid parsing
+     * or mapping a whole collection when the session already owns that collection. */
+    suspend fun attachSnapshots(
+        target: LayoutSources?,
+        marks: suspend () -> List<UserHighlight>,
+        pins: suspend () -> Set<Bookmark>,
+    ) {
+        capture()
+        val incoming = AnnotationRecords(
+            if (haveMarks) emptyList() else marks(),
+            if (havePins) emptySet() else pins(),
+        )
+        attach(target, incoming)
+    }
+
     fun capture() {
         val before = rendered
         val after = visible()

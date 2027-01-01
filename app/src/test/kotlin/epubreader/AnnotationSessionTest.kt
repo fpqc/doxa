@@ -10,6 +10,23 @@ class AnnotationSessionTest {
     private val mark = UserHighlight("id", "outer", "Test", HighlightColor.YELLOW, 0)
     private val first = AnnotationRecords(listOf(mark))
 
+    @Test fun editedCollectionSkipsItsEchoAndAnOldDrawerRowUsesTheCurrentId() = runTest {
+        val session = AnnotationSession(first, AnnotationWrites(this)) { _, _ -> }
+        session.attach(null)
+        val shown = session.highlights.single()
+        session.highlights[0] = shown.copy(note = "updated")
+        session.restyle(shown, HighlightStyle.STRIKETHROUGH)
+        assertEquals("updated", session.highlights.single().note)
+        session.remove(shown)
+        var pinsChecked = false
+        session.attachSnapshots(null, marks = { error("stale highlight echo") }, pins = {
+            pinsChecked = true
+            emptySet()
+        })
+        assertTrue(pinsChecked)
+        assertTrue(session.highlights.isEmpty())
+    }
+
     @Test fun lateSnapshotCannotResurrectDeletedMarks() = runTest {
         val saves = mutableListOf<AnnotationRecords>()
         val session = AnnotationSession(AnnotationRecords(), AnnotationWrites(this)) { _, next -> saves += next }

@@ -107,5 +107,4 @@ internal data class QuoteOpening(
     val position: Locator?,
     val highlights: List<UserHighlight>,
     val bookmarks: Set<Bookmark>,
-    val bookmarkSnapshot: String?,
 )

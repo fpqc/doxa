@@ -388,7 +388,6 @@ internal fun EpubReaderHost(
             seed?.let { Locator(it.sourceIndex, 0, 0) } ?: storedLocator?.let { quoteMigration.restore(it) },
             quoteMigration.highlights(storedHighlights, saving = false),
             quoteMigration.bookmarks(storedBookmarks, saving = false),
-            initialBookmarksJson
         )
     }
     val restored = opening ?: return
@@ -405,43 +404,12 @@ internal fun EpubReaderHost(
             persistPosition(point, cfi, percent, capture)
         }
     }
-    val editingBookId = stableBookId ?: uiState.selectedBookId
-    val editingUri = uiState.selectedEpubUri
-    val annotations = remember(readerCacheBookId) {
-        AnnotationSession(AnnotationRecords(restored.highlights, restored.bookmarks), viewModel.annotationWrites) { prior, next ->
-            if (editingBookId != null) {
-                val removed = prior.highlights.mapNotNull { it.identity?.itemId } + prior.bookmarks.mapNotNull { it.identity?.itemId }
-                val kept = next.highlights.mapNotNull { it.identity?.itemId } + next.bookmarks.mapNotNull { it.identity?.itemId }
-                val deleted = removed - kept.toSet()
-                if (deleted.isNotEmpty()) viewModel.sftp?.client?.reading?.deleted(editingBookId, deleted)
-            }
-            if (prior.highlights != next.highlights && editingBookId != null) {
-                val json = highlightsToJson(quoteMigration.highlights(next.highlights, saving = true))
-                viewModel.saveHighlights(editingBookId, json)
-                if (initialHighlightsJson == null && next.highlights.isNotEmpty()) {
-                    clearHighlightsFromPrefs(context, epubBook.title)
-                }
-            }
-            if (prior.bookmarks != next.bookmarks) {
-                val json = bookmarksToJson(quoteMigration.bookmarks(next.bookmarks, saving = true))
-                if (editingBookId != null) viewModel.saveBookmarksUserEdit(editingBookId, json, editingUri)
-                else onBookmarksChanged(json)
-            }
-        }
-    }
+    val annotations = rememberBookAnnotations(
+        readerCacheBookId, epubBook, stableBookId ?: uiState.selectedBookId, uiState.selectedEpubUri,
+        restored, quoteMigration, paginator as? BookPaginator, initialHighlightsJson, initialBookmarksJson,
+        viewModel, onBookmarksChanged,
+    )
     val userHighlights = annotations.highlights
-    LaunchedEffect(annotations, paginator, initialHighlightsJson, initialBookmarksJson) {
-        val book = paginator as? BookPaginator ?: return@LaunchedEffect
-        val marks = initialHighlightsJson?.let { quoteMigration.highlights(parseHighlightsJson(it), false) }
-        val pins = initialBookmarksJson?.let {
-            quoteMigration.bookmarks(loadBookmarks(context, epubBook.title, epubBook.chapters, it), false)
-        }
-        annotations.attach(book.layoutSources, AnnotationRecords(marks.orEmpty(), pins.orEmpty()))
-    }
-    LaunchedEffect(annotations) {
-        snapshotFlow { userHighlights.toList() }.collect { annotations.capture() }
-    }
-    DisposableEffect(annotations) { onDispose { annotations.capture() } }
 
 
 
@@ -872,21 +840,6 @@ internal fun EpubReaderHost(
             }
         }
         return true
-    }
-
-    val onHighlightColorChange: (UserHighlight, Int) -> Unit = { targetHighlight, newColorArgb ->
-        val index = userHighlights.indexOfFirst { it.id == targetHighlight.id }
-        if (index != -1) {
-            userHighlights[index] = userHighlights[index].recoloredTo(newColorArgb)
-        }
-    }
-
-    val onHighlightStyleChange: (UserHighlight, HighlightStyle) -> Unit = { targetHighlight, newStyle ->
-        val index = userHighlights.indexOfFirst { it.id == targetHighlight.id }
-        if (index != -1) {
-            val current = userHighlights[index]
-            userHighlights[index] = current.copy(style = newStyle)
-        }
     }
 
     val syncController = speechSession.sync
@@ -1572,7 +1525,7 @@ internal fun EpubReaderHost(
                 readerMotionPolicy = motionPolicy,
                 activeHighlightPalette = highlightPalette.colors,
                 onOpenPaletteManager = highlightPalette::open,
-                onHighlightColorChange = onHighlightColorChange,
+                onHighlightColorChange = annotations::recolor,
                 onExportAnnotations = { sheets.open(EpubSheet.Export) },
                 textTabs = if (uiState.isTabsEnabled && !reflowSession) uiState.textOpenTabs else emptyList(),
                 activeTextTabBookId = uiState.activeTextTabBookId,
@@ -1597,7 +1550,7 @@ internal fun EpubReaderHost(
                 onDeleteBookmark = bookmarkIndex::delete,
                 onRenameBookmark = bookmarkIndex::rename,
                 onDeleteHighlight = { highlightToDelete ->
-                    userHighlights.remove(highlightToDelete)
+                    annotations.remove(highlightToDelete)
                 },
                 onEditNote = { highlight ->
                     navigation.requestHighlightNote(highlight)
@@ -2001,8 +1954,8 @@ internal fun EpubReaderHost(
                     effectiveText = effectiveText,
                     activeHighlightPalette = highlightPalette.colors,
                     onOpenPaletteManager = highlightPalette::open,
-                    onColorChange = onHighlightColorChange,
-                    onStyleChange = onHighlightStyleChange,
+                    onColorChange = annotations::recolor,
+                    onStyleChange = annotations::restyle,
                     onDictionaryLookup = onDictionaryLookup,
                     onTranslateLookup = onTranslateLookup,
                     onSearchLookup = onSearchLookup
