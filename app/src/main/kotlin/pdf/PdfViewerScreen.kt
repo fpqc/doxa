@@ -2550,21 +2550,19 @@ private fun PdfViewerScreenContent(
     var isSummarizationLoading by remember { mutableStateOf(false) }
 
     var isPageSliderVisible by rememberReaderSliderVisibility(context)
-    var sliderStartPage by remember { mutableIntStateOf(0) }
-    var sliderCurrentPage by remember { mutableFloatStateOf(0f) }
-    var isFastScrubbing by remember { mutableStateOf(false) }
-    val scrubDebounceJob = remember { mutableStateOf<Job?>(null) }
+    val pageScrub = surfaceState.pageScrub
+    DisposableEffect(bookId, pdfDocument, displayMode, pagerState, totalDisplayPages, pageLayoutMutationVersion) {
+        onDispose { pageScrub.cancel() }
+    }
     val pdfSliderChromeVisible = shouldRenderReaderSlider(
         isToggledOn = isPageSliderVisible,
         isBottomChromeVisible = showBottomBar,
         isSearchActive = searchState.isSearchActive
     )
 
-    LaunchedEffect(bookId, isPageSliderVisible) {
+    LaunchedEffect(bookId, pdfDocument, displayMode, pagerState, totalDisplayPages, pageLayoutMutationVersion, isPageSliderVisible) {
         if (isPageSliderVisible) {
-            val position = readerSliderBookmarkPosition(currentPage)
-            sliderStartPage = position.startPage
-            sliderCurrentPage = position.currentPage
+            pageScrub.sync(readerSliderBookmarkPosition(currentPage).currentPage)
         }
     }
 
@@ -3078,9 +3076,7 @@ private fun PdfViewerScreenContent(
 
     LaunchedEffect(isPageSliderVisible, pdfSliderChromeVisible, currentPage) {
         if (isPageSliderVisible && !pdfSliderChromeVisible) {
-            val position = readerSliderBookmarkPosition(currentPage)
-            sliderStartPage = position.startPage
-            sliderCurrentPage = position.currentPage
+            pageScrub.sync(readerSliderBookmarkPosition(currentPage).currentPage)
         }
     }
 
@@ -3830,8 +3826,6 @@ private fun PdfViewerScreenContent(
         surfaceState.clickedLinkUrl = pdfViewerMutableValue({ clickedLinkUrl }, { clickedLinkUrl = it })
         surfaceState.poppedUpPanelBitmap = pdfViewerMutableValue({ poppedUpPanelBitmap }, { poppedUpPanelBitmap = it })
         surfaceState.systemUiMode = pdfViewerMutableValue({ systemUiMode }, { systemUiMode = it })
-        surfaceState.sliderCurrentPage = pdfViewerMutableValue({ sliderCurrentPage }, { sliderCurrentPage = it })
-        surfaceState.isFastScrubbing = pdfViewerMutableValue({ isFastScrubbing }, { isFastScrubbing = it })
         surfaceState.showThemePanel = pdfViewerMutableValue({ showThemePanel }, { showThemePanel = it })
         surfaceState.showVisualOptionsSheet = pdfViewerMutableValue({ showVisualOptionsSheet }, { showVisualOptionsSheet = it })
         surfaceState.showScreenOrientationSheet = pdfViewerMutableValue({ showScreenOrientationSheet }, { showScreenOrientationSheet = it })
@@ -3846,7 +3840,6 @@ private fun PdfViewerScreenContent(
         surfaceState.showCustomizeToolsSheet = pdfViewerMutableValue({ showCustomizeToolsSheet }, { showCustomizeToolsSheet = it })
         surfaceState.pendingSaveMode = pdfViewerMutableValue({ pendingSaveMode }, { pendingSaveMode = it })
         surfaceState.showBars = pdfViewerMutableValue({ showBars }, { showBars = it })
-        surfaceState.sliderStartPage = pdfViewerMutableValue({ sliderStartPage }, { sliderStartPage = it })
         surfaceState.isHighlightingLoading = pdfViewerMutableValue({ isHighlightingLoading }, { isHighlightingLoading = it })
         surfaceState.isAutoPagingForTts = pdfViewerMutableValue({ isAutoPagingForTts }, { isAutoPagingForTts = it })
         surfaceState.isBackgroundIndexing = pdfViewerMutableValue({ isBackgroundIndexing }, { isBackgroundIndexing = it })
@@ -3914,7 +3907,6 @@ private fun PdfViewerScreenContent(
         )
         surfaceState.visibleUserHighlights = visibleUserHighlights
         surfaceState.bubbleZoomDownloadProgress = bubbleZoomDownloadProgress
-        surfaceState.scrubDebounceJob = scrubDebounceJob
         surfaceState.isBookmarked = isBookmarked
         surfaceState.isReflowingThisBook = isReflowingThisBook
         surfaceState.isOss = isOss
@@ -6084,6 +6076,7 @@ internal class PdfViewerTextBoxSurfaceState {
  */
 @Stable
 private class PdfViewerSurfaceState {
+    val pageScrub = PdfPageScrub()
     var richTextController: RichTextController? = null
     val selectedTool: androidx.compose.runtime.MutableState<InkType> = mutableStateOf(InkType.PEN)
     var density: androidx.compose.runtime.MutableState<androidx.compose.ui.unit.Density> =
@@ -6275,9 +6268,6 @@ private class PdfViewerSurfaceState {
     var bubbleZoomDownloadProgress: Float? = null
     lateinit var systemUiMode: PdfViewerMutableValue<SystemUiMode>
     var navBarHeight: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0)
-    lateinit var sliderCurrentPage: PdfViewerMutableValue<Float>
-    lateinit var scrubDebounceJob: androidx.compose.runtime.MutableState<Job?>
-    lateinit var isFastScrubbing: PdfViewerMutableValue<Boolean>
     lateinit var showThemePanel: PdfViewerMutableValue<Boolean>
     lateinit var showVisualOptionsSheet: PdfViewerMutableValue<Boolean>
     lateinit var showBrightnessSheet: PdfViewerMutableValue<Boolean>
@@ -6296,7 +6286,6 @@ private class PdfViewerSurfaceState {
     lateinit var showCustomizeToolsSheet: PdfViewerMutableValue<Boolean>
     lateinit var pendingSaveMode: PdfViewerMutableValue<SaveMode?>
     lateinit var showBars: PdfViewerMutableValue<Boolean>
-    lateinit var sliderStartPage: PdfViewerMutableValue<Int>
     lateinit var isHighlightingLoading: PdfViewerMutableValue<Boolean>
     lateinit var isAutoPagingForTts: PdfViewerMutableValue<Boolean>
     lateinit var isKeepScreenOn: PdfViewerMutableValue<Boolean>
@@ -7819,9 +7808,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         var isAutoScrollModeActive by surfaceState.isAutoScrollModeActive
         var systemUiMode by surfaceState.systemUiMode
         val navBarHeight = surfaceState.navBarHeight.value
-        var sliderCurrentPage by surfaceState.sliderCurrentPage
-        val scrubDebounceJob = surfaceState.scrubDebounceJob
-        var isFastScrubbing by surfaceState.isFastScrubbing
+        val pageScrub = surfaceState.pageScrub
         var showThemePanel by surfaceState.showThemePanel
         var showVisualOptionsSheet by surfaceState.showVisualOptionsSheet
         var showBrightnessSheet by surfaceState.showBrightnessSheet
@@ -7854,7 +7841,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                     "visible=$showStandardBars ownsPaneGlobals=$ownsPaneGlobals"
             )
         }
-        var sliderStartPage by surfaceState.sliderStartPage
         var isHighlightingLoading by surfaceState.isHighlightingLoading
         var isAutoPagingForTts by surfaceState.isAutoPagingForTts
         var isKeepScreenOn by surfaceState.isKeepScreenOn
@@ -7890,30 +7876,13 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         themePrimary = MaterialTheme.colorScheme.primary
     )
     val pdfSliderMaxPage = (totalDisplayPages - 1).coerceAtLeast(0)
-    val pdfSliderCurrentPage = sliderCurrentPage.roundToInt().coerceIn(0, pdfSliderMaxPage)
+    val pdfSliderCurrentPage = pageScrub.page.roundToInt().coerceIn(0, pdfSliderMaxPage)
 
-    fun jumpPdfSliderToPage(pageIndex: Int) {
-        val targetPage = pageIndex.coerceIn(0, pdfSliderMaxPage)
-        scrubDebounceJob.value?.cancel()
-        sliderCurrentPage = targetPage.toFloat()
-        isFastScrubbing = false
-        navigateToPdfPage(targetPage, PdfNavigationReason.PAGE_SLIDER)
-    }
+    fun jumpPdfSliderToPage(pageIndex: Int) =
+        pageScrub.jump(pageIndex, pdfSliderMaxPage, navigateToPdfPage)
 
-    fun scrubPdfSliderToPage(newValue: Float) {
-        sliderCurrentPage = newValue.coerceIn(0f, pdfSliderMaxPage.toFloat())
-        isFastScrubbing = true
-        scrubDebounceJob.value?.cancel()
-        scrubDebounceJob.value = coroutineScope.launch {
-            delay(200)
-            if (isActive) {
-                val targetPage = newValue.roundToInt().coerceIn(0, pdfSliderMaxPage)
-                navigateToPdfPage(targetPage, PdfNavigationReason.PAGE_SLIDER)
-                sliderCurrentPage = targetPage.toFloat()
-                isFastScrubbing = false
-            }
-        }
-    }
+    fun scrubPdfSliderToPage(newValue: Float) =
+        pageScrub.scrub(newValue, pdfSliderMaxPage, coroutineScope, navigateToPdfPage)
 
     // --- Slider UI attached to the bottom chrome ---
     AnimatedVisibility(
@@ -7964,7 +7933,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
 
                 ReaderMinimalSlider(
                     pageSlider = true,
-                    value = sliderCurrentPage.coerceIn(0f, pdfSliderMaxPage.toFloat()),
+                    value = pageScrub.page.coerceIn(0f, pdfSliderMaxPage.toFloat()),
                     onValueChange = ::scrubPdfSliderToPage,
                     valueRange = 0f..pdfSliderMaxPage.toFloat(),
                     enabled = pdfSliderMaxPage > 0,
@@ -8002,10 +7971,10 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         }
     }
 
-    if (pdfSliderChromeVisible && isFastScrubbing) {
+    if (pdfSliderChromeVisible && pageScrub.previewing) {
         PageScrubbingAnimation(
             pageLabel = pdfPageRangeLabel(
-                pageIndex = sliderCurrentPage.roundToInt(),
+                pageIndex = pageScrub.page.roundToInt(),
                 pageCount = totalDisplayPages,
                 displayMode = displayMode,
                 settings = pdfSpreadSettings
@@ -8061,8 +8030,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                 isCurrentlyToggledOn = isPageSliderVisible,
                 currentPage = currentPageForSlider
             )
-            sliderStartPage = nextState.bookmarkPosition.startPage
-            sliderCurrentPage = nextState.bookmarkPosition.currentPage
+            pageScrub.sync(nextState.bookmarkPosition.currentPage)
             isPageSliderVisible = nextState.isToggledOn
             showBars = true
         }
@@ -8624,8 +8592,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         var displayMode by surfaceState.displayMode
         val verticalReaderState = surfaceState.verticalReaderState
         val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
-        var sliderStartPage by surfaceState.sliderStartPage
-        var sliderCurrentPage by surfaceState.sliderCurrentPage
+        val pageScrub = surfaceState.pageScrub
         var showThemePanel by surfaceState.showThemePanel
         var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
         var showAiHubSheet by surfaceState.showAiHubSheet
@@ -8650,8 +8617,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                     isCurrentlyToggledOn = isPageSliderVisible,
                     currentPage = currentPageForSlider
                 )
-                sliderStartPage = nextState.bookmarkPosition.startPage
-                sliderCurrentPage = nextState.bookmarkPosition.currentPage
+                pageScrub.sync(nextState.bookmarkPosition.currentPage)
                 isPageSliderVisible = nextState.isToggledOn
                 showBars = true
             }

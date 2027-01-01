@@ -1,11 +1,5 @@
 package io.github.fpqc.doxa.pdf
 
-import androidx.compose.runtime.mutableStateOf
-import kotlin.math.roundToInt
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import io.github.fpqc.doxa.shared.pdf.PdfNavigationReason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
@@ -20,32 +14,12 @@ class PdfPageScrubTest {
             jumps.add(page to reason)
         }
 
-        var sliderCurrentPage = 0f
-        var isFastScrubbing = false
-        val scrubDebounceJob = mutableStateOf<Job?>(null)
-
-        fun jumpPdfSliderToPage(pageIndex: Int) {
-            val targetPage = pageIndex.coerceIn(0, pdfSliderMaxPage)
-            scrubDebounceJob.value?.cancel()
-            sliderCurrentPage = targetPage.toFloat()
-            isFastScrubbing = false
-            navigateToPdfPage(targetPage, PdfNavigationReason.PAGE_SLIDER)
-        }
-
-        fun scrubPdfSliderToPage(newValue: Float) {
-            sliderCurrentPage = newValue.coerceIn(0f, pdfSliderMaxPage.toFloat())
-            isFastScrubbing = true
-            scrubDebounceJob.value?.cancel()
-            scrubDebounceJob.value = coroutineScope.launch {
-                delay(200)
-                if (isActive) {
-                    val targetPage = newValue.roundToInt().coerceIn(0, pdfSliderMaxPage)
-                    navigateToPdfPage(targetPage, PdfNavigationReason.PAGE_SLIDER)
-                    sliderCurrentPage = targetPage.toFloat()
-                    isFastScrubbing = false
-                }
-            }
-        }
+        val owner = PdfPageScrub()
+        val sliderCurrentPage get() = owner.page
+        val isFastScrubbing get() = owner.previewing
+        fun jumpPdfSliderToPage(page: Int) = owner.jump(page, pdfSliderMaxPage, ::navigateToPdfPage)
+        fun scrubPdfSliderToPage(page: Float) =
+            owner.scrub(page, pdfSliderMaxPage, coroutineScope, ::navigateToPdfPage)
     }
 
     @Test fun previewMovesImmediatelyAndOnlyTheLastTargetCommitsAfter200ms() = runTest {
@@ -79,5 +53,19 @@ class PdfPageScrubTest {
         testScheduler.advanceUntilIdle()
         assertEquals(1, pane.jumps.size)
         assertEquals(listOf(0 to PdfNavigationReason.PAGE_SLIDER), peer.jumps)
+    }
+
+    @Test fun documentReplacementAtDeadlineExpiresOldNavigationAndAcceptsNextScrub() = runTest {
+        val pane = Pane(this)
+        pane.scrubPdfSliderToPage(5f)
+        testScheduler.advanceTimeBy(200)
+        pane.owner.cancel()
+        assertEquals(false, pane.isFastScrubbing)
+        pane.scrubPdfSliderToPage(2f)
+        testScheduler.runCurrent()
+        assertEquals(true, pane.isFastScrubbing)
+        assertEquals(0, pane.jumps.size)
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf(2 to PdfNavigationReason.PAGE_SLIDER), pane.jumps)
     }
 }
