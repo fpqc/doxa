@@ -88,7 +88,6 @@ import androidx.media3.common.util.UnstableApi
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
-import io.github.fpqc.doxa.shared.SharedReaderTtsAvailability
 import io.github.fpqc.doxa.shared.ReaderSearchState as SearchState
 import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
 import io.github.fpqc.doxa.androidSharedStringResolver
@@ -205,7 +204,7 @@ internal fun epubReaderToolbarPreferences(
 // The active bar and bottom row share one action catalogue for this composition.
 @Composable
 internal fun EpubReaderTopBar(
-    controls: ControlLayout,
+    controls: ReaderControls,
     prefs: EpubReaderReadingPrefsState,
     dictTools: EpubReaderDictionaryToolsState,
     sheets: EpubReaderSheets,
@@ -213,7 +212,7 @@ internal fun EpubReaderTopBar(
     searchState: SearchState,
     bookTitle: String,
     currentRenderMode: RenderMode,
-    isBookmarked: Boolean,
+    bookmark: EpubBookmarkPlacement.Control,
     isTtsActive: Boolean,
     /**
      * Whether this book narrates itself, i.e. its OPF declares media overlays.
@@ -222,20 +221,16 @@ internal fun EpubReaderTopBar(
      * property of the book, and a permanently dead control on every book in the library is a
      * worse answer than no control.
      */
-    hasMediaOverlayNarration: Boolean = false,
-    isMediaOverlayActive: Boolean = false,
+    narration: EpubNarration? = null,
     onNavigateBack: () -> Unit,
     onOpenAppSettings: () -> Unit,
     onChangeRenderMode: (RenderMode) -> Unit,
-    onToggleBookmark: () -> Unit,
     onStartAutoScroll: () -> Unit,
     onOpenDrawer: () -> Unit,
     onToggleFormat: () -> Unit,
     onToggleSearch: () -> Unit,
     onOpenAiHub: () -> Unit,
     onToggleTts: () -> Unit,
-    /** Read-aloud availability, so the shared control can say why it is unavailable. */
-    readAloudAvailability: SharedReaderTtsAvailability = SharedReaderTtsAvailability.AVAILABLE,
     onToggleMediaOverlay: () -> Unit = {},
     /**
      * Chrome-stable status-bar height the bar paints inside its own surface. The reader computes
@@ -260,6 +255,7 @@ internal fun EpubReaderTopBar(
     onStartRsvp: () -> Unit = {},
 ): ControlPanel {
     val context = LocalContext.current
+    val isMediaOverlayActive = narration?.active == true
     val aiAvailable = areReaderAiFeaturesEnabled(context)
     var showShade by remember { mutableStateOf(false) }
     val paged = currentRenderMode == RenderMode.PAGINATED
@@ -308,8 +304,8 @@ internal fun EpubReaderTopBar(
         addTool(ReaderTool.KEEP_SCREEN_ON, checked = prefs.keepScreenOn) {
             prefs.changeKeepScreenOn(!prefs.keepScreenOn)
         }
-        addTool(ReaderTool.BOOKMARK, if (isBookmarked) Icons.Filled.Bookmark else ReaderTool.BOOKMARK.control.editorIcon(),
-            checked = isBookmarked, click = onToggleBookmark)
+        addTool(ReaderTool.BOOKMARK, if (bookmark.selected) Icons.Filled.Bookmark else ReaderTool.BOOKMARK.control.editorIcon(),
+            checked = bookmark.selected, click = bookmark.toggle)
         addTool(ReaderTool.AUTO_SCROLL, enabled = !isTtsActive,
             click = onStartAutoScroll)
         add(ReaderAction(rsvpControl, context.getString(R.string.menu_rsvp_speed_read),
@@ -321,7 +317,6 @@ internal fun EpubReaderTopBar(
         addTool(ReaderTool.FORMAT, click = onToggleFormat)
         addTool(ReaderTool.TTS_CONTROLS, if (isTtsActive) Icons.Default.Stop else ReaderTool.TTS_CONTROLS.control.editorIcon(),
             label = if (isTtsActive) R.string.menu_stop_reading else ReaderTool.TTS_CONTROLS.titleRes,
-            enabled = isTtsActive || readAloudAvailability == SharedReaderTtsAvailability.AVAILABLE,
             active = isTtsActive, hold = { sheets.open(EpubSheet.SpeechFromTools) }, click = onToggleTts)
         addTool(ReaderTool.PERCEPTION_LINES,
             value = if (perceptionLinesVisible) R.string.qs_on else R.string.qs_off,
@@ -340,8 +335,9 @@ internal fun EpubReaderTopBar(
             prefs::changeTapToNavigate, prefs::changeVolumeScroll) { picker = null }
         ReaderTool.READING_MODE.control -> ReadingModePicker(mode, onChangeRenderMode, prefs::changeRightToLeft) { picker = null }
     }
-    val layout = controls.available(entries.keys)
-    val panel = ControlPanel(layout.fit(rememberBarSpace(hasMediaOverlayNarration)), entries)
+    val space = rememberBarSpace(narration != null)
+    val layout = controls.layout.available(entries.keys)
+    val panel = ControlPanel(layout.fit(space), entries)
     if (showShade && isVisible && !searchState.isSearchActive) {
         val extras = buildList {
             onToggleReflow?.let {
@@ -372,7 +368,7 @@ internal fun EpubReaderTopBar(
                 onOpenShade = { showShade = true },
                 onBack = onNavigateBack,
                 onFileInfo = { sheets.open(EpubSheet.FileInfo) },
-                hasMediaOverlayNarration = hasMediaOverlayNarration,
+                hasMediaOverlayNarration = narration != null,
                 isMediaOverlayActive = isMediaOverlayActive,
                 onToggleMediaOverlay = onToggleMediaOverlay,
                 isSearchActive = searchState.isSearchActive,
@@ -380,6 +376,14 @@ internal fun EpubReaderTopBar(
                 tabStrip = tabStrip,
             )
         }
+    }
+    if (dictTools.showCustomizeToolsSheet) {
+        // Editing must preserve tools hidden by availability or moved for this screen width.
+        ControlEditor(
+            bookTitle, panel.copy(layout = controls.layout), space,
+            close = { dictTools.showCustomizeToolsSheet = false },
+            save = controls::save,
+        )
     }
     return panel
 }

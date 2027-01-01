@@ -882,7 +882,7 @@ internal fun EpubReaderHost(
 
                 // Animated Top Bar
                 val controlPanel = EpubReaderTopBar(
-                    controls = controlLayout,
+                    controls = readerControlsState,
                     prefs = prefs,
                     dictTools = dictTools,
                     sheets = sheets,
@@ -890,10 +890,9 @@ internal fun EpubReaderHost(
                     searchState = searchState,
                     bookTitle = epubBook.title,
                     currentRenderMode = currentRenderMode,
-                    isBookmarked = bookmark.selected,
+                    bookmark = bookmark,
                     isTtsActive = isTtsSessionActive,
-                    hasMediaOverlayNarration = narration != null,
-                    isMediaOverlayActive = narration?.active == true,
+                    narration = narration,
                     onToggleMediaOverlay = {
                         narration?.toggle(
                             context, currentChapterIndex, lastKnownLocator,
@@ -906,7 +905,6 @@ internal fun EpubReaderHost(
                         EpubSearchField(search, searchFocusRequester, searchActions::collapse, searchActions.takeIf { matches == MatchPlacement.INLINE })
                     },
                     onChangeRenderMode = { layoutSession.requestedMode = it },
-                    onToggleBookmark = bookmark.toggle,
                     onStartRsvp = {
                         if (!isTtsSessionActive && narration?.active != true && rsvpBook != null &&
                             rsvpSession.startAt(context, rsvpBook, viewport, isNativeVerticalMode, isTwoPageSpread,
@@ -957,15 +955,6 @@ internal fun EpubReaderHost(
                         applySync(SyncEvent.Stop)
                     }
                 }
-                if (dictTools.showCustomizeToolsSheet) {
-                    ControlEditor(
-                        epubBook.title, controlPanel.copy(layout = controlLayout),
-                        rememberBarSpace(narration != null),
-                        close = { dictTools.showCustomizeToolsSheet = false },
-                        save = readerControlsState::save,
-                    )
-                }
-
                 EpubSpeechControls(
                     ttsController, speechState, speechTracking, isTtsSessionActive,
                     prefs, motionPolicy, viewport, insets.controls,
