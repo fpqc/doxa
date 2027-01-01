@@ -55,6 +55,5 @@ internal fun SharedPreferences.saveLibraryLanding(state: ReaderScreenState, proj
     putString(KEY_LIBRARY_LAYOUT, state.libraryLayout.name)
     putBoolean(KEY_UNIFIED_LIBRARY_SHELF_LIST_VIEW, state.unifiedShelfListView)
     putBoolean(KEY_SEARCH_INSIDE_FILES, state.libraryState.searchInsideFiles)
-    putString(KEY_LAST_VIEWING_SHELF_ID, projected.viewingShelfId)
     putBoolean(KEY_LAST_ADDING_BOOKS_TO_SHELF, projected.isAddingBooksToShelf)
 }
