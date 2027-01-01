@@ -1,6 +1,12 @@
 package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.mutableStateOf
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -10,6 +16,40 @@ import org.junit.Test
 class EpubSpeechFollowTest {
     private val saved = mutableStateOf(SpeechViewport.Attached)
     private val follow = EpubSpeechFollow(false, saved)
+
+    @Test fun nextSentenceInSameParagraphRetiresLookupButAllowsFreshReturn() = runTest {
+        val live = mutableStateOf(TtsState(
+            playbackSource = "READER", bookId = "a", chapterIndex = 3,
+            sourceCfi = "paragraph", startOffsetInSource = 12,
+        ))
+        follow.returnToSpeech()
+        val request = requireNotNull(follow.pending)
+        val gate = CompletableDeferred<Locator>()
+        val old = async(start = CoroutineStart.UNDISPATCHED) {
+            val start = live.value
+            val position = start.resolveEpubSpeechPosition(null) { _, _ -> gate.await() }
+            position.takeIf { request.currentFor(start, live.value) }
+        }
+        live.value = live.value.copy(startOffsetInSource = 300)
+        gate.complete(Locator(3, 0, 0))
+        assertNull(old.await())
+        assertTrue(request.current)
+        val start = live.value
+        assertTrue(request.currentFor(start, start.copy(currentWordStartOffset = 309)))
+        assertFalse(request.currentFor(start, start.copy(playbackSource = "AUDIOBOOK_TTS")))
+        assertFalse(request.currentFor(start, start.copy(bookId = "b")))
+        assertTrue(request.currentFor(start, live.value))
+    }
+
+    @Test fun newSpeechStartRetiresReturnEvenAtIdenticalLocation() {
+        follow.returnToSpeech()
+        val stale = requireNotNull(follow.pending)
+        follow.start()
+        assertFalse(stale.current)
+        assertNull(follow.pending)
+        assertTrue(follow.follows)
+        assertFalse(follow.syncState.value)
+    }
 
     @Test fun detachedAcrossResumeAndRecreationUntilExplicitReturn() {
         assertTrue(follow.followsPages(showBars = true))

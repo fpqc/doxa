@@ -1043,16 +1043,17 @@ internal fun EpubReaderHost(
 
     suspend fun navigateToActiveTtsPosition(request: EpubSpeechFollow.Request): Boolean {
         val reason = request.reason
+        val start = liveSpeech.value
         val position = activeSpeechPosition() ?: run {
             logTtsChapterDiag("navigateToActiveTtsPosition aborted: no resolved speech position. reason=$reason")
             return false
         }
         currentCoroutineContext().ensureActive()
-        if (!request.current) return false
+        if (!request.currentFor(start, liveSpeech.value)) return false
         bookPosition.resolve(layoutSession, position.locator, position.cfi) {
             val offset = locatorConverter.getTextOffset(epubBook, position.locator)
             currentCoroutineContext().ensureActive()
-            if (!request.current) return false
+            if (!request.currentFor(start, liveSpeech.value)) return false
             offset
         }
         logTtsChapterDiag("Navigating to active TTS position. reason=$reason targetChapter=${position.chapter} sourceOffset=${position.offset}")
@@ -1068,7 +1069,7 @@ internal fun EpubReaderHost(
         }
         val page = book.resolveJumpPage(position.locator, position.chapter)?.page ?: return false
         currentCoroutineContext().ensureActive()
-        if (!request.current || mode != currentRenderMode || book !== paginator) return false
+        if (!request.currentFor(start, liveSpeech.value) || mode != currentRenderMode || book !== paginator) return false
         logTtsChapterDiag("$mode locate scrolling to page=$page. reason=$reason")
         navigation.navigatingToPosition {
             when (mode) {
@@ -1181,7 +1182,7 @@ internal fun EpubReaderHost(
 
     fun startTts() {
         scrollSession.stop()
-        speechFollow.attach()
+        speechFollow.start()
         enterSyncedReading()
         Timber.d("TTS button clicked: Starting TTS")
 
@@ -1232,8 +1233,8 @@ internal fun EpubReaderHost(
         retarget: Boolean = false,
     ) {
         requestSpeechPermission {
-            speechFollow.attach()
             if (retarget && !PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return@requestSpeechPermission
+            speechFollow.start()
             val request = if (retarget) ReaderSpeechRequests.next() else requestReaderSpeech()
             if (syncSpeechOnTurn) {
                 enterSyncedReading()
@@ -1601,7 +1602,9 @@ internal fun EpubReaderHost(
         ttsState.bookTitle,
         ttsState.chapterIndex,
         pendingSpeechSource,
+        ttsState.playbackSource,
         ttsState.sourceCfi,
+        ttsState.startOffsetInSource,
         speechFollow.viewport,
     ) {
         val request = pendingLocate ?: return@LaunchedEffect

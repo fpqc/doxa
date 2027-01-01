@@ -5,6 +5,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
 
 /** Book-local viewing policy. The speech service owns playback and the Sync
  * controller owns transport. Browsing while detached affects neither. */
@@ -22,6 +23,13 @@ internal class EpubSpeechFollow(
     enum class Reason { Restore, Resume, Overlay }
     inner class Request(val reason: Reason) {
         val current get() = pending === this && follows
+        // A sentence can change inside the same CFI before Compose cancels its old
+        // effect. Word highlights alone must never restart a slow page lookup.
+        fun currentFor(start: TtsState, live: TtsState): Boolean =
+            current && start.bookId == live.bookId && start.bookTitle == live.bookTitle &&
+                start.playbackSource == live.playbackSource && start.chapterIndex == live.chapterIndex &&
+                start.sourceCfi == live.sourceCfi && start.startOffsetInSource == live.startOffsetInSource
+
         fun finish() {
             if (pending === this) cancel()
         }
@@ -50,17 +58,18 @@ internal class EpubSpeechFollow(
         if (!follows) cancel()
     }
 
-    fun attach() {
+    fun start() {
+        cancel()
         savedViewport.value = SpeechViewport.Attached
     }
 
     fun returnToSpeech() {
-        attach()
+        savedViewport.value = SpeechViewport.Attached
         pending = Request(Reason.Overlay)
     }
 
     fun sync(on: Boolean) {
         enabled.value = on
-        if (on) returnToSpeech() else attach()
+        if (on) returnToSpeech() else savedViewport.value = SpeechViewport.Attached
     }
 }
