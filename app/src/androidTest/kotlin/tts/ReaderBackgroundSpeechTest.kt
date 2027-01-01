@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.media3.common.util.UnstableApi
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
 import io.github.fpqc.doxa.paginatedreader.TtsChunk
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
@@ -87,6 +89,17 @@ class ReaderBackgroundSpeechTest {
                     awaitChunk(index, true, 10_000)
                 }
                 awaitChunk(8, true)
+                // A Listen claim must pause the live service even without an audio-focus event.
+                instrumentation.runOnMainSync { PlaybackHandoff.claim(PlaybackHost.LISTEN) }
+                awaitChunk(8, false, 5_000)
+                delay(600)
+                assertEquals(PlaybackHost.LISTEN, PlaybackHandoff.owner.value)
+                assertEquals(8, controller.ttsState.value.currentChunkIndex)
+                assertTrue(!controller.ttsState.value.isPlaying)
+                instrumentation.runOnMainSync { controller.resume() }
+                awaitChunk(8, true, 10_000)
+                assertEquals(PlaybackHost.SPEECH, PlaybackHandoff.owner.value)
+                awaitChunk(9, true)
             }
         } finally {
             val stopped = CompletableDeferred<Unit>()

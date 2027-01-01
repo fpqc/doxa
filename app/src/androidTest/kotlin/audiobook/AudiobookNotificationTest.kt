@@ -8,6 +8,8 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
 import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.AudiobookEntity
 import io.github.fpqc.doxa.shared.SharedAudiobookChapter
@@ -130,7 +132,34 @@ class AudiobookNotificationTest {
             controls.skipToPrevious()
             waitFor { listen.state.value.positionMs == 0L }
 
-            // Generated narration takes over by stopping the service directly, bypassing the sheet.
+            // A late controller attachment must not reclaim playback from Read Aloud.
+            main {
+                listen.connect(request, autoStart = true)
+                PlaybackHandoff.claim(PlaybackHost.SPEECH)
+            }
+            waitFor { listen.state.value.bookId == null && notificationController() == null }
+
+            main { listen.connect(request, autoStart = true) }
+            waitFor { listen.state.value.isPlaying && notificationController() != null }
+            main { listen.seekTo(4000L) }
+            waitFor { listen.state.value.positionMs in 4000L..6500L }
+            main { listen.toggleSleepTimer(5) }
+            waitFor { listen.state.value.sleepTimerRemainingMs > 0L }
+            main { PlaybackHandoff.claim(PlaybackHost.SPEECH) }
+            waitFor {
+                val paused = listen.state.value
+                !paused.isPlaying && paused.bookId == null && paused.sleepTimerRemainingMs == 0L &&
+                    notificationController() == null && paused.positionMs > 4000L &&
+                    runBlocking { dao.findById(id)?.audiobook?.positionMs == paused.positionMs }
+            }
+            val pausedAt = listen.state.value.positionMs
+            main { listen.connect(request) }
+            waitFor { listen.state.value.bookId == id && listen.state.value.positionMs == pausedAt }
+            check(!listen.state.value.isPlaying && notificationController() == null)
+            main { listen.togglePlay() }
+            waitFor { listen.state.value.isPlaying && listen.state.value.positionMs > pausedAt && notificationController() != null }
+
+            // Explicit stop still clears the playlist and timer.
             main { listen.toggleSleepTimer(5) }
             waitFor { listen.state.value.sleepTimerRemainingMs > 0L }
             main {
