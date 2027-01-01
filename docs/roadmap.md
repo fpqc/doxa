@@ -53,6 +53,8 @@ Before release, verify the signed upgrade and packaged command surface. No serve
 
 Leave new storage providers, a standalone server and experimental renderer changes on separate tracks.
 
+**DRAW · Contents drawer polish.** The EPUB side panel feels visually heavy on a phone. Compare it with Quick Settings on a real book with long chapter titles. Check tab height, heading weight, padding and how easily the current chapter stands out before deciding what to change. Preserve readable touch targets and access to bookmarks, notes and images.
+
 **Open reader decision.** Should portrait phones always show one page? For now Auto shows one page in portrait and two in landscape. A manual Two pages choice still works in portrait. Continuous scrolling is a separate reading mode.
 
 ### RUBY · Japanese Read Aloud proposal
