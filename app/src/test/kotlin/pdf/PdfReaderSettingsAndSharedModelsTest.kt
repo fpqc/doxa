@@ -172,7 +172,7 @@ class PdfReaderSettingsAndSharedModelsTest {
     fun `every android ink loop replays coalesced pointer samples`() {
         val loops = mapOf(
             "src/main/kotlin/pdf/PdfVerticalReader.kt" to "globalDrawingModifier",
-            "src/main/kotlin/pdf/PdfPageComposable.kt" to "slopPendingSamples"
+            "src/main/kotlin/pdf/PdfPageInkInput.kt" to "slopPendingSamples"
         )
 
         for ((path, marker) in loops) {
@@ -210,8 +210,10 @@ class PdfReaderSettingsAndSharedModelsTest {
 
     @Test
     fun `the ink gesture detector is not restarted by page render state`() {
-        val source = normalizeWhitespace(readSourceFile("src/main/kotlin/pdf/PdfPageComposable.kt"))
-        val keys = source.substringAfter(".pointerInput( isEditMode,").substringBefore(") {")
+        val source = normalizeWhitespace(readSourceFile("src/main/kotlin/pdf/PdfPageInkInput.kt"))
+        val keys = source.substringAfter(".pointerInput(").substringBefore(") {")
+        assertTrue(keys.contains("raster, isEditMode,"))
+        assertFalse(keys.contains("raster."))
 
         // Keying on these restarts the detector mid-stroke when a large
         // document's bitmap settles late or the pan/zoom moves, which drops the
@@ -219,7 +221,7 @@ class PdfReaderSettingsAndSharedModelsTest {
         for (unstable in listOf("actualBitmapWidthPx", "actualBitmapHeightPx", "scale", "offset", "isScrolling")) {
             assertFalse("$unstable must not key the ink detector", keys.contains(unstable))
         }
-        assertTrue(source.contains("val latestBitmapWidthPx by rememberUpdatedState(actualBitmapWidthPx)"))
+        assertTrue(source.contains("val latestBitmapWidthPx by rememberUpdatedState(raster.actualBitmapWidthPx)"))
         assertTrue(source.contains("val latestIsScrolling by rememberUpdatedState(isScrolling)"))
         // ...and the teardown has to discard the stroke such a restart orphaned.
         assertTrue(source.contains("if (strokeInFlight) { drawingState?.onDrawCancel()"))
@@ -235,9 +237,11 @@ class PdfReaderSettingsAndSharedModelsTest {
         val source = normalizeWhitespace(readSourceFile("src/main/kotlin/pdf/PdfPageComposable.kt"))
         val composableBody = source.substringAfter("internal fun PdfPageComposable(")
 
+        val detector = normalizeWhitespace(readSourceFile("src/main/kotlin/pdf/PdfPageInkInput.kt"))
         assertFalse(
             "composition must not read the live stroke",
-            composableBody.contains("drawingState?.currentAnnotation")
+            composableBody.contains("drawingState?.currentAnnotation") ||
+                detector.substringBefore(".pointerInput(").contains("drawingState?.currentAnnotation")
         )
     }
 

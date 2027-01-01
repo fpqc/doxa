@@ -5,34 +5,16 @@
 package io.github.fpqc.doxa.pdf
 
 import io.github.fpqc.doxa.shared.ReaderTheme
-import io.github.fpqc.doxa.shared.pdf.PDF_MAX_ZOOM_SCALE
-import io.github.fpqc.doxa.shared.pdf.pdfDoubleTapTargetScale
-import io.github.fpqc.doxa.shared.pdf.pdfZoomRenderScale
-
 import android.graphics.Bitmap
 import android.graphics.Rect
-import android.graphics.RectF
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.splineBasedDecay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,19 +26,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -64,16 +41,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
-import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.input.pointer.isPrimaryPressed
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.isTertiaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -88,8 +55,6 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.shared.SearchResult
 import io.github.fpqc.doxa.loadReaderTextureBitmap
@@ -98,77 +63,23 @@ import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import io.github.fpqc.doxa.pdf.data.VirtualPage
 import io.github.fpqc.doxa.shared.HighlightStyle
-import io.github.fpqc.doxa.shared.pdf.PdfSelectionHandle
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
-import io.github.fpqc.doxa.shared.pdf.PdfTextSelectionEngine
-import io.github.fpqc.doxa.shared.pdf.PdfTextSelectionRange
-import io.github.fpqc.doxa.shared.pdf.sharedPdfInkSamplesForChange
-import io.github.fpqc.doxa.shared.pdf.sharedPdfInkEventTimeOrigin
-import io.github.fpqc.doxa.shared.pdf.sharedPdfIsEraserOverride
-import io.github.fpqc.doxa.shared.pdf.SHARED_PDF_INK_MIN_SAMPLE_DISTANCE_PX
-import io.github.fpqc.doxa.shared.pdf.SharedPdfInkSample
-import io.github.fpqc.doxa.shared.sharedPdfStylusBarrelPressed
-import io.github.fpqc.doxa.shared.ui.launchScrollPhysics
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.withFrameNanos
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.yield
 import timber.log.Timber
-import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 enum class Handle {
     START, END
 }
-private fun Throwable.readablePdfErrorDetail(): String {
+internal fun Throwable.readablePdfErrorDetail(): String {
     return localizedMessage?.takeIf { it.isNotBlank() }
         ?: javaClass.simpleName.takeIf { it.isNotBlank() }
         ?: "Unknown error"
 }
 
-private const val PDF_TILE_SIZE_DP = 256
-private const val PDF_TARGET_TILE_BITMAP_SIZE_PX = 768
-private const val PDF_MAX_VISIBLE_TILE_COUNT = 12
-private const val PDF_TILE_IDLE_RENDER_DELAY_MS = 60L
-
-/**
- * Grace period after a stroke ends before high-res tile rendering resumes.
- * Short enough that a genuinely finished stroke sharpens quickly; long enough
- * that a fast follow-up stroke starts while tiles are still frozen — without
- * it, the queued catch-up burst (up to 12 tiles per page through one pdfium
- * mutex, doubled in spread mode) steals the next stroke's frames, which reads
- * as first-stroke lag or dropped quick strokes.
- */
-private const val PDF_TILE_STROKE_RESUME_DELAY_MS = 150L
 private const val PDF_TILE_RENDER_IDLE_COOLDOWN_MS = 220L
-private const val PDF_PAGINATION_PAN_FLING_MIN_VELOCITY = 600f
-private const val PDF_PAGINATION_PAN_FLING_MULTIPLIER = 0.72f
-
-/**
- * Pixels added to every edge of a PDF-space highlight rect after mapping it to bitmap space.
- *
- * `mapRectToDevice` returns an `android.graphics.Rect`, so each edge is truncated toward zero and can
- * drop up to a pixel of the final glyph. One pixel of growth is imperceptible at text sizes and keeps
- * the highlight from ending just short of its last character. iOS keeps float bounds and needs no
- * equivalent.
- */
-private const val PDF_HIGHLIGHT_RECT_TRUNCATION_COMPENSATION_PX = 1
-
-private val pdfHighResTileRenderMutex = Mutex()
 
 @Stable
 data class StableHolder<T>(val item: T)
@@ -341,108 +252,71 @@ internal fun PdfPageComposable(
     val targetPageId = remember(documentKey, virtualPage, pageIndex) {
         pdfRenderPageId(documentKey, pageIndex, virtualPage)
     }
-    var bitmapState by remember(targetPageId) { mutableStateOf(PdfThumbnailCache.get(targetPageId)) }
-    var currentRenderedPageId by remember(targetPageId) { mutableStateOf<String?>(null) }
-    var isLoadingPage by remember(targetPageId) { mutableStateOf(true) }
-    var pageErrorMessage by remember(targetPageId) { mutableStateOf<String?>(null) }
+    val raster = remember(targetPageId) { PdfPageRaster(targetPageId) }
     val density = LocalDensity.current
     val context = LocalContext.current
     val viewConfiguration = LocalViewConfiguration.current
     val coroutineScope = rememberCoroutineScope()
-    var isStylusEraserOverride by remember { mutableStateOf(false) }
+    // Slot motion survives page changes. Bitmap, camera and selection state belong to one page.
+    val motion = remember { PdfPageMotion() }
 
-    var layoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-
-
-    var isTransforming by remember { mutableStateOf(false) }
-    var isPaginationPageGestureActive by remember { mutableStateOf(false) }
-    var isPageTileRenderIdleCooldownActive by remember { mutableStateOf(false) }
     // True while an ink stroke is being drawn. High-res tile rendering freezes
     // for the duration: zoomed pages render up to PDF_MAX_VISIBLE_TILE_COUNT
     // tiles per page through one serialized pdfium mutex, and that churn made
     // strokes lag (worst in 2-page spread mode where both pages tile).
-    var resumeStrokeTiles by remember(targetPageId) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    var isDrawingStroke by remember(targetPageId) { mutableStateOf(false) }
+    val stroke = remember(targetPageId) { PdfPageStroke() }
     val initialCamera = initialPdfPageCamera(
         isZoomEnabled = isZoomEnabled,
         isVerticalScroll = isVerticalScroll,
         isScrollLocked = isScrollLocked,
         lockedState = lockedState
     )
-    var scale by remember(targetPageId) { mutableFloatStateOf(initialCamera.first) }
-    var offset by remember(targetPageId) { mutableStateOf(initialCamera.second) }
-    var paginationPanFlingJob by remember { mutableStateOf<Job?>(null) }
+    val camera = remember(targetPageId) { PdfPageCamera(initialCamera) }
     val shouldPauseHighResTileRendering =
         isScrolling ||
-            isTransforming ||
-            isPaginationPageGestureActive ||
-            paginationPanFlingJob != null ||
-            isPageTileRenderIdleCooldownActive ||
-            isDrawingStroke
+            motion.isTransforming ||
+            motion.isPaginationPageGestureActive ||
+            motion.paginationPanFlingJob != null ||
+            motion.isPageTileRenderIdleCooldownActive ||
+            stroke.isDrawingStroke
     val pageMotionActive =
         isScrolling ||
-            isTransforming ||
-            isPaginationPageGestureActive ||
-            paginationPanFlingJob != null
-    var hasAppliedLockedPaginationState by remember(targetPageId) {
-        mutableStateOf(initialCamera.second != Offset.Zero || initialCamera.first != 1f)
-    }
+            motion.isTransforming ||
+            motion.isPaginationPageGestureActive ||
+            motion.paginationPanFlingJob != null
     val shouldReportCamera = shouldReportPdfPageCamera(
         isZoomEnabled = isZoomEnabled,
         isVerticalScroll = isVerticalScroll,
         isScrollLocked = isScrollLocked,
         lockedState = lockedState,
-        hasAppliedLockedState = hasAppliedLockedPaginationState
+        hasAppliedLockedState = camera.hasAppliedLockedPaginationState
     )
 
-    LaunchedEffect(scale, offset, shouldReportCamera) {
+    LaunchedEffect(camera, camera.scale, camera.offset, shouldReportCamera) {
         if (shouldReportCamera) {
-            onZoomAndPanChanged?.invoke(scale, offset)
+            onZoomAndPanChanged?.invoke(camera.scale, camera.offset)
         }
     }
 
-    val currentOnSingleTap by rememberUpdatedState(onSingleTap)
-    val currentOnRichTextTap by rememberUpdatedState(onRichTextTap)
-    val currentOnPreSingleTap by rememberUpdatedState(onPreSingleTap)
-    val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
-    val currentOnDoubleTapDragZoomStart by rememberUpdatedState(onDoubleTapDragZoomStart)
-    val currentOnDoubleTapDragZoom by rememberUpdatedState(onDoubleTapDragZoom)
-    val currentOnDoubleTapDragZoomEnd by rememberUpdatedState(onDoubleTapDragZoomEnd)
-    val currentOnTwoFingerSwipe by rememberUpdatedState(onTwoFingerSwipe)
-
-    val effectiveScale = if (isZoomEnabled && !isVerticalScroll) scale else externalScale
-    val effectiveOffset = if (isZoomEnabled && !isVerticalScroll) offset else Offset.Zero
-    val latestScale by rememberUpdatedState(scale)
-    val latestOffset by rememberUpdatedState(offset)
-
-    var eraserPosition by remember { mutableStateOf<Offset?>(null) }
+    val effectiveScale = if (isZoomEnabled && !isVerticalScroll) camera.scale else externalScale
+    val effectiveOffset = if (isZoomEnabled && !isVerticalScroll) camera.offset else Offset.Zero
 
     val isPdfPage = virtualPage == null || virtualPage is VirtualPage.PdfPage
     val pdfPageIndex = (virtualPage as? VirtualPage.PdfPage)?.pdfIndex ?: pageIndex
 
-    var tiles by remember(targetPageId) { mutableStateOf<List<PdfTile>>(emptyList()) }
-    val tileSizeDp = PDF_TILE_SIZE_DP.dp
-    val tileSizePx = with(LocalDensity.current) { tileSizeDp.toPx().toInt() }
-    val latestEffectiveScale by rememberUpdatedState(effectiveScale)
-    val latestEffectiveOffset by rememberUpdatedState(effectiveOffset)
-    val latestSpreadCameraProvider by rememberUpdatedState(spreadCameraProvider)
-    val latestIsScrolling by rememberUpdatedState(isScrolling)
-    val latestIsAutoScrollPlaying by rememberUpdatedState(isAutoScrollPlaying)
-    val latestShouldPauseHighResTileRendering by rememberUpdatedState(shouldPauseHighResTileRendering)
-
     LaunchedEffect(isVerticalScroll, pageMotionActive) {
         if (isVerticalScroll) {
-            if (isPageTileRenderIdleCooldownActive) {
-                isPageTileRenderIdleCooldownActive = false
+            if (motion.isPageTileRenderIdleCooldownActive) {
+                motion.isPageTileRenderIdleCooldownActive = false
             }
             return@LaunchedEffect
         }
 
         if (pageMotionActive) {
-            isPageTileRenderIdleCooldownActive = true
-        } else if (isPageTileRenderIdleCooldownActive) {
+            motion.isPageTileRenderIdleCooldownActive = true
+        } else if (motion.isPageTileRenderIdleCooldownActive) {
             delay(PDF_TILE_RENDER_IDLE_COOLDOWN_MS)
-            isPageTileRenderIdleCooldownActive = false
+            motion.isPageTileRenderIdleCooldownActive = false
         }
     }
 
@@ -476,20 +350,12 @@ internal fun PdfPageComposable(
         }
     }
 
-    val selectionCharRange = remember(targetPageId) { mutableStateOf<Pair<Int, Int>?>(null) }
-    var activeDraggingHandle by remember(targetPageId) { mutableStateOf<Handle?>(null) }
-    var selectedWordScreenRects by remember(targetPageId) { mutableStateOf<List<Rect>>(emptyList()) }
-    val startHandleContentPosition = remember(targetPageId) { mutableStateOf<Offset?>(null) }
-    val endHandleContentPosition = remember(targetPageId) { mutableStateOf<Offset?>(null) }
-
-    var actualBitmapWidthPx by remember(targetPageId) { mutableIntStateOf(0) }
-    var actualBitmapHeightPx by remember(targetPageId) { mutableIntStateOf(0) }
-    var currentPageRotation by remember(targetPageId) { mutableIntStateOf(0) }
+    val words = remember(targetPageId) { PdfPageWordSelection() }
 
     val needsTilingNow = shouldRenderPdfHighResTiles(
         effectiveScale = effectiveScale,
-        targetWidthPx = actualBitmapWidthPx,
-        targetHeightPx = actualBitmapHeightPx,
+        targetWidthPx = raster.actualBitmapWidthPx,
+        targetHeightPx = raster.actualBitmapHeightPx,
         isVerticalScroll = isVerticalScroll,
         isActivePage = isActivePage
     )
@@ -568,26 +434,19 @@ internal fun PdfPageComposable(
         if (activeTheme.isDark || activeTheme.id == "reverse") BlendMode.Screen else BlendMode.Multiply
     }
 
-    val centeringOffsetX by remember(canvasWidthPx.floatValue, actualBitmapWidthPx) {
-        derivedStateOf { (canvasWidthPx.floatValue - actualBitmapWidthPx) / 2f }
+    val centeringOffsetXState = remember(canvasWidthPx.floatValue, raster.actualBitmapWidthPx) {
+        derivedStateOf { (canvasWidthPx.floatValue - raster.actualBitmapWidthPx) / 2f }
     }
-    val centeringOffsetY by remember(canvasHeightPx.floatValue, actualBitmapHeightPx) {
-        derivedStateOf { (canvasHeightPx.floatValue - actualBitmapHeightPx) / 2f }
-    }
-
-    LaunchedEffect(centeringOffsetX, centeringOffsetY, pageIndex) {
-
+    val centeringOffsetYState = remember(canvasHeightPx.floatValue, raster.actualBitmapHeightPx) {
+        derivedStateOf { (canvasHeightPx.floatValue - raster.actualBitmapHeightPx) / 2f }
     }
 
-    var showMagnifier by remember { mutableStateOf(false) }
-    var magnifierBitmapCenterTarget by remember { mutableStateOf(Offset.Zero) }
     val magnifierZoomFactor = 2.0f
 
-    var customMenuState by remember(targetPageId) { mutableStateOf<CustomPdfMenuState?>(null) }
-
-    val inputScale = if (isZoomEnabled && !isVerticalScroll) scale else 1f
-    val inputOffset = if (isZoomEnabled && !isVerticalScroll) offset else Offset.Zero
-    val latestInputScale by rememberUpdatedState(inputScale)
+    val centeringOffsetX by centeringOffsetXState
+    val centeringOffsetY by centeringOffsetYState
+    val inputScale = if (isZoomEnabled && !isVerticalScroll) camera.scale else 1f
+    val inputOffset = if (isZoomEnabled && !isVerticalScroll) camera.offset else Offset.Zero
 
     val screenToContentCoordinates: (Offset) -> Offset = { screenOffset ->
         pdfPageScreenToContentPoint(
@@ -610,192 +469,54 @@ internal fun PdfPageComposable(
             cameraOffset = inputOffset,
         )
     }
-    // Call the delegate inside the gesture loop. Copying it into a local first
-    // freezes the camera at detector start and makes zoomed pagination ink land
-    // under an old scale/offset.
-    val latestScreenToContentCoordinates by rememberUpdatedState(screenToContentCoordinates)
-    // Live mirrors for the ink gesture detector. It must not be keyed on these:
-    // a restart mid-stroke (the page bitmap settling on a large document, the
-    // scroll flag flipping) would drop the tail of the stroke in flight.
-    val latestBitmapWidthPx by rememberUpdatedState(actualBitmapWidthPx)
-    val latestBitmapHeightPx by rememberUpdatedState(actualBitmapHeightPx)
-    var isOneHandZooming by remember(targetPageId) { mutableStateOf(false) }
-    val latestIsOneHandZooming by rememberUpdatedState(isOneHandZooming)
 
-    var detectedBubbles by remember(targetPageId) { mutableStateOf<List<SpeechBubble>>(emptyList()) }
-    var expandedBubbleIndex by remember(targetPageId) { mutableIntStateOf(-1) }
-    var animatingBubbleIndex by remember(targetPageId) { mutableIntStateOf(-1) }
-    val bubbleExpansionProgress = remember(targetPageId) { Animatable(0f) }
-    var isDetectingBubbles by remember(targetPageId) { mutableStateOf(false) }
-    var expandedBubbleRender by remember(targetPageId) { mutableStateOf<ExpandedBubbleRender?>(null) }
-    val currentDetectedBubbles by rememberUpdatedState(detectedBubbles)
-    val currentExpandedBubbleIndex by rememberUpdatedState(expandedBubbleIndex)
-    val currentBubbleZoomModeActive by rememberUpdatedState(isBubbleZoomModeActive)
+    val bubbles = remember(targetPageId) { PdfPageBubbles() }
     val bubbleTapSlopPx = with(density) { 18.dp.toPx() }
 
-    LaunchedEffect(expandedBubbleIndex) {
-        if (expandedBubbleIndex != -1) {
-            if (animatingBubbleIndex != -1 && animatingBubbleIndex != expandedBubbleIndex) {
-                bubbleExpansionProgress.animateTo(0f, tween(150))
-            }
-            animatingBubbleIndex = expandedBubbleIndex
-            bubbleExpansionProgress.animateTo(1f, tween(250, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-        } else {
-            bubbleExpansionProgress.animateTo(0f, tween(200, easing = androidx.compose.animation.core.FastOutLinearInEasing))
-            animatingBubbleIndex = -1
-        }
-    }
-
-    var previousBubbleMode by remember(targetPageId) { mutableStateOf(false) }
-    LaunchedEffect(
-        isBubbleZoomModeActive,
-        isActivePage,
-        isPdfPage,
-        pdfPageIndex,
-        bitmapState,
-        actualBitmapWidthPx,
-        actualBitmapHeightPx
-    ) {
-        Timber.tag("BubbleZoom").d("LaunchedEffect triggered. modeActive=$isBubbleZoomModeActive, activePage=$isActivePage, hasBitmap=${bitmapState != null}, dims=${actualBitmapWidthPx}x${actualBitmapHeightPx}")
-
-        // A bitmap refit restarts this effect without changing the mode.
-        val wasBubbleZoomModeActive = previousBubbleMode
-        previousBubbleMode = isBubbleZoomModeActive
-        val bubbleBitmap = bitmapState
-        if (isBubbleZoomModeActive && isActivePage && isPdfPage && bubbleBitmap != null && actualBitmapWidthPx > 0 && actualBitmapHeightPx > 0) {
-            Timber.tag("BubbleZoom").d("Conditions met. Starting detection...")
-            isDetectingBubbles = true
-            try {
-                val rawBubbles = onDetectBubbles(pdfPageIndex, bubbleBitmap)
-                Timber.tag("BubbleZoom").d("Detection complete. Found ${rawBubbles.size} raw bubbles.")
-
-                // NEW: Scale bubbles down from render bitmap space to logical screen space
-                val scaleX = actualBitmapWidthPx.toFloat() / bubbleBitmap.width.toFloat()
-                val scaleY = actualBitmapHeightPx.toFloat() / bubbleBitmap.height.toFloat()
-
-                val logicalBubbles = rawBubbles.map { b ->
-                    b.copy(bounds = android.graphics.RectF(
-                        b.bounds.left * scaleX,
-                        b.bounds.top * scaleY,
-                        b.bounds.right * scaleX,
-                        b.bounds.bottom * scaleY
-                    ))
-                }
-
-                val rowHeight = actualBitmapHeightPx * 0.1f
-                detectedBubbles = logicalBubbles.sortedWith(compareBy<SpeechBubble> { (it.bounds.centerY() / rowHeight).roundToInt() }.thenBy { it.bounds.centerX() })
-                expandedBubbleIndex = -1
-
-                Timber.tag("BubbleZoom").d("Sorted logical bubbles count: ${detectedBubbles.size}")
-            } catch (e: Exception) {
-                Timber.tag("BubbleZoom").e(e, "Bubble detection failed with exception")
-            } finally {
-                isDetectingBubbles = false
-            }
-        } else {
-            Timber.tag("BubbleZoom").d("Conditions NOT met or mode disabled. Clearing bubbles.")
-            detectedBubbles = emptyList()
-            expandedBubbleIndex = -1
-            safeRecyclePdfBitmap(expandedBubbleRender?.bitmap)
-            expandedBubbleRender = null
-            if (
-                shouldResetPdfZoomAfterBubbleZoomCleanup(
-                    wasBubbleZoomModeActive = wasBubbleZoomModeActive,
-                    isBubbleZoomModeActive = isBubbleZoomModeActive,
-                    scale = scale,
-                    isVerticalScroll = isVerticalScroll,
-                    isZoomEnabled = isZoomEnabled,
-                    isScrollLocked = isScrollLocked
-                )
-            ) {
-                coroutineScope.launch {
-                    Animatable(scale).animateTo(1f, tween(300)) {
-                        scale = this.value
-                        offset = Offset.Zero
-                        onScaleChanged(scale)
-                    }
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(
-        animatingBubbleIndex,
-        detectedBubbles,
-        actualBitmapWidthPx,
-        actualBitmapHeightPx,
-        canvasWidthPx.floatValue,
-        canvasHeightPx.floatValue,
-        isBubbleZoomModeActive,
-        isPdfPage,
-        pdfPageIndex
-    ) {
-        val previousRender = expandedBubbleRender
-        expandedBubbleRender = null
-        safeRecyclePdfBitmap(previousRender?.bitmap)
-
-        if (!isBubbleZoomModeActive || !isPdfPage || animatingBubbleIndex !in detectedBubbles.indices) {
-            return@LaunchedEffect
-        }
-
-        val bubble = detectedBubbles[animatingBubbleIndex]
-        val zoomFactor = computeDynamicBubbleZoomFactor(
-            bubbleBounds = bubble.bounds,
-            viewportWidth = canvasWidthPx.floatValue.coerceAtLeast(actualBitmapWidthPx.toFloat()),
-            viewportHeight = canvasHeightPx.floatValue.coerceAtLeast(actualBitmapHeightPx.toFloat())
-        )
-        val renderScale = (zoomFactor * 1.2f).coerceAtLeast(1.6f)
-        val renderedBubble = renderExpandedBubbleBitmap(
-            document = pdfDocumentItem,
-            pageIndex = pdfPageIndex,
-            bubbleBounds = bubble.bounds,
-            pageWidth = actualBitmapWidthPx,
-            pageHeight = actualBitmapHeightPx,
-            renderScale = renderScale
-        )
-
-        if (renderedBubble != null) {
-            expandedBubbleRender = ExpandedBubbleRender(
-                bitmap = renderedBubble,
-                zoomFactor = zoomFactor
-            )
-        }
-    }
+    bubbles.BubbleEffects(
+        raster = raster,
+        camera = camera,
+        pdfDocumentItem = pdfDocumentItem,
+        isPdfPage = isPdfPage,
+        pdfPageIndex = pdfPageIndex,
+        isBubbleZoomModeActive = isBubbleZoomModeActive,
+        isActivePage = isActivePage,
+        isVerticalScroll = isVerticalScroll,
+        isZoomEnabled = isZoomEnabled,
+        isScrollLocked = isScrollLocked,
+        canvasWidthPx = canvasWidthPx,
+        canvasHeightPx = canvasHeightPx,
+        coroutineScope = coroutineScope,
+        onScaleChanged = onScaleChanged,
+        onDetectBubbles = onDetectBubbles,
+    )
 
     DisposableEffect(targetPageId) {
         onDispose {
-            val currentBitmap = bitmapState
+            val currentBitmap = raster.bitmapState
             val cachedBitmap = PdfThumbnailCache.get(targetPageId)
             if (currentBitmap != null && !currentBitmap.isRecycled && currentBitmap !== cachedBitmap) {
                 safeRecyclePdfBitmap(currentBitmap)
             }
-            safeRecyclePdfBitmap(expandedBubbleRender?.bitmap)
+            safeRecyclePdfBitmap(bubbles.expandedBubbleRender?.bitmap)
         }
     }
 
     @Suppress("DEPRECATION") val clipboardManager = LocalClipboardManager.current
 
-    val hasSelection = customMenuState != null || selectionCharRange.value != null
+    val hasSelection = words.customMenuState != null || words.selectionCharRange.value != null
     if (hasSelection) {
         DisposableEffect(selectionDismissal, targetPageId) {
-            val clear = {
-                customMenuState = null
-                selectionCharRange.value = null
-                selectedWordScreenRects = emptyList()
-                startHandleContentPosition.value = null
-                endHandleContentPosition.value = null
-            }
+            val clear = words::clear
             selectionDismissal.register(clear)
             onDispose { selectionDismissal.unregister(clear) }
         }
     }
 
-    var highlightedTextScreenRects by remember(targetPageId) { mutableStateOf<List<Rect>>(emptyList()) }
     val ttsHighlightColor = Color(0xFFFFECB3).copy(alpha = 0.4f)
 
-    var allTextPageHighlightRects by remember(targetPageId) { mutableStateOf<List<Rect>>(emptyList()) }
-
-    var accumulatedKeyboardOffset by remember { mutableFloatStateOf(0f) }
+    val marks = remember(targetPageId) { PdfPageMarks() }
+    val allTextPageHighlightRects = marks.allTextPageHighlightRects
 
     val allTextPageHighlightColor = if (isDarkMode) {
         Color(0xFFFFEB3B).copy(alpha = 0.4f)
@@ -811,295 +532,61 @@ internal fun PdfPageComposable(
 
     val selectionHighlightColor = Color(0x6633B5E5)
     val mergedSelectionRects =
-        remember(selectedWordScreenRects) { mergeRectsIntoLines(selectedWordScreenRects) }
+        remember(words.selectedWordScreenRects) { mergeRectsIntoLines(words.selectedWordScreenRects) }
     val mergedTtsHighlightRects =
-        remember(highlightedTextScreenRects, centeringOffsetX, centeringOffsetY) {
-            mergeRectsIntoLines(highlightedTextScreenRects)
+        remember(raster.highlightedTextScreenRects, centeringOffsetX, centeringOffsetY) {
+            mergeRectsIntoLines(raster.highlightedTextScreenRects)
         }
     val mergedAllTextPageHighlightRects =
         remember(allTextPageHighlightRects, centeringOffsetX, centeringOffsetY) {
             mergeRectsIntoLines(allTextPageHighlightRects)
         }
 
-    var searchHighlightRects by remember { mutableStateOf<List<Rect>>(emptyList()) }
-    val searchHighlightColor = Color(0xFFFFAB00).copy(alpha = 0.5f)
-    val mergedSearchHighlightRects =
-        remember(searchHighlightRects) { mergeRectsIntoLines(searchHighlightRects) }
-
-    var pageLinks by remember(targetPageId) { mutableStateOf<List<PageLink>>(emptyList()) }
     val linkHighlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
     val linkVerticalPaddingPx = remember(density) { with(density) { 10.dp.toPx().toInt() } }
 
-    var userHighlightScreenRects by remember { mutableStateOf<List<Pair<PdfUserHighlight, List<Rect>>>>(emptyList()) }
+    marks.HighlightEffects(
+        raster = raster,
+        pdfDocumentItem = pdfDocumentItem,
+        pageIndex = pageIndex,
+        virtualPage = virtualPage,
+        isPdfPage = isPdfPage,
+        pdfPageIndex = pdfPageIndex,
+        camera = camera,
+        effectiveScale = effectiveScale,
+        isScrolling = isScrolling,
+        userHighlights = userHighlights,
+        showAllTextHighlights = showAllTextHighlights,
+        onHighlightLoading = onHighlightLoading,
+    )
 
-    LaunchedEffect(userHighlights, actualBitmapWidthPx, actualBitmapHeightPx, currentPageRotation, virtualPage) {
-        if (!isPdfPage || actualBitmapWidthPx == 0 || actualBitmapHeightPx == 0 || userHighlights.isEmpty()) {
-            userHighlightScreenRects = emptyList()
-            return@LaunchedEffect
-        }
-        withContext(Dispatchers.IO) {
-            try {
-                pdfDocumentItem.openPage(pdfPageIndex)?.use { page ->
-                    val growth = PDF_HIGHLIGHT_RECT_TRUNCATION_COMPENSATION_PX
-                    val mapped = userHighlights.map { highlight ->
-                        val screenRects = highlight.bounds.map { pdfRectF ->
-                            // mapRectToDevice returns an android.graphics.Rect, so each edge is
-                            // truncated toward zero and can lose up to 1px of the last glyph. Grow
-                            // by a pixel so the highlight always covers its full range instead of
-                            // stopping just short of the final character.
-                            page.mapRectToDevice(
-                                startX = 0,
-                                startY = 0,
-                                sizeX = actualBitmapWidthPx,
-                                sizeY = actualBitmapHeightPx,
-                                rotate = currentPageRotation,
-                                coords = pdfRectF
-                            ).let { mapped ->
-                                Rect(
-                                    mapped.left - growth,
-                                    mapped.top - growth,
-                                    mapped.right + growth,
-                                    mapped.bottom + growth,
-                                )
-                            }
-                        }
-                        highlight to screenRects
-                    }
-                    withContext(Dispatchers.Main) {
-                        userHighlightScreenRects = mapped
-                    }
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to map user highlights to screen rects")
-            }
-        }
-    }
+    marks.LinkAndImageEffect(
+        raster = raster,
+        pdfDocumentItem = pdfDocumentItem,
+        pageIndex = pageIndex,
+        virtualPage = virtualPage,
+        isPdfPage = isPdfPage,
+        pdfPageIndex = pdfPageIndex,
+        linkVerticalPaddingPx = linkVerticalPaddingPx,
+    )
 
-
-    LaunchedEffect(
-        showAllTextHighlights, pageIndex, pdfDocumentItem, actualBitmapWidthPx, scale, isScrolling, virtualPage
-    ) {
-        if (!isPdfPage) {
-            if (allTextPageHighlightRects.isNotEmpty()) {
-                allTextPageHighlightRects = emptyList()
-            }
-            return@LaunchedEffect
-        }
-
-        if (isScrolling) {
-            return@LaunchedEffect
-        }
-
-        if (effectiveScale > 1f) {
-            if (allTextPageHighlightRects.isNotEmpty()) {
-                allTextPageHighlightRects = emptyList()
-            }
-            return@LaunchedEffect
-        }
-
-        if (!showAllTextHighlights) {
-            if (allTextPageHighlightRects.isNotEmpty()) {
-                allTextPageHighlightRects = emptyList()
-            }
-            return@LaunchedEffect
-        }
-
-        if (actualBitmapWidthPx == 0 || actualBitmapHeightPx == 0) {
-            return@LaunchedEffect
-        }
-
-        onHighlightLoading(true)
-
-        var rects: List<Rect> = emptyList()
-        var tempPage: ReaderPage? = null
-
-        try {
-            withContext(Dispatchers.IO) {
-                tempPage = pdfDocumentItem.openPage(pdfPageIndex)
-                tempPage?.openTextPage()?.use { textPage ->
-                    val charCount = textPage.textPageCountChars()
-                    if (charCount > 0) {
-                        val pdfRectsF =
-                            textPage.textPageGetRectsForRanges(intArrayOf(0, charCount))?.map {
-                                it.rect
-                            } ?: emptyList()
-
-                        if (pdfRectsF.isNotEmpty()) {
-                            val mappedScreenRects = pdfRectsF.mapNotNull { pdfRectF ->
-                                tempPage?.mapRectToDevice(
-                                    startX = 0,
-                                    startY = 0,
-                                    sizeX = actualBitmapWidthPx,
-                                    sizeY = actualBitmapHeightPx,
-                                    rotate = currentPageRotation,
-                                    coords = pdfRectF
-                                )?.takeIf { it.width() > 0 && it.height() > 0 }
-                            }
-                            if (mappedScreenRects.isNotEmpty()) {
-                                rects = mappedScreenRects
-                                Timber.d(
-                                    "Found ${rects.size} rects for all-text highlight via PDFium."
-                                )
-                            }
-                        } else {
-                            Timber.d(
-                                "PDFium's textPageGetRectsForRanges returned no rects for page $pageIndex."
-                            )
-                        }
-                    } else {
-                        Timber.d("PDFium found 0 characters on page $pageIndex.")
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Error getting all-text highlights via PDFium")
-        } finally {
-            withContext(NonCancellable) {
-                withContext(Dispatchers.IO) {
-                    try {
-                        tempPage?.close()
-                    } catch (e: Exception) {
-                        Timber.w("Error closing tempPage in highlights: ${e.message}")
-                    }
-                }
-            }
-        }
-
-        allTextPageHighlightRects = rects
-        onHighlightLoading(false)
-    }
-
-    @Suppress("VariableNeverRead") var embeddedAnnotations by remember(targetPageId) { mutableStateOf<List<EmbeddedAnnotation>>(emptyList()) }
-    var standardAnnotScreenRects by remember(targetPageId) { mutableStateOf<List<Pair<EmbeddedAnnotation, Rect>>>(emptyList()) }
-    var imageScreenRects by remember(targetPageId) { mutableStateOf<List<android.graphics.Rect>>(emptyList()) }
+    val pageLinks = marks.pageLinks
+    val userHighlightScreenRects = marks.userHighlightScreenRects
+    val imageScreenRects = marks.imageScreenRects
     val placeholderRenderBitmap = rememberPdfReverseBitmap(
         bitmap = placeholderBitmap,
         mode = effectiveReverseColorMode,
         protectedRects = if (excludeImages) imageScreenRects else emptyList(),
-        targetWidth = actualBitmapWidthPx.takeIf { it > 0 } ?: placeholderBitmap?.width ?: 0,
-        targetHeight = actualBitmapHeightPx.takeIf { it > 0 } ?: placeholderBitmap?.height ?: 0,
+        targetWidth = raster.actualBitmapWidthPx.takeIf { it > 0 } ?: placeholderBitmap?.width ?: 0,
+        targetHeight = raster.actualBitmapHeightPx.takeIf { it > 0 } ?: placeholderBitmap?.height ?: 0,
     )
 
-    LaunchedEffect(pageIndex, pdfDocumentItem, actualBitmapWidthPx, actualBitmapHeightPx, virtualPage) {
-        if (!isPdfPage || actualBitmapWidthPx == 0 || actualBitmapHeightPx == 0) {
-            if (pageLinks.isNotEmpty()) pageLinks = emptyList()
-            if (standardAnnotScreenRects.isNotEmpty()) standardAnnotScreenRects = emptyList()
-            if (imageScreenRects.isNotEmpty()) imageScreenRects = emptyList()
-            return@LaunchedEffect
-        }
-
-        withContext(Dispatchers.IO) {
-            val allLinks = mutableListOf<PageLink>()
-            var finalDisplayList = emptyList<EmbeddedAnnotation>()
-            var mappedAnnots = emptyList<Pair<EmbeddedAnnotation, Rect>>()
-            var mappedImageRects = emptyList<android.graphics.Rect>()
-            val annotLink = 2
-
-            try {
-                pdfDocumentItem.openPage(pdfPageIndex)?.use { pageWrapper ->
-
-                    // 1. Extract Links (Method 1: Annotations)
-                    try {
-                        val annotationLinks = pageWrapper.getLinks()
-                        if (annotationLinks.isNotEmpty()) {
-                            val mappedAnnotationLinks = annotationLinks.mapNotNull { link ->
-                                val uri = link.uri
-                                val destPageIdx = link.destPageIdx
-                                val bounds = link.bounds
-
-                                if (isActionablePdfLinkTarget(uri, destPageIdx)) {
-                                    val deviceRect = pageWrapper.mapRectToDevice(
-                                        startX = 0, startY = 0,
-                                        sizeX = actualBitmapWidthPx, sizeY = actualBitmapHeightPx,
-                                        rotate = currentPageRotation, coords = bounds
-                                    )
-                                    buildPdfPageLink(
-                                        highlightBounds = deviceRect.toPdfIntBounds(),
-                                        verticalTapPaddingPx = linkVerticalPaddingPx,
-                                        url = uri,
-                                        destPageIdx = destPageIdx,
-                                        source = LinkSource.ANNOTATION,
-                                    )
-                                } else null
-                            }
-                            allLinks.addAll(mappedAnnotationLinks)
-                        }
-                    } catch (e: Exception) {
-                        Timber.e(e, "Error fetching annotation links")
-                    }
-
-                    // 2. Extract Links (Method 2: Text)
-                    try {
-                        pageWrapper.openTextPage().use { textPage ->
-                            textPage.loadWebLink()?.use { webLinks ->
-                                val webLinkCount = webLinks.countWebLinks()
-                                for (linkIndex in 0 until webLinkCount) {
-                                    val rawUrl = webLinks.getURL(linkIndex, 2048)
-                                    val url = rawUrl?.substringBefore('\u0000')
-                                    if (url.isNullOrBlank()) continue
-
-                                    val rectCount = webLinks.countRects(linkIndex)
-                                    for (rectIndex in 0 until rectCount) {
-                                        val pdfRect = webLinks.getRect(linkIndex, rectIndex)
-                                        val deviceRect = pageWrapper.mapRectToDevice(
-                                            0, 0, actualBitmapWidthPx, actualBitmapHeightPx,
-                                            currentPageRotation, pdfRect
-                                        )
-                                        buildPdfPageLink(
-                                            highlightBounds = deviceRect.toPdfIntBounds(),
-                                            verticalTapPaddingPx = linkVerticalPaddingPx,
-                                            url = url,
-                                            destPageIdx = null,
-                                            source = LinkSource.TEXT_CONTENT,
-                                        )?.let(allLinks::add)
-                                    }
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        Timber.e(e, "Error fetching web links")
-                    }
-
-                    val nativeExtraction = (pageWrapper as? PdfPageWrapper)?.extractNativePageOverlays(
-                        bitmapWidthPx = actualBitmapWidthPx,
-                        bitmapHeightPx = actualBitmapHeightPx,
-                        pageRotation = currentPageRotation,
-                        pageIndex = pageIndex,
-                        linkAnnotationSubtype = annotLink
-                    )
-
-                    if (nativeExtraction == null) {
-                        Timber.tag("PdfCommentDebug").w("Page $pageIndex: Native overlay extraction unavailable for ${pageWrapper::class.java.simpleName}.")
-                    } else {
-                        if (!nativeExtraction.resolvedNativePointer) {
-                            Timber.tag("PdfCommentDebug").w("Page $pageIndex: Failed to resolve native page pointer.")
-                        }
-                        mappedImageRects = nativeExtraction.imageScreenRects
-                        finalDisplayList = nativeExtraction.embeddedAnnotations
-                        mappedAnnots = nativeExtraction.annotationScreenRects
-                    }
-                }
-            } catch (e: Exception) {
-                if (e !is kotlinx.coroutines.CancellationException) {
-                    Timber.e(e, "Failed to load links and annotations for page $pdfPageIndex")
-                }
-            }
-
-            withContext(Dispatchers.Main) {
-                pageLinks = allLinks
-                embeddedAnnotations = finalDisplayList
-                standardAnnotScreenRects = mappedAnnots
-                imageScreenRects = mappedImageRects
-            }
-        }
-    }
-
-    LaunchedEffect(isVisible, pageIndex) {
+    LaunchedEffect(raster, isVisible, pageIndex) {
         if (!isVisible && !isVerticalScroll) {
-            if (bitmapState != null) {
+            if (raster.bitmapState != null) {
                 Timber.d("Page $pageIndex hidden. Releasing bitmap to save memory.")
-                val old = bitmapState
-                bitmapState = null
+                val old = raster.bitmapState
+                raster.bitmapState = null
                 @Suppress("ControlFlowWithEmptyBody") if (old != null && old !== PdfThumbnailCache.get(targetPageId)) { }
             }
         }
@@ -1110,9 +597,9 @@ internal fun PdfPageComposable(
             Timber.tag("PdfZoomDiagnostics").v(
                 """
             Page $pageIndex Stats:
-            - Internal Scale: $scale | Effective Scale: $effectiveScale
-            - Offset: $offset
-            - Bitmap Dims: ${actualBitmapWidthPx}x${actualBitmapHeightPx}
+            - Internal Scale: ${camera.scale} | Effective Scale: $effectiveScale
+            - Offset: ${camera.offset}
+            - Bitmap Dims: ${raster.actualBitmapWidthPx}x${raster.actualBitmapHeightPx}
             - Canvas Dims: ${canvasWidthPx.floatValue}x${canvasHeightPx.floatValue}
             - Centering: X=$centeringOffsetX, Y=$centeringOffsetY
             """.trimIndent()
@@ -1120,2169 +607,175 @@ internal fun PdfPageComposable(
         }
     }
 
-    LaunchedEffect(
-        needsTilingNow,
-        actualBitmapWidthPx,
-        actualBitmapHeightPx,
-        canvasWidthPx.floatValue,
-        canvasHeightPx.floatValue,
-        isVerticalScroll,
-        virtualPage,
-        isActivePage,
-        spreadCameraProvider
-    ) {
-        var lastTileDiagLogMs = 0L
-        if (!needsTilingNow) {
-            if (tiles.isNotEmpty()) {
-                if (isVerticalScroll) {
-                    PdfVerticalPerfLog.d(
-                        "tile-clear page=$pageIndex reason=tiling-disabled count=${tiles.size} scale=${PdfVerticalPerfLog.f(latestEffectiveScale)}"
-                    )
-                }
-                val oldTiles = tiles
-                tiles = emptyList()
-                withContext(Dispatchers.IO) {
-                    oldTiles.forEach { PdfBitmapPool.recycle(it.bitmap) }
-                }
-            }
-            return@LaunchedEffect
-        }
+    raster.TileEffect(
+        pdfDocumentItem = pdfDocumentItem,
+        pageIndex = pageIndex,
+        virtualPage = virtualPage,
+        isPdfPage = isPdfPage,
+        pdfPageIndex = pdfPageIndex,
+        needsTilingNow = needsTilingNow,
+        canvasWidthPx = canvasWidthPx,
+        canvasHeightPx = canvasHeightPx,
+        centeringOffsetX = centeringOffsetX,
+        centeringOffsetY = centeringOffsetY,
+        isVerticalScroll = isVerticalScroll,
+        isActivePage = isActivePage,
+        spreadCameraProvider = spreadCameraProvider,
+        visibleScreenRect = visibleScreenRect,
+        effectiveScale = effectiveScale,
+        effectiveOffset = effectiveOffset,
+        isScrolling = isScrolling,
+        isAutoScrollPlaying = isAutoScrollPlaying,
+        shouldPauseHighResTileRendering = shouldPauseHighResTileRendering,
+        coroutineScope = coroutineScope,
+    )
 
-        val screenWidth = canvasWidthPx.floatValue
-        val screenHeight = canvasHeightPx.floatValue
+    marks.SearchEffect(
+        raster = raster,
+        pdfDocumentItem = pdfDocumentItem,
+        pageIndex = pageIndex,
+        virtualPage = virtualPage,
+        isPdfPage = isPdfPage,
+        pdfPageIndex = pdfPageIndex,
+        searchQuery = searchQuery,
+        searchResultToHighlight = searchResultToHighlight,
+        onSearchHighlightCenterCalculated = onSearchHighlightCenterCalculated,
+    )
 
-        if (actualBitmapWidthPx == 0 || actualBitmapHeightPx == 0 || screenWidth == 0f || screenHeight == 0f) {
-            if (isVerticalScroll) {
-                PdfVerticalPerfLog.w(
-                    "tile-skip page=$pageIndex reason=empty-dimensions bitmap=${actualBitmapWidthPx}x$actualBitmapHeightPx screen=${PdfVerticalPerfLog.xy(screenWidth, screenHeight)}"
-                )
-            }
-            return@LaunchedEffect
-        }
-
-        var page: ReaderPage? = null
-
-        if (!isPdfPage) {
-            if (tiles.isNotEmpty()) {
-                if (isVerticalScroll) {
-                    PdfVerticalPerfLog.d(
-                        "tile-clear page=$pageIndex reason=virtual-page count=${tiles.size}"
-                    )
-                }
-                val oldTiles = tiles
-                tiles = emptyList()
-                withContext(Dispatchers.IO) {
-                    oldTiles.forEach { PdfBitmapPool.recycle(it.bitmap) }
-                }
-            }
-            return@LaunchedEffect
-        }
-
-        try {
-            page = withContext(Dispatchers.IO) { pdfDocumentItem.openPage(pdfPageIndex) }
-            if (isVerticalScroll) {
-                PdfVerticalPerfLog.d(
-                    "tile-loop-open page=$pageIndex pdfPage=$pdfPageIndex bitmap=${actualBitmapWidthPx}x$actualBitmapHeightPx " +
-                        "screen=${PdfVerticalPerfLog.xy(screenWidth, screenHeight)} scale=${PdfVerticalPerfLog.f(latestEffectiveScale)}"
-                )
-            }
-
-            snapshotFlow {
-                val rect = visibleScreenRect()
-                val observedScale = latestEffectiveScale
-                val observedSpreadCamera = latestSpreadCameraProvider?.invoke()
-                val pauseMarker = if (latestShouldPauseHighResTileRendering) 1 else 0
-                if (isVerticalScroll && rect != null) {
-                    val qTop = rect.top / (tileSizePx / 2)
-                    val qLeft = rect.left / (tileSizePx / 2)
-                    val qBottom = rect.bottom / (tileSizePx / 2)
-                    val qRight = rect.right / (tileSizePx / 2)
-                    listOf(qTop, qLeft, qBottom, qRight, (pdfZoomRenderScale(observedScale) * 10f).roundToInt(), pauseMarker)
-                } else if (!isVerticalScroll) {
-                    // Spread mode: the visible region comes from the shared Row
-                    // camera (the transform the user actually sees). Per-page
-                    // inversion with offset=Zero would resolve every pan/zoom
-                    // position to the page center — the "only the center goes
-                    // high-res" bug.
-                    val pxTl: Float
-                    val pyTl: Float
-                    val pxBr: Float
-                    val pyBr: Float
-                    val observedSpreadCamera = latestSpreadCameraProvider?.invoke()
-                    if (observedSpreadCamera != null) {
-                        val spreadRect = pdfSpreadVisiblePageRect(
-                            camera = observedSpreadCamera,
-                            centeringOffsetX = centeringOffsetX,
-                            centeringOffsetY = centeringOffsetY,
-                        )
-                        pxTl = spreadRect.left
-                        pyTl = spreadRect.top
-                        pxBr = spreadRect.right
-                        pyBr = spreadRect.bottom
-                    } else {
-                        val observedOffset = latestEffectiveOffset
-                        val pivotX = screenWidth / 2f
-                        val pivotY = screenHeight / 2f
-                        pxTl = (((0 - observedOffset.x) - pivotX) / observedScale + pivotX) - centeringOffsetX
-                        pyTl = (((0 - observedOffset.y) - pivotY) / observedScale + pivotY) - centeringOffsetY
-                        pxBr = (((screenWidth - observedOffset.x) - pivotX) / observedScale + pivotX) - centeringOffsetX
-                        pyBr = (((screenHeight - observedOffset.y) - pivotY) / observedScale + pivotY) - centeringOffsetY
-                    }
-
-                    val qTop = pyTl.toInt() / (tileSizePx / 2)
-                    val qLeft = pxTl.toInt() / (tileSizePx / 2)
-                    val qBottom = pyBr.toInt() / (tileSizePx / 2)
-                    val qRight = pxBr.toInt() / (tileSizePx / 2)
-                    listOf(qTop, qLeft, qBottom, qRight, (pdfZoomRenderScale(observedScale) * 10f).roundToInt(), pauseMarker)
-                } else {
-                    null
-                }
-            }.conflate().collectLatest { _ ->
-
-                val tileCalcStart = System.nanoTime()
-                if (!isActive) return@collectLatest
-
-                val renderScale = pdfZoomRenderScale(latestEffectiveScale)
-                val renderOffset = latestEffectiveOffset
-                val logicalTileSizePx = minOf(
-                    tileSizePx,
-                    (PDF_TARGET_TILE_BITMAP_SIZE_PX / renderScale).toInt().coerceAtLeast(64)
-                )
-
-                val currentVisibleRect = visibleScreenRect()
-
-                val pxTl: Float
-                val pxBr: Float
-                val pyTl: Float
-                val pyBr: Float
-
-                if (isVerticalScroll) {
-                    if (currentVisibleRect != null) {
-                        pxTl = currentVisibleRect.left.toFloat()
-                        pyTl = currentVisibleRect.top.toFloat()
-                        pxBr = currentVisibleRect.right.toFloat()
-                        pyBr = currentVisibleRect.bottom.toFloat()
-                    } else {
-                        if (tiles.isNotEmpty()) {
-                            val oldTiles = tiles
-                            tiles = emptyList()
-                            withContext(Dispatchers.IO) {
-                                oldTiles.forEach { PdfBitmapPool.recycle(it.bitmap) }
-                            }
-                        }
-                        return@collectLatest
-                    }
-                } else {
-                    val spreadCamera = latestSpreadCameraProvider?.invoke()
-                    if (spreadCamera != null) {
-                        // Same Row-camera inversion as the snapshot key above:
-                        // tiles must cover the viewport the user actually sees.
-                        val spreadRect = pdfSpreadVisiblePageRect(
-                            camera = spreadCamera,
-                            centeringOffsetX = centeringOffsetX,
-                            centeringOffsetY = centeringOffsetY,
-                        )
-                        pxTl = spreadRect.left
-                        pyTl = spreadRect.top
-                        pxBr = spreadRect.right
-                        pyBr = spreadRect.bottom
-                    } else {
-                        val pivotX = screenWidth / 2f
-                        val pivotY = screenHeight / 2f
-
-                        pxTl = (((0 - renderOffset.x) - pivotX) / renderScale + pivotX) - centeringOffsetX
-                        pyTl = (((0 - renderOffset.y) - pivotY) / renderScale + pivotY) - centeringOffsetY
-                        pxBr = (((screenWidth - renderOffset.x) - pivotX) / renderScale + pivotX) - centeringOffsetX
-                        pyBr = (((screenHeight - renderOffset.y) - pivotY) / renderScale + pivotY) - centeringOffsetY
-                    }
-                }
-
-                val visibleBitmapRect = Rect(pxTl.toInt(), pyTl.toInt(), pxBr.toInt(), pyBr.toInt())
-                val inset = if (renderScale > 2f) 0 else -logicalTileSizePx
-                visibleBitmapRect.inset(inset, inset)
-
-                val candidateTileIds = mutableSetOf<Int>()
-                val cols = (actualBitmapWidthPx + logicalTileSizePx - 1) / logicalTileSizePx
-                val startCol = (visibleBitmapRect.left / logicalTileSizePx).coerceAtLeast(0)
-                val endCol = ((visibleBitmapRect.right + logicalTileSizePx - 1) / logicalTileSizePx).coerceAtMost(cols)
-                val startRow = (visibleBitmapRect.top / logicalTileSizePx).coerceAtLeast(0)
-                val endRow = ((visibleBitmapRect.bottom + logicalTileSizePx - 1) / logicalTileSizePx).coerceAtMost(
-                    (actualBitmapHeightPx + logicalTileSizePx - 1) / logicalTileSizePx
-                )
-
-                for (row in startRow until endRow) {
-                    for (col in startCol until endCol) {
-                        candidateTileIds.add(row * cols + col)
-                    }
-                }
-                val visibleCenterX = visibleBitmapRect.exactCenterX()
-                val visibleCenterY = visibleBitmapRect.exactCenterY()
-                val requiredTileIds = candidateTileIds
-                    .sortedBy { tileId ->
-                        val row = tileId / cols
-                        val col = tileId % cols
-                        val dx = (col * logicalTileSizePx + logicalTileSizePx / 2f) - visibleCenterX
-                        val dy = (row * logicalTileSizePx + logicalTileSizePx / 2f) - visibleCenterY
-                        dx * dx + dy * dy
-                    }
-                    .take(PDF_MAX_VISIBLE_TILE_COUNT)
-                    .toSet()
-
-                val currentTileIds = tiles.map { it.tileId }.toSet()
-
-                val validCurrentTileIds = tiles.filter { it.renderScale == renderScale }.map { it.tileId }.toSet()
-                // Freeze while in motion: keep drawn tiles, defer render + recycle until idle.
-                val tilePlan = planPdfHighResTileUpdate(
-                    requiredTileIds = requiredTileIds,
-                    validCurrentTileIds = validCurrentTileIds,
-                    currentTileIds = currentTileIds,
-                    motionPaused = latestShouldPauseHighResTileRendering,
-                )
-                val tilesToRenderIds = tilePlan.toRender
-                val tilesToRecycleIds = tilePlan.toRecycle
-
-                val duration = (System.nanoTime() - tileCalcStart) / 1_000_000f
-                val nowMs = System.currentTimeMillis()
-                val shouldLogHighResTile = isVerticalScroll || (!isVerticalScroll && renderScale > 1f)
-                val shouldLogTileSample = shouldLogHighResTile && nowMs - lastTileDiagLogMs >= PdfVerticalPerfLog.SAMPLE_INTERVAL_MS
-                val tileLogMode = if (isVerticalScroll) "vertical" else "pagination"
-                if (shouldLogTileSample) {
-                    lastTileDiagLogMs = nowMs
-                    PdfVerticalPerfLog.d(
-                        "tile-scan mode=$tileLogMode page=$pageIndex scale=${PdfVerticalPerfLog.f(renderScale)} scrolling=$latestIsScrolling pause=$latestShouldPauseHighResTileRendering auto=$latestIsAutoScrollPlaying " +
-                            "visible=$visibleBitmapRect required=${requiredTileIds.size} render=${tilesToRenderIds.size} recycle=${tilesToRecycleIds.size} " +
-                            "cached=${tiles.size} calcMs=${PdfVerticalPerfLog.f(duration)}"
-                    )
-                }
-                if (duration > 2f) {
-                    Timber.tag("PdfPerformance").d(
-                        "Page $pageIndex | Tile Calc took ${duration}ms | Tiles Needed: ${requiredTileIds.size}"
-                    )
-                }
-
-                // Freeze the tile set while in motion (pan/zoom/fling/scroll):
-                // keep already-sharp tiles drawn instead of dropping to low-res.
-                // New renders and recycling resume once idle.
-                if (latestShouldPauseHighResTileRendering) {
-                    if (shouldLogTileSample) {
-                        PdfVerticalPerfLog.d(
-                            "tile-render-paused mode=$tileLogMode page=$pageIndex reason=motion scale=${PdfVerticalPerfLog.f(renderScale)} " +
-                                "missing=${tilesToRenderIds.size} current=${tiles.size}"
-                        )
-                    }
-                    return@collectLatest
-                }
-
-                if (tilesToRecycleIds.isNotEmpty()) {
-                    val (tilesToRecycle, tilesToKeep) = tiles.partition { it.tileId in tilesToRecycleIds }
-                    tiles = tilesToKeep
-                    withContext(Dispatchers.IO) {
-                        tilesToRecycle.forEach { PdfBitmapPool.recycle(it.bitmap) }
-                    }
-                }
-
-                if (requiredTileIds != validCurrentTileIds) {
-                    if (tilesToRenderIds.isNotEmpty()) {
-                        if (shouldLogHighResTile) {
-                            PdfVerticalPerfLog.d(
-                                "tile-render-queued mode=$tileLogMode page=$pageIndex missing=${tilesToRenderIds.size} scale=${PdfVerticalPerfLog.f(renderScale)} delay=${PDF_TILE_IDLE_RENDER_DELAY_MS}ms"
-                            )
-                        }
-                        delay(PDF_TILE_IDLE_RENDER_DELAY_MS)
-                        if (!isActive) return@collectLatest
-                        if (latestShouldPauseHighResTileRendering) {
-                            if (shouldLogHighResTile) {
-                                PdfVerticalPerfLog.d(
-                                    "tile-render-canceled mode=$tileLogMode page=$pageIndex reason=motion-resumed missing=${tilesToRenderIds.size} scale=${PdfVerticalPerfLog.f(latestEffectiveScale)}"
-                                )
-                            }
-                            return@collectLatest
-                        }
-                        if (pdfZoomRenderScale(latestEffectiveScale) != renderScale) {
-                            if (shouldLogHighResTile) {
-                                PdfVerticalPerfLog.d(
-                                    "tile-render-canceled mode=$tileLogMode page=$pageIndex reason=scale-changed-before-native missing=${tilesToRenderIds.size} queuedScale=${PdfVerticalPerfLog.f(renderScale)} latestScale=${PdfVerticalPerfLog.f(latestEffectiveScale)}"
-                                )
-                            }
-                            return@collectLatest
-                        }
-
-                        val renderStartNanos = PdfVerticalPerfLog.nowNanos()
-                        val renderedTiles = withContext(Dispatchers.IO) {
-                            val newTiles = mutableListOf<PdfTile>()
-                            tilesToRenderIds.forEach { tileId ->
-                                if (!isActive) return@forEach
-
-                                PdfiumEngineProvider.awaitBackgroundPdfiumTurn()
-                                yield()
-
-                                val row = tileId / cols
-                                val col = tileId % cols
-                                val tileRect = Rect(
-                                    col * logicalTileSizePx,
-                                    row * logicalTileSizePx,
-                                    minOf((col + 1) * logicalTileSizePx, actualBitmapWidthPx),
-                                    minOf((row + 1) * logicalTileSizePx, actualBitmapHeightPx)
-                                )
-                                val tileRenderScale = renderScale
-                                val tileRenderWidth = (tileRect.width() * tileRenderScale).toInt().coerceAtLeast(1)
-                                val tileRenderHeight = (tileRect.height() * tileRenderScale).toInt().coerceAtLeast(1)
-
-                                val tileBitmap = PdfBitmapPool.get(tileRenderWidth, tileRenderHeight)
-
-                                val fullPageRenderWidth = (actualBitmapWidthPx * tileRenderScale).toInt()
-                                val fullPageRenderHeight = (actualBitmapHeightPx * tileRenderScale).toInt()
-                                val tileRenderX = (col * logicalTileSizePx * tileRenderScale).toInt()
-                                val tileRenderY = (row * logicalTileSizePx * tileRenderScale).toInt()
-
-                                val tilePage = page
-                                if (tilePage == null) {
-                                    PdfBitmapPool.recycle(tileBitmap)
-                                    return@forEach
-                                }
-
-                                var didRenderTile = false
-                                val tileRenderWaitStartNanos = PdfVerticalPerfLog.nowNanos()
-                                var singleTileStartNanos = tileRenderWaitStartNanos
-                                pdfHighResTileRenderMutex.withLock {
-                                    val tileRenderWaitMs = PdfVerticalPerfLog.elapsedMs(tileRenderWaitStartNanos)
-                                    if (shouldLogHighResTile && tileRenderWaitMs >= 16L) {
-                                        PdfVerticalPerfLog.d(
-                                            "tile-render-wait mode=$tileLogMode page=$pageIndex tile=$tileId duration=${tileRenderWaitMs}ms"
-                                        )
-                                    }
-                                    if (!isActive) return@withLock
-                                    if (latestShouldPauseHighResTileRendering) {
-                                        if (shouldLogHighResTile) {
-                                            PdfVerticalPerfLog.d(
-                                                "tile-render-canceled mode=$tileLogMode page=$pageIndex reason=motion-started-before-native tile=$tileId scale=${PdfVerticalPerfLog.f(latestEffectiveScale)}"
-                                            )
-                                        }
-                                        return@withLock
-                                    }
-                                    if (pdfZoomRenderScale(latestEffectiveScale) != renderScale) {
-                                        if (shouldLogHighResTile) {
-                                            PdfVerticalPerfLog.d(
-                                                "tile-render-canceled mode=$tileLogMode page=$pageIndex reason=scale-changed-at-native tile=$tileId queuedScale=${PdfVerticalPerfLog.f(renderScale)} latestScale=${PdfVerticalPerfLog.f(latestEffectiveScale)}"
-                                            )
-                                        }
-                                        return@withLock
-                                    }
-                                    singleTileStartNanos = PdfVerticalPerfLog.nowNanos()
-                                    tilePage.renderPageBitmap(
-                                        bitmap = tileBitmap,
-                                        startX = -tileRenderX,
-                                        startY = -tileRenderY,
-                                        drawSizeX = fullPageRenderWidth,
-                                        drawSizeY = fullPageRenderHeight,
-                                        renderAnnot = true
-                                    )
-                                    didRenderTile = true
-                                }
-                                if (!didRenderTile) {
-                                    PdfBitmapPool.recycle(tileBitmap)
-                                    return@forEach
-                                }
-                                val singleTileMs = PdfVerticalPerfLog.elapsedMs(singleTileStartNanos)
-                                if (shouldLogHighResTile && singleTileMs >= 16L) {
-                                    PdfVerticalPerfLog.d(
-                                        "tile-render-slow mode=$tileLogMode page=$pageIndex tile=$tileId duration=${singleTileMs}ms " +
-                                            "tileBitmap=${tileBitmap.width}x${tileBitmap.height} full=${fullPageRenderWidth}x$fullPageRenderHeight scale=${PdfVerticalPerfLog.f(tileRenderScale)}"
-                                    )
-                                }
-
-                                newTiles += PdfTile(tileBitmap, tileRect, tileId, renderScale)
-                            }
-                            newTiles
-                        }
-                        val renderMs = PdfVerticalPerfLog.elapsedMs(renderStartNanos)
-                        if (shouldLogHighResTile) {
-                            PdfVerticalPerfLog.d(
-                                "tile-render-finished mode=$tileLogMode page=$pageIndex requested=${tilesToRenderIds.size} rendered=${renderedTiles.size} " +
-                                    "duration=${renderMs}ms scale=${PdfVerticalPerfLog.f(renderScale)} stillScrolling=$latestIsScrolling paused=$latestShouldPauseHighResTileRendering"
-                            )
-                        }
-
-                        if (!isActive) {
-                            withContext(Dispatchers.IO) {
-                                renderedTiles.forEach { PdfBitmapPool.recycle(it.bitmap) }
-                            }
-                            return@collectLatest
-                        }
-                        if (renderedTiles.isNotEmpty() && latestShouldPauseHighResTileRendering) {
-                            if (shouldLogHighResTile) {
-                                PdfVerticalPerfLog.d(
-                                    "tile-render-discarded mode=$tileLogMode page=$pageIndex reason=motion-before-commit rendered=${renderedTiles.size} scale=${PdfVerticalPerfLog.f(latestEffectiveScale)}"
-                                )
-                            }
-                            withContext(Dispatchers.IO) {
-                                renderedTiles.forEach { PdfBitmapPool.recycle(it.bitmap) }
-                            }
-                            return@collectLatest
-                        }
-                        if (renderedTiles.isNotEmpty() && pdfZoomRenderScale(latestEffectiveScale) != renderScale) {
-                            if (shouldLogHighResTile) {
-                                PdfVerticalPerfLog.d(
-                                    "tile-render-discarded mode=$tileLogMode page=$pageIndex reason=scale-changed-before-commit rendered=${renderedTiles.size} queuedScale=${PdfVerticalPerfLog.f(renderScale)} latestScale=${PdfVerticalPerfLog.f(latestEffectiveScale)}"
-                                )
-                            }
-                            withContext(Dispatchers.IO) {
-                                renderedTiles.forEach { PdfBitmapPool.recycle(it.bitmap) }
-                            }
-                            return@collectLatest
-                        }
-
-                        if (renderedTiles.isNotEmpty()) {
-                            val renderedIds = renderedTiles.map { it.tileId }.toSet()
-                            val replacedTiles = tiles.filter { it.tileId in renderedIds }
-                            tiles = tiles.filterNot { it.tileId in renderedIds } + renderedTiles
-
-                            if (replacedTiles.isNotEmpty()) {
-                                coroutineScope.launch(Dispatchers.IO) {
-                                    replacedTiles.forEach { PdfBitmapPool.recycle(it.bitmap) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Timber.e(e, "Error during tiling process for page $pageIndex")
-        } finally {
-            withContext(NonCancellable) {
-                withContext(Dispatchers.IO) {
-                    try {
-                        page?.close()
-                    } catch (e: Exception) {
-                        Timber.w("Error closing tile page: ${e.message}")
-                    }
-                }
-            }
-        }
-    }
-
-    var searchFocusedRects by remember(targetPageId) { mutableStateOf<List<Rect>>(emptyList()) }
-    var searchAllRects by remember(targetPageId) { mutableStateOf<List<Rect>>(emptyList()) }
-
-    var keyboardAdjustmentOriginalOffset by remember(targetPageId) { mutableStateOf<Float?>(null) }
-
-    val mergedSearchFocusedRects = remember(searchFocusedRects) { searchFocusedRects }
-    val mergedSearchAllRects = remember(searchAllRects) { searchAllRects }
-
-    // Colors
-    val searchFocusedColor = Color(0xFFFF6D00).copy(alpha = 0.5f) // Bold Orange
-    val searchAllColor = Color(0xFFFFEB3B).copy(alpha = 0.4f) // Standard Yellow
-
-    LaunchedEffect(
-        searchQuery, searchResultToHighlight, actualBitmapWidthPx, actualBitmapHeightPx, virtualPage
-    ) {
-        if (!isPdfPage) {
-            searchFocusedRects = emptyList()
-            searchAllRects = emptyList()
-            return@LaunchedEffect
-        }
-
-        if (actualBitmapWidthPx == 0 || searchQuery.isBlank()) {
-            searchFocusedRects = emptyList()
-            searchAllRects = emptyList()
-            return@LaunchedEffect
-        }
-
-        val isTargetOnPage = searchResultToHighlight?.locationInSource == pageIndex
-        var foundAll: List<Rect> = emptyList()
-        var foundFocused: List<Rect> = emptyList()
-
-        withContext(Dispatchers.IO) {
-            try {
-                pdfDocumentItem.openPage(pdfPageIndex)?.use { page ->
-                    page.openTextPage().use { textPage ->
-                        val charCount = textPage.textPageCountChars()
-                        if (charCount > 0) {
-                            val fullText = textPage.textPageGetText(0, charCount)
-                            if (!fullText.isNullOrBlank()) {
-                                val occurrences = mutableListOf<Int>()
-                                try {
-                                    val regex = Regex("(?i)\\b${Regex.escape(searchQuery)}")
-                                    val matches = regex.findAll(fullText)
-                                    matches.forEach { matchResult ->
-                                        occurrences.add(matchResult.range.first)
-                                    }
-                                } catch (_: Exception) {
-                                    var lastIndex = -1
-                                    while (true) {
-                                        lastIndex = fullText.indexOf(
-                                            searchQuery, lastIndex + 1, ignoreCase = true
-                                        )
-                                        if (lastIndex == -1) break
-                                        occurrences.add(lastIndex)
-                                    }
-                                }
-
-                                if (occurrences.isNotEmpty()) {
-                                    val queryLen = searchQuery.length
-                                    val allRectsRaw = occurrences.flatMap { startIndex ->
-                                        textPage.textPageGetRectsForRanges(
-                                            intArrayOf(startIndex, queryLen)
-                                        )?.map { it.rect } ?: emptyList()
-                                    }
-
-                                    foundAll = allRectsRaw.mapNotNull { pdfRectF ->
-                                        page.mapRectToDevice(
-                                            startX = 0,
-                                            startY = 0,
-                                            sizeX = actualBitmapWidthPx,
-                                            sizeY = actualBitmapHeightPx,
-                                            rotate = currentPageRotation,
-                                            coords = pdfRectF
-                                        ).takeIf {
-                                            it.width() > 0 && it.height() > 0
-                                        }
-                                    }
-
-                                    if (isTargetOnPage) {
-                                        val targetIdx =
-                                            searchResultToHighlight.occurrenceIndexInLocation
-                                        if (targetIdx >= 0 && targetIdx < occurrences.size) {
-                                            val startIndex = occurrences[targetIdx]
-                                            val focusedRectsRaw =
-                                                textPage.textPageGetRectsForRanges(
-                                                    intArrayOf(startIndex, queryLen)
-                                                )?.map { it.rect } ?: emptyList()
-
-                                            foundFocused = focusedRectsRaw.mapNotNull { pdfRectF ->
-                                                page.mapRectToDevice(
-                                                    startX = 0,
-                                                    startY = 0,
-                                                    sizeX = actualBitmapWidthPx,
-                                                    sizeY = actualBitmapHeightPx,
-                                                    rotate = currentPageRotation,
-                                                    coords = pdfRectF
-                                                ).takeIf {
-                                                    it.width() > 0 && it.height() > 0
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Search Highlight: Failed to get rects for page $pageIndex")
-            }
-        }
-
-        searchAllRects = foundAll
-        searchFocusedRects = foundFocused
-
-        if (foundFocused.isNotEmpty() && onSearchHighlightCenterCalculated != null) {
-            val unionRect = RectF()
-            if (foundFocused.isNotEmpty()) {
-                unionRect.set(foundFocused[0])
-                for (i in 1 until foundFocused.size) {
-                    unionRect.union(RectF(foundFocused[i]))
-                }
-                onSearchHighlightCenterCalculated(unionRect.centerY())
-            }
-        }
-    }
-
-    suspend fun updateSelectionVisuals(
-        doc: ReaderDocument,
-        pageIdx: Int,
-        charRange: Pair<Int, Int>?,
-        currentBitmapWidth: Int,
-        currentBitmapHeight: Int,
-        rotation: Int,
-        providedPage: ReaderPage? = null,
-        providedTextPage: ReaderTextPage? = null
-    ) {
-        if (charRange == null || currentBitmapWidth == 0 || currentBitmapHeight == 0) {
-            withContext(Dispatchers.Main) {
-                selectedWordScreenRects = emptyList()
-                startHandleContentPosition.value = null
-                endHandleContentPosition.value = null
-            }
-            return
-        }
-
-        withContext(Dispatchers.IO) {
-            var localPage: ReaderPage? = null
-            var localTextPage: ReaderTextPage? = null
-            val mappedScreenRects = try {
-                PdfiumEngineProvider.withPdfium {
-                    val pageToUse: ReaderPage
-                    val textPageToUse: ReaderTextPage
-
-                    if (providedPage != null && providedTextPage != null) {
-                        pageToUse = providedPage
-                        textPageToUse = providedTextPage
-                    } else {
-                        val openedPage = doc.openPage(pageIdx)
-                        localPage = openedPage
-                        val openedTextPage = openedPage?.openTextPage()
-                        localTextPage = openedTextPage
-                        if (openedPage == null || openedTextPage == null) {
-                            return@withPdfium emptyList()
-                        }
-                        pageToUse = openedPage
-                        textPageToUse = openedTextPage
-                    }
-
-                    computePdfSelectionScreenRects(
-                        page = pageToUse,
-                        textPage = textPageToUse,
-                        charRange = charRange,
-                        bitmapWidth = currentBitmapWidth,
-                        bitmapHeight = currentBitmapHeight,
-                        rotation = rotation
-                    )
-                }
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                Timber.e(e, "Error updating selection visuals for page $pageIdx, range $charRange: $e")
-                emptyList()
-            } finally {
-                if (localTextPage != null || localPage != null) {
-                    withContext(NonCancellable) {
-                        try {
-                            localTextPage?.close()
-                        } catch (_: Exception) {
-                        }
-                        try {
-                            localPage?.close()
-                        } catch (_: Exception) {
-                        }
-                    }
-                }
-            }
-
-            withContext(Dispatchers.Main) {
-                selectedWordScreenRects = mappedScreenRects
-                if (mappedScreenRects.isNotEmpty()) {
-                    val firstRect = mappedScreenRects.first()
-                    val lastRect = mappedScreenRects.last()
-                    startHandleContentPosition.value =
-                        Offset(firstRect.left.toFloat(), firstRect.bottom.toFloat())
-                    endHandleContentPosition.value =
-                        Offset(lastRect.right.toFloat(), lastRect.bottom.toFloat())
-                } else {
-                    startHandleContentPosition.value = null
-                    endHandleContentPosition.value = null
-                }
-            }
-        }
-    }
+    val mergedSearchFocusedRects = marks.searchFocusedRects
+    val mergedSearchAllRects = marks.searchAllRects
 
     PdfZoomResetEffect(
         if (isZoomEnabled && !isVerticalScroll) zoomResets else null,
         pdfDocumentItem, targetPageId, zoomResetViewport, isScrollLocked,
     ) {
-        if (needsPdfZoomReset(scale, 1f, isScrollLocked)) {
-            pdfSplitZoomDiag("page.resetZoomTrigger page=$pageIndex from=${scale.diagF()}")
-            val startScale = scale
-            val startOffset = offset
+        if (needsPdfZoomReset(camera.scale, 1f, isScrollLocked)) {
+            pdfSplitZoomDiag("page.resetZoomTrigger page=$pageIndex from=${camera.scale.diagF()}")
+            val startScale = camera.scale
+            val startOffset = camera.offset
             Animatable(0f).animateTo(
                 1f, animationSpec = tween(durationMillis = 300)
             ) {
                 val progress = value
-                scale = androidx.compose.ui.util.lerp(
+                camera.scale = androidx.compose.ui.util.lerp(
                     startScale, 1f, progress
                 )
-                offset = androidx.compose.ui.geometry.lerp(
+                camera.offset = androidx.compose.ui.geometry.lerp(
                     startOffset, Offset.Zero, progress
                 )
-                onScaleChanged(scale)
+                onScaleChanged(camera.scale)
             }
-            if (scale <= 1.05f) {
-                scale = 1f
-                offset = Offset.Zero
-                onScaleChanged(scale)
+            if (camera.scale <= 1.05f) {
+                camera.scale = 1f
+                camera.offset = Offset.Zero
+                onScaleChanged(camera.scale)
             }
         }
     }
 
     BoxWithConstraints(
         modifier = modifier
-            .onGloballyPositioned { layoutCoordinates = it }
-            .pointerInput(
-                pdfDocumentItem,
-                pageIndex,
-                actualBitmapWidthPx,
-                actualBitmapHeightPx,
-                currentPageRotation,
-                centeringOffsetX,
-                centeringOffsetY,
-                scale,
-                offset,
-                isTransforming,
-                isVerticalScroll,
-                inputScale,
-                inputOffset,
-                isEditMode
-            ) {
-                if (isTransforming) return@pointerInput
-                if (isEditMode) return@pointerInput
-
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var dragStartedOnHandle = false
-                    val shp = startHandleContentPosition.value
-                    val ehp = endHandleContentPosition.value
-                    val handleTouchWidthPx = handleTouchWidthPxState.value
-                    val handleTouchHeightPx = handleTouchHeightPxState.value
-
-                    if (shp != null) {
-                        val handleScreenPos = contentToScreenCoordinates(shp)
-                        val handleRect = Rect(
-                            (handleScreenPos.x - handleTouchWidthPx / 2).toInt(),
-                            handleScreenPos.y.toInt(),
-                            (handleScreenPos.x + handleTouchWidthPx / 2).toInt(),
-                            (handleScreenPos.y + handleTouchHeightPx).toInt()
-                        )
-                        if (handleRect.contains(
-                                down.position.x.toInt(), down.position.y.toInt()
-                            )
-                        ) {
-                            activeDraggingHandle = Handle.START
-                            dragStartedOnHandle = true
-                            down.consume()
-                            customMenuState = null
-                            Timber.d("PointerInput: Press on START teardrop handle")
-                        }
-                    }
-
-                    if (!dragStartedOnHandle && ehp != null) {
-                        val handleScreenPos = contentToScreenCoordinates(ehp)
-                        val handleRect = Rect(
-                            (handleScreenPos.x - handleTouchWidthPx / 2).toInt(),
-                            handleScreenPos.y.toInt(),
-                            (handleScreenPos.x + handleTouchWidthPx / 2).toInt(),
-                            (handleScreenPos.y + handleTouchHeightPx).toInt()
-                        )
-                        if (handleRect.contains(
-                                down.position.x.toInt(), down.position.y.toInt()
-                            )
-                        ) {
-                            activeDraggingHandle = Handle.END
-                            dragStartedOnHandle = true
-                            down.consume()
-                            customMenuState = null
-                            Timber.d("PointerInput: Press on END teardrop handle")
-                        }
-                    }
-
-                    if (dragStartedOnHandle) {
-                        Timber.d(
-                            "PointerInput: Drag started on handle $activeDraggingHandle"
-                        )
-                        showMagnifier = true
-                        customMenuState = null
-
-                        val rects = selectedWordScreenRects
-                        // (keep the magnifier target logic here as
-                        // is)
-                        if (rects.isNotEmpty()) {
-                            val relevantRect = when (activeDraggingHandle) {
-                                Handle.START -> rects.first()
-                                Handle.END -> rects.last()
-                                else -> null
-                            }
-                            val handlePos = when (activeDraggingHandle) {
-                                Handle.START -> startHandleContentPosition.value
-                                Handle.END -> endHandleContentPosition.value
-                                else -> null
-                            }
-                            if (relevantRect != null && handlePos != null) {
-                                magnifierBitmapCenterTarget = Offset(
-                                    x = handlePos.x, y = relevantRect.exactCenterY()
-                                )
-                            }
-                        } else {
-                            val initialHandlePos = when (activeDraggingHandle) {
-                                Handle.START -> startHandleContentPosition.value
-                                Handle.END -> endHandleContentPosition.value
-                                else -> null
-                            }
-                            initialHandlePos?.let { contentPos ->
-                                magnifierBitmapCenterTarget = contentPos
-                            }
-                        }
-
-                        val dragEventChannel = Channel<Offset>(Channel.CONFLATED)
-
-                        val dragWorker = coroutineScope.launch(Dispatchers.IO) {
-                            var pageForDrag: ReaderPage? = null
-                            var textPageForDrag: ReaderTextPage? = null
-                            var pageCharCountForDrag = 0
-
-                            PdfiumEngineProvider.beginForegroundInteraction()
-                            try {
-                                if (isPdfPage) {
-                                    PdfiumEngineProvider.withPdfium {
-                                        pageForDrag = pdfDocumentItem.openPage(pdfPageIndex)
-                                        textPageForDrag = pageForDrag?.openTextPage()
-                                        pageCharCountForDrag =
-                                            textPageForDrag?.textPageCountChars() ?: 0
-                                    }
-                                }
-
-                                for (dragPosition in dragEventChannel) {
-                                    if (activeDraggingHandle != null) {
-                                        val pDrag = pageForDrag
-                                        val tDrag = textPageForDrag
-                                        val dragHandle = activeDraggingHandle
-                                        val currentRange = selectionCharRange.value
-                                        if (pDrag != null && tDrag != null &&
-                                            dragHandle != null && currentRange != null
-                                        ) {
-                                            val touchInContentCoords =
-                                                screenToContentCoordinates(dragPosition)
-                                            val update = PdfiumEngineProvider.withPdfium {
-                                                resolvePdfiumDragSelectionUpdate(
-                                                    page = pDrag,
-                                                    textPage = tDrag,
-                                                    touchInContent = touchInContentCoords,
-                                                    pageCharCount = pageCharCountForDrag,
-                                                    currentRange = currentRange,
-                                                    activeHandle = dragHandle,
-                                                    bitmapWidth = actualBitmapWidthPx,
-                                                    bitmapHeight = actualBitmapHeightPx,
-                                                    rotation = currentPageRotation
-                                                )
-                                            }
-                                            if (update != null) {
-                                                withContext(Dispatchers.Main) {
-                                                    activeDraggingHandle = update.activeHandle
-                                                    selectionCharRange.value = update.range
-                                                    selectedWordScreenRects = update.screenRects
-                                                    if (update.screenRects.isNotEmpty()) {
-                                                        val firstRect = update.screenRects.first()
-                                                        val lastRect = update.screenRects.last()
-                                                        startHandleContentPosition.value =
-                                                            Offset(
-                                                                firstRect.left.toFloat(),
-                                                                firstRect.bottom.toFloat()
-                                                            )
-                                                        endHandleContentPosition.value =
-                                                            Offset(
-                                                                lastRect.right.toFloat(),
-                                                                lastRect.bottom.toFloat()
-                                                            )
-                                                        val relevantRect =
-                                                            when (activeDraggingHandle) {
-                                                                Handle.START -> firstRect
-                                                                Handle.END -> lastRect
-                                                                null -> null
-                                                            }
-                                                        val handleContentPos =
-                                                            when (activeDraggingHandle) {
-                                                                Handle.START -> startHandleContentPosition.value
-                                                                Handle.END -> endHandleContentPosition.value
-                                                                null -> null
-                                                            }
-                                                        if (relevantRect != null && handleContentPos != null) {
-                                                            magnifierBitmapCenterTarget = Offset(
-                                                                x = handleContentPos.x,
-                                                                y = relevantRect.exactCenterY()
-                                                            )
-                                                        }
-                                                    } else {
-                                                        startHandleContentPosition.value = null
-                                                        endHandleContentPosition.value = null
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            } catch (e: Exception) {
-                                if (e is CancellationException) throw e
-                                Timber.e(e, "Error during handle drag worker")
-                            } finally {
-                                PdfiumEngineProvider.endForegroundInteraction()
-                                withContext(NonCancellable) {
-                                    withContext(Dispatchers.IO) {
-                                        try {
-                                            textPageForDrag?.close()
-                                        } catch (_: Exception) {
-                                        }
-                                        try {
-                                            pageForDrag?.close()
-                                        } catch (_: Exception) {
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        try {
-                            drag(down.id) { change ->
-                                dragEventChannel.trySend(change.position)
-                                change.consume()
-                            }
-                        } finally {
-                            dragEventChannel.close()
-                        }
-                        dragWorker.invokeOnCompletion {
-                            coroutineScope.launch {
-                                if (selectionCharRange.value != null && selectedWordScreenRects.isNotEmpty()) {
-                                    val currentRange = selectionCharRange.value!!
-                                    var pageForMenu: ReaderPage? = null
-                                    var textPageForMenu: ReaderTextPage? = null
-                                    try {
-                                        val text = withContext(Dispatchers.IO) {
-                                            PdfiumEngineProvider.withPdfiumForegroundInteraction {
-                                                PdfiumEngineProvider.withPdfium {
-                                                    pageForMenu = pdfDocumentItem.openPage(pdfPageIndex)
-                                                    textPageForMenu = pageForMenu?.openTextPage()
-                                                    textPageForMenu?.textPageGetText(
-                                                        currentRange.first,
-                                                        currentRange.second - currentRange.first
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        if (!text.isNullOrBlank()) {
-                                            val combinedRect = Rect(selectedWordScreenRects.first())
-                                            selectedWordScreenRects.forEach { combinedRect.union(it) }
-
-                                            customMenuState = CustomPdfMenuState(
-                                                selectedText = text,
-                                                anchorRect = combinedRect,
-                                                charRange = currentRange
-                                            )
-                                            Timber.d(
-                                                "Menu shown after drag. Anchor: ${customMenuState?.anchorRect}"
-                                            )
-                                        } else {
-                                            customMenuState = null
-                                        }
-                                    } catch (e: Exception) {
-                                        Timber.e(
-                                            e, "Error fetching text for menu after drag"
-                                        )
-                                        customMenuState = null
-                                    } finally {
-                                        withContext(NonCancellable) {
-                                            withContext(Dispatchers.IO) {
-                                                try {
-                                                    textPageForMenu?.close()
-                                                } catch (_: Exception) {
-                                                }
-                                                try {
-                                                    pageForMenu?.close()
-                                                } catch (_: Exception) {
-                                                }
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    customMenuState = null
-                                }
-                                activeDraggingHandle = null
-                                showMagnifier = false
-                                Timber.d(
-                                    "PointerInput: Drag on handle completed/cancelled. Menu state: $customMenuState"
-                                )
-                            }
-                        }
-                    } else {
-                        val longPressTimeout = viewConfiguration.longPressTimeoutMillis
-                        try {
-                            withTimeout(longPressTimeout) {
-                                waitForUpOrCancellation()
-                            }
-                        } catch (_: PointerEventTimeoutCancellationException) {
-                            if (latestIsOneHandZooming) {
-                                waitForUpOrCancellation()?.consume()
-                                return@awaitEachGesture
-                            }
-                            down.consume()
-                            Timber.d(
-                                "PointerInput: Long press detected at screen position ${down.position}"
-                            )
-                            selectionCharRange.value = null
-                            customMenuState = null
-                            showMagnifier = false
-
-                            coroutineScope.launch {
-                                var tempPage: ReaderPage? = null
-                                var tempTextPage: ReaderTextPage? = null
-                                try {
-                                    if (!isPdfPage) return@launch
-
-                                    val touchInContentCoords = screenToContentCoordinates(down.position)
-                                    Timber.d("Long press: initial touch in content coords: $touchInContentCoords")
-
-                                    if (touchInContentCoords.x < 0 || touchInContentCoords.x > actualBitmapWidthPx || touchInContentCoords.y < 0 || touchInContentCoords.y > actualBitmapHeightPx) {
-                                        Timber.d("Long press: Touch point outside bitmap bounds.")
-                                        return@launch
-                                    }
-
-                                    var pdfiumSelectionSuccessful = false
-                                    val pdfiumSelection = withContext(Dispatchers.IO) {
-                                        PdfiumEngineProvider.withPdfiumForegroundInteraction {
-                                            PdfiumEngineProvider.withPdfium {
-                                                val openedPage = pdfDocumentItem.openPage(pdfPageIndex)
-                                                tempPage = openedPage
-                                                val openedTextPage = openedPage?.openTextPage()
-                                                tempTextPage = openedTextPage
-                                                if (openedPage == null || openedTextPage == null) {
-                                                    return@withPdfium null
-                                                }
-
-                                                val pdfCoords = openedPage.mapDeviceCoordsToPage(
-                                                    startX = 0,
-                                                    startY = 0,
-                                                    sizeX = actualBitmapWidthPx,
-                                                    sizeY = actualBitmapHeightPx,
-                                                    rotate = currentPageRotation,
-                                                    deviceX = touchInContentCoords.x.toInt(),
-                                                    deviceY = touchInContentCoords.y.toInt()
-                                                )
-                                                val charTolerance = 5.0
-                                                val charIndex = openedTextPage.textPageGetCharIndexAtPos(
-                                                    x = pdfCoords.x.toDouble(),
-                                                    y = pdfCoords.y.toDouble(),
-                                                    xTolerance = charTolerance,
-                                                    yTolerance = charTolerance
-                                                )
-                                                if (charIndex == -1) return@withPdfium null
-
-                                                val pageCharCount = openedTextPage.textPageCountChars()
-                                                val wordBoundaries = findWordBoundaries(
-                                                    openedTextPage, charIndex, pageCharCount
-                                                ) ?: return@withPdfium null
-                                                val screenRects = computePdfSelectionScreenRects(
-                                                    page = openedPage,
-                                                    textPage = openedTextPage,
-                                                    charRange = wordBoundaries,
-                                                    bitmapWidth = actualBitmapWidthPx,
-                                                    bitmapHeight = actualBitmapHeightPx,
-                                                    rotation = currentPageRotation
-                                                )
-                                                val selectedText = if (screenRects.isNotEmpty()) {
-                                                    openedTextPage.textPageGetText(
-                                                        wordBoundaries.first,
-                                                        wordBoundaries.second - wordBoundaries.first
-                                                    )
-                                                } else {
-                                                    null
-                                                }
-                                                PdfLongPressSelection(
-                                                    range = wordBoundaries,
-                                                    screenRects = screenRects,
-                                                    text = selectedText
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    if (pdfiumSelection != null) {
-                                        val selection = pdfiumSelection
-                                        withContext(Dispatchers.Main) {
-                                            selectionCharRange.value = selection.range
-                                            selectedWordScreenRects = selection.screenRects
-                                            if (selection.screenRects.isNotEmpty()) {
-                                                val firstRect = selection.screenRects.first()
-                                                val lastRect = selection.screenRects.last()
-                                                startHandleContentPosition.value =
-                                                    Offset(firstRect.left.toFloat(), firstRect.bottom.toFloat())
-                                                endHandleContentPosition.value =
-                                                    Offset(lastRect.right.toFloat(), lastRect.bottom.toFloat())
-                                                val text = selection.text
-                                                if (!text.isNullOrBlank()) {
-                                                    val combinedRect = Rect(firstRect)
-                                                    selection.screenRects.forEach { combinedRect.union(it) }
-                                                    customMenuState = CustomPdfMenuState(
-                                                        selectedText = text,
-                                                        anchorRect = combinedRect,
-                                                        charRange = selection.range
-                                                    )
-                                                    pdfiumSelectionSuccessful = true
-                                                    Timber.d(
-                                                        "Long press: PDFIUM selection successful. Menu: ${customMenuState?.anchorRect}"
-                                                    )
-                                                }
-                                            } else {
-                                                startHandleContentPosition.value = null
-                                                endHandleContentPosition.value = null
-                                            }
-                                        }
-                                    }
-
-                                    if (!pdfiumSelectionSuccessful) {
-                                        customMenuState = null
-                                        selectionCharRange.value = null
-                                        selectedWordScreenRects = emptyList()
-                                    }
-                                } catch (e: Exception) {
-                                    Timber.e(
-                                        e,
-                                        "Error during long press text selection on page $pageIndex"
-                                    )
-                                    pageErrorMessage = context.getString(
-                                        R.string.error_selection,
-                                        e.readablePdfErrorDetail()
-                                    )
-                                    customMenuState = null
-                                    selectionCharRange.value = null
-                                    selectedWordScreenRects = emptyList()
-                                } finally {
-                                    withContext(NonCancellable) {
-                                        withContext(Dispatchers.IO) {
-                                            try {
-                                                tempTextPage?.close()
-                                            } catch (_: Exception) {
-                                            }
-                                            try {
-                                                tempPage?.close()
-                                            } catch (_: Exception) {
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            val longPressInteractionEndEvent = waitForUpOrCancellation()
-                            longPressInteractionEndEvent?.consume()
-                            Timber.d(
-                                "PointerInput: Long press interaction's 'up' event consumed."
-                            )
-                        }
-                    }
-                }
-            }
-
-            .pointerInput(
-                actualBitmapWidthPx,
-                actualBitmapHeightPx,
-                customMenuState,
-                pageLinks,
-                centeringOffsetX,
-                centeringOffsetY,
-                isZoomEnabled,
-                isVerticalScroll,
-                isEditMode,
-                selectedTool,
-                isStylusOnlyMode,
-                userHighlightScreenRects,
-                bubbleTapSlopPx,
-                isScrollLocked
-            ) {
-                val isTapDetectionAllowed = !isEditMode ||
-                        selectedTool == InkType.TEXT ||
-                        isStylusOnlyMode
-
-                if (!isTapDetectionAllowed) {
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                        "page.detector.disabled page=$pageIndex vertical=$isVerticalScroll edit=$isEditMode " +
-                            "tool=$selectedTool stylusOnly=$isStylusOnlyMode"
-                    )
-                    pdfSplitZoomDiag(
-                        "page.detectorDisabled page=$pageIndex vertical=$isVerticalScroll " +
-                            "edit=$isEditMode tool=$selectedTool stylusOnly=$isStylusOnlyMode"
-                    )
-                    return@pointerInput
-                }
-
-                val oneHandZoomDistancePx = with(density) {
-                    PDF_ONE_HAND_ZOOM_DRAG_DISTANCE_FOR_DOUBLE_DP.dp.toPx()
-                }
-                var oneHandZoomStartScale = 1f
-                var oneHandZoomStartOffset = Offset.Zero
-
-                fun canZoomByDoubleTap(): Boolean {
-                    return (isZoomEnabled && !isVerticalScroll && !isScrollLocked && actualBitmapWidthPx > 0) ||
-                        (isVerticalScroll && currentOnDoubleTap != null)
-                }
-
-                Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                    "page.detector.enabled page=$pageIndex vertical=$isVerticalScroll zoomEnabled=$isZoomEnabled " +
-                        "scrollLocked=$isScrollLocked bitmap=${actualBitmapWidthPx}x$actualBitmapHeightPx " +
-                        "scale=$latestScale offset=$latestOffset hasDoubleTap=${currentOnDoubleTap != null} " +
-                        "hasDragZoom=${currentOnDoubleTapDragZoom != null}"
-                )
-                pdfSplitZoomDiag(
-                    "page.detectorEnabled page=$pageIndex vertical=$isVerticalScroll " +
-                        "zoomEnabled=$isZoomEnabled scrollLocked=$isScrollLocked " +
-                        "bitmap=${actualBitmapWidthPx}x$actualBitmapHeightPx scale=${latestScale.diagF()} " +
-                        "hasDoubleTap=${currentOnDoubleTap != null}"
-                )
-
-                detectPdfTapAndOneHandZoomGestures(
-                    viewConfiguration = viewConfiguration,
-                    canStartOneHandZoom = {
-                        isZoomEnabled && !isVerticalScroll && !isScrollLocked && actualBitmapWidthPx > 0
-                    },
-                    canHandleQuickDoubleTap = { canZoomByDoubleTap() },
-                    consumeSingleTap = true,
-                    onTap = tapDetector@{ tapOffset ->
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                        "page.onTap page=$pageIndex vertical=$isVerticalScroll offset=$tapOffset"
-                    )
-                    if (selectionDismissal.dismiss()) return@tapDetector
-                    if (currentOnPreSingleTap?.invoke(tapOffset) == true) {
-                        Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                            "page.onTap.preSingleTapConsumed page=$pageIndex vertical=$isVerticalScroll"
-                        )
-                        return@tapDetector
-                    }
-
-                    val tapInContentCoords = latestScreenToContentCoordinates(tapOffset)
-                    val tapXInBitmap = tapInContentCoords.x
-                    val tapYInBitmap = tapInContentCoords.y
-                    val isWithinContentBounds =
-                        tapXInBitmap in 0f..actualBitmapWidthPx.toFloat() &&
-                            tapYInBitmap in 0f..actualBitmapHeightPx.toFloat()
-
-                    if (!isWithinContentBounds) {
-                        Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                            "page.onTap.outsideContent page=$pageIndex vertical=$isVerticalScroll " +
-                                "bitmapTap=(${tapXInBitmap.toInt()},${tapYInBitmap.toInt()})"
-                        )
-                        currentOnSingleTap(tapOffset)
-                        return@tapDetector
-                    }
-
-                    Timber.tag("BubbleZoom").d("Tap inside bounds. modeActive=$currentBubbleZoomModeActive, detectedBubbles=${currentDetectedBubbles.size}, tapPos=($tapXInBitmap, $tapYInBitmap)")
-
-                    if (currentOnRichTextTap?.invoke(
-                            pageIndex,
-                            tapXInBitmap,
-                            tapYInBitmap,
-                            actualBitmapWidthPx.toFloat(),
-                            actualBitmapHeightPx.toFloat()
-                        ) == true
-                    ) {
-                        return@tapDetector
-                    }
-
-                    if (currentBubbleZoomModeActive && currentDetectedBubbles.isNotEmpty()) {
-                        val tappedBubbleIndex = currentDetectedBubbles.indexOfFirst { bubble ->
-                            isTapInsideBubble(
-                                bubble = bubble,
-                                tapX = tapXInBitmap,
-                                tapY = tapYInBitmap,
-                                hitSlopPx = bubbleTapSlopPx
-                            )
-                        }
-
-                        Timber.tag("BubbleZoom").d("Tapped bubble index: $tappedBubbleIndex (expandedIndex=$currentExpandedBubbleIndex)")
-
-                        if (tappedBubbleIndex != -1) {
-                            expandedBubbleIndex = if (currentExpandedBubbleIndex == tappedBubbleIndex) {
-                                -1
-                            } else {
-                                tappedBubbleIndex
-                            }
-                            return@tapDetector
-                        } else if (currentExpandedBubbleIndex != -1) {
-                            expandedBubbleIndex = -1
-                            return@tapDetector
-                        }
-                    }
-
-                    coroutineScope.launch {
-                        val nativeResult = withContext(Dispatchers.IO) {
-                            try {
-                                pdfDocumentItem.openPage(pdfPageIndex)?.use { page ->
-                                    val nativeTap = (page as? PdfPageWrapper)?.resolveNativeTap(
-                                        documentWrapper = pdfDocumentItem as? PdfDocumentWrapper,
-                                        bitmapWidthPx = actualBitmapWidthPx,
-                                        bitmapHeightPx = actualBitmapHeightPx,
-                                        pageRotation = currentPageRotation,
-                                        deviceX = tapInContentCoords.x.toInt(),
-                                        deviceY = tapInContentCoords.y.toInt()
-                                    ) ?: return@withContext 0
-
-                                    if (!nativeTap.resolvedNativePointer) {
-                                        Timber.tag("PdfInteraction").e("Could not find native pointer for page $pdfPageIndex")
-                                        return@withContext 0
-                                    }
-
-                                    if (nativeTap.linkInfo != null) {
-                                        Timber.tag("PdfLinkDiagnostic").i(">>> Native Link Info Extracted: ${nativeTap.linkInfo}")
-                                        if (nativeTap.linkInfo.startsWith("URI:")) {
-                                            val url = nativeTap.linkInfo.substringAfter("URI:")
-                                            withContext(Dispatchers.Main) { onLinkClicked(url) }
-                                            return@withContext 1
-                                        } else if (nativeTap.linkInfo.startsWith("PAGE:")) {
-                                            val targetPage = nativeTap.linkInfo.substringAfter("PAGE:").toIntOrNull()
-                                            if (targetPage != null && targetPage >= 0) {
-                                                withContext(Dispatchers.Main) { onInternalLinkClicked(targetPage) }
-                                                return@withContext 1
-                                            }
-                                        }
-                                    }
-
-                                    if (nativeTap.clickHandled) {
-                                        return@withContext 2
-                                    }
-                                    return@withContext 0
-                                } ?: 0
-                            } catch (e: Exception) {
-                                Timber.tag("PdfInteraction").e(e, "Interaction error")
-                                0
-                            }
-                        }
-
-                        if (nativeResult == 2) {
-                            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                                "page.onTap.nativeAction page=$pageIndex vertical=$isVerticalScroll"
-                            )
-                            Timber.tag("PdfInteraction").i("Action detected. Refreshing page.")
-                            tiles = emptyList()
-                            bitmapState = null
-                            isLoadingPage = true
-                            currentRenderedPageId = "ACTION_${System.currentTimeMillis()}"
-                            return@launch
-                        } else if (nativeResult == 1) {
-                            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                                "page.onTap.nativeLink page=$pageIndex vertical=$isVerticalScroll"
-                            )
-                            return@launch
-                        }
-
-                        val annotHitTolerance = with(density) { 24.dp.toPx() } / latestInputScale
-                        val hitTolerance = with(density) { 16.dp.toPx() } / latestInputScale
-
-                        Timber.d("detectTapGestures: Tap at bitmap coords (${tapXInBitmap.toInt()}, ${tapYInBitmap.toInt()})")
-
-                        var tappedRect: Rect? = null
-                        val hitHighlightPair = userHighlightScreenRects.findLast { pair ->
-                            val hit = pair.second.find { r ->
-                                val hitLeft = r.left - hitTolerance
-                                val hitTop = r.top - hitTolerance
-                                val hitRight = r.right + hitTolerance
-                                val hitBottom = r.bottom + hitTolerance
-
-                                tapXInBitmap in hitLeft..hitRight && tapYInBitmap >= hitTop && tapYInBitmap <= hitBottom
-                            }
-                            if (hit != null) {
-                                tappedRect = hit
-                                true
-                            } else false
-                        }
-
-                        val standardHit = standardAnnotScreenRects.findLast { (annot, screenRect) ->
-                            if (annot.subtype == 2) return@findLast false
-
-                            val left = min(screenRect.left, screenRect.right)
-                            val right = max(screenRect.left, screenRect.right)
-                            val top = min(screenRect.top, screenRect.bottom)
-                            val bottom = max(screenRect.top, screenRect.bottom)
-
-                            val inflatedHitBox = Rect(
-                                (left - annotHitTolerance).toInt(),
-                                (top - annotHitTolerance).toInt(),
-                                (right + annotHitTolerance).toInt(),
-                                (bottom + annotHitTolerance).toInt()
-                            )
-
-                            inflatedHitBox.contains(tapInContentCoords.x.toInt(), tapInContentCoords.y.toInt())
-                        }
-
-                        if (standardHit != null) {
-                            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                                "page.onTap.annotationHit page=$pageIndex vertical=$isVerticalScroll"
-                            )
-                            val (annot, screenRect) = standardHit
-                            customMenuState = CustomPdfMenuState(
-                                selectedText = annot.contents ?: "No comment",
-                                anchorRect = screenRect,
-                                charRange = Pair(-1, -1),
-                                isComment = true,
-                                author = annot.author,
-                                annotation = annot
-                            )
-                            return@launch
-                        }
-
-                        if (hitHighlightPair != null && tappedRect != null) {
-                            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                                "page.onTap.highlightHit page=$pageIndex vertical=$isVerticalScroll"
-                            )
-                            val hitHighlight = hitHighlightPair.first
-                            onNoteRequested(hitHighlight.id)
-                            return@launch
-                        }
-
-                        val clickedLink = pageLinks.firstOrNull { link ->
-                            link.tapBounds.contains(tapXInBitmap.toInt(), tapYInBitmap.toInt())
-                        }
-
-                        if (clickedLink != null) {
-                            val destinationPage = clickedLink.destPageIdx
-                            val externalUrl = clickedLink.url
-                            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                                "page.onTap.fallbackLink page=$pageIndex vertical=$isVerticalScroll " +
-                                    "dest=$destinationPage url=${externalUrl != null}"
-                            )
-                            Timber.d("PdfPageComposable: Fallback pageLinks intercepted click.")
-                            if (destinationPage != null && destinationPage >= 0) {
-                                onInternalLinkClicked(destinationPage)
-                            } else if (externalUrl != null) {
-                                onLinkClicked(externalUrl)
-                            }
-                            return@launch
-                        }
-
-                        Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                            "page.onTap.singleTap page=$pageIndex vertical=$isVerticalScroll"
-                        )
-                        currentOnSingleTap(tapOffset)
-                    }
-                },
-                    onQuickDoubleTap = quickDoubleTap@{ tapOffset ->
-                    pdfZoomDiagnostic(
-                        "page=$pageIndex quickDoubleTap received vertical=$isVerticalScroll " +
-                            "local=$tapOffset canZoom=${canZoomByDoubleTap()} scale=$latestScale"
-                    )
-                    pdfSplitZoomDiag(
-                        "page.quickDoubleTapReceived page=$pageIndex vertical=$isVerticalScroll " +
-                            "scale=${latestScale.diagF()} offset=$tapOffset"
-                    )
-                    if (!canZoomByDoubleTap()) {
-                        Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                            "page.quickDoubleTap.blocked page=$pageIndex vertical=$isVerticalScroll " +
-                                "zoomEnabled=$isZoomEnabled scrollLocked=$isScrollLocked bitmapWidth=$actualBitmapWidthPx"
-                        )
-                        pdfSplitZoomDiag(
-                            "page.quickDoubleTapBlocked page=$pageIndex vertical=$isVerticalScroll " +
-                                "zoomEnabled=$isZoomEnabled scrollLocked=$isScrollLocked " +
-                                "bitmapWidth=$actualBitmapWidthPx hasDoubleTap=${currentOnDoubleTap != null}"
-                        )
-                        return@quickDoubleTap
-                    }
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                        "page.quickDoubleTap page=$pageIndex vertical=$isVerticalScroll offset=$tapOffset " +
-                            "scale=$latestScale"
-                    )
-                    if (isZoomEnabled && !isVerticalScroll && !isScrollLocked) {
-                        if (actualBitmapWidthPx == 0) return@quickDoubleTap
-                        coroutineScope.launch {
-                            val startScale = latestScale
-                            val targetScale = pdfDoubleTapTargetScale(startScale)
-
-                            val startOffset = latestOffset
-                            val viewportSize = Size(size.width.toFloat(), size.height.toFloat())
-                            val contentSize = Size(
-                                actualBitmapWidthPx.toFloat(),
-                                actualBitmapHeightPx.toFloat()
-                            )
-                            val targetOffset = if (targetScale <= 1.1f) {
-                                Offset.Zero
-                            } else {
-                                centeredPdfCameraOffsetForScaleChange(
-                                    previousScale = startScale,
-                                    nextScale = targetScale,
-                                    previousOffset = startOffset,
-                                    pivot = tapOffset,
-                                    viewportSize = viewportSize,
-                                    contentSize = contentSize
-                                )
-                            }
-
-                            try {
-                                isTransforming = true
-                                Animatable(0f).animateTo(
-                                    1f, animationSpec = tween(
-                                        durationMillis = 300
-                                    )
-                                ) {
-                                    val progress = value
-                                    scale = androidx.compose.ui.util.lerp(
-                                        startScale, targetScale, progress
-                                    )
-                                    offset = androidx.compose.ui.geometry.lerp(
-                                        startOffset, targetOffset, progress
-                                    )
-                                    onScaleChanged(scale)
-                                }
-                                if (scale <= 1.05f) {
-                                    scale = 1f
-                                    offset = Offset.Zero
-                                    onScaleChanged(scale)
-                                }
-                            } finally {
-                                isTransforming = false
-                            }
-                        }
-                    } else if (isVerticalScroll && currentOnDoubleTap != null) {
-                        // The vertical camera is expressed in reader-root coordinates, while this
-                        // recognizer receives a point local to an individual page. `localToRoot`
-                        // maps to the window root, which in split view also contains the split
-                        // toolbar and the other pane; converting through the reader's own
-                        // coordinates keeps the pivot inside the pane that owns the camera.
-                        val readerOffset = doubleTapReaderCoordinates
-                            ?.invoke()
-                            ?.takeIf { it.isAttached }
-                            ?.let { readerCoords ->
-                                layoutCoordinates?.let { pageCoords ->
-                                    readerCoords.localPositionOf(pageCoords, tapOffset)
-                                }
-                            }
-                            ?: layoutCoordinates?.localToRoot(tapOffset)
-                            ?: tapOffset
-                        pdfZoomDiagnostic(
-                            "page=$pageIndex verticalDoubleTap forward local=$tapOffset root=$readerOffset " +
-                                "hasCoordinates=${layoutCoordinates != null} hasReaderCoords=${doubleTapReaderCoordinates?.invoke() != null}"
-                        )
-                        currentOnDoubleTap!!(readerOffset)
-                    }
-                },
-                    onOneHandZoomHoldStart = { _ ->
-                        Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                            "page.oneHandHoldStart page=$pageIndex vertical=$isVerticalScroll " +
-                                "scale=$latestScale offset=$latestOffset scrollLocked=$isScrollLocked"
-                        )
-                        isOneHandZooming = true
-                        if (isZoomEnabled && !isVerticalScroll && !isScrollLocked && actualBitmapWidthPx > 0) {
-                            paginationPanFlingJob?.cancel()
-                            paginationPanFlingJob = null
-                            oneHandZoomStartScale = latestScale
-                            oneHandZoomStartOffset = latestOffset
-                        } else if (isVerticalScroll && !isScrollLocked) {
-                            currentOnDoubleTapDragZoomStart?.invoke(Offset(size.width / 2f, size.height / 2f))
-                        }
-                    },
-                    onOneHandZoom = { _, totalDragY ->
-                        if (isZoomEnabled && !isVerticalScroll && !isScrollLocked && actualBitmapWidthPx > 0) {
-                            isPaginationPageGestureActive = true
-                            val pivot = Offset(size.width / 2f, size.height / 2f)
-                            val newScale = pdfOneHandZoomScale(
-                                startScale = oneHandZoomStartScale,
-                                totalDragY = totalDragY,
-                                dragDistanceForDoublePx = oneHandZoomDistancePx,
-                                minScale = 1f,
-                                maxScale = PDF_MAX_ZOOM_SCALE
-                            )
-                            val viewportSize = Size(size.width.toFloat(), size.height.toFloat())
-                            val contentSize = Size(
-                                actualBitmapWidthPx.toFloat(),
-                                actualBitmapHeightPx.toFloat()
-                            )
-                            scale = newScale
-                            offset = centeredPdfCameraOffsetForScaleChange(
-                                previousScale = oneHandZoomStartScale,
-                                nextScale = newScale,
-                                previousOffset = oneHandZoomStartOffset,
-                                pivot = pivot,
-                                viewportSize = viewportSize,
-                                contentSize = contentSize
-                            )
-                            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).v(
-                                "page.oneHandUpdate page=$pageIndex dragY=$totalDragY scale=$newScale offset=$offset"
-                            )
-                            onScaleChanged(scale)
-                        } else if (isVerticalScroll && !isScrollLocked) {
-                            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).v(
-                                "page.oneHandUpdate.verticalForward page=$pageIndex dragY=$totalDragY"
-                            )
-                            currentOnDoubleTapDragZoom?.invoke(Offset(size.width / 2f, size.height / 2f), totalDragY)
-                        }
-                    },
-                    onOneHandZoomEnd = { _ ->
-                        Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                            "page.oneHandEnd page=$pageIndex vertical=$isVerticalScroll scale=$scale offset=$offset"
-                        )
-                        if (isZoomEnabled && !isVerticalScroll && !isScrollLocked && actualBitmapWidthPx > 0) {
-                            if (scale > 1f && scale < 1.05f) {
-                                pdfSplitZoomDiag(
-                                    "page.snapBackToBase page=$pageIndex scale=${scale.diagF()}"
-                                )
-                                scale = 1f
-                                offset = Offset.Zero
-                                onScaleChanged(scale)
-                            }
-                            isPaginationPageGestureActive = false
-                        } else if (isVerticalScroll && !isScrollLocked) {
-                            currentOnDoubleTapDragZoomEnd?.invoke()
-                        }
-                        isOneHandZooming = false
-                    }
-                )
-            }
-            .pointerInput(
-                actualBitmapWidthPx,
-                actualBitmapHeightPx,
-                activeDraggingHandle,
-                isZoomEnabled,
-                isVerticalScroll,
-                isEditMode,
-                isScrollLocked,
-                isOneHandZooming
-            ) {
-                if (!isZoomEnabled || isVerticalScroll || actualBitmapWidthPx == 0 || activeDraggingHandle != null || isOneHandZooming) return@pointerInput
-
-                val decay = splineBasedDecay<Float>(this)
-                val velocityTracker = VelocityTracker()
-                val touchSlop = viewConfiguration.touchSlop
-
-                awaitEachGesture {
-                    @Suppress("UnusedVariable", "Unused") val down =
-                        awaitFirstDown(requireUnconsumed = false)
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                        "page.panDetector.down page=$pageIndex consumed=${down.isConsumed} " +
-                            "scale=$scale offset=$offset scrollLocked=$isScrollLocked"
-                    )
-                    // Don't mark motion on press alone: a touch/hold without
-                    // movement must keep sharp tiles (no low-res flash).
-                    // The flag is set once pan/zoom/swipe actually starts below.
-                    try {
-                    paginationPanFlingJob?.cancel()
-                    paginationPanFlingJob = null
-                    velocityTracker.resetTracking()
-
-                    var mode = 0
-                    var accumulatedZoom = 1f
-                    var accumulatedPan = Offset.Zero
-                    var swipeAccumulatorX = 0f
-                    var velocityAccumulator = Offset.Zero
-                    // Once a stylus/eraser is part of this gesture it must never
-                    // become a two-finger page turn, even if the pen is lifted
-                    // before the gesture ends.
-                    var gestureHadStylus = down.type == PointerType.Stylus ||
-                        down.type == PointerType.Eraser
-
-                    do {
-                        val event = awaitPointerEvent()
-                        val canceled = event.changes.any { it.isConsumed }
-                        val pointerCount = event.changes.size
-                        val pressedPointers = event.changes.filter { it.pressed }
-                        if (pressedPointers.any {
-                                it.type == PointerType.Stylus || it.type == PointerType.Eraser
-                            }
-                        ) {
-                            gestureHadStylus = true
-                        }
-
-                        if (canceled) {
-                            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                                "page.panDetector.canceledByConsumed page=$pageIndex mode=$mode scale=$scale " +
-                                    "pointerCount=$pointerCount changes=${event.changes.joinToString { change ->
-                                        "pressed=${change.pressed},consumed=${change.isConsumed},moved=${change.positionChanged()}"
-                                    }}"
-                            )
-                        }
-
-                        if (!canceled) {
-                            val rawPanChange = event.calculatePan()
-                            val panChange = if (isScrollLocked && pointerCount == 1) {
-                                if (isVerticalScroll) Offset(0f, rawPanChange.y) else Offset.Zero
-                            } else {
-                                rawPanChange
-                            }
-                            val zoomChange = event.calculateZoom()
-
-                            // A finger may have already crossed pan slop when
-                            // the second finger lands. Let the pinch take over.
-                            if (mode == 1 && pointerCount > 1) {
-                                accumulatedZoom *= zoomChange
-                                if (pdfPanBecomesPinch(pointerCount, accumulatedZoom, 0.05f)) mode = 2
-                            }
-                            if (scale > 1f) {
-                                if (mode == 0) {
-                                    if (pointerCount == 1) {
-                                        accumulatedPan += panChange
-                                        if (accumulatedPan.getDistance() > touchSlop) {
-                                            mode = 1
-                                            isPaginationPageGestureActive = true
-                                            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                                                "page.panDetector.modePanSingle page=$pageIndex accumulatedPan=$accumulatedPan scale=$scale"
-                                            )
-                                            Timber.tag("PdfZoomDebug").d("Mode Change: PAN (Single Pointer)")
-                                        }
-                                    } else if (pointerCount > 1) {
-                                        accumulatedZoom *= zoomChange
-                                        accumulatedPan += panChange
-
-                                        val zoomDiff = abs(accumulatedZoom - 1f)
-                                        val panDist = accumulatedPan.getDistance()
-
-                                        if (zoomDiff > 0.05f) {
-                                            mode = 2
-                                            isPaginationPageGestureActive = true
-                                            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                                                "page.panDetector.modeZoomMulti page=$pageIndex zoomDiff=$zoomDiff panDist=$panDist scale=$scale"
-                                            )
-                                            Timber.tag("PdfZoomDebug").d("Mode Change: ZOOM (Multi Pointer)")
-                                        } else if (panDist > touchSlop) {
-                                            mode = 1
-                                            isPaginationPageGestureActive = true
-                                            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                                                "page.panDetector.modePanMulti page=$pageIndex zoomDiff=$zoomDiff panDist=$panDist scale=$scale"
-                                            )
-                                            Timber.tag("PdfZoomDebug").d("Mode Change: PAN (Multi Pointer)")
-                                        }
-                                    }
-                                }
-
-                                if (mode == 1) {
-                                    val contentWidth = actualBitmapWidthPx * scale
-                                    val contentHeight = actualBitmapHeightPx * scale
-                                    val maxOffsetX =
-                                        (contentWidth - size.width).coerceAtLeast(0f) / 2f
-                                    val maxOffsetY =
-                                        (contentHeight - size.height).coerceAtLeast(0f) / 2f
-
-                                    val newX = (offset.x + panChange.x).coerceIn(
-                                        -maxOffsetX, maxOffsetX
-                                    )
-                                    val newY = (offset.y + panChange.y).coerceIn(
-                                        -maxOffsetY, maxOffsetY
-                                    )
-                                    Timber.tag("PdfZoomDebug").v("Panning: Offset $offset -> $newX, $newY (Max: $maxOffsetX, $maxOffsetY)")
-                                    offset = Offset(newX, newY)
-
-                                    if (event.changes.isNotEmpty() && panChange != Offset.Zero) {
-                                        velocityAccumulator += panChange
-                                        velocityTracker.addPosition(
-                                            event.changes[0].uptimeMillis,
-                                            velocityAccumulator
-                                        )
-                                    }
-
-                                    event.changes.forEach {
-                                        if (it.positionChanged()) it.consume()
-                                    }
-                                } else if (mode == 2 && pointerCount > 1) {
-                                    val oldScale = scale
-                                    val newScale = (scale * zoomChange).coerceIn(1f, PDF_MAX_ZOOM_SCALE)
-                                    Timber.tag("PdfZoomIssue").v("Gesture Scaling: old=$oldScale, new=$newScale, zoomChange=$zoomChange")
-
-                                    val previousCentroid = event.calculateCentroid(useCurrent = false)
-                                    if (previousCentroid != Offset.Unspecified) {
-                                        val ratio = newScale / oldScale
-                                        val screenCenter = Offset(size.width / 2f, size.height / 2f)
-                                        val newOffset = offset * ratio + (previousCentroid - screenCenter) * (1 - ratio) + panChange
-
-                                        val contentWidth = actualBitmapWidthPx * newScale
-                                        val contentHeight = actualBitmapHeightPx * newScale
-                                        val maxOffsetX = (contentWidth - size.width).coerceAtLeast(0f) / 2f
-                                        val maxOffsetY = (contentHeight - size.height).coerceAtLeast(0f) / 2f
-
-                                        Timber.tag("PdfZoomDebug").v("Scaling: RawZoom=$zoomChange, Scale=$oldScale->$newScale, Offset=$offset->$newOffset (Clamped Max: $maxOffsetX, $maxOffsetY)")
-
-                                        offset = Offset(
-                                            x = newOffset.x.coerceIn(-maxOffsetX, maxOffsetX),
-                                            y = newOffset.y.coerceIn(-maxOffsetY, maxOffsetY)
-                                        )
-                                        scale = newScale
-                                        onScaleChanged(scale)
-                                    }
-                                    event.changes.forEach {
-                                        if (it.positionChanged()) it.consume()
-                                    }
-                                }
-                            } else {
-                                // Two-finger page turns are intentional, but only
-                                // for two actual touch contacts. An extra
-                                // stylus/palm pointer used to qualify too, and a
-                                // horizontal pen stroke then turned the page
-                                // under the user's pen.
-                                val pageTurnEligible =
-                                    sharedPdfPaginationTwoFingerPageTurnEligible(
-                                        pointerTypes = pressedPointers.map { it.type },
-                                        gestureHadStylus = gestureHadStylus,
-                                    )
-                                if (pointerCount > 1) {
-                                    if (mode == 0) {
-                                        accumulatedZoom *= zoomChange
-                                        accumulatedPan += panChange
-
-                                        if (abs(accumulatedZoom - 1f) > 0.05f) {
-                                            mode = 2
-                                            isPaginationPageGestureActive = true
-                                        } else if (
-                                            pageTurnEligible &&
-                                            accumulatedPan.getDistance() > touchSlop
-                                        ) {
-                                            if (abs(accumulatedPan.x) > abs(accumulatedPan.y) * 1.5f) {
-                                                mode = 3
-                                                isPaginationPageGestureActive = true
-                                            }
-                                        }
-                                    }
-
-                                    if (mode == 2) {
-                                        val oldScale = scale
-                                        val newScale = (scale * zoomChange).coerceIn(
-                                            1f, PDF_MAX_ZOOM_SCALE
-                                        )
-                                        val previousCentroid = event.calculateCentroid(
-                                            useCurrent = false
-                                        )
-
-                                        if (previousCentroid != Offset.Unspecified) {
-                                            val ratio = newScale / oldScale
-                                            val screenCenter = Offset(
-                                                size.width / 2f, size.height / 2f
-                                            )
-                                            val newOffset =
-                                                offset * ratio + (previousCentroid - screenCenter) * (1 - ratio) + panChange
-
-                                            val contentWidth = actualBitmapWidthPx * newScale
-                                            val contentHeight = actualBitmapHeightPx * newScale
-                                            val maxOffsetX =
-                                                (contentWidth - size.width).coerceAtLeast(0f) / 2f
-                                            val maxOffsetY =
-                                                (contentHeight - size.height).coerceAtLeast(0f) / 2f
-
-                                            offset = Offset(
-                                                x = newOffset.x.coerceIn(
-                                                    -maxOffsetX, maxOffsetX
-                                                ), y = newOffset.y.coerceIn(
-                                                    -maxOffsetY, maxOffsetY
-                                                )
-                                            )
-                                            scale = newScale
-                                            onScaleChanged(scale)
-                                        }
-                                        event.changes.forEach {
-                                            if (it.positionChanged()) it.consume()
-                                        }
-                                    } else if (mode == 3) {
-                                        if (!pageTurnEligible) {
-                                            // A stylus arrived mid-gesture, or a
-                                            // pointer lifted/extra one touched:
-                                            // no page turn for this gesture.
-                                            mode = 4
-                                        } else {
-                                            swipeAccumulatorX += panChange.x
-                                            if (abs(swipeAccumulatorX) > 70f) {
-                                                val direction = if (swipeAccumulatorX > 0) -1
-                                                else 1
-                                                currentOnTwoFingerSwipe(direction)
-                                                mode = 4
-                                            }
-                                            event.changes.forEach {
-                                                if (it.positionChanged()) it.consume()
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } while (!canceled && event.changes.any { it.pressed })
-
-                    if (scale > 1f && scale < 1.05f) {
-                        coroutineScope.launch {
-                            try {
-                                isTransforming = true
-                                val startScale = scale
-                                val startOffset = offset
-                                Animatable(0f).animateTo(1f) {
-                                    scale = lerp(startScale, 1f, value)
-                                    offset = lerp(startOffset, Offset.Zero, value)
-                                    onScaleChanged(scale)
-                                }
-                            } finally {
-                                isTransforming = false
-                            }
-                        }
-                    } else if (mode == 1 && scale > 1f) {
-                        val contentWidth = actualBitmapWidthPx * scale
-                        val contentHeight = actualBitmapHeightPx * scale
-                        val maxOffsetX = (contentWidth - size.width).coerceAtLeast(0f) / 2f
-                        val maxOffsetY = (contentHeight - size.height).coerceAtLeast(0f) / 2f
-
-                        val velocity = velocityTracker.calculateVelocity()
-                        val flingX = if (!isScrollLocked && abs(velocity.x) > PDF_PAGINATION_PAN_FLING_MIN_VELOCITY) {
-                            velocity.x * PDF_PAGINATION_PAN_FLING_MULTIPLIER
-                        } else {
-                            0f
-                        }
-                        val flingY = if (abs(velocity.y) > PDF_PAGINATION_PAN_FLING_MIN_VELOCITY) {
-                            velocity.y * PDF_PAGINATION_PAN_FLING_MULTIPLIER
-                        } else {
-                            0f
-                        }
-
-                        if (flingX == 0f && flingY == 0f) {
-                            offset = Offset(
-                                x = offset.x.coerceIn(-maxOffsetX, maxOffsetX),
-                                y = offset.y.coerceIn(-maxOffsetY, maxOffsetY)
-                            )
-                        } else {
-                            val startOffset = offset
-                            // Scroll physics outlives "Remove animations"; see
-                            // ScrollPhysicsMotionDurationScale.
-                            paginationPanFlingJob = coroutineScope.launchScrollPhysics {
-                                try {
-                                    kotlinx.coroutines.coroutineScope {
-                                        launch {
-                                            if (flingX != 0f) {
-                                                Animatable(startOffset.x).animateDecay(flingX, decay) {
-                                                    offset = offset.copy(
-                                                        x = value.coerceIn(-maxOffsetX, maxOffsetX)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        launch {
-                                            if (flingY != 0f) {
-                                                Animatable(startOffset.y).animateDecay(flingY, decay) {
-                                                    offset = offset.copy(
-                                                        y = value.coerceIn(-maxOffsetY, maxOffsetY)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                } finally {
-                                    paginationPanFlingJob = null
-                                }
-                            }
-                        }
-                    }
-                    } finally {
-                        isPaginationPageGestureActive = false
-                    }
-                }
-            }
-            .pointerInput(
-                isEditMode,
-                isVerticalScroll,
-                selectedTool,
-                isStylusOnlyMode,
-                isHighlighterSnapEnabled
-            ) {
-                // Only gesture *identity* keys restart this detector. Everything
-                // else a stroke can race with is read live (see
-                // latestBitmapWidthPx / latestIsScrolling), because a restart
-                // here would drop the tail of the stroke that was in flight.
-
-                val ownsDrawingTool = pdfInkOwnsPageGesture(isEditMode, selectedTool) && !isVerticalScroll
-
-                // Tracked outside awaitEachGesture so the teardown handler below
-                // can cancel a stroke that never reached its up event.
-                var strokeInFlight = false
-
-                fun toPagePoint(screenOffset: Offset, timestamp: Long): PdfPoint? {
-                    val widthPx = latestBitmapWidthPx
-                    val heightPx = latestBitmapHeightPx
-                    if (widthPx <= 0 || heightPx <= 0) return null
-                    // Read the up-to-date state per sample, not when this
-                    // pointerInput block starts: after a zoom/pan the page is
-                    // drawn with the new camera while a captured lambda would
-                    // still map through the old one. The detector must not be
-                    // restarted here, or a stroke in flight loses its tail.
-                    val contentPos = latestScreenToContentCoordinates(screenOffset)
-                    return PdfPoint(
-                        x = (contentPos.x / widthPx).coerceIn(0f, 1f),
-                        y = (contentPos.y / heightPx).coerceIn(0f, 1f),
-                        timestamp = timestamp
-                    )
-                }
-
-                try {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-
-                        if (!ownsDrawingTool) {
-                            return@awaitEachGesture
-                        }
-
-                        // A pan owns the touch while it is scrolling, and there
-                        // is no bitmap to normalise against until the page has
-                        // rendered one.
-                        if (latestIsScrolling) {
-                            return@awaitEachGesture
-                        }
-                        if (latestBitmapWidthPx <= 0 || latestBitmapHeightPx <= 0) {
-                            return@awaitEachGesture
-                        }
-
-                        Timber.tag("PointerTypeDebug").d("Page $pageIndex: Input Type detected: ${down.type}")
-
-                        if (isStylusOnlyMode && down.type == PointerType.Touch) {
-                            return@awaitEachGesture
-                        }
-
-                        // Any gesture that can become a stroke freezes high-res
-                        // tile rendering until the gesture resolves (see
-                        // shouldPauseHighResTileRendering). Clearing in finally
-                        // covers every exit path: up, cancel, multi-touch bail.
-                        resumeStrokeTiles?.cancel()
-                        isDrawingStroke = true
-
-                        val buttons = currentEvent.buttons
-                        Timber.tag("StylusDebug").d(
-                            "Page $pageIndex | Type: ${down.type} | isPrimary: ${buttons.isPrimaryPressed} | isSecondary: ${buttons.isSecondaryPressed} | isTertiary: ${buttons.isTertiaryPressed} | buttonsString: $buttons"
-                        )
-
-                        var isEraserOverride = sharedPdfIsEraserOverride(
-                            pointerType = down.type,
-                            stylusButtonPressed = buttons.isSecondaryPressed ||
-                                buttons.isPrimaryPressed ||
-                                stylusButtonHovering
-                        )
-                        isStylusEraserOverride = isEraserOverride
-
-                        val dragPointerId = down.id
-                        val startPos = down.position
-                        var dragStarted = false
-                        val slopPendingSamples = PdfStrokeStart(
-                            startPos, viewConfiguration.touchSlop, down.type
-                        )
-                        var lastEmittedPosition: Offset? = down.position
-                        val eventTimeOrigin = sharedPdfInkEventTimeOrigin(
-                            epochMillis = System.currentTimeMillis(),
-                            uptimeMillis = down.uptimeMillis
-                        )
-
-                        fun feedSample(sample: SharedPdfInkSample) {
-                            if (selectedTool == InkType.ERASER || isEraserOverride) {
-                                eraserPosition = sample.position
-                            }
-                            if (!strokeInFlight) return
-                            val point = toPagePoint(
-                                sample.position,
-                                eventTimeOrigin + sample.eventTimeMillis
-                            ) ?: return
-                            onDraw(point, isEraserOverride)
-                        }
-
-                        if (selectedTool == InkType.ERASER || isEraserOverride) {
-                            eraserPosition = down.position
-                        }
-
-                        while (true) {
-                            val event = awaitPointerEvent()
-
-                            // A scroll that started mid-stroke means the gesture
-                            // became a pan; the partial ink is not a stroke the
-                            // reader should keep.
-                            if (latestIsScrolling) {
-                                if (dragStarted) {
-                                    drawingState?.onDrawCancel()
-                                    strokeInFlight = false
-                                }
-                                isDrawingStroke = false
-                                eraserPosition = null
-                                isStylusEraserOverride = false
-                                return@awaitEachGesture
-                            }
-
-                            if (event.changes.size > 1) {
-                                if (dragStarted) {
-                                    drawingState?.onDrawCancel()
-                                }
-                                strokeInFlight = false
-                                eraserPosition = null
-                                isStylusEraserOverride = false
-                                isDrawingStroke = false
-                                return@awaitEachGesture
-                            }
-
-                            val change = event.changes.firstOrNull {
-                                it.id == dragPointerId
-                            }
-                            if (change == null) {
-                                strokeInFlight = false
-                                isDrawingStroke = false
-                                return@awaitEachGesture
-                            }
-
-                            val finished = change.changedToUp()
-                            if (!change.pressed && !finished) {
-                                if (strokeInFlight) drawingState?.onDrawCancel()
-                                strokeInFlight = false
-                                isDrawingStroke = false
-                                eraserPosition = null
-                                isStylusEraserOverride = false
-                                return@awaitEachGesture
-                            }
-
-                            // The barrel
-                            // button is re-read every event, so pressing it
-                            // mid-stroke switches to the eraser instead of
-                            // waiting for the next stroke.
-                            if (!isEraserOverride && down.type == PointerType.Stylus &&
-                                sharedPdfStylusBarrelPressed(event)
-                            ) {
-                                isEraserOverride = true
-                                isStylusEraserOverride = true
-                            }
-
-                            // A single change can carry a whole batch of
-                            // coalesced samples; only the last one is in
-                            // `position`. Feed all of them, or the curve between
-                            // two of them is drawn as a chord.
-                            val samples = sharedPdfInkSamplesForChange(
-                                historical = change.historical.map {
-                                    SharedPdfInkSample(it.position, it.uptimeMillis)
-                                },
-                                current = SharedPdfInkSample(
-                                    change.position,
-                                    change.uptimeMillis
-                                ),
-                                lastEmittedPosition = lastEmittedPosition,
-                                minDistancePx = SHARED_PDF_INK_MIN_SAMPLE_DISTANCE_PX
-                            )
-                            // Up may carry the only movement in a short mark.
-                            // Advance even below slop to avoid replaying duplicates.
-                            if (samples.isNotEmpty()) lastEmittedPosition = samples.last().position
-                            if (!dragStarted) {
-                                if (!slopPendingSamples.ready(samples, finished)) continue
-                                dragStarted = true
-                                val startPoint = toPagePoint(
-                                    startPos,
-                                    eventTimeOrigin + down.uptimeMillis
-                                )
-                                if (startPoint == null) {
-                                    strokeInFlight = false
-                                    isDrawingStroke = false
-                                    return@awaitEachGesture
-                                }
-                                onDrawStart(startPoint, isEraserOverride)
-                                strokeInFlight = true
-                                slopPendingSamples.drain(::feedSample)
-                            } else {
-                                samples.forEach { feedSample(it) }
-                            }
-                            change.consume()
-                            if (finished) {
-                                onDrawEnd()
-                                strokeInFlight = false
-                                eraserPosition = null
-                                isStylusEraserOverride = false
-                                // Resume tile rendering only after the post-stroke
-                                // commit (persist/undo push in onDrawEnd callers)
-                                // has been composed through. Resuming immediately
-                                // lets the queued zoomed-tile catch-up burst — 12
-                                // tiles per page through one pdfium mutex, doubled
-                                // in spread mode — steal the next stroke's frames,
-                                // which read as first-stroke lag or dropped quick
-                                // strokes between fast separate strokes.
-                                isDrawingStroke = true
-                                resumeStrokeTiles = coroutineScope.launch {
-                                    delay(PDF_TILE_STROKE_RESUME_DELAY_MS)
-                                    isDrawingStroke = false
-                                }
-                                return@awaitEachGesture
-                            }
-
-                        }
-                    }
-                } finally {
-                    // Gesture detector torn down (key change / disposal). Tile
-                    // rendering must never stay frozen across detector restarts,
-                    // and a stroke that never reached its up event must not stay
-                    // open in the shared drawing state.
-                    if (strokeInFlight) {
-                        drawingState?.onDrawCancel()
-                        strokeInFlight = false
-                    }
-                    isDrawingStroke = false
-                    eraserPosition = null
-                    isStylusEraserOverride = false
-                }
-            }, contentAlignment = Alignment.Center
+            .onGloballyPositioned { motion.layoutCoordinates = it }
+            .pdfSelectionInput(
+                pageIndex = pageIndex,
+                isVerticalScroll = isVerticalScroll,
+                isEditMode = isEditMode,
+                pdfDocumentItem = pdfDocumentItem,
+                raster = raster,
+                context = context,
+                viewConfiguration = viewConfiguration,
+                coroutineScope = coroutineScope,
+                motion = motion,
+                camera = camera,
+                isPdfPage = isPdfPage,
+                pdfPageIndex = pdfPageIndex,
+                handleTouchWidthPxState = handleTouchWidthPxState,
+                handleTouchHeightPxState = handleTouchHeightPxState,
+                words = words,
+                centeringOffsetXState = centeringOffsetXState,
+                centeringOffsetYState = centeringOffsetYState,
+                inputScale = inputScale,
+                inputOffset = inputOffset,
+                screenToContentCoordinates = screenToContentCoordinates,
+                contentToScreenCoordinates = contentToScreenCoordinates,
+            )
+            .pdfTapInput(
+                pageIndex = pageIndex,
+                onScaleChanged = onScaleChanged,
+                selectionDismissal = selectionDismissal,
+                onLinkClicked = onLinkClicked,
+                onInternalLinkClicked = onInternalLinkClicked,
+                isZoomEnabled = isZoomEnabled,
+                isVerticalScroll = isVerticalScroll,
+                doubleTapReaderCoordinates = doubleTapReaderCoordinates,
+                isEditMode = isEditMode,
+                selectedTool = selectedTool,
+                isScrollLocked = isScrollLocked,
+                isStylusOnlyMode = isStylusOnlyMode,
+                onNoteRequested = onNoteRequested,
+                pdfDocumentItem = pdfDocumentItem,
+                raster = raster,
+                density = density,
+                viewConfiguration = viewConfiguration,
+                coroutineScope = coroutineScope,
+                motion = motion,
+                camera = camera,
+                onSingleTap = onSingleTap,
+                onRichTextTap = onRichTextTap,
+                onPreSingleTap = onPreSingleTap,
+                onDoubleTap = onDoubleTap,
+                onDoubleTapDragZoomStart = onDoubleTapDragZoomStart,
+                onDoubleTapDragZoom = onDoubleTapDragZoom,
+                onDoubleTapDragZoomEnd = onDoubleTapDragZoomEnd,
+                pdfPageIndex = pdfPageIndex,
+                centeringOffsetXState = centeringOffsetXState,
+                centeringOffsetYState = centeringOffsetYState,
+                words = words,
+                inputScale = inputScale,
+                screenToContentCoordinates = screenToContentCoordinates,
+                bubbles = bubbles,
+                isBubbleZoomModeActive = isBubbleZoomModeActive,
+                bubbleTapSlopPx = bubbleTapSlopPx,
+                pageLinks = pageLinks,
+                userHighlightScreenRects = userHighlightScreenRects,
+                marks = marks,
+            )
+            .pdfPanInput(
+                pageIndex = pageIndex,
+                onScaleChanged = onScaleChanged,
+                isZoomEnabled = isZoomEnabled,
+                isVerticalScroll = isVerticalScroll,
+                isEditMode = isEditMode,
+                isScrollLocked = isScrollLocked,
+                viewConfiguration = viewConfiguration,
+                coroutineScope = coroutineScope,
+                motion = motion,
+                camera = camera,
+                onTwoFingerSwipe = onTwoFingerSwipe,
+                words = words,
+                raster = raster,
+            )
+            .pdfInkInput(
+                pageIndex = pageIndex,
+                isVerticalScroll = isVerticalScroll,
+                isEditMode = isEditMode,
+                drawingState = drawingState,
+                onDrawStart = onDrawStart,
+                onDraw = onDraw,
+                onDrawEnd = onDrawEnd,
+                selectedTool = selectedTool,
+                isStylusOnlyMode = isStylusOnlyMode,
+                stylusButtonHovering = stylusButtonHovering,
+                isHighlighterSnapEnabled = isHighlighterSnapEnabled,
+                viewConfiguration = viewConfiguration,
+                coroutineScope = coroutineScope,
+                motion = motion,
+                stroke = stroke,
+                isScrolling = isScrolling,
+                screenToContentCoordinates = screenToContentCoordinates,
+                raster = raster,
+            ),
+        contentAlignment = Alignment.Center
     ) {
         SideEffect {
             if (effectiveScale > 1f) {
@@ -3291,235 +784,35 @@ internal fun PdfPageComposable(
                 )
             }
         }
-        val imeInsets = WindowInsets.ime
-        val screenHeight = constraints.maxHeight.toFloat()
-
-        val imeBottom = imeInsets.getBottom(density)
-
-        LaunchedEffect(
-            richTextController?.cursorPageIndex,
-            richTextController?.cursorRectInPage,
-            imeBottom,
-            pageIndex,
-            screenHeight,
-            isEditMode,
-            selectedTool,
-            density
-        ) {
-            val controller = richTextController ?: return@LaunchedEffect
-
-            Timber.tag("KeyboardAdjust").v(
-                "Check: Page=$pageIndex, IME=$imeBottom, EditMode=$isEditMode, OffsetY=${offset.y}"
-            )
-
-            if (imeBottom == 0 || !isEditMode || selectedTool != InkType.TEXT) {
-                if (keyboardAdjustmentOriginalOffset != null) {
-                    Timber.tag("KeyboardAdjust")
-                        .i("Restoring original offset: $keyboardAdjustmentOriginalOffset")
-                    if (isZoomEnabled && !isVerticalScroll) {
-                        offset = offset.copy(y = keyboardAdjustmentOriginalOffset!!)
-                    }
-                    keyboardAdjustmentOriginalOffset = null
-                }
-                return@LaunchedEffect
-            }
-
-            val cursorPage = controller.cursorPageIndex
-            val cursorRect = controller.cursorRectInPage
-
-            if (cursorPage == pageIndex && cursorRect != null) {
-                if (keyboardAdjustmentOriginalOffset == null) {
-                    keyboardAdjustmentOriginalOffset = offset.y
-                    Timber.tag("KeyboardAdjust").i("Snapshot original offset: ${offset.y}")
-                }
-
-                val baseOffsetY = keyboardAdjustmentOriginalOffset!!
-
-                val currentScale = if (isZoomEnabled && !isVerticalScroll) scale else externalScale
-                val currentOffset =
-                    if (isZoomEnabled && !isVerticalScroll) offset.copy(y = baseOffsetY)
-                    else Offset.Zero
-
-                val contentHeight = actualBitmapHeightPx * currentScale
-                val centeringY = (screenHeight - contentHeight) / 2f
-
-                val cursorTopInPage = cursorRect.top * currentScale
-                val cursorBottomInPage = cursorRect.bottom * currentScale
-
-                val cursorScreenTop = centeringY + currentOffset.y + cursorTopInPage
-                val cursorScreenBottom = centeringY + currentOffset.y + cursorBottomInPage
-
-                val topSafeBuffer = with(density) { 80.dp.toPx() }
-
-                val visibleBottom = screenHeight - imeBottom
-
-                var targetAdjustment = 0f
-
-                if (cursorScreenBottom > visibleBottom) {
-                    targetAdjustment = visibleBottom - cursorScreenBottom
-                } else if (cursorScreenTop < topSafeBuffer) {
-                    targetAdjustment = topSafeBuffer - cursorScreenTop
-                }
-
-                Timber.tag("KeyboardAdjust").v(
-                    "CursorBottom=$cursorScreenBottom, VisibleBottom=$visibleBottom, TargetAdj=$targetAdjustment"
-                )
-
-                if (kotlin.math.abs(targetAdjustment) > 1f && isZoomEnabled && !isVerticalScroll) {
-                    val finalTargetY = baseOffsetY + targetAdjustment
-
-                    if (offset.y != finalTargetY) {
-                        Timber.tag("KeyboardAdjust").i("Applying adjustment. NewY=$finalTargetY")
-                        offset = offset.copy(y = finalTargetY)
-                    }
-                } else if (kotlin.math.abs(targetAdjustment) <= 1f && offset.y != baseOffsetY) {
-                    Timber.tag("KeyboardAdjust")
-                        .i("Cursor visible, restoring base. NewY=$baseOffsetY")
-                    offset = offset.copy(y = baseOffsetY)
-                }
-            }
-        }
-
-        var previousZoomResetViewport by remember { mutableStateOf<Pair<Dp, Dp>?>(null) }
-        val currentZoomResetViewport = resolvePdfPageZoomResetViewport(
-            stableHostViewport = zoomResetViewport,
-            pageViewport = this@BoxWithConstraints.maxWidth to this@BoxWithConstraints.maxHeight,
+        PdfPageCameraEffects(
+            pageIndex = pageIndex,
+            onScaleChanged = onScaleChanged,
+            externalScale = externalScale,
+            isZoomEnabled = isZoomEnabled,
+            zoomResetViewport = zoomResetViewport,
+            isVerticalScroll = isVerticalScroll,
+            isEditMode = isEditMode,
+            selectedTool = selectedTool,
+            richTextController = richTextController,
+            isScrollLocked = isScrollLocked,
+            lockedState = lockedState,
+            density = density,
+            camera = camera,
+            raster = raster,
         )
-
-        LaunchedEffect(
-            pageIndex, currentZoomResetViewport, isScrollLocked, lockedState
-        ) {
-            val currentViewportSize = currentZoomResetViewport
-            val previousViewportSize = previousZoomResetViewport
-            val orientationChanged = previousViewportSize != null &&
-                (previousViewportSize.first > previousViewportSize.second) !=
-                (currentViewportSize.first > currentViewportSize.second)
-            previousZoomResetViewport = currentViewportSize
-
-            if (isScrollLocked && !isVerticalScroll) {
-                if (orientationChanged) {
-                    scale = 1f
-                    offset = Offset.Zero
-                    hasAppliedLockedPaginationState = true
-                    Timber.tag("PdfLockDiagnostic").i(
-                        "Orientation changed while locked; reset paginated zoom to fit on page $pageIndex"
-                    )
-                    pdfSplitZoomDiag(
-                        "page.lockedOrientationReset page=$pageIndex viewport=$previousViewportSize" +
-                            "-> $currentViewportSize scale=1f"
-                    )
-                } else if (lockedState != null) {
-                    scale = lockedState.first
-                    offset = Offset(lockedState.second, lockedState.third)
-                    hasAppliedLockedPaginationState = true
-                    pdfSplitZoomDiag(
-                        "page.lockedApply page=$pageIndex scale=${scale.diagF()} " +
-                            "viewport=$currentViewportSize"
-                    )
-                } else {
-                    hasAppliedLockedPaginationState = true
-                }
-                onScaleChanged(scale)
-            } else if (!isScrollLocked && !isVerticalScroll) {
-                hasAppliedLockedPaginationState = false
-                pdfSplitZoomDiag(
-                    "page.viewportReset page=$pageIndex wasScale=${scale.diagF()} " +
-                        "viewport=$previousViewportSize -> $currentViewportSize resetTo=1f"
-                )
-                scale = 1f
-                offset = Offset.Zero
-                onScaleChanged(1f)
-            }
-        }
-
-        LaunchedEffect(
-            pdfDocumentItem,
-            pageIndex,
-            ttsHighlightData,
-            actualBitmapWidthPx,
-            actualBitmapHeightPx,
-            currentPageRotation,
-            lazyListState,
-            isVerticalScroll,
-            virtualPage
-        ) {
-            if (scale > 1f) {
-                if (highlightedTextScreenRects.isNotEmpty()) highlightedTextScreenRects =
-                    emptyList()
-                return@LaunchedEffect
-            }
-
-            if (ttsHighlightData == null || actualBitmapWidthPx == 0) {
-                if (highlightedTextScreenRects.isNotEmpty()) {
-                    Timber.d("Highlighting: Clearing highlights for page $pageIndex.")
-                    highlightedTextScreenRects = emptyList()
-                }
-                return@LaunchedEffect
-            }
-
-            if (!isPdfPage) {
-                if (highlightedTextScreenRects.isNotEmpty()) highlightedTextScreenRects =
-                    emptyList()
-                return@LaunchedEffect
-            }
-
-            try {
-                Timber.d(
-                    "Highlighting (Pdfium): page $pageIndex, index: ${ttsHighlightData.startIndex}, len: ${ttsHighlightData.length}"
-                )
-                val rects = withContext(Dispatchers.IO) {
-                    pdfDocumentItem.openPage(pdfPageIndex)?.use { page ->
-                        page.openTextPage().use { textPage ->
-                            val pdfRectsF = textPage.textPageGetRectsForRanges(
-                                intArrayOf(
-                                    ttsHighlightData.startIndex, ttsHighlightData.length
-                                )
-                            )?.map { it.rect } ?: emptyList()
-
-                            if (pdfRectsF.isNotEmpty()) {
-                                pdfRectsF.mapNotNull { pdfRectF ->
-                                    page.mapRectToDevice(
-                                        startX = 0,
-                                        startY = 0,
-                                        sizeX = actualBitmapWidthPx,
-                                        sizeY = actualBitmapHeightPx,
-                                        rotate = currentPageRotation,
-                                        coords = pdfRectF
-                                    ).takeIf {
-                                        it.width() > 0 && it.height() > 0
-                                    }
-                                }
-                            } else {
-                                emptyList()
-                            }
-                        }
-                    } ?: emptyList()
-                }
-
-                highlightedTextScreenRects = rects
-
-                if (rects.isNotEmpty() && onTtsHighlightCenterCalculated != null) {
-                    val unionRect = RectF()
-                    unionRect.set(
-                        rects[0].left.toFloat(),
-                        rects[0].top.toFloat(),
-                        rects[0].right.toFloat(),
-                        rects[0].bottom.toFloat()
-                    )
-                    for (i in 1 until rects.size) {
-                        val r = rects[i]
-                        unionRect.union(
-                            r.left.toFloat(), r.top.toFloat(), r.right.toFloat(), r.bottom.toFloat()
-                        )
-                    }
-                    onTtsHighlightCenterCalculated(unionRect.centerY())
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Highlighting: Error calculating highlights for page $pageIndex: $e")
-                highlightedTextScreenRects = emptyList()
-            }
-        }
-
+        PdfPageSpeechEffect(
+            pageIndex = pageIndex,
+            virtualPage = virtualPage,
+            ttsHighlightData = ttsHighlightData,
+            lazyListState = lazyListState,
+            isVerticalScroll = isVerticalScroll,
+            onTtsHighlightCenterCalculated = onTtsHighlightCenterCalculated,
+            pdfDocumentItem = pdfDocumentItem,
+            camera = camera,
+            isPdfPage = isPdfPage,
+            pdfPageIndex = pdfPageIndex,
+            raster = raster,
+        )
         Box(modifier = Modifier
             .fillMaxSize()
             .clipToBounds()
@@ -3530,261 +823,27 @@ internal fun PdfPageComposable(
             val containerWidthPx = with(density) { this@BoxWithConstraints.maxWidth.toPx() }
             val containerHeightPx = with(density) { this@BoxWithConstraints.maxHeight.toPx() }
 
-            val centeringOffsetX = (containerWidthPx - actualBitmapWidthPx) / 2f
-            val centeringOffsetY = (containerHeightPx - actualBitmapHeightPx) / 2f
+            val centeringOffsetX = (containerWidthPx - raster.actualBitmapWidthPx) / 2f
+            val centeringOffsetY = (containerHeightPx - raster.actualBitmapHeightPx) / 2f
 
-            LaunchedEffect(
-                pdfDocumentItem,
-                pageIndex,
-                isPdfPage,
-                pdfPageIndex,
-                currentContainerMaxWidth,
-                currentContainerMaxHeight,
-                density,
-                virtualPage,
-                targetPageId,
-                isVisible,
-                currentRenderedPageId
-            ) {
-                if (!isVisible && !isVerticalScroll) return@LaunchedEffect
-                val baseRenderEffectStartNanos = PdfVerticalPerfLog.nowNanos()
-                pageErrorMessage = null
-
-                val viewContainerWidthPx = with(density) { currentContainerMaxWidth.toPx().toInt() }
-                val viewContainerHeightPx =
-                    with(density) { currentContainerMaxHeight.toPx().toInt() }
-
-                if (viewContainerWidthPx <= 0 || viewContainerHeightPx <= 0) {
-                    if (bitmapState == null) isLoadingPage = true
-                    return@LaunchedEffect
-                }
-
-                if (!isPdfPage) {
-                    val blankPage = virtualPage as? VirtualPage.BlankPage
-                    val pageAspect = if (blankPage != null && blankPage.width > 0 && blankPage.height > 0) {
-                        blankPage.width.toFloat() / blankPage.height.toFloat()
-                    } else {
-                        1f / 1.414f
-                    }
-
-                    val (scaledWidth, scaledHeight) = if (isVerticalScroll) {
-                        viewContainerWidthPx to viewContainerHeightPx
-                    } else {
-                        var fittedWidth = viewContainerWidthPx
-                        var fittedHeight = (fittedWidth / pageAspect).toInt()
-
-                        if (fittedHeight > viewContainerHeightPx) {
-                            fittedHeight = viewContainerHeightPx
-                            fittedWidth = (fittedHeight * pageAspect).toInt()
-                        }
-
-                        fittedWidth to fittedHeight
-                    }
-
-                    if (scaledWidth == actualBitmapWidthPx &&
-                        scaledHeight == actualBitmapHeightPx &&
-                        bitmapState != null &&
-                        currentRenderedPageId == targetPageId
-                    ) {
-                        if (isVerticalScroll) {
-                            PdfVerticalPerfLog.d(
-                                "base-render-skip page=$pageIndex reason=current virtual=true logical=${scaledWidth}x$scaledHeight"
-                            )
-                        }
-                        isLoadingPage = false
-                        return@LaunchedEffect
-                    }
-
-                    actualBitmapWidthPx = scaledWidth
-                    actualBitmapHeightPx = scaledHeight
-                    currentPageRotation = 0
-
-                    val MAX_BASE_DIMEN = 3000
-
-                    val baseRenderScale = 1.5f
-
-                    var baseW = (scaledWidth * baseRenderScale).toInt()
-                    var baseH = (scaledHeight * baseRenderScale).toInt()
-
-                    if (baseW > MAX_BASE_DIMEN || baseH > MAX_BASE_DIMEN) {
-                        val downScale = MAX_BASE_DIMEN.toFloat() / maxOf(baseW, baseH)
-                        baseW = (baseW * downScale).toInt().coerceAtLeast(1)
-                        baseH = (baseH * downScale).toInt().coerceAtLeast(1)
-                    }
-
-                    val finalBitmap = PdfBitmapPool.get(baseW, baseH)
-                    finalBitmap.eraseColor(android.graphics.Color.WHITE)
-
-                    val old = bitmapState
-                    if (old != null && old !== finalBitmap) {
-                        if (old !== PdfThumbnailCache.get(targetPageId)) {
-                            safeRecyclePdfBitmap(old)
-                        }
-                    }
-                    bitmapState = finalBitmap
-                    currentRenderedPageId = targetPageId
-
-                    isLoadingPage = false
-                    if (isVerticalScroll) {
-                        PdfVerticalPerfLog.d(
-                            "base-render-finished page=$pageIndex virtual=true logical=${scaledWidth}x$scaledHeight bitmap=${baseW}x$baseH " +
-                                "duration=${PdfVerticalPerfLog.elapsedMs(baseRenderEffectStartNanos)}ms"
-                        )
-                    }
-                    return@LaunchedEffect
-                }
-
-                kotlinx.coroutines.coroutineScope {
-                    var localBitmap: Bitmap? = null
-                    try {
-                        val renderResult = withContext(Dispatchers.IO) {
-                            PdfiumEngineProvider.awaitBackgroundPdfiumTurn()
-                            val rawPageCount = pdfDocumentItem.getPageCount()
-                            if (pdfPageIndex >= rawPageCount) {
-                                Timber.w(
-                                    "PdfPageComposable: Index $pdfPageIndex out of bounds (count $rawPageCount). Waiting for layout update."
-                                )
-                                return@withContext null
-                            }
-                            val page = pdfDocumentItem.openPage(pdfPageIndex) ?: return@withContext null
-                            try {
-                                val rotation = page.getPageRotation()
-                                val originalWidthPdfUnits = page.getPageWidthPoint()
-                                val originalHeightPdfUnits = page.getPageHeightPoint()
-
-                                if (originalWidthPdfUnits <= 0 || originalHeightPdfUnits <= 0) {
-                                    throw Exception("Invalid page dimensions")
-                                }
-
-                                val aspectRatio =
-                                    originalWidthPdfUnits.toFloat() / originalHeightPdfUnits.toFloat()
-                                val (scaledWidth, scaledHeight) = if (isVerticalScroll) {
-                                    viewContainerWidthPx to viewContainerHeightPx
-                                } else {
-                                    var fittedWidth = viewContainerWidthPx
-                                    var fittedHeight = (fittedWidth / aspectRatio).toInt()
-
-                                    if (fittedHeight > viewContainerHeightPx) {
-                                        fittedHeight = viewContainerHeightPx
-                                        fittedWidth = (fittedHeight * aspectRatio).toInt()
-                                    }
-
-                                    fittedWidth to fittedHeight
-                                }
-
-                                if (scaledWidth == actualBitmapWidthPx &&
-                                    scaledHeight == actualBitmapHeightPx &&
-                                    bitmapState != null &&
-                                    currentRenderedPageId == targetPageId
-                                ) {
-                                    if (isVerticalScroll) {
-                                        PdfVerticalPerfLog.d(
-                                            "base-render-skip page=$pageIndex pdfPage=$pdfPageIndex reason=current logical=${scaledWidth}x$scaledHeight"
-                                        )
-                                    }
-                                    return@withContext null
-                                }
-
-                                val MAX_BASE_DIMEN = 3000
-
-                                val baseRenderScale = 1.5f
-
-                                var baseW = (scaledWidth * baseRenderScale).toInt()
-                                var baseH = (scaledHeight * baseRenderScale).toInt()
-
-                                if (baseW > MAX_BASE_DIMEN || baseH > MAX_BASE_DIMEN) {
-                                    val downScale = MAX_BASE_DIMEN.toFloat() / maxOf(baseW, baseH)
-                                    baseW = (baseW * downScale).toInt().coerceAtLeast(1)
-                                    baseH = (baseH * downScale).toInt().coerceAtLeast(1)
-                                }
-
-                                Timber.d(
-                                    "Rendering page $pageIndex at ${baseW}x${baseH} (logical: ${scaledWidth}x${scaledHeight})"
-                                )
-                                if (isVerticalScroll) {
-                                    PdfVerticalPerfLog.d(
-                                        "base-render-start page=$pageIndex pdfPage=$pdfPageIndex logical=${scaledWidth}x$scaledHeight " +
-                                            "bitmap=${baseW}x$baseH rotation=$rotation externalScale=${PdfVerticalPerfLog.f(externalScale)}"
-                                    )
-                                }
-                                val newBitmap = createBitmap(baseW, baseH)
-                                localBitmap = newBitmap
-                                val nativeRenderStartNanos = PdfVerticalPerfLog.nowNanos()
-                                page.renderPageBitmap(
-                                    newBitmap,
-                                    0, 0,
-                                    baseW, baseH,
-                                    true
-                                )
-                                val nativeRenderMs = PdfVerticalPerfLog.elapsedMs(nativeRenderStartNanos)
-                                if (isVerticalScroll) {
-                                    PdfVerticalPerfLog.d(
-                                        "base-render-native page=$pageIndex pdfPage=$pdfPageIndex duration=${nativeRenderMs}ms bitmap=${baseW}x$baseH"
-                                    )
-                                }
-
-                                Triple(newBitmap, rotation, Pair(scaledWidth, scaledHeight))
-                            } finally {
-                                page.close()
-                            }
-                        }
-
-                        if (renderResult != null) {
-                            val (newBitmap, rotation, dims) = renderResult
-
-                            actualBitmapWidthPx = dims.first
-                            actualBitmapHeightPx = dims.second
-                            currentPageRotation = rotation
-
-                            val old = bitmapState
-
-                            bitmapState = newBitmap
-                            localBitmap = null // Handed over successfully
-                            currentRenderedPageId = targetPageId
-
-                            withContext(Dispatchers.IO) {
-                                if (old != null && old !== newBitmap && !old.isRecycled) {
-                                    val cached = PdfThumbnailCache.get(targetPageId)
-                                    if (old !== cached) {
-                                        safeRecyclePdfBitmap(old)
-                                    }
-                                }
-
-                                val thumbWidth = newBitmap.width / 2
-                                val thumbHeight = newBitmap.height / 2
-                                if (thumbWidth > 0 && thumbHeight > 0) {
-                                    PdfThumbnailCache.put(
-                                        targetPageId, newBitmap.scale(thumbWidth, thumbHeight)
-                                    )
-                                }
-                            }
-                            if (isVerticalScroll) {
-                                PdfVerticalPerfLog.d(
-                                    "base-render-finished page=$pageIndex pdfPage=$pdfPageIndex logical=${dims.first}x${dims.second} " +
-                                        "bitmap=${newBitmap.width}x${newBitmap.height} rotation=$rotation duration=${PdfVerticalPerfLog.elapsedMs(baseRenderEffectStartNanos)}ms"
-                                )
-                            }
-                        }
-                    } catch (e: Exception) {
-                        if (e is CancellationException) throw e
-                        if (isVerticalScroll) {
-                            PdfVerticalPerfLog.w(
-                                "base-render-error page=$pageIndex pdfPage=$pdfPageIndex error=${e.readablePdfErrorDetail()}"
-                            )
-                        }
-                        pageErrorMessage = context.getString(
-                            R.string.error_processing_page,
-                            e.readablePdfErrorDetail()
-                        )
-                    } finally {
-                        isLoadingPage = false
-                        safeRecyclePdfBitmap(localBitmap)
-                    }
-                }
-            }
-
+            RenderPdfPageBitmap(
+                pageIndex = pageIndex,
+                virtualPage = virtualPage,
+                externalScale = externalScale,
+                isVerticalScroll = isVerticalScroll,
+                isVisible = isVisible,
+                pdfDocumentItem = pdfDocumentItem,
+                targetPageId = targetPageId,
+                raster = raster,
+                density = density,
+                context = context,
+                isPdfPage = isPdfPage,
+                pdfPageIndex = pdfPageIndex,
+                currentContainerMaxWidth = currentContainerMaxWidth,
+                currentContainerMaxHeight = currentContainerMaxHeight,
+            )
             when {
-                isLoadingPage -> {
+                raster.isLoadingPage -> {
                     if (placeholderRenderBitmap != null && !placeholderRenderBitmap.isRecycled) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             if (!placeholderRenderBitmap.isRecycled) {
@@ -3831,9 +890,9 @@ internal fun PdfPageComposable(
                     }
                 }
 
-                pageErrorMessage != null -> {
+                raster.pageErrorMessage != null -> {
                     Text(
-                        text = pageErrorMessage!!,
+                        text = raster.pageErrorMessage!!,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier
                             .padding(16.dp)
@@ -3841,9 +900,9 @@ internal fun PdfPageComposable(
                     )
                 }
 
-                bitmapState != null && actualBitmapWidthPx > 0 && actualBitmapHeightPx > 0 -> {
-                    val stableBitmapState = remember(bitmapState) { StableHolder(bitmapState) }
-                    val stableTiles = remember(tiles) { StableHolder(tiles) }
+                raster.bitmapState != null && raster.actualBitmapWidthPx > 0 && raster.actualBitmapHeightPx > 0 -> {
+                    val stableBitmapState = remember(raster.bitmapState) { StableHolder(raster.bitmapState) }
+                    val stableTiles = remember(raster.tiles) { StableHolder(raster.tiles) }
                     val stableColorFilter = remember(colorFilter) { StableHolder(colorFilter) }
                     val stableImageRects = remember(imageScreenRects) { StableHolder(imageScreenRects) }
                     // Keep already-rendered tiles drawn during motion (pan/zoom/fling):
@@ -3856,8 +915,8 @@ internal fun PdfPageComposable(
                                 "page=$pageIndex tileVisibility draw=$shouldDrawHighResTiles " +
                                     "tiles=${stableTiles.item.size} scale=$effectiveScale " +
                                     "pause=$shouldPauseHighResTileRendering scrolling=$isScrolling " +
-                                    "transforming=$isTransforming pageGesture=$isPaginationPageGestureActive " +
-                                    "fling=${paginationPanFlingJob != null} cooldown=$isPageTileRenderIdleCooldownActive"
+                                    "transforming=${motion.isTransforming} pageGesture=${motion.isPaginationPageGestureActive} " +
+                                    "fling=${motion.paginationPanFlingJob != null} cooldown=${motion.isPageTileRenderIdleCooldownActive}"
                             )
                         }
                         if (stableTiles.item.isNotEmpty() && shouldDrawHighResTiles) {
@@ -3878,8 +937,8 @@ internal fun PdfPageComposable(
                         centeringOffsetY,
                         canvasWidthPx.floatValue,
                         canvasHeightPx.floatValue,
-                        actualBitmapWidthPx,
-                        actualBitmapHeightPx,
+                        raster.actualBitmapWidthPx,
+                        raster.actualBitmapHeightPx,
                         stableColorFilter,
                         isDarkMode,
                         excludeImages,
@@ -3901,8 +960,8 @@ internal fun PdfPageComposable(
                             centeringOffsetY = centeringOffsetY,
                             canvasWidth = canvasWidthPx.floatValue,
                             canvasHeight = canvasHeightPx.floatValue,
-                            targetWidth = actualBitmapWidthPx,
-                            targetHeight = actualBitmapHeightPx,
+                            targetWidth = raster.actualBitmapWidthPx,
+                            targetHeight = raster.actualBitmapHeightPx,
                             colorFilter = stableColorFilter,
                             isDarkMode = isDarkMode,
                             excludeImages = excludeImages,
@@ -3917,11 +976,10 @@ internal fun PdfPageComposable(
                     val selectionData = remember(
                         pageLinks,
                         showAllTextHighlights,
-                        actualBitmapWidthPx,
-                        actualBitmapHeightPx,
+                        raster.actualBitmapWidthPx,
+                        raster.actualBitmapHeightPx,
                         mergedAllTextPageHighlightRects,
                         mergedTtsHighlightRects,
-                        mergedSearchHighlightRects,
                         mergedSelectionRects,
                         centeringOffsetX,
                         centeringOffsetY,
@@ -3929,22 +987,19 @@ internal fun PdfPageComposable(
                         scrimColorForTextHighlight,
                         allTextPageHighlightColor,
                         ttsHighlightColor,
-                        searchHighlightColor,
                         selectionHighlightColor,
                         pageIndex,
                         mergedSearchFocusedRects,
                         mergedSearchAllRects,
                         searchHighlightMode,
-                        searchFocusedColor,
-                        searchAllColor,
                         userHighlightScreenRects,
                         customHighlightColors
                     ) {
                         PageSelectionData(
                             pageLinks = StableHolder(pageLinks),
                             showAllTextHighlights = showAllTextHighlights,
-                            actualBitmapWidthPx = actualBitmapWidthPx,
-                            actualBitmapHeightPx = actualBitmapHeightPx,
+                            actualBitmapWidthPx = raster.actualBitmapWidthPx,
+                            actualBitmapHeightPx = raster.actualBitmapHeightPx,
                             mergedAllTextPageHighlightRects = StableHolder(
                                 mergedAllTextPageHighlightRects
                             ),
@@ -3983,11 +1038,11 @@ internal fun PdfPageComposable(
                                 canvasHeightPx.floatValue = h
                             }
                         },
-                        scale = scale,
+                        scale = camera.scale,
                         uiScale = effectiveScale,
-                        offset = offset,
-                        startHandlePos = startHandleContentPosition.value,
-                        endHandlePos = endHandleContentPosition.value,
+                        offset = camera.offset,
+                        startHandlePos = words.startHandleContentPosition.value,
+                        endHandlePos = words.endHandleContentPosition.value,
                         teardropWidthPx = teardropWidthPxState.value,
                         onHighlightAdd = onHighlightAdd,
                         onHighlightUpdate = onHighlightUpdate,
@@ -3995,145 +1050,39 @@ internal fun PdfPageComposable(
                         onTts = onTts,
                         onNote = onNoteRequested,
                         teardropHeightPx = teardropHeightPxState.value,
-                        activeDraggingHandle = activeDraggingHandle,
-                        showMagnifier = showMagnifier,
-                        magnifierCenterTarget = magnifierBitmapCenterTarget,
+                        activeDraggingHandle = words.activeDraggingHandle,
+                        showMagnifier = motion.showMagnifier,
+                        magnifierCenterTarget = motion.magnifierBitmapCenterTarget,
                         magnifierZoomFactor = magnifierZoomFactor,
-                        menuState = customMenuState,
-                        onMenuDismiss = {
-                            customMenuState = null
-                            selectionCharRange.value = null
-                            coroutineScope.launch {
-                                updateSelectionVisuals(
-                                    pdfDocumentItem,
-                                    pdfPageIndex,
-                                    null,
-                                    actualBitmapWidthPx,
-                                    actualBitmapHeightPx,
-                                    currentPageRotation,
-                                )
-                            }
-                        },
+                        menuState = words.customMenuState,
+                        onMenuDismiss = words::clear,
                         onCopy = { textToCopy ->
                             clipboardManager.setText(AnnotatedString(textToCopy))
-                            customMenuState = null
-                            selectionCharRange.value = null
-                            coroutineScope.launch {
-                                updateSelectionVisuals(
-                                    pdfDocumentItem,
-                                    pdfPageIndex,
-                                    null,
-                                    actualBitmapWidthPx,
-                                    actualBitmapHeightPx,
-                                    currentPageRotation
-                                )
-                            }
+                            words.clear()
                         },
                         onAiDefine = { textToDefine ->
                             onWordSelectedForAiDefinition(textToDefine.trim())
-                            customMenuState = null
-                            selectionCharRange.value = null
-                            coroutineScope.launch {
-                                updateSelectionVisuals(
-                                    pdfDocumentItem,
-                                    pdfPageIndex,
-                                    null,
-                                    actualBitmapWidthPx,
-                                    actualBitmapHeightPx,
-                                    currentPageRotation
-                                )
-                            }
+                            words.clear()
                         },
                         onTranslate = { textToTranslate ->
                             onTranslateText(textToTranslate.trim())
-                            customMenuState = null
-                            selectionCharRange.value = null
-                            coroutineScope.launch {
-                                updateSelectionVisuals(
-                                    pdfDocumentItem,
-                                    pdfPageIndex,
-                                    null,
-                                    actualBitmapWidthPx,
-                                    actualBitmapHeightPx,
-                                    currentPageRotation
-                                )
-                            }
+                            words.clear()
                         },
                         onSearch = { textToSearch ->
                             onSearchText(textToSearch.trim())
-                            customMenuState = null
-                            selectionCharRange.value = null
-                            coroutineScope.launch {
-                                updateSelectionVisuals(
-                                    pdfDocumentItem,
-                                    pdfPageIndex,
-                                    null,
-                                    actualBitmapWidthPx,
-                                    actualBitmapHeightPx,
-                                    currentPageRotation
-                                )
-                            }
+                            words.clear()
                         },
                         onSelectAll = {
-                            customMenuState = null
-                            coroutineScope.launch {
-                                if (!isPdfPage) return@launch
-
-                                var page: ReaderPage? = null
-                                var textPage: ReaderTextPage? = null
-                                try {
-                                    val charCount = withContext(Dispatchers.IO) {
-                                        page = pdfDocumentItem.openPage(pdfPageIndex)
-                                        textPage = page?.openTextPage()
-                                        textPage?.textPageCountChars() ?: 0
-                                    }
-
-                                    if (charCount > 0) {
-                                        selectionCharRange.value = Pair(0, charCount)
-                                        val tPage = page
-                                        val tTextPage = textPage
-                                        updateSelectionVisuals(
-                                            pdfDocumentItem,
-                                            pdfPageIndex,
-                                            selectionCharRange.value,
-                                            actualBitmapWidthPx,
-                                            actualBitmapHeightPx,
-                                            currentPageRotation,
-                                            providedPage = tPage,
-                                            providedTextPage = tTextPage
-                                        )
-                                        if (selectedWordScreenRects.isNotEmpty()) {
-                                            val fullText = withContext(Dispatchers.IO) {
-                                                tTextPage?.textPageGetText(0, charCount)
-                                            }
-                                            if (!fullText.isNullOrBlank()) {
-                                                val combinedRect = Rect(selectedWordScreenRects.first())
-                                                selectedWordScreenRects.forEach { combinedRect.union(it) }
-                                                customMenuState = CustomPdfMenuState(
-                                                    selectedText = fullText,
-                                                    anchorRect = combinedRect,
-                                                    charRange = selectionCharRange.value!!
-                                                )
-                                            }
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                    Timber.e(e, "Failed to select all")
-                                } finally {
-                                    withContext(NonCancellable) {
-                                        withContext(Dispatchers.IO) {
-                                            textPage?.close()
-                                            page?.close()
-                                        }
-                                    }
-                                }
+                            words.customMenuState = null
+                            if (isPdfPage) coroutineScope.launch {
+                                words.selectAll(pdfDocumentItem, pdfPageIndex, raster)
                             }
                         },
                         isBookmarked = isBookmarked,
                         onBookmarkClick = onBookmarkClick,
                         centeringPaddingTop = centeringPaddingTop,
                         centeringPaddingEnd = centeringPaddingEnd,
-                        layoutCoordinates = layoutCoordinates,
+                        layoutCoordinates = motion.layoutCoordinates,
                         contentToScreenCoordinates = contentToScreenCoordinates,
                         density = density,
                         isVerticalScroll = isVerticalScroll,
@@ -4141,8 +1090,8 @@ internal fun PdfPageComposable(
                         isScrolling = isScrolling,
                         isEditMode = isEditMode,
                         selectedTool = selectedTool,
-                        eraserPosition = eraserPosition,
-                        isStylusEraserOverride = isStylusEraserOverride,
+                        eraserPosition = motion.eraserPosition,
+                        isStylusEraserOverride = motion.isStylusEraserOverride,
                         activeToolThickness = activeToolThickness,
                         eraserToolThickness = eraserToolThickness,
                         richTextController = richTextController,
@@ -4161,11 +1110,11 @@ internal fun PdfPageComposable(
                         onPaletteClick = onPaletteClick,
                         isBubbleZoomModeActive = isBubbleZoomModeActive,
                         isActivePage = isActivePage,
-                        isDetectingBubbles = isDetectingBubbles,
-                        detectedBubbles = detectedBubbles,
-                        animatingBubbleIndex = animatingBubbleIndex,
-                        bubbleExpansionProgress = bubbleExpansionProgress.value,
-                        expandedBubbleRender = expandedBubbleRender
+                        isDetectingBubbles = bubbles.isDetectingBubbles,
+                        detectedBubbles = bubbles.detectedBubbles,
+                        animatingBubbleIndex = bubbles.animatingBubbleIndex,
+                        bubbleExpansionProgress = bubbles.bubbleExpansionProgress.value,
+                        expandedBubbleRender = bubbles.expandedBubbleRender
                     )
                 }
 
