@@ -142,7 +142,6 @@ import coil3.imageLoader
 import coil3.request.ImageRequest.Builder
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.epub.EpubBook
-import io.github.fpqc.doxa.epub.plainTextCharacterCount
 import io.github.fpqc.doxa.epubreader.HighlightColor
 import io.github.fpqc.doxa.epubreader.PaginatedTextSelectionMenu
 import io.github.fpqc.doxa.epubreader.ReaderTextAlign
@@ -161,18 +160,12 @@ import io.github.fpqc.doxa.shared.ui.drawHighlightNoteBadge
 import io.github.fpqc.doxa.shared.ui.highlightHitsAt
 import io.github.fpqc.doxa.shared.ui.SharedNativeHighlightPaintPlan
 import io.github.fpqc.doxa.shared.ui.sharedAcceleratedLazyWheelScroll
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.jsoup.Jsoup
@@ -531,87 +524,13 @@ internal fun NativeVerticalReaderScreen(
         }
         val chapterLayoutMap = remember(paginator) { mutableStateMapOf<Int, LayoutCoordinates>() }
         val flowItemLayoutMap = remember(paginator) { mutableStateMapOf<String, LayoutCoordinates>() }
-        var flowChapters by remember(paginator) { mutableStateOf<List<NativeVerticalFlowChapter>?>(null) }
-        val scrollIndex = remember(flowChapters) {
-            NativeVerticalScrollIndex(buildNativeVerticalFlowItems(flowChapters.orEmpty()))
-        }
+        val flow = rememberVerticalChapters(book, paginator, listState)
+        val scrollIndex = flow.scrollIndex
         val flowItems = scrollIndex.items
-        val latestFlowItems by rememberUpdatedState(flowItems)
         val searchStartChapter = remember(searchJump) {
             if (searchJump == null) null else flowItems.getOrNull(listState.firstVisibleItemIndex)?.chapterIndex
         }
-        var isFlowLoading by remember(paginator) { mutableStateOf(true) }
         val (initialNativeLocator, initialNativePageIndex) = opening
-        var didInitialScroll by remember(paginator) { mutableStateOf(false) }
-        val placeholderFlowChapters = remember(book) {
-            book.chaptersForPagination.mapIndexed { chapterIndex, chapter ->
-                NativeVerticalFlowChapter(
-                    chapterIndex = chapterIndex,
-                    title = chapter.title,
-                    blocks = emptyList(),
-                    isLoaded = false,
-                    estimatedLocationWeight = chapter.plainTextCharacterCount().coerceAtLeast(24)
-                )
-            }
-        }
-        val chapterLoads = remember(paginator) { VerticalChapterLoads() }
-
-        fun ensurePlaceholderFlowChapters() {
-            val current = flowChapters
-            if (current == null || current.size != placeholderFlowChapters.size) {
-                flowChapters = placeholderFlowChapters
-            }
-        }
-
-        suspend fun loadFlowChapter(chapterIndex: Int, reason: String = "demand"): Boolean {
-            if (chapterIndex !in placeholderFlowChapters.indices) return false
-            return chapterLoads.load(chapterIndex, { flowChapters?.getOrNull(chapterIndex)?.isLoaded == true }) {
-                val startMs = System.currentTimeMillis()
-                Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d(
-                    "chapter_load_start reason=$reason chapter=$chapterIndex loaded=false"
-                )
-                val chapter = book.chaptersForPagination.getOrNull(chapterIndex) ?: return@load false
-                val blocks = try {
-                    paginator.getFlowBlocksForSpineItem(chapterIndex)
-                } catch (e: CancellationException) {
-                    Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d(
-                        "chapter_load_cancelled reason=$reason chapter=$chapterIndex durationMs=${System.currentTimeMillis() - startMs}"
-                    )
-                    throw e
-                } catch (e: Exception) {
-                    Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).e(e, "chapter_load_error reason=$reason chapter=$chapterIndex")
-                    null
-                }
-                val updated = nativeVerticalFlowChaptersAfterLoadResult(
-                    currentChapters = flowChapters,
-                    placeholderChapters = placeholderFlowChapters,
-                    chapterIndex = chapterIndex,
-                    title = chapter.title,
-                    blocks = blocks,
-                    estimatedLocationWeight = chapter.plainTextCharacterCount().coerceAtLeast(24)
-                ) ?: run {
-                    Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).w(
-                        "chapter_load_retryable reason=$reason chapter=$chapterIndex durationMs=${System.currentTimeMillis() - startMs}"
-                    )
-                    return@load false
-                }
-                // LazyColumn only indexes keys near the current viewport. A large
-                // insertion above it can push the visible key outside that window.
-                val first = listState.firstVisibleItemIndex
-                val head = latestFlowItems.getOrNull(first)
-                val shifted = if (didInitialScroll && !listState.isScrollInProgress && head != null &&
-                    listState.layoutInfo.visibleItemsInfo.any { it.index == first && it.key == head.key }
-                ) {
-                    indexAfterBackfill(first, head.chapterIndex, chapterIndex, updated[chapterIndex].blocks.size)
-                } else null
-                flowChapters = updated
-                if (shifted != null) listState.requestScrollToItem(shifted, listState.firstVisibleItemScrollOffset)
-                Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d(
-                    "chapter_load_done reason=$reason chapter=$chapterIndex blocks=${blocks?.size ?: 0} durationMs=${System.currentTimeMillis() - startMs}"
-                )
-                true
-            }
-        }
 
         suspend fun scrollToFlowLocator(
             locator: Locator?,
@@ -625,12 +544,12 @@ internal fun NativeVerticalReaderScreen(
                             it.intersects(ttsHighlightInfo.blockCfi, ttsHighlightInfo.startAbs, ttsHighlightInfo.length)
                     }) return true
             }
-            ensurePlaceholderFlowChapters()
-            if (flowChapters?.getOrNull(locator.chapterIndex)?.isLoaded != true) {
-                loadFlowChapter(locator.chapterIndex, reason = "locator")
+            flow.ensurePlaceholders()
+            if (flow.chapters?.getOrNull(locator.chapterIndex)?.isLoaded != true) {
+                flow.loadChapter(locator.chapterIndex, reason = "locator")
                 withFrameNanos { }
             }
-            val chapters = flowChapters ?: return false
+            val chapters = flow.chapters ?: return false
             val currentFlowItems = buildNativeVerticalFlowItems(chapters)
             val targetIndex = findNativeVerticalFlowItemIndexForLocator(
                 items = currentFlowItems,
@@ -773,12 +692,12 @@ internal fun NativeVerticalReaderScreen(
                 if (abs(moved) < 1f) break
                 withFrameNanos { }
                 val pending = listState.layoutInfo.visibleItemsInfo.mapNotNull {
-                    latestFlowItems.getOrNull(it.index)?.takeIf { item ->
+                    flow.items.getOrNull(it.index)?.takeIf { item ->
                         item.kind == NativeVerticalFlowItemKind.UNLOADED_CHAPTER
                     }?.chapterIndex
                 }
                 if (pending.isNotEmpty()) {
-                    for (chapter in pending) loadFlowChapter(chapter, reason = "rsvp_step")
+                    for (chapter in pending) flow.loadChapter(chapter, reason = "rsvp_step")
                     withFrameNanos { }
                 }
                 target = step.visit(visibleLines().fullyVisible(viewport))
@@ -807,50 +726,12 @@ internal fun NativeVerticalReaderScreen(
 
         LaunchedEffect(paginator) {
             snapshotFlow { paginator.isLoading }.filter { !it }.first()
-            isFlowLoading = true
-            if (placeholderFlowChapters.isEmpty()) {
-                flowChapters = emptyList()
-                isFlowLoading = false
-                return@LaunchedEffect
-            }
-
-            flowChapters = placeholderFlowChapters
-            val initialChapter = (
-                initialNativeLocator?.chapterIndex
-                    ?: paginator.findChapterIndexForPage(initialNativePageIndex)
-                    ?: 0
-                ).coerceIn(0, placeholderFlowChapters.lastIndex)
-            loadFlowChapter(initialChapter, reason = "initial")
-            isFlowLoading = false
+            flow.open(initialNativeLocator, initialNativePageIndex)
         }
+        LaunchedEffect(flow) { flow.warmUp() }
 
-        LaunchedEffect(paginator, placeholderFlowChapters.size) {
-            snapshotFlow {
-                didInitialScroll to latestFlowItems.getOrNull(listState.firstVisibleItemIndex)?.chapterIndex
-            }
-                .distinctUntilChanged()
-                .collectLatest { (initialScrollComplete, visibleChapter) ->
-                    if (!initialScrollComplete) return@collectLatest
-                    val anchorChapter = visibleChapter ?: return@collectLatest
-                    val warmupOrder = nativeVerticalChapterWarmupOrder(
-                        chapterCount = placeholderFlowChapters.size,
-                        anchorChapter = anchorChapter
-                    )
-                    warmupOrder.forEachIndexed { priority, chapterIndex ->
-                        if (!isActive) return@collectLatest
-                        if (priority > 0) {
-                            while (isActive && listState.isScrollInProgress) {
-                                delay(80L)
-                            }
-                        }
-                        loadFlowChapter(chapterIndex, reason = if (priority == 0) "visible" else "visible_prefetch_$priority")
-                        if (priority > 0) delay(48L)
-                    }
-                }
-        }
-
-        LaunchedEffect(paginator, flowChapters, totalPageCount, rootWindowBounds) {
-            if (didInitialScroll || flowChapters == null || rootWindowBounds == Rect.Zero) return@LaunchedEffect
+        LaunchedEffect(paginator, flow.chapters, totalPageCount, rootWindowBounds) {
+            if (flow.didInitialScroll || flow.chapters == null || rootWindowBounds == Rect.Zero) return@LaunchedEffect
             val destination = landing.destination(paginator.layoutSources, initialNativeLocator) ?: return@LaunchedEffect
             val targetLocator = destination.locator ?: paginator.verticalRestoreTarget(initialNativePageIndex)
             val didLocatorScroll = scrollToFlowLocator(targetLocator, animate = false)
@@ -872,19 +753,19 @@ internal fun NativeVerticalReaderScreen(
                     flowItems.getOrNull(item.index)?.takeIf { it.key == item.key }
                 }
                 val pending = precedingPlaceholder(visible, targetLocator.chapterIndex)
-                if (pending != null && loadFlowChapter(pending, reason = "restore_backfill")) {
+                if (pending != null && flow.loadChapter(pending, reason = "restore_backfill")) {
                     return@LaunchedEffect
                 }
             }
             if (didScroll && destination.complete()) onLanded(targetLocator)
             if (didScroll || initialNativeLocator != null) {
-                didInitialScroll = true
+                flow.didInitialScroll = true
             }
         }
 
-        LaunchedEffect(scrollRequestPage, scrollRequestPageAnimated, totalPageCount, flowChapters, rootWindowBounds) {
+        LaunchedEffect(scrollRequestPage, scrollRequestPageAnimated, totalPageCount, flow.chapters, rootWindowBounds) {
             val requestedPage = scrollRequestPage ?: return@LaunchedEffect
-            if (totalPageCount <= 0 || flowChapters == null || rootWindowBounds == Rect.Zero) return@LaunchedEffect
+            if (totalPageCount <= 0 || flow.chapters == null || rootWindowBounds == Rect.Zero) return@LaunchedEffect
             if (scrollToCompatPage(requestedPage, animate = scrollRequestPageAnimated)) {
                 onScrollRequestConsumed()
             }
@@ -894,22 +775,22 @@ internal fun NativeVerticalReaderScreen(
             onDispose { searchJump?.cancel() }
         }
         // Background chapter prefetch must not restart the current match animation.
-        LaunchedEffect(searchJump, didInitialScroll, rootWindowBounds, scrollRequestLocatorAnimated) {
+        LaunchedEffect(searchJump, flow.didInitialScroll, rootWindowBounds, scrollRequestLocatorAnimated) {
             val jump = searchJump ?: return@LaunchedEffect
-            if (!didInitialScroll || rootWindowBounds == Rect.Zero) return@LaunchedEffect
+            if (!flow.didInitialScroll || rootWindowBounds == Rect.Zero) return@LaunchedEffect
             val target = jump.target
-            if (!loadFlowChapter(target.chapterIndex, reason = "search")) {
+            if (!flow.loadChapter(target.chapterIndex, reason = "search")) {
                 jump.cancel()
                 return@LaunchedEffect
             }
-            val chapters = flowChapters.orEmpty()
+            val chapters = flow.chapters.orEmpty()
             if (chapters.getOrNull(target.chapterIndex)?.blocks.isNullOrEmpty()) {
                 jump.cancel()
                 return@LaunchedEffect
             }
             // A chapter replacing its placeholder changes every subsequent lazy index.
             // Reuse the renderer list and track the selected block by its stable key.
-            val items = snapshotFlow { latestFlowItems }.first { current ->
+            val items = snapshotFlow { flow.items }.first { current ->
                 current.any { it.chapterIndex == target.chapterIndex && it.block != null }
             }
             val index = findNativeVerticalFlowItemIndexForLocator(items, chapters, target)
@@ -920,13 +801,13 @@ internal fun NativeVerticalReaderScreen(
                 viewportHeight = rootWindowBounds.height,
                 animated = scrollRequestLocatorAnimated,
                 targetIndex = {
-                    val current = latestFlowItems
+                    val current = flow.items
                     if (current.getOrNull(cachedIndex)?.key != key) {
                         cachedIndex = current.indexOfFirst { it.key == key }
                     }
                     cachedIndex
                 },
-                hasBlock = { latestFlowItems.getOrNull(it)?.block != null },
+                hasBlock = { flow.items.getOrNull(it)?.block != null },
                 lineOffset = {
                     resolveNativeVerticalScrollDeltaForLocator(
                         rootWindowBounds, chapterLayoutMap, key, flowItemLayoutMap,
@@ -942,11 +823,11 @@ internal fun NativeVerticalReaderScreen(
             scrollRequestLocator,
             scrollRequestLocatorKeepVisible,
             scrollRequestLocatorAnimated,
-            flowChapters,
+            flow.chapters,
             rootWindowBounds,
         ) {
             val requestedLocator = scrollRequestLocator ?: return@LaunchedEffect
-            if (flowChapters == null || rootWindowBounds == Rect.Zero) return@LaunchedEffect
+            if (flow.chapters == null || rootWindowBounds == Rect.Zero) return@LaunchedEffect
             if (scrollToFlowLocator(
                     locator = requestedLocator,
                     animate = scrollRequestLocatorAnimated,
@@ -963,9 +844,9 @@ internal fun NativeVerticalReaderScreen(
             }
         }
 
-        LaunchedEffect(scrollRequestProgressId, scrollRequestProgressPercent, flowChapters) {
+        LaunchedEffect(scrollRequestProgressId, scrollRequestProgressPercent, flow.chapters) {
             val requestedProgress = scrollRequestProgressPercent ?: return@LaunchedEffect
-            if (flowChapters == null) return@LaunchedEffect
+            if (flow.chapters == null) return@LaunchedEffect
             if (scrollToProgressPercent(requestedProgress)) {
                 onScrollProgressRequestConsumed()
             }
@@ -986,8 +867,8 @@ internal fun NativeVerticalReaderScreen(
 
         TrackVerticalProgress(
             book, paginator, listState, blockLayoutMap, scrollIndex, rootWindowBounds,
-            totalPageCount.takeIf { it > 0 } ?: (flowChapters?.size ?: 0),
-            initialScrollComplete = { didInitialScroll },
+            totalPageCount.takeIf { it > 0 } ?: (flow.chapters?.size ?: 0),
+            initialScrollComplete = { flow.didInitialScroll },
             onLocationChanged = onLocationChanged
         )
 
@@ -1044,7 +925,7 @@ internal fun NativeVerticalReaderScreen(
             )
         }
 
-        val renderedFlowChapters = flowChapters
+        val renderedFlowChapters = flow.chapters
 
         Box(
             modifier = Modifier
@@ -1054,7 +935,7 @@ internal fun NativeVerticalReaderScreen(
                 }
                 .then(handleDrags.magnifierModifier())
         ) {
-            if (isFlowLoading || renderedFlowChapters == null) {
+            if (flow.isFlowLoading || renderedFlowChapters == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
@@ -1122,7 +1003,7 @@ internal fun NativeVerticalReaderScreen(
                             ) return@itemsIndexed
                             if (item.kind == NativeVerticalFlowItemKind.UNLOADED_CHAPTER) {
                                 LaunchedEffect(paginator, chapterIndex, item.kind) {
-                                    loadFlowChapter(chapterIndex, reason = "placeholder_visible")
+                                    flow.loadChapter(chapterIndex, reason = "placeholder_visible")
                                 }
                             }
                             val spacerHeight = when (item.kind) {
@@ -2922,41 +2803,7 @@ internal fun checkLayoutMismatch(
 internal fun isSettledVerticalItem(item: NativeVerticalFlowItem?, measuredKey: Any): Boolean =
     item != null && item.key == measuredKey && item.kind != NativeVerticalFlowItemKind.UNLOADED_CHAPTER
 
-/** Only consider placeholders actually in the restored viewport, nearest first. */
-internal fun precedingPlaceholder(visible: List<NativeVerticalFlowItem>, target: Int): Int? =
-    visible.lastOrNull {
-        it.chapterIndex < target && it.kind == NativeVerticalFlowItemKind.UNLOADED_CHAPTER
-    }?.chapterIndex
-
-/** Gap items do not change. Each unloaded item becomes one empty item or N blocks. */
-internal fun indexAfterBackfill(index: Int, visibleChapter: Int, loadedChapter: Int, blocks: Int): Int? =
-    if (loadedChapter < visibleChapter && blocks > 1) index + blocks - 1 else null
-
 // Sample once when the layout is created. The same location seeds both pagination and
 // restore. A scroll updates the next layout's seed without invalidating the current one.
 internal fun verticalOpening(locator: State<Locator?>, page: State<Int>): Pair<Locator?, Int> =
     Snapshot.withoutReadObservation { locator.value to page.value }
-
-// Serialize chapter publication and viewport compensation. A second request for
-// the active chapter can finish as soon as it loads, ahead of unrelated prefetch.
-internal class VerticalChapterLoads {
-    private val lock = Mutex()
-    private val loading = MutableStateFlow<Int?>(null)
-
-    suspend inline fun load(chapter: Int, isLoaded: () -> Boolean, fetch: () -> Boolean): Boolean {
-        if (isLoaded()) return true
-        if (loading.value == chapter) {
-            loading.first { it != chapter }
-            if (isLoaded()) return true
-        }
-        return lock.withLock {
-            if (isLoaded()) return@withLock true
-            loading.value = chapter
-            try {
-                fetch()
-            } finally {
-                loading.value = null
-            }
-        }
-    }
-}
