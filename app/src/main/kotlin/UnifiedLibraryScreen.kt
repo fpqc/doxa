@@ -523,7 +523,7 @@ fun UnifiedLibraryScreen(
                     showFloatingActionButton = selectedItems.isEmpty(),
                     onImport = importBooks,
                     onAddAudiobook = { showAudiobookAddSheet = true },
-                    onNewShelf = viewModel::showCreateShelfDialog,
+                    onNewShelf = viewModel.shelves::showCreateShelfDialog,
                     canPullToSync = (canPullToSync || sftp?.remote?.state != null) && !cloudLibraryDemo.enabled,
                     isRefreshing = uiState.isRefreshing || sftp?.client?.refreshing == true,
                     onRefresh = {
@@ -657,17 +657,17 @@ fun UnifiedLibraryScreen(
                                     },
                                     inShelf = isViewingShelf,
                                     onCreateShelf = {
-                                        viewModel.showCreateShelfDialogForSelectedBooks(selectedItems.map { it.bookId }.toSet())
+                                        viewModel.shelves.showCreateShelfDialogForSelectedBooks(selectedItems.map { it.bookId }.toSet())
                                     },
                                     onShelf = { id ->
-                                        viewModel.addSelectedBooksToShelves(setOf(id), selectedItems.map { it.bookId }.toSet())
+                                        viewModel.shelves.addSelectedBooksToShelves(setOf(id), selectedItems.map { it.bookId }.toSet())
                                     },
                                     onSelectAll = {
                                         if (section == UnifiedLibrarySection.LIBRARY) viewModel.selectAllLibraryFiles(collectionBooks)
                                         else viewModel.selectAllLibraryFiles()
                                     },
                                     onPin = { viewModel.togglePinForContextualItems(isHome = false) },
-                                    onAddToShelf = { viewModel.openAddSelectedToShelf(selectedItems.map { it.bookId }.toSet()) },
+                                    onAddToShelf = { viewModel.shelves.openAddSelectedToShelf(selectedItems.map { it.bookId }.toSet()) },
                                     onTag = { viewModel.openTagSelection(selectedItems.map { it.bookId }.toSet()) },
                                     onInfo = selectedItems.singleOrNull()?.let { item ->
                                         {
@@ -882,9 +882,9 @@ fun UnifiedLibraryScreen(
                                             downloadingBookIds = uiState.downloadingBookIds,
                                             usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
                                             onSortOrderChange = viewModel::setSortOrder,
-                                            onSourceChange = viewModel::setAddBooksSource,
-                                            onBookClick = { viewModel.toggleBookSelectionForAdding(it.bookId) },
-                                            onAddSelectedBooks = { viewModel.addBooksToShelf(shelfBeingAddedTo.id) },
+                                            onSourceChange = viewModel.shelves::setAddBooksSource,
+                                            onBookClick = { viewModel.shelves.toggleBookSelectionForAdding(it.bookId) },
+                                            onAddSelectedBooks = { viewModel.shelves.addBooksToShelf(shelfBeingAddedTo.id) },
                                             onBack = { shelfIdAddingBooks = null }
                                         )
                                     } else {
@@ -1049,7 +1049,7 @@ fun UnifiedLibraryScreen(
             ShelfRenameDialog(
                 initialName = shelf.name,
                 onConfirm = { newName ->
-                    viewModel.renameShelf(shelfId, newName)
+                    viewModel.shelves.renameShelf(shelfId, newName)
                     shelfIdPendingRename = null
                 },
                 onDismiss = { shelfIdPendingRename = null }
@@ -1060,7 +1060,7 @@ fun UnifiedLibraryScreen(
         ShelfDeleteDialog(
             shelfName = uiState.shelves.find { it.id == shelfId }?.name ?: "",
             onConfirm = {
-                viewModel.deleteShelf(shelfId)
+                viewModel.shelves.deleteShelf(shelfId)
                 shelfIdPendingDelete = null
                 if (selectedShelfId == shelfId) selectedShelfId = null
             },
@@ -1082,7 +1082,7 @@ fun UnifiedLibraryScreen(
             count = selectedItems.size,
             shelfName = shelf?.name ?: "",
             onConfirm = {
-                viewModel.removeContextualItemsFromShelf()
+                viewModel.shelves.removeContextualItemsFromShelf()
                 showRemoveSelectedFromShelfConfirmation = false
             },
             onDismiss = { showRemoveSelectedFromShelfConfirmation = false }
@@ -1121,7 +1121,7 @@ fun UnifiedLibraryScreen(
         onOpenTags = { bookId -> viewModel.openTagSelection(setOf(bookId)) }
     )
     if (uiState.showCreateShelfDialog) {
-        UnifiedCreateShelfDialog(viewModel::createShelf, viewModel::dismissCreateShelfDialog)
+        UnifiedCreateShelfDialog(viewModel.shelves::createShelf, viewModel.shelves::dismissCreateShelfDialog)
     }
     CustomTopBanner(bannerMessage = uiState.bannerMessage)
 }

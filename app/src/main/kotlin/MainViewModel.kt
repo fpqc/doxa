@@ -110,7 +110,6 @@ import io.github.fpqc.doxa.shared.canOpenMobileTab
 import io.github.fpqc.doxa.shared.isDerivedReflowBookId
 import io.github.fpqc.doxa.shared.readerTabKind
 import io.github.fpqc.doxa.shared.SyncedFolderAddDecision
-import io.github.fpqc.doxa.shared.AppShelfAction
 import io.github.fpqc.doxa.shared.AppReaderSessionAction
 import io.github.fpqc.doxa.shared.PdfSplitOrientation
 import io.github.fpqc.doxa.shared.PdfSplitPane
@@ -438,6 +437,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         initialValue = _internalState.value
     )
 
+    internal val shelves by lazy {
+        LibraryShelves(viewModelScope, prefs, libraryMutationController, _internalState, uiState)
+    }
+
     private val contentSearch = LibraryContentSearch(appContext, viewModelScope, bookStore, _internalState)
 
     private fun ReaderScreenState.withSharedLibraryAction(action: SharedLibraryAction): ReaderScreenState {
@@ -445,13 +448,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             current = this,
             projectedState = uiState.value,
             action = action
-        )
-    }
-
-    private fun ReaderScreenState.withClearedLibraryBookSelection(): ReaderScreenState {
-        return copy(
-            libraryState = libraryState.reduce(SharedLibraryAction.SelectionCleared),
-            contextualActionItems = emptySet(),
         )
     }
 
@@ -986,40 +982,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun closeTagSelection() {
         _internalState.update { it.copy(showTagSelectionDialogFor = emptySet()) }
-    }
-
-    fun openAddSelectedToShelf(bookIds: Set<String>) {
-        val sanitizedBookIds = SharedLibraryEditor.cleanBookIds(bookIds)
-        if (sanitizedBookIds.isEmpty()) return
-        _internalState.update { it.copy(showAddSelectedToShelfDialogFor = sanitizedBookIds) }
-    }
-
-    fun closeAddSelectedToShelf() {
-        _internalState.update { it.copy(showAddSelectedToShelfDialogFor = emptySet()) }
-    }
-
-    fun addSelectedBooksToShelves(shelfIds: Set<String>, bookIds: Set<String>) {
-        val sanitizedBookIds = SharedLibraryEditor.cleanBookIds(bookIds)
-        val mutableManualShelfIds = uiState.value.shelves
-            .filter { shelf -> shelf.type == ShelfType.MANUAL && SharedLibraryEditor.canMutateShelf(shelf.id) }
-            .mapTo(mutableSetOf()) { shelf -> shelf.id }
-        val sanitizedShelfIds = shelfIds
-            .mapNotNullTo(linkedSetOf()) { shelfId ->
-                shelfId.trim().takeIf { it in mutableManualShelfIds }
-            }
-        if (sanitizedBookIds.isEmpty() || sanitizedShelfIds.isEmpty()) {
-            closeAddSelectedToShelf()
-            return
-        }
-
-        viewModelScope.launch {
-            libraryMutationController.addBooksToShelves(sanitizedBookIds, sanitizedShelfIds)
-            _internalState.update {
-                it.copy(
-                    showAddSelectedToShelfDialogFor = emptySet(),
-                ).withClearedLibraryBookSelection()
-            }
-        }
     }
 
     suspend fun getFileInfoItem(bookId: String): RecentFileItem? {
@@ -4429,19 +4391,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun showCreateShelfDialog() {
-        _internalState.update {
-            it.copy(shelfState = it.shelfState.reduce(AppShelfAction.CreateDialogShown()))
-        }
-    }
-
-    fun showCreateShelfDialogForSelectedBooks(bookIds: Set<String>) {
-        val sanitizedBookIds = SharedLibraryEditor.cleanBookIds(bookIds)
-        _internalState.update {
-            it.copy(shelfState = it.shelfState.reduce(AppShelfAction.CreateDialogShown(sanitizedBookIds)))
-        }
-    }
-
     fun handleExternalFilePrompt(bookId: String, keep: Boolean, dontAskAgain: Boolean) {
         if (dontAskAgain) {
             val newBehavior = if (keep) "KEEP" else "DELETE"
@@ -4462,23 +4411,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     fun setStartupBehavior(behavior: MobileStartupBehavior) {
         prefs.edit { putString(KEY_STARTUP_BEHAVIOR, behavior.persistedValue) }
         _internalState.update { it.copy(startupBehavior = behavior) }
-    }
-
-    fun dismissCreateShelfDialog() {
-        _internalState.update {
-            it.copy(shelfState = it.shelfState.reduce(AppShelfAction.CreateDialogDismissed))
-        }
-    }
-
-    fun createShelf(name: String) {
-        val selectedBookIds = SharedLibraryEditor.cleanBookIds(_internalState.value.createShelfSelectedBookIds)
-        viewModelScope.launch {
-            val shelfId = libraryMutationController.createShelf(name, selectedBookIds) ?: return@launch
-            if (selectedBookIds.isNotEmpty()) {
-                _internalState.update { it.withClearedLibraryBookSelection() }
-            }
-            dismissCreateShelfDialog()
-        }
     }
 
     /**
@@ -4536,203 +4468,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun searchLibraryContent(query: String) = contentSearch.search(query, uiState)
 
-    /**
-     * Opens a shelf. Library Beta owns its own shelf navigation state, so this no longer
-     * forces the retired Library page index.
-     */
-    fun navigateToShelf(id: String) {
-        _internalState.update {
-            it.copy(
-                shelfState = it.shelfState.reduce(AppShelfAction.ShelfOpened(id)),
-            )
-        }
-        persistLibraryLandingState()
-    }
-
-    fun showRenameShelfDialog(shelfId: String) {
-        _internalState.update {
-            it.copy(shelfState = it.shelfState.reduce(AppShelfAction.RenameDialogChanged(shelfId)))
-        }
-    }
-
-    fun dismissRenameShelfDialog() {
-        _internalState.update {
-            it.copy(shelfState = it.shelfState.reduce(AppShelfAction.RenameDialogChanged(null)))
-        }
-    }
-
-    fun showDeleteShelfDialog(shelfId: String) {
-        _internalState.update {
-            it.copy(shelfState = it.shelfState.reduce(AppShelfAction.DeleteDialogChanged(shelfId)))
-        }
-    }
-
-    fun dismissDeleteShelfDialog() {
-        _internalState.update {
-            it.copy(shelfState = it.shelfState.reduce(AppShelfAction.DeleteDialogChanged(null)))
-        }
-    }
-
-    fun renameShelf(shelfId: String, newName: String) {
-        val cleanName = SharedLibraryEditor.cleanShelfName(newName)
-        if (!SharedLibraryEditor.canMutateShelf(shelfId) || cleanName == null) {
-            dismissRenameShelfDialog()
-            return
-        }
-        viewModelScope.launch {
-            libraryMutationController.renameShelf(shelfId, cleanName)
-            _internalState.update {
-                it.copy(shelfState = it.shelfState.reduce(AppShelfAction.ShelfRenameCompleted(shelfId)))
-            }
-            persistLibraryLandingState()
-            dismissRenameShelfDialog()
-        }
-    }
-
-    fun deleteShelf(shelfId: String) {
-        if (!SharedLibraryEditor.canMutateShelf(shelfId)) {
-            dismissDeleteShelfDialog()
-            return
-        }
-        viewModelScope.launch {
-            _internalState.update {
-                it.copy(shelfState = it.shelfState.reduce(AppShelfAction.ShelfDeleted))
-            }
-            persistLibraryLandingState()
-            libraryMutationController.deleteShelf(shelfId)
-        }
-    }
-
-    fun unselectShelf() {
-        _internalState.update {
-            it.copy(shelfState = it.shelfState.reduce(AppShelfAction.ShelfClosed))
-        }
-        persistLibraryLandingState()
-    }
-
-    fun navigateBackFromShelf() {
-        val currentShelf = uiState.value.shelves.find { it.id == _internalState.value.viewingShelfId }
-        val parentShelfId = currentShelf?.takeIf { it.type == ShelfType.FOLDER }?.parentShelfId
-        if (parentShelfId != null) {
-            _internalState.update {
-                it.copy(shelfState = it.shelfState.reduce(AppShelfAction.ParentShelfOpened(parentShelfId)))
-            }
-            persistLibraryLandingState()
-        } else {
-            unselectShelf()
-        }
-    }
-
-    fun removeContextualItemsFromShelf() {
-        val shelfId = _internalState.value.viewingShelfId
-        if (!SharedLibraryEditor.canMutateShelf(shelfId)) {
-            clearContextualAction()
-            return
-        }
-        val targetShelfId = shelfId ?: return
-
-        val bookIdsToRemove = SharedLibraryEditor.cleanBookIds(_internalState.value.contextualActionItems.map { it.bookId })
-        if (bookIdsToRemove.isEmpty()) {
-            clearContextualAction()
-            return
-        }
-
-        viewModelScope.launch {
-            libraryMutationController.removeBooksFromShelf(targetShelfId, bookIdsToRemove)
-            clearContextualAction()
-        }
-    }
-
-    fun onShelfClick(shelf: Shelf) {
-        if (_internalState.value.contextualActionShelfIds.isNotEmpty()) {
-            toggleShelfSelection(shelf)
-        } else {
-            navigateToShelf(shelf.id)
-        }
-    }
-
-    private fun toggleShelfSelection(shelf: Shelf) {
-        if (shelf.type != ShelfType.MANUAL) return
-
-        _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.ShelfSelectionToggled(shelf.id)) }
-    }
-
-    fun onShelfLongPress(shelf: Shelf) {
-        if (shelf.type != ShelfType.MANUAL || shelf.id == "unshelved") return
-        val currentSelection = _internalState.value.contextualActionShelfIds
-        if (shelf.id !in currentSelection) {
-            _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.ShelfSelectionToggled(shelf.id)) }
-        }
-    }
-
-    fun clearShelfContextualAction() {
-        if (_internalState.value.contextualActionShelfIds.isNotEmpty()) {
-            _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.ShelfSelectionCleared) }
-        }
-    }
-
-    fun deleteSelectedShelves() {
-        val shelvesToDelete = _internalState.value.contextualActionShelfIds
-            .filterTo(mutableSetOf()) { SharedLibraryEditor.canMutateShelf(it) }
-        if (shelvesToDelete.isEmpty()) {
-            clearShelfContextualAction()
-            return
-        }
-
-        viewModelScope.launch {
-            libraryMutationController.deleteShelves(shelvesToDelete)
-            clearShelfContextualAction()
-        }
-    }
-
-    fun showAddBooksToShelf() {
-        _internalState.update {
-            it.copy(
-                shelfState = it.shelfState.reduce(
-                    AppShelfAction.AddBooksStarted(AddBooksSource.UNSHELVED),
-                ),
-            )
-        }
-        persistLibraryLandingState()
-    }
-
-    fun dismissAddBooksToShelf() {
-        _internalState.update {
-            it.copy(shelfState = it.shelfState.reduce(AppShelfAction.AddBooksDismissed))
-        }
-        persistLibraryLandingState()
-    }
-
-    fun addBooksToShelf(shelfId: String) {
-        val bookIdsToAdd = SharedLibraryEditor.cleanBookIds(_internalState.value.booksSelectedForAdding)
-        if (!SharedLibraryEditor.canMutateShelf(shelfId) || bookIdsToAdd.isEmpty()) {
-            dismissAddBooksToShelf()
-            return
-        }
-        viewModelScope.launch {
-            libraryMutationController.addBooksToShelves(bookIdsToAdd, setOf(shelfId))
-            _internalState.update {
-                it.copy(shelfState = it.shelfState.reduce(AppShelfAction.AddBooksCompleted))
-            }
-            persistLibraryLandingState()
-        }
-    }
-
-    fun setAddBooksSource(source: AddBooksSource) {
-        _internalState.update {
-            it.copy(shelfState = it.shelfState.reduce(AppShelfAction.AddBooksSourceChanged(source)))
-        }
-        prefs.saveAddBooksSource(source)
-    }
-
     private fun persistLibraryLandingState() =
         prefs.saveLibraryLanding(_internalState.value, uiState.value)
-
-    fun toggleBookSelectionForAdding(bookId: String) {
-        _internalState.update { state ->
-            state.copy(shelfState = state.shelfState.reduce(AppShelfAction.BookForAddingToggled(bookId)))
-        }
-    }
 
     fun deleteContextualItemsPermanently() {
         val requestState = _internalState.value

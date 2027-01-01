@@ -94,14 +94,14 @@ fun MainScreen(
                 shelves = uiState.shelves
                     .filter { shelf -> shelf.type == ShelfType.MANUAL && SharedLibraryEditor.canMutateShelf(shelf.id) }
                     .map { shelf -> shelf.toSharedShelf { it.toSharedBookItem() } },
-                onDismiss = viewModel::closeAddSelectedToShelf,
+                onDismiss = viewModel.shelves::closeAddSelectedToShelf,
                 onCreateShelf = {
                     val selectedBookIds = uiState.showAddSelectedToShelfDialogFor
-                    viewModel.closeAddSelectedToShelf()
-                    viewModel.showCreateShelfDialogForSelectedBooks(selectedBookIds)
+                    viewModel.shelves.closeAddSelectedToShelf()
+                    viewModel.shelves.showCreateShelfDialogForSelectedBooks(selectedBookIds)
                 },
                 onShelvesSelected = { shelfIds ->
-                    viewModel.addSelectedBooksToShelves(shelfIds, uiState.showAddSelectedToShelfDialogFor)
+                    viewModel.shelves.addSelectedBooksToShelves(shelfIds, uiState.showAddSelectedToShelfDialogFor)
                 }
             )
         }

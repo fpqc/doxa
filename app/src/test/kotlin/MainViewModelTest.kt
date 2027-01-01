@@ -750,7 +750,7 @@ class MainViewModelTest {
         shelvesFlow.value = listOf(shelfEntity("manual", "Manual"))
         viewModel.uiState.first { it.shelves.any { shelf -> shelf.id == "manual" } }
 
-        viewModel.navigateToShelf("manual")
+        viewModel.shelves.navigateToShelf("manual")
 
         val state = viewModel.uiState.first { it.viewingShelfId == "manual" }
         assertEquals(0, state.mainScreenStartPage)
@@ -777,11 +777,11 @@ class MainViewModelTest {
             viewModel.uiState.collect {}
         }
 
-        viewModel.showCreateShelfDialog()
+        viewModel.shelves.showCreateShelfDialog()
         val openedState = viewModel.uiState.first { it.showCreateShelfDialog }
         assertTrue(openedState.showCreateShelfDialog)
 
-        viewModel.dismissCreateShelfDialog()
+        viewModel.shelves.dismissCreateShelfDialog()
         val dismissedState = viewModel.uiState.first { !it.showCreateShelfDialog }
         assertFalse(dismissedState.showCreateShelfDialog)
     }
@@ -1166,16 +1166,16 @@ class MainViewModelTest {
             viewModel.uiState.collect {}
         }
 
-        viewModel.openAddSelectedToShelf(emptySet())
+        viewModel.shelves.openAddSelectedToShelf(emptySet())
         assertTrue(viewModel.uiState.value.showAddSelectedToShelfDialogFor.isEmpty())
 
-        viewModel.openAddSelectedToShelf(setOf(" book ", "", "other"))
+        viewModel.shelves.openAddSelectedToShelf(setOf(" book ", "", "other"))
         val openedState = viewModel.uiState.first {
             it.showAddSelectedToShelfDialogFor == setOf("book", "other")
         }
         assertEquals(setOf("book", "other"), openedState.showAddSelectedToShelfDialogFor)
 
-        viewModel.closeAddSelectedToShelf()
+        viewModel.shelves.closeAddSelectedToShelf()
         val closedState = viewModel.uiState.first { it.showAddSelectedToShelfDialogFor.isEmpty() }
         assertTrue(closedState.showAddSelectedToShelfDialogFor.isEmpty())
     }
@@ -1196,13 +1196,13 @@ class MainViewModelTest {
             state.shelves.any { it.id == "manual" } && state.shelves.any { it.id == "other" }
         }
         viewModel.onRecentItemLongPress(book)
-        viewModel.openAddSelectedToShelf(setOf("book"))
+        viewModel.shelves.openAddSelectedToShelf(setOf("book"))
         viewModel.uiState.first {
             it.contextualActionItems.any { item -> item.bookId == "book" } &&
                 it.showAddSelectedToShelfDialogFor == setOf("book")
         }
 
-        viewModel.addSelectedBooksToShelves(setOf(" manual ", "other"), setOf(" book "))
+        viewModel.shelves.addSelectedBooksToShelves(setOf(" manual ", "other"), setOf(" book "))
         advanceUntilIdle()
 
         coVerify { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf("manual", setOf("book")) }
@@ -1222,12 +1222,12 @@ class MainViewModelTest {
         shelvesFlow.value = listOf(shelfEntity("manual", "Manual"))
         viewModel.uiState.first { it.shelves.any { shelf -> shelf.id == "manual" } }
 
-        viewModel.openAddSelectedToShelf(setOf("book"))
-        viewModel.addSelectedBooksToShelves(setOf("unshelved", "tag_favorite", ""), setOf("book"))
+        viewModel.shelves.openAddSelectedToShelf(setOf("book"))
+        viewModel.shelves.addSelectedBooksToShelves(setOf("unshelved", "tag_favorite", ""), setOf("book"))
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.showAddSelectedToShelfDialogFor.isEmpty())
 
-        viewModel.addSelectedBooksToShelves(setOf("manual"), emptySet())
+        viewModel.shelves.addSelectedBooksToShelves(setOf("manual"), emptySet())
         advanceUntilIdle()
 
         coVerify(exactly = 0) { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf(any(), any()) }
@@ -1242,12 +1242,12 @@ class MainViewModelTest {
         recentFilesFlow.value = listOf(book)
         viewModel.uiState.first { it.recentFiles.any { item -> item.bookId == "book" } }
         viewModel.onRecentItemLongPress(book)
-        viewModel.showCreateShelfDialogForSelectedBooks(setOf(" book "))
+        viewModel.shelves.showCreateShelfDialogForSelectedBooks(setOf(" book "))
         viewModel.uiState.first {
             it.showCreateShelfDialog && it.createShelfSelectedBookIds == setOf("book")
         }
 
-        viewModel.createShelf("New shelf")
+        viewModel.shelves.createShelf("New shelf")
         advanceUntilIdle()
 
         coVerify { anyConstructed<AndroidLibraryMutationStore>().createShelf(match { it.name == "New shelf" }, any()) }
@@ -1268,18 +1268,18 @@ class MainViewModelTest {
             viewModel.uiState.collect {}
         }
 
-        viewModel.showRenameShelfDialog("manual")
+        viewModel.shelves.showRenameShelfDialog("manual")
         val renameState = viewModel.uiState.first { it.showRenameShelfDialogFor == "manual" }
         assertEquals("manual", renameState.showRenameShelfDialogFor)
 
-        viewModel.dismissRenameShelfDialog()
+        viewModel.shelves.dismissRenameShelfDialog()
         viewModel.uiState.first { it.showRenameShelfDialogFor == null }
 
-        viewModel.showDeleteShelfDialog("manual")
+        viewModel.shelves.showDeleteShelfDialog("manual")
         val deleteState = viewModel.uiState.first { it.showDeleteShelfDialogFor == "manual" }
         assertEquals("manual", deleteState.showDeleteShelfDialogFor)
 
-        viewModel.dismissDeleteShelfDialog()
+        viewModel.shelves.dismissDeleteShelfDialog()
         val dismissedState = viewModel.uiState.first { it.showDeleteShelfDialogFor == null }
         assertEquals(null, dismissedState.showDeleteShelfDialogFor)
     }
@@ -1294,14 +1294,14 @@ class MainViewModelTest {
             .shelves.first { it.id == "manual" }
         val tagShelf = Shelf("tag_favorite", "Favorite", ShelfType.TAG, books = emptyList())
 
-        viewModel.onShelfLongPress(tagShelf)
+        viewModel.shelves.onShelfLongPress(tagShelf)
         assertTrue(viewModel.uiState.value.contextualActionShelfIds.isEmpty())
 
-        viewModel.onShelfLongPress(manualShelf)
+        viewModel.shelves.onShelfLongPress(manualShelf)
         val selectedState = viewModel.uiState.first { it.contextualActionShelfIds == setOf("manual") }
         assertEquals(setOf("manual"), selectedState.contextualActionShelfIds)
 
-        viewModel.onShelfClick(manualShelf)
+        viewModel.shelves.onShelfClick(manualShelf)
         val clearedState = viewModel.uiState.first { it.contextualActionShelfIds.isEmpty() }
         assertTrue(clearedState.contextualActionShelfIds.isEmpty())
     }
@@ -1315,7 +1315,7 @@ class MainViewModelTest {
         val manualShelf = viewModel.uiState.first { it.shelves.any { shelf -> shelf.id == "manual" } }
             .shelves.first { it.id == "manual" }
 
-        viewModel.onShelfClick(manualShelf)
+        viewModel.shelves.onShelfClick(manualShelf)
         val state = viewModel.uiState.first { it.viewingShelfId == "manual" }
 
         assertEquals("manual", state.viewingShelfId)
@@ -1329,11 +1329,11 @@ class MainViewModelTest {
         shelvesFlow.value = listOf(shelfEntity("manual", "Manual"))
         viewModel.uiState.first { it.shelves.any { shelf -> shelf.id == "manual" } }
 
-        viewModel.navigateToShelf("manual")
+        viewModel.shelves.navigateToShelf("manual")
         val shelfState = viewModel.uiState.first { it.viewingShelfId == "manual" }
         assertEquals("manual", shelfState.viewingShelfId)
 
-        viewModel.unselectShelf()
+        viewModel.shelves.unselectShelf()
         val clearedState = viewModel.uiState.first { it.viewingShelfId == null }
         assertEquals(null, clearedState.viewingShelfId)
     }
@@ -1347,9 +1347,9 @@ class MainViewModelTest {
         val manualShelf = viewModel.uiState.first { it.shelves.any { shelf -> shelf.id == "manual" } }
             .shelves.first { it.id == "manual" }
 
-        viewModel.onShelfLongPress(manualShelf)
+        viewModel.shelves.onShelfLongPress(manualShelf)
         viewModel.uiState.first { it.contextualActionShelfIds == setOf("manual") }
-        viewModel.clearShelfContextualAction()
+        viewModel.shelves.clearShelfContextualAction()
         val state = viewModel.uiState.first { it.contextualActionShelfIds.isEmpty() }
 
         assertTrue(state.contextualActionShelfIds.isEmpty())
@@ -1370,10 +1370,10 @@ class MainViewModelTest {
         val manual = shelves.first { it.id == "manual" }
         val unshelved = shelves.first { it.id == "unshelved" }
 
-        viewModel.onShelfLongPress(manual)
-        viewModel.onShelfLongPress(unshelved)
+        viewModel.shelves.onShelfLongPress(manual)
+        viewModel.shelves.onShelfLongPress(unshelved)
         viewModel.uiState.first { it.contextualActionShelfIds == setOf("manual") }
-        viewModel.deleteSelectedShelves()
+        viewModel.shelves.deleteSelectedShelves()
         advanceUntilIdle()
 
         coVerify { anyConstructed<AndroidLibraryMutationStore>().deleteShelf("manual") }
@@ -1394,22 +1394,22 @@ class MainViewModelTest {
         shelfRefsFlow.value = listOf(BookShelfCrossRef(bookId = "shelved", shelfId = "manual", addedAt = 1L))
         viewModel.uiState.first { it.shelves.any { shelf -> shelf.id == "manual" } }
 
-        viewModel.navigateToShelf("manual")
-        viewModel.showAddBooksToShelf()
+        viewModel.shelves.navigateToShelf("manual")
+        viewModel.shelves.showAddBooksToShelf()
         val addModeState = viewModel.uiState.first {
             it.isAddingBooksToShelf && it.booksAvailableForAdding.bookIds() == setOf("loose")
         }
         assertEquals(AddBooksSource.UNSHELVED, addModeState.addBooksSource)
 
-        viewModel.setAddBooksSource(AddBooksSource.ALL_BOOKS)
-        viewModel.toggleBookSelectionForAdding("loose")
+        viewModel.shelves.setAddBooksSource(AddBooksSource.ALL_BOOKS)
+        viewModel.shelves.toggleBookSelectionForAdding("loose")
         val selectedState = viewModel.uiState.first {
             it.addBooksSource == AddBooksSource.ALL_BOOKS && it.booksSelectedForAdding == setOf("loose")
         }
         assertEquals(setOf("loose"), selectedState.booksSelectedForAdding)
         verify { mockEditor.putString("add_books_source", AddBooksSource.ALL_BOOKS.name) }
 
-        viewModel.dismissAddBooksToShelf()
+        viewModel.shelves.dismissAddBooksToShelf()
         val dismissedState = viewModel.uiState.first {
             !it.isAddingBooksToShelf && it.booksSelectedForAdding.isEmpty()
         }
@@ -1422,11 +1422,11 @@ class MainViewModelTest {
             viewModel.uiState.collect {}
         }
 
-        viewModel.toggleBookSelectionForAdding("loose")
+        viewModel.shelves.toggleBookSelectionForAdding("loose")
         val selectedState = viewModel.uiState.first { it.booksSelectedForAdding == setOf("loose") }
         assertEquals(setOf("loose"), selectedState.booksSelectedForAdding)
 
-        viewModel.toggleBookSelectionForAdding("loose")
+        viewModel.shelves.toggleBookSelectionForAdding("loose")
         val clearedState = viewModel.uiState.first { it.booksSelectedForAdding.isEmpty() }
         assertTrue(clearedState.booksSelectedForAdding.isEmpty())
     }
@@ -1441,10 +1441,10 @@ class MainViewModelTest {
         shelvesFlow.value = listOf(shelfEntity("manual", "Manual"))
         viewModel.uiState.first { it.shelves.any { shelf -> shelf.id == "manual" } }
 
-        viewModel.navigateToShelf("manual")
-        viewModel.showAddBooksToShelf()
-        viewModel.toggleBookSelectionForAdding("loose")
-        viewModel.addBooksToShelf("manual")
+        viewModel.shelves.navigateToShelf("manual")
+        viewModel.shelves.showAddBooksToShelf()
+        viewModel.shelves.toggleBookSelectionForAdding("loose")
+        viewModel.shelves.addBooksToShelf("manual")
         advanceUntilIdle()
 
         coVerify { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf("manual", setOf("loose")) }
@@ -1461,8 +1461,8 @@ class MainViewModelTest {
             viewModel.uiState.collect {}
         }
 
-        viewModel.toggleBookSelectionForAdding("loose")
-        viewModel.addBooksToShelf("unshelved")
+        viewModel.shelves.toggleBookSelectionForAdding("loose")
+        viewModel.shelves.addBooksToShelf("unshelved")
         val state = viewModel.uiState.first {
             !it.isAddingBooksToShelf && it.booksSelectedForAdding.isEmpty()
         }
@@ -1483,10 +1483,10 @@ class MainViewModelTest {
         shelfRefsFlow.value = listOf(BookShelfCrossRef(bookId = "book", shelfId = "manual", addedAt = 1L))
         viewModel.uiState.first { it.shelves.any { shelf -> shelf.id == "manual" } }
 
-        viewModel.navigateToShelf("manual")
+        viewModel.shelves.navigateToShelf("manual")
         viewModel.onRecentItemLongPress(book)
         viewModel.uiState.first { it.contextualActionItems.bookIds() == setOf("book") }
-        viewModel.removeContextualItemsFromShelf()
+        viewModel.shelves.removeContextualItemsFromShelf()
         advanceUntilIdle()
 
         coVerify { anyConstructed<AndroidLibraryMutationStore>().removeBooksFromShelf("manual", setOf("book")) }
