@@ -210,7 +210,9 @@ suspend fun paginateReaderPartitions(
                 }
                 is WrappingContentBlock -> if (maySplitInPlace) {
                     measurementProvider.split(block, heightForSplitting)?.let { (part1, part2) ->
-                        if (part1.paragraphsToWrap.any { it.content.isNotBlank() }) {
+                        val imageOnlyPage = currentPageContent.isEmpty() && block.paragraphsToWrap.isNotEmpty() && part1.paragraphsToWrap.isEmpty() &&
+                            part2 == block.paragraphsToWrap
+                        if (imageOnlyPage || part1.paragraphsToWrap.any { it.content.isNotBlank() }) {
                             val prepared = verifiedSplitPart(part1, spaceBetweenBlocks, heightForSplitting)
                             if (prepared != null) {
                                 currentPageContent += prepared

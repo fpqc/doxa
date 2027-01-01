@@ -338,203 +338,13 @@ class SuspendingAndroidBlockMeasurementProvider(
     override suspend fun split(block: WrappingContentBlock, availableHeight: Int): Pair<WrappingContentBlock, List<ContentBlock>>? {
         coroutineContext.ensureActive()
 
-        val imageBlock = block.floatedImage
-        val (imageWidthPx, imageHeightPx) = if (hideImages) {
-            0f to 0f
-        } else run {
-            measureScaledImageSizePx(
-                block = imageBlock,
-                density = density,
-                maxWidthPx = constraints.maxWidth.toFloat(),
-                imageSizeMultiplier = imageSizeMultiplier,
-                maxHeightPx = constraints.maxHeight.toFloat()
-            )
-        }
-
-        if (imageWidthPx <= 0 || imageHeightPx <= 0) {
-            return null
-        }
-
-        val paragraphOffsets = mutableListOf<IntRange>()
-        val fullText = buildAnnotatedString {
-            block.paragraphsToWrap.forEachIndexed { index, paragraphBlock ->
-                val textStartOffset = length
-                append(paragraphBlock.content)
-                val textEndOffset = length
-                paragraphOffsets.add(textStartOffset until textEndOffset)
-
-                if (index < block.paragraphsToWrap.lastIndex) {
-                    append("\n\n")
-                }
-            }
-        }
-
-        if (fullText.isEmpty()) {
-            return null
-        }
-
-        val paragraphEndOffsetMap = mutableMapOf<Int, Int>()
-        var currentParaOffset = 0
-        block.paragraphsToWrap.forEachIndexed { index, p ->
-            currentParaOffset += p.content.length
-            paragraphEndOffsetMap[currentParaOffset - 1] = index
-            if (index < block.paragraphsToWrap.lastIndex) {
-                currentParaOffset += 2
-            }
-        }
-
-        var currentY = 0f
-        var textOffset = 0
-        var lastFittingTextOffset = 0
-        val wrappingContentWidth = (constraints.maxWidth - imageWidthPx).toInt().coerceAtLeast(0)
-
-        var reachedLimit = false
-        while (textOffset < fullText.length && !reachedLimit) {
-            coroutineContext.ensureActive()
-            val isBesideImage = currentY < imageHeightPx
-            val currentMaxWidth = if (isBesideImage) wrappingContentWidth else constraints.maxWidth
-
-            if (currentMaxWidth <= 0) {
-                break
-            }
-
-            val lineConstraints = constraints.copy(minWidth = 0, maxWidth = currentMaxWidth)
-            val remainingText = fullText.subSequence(textOffset, fullText.length)
-
-            val styleForMeasure = remainingText.spanStyles
-                .firstOrNull { it.item.fontFamily != null }?.item?.fontFamily
-                ?.let { textStyle.copy(fontFamily = it) }
-                ?: textStyle
-
-            val layoutResult = textMeasurer.layoutText {
-                textMeasurer.measure(
-                    remainingText.withoutForegroundColorSpans(),
-                    style = styleForMeasure,
-                    constraints = lineConstraints
-                )
-            }
-
-            var consumed = 0
-            for (lineIndex in 0 until layoutResult.lineCount) {
-                // The float ends here: measure the remainder once at full width rather than laying
-                // out the whole suffix again for every subsequent line.
-                if (isBesideImage && currentY >= imageHeightPx) break
-
-                val firstLineEndOffset = layoutResult.getLineEnd(lineIndex, visibleEnd = true)
-                if (firstLineEndOffset == 0) {
-                    if (remainingText.isNotEmpty()) consumed = 1
-                    break
-                }
-                val lineBottom = layoutResult.getLineBottom(lineIndex)
-                val previousBottom = if (lineIndex == 0) 0f else layoutResult.getLineBottom(lineIndex - 1)
-                val lineHeight = lineBottom - previousBottom
-
-                val endOfLineVisibleCharIndex = textOffset + firstLineEndOffset - 1
-                val paraIndex = paragraphEndOffsetMap[endOfLineVisibleCharIndex]
-
-                var gapHeight = 0f
-                if (paraIndex != null && paraIndex < block.paragraphsToWrap.lastIndex) {
-                    val currentPara = block.paragraphsToWrap[paraIndex]
-                    val nextPara = block.paragraphsToWrap[paraIndex + 1]
-                    with(density) {
-                        val marginBottom = currentPara.style.margin.bottom.toPx()
-                        val marginTop = nextPara.style.margin.top.toPx()
-                        gapHeight = maxOf(marginBottom, marginTop)
-                    }
-                }
-
-                if (currentY + lineHeight + gapHeight > availableHeight) {
-                    if (currentY + lineHeight <= availableHeight) {
-                        lastFittingTextOffset = textOffset + firstLineEndOffset
-                    }
-                    reachedLimit = true
-                    break
-                }
-
-                currentY += lineHeight + gapHeight
-                consumed = firstLineEndOffset
-                lastFittingTextOffset = textOffset + consumed
-            }
-
-            if (reachedLimit) break
-            if (consumed == 0) {
-                if (isBesideImage) {
-                    currentY = imageHeightPx
-                    continue
-                }
-                break
-            }
-            textOffset += consumed
-            while (textOffset < fullText.length && fullText[textOffset].isWhitespace()) {
-                textOffset++
-            }
-        }
-
-        if (lastFittingTextOffset == 0) {
-            return null
-        }
-
-        val paragraphsForPart1 = mutableListOf<ParagraphBlock>()
-        val remainingBlocksForPart2 = mutableListOf<ContentBlock>()
-        var splitOccurred = false
-
-        for ((index, paraRange) in paragraphOffsets.withIndex()) {
-            coroutineContext.ensureActive()
-            val originalPara = block.paragraphsToWrap[index]
-
-            if (splitOccurred) {
-                remainingBlocksForPart2.add(originalPara)
-                continue
-            }
-
-            val separatorLength = 2
-            val isLastPara = index == paragraphOffsets.lastIndex
-
-            if (!isLastPara && lastFittingTextOffset >= paraRange.last + separatorLength || isLastPara && lastFittingTextOffset >= paraRange.last) {
-                paragraphsForPart1.add(originalPara)
-            } else {
-                val splitPointInPara = lastFittingTextOffset - paraRange.first
-                if (splitPointInPara <= 0) {
-                    remainingBlocksForPart2.add(originalPara)
-                    splitOccurred = true
-                    continue
-                }
-
-                val originalContent = originalPara.content
-                val part1Text = originalContent.subSequence(0, splitPointInPara)
-
-                var trimStartIndex = splitPointInPara
-                while (trimStartIndex < originalContent.length && originalContent[trimStartIndex].isWhitespace()) {
-                    trimStartIndex++
-                }
-                val part2Text = originalContent.subSequence(trimStartIndex, originalContent.length)
-
-                if (part1Text.isNotEmpty()) {
-                    paragraphsForPart1.add(originalPara.copy(content = part1Text))
-                }
-                if (part2Text.isNotEmpty()) {
-                    val part2TextWithoutIndent = part2Text.withoutFirstLineIndent()
-                    remainingBlocksForPart2.add(originalPara.copy(content = part2TextWithoutIndent))
-                }
-                splitOccurred = true
-            }
-        }
-
-        if (paragraphsForPart1.isEmpty()) {
-            return null
-        }
-
-        val part1 = block.copy(paragraphsToWrap = paragraphsForPart1)
-
-        if (remainingBlocksForPart2.isNotEmpty()) {
-            val firstBlock = remainingBlocksForPart2[0]
-            val newStyle = firstBlock.style.copy(
-                margin = firstBlock.style.margin.copy(top = 0.dp)
-            )
-            remainingBlocksForPart2[0] = copyBlockWithNewStyle(firstBlock, newStyle)
-        }
-
-        return part1 to remainingBlocksForPart2
+        val box = computeBlockBoxMetrics(block, constraints, density)
+        val decoration = box.verticalPaddingPx + box.verticalBorderPx
+        return measureFloatWrap(
+            block, textMeasurer, textStyle, density, box.contentConstraints.maxWidth,
+            (constraints.maxHeight - decoration).coerceAtLeast(0f), imageSizeMultiplier, hideImages,
+            availableHeight - decoration,
+        ).split(block)
     }
 
     override suspend fun split(block: TableBlock, availableHeight: Int): Pair<TableBlock, TableBlock>? {
@@ -885,7 +695,7 @@ suspend fun paginate(
     onCutoffDiagnostic = if (BuildConfig.DEBUG) ::logAndroidEpubCutoff else null,
     onPageGapDiagnostic = if (BuildConfig.DEBUG) ::logAndroidEpubPageGapDiag else null
 )
-private suspend fun measureBlockHeight(
+internal suspend fun measureBlockHeight(
     block: ContentBlock,
     textMeasurer: TextMeasurer,
     constraints: Constraints,
@@ -942,7 +752,7 @@ private suspend fun measureBlockHeight(
                     density = density,
                     contentMaxWidth = adjustedConstraints.maxWidth.toFloat(),
                     imageSizeMultiplier = imageSizeMultiplier,
-                    maxHeightPx = pageBoundHeightPx.toFloat()
+                    maxHeightPx = pageBoundHeightPx
                 ) ?: with(density) { 250.dp.toPx() }
 
                 val finalHeight = measuredHeight.coerceAtMost(constraints.maxHeight.toFloat()).roundToInt()
@@ -989,16 +799,12 @@ private suspend fun measureBlockHeight(
         }
         is TableBlock -> {
             val stackRows = block.shouldStackRowsForNarrowPagination()
-            // Same budget as split/render (see tableSplitMeasureConstraints): the table's
-            // own content box, so stacked rows wrap exactly as they will on the page.
-            // (Duplicated here because this is a top-level function outside the class.)
-            val tableConstraints = computeBlockBoxMetrics(block, constraints, density).contentConstraints
             val rowsForMeasure = if (stackRows) block.rowsForNarrowPaginationLayout() else block.rows
             rowsForMeasure.sumOf { row ->
                 measureTableRowHeight(
                     row = row,
                     textMeasurer = textMeasurer,
-                    constraints = tableConstraints,
+                    constraints = adjustedConstraints,
                     defaultStyle = defaultStyle,
                     headerStyle = headerStyle,
                     density = density,
@@ -1008,204 +814,15 @@ private suspend fun measureBlockHeight(
                 )
             }
         }
-        is WrappingContentBlock -> {
-            val imageBlock = block.floatedImage
-
-            val (imageWidthPx, imageHeightPx) = if (hideImages) {
-                0f to 0f
-            } else run {
-                measureScaledImageSizePx(
-                    block = imageBlock,
-                    density = density,
-                    maxWidthPx = adjustedConstraints.maxWidth.toFloat(),
-                    imageSizeMultiplier = imageSizeMultiplier,
-                    maxHeightPx = (constraints.maxHeight - verticalPaddingPx - verticalBorderPx)
-                        .coerceAtLeast(0f)
-                )
-            }
-
-            // If image has no size, it can't float. Just measure the paragraphs.
-            if (imageWidthPx <= 0 || imageHeightPx <= 0) {
-                val height = block.paragraphsToWrap.sumOf { p ->
-                    measureBlockHeight(p, textMeasurer, adjustedConstraints, defaultStyle, headerStyle, density, imageSizeMultiplier, hideImages)
-                }
-                return height
-            }
-
-            // Combine all text into one string, preserving paragraph breaks with newlines.
-            val fullText = buildAnnotatedString {
-                block.paragraphsToWrap.forEachIndexed { index, paragraphBlock ->
-                    append(paragraphBlock.content)
-                    if (index < block.paragraphsToWrap.lastIndex) {
-                        append("\n\n")
-                    }
-                }
-            }
-
-            val paragraphEndOffsetMap = mutableMapOf<Int, Int>()
-            var currentOffset = 0
-            block.paragraphsToWrap.forEachIndexed { index, p ->
-                currentOffset += p.content.length
-                paragraphEndOffsetMap[currentOffset - 1] = index
-                if (index < block.paragraphsToWrap.lastIndex) {
-                    currentOffset += 2
-                }
-            }
-
-            var currentY = 0f
-            var textOffset = 0
-            val wrappingContentWidth = (adjustedConstraints.maxWidth - imageWidthPx).toInt().coerceAtLeast(0)
-
-            // Lay out each width region once. Measuring the remaining suffix for every line made
-            // this O(lines^2) in shaping work, and each line also paid a main-thread dispatch.
-            while (textOffset < fullText.length) {
-                coroutineContext.ensureActive()
-                val isBesideImage = currentY < imageHeightPx
-                val currentMaxWidth = if (isBesideImage) {
-                    wrappingContentWidth
-                } else {
-                    adjustedConstraints.maxWidth
-                }
-
-                if (currentMaxWidth <= 0) {
-                    break
-                }
-
-                val lineConstraints = adjustedConstraints.copy(maxWidth = currentMaxWidth)
-                val remainingText = fullText.subSequence(textOffset, fullText.length)
-
-                val styleForMeasure = remainingText.spanStyles
-                    .firstOrNull { it.item.fontFamily != null }?.item?.fontFamily
-                    ?.let { defaultStyle.copy(fontFamily = it) }
-                    ?: defaultStyle
-
-                val layoutResult = textMeasurer.layoutText {
-                    textMeasurer.measure(
-                        remainingText.withoutForegroundColorSpans(),
-                        style = styleForMeasure,
-                        constraints = lineConstraints
-                    )
-                }
-
-                var consumed = 0
-                var lineIndex = 0
-                while (lineIndex < layoutResult.lineCount) {
-                    // The image ends at this height: re-layout the rest at the full width.
-                    if (isBesideImage && currentY >= imageHeightPx) break
-
-                    val lineEnd = layoutResult.getLineEnd(lineIndex, visibleEnd = true)
-                    if (lineEnd == 0) {
-                        if (remainingText.isNotEmpty()) consumed = 1
-                        break
-                    }
-
-                    val lineBottom = layoutResult.getLineBottom(lineIndex)
-                    val previousBottom = if (lineIndex == 0) 0f else layoutResult.getLineBottom(lineIndex - 1)
-                    currentY += lineBottom - previousBottom
-
-                    val endOfLineVisibleCharIndex = textOffset + lineEnd - 1
-                    val paraIndex = paragraphEndOffsetMap[endOfLineVisibleCharIndex]
-
-                    if (paraIndex != null && paraIndex < block.paragraphsToWrap.lastIndex) {
-                        val currentPara = block.paragraphsToWrap[paraIndex]
-                        val nextPara = block.paragraphsToWrap[paraIndex + 1]
-                        with(density) {
-                            val marginBottom = currentPara.style.margin.bottom.toPx()
-                            val marginTop = nextPara.style.margin.top.toPx()
-                            currentY += maxOf(marginBottom, marginTop)
-                        }
-                    }
-
-                    consumed = lineEnd
-                    lineIndex++
-                }
-
-                if (consumed == 0) {
-                    if (isBesideImage) {
-                        currentY = imageHeightPx
-                        continue
-                    }
-                    break
-                }
-
-                textOffset += consumed
-
-                while (textOffset < fullText.length && fullText[textOffset].isWhitespace()) {
-                    textOffset++
-                }
-            }
-
-            val height = maxOf(currentY, imageHeightPx).roundToInt()
-            height
-        }
-        is FlexContainerBlock -> {
-            val isRow = block.style.isFlexRow
-            val childrenForMeasure = block.childrenWithFlexMargins()
-            // A flex child's margins are painted around it and are outside its measured height,
-            // so the container has to add them back or the page reserves less room than it uses.
-            fun marginPx(child: ContentBlock, pick: (BoxBorders) -> Dp): Int =
-                with(density) { pick(child.style.margin).toPx().coerceAtLeast(0f).roundToInt() }
-            fun verticalMarginPx(child: ContentBlock): Int =
-                marginPx(child) { it.top } + marginPx(child) { it.bottom }
-            // `centeredTextSafetyPaddingPx` reserves a whole line per centered block to absorb
-            // Compose's centering round-off. Inside a container that is split and verified as a
-            // unit that reserve multiplies by the number of children — Exhalation's copyright
-            // page (19 centred lines) reserved 550px it never used, so the paginator believed
-            // the page was full one third of the way down. The fragment is measured against its
-            // rendered layout instead, which is the check that actually needs to hold.
-            // Both verifiers still measure the complete box. Reuse only child layouts
-            // measured by this chapter's provider under the same content constraints.
-            suspend fun childHeightPx(child: ContentBlock): Int =
-                measureFlexChild?.invoke(child, adjustedConstraints) ?: measureBlockHeight(
-                    child,
-                    textMeasurer,
-                    adjustedConstraints,
-                    defaultStyle,
-                    headerStyle,
-                    density,
-                    imageSizeMultiplier,
-                    hideImages,
-                    includeCenteredTextSafetyPadding = false
-                )
-            val height = if (block.style.display == "reader-chant-flow") {
-                var totalHeight = 0
-                var rowWidth = 0
-                var rowHeight = 0
-                childrenForMeasure.forEach { child ->
-                    val horizontalMarginPx = marginPx(child) { it.left } + marginPx(child) { it.right }
-                    val childWidth = chantUnitEstimatedWidthPx(child, defaultStyle, density)
-                        .coerceAtMost(adjustedConstraints.maxWidth) + horizontalMarginPx
-                    val childHeight = childHeightPx(child) +
-                        verticalMarginPx(child)
-                    if (rowWidth > 0 && rowWidth + childWidth > adjustedConstraints.maxWidth) {
-                        totalHeight += rowHeight
-                        rowWidth = 0
-                        rowHeight = 0
-                    }
-                    rowWidth += childWidth
-                    rowHeight = maxOf(rowHeight, childHeight)
-                }
-                totalHeight + rowHeight
-            } else if (isRow) {
-                childrenForMeasure.maxOfOrNull { child ->
-                    childHeightPx(child) +
-                        verticalMarginPx(child)
-                } ?: 0
-            } else {
-                val childrenHeight = childrenForMeasure.sumOf { child ->
-                    childHeightPx(child) +
-                        verticalMarginPx(child)
-                }
-                val gap = block.style.flexMainAxisGap
-                val gapTotal = if (gap.isSpecified && childrenForMeasure.size > 1) {
-                    with(density) { gap.toPx().roundToInt() } * (childrenForMeasure.size - 1)
-                } else {
-                    0
-                }
-                childrenHeight + gapTotal
-            }
-            height
-        }
+        is WrappingContentBlock -> measureFloatWrap(
+            block, textMeasurer, defaultStyle, density, adjustedConstraints.maxWidth,
+            (constraints.maxHeight - verticalPaddingPx - verticalBorderPx).coerceAtLeast(0f),
+            imageSizeMultiplier, hideImages,
+        ).measuredHeight
+        is FlexContainerBlock -> measureFlexHeight(
+            block, textMeasurer, adjustedConstraints, defaultStyle, headerStyle, density,
+            imageSizeMultiplier, hideImages, measureFlexChild,
+        )
         is ChantScoreBlock -> measureChantRows(
             block.units,
             textMeasurer,
@@ -1282,20 +899,6 @@ internal fun AnnotatedString.withoutFirstLineIndent(): AnnotatedString {
             end = indentRange.end.coerceAtMost(length)
         )
     }
-}
-
-private fun chantUnitEstimatedWidthPx(block: ContentBlock, textStyle: TextStyle, density: Density): Int {
-    val container = block as? FlexContainerBlock
-    if (container?.style?.display == "reader-chant-nonbreaking") {
-        return container.children.sumOf { chantUnitEstimatedWidthPx(it, textStyle, density) }
-    }
-    val textRows = container?.children.orEmpty().filterIsInstance<TextContentBlock>()
-    val longest = textRows.maxOfOrNull { row ->
-        val fontScale = if (row.content.spanStyles.any { it.item.fontSize.isSpecified }) 1.75f else 1f
-        row.content.text.codePointCount(0, row.content.length) * fontScale
-    } ?: 1f
-    val fontPx = with(density) { textStyle.fontSize.toPx() }
-    return (longest * fontPx * 0.68f + with(density) { 6.dp.toPx() }).roundToInt().coerceAtLeast(1)
 }
 
 private data class MeasuredChantRow(val endExclusive: Int, val heightPx: Int)
@@ -1702,7 +1305,6 @@ private fun TextContentBlock.copyFromPaginationSplit(part: ParagraphBlock): Cont
             expectedHeight = part.expectedHeight,
             rubies = part.rubies
         )
-        else -> part
     }
 }
 private suspend fun logJustifiedSplitGapIfSuspicious(

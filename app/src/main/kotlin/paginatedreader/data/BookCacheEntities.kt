@@ -39,7 +39,8 @@ import androidx.room.PrimaryKey
 const val LATEST_PROCESSING_VERSION = 58
 // 21 retains book-local font family names on measured pages.
 // 22 discards pages and counts that could place a whole chapter tail below the paper.
-const val LATEST_PAGE_CACHE_VERSION = 22
+// 23 recomputes wrapped text below full-width floats and continuation offsets.
+const val LATEST_PAGE_CACHE_VERSION = 23
 
 @Entity(tableName = "processed_books")
 data class ProcessedBook(
