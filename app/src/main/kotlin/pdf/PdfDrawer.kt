@@ -900,7 +900,6 @@ private fun PdfDrawerThumbnail(
     pdfDocument: ReaderDocument?,
     documentKey: String,
     totalPages: Int,
-    virtualPages: List<VirtualPage>,
     excludeImages: Boolean,
     activeTheme: ReaderTheme,
     activeTextureAlpha: Float,
@@ -1210,7 +1209,7 @@ private fun PdfDrawerPages(
                                 PdfDrawerThumbnail(
                                     pageIdx, pdfPageIndex, thumbnailsActive, effectiveReverseMode, pagesTileColorFilter,
                                     pagesTextureBitmap, pagesTextureBlendMode, pdfDocument, documentKey, totalPages,
-                                    virtualPages, excludeImages, activeTheme, activeTextureAlpha,
+                                    excludeImages, activeTheme, activeTextureAlpha,
                                 )
 
                                 Text(

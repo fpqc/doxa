@@ -466,7 +466,7 @@ internal fun PdfPageComposable(
             when {
                 raster.isLoadingPage -> {
                     PdfLoadingPage(
-                        modifier, placeholderRenderBitmap,
+                        placeholderRenderBitmap,
                     )
                 }
 
@@ -483,7 +483,7 @@ internal fun PdfPageComposable(
                 raster.bitmapState != null && raster.actualBitmapWidthPx > 0 && raster.actualBitmapHeightPx > 0 -> {
                     val staticData = rememberPdfStaticData(
                         pageIndex, isScrolling, isVerticalScroll, activeTheme, activeTextureAlpha, excludeImages,
-                        reverseColorMode, raster, motion, marks, effectiveScale, isDarkMode, centeringOffsetX,
+                        raster, motion, marks, effectiveScale, isDarkMode, centeringOffsetX,
                         centeringOffsetY, canvasWidthPx, canvasHeightPx, needsTilingNow,
                         shouldPauseHighResTileRendering, effectiveReverseColorMode,
                     )
@@ -610,7 +610,6 @@ private fun rememberPdfStaticData(
     activeTheme: ReaderTheme,
     activeTextureAlpha: Float,
     excludeImages: Boolean,
-    reverseColorMode: PdfReverseColorMode,
     raster: PdfPageRaster,
     motion: PdfPageMotion,
     marks: PdfPageMarks,
@@ -847,7 +846,6 @@ private fun rememberPdfSelectionData(
 
 @Composable
 private fun PdfLoadingPage(
-    modifier: Modifier,
     placeholderRenderBitmap: Bitmap?,
 ) {
     if (placeholderRenderBitmap != null && !placeholderRenderBitmap.isRecycled) {

@@ -205,7 +205,7 @@ internal fun PdfTopBar(
 
                         if (hasTopToolbarContent) {
                             PdfToolbarStrip(
-                                topToolbarTools, modifier, isScrollLocked, isEditMode, isTtsSessionActive, isSliderActive,
+                                topToolbarTools, isScrollLocked, isEditMode, isTtsSessionActive, isSliderActive,
                                 onOpenSplit, onShowThemePanel, onShowBrightnessControl, onToggleScrollLock,
                                 onShowDictionarySettings, onShowPenPlayground, onImportSvg, onShowScreenOrientation,
                                 onShowSlider, onShowToc, onSearchClick, onToggleHighlights, onShowAiHub, onToggleEditMode,
@@ -215,7 +215,7 @@ internal fun PdfTopBar(
                         }
 
                         PdfToolbarMenu(
-                            modifier, hiddenTools, toolOrder, displayMode, isRightToLeftPagination, isKeepScreenOn,
+                            hiddenTools, toolOrder, displayMode, isRightToLeftPagination, isKeepScreenOn,
                             isTtsSessionActive, isBookmarked, canDeletePage, isReflowingThisBook, hasReflowFile,
                             isPdfDocumentLoaded, canPrintDocument, effectiveFileType, onShowCustomizeTools,
                             onShowVisualOptions, tapToNavigateEnabled, onToggleTapToNavigate,
@@ -625,7 +625,6 @@ fun PdfBottomBar(
 @Composable
 private fun RowScope.PdfToolbarStrip(
     topToolbarTools: List<PdfReaderTool>,
-    modifier: Modifier,
     isScrollLocked: Boolean,
     isEditMode: Boolean,
     isTtsSessionActive: Boolean,
@@ -806,7 +805,6 @@ private fun RowScope.PdfToolbarStrip(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SharedReaderOverflowMenuState.ReadingModeChoices(
-    modifier: Modifier,
     displayMode: DisplayMode,
     isRightToLeftPagination: Boolean,
     isTtsSessionActive: Boolean,
@@ -870,7 +868,6 @@ private fun SharedReaderOverflowMenuState.ReadingModeChoices(
 @Composable
 private fun SharedReaderOverflowMenuState.SpeechSettings(
     hiddenTools: Set<String>,
-    modifier: Modifier,
     isTtsSessionActive: Boolean,
     onShowTtsSettings: () -> Unit,
     onShowTtsReplacements: () -> Unit,
@@ -915,7 +912,6 @@ private fun SharedReaderOverflowMenuState.FileActions(
     hiddenTools: Set<String>,
     effectiveFileType: FileType,
     canPrintDocument: Boolean,
-    modifier: Modifier,
     onShare: () -> Unit,
     onSaveCopy: () -> Unit,
     onPrint: () -> Unit,
@@ -964,7 +960,6 @@ private fun SharedReaderOverflowMenuState.FileActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PdfToolbarMenu(
-    modifier: Modifier,
     hiddenTools: Set<String>,
     toolOrder: List<PdfReaderTool>,
     displayMode: DisplayMode,
@@ -1066,7 +1061,7 @@ private fun PdfToolbarMenu(
                         )
                     }
                     PdfOverflowMenuSection.READING_MODE -> overflowMenuState.ReadingModeChoices(
-                        modifier, displayMode, isRightToLeftPagination, isTtsSessionActive, onChangeDisplayMode,
+                        displayMode, isRightToLeftPagination, isTtsSessionActive, onChangeDisplayMode,
                         onSetRightToLeftPagination,
                     )
                     PdfOverflowMenuSection.TAP_TO_TURN -> {
@@ -1106,7 +1101,7 @@ private fun PdfToolbarMenu(
                         )
                     }
                     PdfOverflowMenuSection.TTS_SETTINGS -> overflowMenuState.SpeechSettings(
-                        hiddenTools,     modifier, isTtsSessionActive, onShowTtsSettings, onShowTtsReplacements,
+                        hiddenTools, isTtsSessionActive, onShowTtsSettings, onShowTtsReplacements,
                     )
                     PdfOverflowMenuSection.BOOKMARK -> {
                         io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
@@ -1145,7 +1140,7 @@ private fun PdfToolbarMenu(
                         )
                     }
                     PdfOverflowMenuSection.FILE_ACTIONS -> overflowMenuState.FileActions(
-                        hiddenTools, effectiveFileType, canPrintDocument,     modifier, onShare, onSaveCopy, onPrint,
+                        hiddenTools, effectiveFileType, canPrintDocument, onShare, onSaveCopy, onPrint,
                     )
                 }
             }
