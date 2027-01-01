@@ -130,10 +130,8 @@ import io.github.fpqc.doxa.data.CustomFontEntity
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.ReaderDocuments
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderLoadingIndicator
-import io.github.fpqc.doxa.loadBookReplacementPreferences
 import io.github.fpqc.doxa.loadReaderBrightnessSettings
 import io.github.fpqc.doxa.loadReaderTextureBitmap
-import io.github.fpqc.doxa.loadTtsReplacementPreferences
 import io.github.fpqc.doxa.readerSliderBookmarkPosition
 import io.github.fpqc.doxa.readerSliderChromeColors
 import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
@@ -144,11 +142,8 @@ import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
 import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
 import io.github.fpqc.doxa.paginatedreader.locatorForPersistence
 import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
-import io.github.fpqc.doxa.saveBookReplacementPreferences
 import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.saveEpubRightToLeftPagination
-import io.github.fpqc.doxa.saveTtsReplacementPreferences
-import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -511,8 +506,7 @@ internal fun EpubReaderHost(
     // Declared before the searcher: search must scan the text the reader
     // actually renders, replacements included, or every occurrence ordinal
     // after a replaced phrase points at a neighbouring hit.
-    val bookReplacementPreferencesState = remember { mutableStateOf(loadBookReplacementPreferences(context)) }
-    var bookReplacementPreferences by bookReplacementPreferencesState
+    val replacements = remember(context, bookId) { EpubReplacementRules(context, bookId) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val openChapters: () -> Unit = {
         scope.launch {
@@ -601,7 +595,7 @@ internal fun EpubReaderHost(
     val verticalScrollRequests = rememberEpubReaderVerticalScrollRequests()
 
     val renderState = EpubRenderState(
-        bookReplacementPreferencesState = bookReplacementPreferencesState,
+        bookReplacementPreferencesState = replacements.text,
         currentChapterIndexState = currentChapterIndexState,
         highlightPalette = highlightPalette,
         currentRenderModeState = currentRenderModeState,
@@ -645,10 +639,10 @@ internal fun EpubReaderHost(
         }
     }
 
-    val fallbackSearcher = remember(epubBook) {
+    val fallbackSearcher = remember(epubBook, replacements) {
         createEpubSearcher(
             epubBook = epubBook,
-            replacementPreferences = { bookReplacementPreferences },
+            replacementPreferences = { replacements.text.value },
             replacementFileId = bookId,
             nativeText = { index ->
                 paginator?.getChapterTextBlocks(index)?.map { it.content.text }
@@ -656,7 +650,7 @@ internal fun EpubReaderHost(
         )
     }
 
-    val epubSearcher = remember(epubBook) {
+    val epubSearcher = remember(fallbackSearcher) {
         suspend fun runSearch(query: String): List<io.github.fpqc.doxa.shared.SearchResult> {
             val book = snapshotFlow { paginator as? BookPaginator }.first { it != null }
             return book?.layoutSources?.searchVisible(query) ?: fallbackSearcher(query)
@@ -699,15 +693,6 @@ internal fun EpubReaderHost(
     val isMusicianModeState = remember { mutableStateOf(loadMusicianMode(context)) }
     val isMusicianMode by isMusicianModeState
 
-
-    var ttsReplacementPreferences by remember { mutableStateOf(loadTtsReplacementPreferences(context)) }
-    val updateTtsReplacementPreferences: (ReaderTtsReplacementPreferences) -> Unit = { next ->
-        ttsReplacementPreferences = next
-        saveTtsReplacementPreferences(context, next)
-    }
-    val bookReplacementSignature = remember(bookReplacementPreferences, bookId) {
-        bookReplacementPreferences.signatureForFile(bookId)
-    }
 
     val theme = styles.theme
     val debugMarketingThemeEnabled by DebugMarketingThemeState.enabled.collectAsStateWithLifecycle()
@@ -943,7 +928,7 @@ internal fun EpubReaderHost(
         }
     }
 
-    BindSpeechProjection(bookId, paginator as? BookPaginator, speechBook, ttsReplacementPreferences)
+    BindSpeechProjection(bookId, paginator as? BookPaginator, speechBook, replacements.speech)
 
     suspend fun startNativeSpeech(request: Long, destinationPage: Int? = null, startPaused: Boolean = false, wholeVisibleChunk: Boolean = false) = syncController.prepareStart(request) {
         val bookPaginator = awaitSpeechLayout(request) { paginator as? BookPaginator } ?: return@prepareStart false
@@ -970,7 +955,7 @@ internal fun EpubReaderHost(
         val cfi = nativeStartLocator?.let { locatorConverter.getCfiFromLocator(epubBook, it, bookId) }
         speechSession.submit(
             request, bookPaginator, chapterIndex, currentPage, cfi, nativeStartLocator?.charOffset ?: 0,
-            wholeVisibleChunk, ttsReplacementPreferences, prefs.currentTtsMode, epubBook, coverImagePath,
+            wholeVisibleChunk, replacements.speech, prefs.currentTtsMode, epubBook, coverImagePath,
             ttsController, paused = startPaused,
         )
     }
@@ -1047,7 +1032,7 @@ internal fun EpubReaderHost(
                     }
                     speechSession.submit(
                         request, bookPaginator, chapterIndex, null, baseCfi, startOffset, wholeChunk,
-                        ttsReplacementPreferences, prefs.currentTtsMode, epubBook, coverImagePath, ttsController,
+                        replacements.speech, prefs.currentTtsMode, epubBook, coverImagePath, ttsController,
                     )
                 }
             }
@@ -1307,7 +1292,7 @@ internal fun EpubReaderHost(
         )
     )
 
-    LaunchedEffect(currentChapterIndex, bookReplacementSignature) {
+    LaunchedEffect(currentChapterIndex, replacements.signature) {
         navigation.activeFragmentId = null
     }
 
@@ -2280,14 +2265,7 @@ internal fun EpubReaderHost(
                     readerMotionPolicy = motionPolicy
                 )
 
-                sheets.request(EpubSheet.Replacements)?.let { request ->
-                    ReplacementsDrawer(
-                        controlPanel.layout.home(ReaderTool.BOOK_REPLACEMENTS.control),
-                        bookId, epubBook.title, bookReplacementPreferences, ttsReplacementPreferences,
-                        { saveBookReplacementPreferences(context, it) },
-                        { bookReplacementPreferences = it }, updateTtsReplacementPreferences,
-                    ) { request.dismiss() }
-                }
+                replacements.Drawer(sheets, controlPanel.layout.home(ReaderTool.BOOK_REPLACEMENTS.control), epubBook.title)
 
                 EpubFormatPanel(
                     styles = styles,
