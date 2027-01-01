@@ -283,7 +283,6 @@ class PdfReaderSettingsAndSharedModelsTest {
             "currentStrokeColor",
             "currentStrokeWidth",
             "currentEraserStrokeWidth",
-            "eraserToolThickness",
             "activeToolThickness",
             "dockPenColor",
             "dockHighlighterColor",

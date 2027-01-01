@@ -283,18 +283,6 @@ internal fun getSuggestedFilename(originalName: String?, isAnnotated: Boolean): 
     )
 }
 
-internal fun hasExportablePdfAnnotations(
-    annotations: Map<Int, List<PdfAnnotation>>,
-    textBoxes: List<PdfTextBox>,
-    highlights: List<PdfUserHighlight>
-): Boolean {
-    return hasExportablePdfAnnotationContent(
-        inkAnnotationCounts = annotations.values.map { it.size },
-        textBoxCount = textBoxes.size,
-        highlightCount = highlights.size,
-    )
-}
-
 internal fun shouldShowPdfAnnotationExportChoice(
     sidecarsReady: Boolean,
     annotations: Map<Int, List<PdfAnnotation>>,
