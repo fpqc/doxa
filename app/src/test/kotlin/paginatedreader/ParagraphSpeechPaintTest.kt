@@ -41,4 +41,14 @@ class ParagraphSpeechPaintTest {
         }
         assertFalse(block.copy(content = styled).canPaintSpeechBehindText())
     }
+
+    @Test fun fallbackClipsSearchBandAndWordOnTheSamePageFragment() {
+        val search = EpubSearchMark(Locator(chapterIndex = 0, blockIndex = 1, charOffset = 13), 10)
+        val result = block.pageSpanHighlights(search, Color.Red, band.withWord("a", 9, 13), Color.Blue)
+        assertEquals(block.content.text, result.text)
+        assertEquals(listOf(Color.Red, Color.Blue, SharedPlaybackFragment.wordColor),
+            result.spanStyles.map { it.item.background })
+        assertEquals(listOf(3 until 7, 0 until 6, 0 until 3), result.spanStyles.map { it.start until it.end })
+        assertSame(block.content, block.pageSpanHighlights(null, Color.Red, null, Color.Blue))
+    }
 }

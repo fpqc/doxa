@@ -63,7 +63,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -79,7 +78,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.net.toUri
 import coil3.ImageLoader
@@ -100,7 +98,6 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
 import io.github.fpqc.doxa.shared.reader.matchesBlock
-import io.github.fpqc.doxa.shared.reader.withPlaybackFragmentBackground
 
 
 /**
@@ -951,14 +948,8 @@ internal fun RenderFlexChildBlock(
 ) {
     @Composable
     fun renderTextBlock(block: TextContentBlock) {
-        val searchHighlighted =
-            highlightSearchMatch(block, searchMark, searchHighlightColor)
-        val finalContent = searchHighlighted.withPlaybackFragmentBackground(
-            fragment = ttsHighlightInfo,
-            blockCfi = block.cfi,
-            blockStartAbs = block.startCharOffsetInSource,
-            blockLength = searchHighlighted.length,
-            color = ttsHighlightColor
+        val finalContent = block.pageSpanHighlights(
+            searchMark, searchHighlightColor, ttsHighlightInfo, ttsHighlightColor,
         )
 
         // Keyed on cheap values, never on `block` itself: a `TextContentBlock` compares its whole
@@ -1036,41 +1027,11 @@ internal fun RenderFlexChildBlock(
     when (childBlock) {
         is ListItemBlock -> {
             Row(modifier = Modifier, verticalAlignment = Alignment.Top) {
-                val markerAreaModifier = Modifier
-                    .width(NATIVE_LIST_MARKER_AREA_WIDTH_DP.dp)
-                    .padding(end = NATIVE_LIST_MARKER_END_PADDING_DP.dp)
-                val itemMarkerImage = childBlock.itemMarkerImage
-                val itemMarker = childBlock.itemMarker
-
-                if (itemMarkerImage != null) {
-                    val imageRequest =
-                        Builder(LocalContext.current).data(nativeVerticalImageModelData(itemMarkerImage))
-                            .crossfade(true).build()
-                    val imageSize = with(density) { nativeListMarkerImageSizeSp(textStyle.fontSize.value).sp.toDp() }
-
-                    AsyncImage(
-                        model = imageRequest,
-                        contentDescription = stringResource(R.string.content_desc_list_item_marker),
-                        modifier = markerAreaModifier.height(imageSize),
-                        alignment = Alignment.CenterEnd,
-                        contentScale = ContentScale.FillHeight
-                    )
-                } else if (itemMarker != null) {
-                    Text(
-                        text = itemMarker,
-                        style = textStyle.copy(textAlign = TextAlign.End),
-                        modifier = markerAreaModifier
-                    )
-                }
-
-                // Reuse text rendering logic
+                PageListMarker(childBlock, textStyle)
                 renderTextBlock(childBlock)
             }
         }
 
-        is ParagraphBlock -> renderTextBlock(childBlock)
-        is HeaderBlock -> renderTextBlock(childBlock)
-        is QuoteBlock -> renderTextBlock(childBlock)
         is TextContentBlock -> renderTextBlock(childBlock)
         is ImageBlock -> if (!hideImages) {
             val style = childBlock.style

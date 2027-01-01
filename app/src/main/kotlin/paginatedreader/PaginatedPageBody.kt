@@ -5,15 +5,11 @@ import android.os.Build
 import io.github.fpqc.doxa.epubreader.ReaderExperiments
 import androidx.compose.ui.unit.isSpecified
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,9 +36,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,17 +46,14 @@ import coil3.imageLoader
 import coil3.request.ImageRequest.Builder
 import coil3.request.crossfade
 import io.github.fpqc.doxa.BuildConfig
-import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.epubreader.UserHighlight
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import timber.log.Timber
 import java.io.File
 import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
-import io.github.fpqc.doxa.shared.reader.withPlaybackFragmentBackground
 
 @SuppressLint("UnusedBoxWithConstraintsScope", "BinaryOperationInTimber")
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 @Composable
 internal fun PaginatedPageBody(
@@ -92,10 +83,10 @@ internal fun PaginatedPageBody(
 ) {
     val density = LocalDensity.current
     val blockLayoutMap = selectionState.layouts
-        val searchHighlightColor =
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-        val ttsHighlightColor = if (rsvpActive) SharedPlaybackFragment.wordColor
-            else MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
+    val searchHighlightColor =
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+    val ttsHighlightColor = if (rsvpActive) SharedPlaybackFragment.wordColor
+        else MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
 
     // Vertical-rl pages render with the native tategaki engine
     // (VerticalPageContent): same layout code pagination measures
@@ -139,18 +130,12 @@ internal fun PaginatedPageBody(
 
     @Composable
     fun PageText(block: TextContentBlock, style: TextStyle, modifier: Modifier) {
-        val searchHighlighted = highlightSearchMatch(block, searchMark, searchHighlightColor)
         val speechPaint = if (drawSpeech && block is ParagraphBlock) {
             paragraphSpeechPaint(block, checkNotNull(pageSpeech), ttsHighlightColor, checkNotNull(wordAtPlayback))
         } else null
-        val finalContent = if (drawSpeech) searchHighlighted
-            else searchHighlighted.withPlaybackFragmentBackground(
-                fragment = ttsHighlightInfo,
-                blockCfi = block.cfi,
-                blockStartAbs = block.startCharOffsetInSource,
-                blockLength = searchHighlighted.length,
-                color = ttsHighlightColor
-            )
+        val finalContent = if (drawSpeech) block.content else block.pageSpanHighlights(
+            searchMark, searchHighlightColor, ttsHighlightInfo, ttsHighlightColor,
+        )
 
         TextWithEmphasis(
             text = finalContent,
@@ -212,48 +197,9 @@ internal fun PaginatedPageBody(
                         textStyle.copy(textAlign = block.textAlign ?: textStyle.textAlign),
                         paddingModifier.padding(start = 16.dp)
                     )
-                    is ListItemBlock -> {
-                        Row(
-                            modifier = paddingModifier,
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            val markerAreaModifier =
-                                Modifier.width(NATIVE_LIST_MARKER_AREA_WIDTH_DP.dp)
-                                    .padding(end = NATIVE_LIST_MARKER_END_PADDING_DP.dp)
-                            val itemMarkerImage = block.itemMarkerImage
-                            val itemMarker = block.itemMarker
-
-                            if (itemMarkerImage != null) {
-                                val imageRequest =
-                                    Builder(LocalContext.current).data(
-                                        File(
-                                            itemMarkerImage
-                                        )
-                                    ).crossfade(true).build()
-                                val imageSize = with(density) {
-                                    nativeListMarkerImageSizeSp(textStyle.fontSize.value).sp.toDp()
-                                }
-
-                                AsyncImage(
-                                    model = imageRequest,
-                                    contentDescription = stringResource(R.string.content_desc_list_item_marker),
-                                    modifier = markerAreaModifier.height(
-                                        imageSize
-                                    ),
-                                    alignment = Alignment.CenterEnd,
-                                    contentScale = ContentScale.FillHeight
-                                )
-                            } else if (itemMarker != null) {
-                                Text(
-                                    text = itemMarker,
-                                    style = textStyle.copy(
-                                        textAlign = TextAlign.End
-                                    ),
-                                    modifier = markerAreaModifier
-                                )
-                            }
-                            PageText(block, textStyle, Modifier.weight(1f))
-                        }
+                    is ListItemBlock -> Row(modifier = paddingModifier, verticalAlignment = Alignment.Top) {
+                        PageListMarker(block, textStyle)
+                        PageText(block, textStyle, Modifier.weight(1f))
                     }
 
                     is WrappingContentBlock -> {
@@ -280,58 +226,33 @@ internal fun PaginatedPageBody(
                         )
                     }
 
-                    is FlexContainerBlock -> {
-                        // One argument list for both flex directions: an item that opts out of
-                        // stretch is wrapped in its own alignment box instead of repeating
-                        // these parameters at each call site.
-                        // The paginator reserved each child's margins as part of the
-                        // container's height (`childrenWithFlexMargins`), and a browser draws
-                        // them around the child, so they are painted here. A column of a plain
-                        // wrapper keeps the publication's paragraph spacing this way; without it
-                        // Exhalation's copyright page collapsed into one block of text.
-                        val flexChildren = block.childrenWithFlexMargins()
-                        val renderFlexChild: @Composable (ContentBlock) -> Unit = { childBlock ->
-                            val childMargin = childBlock.style.margin
-                            val centersOnMargins = childBlock.style.horizontalAlign == "center"
-                            Box(
-                                modifier = Modifier.padding(
-                                    start = if (centersOnMargins) 0.dp else childMargin.left.coerceAtLeast(0.dp),
-                                    end = if (centersOnMargins) 0.dp else childMargin.right.coerceAtLeast(0.dp),
-                                    top = childMargin.top.coerceAtLeast(0.dp),
-                                    bottom = childMargin.bottom.coerceAtLeast(0.dp)
-                                )
-                            ) {
-                            RenderFlexChildBlock(
-                                        childBlock = childBlock,
-                                        textStyle = textStyle,
-                                        imageSizeMultiplier = imageSizeMultiplier,
-                                        hideImages = hideImages,
-                                        searchMark = searchMark,
-                                        searchHighlightColor = searchHighlightColor,
-                                        ttsHighlightInfo = ttsHighlightInfo,
-                                        ttsHighlightColor = ttsHighlightColor,
-                                        onLinkClickCallback = onLinkClickCallback,
-                                        onGeneralTapCallback = onGeneralTapCallback,
-                                        pageHighlights = pageUserHighlights,
-                                        activeSelection = selectionState.active,
-                                        onSelectionChange = handleWordPress,
-                                        onHighlightClick = { highlight, _ ->
-                                            onNoteRequested(highlight)
-                                            selectionState.active =
-                                                null
-                                        },
-                                        isDarkTheme = isDarkTheme,
-                                        themeBackgroundColor = effectiveBg,
-                                        themeTextColor = effectiveText,
-                                        blockLayoutMap = blockLayoutMap,
-                                        density = density,
-                                        imageLoader = imageLoader,
-                                        pageIndex = bookPageIndex
-                            )
-                            }
-                        }
-
-                        PageFlexLayout(block, paddingModifier, flexChildren, renderFlexChild)
+                    is FlexContainerBlock -> PageFlexLayout(block, paddingModifier) { childBlock ->
+                        RenderFlexChildBlock(
+                            childBlock = childBlock,
+                            textStyle = textStyle,
+                            imageSizeMultiplier = imageSizeMultiplier,
+                            hideImages = hideImages,
+                            searchMark = searchMark,
+                            searchHighlightColor = searchHighlightColor,
+                            ttsHighlightInfo = ttsHighlightInfo,
+                            ttsHighlightColor = ttsHighlightColor,
+                            onLinkClickCallback = onLinkClickCallback,
+                            onGeneralTapCallback = onGeneralTapCallback,
+                            pageHighlights = pageUserHighlights,
+                            activeSelection = selectionState.active,
+                            onSelectionChange = handleWordPress,
+                            onHighlightClick = { highlight, _ ->
+                                onNoteRequested(highlight)
+                                selectionState.active = null
+                            },
+                            isDarkTheme = isDarkTheme,
+                            themeBackgroundColor = effectiveBg,
+                            themeTextColor = effectiveText,
+                            blockLayoutMap = blockLayoutMap,
+                            density = density,
+                            imageLoader = imageLoader,
+                            pageIndex = bookPageIndex
+                        )
                     }
                     is MathBlock -> PageEquation(block, paddingModifier, textStyle, bookPageIndex, imageLoader)
                     is ImageBlock -> if (!hideImages) PageImage(block, paddingModifier, imageSizeMultiplier)
@@ -469,76 +390,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.PageBlockFrame(
             }
 
         content(paddingModifier)
-    }
-}
-
-@Composable
-@OptIn(ExperimentalLayoutApi::class)
-private fun PageFlexLayout(
-    block: FlexContainerBlock,
-    paddingModifier: Modifier,
-    flexChildren: List<ContentBlock>,
-    renderFlexChild: @Composable (ContentBlock) -> Unit,
-) {
-    if (block.style.isFlexRow) {
-        val horizontalArrangement = nativeFlexRowHorizontalArrangement(
-            block.style.justifyContent,
-            block.style.flexMainAxisGap
-        )
-        val verticalAlignment = nativeFlexRowVerticalAlignment(block.style.alignItems)
-        if (block.style.display == "reader-chant-flow") {
-            FlowRow(
-                modifier = paddingModifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.Bottom,
-                content = { flexChildren.forEach { childBlock -> renderFlexChild(childBlock) } }
-            )
-        } else {
-            Row(
-                modifier = paddingModifier.fillMaxWidth(),
-                horizontalArrangement = horizontalArrangement,
-                verticalAlignment = verticalAlignment
-            ) {
-                flexChildren.forEach { childBlock ->
-                    if (childBlock.style.hasSelfAlignment()) {
-                        val alignment = nativeFlexRowChildVerticalAlignment(
-                            childBlock.style.alignSelf,
-                            block.style.alignItems
-                        )
-                        Box(modifier = Modifier.align(alignment)) {
-                            renderFlexChild(childBlock)
-                        }
-                    } else {
-                        renderFlexChild(childBlock)
-                    }
-                }
-            }
-        }
-    } else {
-        val verticalArrangement = nativeFlexColumnVerticalArrangement(
-            block.style.justifyContent,
-            block.style.flexMainAxisGap
-        )
-        val horizontalAlignment = nativeFlexColumnHorizontalAlignment(block.style.alignItems)
-        Column(
-            modifier = paddingModifier.fillMaxWidth(),
-            verticalArrangement = verticalArrangement,
-            horizontalAlignment = horizontalAlignment
-        ) {
-            flexChildren.forEach { childBlock ->
-                if (childBlock.style.hasSelfAlignment()) {
-                    val alignment = nativeFlexColumnChildAlignment(
-                        childBlock.style.alignSelf,
-                        block.style.alignItems
-                    )
-                    Box(modifier = Modifier.align(alignment)) {
-                        renderFlexChild(childBlock)
-                    }
-                } else {
-                    renderFlexChild(childBlock)
-                }
-            }
-        }
     }
 }
 

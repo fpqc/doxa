@@ -6,6 +6,17 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.TextLayoutResult
 import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
 import io.github.fpqc.doxa.shared.reader.sharedPlaybackFragmentRangeInBlock
+import io.github.fpqc.doxa.shared.reader.withPlaybackFragmentBackground
+
+// Page and flex text must layer search, speech and the current word in that order.
+internal fun TextContentBlock.pageSpanHighlights(
+    search: EpubSearchMark?,
+    searchColor: Color,
+    speech: SharedPlaybackFragment?,
+    speechColor: Color,
+) = highlightSearchMatch(this, search, searchColor).withPlaybackFragmentBackground(
+    speech, cfi, startCharOffsetInSource, content.length, speechColor,
+)
 
 internal fun ParagraphBlock.canPaintSpeechBehindText(): Boolean =
     rubies.isEmpty() && content.spanStyles.none { it.item.background != Color.Unspecified }

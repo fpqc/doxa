@@ -3,11 +3,6 @@ package io.github.fpqc.doxa.paginatedreader
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/**
- * Pins the list-marker geometry both native stacks render (B1 step 3, list
- * block kind). The slot was already equal; the image scale adopts Android's
- * 0.8 over shared's drifted 0.85.
- */
 class NativeListMarkerGeometryTest {
     @Test
     fun `marker slot matches the Android benchmark`() {
