@@ -58,11 +58,18 @@ fun BookItem.canEditEmbeddedFileMetadata(): Boolean {
 fun BookItem.matchesSourceFolders(
     sourceFolders: Set<String>,
     folderAliases: Map<String, String> = emptyMap(),
+): Boolean = matchesSourceFolders(sourceFolder, isOpdsStream(), sourceFolders, folderAliases)
+
+fun matchesSourceFolders(
+    sourceFolder: String?,
+    isOpdsStream: Boolean,
+    sourceFolders: Set<String>,
+    folderAliases: Map<String, String> = emptyMap(),
 ): Boolean {
     if (sourceFolders.isEmpty()) return true
     val matchesInAppStorage = IN_APP_STORAGE_SOURCE in sourceFolders &&
         sourceFolder == null &&
-        !isOpdsStream()
+        !isOpdsStream
     if (matchesInAppStorage) return true
     val folder = sourceFolder ?: return false
     if (folder in sourceFolders) return true

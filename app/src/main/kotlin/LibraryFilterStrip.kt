@@ -49,7 +49,9 @@ internal data class CollectionOptions(
             (filters.fileTypes.isEmpty() || book.type in filters.fileTypes) &&
             (authors.isEmpty() || book.author?.trim() in authors) &&
             (filters.tagIds.isEmpty() || book.tags.any { it.id in filters.tagIds }) &&
-            (filters.sourceFolders.isEmpty() || book.toSharedBookItem().matchesSourceFolders(filters.sourceFolders))
+            (filters.sourceFolders.isEmpty() || matchesSourceFolders(
+                book.sourceFolderUri, book.isOpdsStream(), filters.sourceFolders,
+            ))
     }
 }
 
