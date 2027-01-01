@@ -27,7 +27,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -255,9 +254,8 @@ internal fun PdfPageComposable(
     val density = LocalDensity.current
     val context = LocalContext.current
     // Retire taps, flings and animation callbacks with the source page. Tile recycling
-    // stays in the slot lifetime so a pending pool return survives a replacement.
+    // runs in the render batch’s finally block, even on page replacement.
     val coroutineScope = raster.rememberInputScope()
-    val tileCleanupScope = rememberCoroutineScope()
     val slotCoordinates = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     val motion = remember(raster) { PdfPageMotion(slotCoordinates) }
 
@@ -387,7 +385,7 @@ internal fun PdfPageComposable(
         visibleScreenRect, isVisible, isActivePage, isAutoScrollPlaying, pdfDocumentItem, raster,
         isPdfPage, pdfPageIndex, effectiveScale, effectiveOffset, centeringOffsetX,
         centeringOffsetY, canvasWidthPx, canvasHeightPx, needsTilingNow,
-        shouldPauseHighResTileRendering, tileCleanupScope,
+        shouldPauseHighResTileRendering,
     )
 
     BoxWithConstraints(
@@ -1113,7 +1111,6 @@ private fun PdfPageTileLifecycle(
     canvasHeightPx: MutableFloatState,
     needsTilingNow: Boolean,
     shouldPauseHighResTileRendering: Boolean,
-    tileCleanupScope: CoroutineScope,
 ) {
     LaunchedEffect(raster, isVisible, isVerticalScroll) {
         if (!isVisible && !isVerticalScroll) {
@@ -1144,7 +1141,6 @@ private fun PdfPageTileLifecycle(
         isScrolling = isScrolling,
         isAutoScrollPlaying = isAutoScrollPlaying,
         shouldPauseHighResTileRendering = shouldPauseHighResTileRendering,
-        coroutineScope = tileCleanupScope,
     )
 }
 
