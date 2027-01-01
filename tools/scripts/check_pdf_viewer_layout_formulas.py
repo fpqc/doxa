@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """Guard the reader inset formulas while PdfViewerScreen is split into composables.
 
-The layout values are deliberately kept in PdfViewerScreen for now because they are
-shared by the document viewport and chrome.  This source-level check protects the
-behavioral contract against an accidental padding change during further extraction.
-It compares the current formula blocks with the last committed Android benchmark and
-also exercises the small visibility truth table used by the formulas.
+Compare the host bindings and the extracted geometry with HEAD. The matching
+behavior tests, including the visibility truth table, live in PdfOverlayGeometryTest.
 """
 
 from __future__ import annotations
@@ -17,7 +14,6 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE_PATH = ROOT / "app/src/main/kotlin/pdf/PdfViewerScreen.kt"
 SOURCE_REPO_PATH = "app/src/main/kotlin/pdf/PdfViewerScreen.kt"
 
 
@@ -29,9 +25,9 @@ def normalize(block: str) -> str:
     return re.sub(r"\s+", "", block)
 
 
-def committed_source() -> str:
+def committed_source(path: str) -> str:
     return subprocess.check_output(
-        ["git", "show", f"HEAD:{SOURCE_REPO_PATH}"],
+        ["git", "show", f"HEAD:{path}"],
         cwd=ROOT,
         text=True,
     )
@@ -63,77 +59,34 @@ def assert_same_as_benchmark(current: str, benchmark: str, start: str, end: str,
         )
 
 
-def visibility_truth_table() -> None:
-    """Keep the SYNC-mode contract explicit: bars contribute only when shown."""
-
-    def effective_nav_bar(mode: str, bars_visible: bool, nav: int) -> int:
-        return nav if mode == "DEFAULT" or (mode == "SYNC" and bars_visible) else 0
-
-    assert effective_nav_bar("DEFAULT", False, 126) == 126
-    assert effective_nav_bar("DEFAULT", True, 126) == 126
-    assert effective_nav_bar("SYNC", False, 126) == 0
-    assert effective_nav_bar("SYNC", True, 126) == 126
-    assert effective_nav_bar("IMMERSIVE", True, 126) == 0
-
-
 def main() -> int:
-    current = SOURCE_PATH.read_text()
-    benchmark = committed_source()
+    current = (ROOT / SOURCE_REPO_PATH).read_text()
+    benchmark = committed_source(SOURCE_REPO_PATH)
+    for name in ("PdfOverlayInsets.kt", "PdfDragGeometry.kt"):
+        path = f"app/src/main/kotlin/pdf/{name}"
+        if normalize((ROOT / path).read_text()) != normalize(committed_source(path)):
+            raise AssertionError(f"{name} differs from HEAD; check the geometry tests")
 
-    # These are the exact blocks that used to live together in the monolithic
-    # composable. They must remain behaviorally identical after extraction.
     formula_blocks = (
-        (
-            "targetVerticalHeaderHeight",
-            "val targetVerticalHeaderHeight = remember(",
-            "val verticalHeaderHeight by animateDpAsState",
-        ),
-        (
-            "targetTopOverlayInset",
-            "val targetTopOverlayInset = remember(",
-            "val topOverlayInset by animateDpAsState",
-        ),
-        (
-            "verticalFooterHeight",
-            "val verticalFooterHeight by remember(",
-            "var errorMessage by remember",
-        ),
-        (
-            "bottomScrollLimitPx",
-            "val bottomScrollLimitPx = remember(",
-            "val topScrollLimitPx =",
-        ),
+        ("vertical dock insets", "val verticalHeaderHeight = animateDpAsState(", "var errorMessage by remember"),
+        ("top overlay", "val topInset = rememberPdfOverlayInset(", "PdfViewerChromeMusicianAndIndicators("),
+        ("playback overlay", "val playbackInset = rememberPdfOverlayInset(", "PdfSpeechOverlay("),
+        ("drag clearance", "val dragClearancePx = pdfDragClearancePx(", "val verticalStatusBarHeightDp ="),
     )
     for label, start, end in formula_blocks:
         assert_same_as_benchmark(current, benchmark, start, end, label)
 
     assert_contains(current, r"val\s+showStandardBars\s*=\s*showBars\s*&&\s*!isEditMode", "standard-bar visibility")
-    assert_contains(
-        current,
-        r"systemUiMode\s*==\s*SystemUiMode\.DEFAULT\s*\|\|\s*\(systemUiMode\s*==\s*SystemUiMode\.SYNC\s*&&\s*showStandardBars\)",
-        "SYNC effective navigation-bar condition",
-    )
     assert_contains(current, r"contentWindowInsets\s*=\s*WindowInsets\(0,\s*0,\s*0,\s*0\)", "scaffold inset opt-out")
     assert_contains(
         current,
         r"val\s+effectiveNavBarHeight\s*=\s*if\s*\(\s*isSplitPane\s*\)\s*0\s*else\s*navBarHeight",
         "split-view navigation-bar opt-out",
     )
-    assert_contains(
-        current,
-        r"dockHeight\s*\+\s*if\s*\(systemUiMode\s*==\s*SystemUiMode\.DEFAULT\s*&&\s*!isSplitPane\)\s*statusBarHeightDp",
-        "top edit-dock status inset",
-    )
-    assert_contains(
-        current,
-        r"dockHeight\s*\+\s*if\s*\(systemUiMode\s*==\s*SystemUiMode\.DEFAULT\)\s*with\(density\)\s*\{\s*effectiveNavBarHeight\.toDp\(\)\s*\}",
-        "bottom edit-dock navigation inset",
-    )
-    assert_contains(current, r"if\s*\(!showStandardBars\)\s*\{\s*0\.dp\s*\}\s*else\s*\{\s*var\s+inset\s*=\s*56\.dp", "top overlay hidden-bars branch")
+    assert_contains(current, r"PdfSpeechOverlay\(surfaceState, playbackInset\)", "speech overlay inset")
+    assert_contains(current, r"PdfAutoScrollOverlay\(surfaceState, playbackInset\)", "auto-scroll overlay inset")
 
-    visibility_truth_table()
-    print("PASS: PdfViewerScreen inset/padding formulas match HEAD benchmark")
-    print("PASS: DEFAULT/SYNC/hidden-bar effective navigation truth table")
+    print("PASS: PDF viewport and overlay geometry match HEAD")
     return 0
 
 
