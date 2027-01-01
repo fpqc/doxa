@@ -5,12 +5,8 @@ import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.TagEntity
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.paginatedreader.Locator
-import io.github.fpqc.doxa.shared.AppAction as SharedAppAction
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
 import io.github.fpqc.doxa.shared.MobileStartupBehavior
-import io.github.fpqc.doxa.shared.ReaderTabKind
-import io.github.fpqc.doxa.shared.reconcileAvailableBooks
-import io.github.fpqc.doxa.shared.reduce
 import io.github.fpqc.doxa.shared.PdfSplitWorkspaceState
 
 typealias BannerMessage = io.github.fpqc.doxa.shared.BannerMessage
@@ -133,50 +129,3 @@ data class ReaderScreenState(
 internal fun setTabsEnabled(current: ReaderScreenState, enabled: Boolean): ReaderScreenState =
     if (enabled && current.isTabsEnabled) current
     else current.copy(tabState = AppTabState(isEnabled = enabled), openTabs = emptyList(), textOpenTabs = emptyList())
-
-internal fun openBookTab(
-    current: ReaderScreenState,
-    availableBookIds: Set<String>,
-    kind: ReaderTabKind,
-    bookId: String,
-): ReaderScreenState {
-    if (!current.isTabsEnabled) return current
-    val reconciled = reconcileTabState(current, availableBookIds)
-    return current.copy(tabState = reconciled.tabState.reduce(SharedAppAction.BookTabOpened(kind, bookId)))
-}
-
-internal fun closeBookTab(
-    current: ReaderScreenState,
-    availableBookIds: Set<String>,
-    kind: ReaderTabKind,
-    bookId: String,
-): ReaderScreenState {
-    val reconciled = reconcileTabState(current, availableBookIds)
-    return current.copy(tabState = reconciled.tabState.reduce(SharedAppAction.BookTabClosed(kind, bookId)))
-}
-
-internal fun closeAllTabs(current: ReaderScreenState): ReaderScreenState =
-    current.copy(
-        tabState = ReaderTabKind.entries.fold(current.tabState) { tabs, kind ->
-            tabs.reduce(SharedAppAction.BookTabsClosed(kind))
-        },
-    )
-
-/**
- * The tab set [kind] maintains, which is not necessarily the one the app is showing: the PDF set
- * keeps its own active tab while the text reader is on screen, so both readers resume where they
- * were left.
- */
-internal fun AppTabState.openBookIdsFor(kind: ReaderTabKind): List<String> = group(kind).openBookIds
-
-internal fun AppTabState.activeBookIdFor(kind: ReaderTabKind): String? = group(kind).activeBookId
-
-internal fun reconcileTabState(
-    current: ReaderScreenState,
-    availableBookIds: Set<String>,
-): ReaderScreenState {
-    val reconciled = current.tabState.reconcileAvailableBooks(availableBookIds)
-    // Both sets are reconciled in one pass; comparing the whole state keeps this allocation-free
-    // when nothing changed, which is the common case before every tab action.
-    return if (reconciled == current.tabState) current else current.copy(tabState = reconciled)
-}

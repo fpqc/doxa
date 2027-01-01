@@ -164,91 +164,89 @@ class AndroidLibraryProjectionAdapterTest {
     }
 
     @Test
-    fun `an open request while disabled cannot re-enable tabs`() {
-        val disabled = ReaderScreenState(tabState = AppTabState(isEnabled = false))
+    fun `disabled and empty groups admit opens without traversing the library`() {
+        val rows = object : AbstractList<RecentFileItem>() {
+            override val size = 1000
+            override fun get(index: Int): RecentFileItem = error("unexpected read at $index")
+        }
+        val disabled = AppTabState(isEnabled = false)
         for (kind in ReaderTabKind.entries) {
-            assertEquals(disabled, openBookTab(disabled, setOf("book"), kind, "book"))
+            assertEquals(disabled, disabled.forTabAction(rows).open(kind, "book"))
+            val tabs = AppTabState(isEnabled = true)
+            assertEquals("book", tabs.forTabAction(rows).open(kind, "book")?.group(kind)?.activeBookId)
         }
     }
 
     @Test
-    fun `openBookTab delegates tab ordering and activation to shared reducer`() {
-        val result = openBookTab(
-            current = ReaderScreenState(
-                tabState = AppTabState.ofFixedLayout(true, listOf("old"), "old")
-            ),
-            availableBookIds = setOf("old", "new"),
-            kind = ReaderTabKind.FIXED_LAYOUT,
-            bookId = "new"
+    fun `switch finds the first matching row and reconciles both groups in one bounded pass`() {
+        val first = recentFile("new")
+        val rows = object : AbstractList<RecentFileItem>() {
+            override val size = 1000
+            var reads = 0
+            override fun get(index: Int): RecentFileItem {
+                reads++
+                return when (index) {
+                    0 -> first
+                    1 -> recentFile("new")
+                    2 -> recentFile("old")
+                    3 -> recentFile("text")
+                    else -> error("read beyond the last required id")
+                }
+            }
+        }
+        val tabs = AppTabState(
+            isEnabled = true,
+            fixedLayout = AppTabGroup(listOf(" old ", "old"), "old"),
+            text = AppTabGroup(listOf("text"), "text"),
         )
-
-        assertEquals(true, result.isTabsEnabled)
-        assertEquals(listOf("old", "new"), result.openTabIds)
-        assertEquals("new", result.activeTabBookId)
+        val admission = tabs.forTabAction(rows, "new")
+        assertTrue(first === admission.requested)
+        val result = requireNotNull(admission.open(ReaderTabKind.FIXED_LAYOUT, "new"))
+        assertEquals(4, rows.reads)
+        assertTrue(result.isEnabled)
+        assertEquals(listOf("old", "new"), result.fixedLayout.openBookIds)
+        assertEquals("new", result.fixedLayout.activeBookId)
+        assertEquals(tabs.text, result.text)
     }
 
     @Test
-    fun `openBookTab ignores stale persisted tab ids missing from projection`() {
-        val staleIds = (1..20).map { "missing_$it" }
-
-        val result = openBookTab(
-            current = ReaderScreenState(
-                tabState = AppTabState.ofFixedLayout(true, staleIds, staleIds.last())
-            ),
-            availableBookIds = setOf("new"),
-            kind = ReaderTabKind.FIXED_LAYOUT,
-            bookId = "new"
-        )
-
-        assertEquals(true, result.isTabsEnabled)
-        assertEquals(listOf("new"), result.openTabIds)
-        assertEquals("new", result.activeTabBookId)
+    fun `stale ids free capacity but live full groups only allow existing tabs`() {
+        val ids = (1..20).map { "item_$it" }
+        val tabs = AppTabState.ofFixedLayout(true, ids, ids.last())
+        val kind = ReaderTabKind.FIXED_LAYOUT
+        val admission = tabs.forTabAction(ids.map { recentFile(it) })
+        assertEquals(null, admission.open(kind, "new"))
+        assertEquals(ids.first(), admission.open(kind, ids.first())?.fixedLayout?.activeBookId)
+        val missing = tabs.forTabAction(listOf(recentFile("new")), "absent")
+        assertEquals(null, missing.requested)
+        val opened = requireNotNull(missing.open(kind, "new"))
+        assertTrue(opened.isEnabled)
+        assertEquals(listOf("new"), opened.fixedLayout.openBookIds)
+        assertEquals("new", opened.fixedLayout.activeBookId)
     }
 
     @Test
-    fun `closeBookTab selects the previous tab when the active tab closes`() {
-        val result = closeBookTab(
-            current = ReaderScreenState(
-                tabState = AppTabState.ofFixedLayout(true, listOf("one", "two", "three"), "three")
-            ),
-            availableBookIds = setOf("one", "two", "three"),
-            kind = ReaderTabKind.FIXED_LAYOUT,
-            bookId = "three"
-        )
-
-        assertEquals(true, result.isTabsEnabled)
-        assertEquals(listOf("one", "two"), result.openTabIds)
-        assertEquals("two", result.activeTabBookId)
+    fun `close selects the previous tab when the active tab closes`() {
+        val ids = listOf("one", "two", "three")
+        val tabs = AppTabState.ofFixedLayout(true, ids, "three")
+        val result = tabs.forTabAction(ids.map { recentFile(it) }).close(ReaderTabKind.FIXED_LAYOUT, "three")
+        assertTrue(result.isEnabled)
+        assertEquals(listOf("one", "two"), result.fixedLayout.openBookIds)
+        assertEquals("two", result.fixedLayout.activeBookId)
     }
 
     @Test
     fun `text tabs are tracked in their own set and leave the PDF set untouched`() {
-        val seeded = ReaderScreenState(
-            tabState = AppTabState.ofFixedLayout(isEnabled = true, openBookIds = listOf("pdf"), activeBookId = "pdf")
-        )
-
-        val withText = openBookTab(
-            current = seeded,
-            availableBookIds = setOf("pdf", "epub"),
-            kind = ReaderTabKind.TEXT,
-            bookId = "epub"
-        )
-
-        assertEquals(listOf("pdf"), withText.openTabIds)
-        assertEquals("pdf", withText.activeTabBookId)
-        assertEquals(listOf("epub"), withText.textOpenTabIds)
-        assertEquals("epub", withText.activeTextTabBookId)
-
-        val closedText = closeBookTab(
-            current = withText,
-            availableBookIds = setOf("pdf", "epub"),
-            kind = ReaderTabKind.TEXT,
-            bookId = "epub"
-        )
-
-        assertEquals(listOf("pdf"), closedText.openTabIds)
-        assertTrue(closedText.textOpenTabIds.isEmpty())
-        assertEquals(null, closedText.activeTextTabBookId)
+        val seeded = AppTabState.ofFixedLayout(true, listOf("pdf"), "pdf")
+        val books = listOf(recentFile("pdf"), recentFile("epub"))
+        val withText = requireNotNull(seeded.forTabAction(books).open(ReaderTabKind.TEXT, "epub"))
+        assertEquals(seeded.fixedLayout, withText.fixedLayout)
+        assertEquals(listOf("epub"), withText.text.openBookIds)
+        assertEquals("epub", withText.text.activeBookId)
+        val closed = withText.forTabAction(books).close(ReaderTabKind.TEXT, "epub")
+        assertEquals(seeded.fixedLayout, closed.fixedLayout)
+        assertTrue(closed.text.openBookIds.isEmpty())
+        assertEquals(null, closed.text.activeBookId)
     }
 
     @Test
@@ -288,15 +286,11 @@ class AndroidLibraryProjectionAdapterTest {
 
     @Test
     fun `closeAllTabs clears Android tab ids through shared reducer`() {
-        val result = closeAllTabs(
-            current = ReaderScreenState(
-                tabState = AppTabState.ofFixedLayout(true, listOf("one", "two"), "two")
-            )
-        )
-
-        assertEquals(true, result.isTabsEnabled)
-        assertTrue(result.openTabIds.isEmpty())
-        assertEquals(null, result.activeTabBookId)
+        val tabs = AppTabState.ofFixedLayout(true, listOf("one", "two"), "two")
+        val result = tabs.closeGroups(ReaderTabKind.entries.toSet())
+        assertTrue(result.isEnabled)
+        assertTrue(result.fixedLayout.openBookIds.isEmpty())
+        assertEquals(null, result.fixedLayout.activeBookId)
     }
 
     @Test
