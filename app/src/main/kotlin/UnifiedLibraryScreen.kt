@@ -274,29 +274,7 @@ fun UnifiedLibraryScreen(
         ModalNavigationDrawer(
             drawerState = accountDrawerState,
             drawerContent = {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    AppDrawerContent(
-                        onFontsClick = {
-                            scope.launch { accountDrawerState.close() }
-                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FONTS)
-                        },
-                        onAiSettingsClick = {
-                            scope.launch { accountDrawerState.close() }
-                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
-                        },
-                        onSettingsClick = {
-                            scope.launch { accountDrawerState.close() }
-                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.SETTINGS)
-                        },
-                        navController = navController,
-                        onAboutClick = {
-                            scope.launch { accountDrawerState.close() }
-                            showAboutDialog = true
-                        },
-                        showFonts = false,
-                        showAiSettings = false,
-                    )
-                }
+                LibraryDrawer(navController, accountDrawerState) { showAboutDialog = true }
             }
         ) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -469,23 +447,7 @@ fun UnifiedLibraryScreen(
                                     viewModel, uiState, padding, widthSizeClass, draft, shelfBeingAddedTo,
                                     selectedShelfId, { selectedShelfId = it }, navigateBack,
                                 )
-                                UnifiedLibrarySection.TAGS -> UnifiedTagsSection(
-                                    modifier = Modifier.padding(padding),
-                                    tags = uiState.allTags,
-                                    books = uiState.rawLibraryFiles,
-                                    tagShelf = tagShelf,
-                                    selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
-                                    downloadingBookIds = uiState.downloadingBookIds,
-                                    usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                                    useListView = uiState.unifiedShelfListView,
-                                    widthSizeClass = widthSizeClass,
-                                    sortOrder = uiState.sortOrder,
-                                    onTagSelected = { selectedTagId = it },
-                                    onListViewChange = viewModel::setUnifiedShelfListView,
-                                    onSortOrderChange = viewModel::setSortOrder,
-                                    onBookClick = viewModel::onRecentFileClicked,
-                                    onBookLongClick = viewModel::onRecentItemLongPress,
-                                )
+                                UnifiedLibrarySection.TAGS -> LibraryTags(viewModel, uiState, padding, tagShelf, widthSizeClass) { selectedTagId = it }
                                 UnifiedLibrarySection.FOLDERS -> UnifiedFoldersSection(
                                     modifier = Modifier.padding(padding),
                                     folders = uiState.syncedFolders,
@@ -498,24 +460,7 @@ fun UnifiedLibraryScreen(
                                     onEditFolderFilters = viewModel.folders::updateFolderFilters,
                                     onRemove = viewModel.folders::removeSyncedFolder,
                                 )
-                                UnifiedLibrarySection.CATALOGS -> if (!BuildConfig.IS_OFFLINE) {
-                                    Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-                                        OpdsTab(
-                                            localLibraryFiles = uiState.rawLibraryFiles,
-                                            onBookDownloaded = { uri: Uri, title: String ->
-                                                viewModel.showBanner(context.getString(R.string.banner_downloaded, title))
-                                                viewModel.onFileSelected(uri)
-                                            },
-                                            onReadBook = viewModel::onRecentFileClicked,
-                                            onStreamBook = { entry, catalog ->
-                                                viewModel.streamOpdsBook(entry.id, entry.title, entry.pseUrlTemplate!!, entry.pseCount!!, catalog?.id)
-                                            },
-                                            onDeleteCatalogStreams = viewModel.removals::deleteStreamedBooksForCatalog,
-                                            onShowBanner = viewModel::showBanner,
-                                            syncedFolders = uiState.syncedFolders
-                                        )
-                                    }
-                                }
+                                UnifiedLibrarySection.CATALOGS -> if (!BuildConfig.IS_OFFLINE) LibraryCatalogs(viewModel, uiState, padding)
                             }
                         }
                     },
@@ -553,17 +498,7 @@ fun UnifiedLibraryScreen(
         )
     }
     if (showThemeSheet) {
-        AppThemeBottomSheet(
-            uiState = uiState,
-            onThemeModeChanged = viewModel::setAppThemeMode,
-            onContrastOptionChanged = viewModel::setAppContrastOption,
-            onTextDimFactorLightChanged = viewModel::setAppTextDimFactorLight,
-            onTextDimFactorDarkChanged = viewModel::setAppTextDimFactorDark,
-            onSeedColorChanged = viewModel::setAppSeedColor,
-            onCustomThemeAdded = viewModel::addCustomAppTheme,
-            onCustomThemeDeleted = viewModel::deleteCustomAppTheme,
-            onDismiss = { showThemeSheet = false }
-        )
+        LibraryAppearance(viewModel, uiState) { showThemeSheet = false }
     }
     if (showAboutDialog) {
         AboutDialog(onDismiss = { showAboutDialog = false })
@@ -578,25 +513,7 @@ fun UnifiedLibraryScreen(
         )
     }
     showAnnotationExportFormatDialogFor?.let { item ->
-        SharedAnnotationExportFormatDialog(
-            title = stringResource(R.string.dialog_export_annotations_title),
-            cancelLabel = stringResource(R.string.action_cancel),
-            options = sharedAnnotationExportFormatOptions(
-                markdownLabel = stringResource(R.string.export_annotations_markdown),
-                markdownDescription = stringResource(R.string.export_annotations_markdown_description),
-                textLabel = stringResource(R.string.export_annotations_text),
-                textDescription = stringResource(R.string.export_annotations_text_description),
-                jsonLabel = stringResource(R.string.export_annotations_json),
-                jsonDescription = stringResource(R.string.export_annotations_json_description),
-                csvLabel = stringResource(R.string.export_annotations_csv),
-                csvDescription = stringResource(R.string.export_annotations_csv_description)
-            ),
-            onDismiss = { showAnnotationExportFormatDialogFor = null },
-            onExport = { format ->
-                showAnnotationExportFormatDialogFor = null
-                viewModel.prepareAnnotationExport(item, format)
-            }
-        )
+        LibraryExportFormat(viewModel, item) { showAnnotationExportFormatDialogFor = null }
     }
     HydratedFileInfoDialog(
         item = selectedBookForInfo,
@@ -1207,4 +1124,127 @@ private fun rememberLibraryListening(viewModel: MainViewModel, audiobookControll
     return remember(viewModel, audiobookController, importedAudiobooks, bookTtsProgress, importedPlayback, speechPlayback) {
         LibraryListening(viewModel, audiobookController, importedAudiobooks, bookTtsProgress, importedPlayback, speechPlayback, player)
     }
+}
+
+@Composable
+private fun LibraryCatalogs(
+    viewModel: MainViewModel,
+    uiState: ReaderScreenState,
+    padding: androidx.compose.foundation.layout.PaddingValues,
+) {
+    val context = LocalContext.current
+    Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+        OpdsTab(
+            localLibraryFiles = uiState.rawLibraryFiles,
+            onBookDownloaded = { uri: Uri, title: String ->
+                viewModel.showBanner(context.getString(R.string.banner_downloaded, title))
+                viewModel.onFileSelected(uri)
+            },
+            onReadBook = viewModel::onRecentFileClicked,
+            onStreamBook = { entry, catalog ->
+                viewModel.streamOpdsBook(entry.id, entry.title, entry.pseUrlTemplate!!, entry.pseCount!!, catalog?.id)
+            },
+            onDeleteCatalogStreams = viewModel.removals::deleteStreamedBooksForCatalog,
+            onShowBanner = viewModel::showBanner,
+            syncedFolders = uiState.syncedFolders
+        )
+    }
+}
+
+@Composable
+private fun LibraryTags(
+    viewModel: MainViewModel,
+    uiState: ReaderScreenState,
+    padding: androidx.compose.foundation.layout.PaddingValues,
+    tagShelf: Shelf?,
+    widthSizeClass: WindowWidthSizeClass,
+    select: (String?) -> Unit,
+) {
+    UnifiedTagsSection(
+        modifier = Modifier.padding(padding),
+        tags = uiState.allTags,
+        books = uiState.rawLibraryFiles,
+        tagShelf = tagShelf,
+        selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
+        downloadingBookIds = uiState.downloadingBookIds,
+        usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
+        useListView = uiState.unifiedShelfListView,
+        widthSizeClass = widthSizeClass,
+        sortOrder = uiState.sortOrder,
+        onTagSelected = { select(it) },
+        onListViewChange = viewModel::setUnifiedShelfListView,
+        onSortOrderChange = viewModel::setSortOrder,
+        onBookClick = viewModel::onRecentFileClicked,
+        onBookLongClick = viewModel::onRecentItemLongPress,
+    )
+}
+
+@Composable
+private fun LibraryDrawer(
+    navController: NavHostController,
+    accountDrawerState: androidx.compose.material3.DrawerState,
+    about: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        AppDrawerContent(
+            onFontsClick = {
+                scope.launch { accountDrawerState.close() }
+                navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FONTS)
+            },
+            onAiSettingsClick = {
+                scope.launch { accountDrawerState.close() }
+                navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
+            },
+            onSettingsClick = {
+                scope.launch { accountDrawerState.close() }
+                navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.SETTINGS)
+            },
+            navController = navController,
+            onAboutClick = {
+                scope.launch { accountDrawerState.close() }
+                about()
+            },
+            showFonts = false,
+            showAiSettings = false,
+        )
+    }
+}
+
+@Composable
+private fun LibraryExportFormat(viewModel: MainViewModel, item: RecentFileItem, dismiss: () -> Unit) {
+    SharedAnnotationExportFormatDialog(
+        title = stringResource(R.string.dialog_export_annotations_title),
+        cancelLabel = stringResource(R.string.action_cancel),
+        options = sharedAnnotationExportFormatOptions(
+            markdownLabel = stringResource(R.string.export_annotations_markdown),
+            markdownDescription = stringResource(R.string.export_annotations_markdown_description),
+            textLabel = stringResource(R.string.export_annotations_text),
+            textDescription = stringResource(R.string.export_annotations_text_description),
+            jsonLabel = stringResource(R.string.export_annotations_json),
+            jsonDescription = stringResource(R.string.export_annotations_json_description),
+            csvLabel = stringResource(R.string.export_annotations_csv),
+            csvDescription = stringResource(R.string.export_annotations_csv_description)
+        ),
+        onDismiss = { dismiss() },
+        onExport = { format ->
+            dismiss()
+            viewModel.prepareAnnotationExport(item, format)
+        }
+    )
+}
+
+@Composable
+private fun LibraryAppearance(viewModel: MainViewModel, uiState: ReaderScreenState, dismiss: () -> Unit) {
+    AppThemeBottomSheet(
+        uiState = uiState,
+        onThemeModeChanged = viewModel::setAppThemeMode,
+        onContrastOptionChanged = viewModel::setAppContrastOption,
+        onTextDimFactorLightChanged = viewModel::setAppTextDimFactorLight,
+        onTextDimFactorDarkChanged = viewModel::setAppTextDimFactorDark,
+        onSeedColorChanged = viewModel::setAppSeedColor,
+        onCustomThemeAdded = viewModel::addCustomAppTheme,
+        onCustomThemeDeleted = viewModel::deleteCustomAppTheme,
+        onDismiss = { dismiss() }
+    )
 }
