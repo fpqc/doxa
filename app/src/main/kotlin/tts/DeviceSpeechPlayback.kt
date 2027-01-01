@@ -311,16 +311,7 @@ internal class DeviceSpeechPlayback(
     private fun completeLocalSpeech() {
         deviceQueue.reset()
         directLocalPlaybackAnchor.pause()
-        program.state.update { it.copy(
-            isLoading = false,
-            isPlaying = false,
-            currentWordSourceCfi = null,
-            currentWordStartOffset = -1,
-            currentWordEndOffset = -1,
-            sessionFinished = true,
-            completionRequest = if (it.sessionFinished) it.completionRequest else ReaderSpeechRequests.current(),
-            completionCount = nextTtsCompletionCount(it.completionCount, it.sessionFinished)
-        ) }
+        program.finish()
         Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i("session-finished")
     }
 

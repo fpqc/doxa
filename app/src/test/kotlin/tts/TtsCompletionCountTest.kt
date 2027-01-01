@@ -1,6 +1,12 @@
 package io.github.fpqc.doxa.tts
 
+import androidx.media3.common.util.UnstableApi
+import io.github.fpqc.doxa.paginatedreader.TtsChunk
+import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode
+import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 /**
@@ -8,7 +14,42 @@ import org.junit.Test
  * naturally finished chapter is worth pinning: both completion detectors and the
  * direct-local utterance listener report the same chapter end.
  */
+@UnstableApi
 class TtsCompletionCountTest {
+    @Test fun generatedAndDeviceCompletionShareOneCursorAndEvent() {
+        for (mode in TtsMode.entries) {
+            val state = MutableStateFlow(TtsState(
+                isPlaying = true, currentChunkIndex = 1, currentWordStartOffset = 5,
+                currentWordEndOffset = 7, currentWordSourceCfi = "end", completionCount = 4,
+            ))
+            val program = SpeechProgram(state, mode)
+            program.publication = TtsBookMetadata(chapterIndex = 1, totalChapters = 2)
+            program.chunks = listOf(TtsChunk("a", "start", 0), TtsChunk("b", "end", 5))
+            if (mode == TtsMode.BASE) program.finish() else program.finish(1)
+            assertEquals(TtsState(
+                currentChunkIndex = 1, totalChunks = 2, bookProgressPercent = 100,
+                sessionFinished = true, completionCount = 5, completionRequest = ReaderSpeechRequests.current(),
+            ), state.value)
+            val complete = state.value.copy(completionRequest = -42L)
+            state.value = complete
+            program.finish(1)
+            assertSame(complete, state.value)
+        }
+    }
+
+    @Test fun lateEndCannotFinishLoadingContinuationOrClearedSession() {
+        val loading = TtsState(isLoading = true, completionCount = 5)
+        val program = SpeechProgram(MutableStateFlow(loading), TtsMode.CLOUD)
+        program.chunks = listOf(TtsChunk("a", "start", 0))
+        program.finish(0)
+        assertSame(loading, program.state.value)
+        val cleared = TtsState(completionCount = 5)
+        program.state.value = cleared
+        program.chunks = emptyList()
+        program.finish(0)
+        assertSame(cleared, program.state.value)
+    }
+
     @Test
     fun `a natural completion advances the counter`() {
         assertEquals(1L, nextTtsCompletionCount(current = 0L, alreadyFinished = false))

@@ -135,15 +135,6 @@ internal fun shouldGiveUpTtsChunkGeneration(
     maxFailures = maxFailures,
 )
 
-/**
- * A natural completion is an event, not a repeatable flag.
- *
- * ExoPlayer, a book-wide speech boundary, or a device utterance can finish a chapter.
- * A continuation carries the count forward so a repeated completion cannot advance twice.
- */
-internal fun nextTtsCompletionCount(current: Long, alreadyFinished: Boolean): Long =
-    if (alreadyFinished) current else current + 1
-
 @UnstableApi
 class TtsPlaybackManager(
     context: Context,
@@ -651,7 +642,7 @@ class TtsPlaybackManager(
                 gate.accepted(program.chunks)
                 rebuildCloudAudio(next, player.playWhenReady || _ttsState.value.isPlaying)
             } else if (automatic) {
-                markSessionFinishedNaturally(index)
+                program.finish(index)
                 player.pause()
             }
         }
@@ -976,40 +967,6 @@ class TtsPlaybackManager(
     private fun calculateBookProgressPercent(chunkIndex: Int): Int? =
         program.publication.progress(program.chunks, chunkIndex)
 
-    private fun markSessionFinishedNaturally(chunkIndex: Int) {
-        val currentState = _ttsState.value
-        if (currentState.isLoading && currentState.currentChunkIndex == -1) {
-            Timber.tag("TTS_CHAPTER_CHANGE_DIAG").d(
-                "Ignoring stale speech completion while a continuation session is loading."
-            )
-            return
-        }
-
-        val safeChunkIndex = if (program.chunks.isNotEmpty()) {
-            chunkIndex.coerceIn(0, program.chunks.lastIndex)
-        } else {
-            -1
-        }
-
-        Timber.tag("TTS_CHAPTER_CHANGE_DIAG").i(
-            "Setting sessionFinished = true for naturally completed speech. chunk=$safeChunkIndex, totalChunks=${program.chunks.size}"
-        )
-
-        _ttsState.update { it.copy(
-            isPlaying = false,
-            isLoading = false,
-            currentChunkIndex = safeChunkIndex,
-            totalChunks = program.chunks.size,
-            bookProgressPercent = calculateBookProgressPercent(safeChunkIndex),
-            currentWordSourceCfi = null,
-            currentWordStartOffset = -1,
-            currentWordEndOffset = -1,
-            sessionFinished = true,
-            completionRequest = if (it.sessionFinished) it.completionRequest else ReaderSpeechRequests.current(),
-            completionCount = nextTtsCompletionCount(it.completionCount, it.sessionFinished)
-        ) }
-    }
-
     private suspend fun resumePrefetchAfterSkip(index: Int, generation: Int) {
         generated.onPlayer({ program.current(generation) }) {
             generated.retainOnly(index)
@@ -1258,97 +1215,55 @@ class TtsPlaybackManager(
             "is-playing-changed",
             "isPlaying=$isPlaying"
         )
-        var nextState = _ttsState.value.copy(isPlaying = isPlaying)
-
         if (isPlaying) {
-            if (nextState.isLoading) {
-                nextState = nextState.copy(isLoading = false)
-            }
             words.follow(player.currentMediaItem)
-        } else {
-            words.stop()
-            nextState = nextState.copy(
-                currentWordSourceCfi = null,
-                currentWordStartOffset = -1,
-                currentWordEndOffset = -1
-            )
-
-            val currentChunkIndex = playlist.currentIndex
-            val isLastChunkInSession = program.chunks.isNotEmpty() && currentChunkIndex == program.chunks.size - 1
-
-            if (player.playbackState == Player.STATE_ENDED) {
-                Timber.tag("TTS_CHAPTER_CHANGE_DIAG").d("ExoPlayer STATE_ENDED. currentChunkIndex: $currentChunkIndex, isLastChunk: $isLastChunkInSession, totalChunks: ${program.chunks.size}")
-                Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
-                    "Player reached ENDED. currentChunkIndex=$currentChunkIndex, isLastChunk=$isLastChunkInSession, totalChunks=${program.chunks.size}, sessionFinishedWillBeSet=${isLastChunkInSession || program.chunks.isEmpty()}"
-                )
-                logChunkNavMain(
-                    "player-state-ended",
-                    "currentChunk=$currentChunkIndex isLast=$isLastChunkInSession totalChunks=${program.chunks.size}"
-                )
-                if (dispatchCloudBoundary(currentChunkIndex)) return
-                if (isLastChunkInSession || program.chunks.isEmpty()) {
-                    Timber.tag("TTS_CHAPTER_CHANGE_DIAG").i("Setting sessionFinished = true")
-                    logChunkNavMain(
-                        "player-ended-session-finished",
-                        "currentChunk=$currentChunkIndex totalChunks=${program.chunks.size}"
-                    )
-                    nextState = nextState.copy(
-                        currentChunkIndex = currentChunkIndex,
-                        totalChunks = program.chunks.size,
-                        bookProgressPercent = calculateBookProgressPercent(currentChunkIndex),
-                        sessionFinished = true
-                    )
-                } else {
-                    val nextIdx = currentChunkIndex + 1
-                    val isPrefetching = synthesis.pending.containsKey(nextIdx)
-
-                    if (!isPrefetching) {
-                        Timber.w("BUFFERING: Stalled at chunk $currentChunkIndex. Restarting prefetch for $nextIdx.")
-                        logChunkNavMain(
-                            "player-ended-prefetch-restart",
-                            "currentChunk=$currentChunkIndex expectedNext=$nextIdx isPrefetching=$isPrefetching"
-                        )
-                        prefetchNextChunkAudio(currentChunkIndex, program.generation())
-                    }
-                    logChunkNavMain(
-                        "player-ended-waiting-next",
-                        "currentChunk=$currentChunkIndex expectedNext=$nextIdx isPrefetching=$isPrefetching"
-                    )
-                    nextState = nextState.copy(isLoading = true)
-                }
-            }
+            _ttsState.update { it.copy(isPlaying = true, isLoading = false) }
+            return
+        }
+        words.stop()
+        if (player.playbackState == Player.STATE_ENDED) {
+            onGeneratedEnd()
+            return
         }
 
-        // Preserve completion and prefetch updates that arrived after the initial snapshot.
-        _ttsState.update { latest ->
-            latest.copy(
-                isPlaying = nextState.isPlaying,
-                isLoading = nextState.isLoading,
-                currentWordSourceCfi = nextState.currentWordSourceCfi,
-                currentWordStartOffset = nextState.currentWordStartOffset,
-                currentWordEndOffset = nextState.currentWordEndOffset,
-                currentChunkIndex = nextState.currentChunkIndex,
-                totalChunks = nextState.totalChunks,
-                bookProgressPercent = nextState.bookProgressPercent,
-                sessionFinished = latest.sessionFinished || nextState.sessionFinished,
-                completionRequest = if (nextState.sessionFinished && !latest.sessionFinished)
-                    ReaderSpeechRequests.current() else latest.completionRequest,
-                completionCount = if (nextState.sessionFinished) {
-                    nextTtsCompletionCount(latest.completionCount, latest.sessionFinished)
-                } else {
-                    latest.completionCount
-                },
-            )
+        _ttsState.update { it.copy(
+            isPlaying = false,
+            currentWordSourceCfi = null,
+            currentWordStartOffset = -1,
+            currentWordEndOffset = -1,
+        ) }
+        val state = _ttsState.value
+        if (player.playbackState == Player.STATE_IDLE && !state.sessionEndedByStop &&
+            !state.isLoading && preparationJob?.isActive != true
+        ) {
+            Timber.tag(TTS_NOTIFICATION_DIAG_TAG).w("Auto-stopping from IDLE/not-loading path.")
+            handleStopTts(userInitiated = true)
+        }
+    }
+
+    /** The decoder can run out of audio before the end of the chapter. */
+    private fun onGeneratedEnd() {
+        val index = playlist.currentIndex
+        val count = program.chunks.size
+        if (index !in 0 until count || program.awaitingFirstChunk) return
+        logChunkNavMain("player-state-ended", "currentChunk=$index totalChunks=$count")
+        if (dispatchCloudBoundary(index)) return
+        if (index == count - 1) {
+            program.finish(index)
+            return
         }
 
-        if (!isPlaying && player.playbackState == Player.STATE_IDLE) {
-            if (!nextState.sessionEndedByStop && !nextState.isLoading && preparationJob?.isActive != true) {
-                Timber.tag("TTS_CLOUD_DIAG").d("Auto-stopping TTS from onIsPlayingChanged (IDLE and not loading)")
-                Timber.tag(TTS_NOTIFICATION_DIAG_TAG).w("Auto-stopping from IDLE/not-loading path.")
-                handleStopTts(userInitiated = true)
-            } else {
-                Timber.tag("TTS_CLOUD_DIAG").d("Ignoring STATE_IDLE in onIsPlayingChanged because isLoading=${nextState.isLoading}, preparationJob.isActive=${preparationJob?.isActive}")
-            }
+        // Publish the wait before a resumed prefetch can deliver its successor.
+        _ttsState.update { it.copy(
+            isPlaying = false,
+            isLoading = true,
+            currentWordSourceCfi = null,
+            currentWordStartOffset = -1,
+            currentWordEndOffset = -1,
+        ) }
+        if (!synthesis.pending.containsKey(index + 1)) {
+            Timber.w("BUFFERING: Stalled at chunk $index. Restarting prefetch for ${index + 1}.")
+            prefetchNextChunkAudio(index, program.generation())
         }
     }
 

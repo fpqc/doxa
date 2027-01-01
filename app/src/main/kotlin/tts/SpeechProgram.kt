@@ -26,6 +26,16 @@ import io.github.fpqc.doxa.paginatedreader.TtsChunk
 import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+
+/**
+ * A natural completion is an event, not a repeatable flag.
+ *
+ * ExoPlayer, a book-wide speech boundary, or a device utterance can finish a chapter.
+ * A continuation carries the count forward so a repeated completion cannot advance twice.
+ */
+internal fun nextTtsCompletionCount(current: Long, alreadyFinished: Boolean): Long =
+    if (alreadyFinished) current else current + 1
 
 /** The two outputs share one cursor and request generation across voice changes. */
 @UnstableApi
@@ -50,6 +60,26 @@ internal class SpeechProgram(
         }
 
     var readerLoadRequest: Long? = null
+
+    val awaitingFirstChunk get() = state.value.let { it.isLoading && it.currentChunkIndex == -1 }
+
+    /** Ignore a late end from the retired player while its replacement has no cursor. */
+    fun finish(index: Int = state.value.currentChunkIndex) {
+        if (index !in chunks.indices || awaitingFirstChunk) return
+        state.update { it.copy(
+            isPlaying = false,
+            isLoading = false,
+            currentChunkIndex = index,
+            totalChunks = chunks.size,
+            bookProgressPercent = publication.progress(chunks, index),
+            currentWordSourceCfi = null,
+            currentWordStartOffset = -1,
+            currentWordEndOffset = -1,
+            sessionFinished = true,
+            completionRequest = if (it.sessionFinished) it.completionRequest else ReaderSpeechRequests.current(),
+            completionCount = nextTtsCompletionCount(it.completionCount, it.sessionFinished),
+        ) }
+    }
 
     fun notifyReaderReady() {
         val request = readerLoadRequest ?: return
