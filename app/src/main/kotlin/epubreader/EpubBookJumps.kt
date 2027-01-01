@@ -8,6 +8,7 @@ import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.LocatorConverter
 import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -19,15 +20,22 @@ internal class EpubBookJumps(
     private val scope: CoroutineScope,
     private val epubBook: EpubBook,
     private val locatorConverter: LocatorConverter,
-    private val navigation: EpubReaderNavigationState,
+    val navigation: EpubReaderNavigationState,
     private val drawerState: DrawerState,
-    private val viewport: EpubViewport,
+    val viewport: EpubViewport,
     private val jumpTrail: EpubJumpTrail,
-    private val visit: EpubOverviewVisit,
+    val visit: EpubOverviewVisit,
     private val browseAway: () -> Unit,
     private val clearPendingTtsRelocationState: (String) -> Unit,
 ) {
     private val chapters get() = epubBook.chapters
+
+    fun overviewJump(page: Int) {
+        navigation.moves.cancel()
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            viewport.jumpInOverview(page)
+        }
+    }
 
     fun navigateToToc(index: Int) {
         navigation.moves.launch(scope) {

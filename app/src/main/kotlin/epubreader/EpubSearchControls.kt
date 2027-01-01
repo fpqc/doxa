@@ -88,7 +88,7 @@ internal fun EpubSearchField(
         }
         if (inlineActions != null) {
             val state = session.state
-            MatchControls(state.currentSearchResultIndex, state.searchResults.size, inlineActions.done, { index ->
+            MatchControls(state.currentSearchResultIndex, state.searchResults.size, inlineActions::done, { index ->
                 keyboard?.hide()
                 manager.clearFocus()
                 inlineActions.preview(index)
@@ -258,13 +258,3 @@ private fun MatchControls(
         }
     }
 }
-
-/** Construct before Scaffold so the large overlay captures one set of UI callbacks. */
-internal class EpubSearchActions(
-    val open: () -> Unit,
-    val collapse: () -> Unit,
-    val preview: (Int) -> Unit,
-    val done: (Int) -> Unit,
-    val visiblePage: () -> Int,
-    val overviewJump: (Int) -> Unit,
-)

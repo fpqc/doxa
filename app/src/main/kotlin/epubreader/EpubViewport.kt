@@ -32,11 +32,16 @@ internal class EpubViewport(
     var showBars by state.showBarsState
     val nativeVerticalTotalPages by state.nativeVerticalTotalPagesState
     private val nativeVerticalLocation by state.nativeVerticalLocationState
-    private val nativeVerticalCurrentPage by state.nativeVerticalCurrentPageState
+    val nativeVerticalCurrentPage by state.nativeVerticalCurrentPageState
     private var lastKnownLocator by state.lastKnownLocatorState
     private var currentChapterIndex by state.currentChapterIndexState
     private var paginatedExplicitNavigationEpoch by state.paginatedExplicitNavigationEpochState
     private var paginatedExplicitNavigationAnchor by state.paginatedExplicitNavigationAnchorState
+
+    suspend fun jumpInOverview(page: Int) {
+        spreads().retarget((paginator as? BookPaginator)?.findChapterIndexForPage(page) ?: -1)
+        paginatedJump.toSpread(bookPageToSpread(page))
+    }
 
     fun overviewPosition(spread: Int): OverviewPagePosition? {
         val book = paginator as? BookPaginator ?: return null
