@@ -637,7 +637,11 @@ class TtsService : MediaSessionService() {
     }
 
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
-        if (!PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return
+        if (!PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) {
+            // Media3 must observe IDLE to retire its card and foreground-service bookkeeping.
+            if (session.player.playbackState == Player.STATE_IDLE) super.onUpdateNotification(session, false)
+            return
+        }
         val hasNotificationPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         val playerState = if (::player.isInitialized) {
@@ -814,8 +818,8 @@ class TtsService : MediaSessionService() {
         stopTtsForeground()
     }
 
-    private fun stopTtsForeground() {
-        if (!foregroundNotificationShown) return
+    private fun stopTtsForeground(includeMediaSession: Boolean = false) {
+        if (!includeMediaSession && !foregroundNotificationShown) return
         try {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } catch (e: Exception) {
@@ -1125,7 +1129,11 @@ class TtsService : MediaSessionService() {
                 playbackManager.localIsPlaying() ||
                     playbackManager.localPlaybackState() == Player.STATE_BUFFERING
             },
-            localPlaybackState = playbackManager::localPlaybackState,
+            localPlaybackState = {
+                // Android sees an idle session while Listen owns playback. Keep the reader cursor.
+                if (PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) playbackManager.localPlaybackState()
+                else Player.STATE_IDLE
+            },
             readerConsumesPlay = {
                 MediaButtonRouting.recordPlaybackService(this, TtsService::class.java)
                 playbackManager.readerConsumesPlay()
@@ -1155,8 +1163,9 @@ class TtsService : MediaSessionService() {
             bookSleepTimer.cancel()
             bookTtsCoordinator.yieldPlayback()
             playbackManager.yieldPlayback()
-            // Keep the resumable cursor, but give the winning player the notification.
-            stopTtsForeground()
+            sessionPlayer.invalidateDirectLocalState()
+            // Media3 can restart foreground playback without the preparing notification.
+            stopTtsForeground(includeMediaSession = true)
             getSystemService(NotificationManager::class.java).cancel(TTS_FOREGROUND_NOTIFICATION_ID)
         }
         logMediaTransport(
