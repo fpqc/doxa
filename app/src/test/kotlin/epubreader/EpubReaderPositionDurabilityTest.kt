@@ -29,22 +29,24 @@ class EpubReaderPositionDurabilityTest {
     @Test
     fun drawerStripAndPickerUseOneCapturePath() {
         val source = readEpubReaderScreenSource()
-        assertTrue(source.contains("::captureLiveReadingPosition, viewModel::switchTab"))
+        val tabs = readSource("epubreader/EpubReaderTabs.kt")
+        assertTrue(tabs.contains("::capture, viewModel::switchTab"))
         assertTrue(source.substringAfter("onTextTabSelected =").substringBefore("onTextTabClosed =")
-            .contains("selectReaderTab(tabBookId)"))
-        assertTrue(source.substringAfter("val textTabStrip:").substringBefore("onClose =")
-            .contains("selectReaderTab(it)"))
-        assertTrue(source.substringAfter("sheets.Present(").contains("selectReaderTab = ::selectReaderTab"))
+            .contains("tabs.select(tabBookId)"))
+        assertTrue(source.substringAfter("val textTabStrip:").substringBefore("val navigationLayers")
+            .contains("tabs.Strip()"))
+        assertTrue(tabs.contains("onSelect = { select(it) }"))
+        assertTrue(source.substringAfter("sheets.Present(").contains("tabs = tabs"))
         val picker = readSource("epubreader/EpubReaderSheets.kt").substringAfter("EpubNewTabSheet(")
             .substringBefore("request(EpubSheet.Font)")
-        assertTrue(picker.contains("selectReaderTab(target)"))
+        assertTrue(picker.contains("tabs.select(target)"))
         assertTrue(picker.contains("newTabSheetState.hide()"))
     }
 
     @Test
     fun tabSwitchDrainsAnnotationsBeforeTakingThePositionAndExitUsesTheSameTracker() {
         val screen = readEpubReaderScreenSource()
-        val capture = screen.substringAfter("suspend fun captureLiveReadingPosition").substringBefore("fun selectReaderTab")
+        val capture = readSource("epubreader/EpubReaderTabs.kt").substringAfter("private suspend fun capture(").substringBefore("fun Strip")
         assertTrue(capture.substringAfter("annotations.capture()", "")
             .substringAfter("viewModel.annotationWrites.drain()", "").contains("pages.capture(reason)"))
         assertTrue(screen.contains("readerExit.request(scope, onNavigateBack) { pages.saveForExit(pageWaitState) }"))

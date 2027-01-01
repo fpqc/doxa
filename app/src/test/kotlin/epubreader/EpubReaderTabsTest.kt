@@ -1,6 +1,9 @@
 package io.github.fpqc.doxa.epubreader
 
 import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.ReaderScreenState
+import io.github.fpqc.doxa.shared.AppReaderSessionState
+import io.github.fpqc.doxa.shared.AppTabState
 import io.github.fpqc.doxa.data.RecentFileItem
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
@@ -11,6 +14,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class EpubReaderTabsTest {
+    @Test fun drawerAndStripExcludeDisabledTabsAndReflowedDocuments() {
+        val books = listOf(RecentFileItem("a", null, FileType.EPUB, "a", 1L))
+        val state = ReaderScreenState(textOpenTabs = books, readerSession = AppReaderSessionState(bookId = "a"))
+        assertEquals(books, state.visibleTextTabs())
+        assertEquals(emptyList<RecentFileItem>(), state.copy(tabState = AppTabState(isEnabled = false)).visibleTextTabs())
+        assertEquals(emptyList<RecentFileItem>(), state.copy(readerSession = AppReaderSessionState(bookId = "b_reflow")).visibleTextTabs())
+    }
+
     @Test fun fallbackMustFinishBeforeSwitch() = runTest {
         val events = mutableListOf<String>()
         val gate = CompletableDeferred<Unit>()

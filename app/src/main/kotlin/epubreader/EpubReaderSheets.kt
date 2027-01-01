@@ -74,7 +74,7 @@ internal class EpubReaderSheets {
         styles: StyleEditor,
         customFonts: List<CustomFontEntity>,
         onImportFonts: (List<Uri>) -> Unit,
-        selectReaderTab: (String, (suspend () -> Unit)?) -> Unit,
+        tabs: EpubReaderTabs,
     ) {
         val context = LocalContext.current
         (request(EpubSheet.Speech) ?: request(EpubSheet.SpeechFromTools))?.let { speech ->
@@ -145,7 +145,7 @@ internal class EpubReaderSheets {
                 uiState.rawLibraryFiles, uiState.textOpenTabIds, uiState.usePdfFileNameAsDisplayName,
                 newTabSheetState, dismiss = picker::dismiss,
             ) { target ->
-                selectReaderTab(target) {
+                tabs.select(target) {
                     newTabSheetState.hide()
                     picker.dismiss()
                 }

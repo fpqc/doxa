@@ -89,8 +89,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.util.UnstableApi
 import io.github.fpqc.doxa.MainViewModel
 import io.github.fpqc.doxa.R
-import io.github.fpqc.doxa.cardTitle
-import io.github.fpqc.doxa.shared.isDerivedReflowBookId
 import io.github.fpqc.doxa.ReaderBrightnessEffect
 import io.github.fpqc.doxa.ReaderScreenOrientationEffect
 import io.github.fpqc.doxa.RenderMode
@@ -409,9 +407,6 @@ internal fun EpubReaderHost(
             if (motionPolicy.animationsEnabled) drawerState.open() else drawerState.snapTo(DrawerValue.Open)
         }
     }
-    // A reflowed PDF is a reading mode of a fixed-layout document, not a book of its own: neither
-    // the drawer nor the tab strip may offer or own a text tab while one is open.
-    val reflowSession = uiState.selectedBookId?.isDerivedReflowBookId() == true
     val showBarsState = renderState.showBarsState
     var showBars by showBarsState
     val chapters = remember(epubBook.chapters) { epubBook.chapters }
@@ -545,17 +540,7 @@ internal fun EpubReaderHost(
     }
 
     val pages = EpubPageTracking(viewport, bookPosition, navigation, epubBook, locatorConverter)
-    suspend fun captureLiveReadingPosition(reason: String) {
-        annotations.capture()
-        viewModel.annotationWrites.drain()
-        pages.capture(reason)
-    }
-
-    fun selectReaderTab(target: String, dismissPicker: (suspend () -> Unit)? = null) {
-        scope.launch {
-            switchReaderTab(uiState.selectedBookId, target, ::captureLiveReadingPosition, viewModel::switchTab, dismissPicker)
-        }
-    }
+    val tabs = EpubReaderTabs(scope, uiState, viewModel, annotations, pages, sheets)
 
     val syncController = speechSession.sync
     val speechSurface = EpubSpeechSurface(
@@ -763,8 +748,7 @@ internal fun EpubReaderHost(
         )
     }
 
-    val showTextTabs = !searchState.isSearchActive && uiState.isTabsEnabled &&
-        uiState.textOpenTabs.isNotEmpty() && !reflowSession
+    val showTextTabs = tabs.visible.isNotEmpty() && !searchState.isSearchActive
     val matches = searchState.matchPlacement(
         configuration.screenWidthDp.dp, configuration.screenHeightDp.dp, density.fontScale, pageOverviewOpen,
     )
@@ -888,11 +872,11 @@ internal fun EpubReaderHost(
                 } else null,
                 renderMode = currentRenderMode,
                 readerMotionPolicy = motionPolicy,
-                textTabs = if (uiState.isTabsEnabled && !reflowSession) uiState.textOpenTabs else emptyList(),
+                textTabs = tabs.visible,
                 activeTextTabBookId = uiState.activeTextTabBookId,
                 useFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
                 onTextTabSelected = { tabBookId ->
-                    selectReaderTab(tabBookId)
+                    tabs.select(tabBookId)
                     scope.launch { drawerState.close() }
                 },
                 onTextTabClosed = { tabBookId -> viewModel.closeTab(tabBookId) },
@@ -900,28 +884,8 @@ internal fun EpubReaderHost(
             )
         }
     ) {
-        // Only the reflow reader's own tab set, and never for a reflow view (see reflowSession).
         val textTabStrip: (@Composable () -> Unit)? = if (showTextTabs) {
-            {
-                io.github.fpqc.doxa.shared.ui.SharedReaderTabStrip(
-                    tabs = remember(uiState.textOpenTabs, uiState.usePdfFileNameAsDisplayName) {
-                        uiState.textOpenTabs.map { tab ->
-                            io.github.fpqc.doxa.shared.ui.SharedReaderTab(
-                                bookId = tab.bookId,
-                                title = tab.cardTitle(uiState.usePdfFileNameAsDisplayName),
-                            )
-                        }
-                    },
-                    activeBookId = uiState.activeTextTabBookId,
-                    onSelect = { selectReaderTab(it) },
-                    onClose = { tabBookId -> viewModel.closeTab(tabBookId) },
-                    onNewTab = { sheets.open(EpubSheet.NewTab) },
-                    // The bar already paints the chrome surface; a second fill would stack.
-                    onSurface = true,
-                    newTabContentDescription = stringResource(R.string.content_desc_new_tab),
-                    closeTabContentDescription = stringResource(R.string.close_tab),
-                )
-            }
+            { tabs.Strip() }
         } else null
 
         val navigationLayers: @Composable BoxScope.(androidx.compose.ui.unit.Dp) -> Unit = { sliderBottomPadding ->
@@ -1229,7 +1193,7 @@ internal fun EpubReaderHost(
             uiState, viewModel, uiState.selectedBookId ?: stableBookId, epubBook.title, annotations,
             prefs, currentRenderMode == RenderMode.PAGINATED, ttsController, speechState,
             dictTools, highlightPalette,
-            styles, customFonts, onImportFonts, selectReaderTab = ::selectReaderTab,
+            styles, customFonts, onImportFonts, tabs = tabs,
         )
     }
 }

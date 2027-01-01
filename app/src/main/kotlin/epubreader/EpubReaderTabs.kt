@@ -9,7 +9,13 @@ import androidx.compose.material3.SheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
+import io.github.fpqc.doxa.MainViewModel
 import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.ReaderScreenState
+import io.github.fpqc.doxa.shared.ui.SharedReaderTab
+import io.github.fpqc.doxa.shared.ui.SharedReaderTabStrip
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import io.github.fpqc.doxa.cardTitle
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.shared.ReaderTabKind
@@ -67,6 +73,50 @@ internal fun EpubNewTabSheet(
             emptyMessage = stringResource(R.string.msg_no_other_books_found),
             candidates = candidates,
             onPick = pick,
+        )
+    }
+}
+
+// A reflowed PDF still belongs to its fixed-layout tab. The drawer and strip share this rule.
+internal fun ReaderScreenState.visibleTextTabs(): List<RecentFileItem> =
+    if (isTabsEnabled && selectedBookId?.isDerivedReflowBookId() != true) textOpenTabs else emptyList()
+
+internal class EpubReaderTabs(
+    private val scope: CoroutineScope,
+    private val state: ReaderScreenState,
+    private val viewModel: MainViewModel,
+    private val annotations: AnnotationSession,
+    private val pages: EpubPageTracking,
+    private val sheets: EpubReaderSheets,
+) {
+    val visible = state.visibleTextTabs()
+
+    fun select(target: String, dismissPicker: (suspend () -> Unit)? = null) {
+        scope.launch {
+            switchReaderTab(state.selectedBookId, target, ::capture, viewModel::switchTab, dismissPicker)
+        }
+    }
+
+    private suspend fun capture(reason: String) {
+        annotations.capture()
+        viewModel.annotationWrites.drain()
+        pages.capture(reason)
+    }
+
+    @Composable
+    fun Strip() {
+        val useFileName = state.usePdfFileNameAsDisplayName
+        SharedReaderTabStrip(
+            tabs = remember(visible, useFileName) {
+                visible.map { SharedReaderTab(bookId = it.bookId, title = it.cardTitle(useFileName)) }
+            },
+            activeBookId = state.activeTextTabBookId,
+            onSelect = { select(it) },
+            onClose = viewModel::closeTab,
+            onNewTab = { sheets.open(EpubSheet.NewTab) },
+            onSurface = true,
+            newTabContentDescription = stringResource(R.string.content_desc_new_tab),
+            closeTabContentDescription = stringResource(R.string.close_tab),
         )
     }
 }
