@@ -1,6 +1,10 @@
 package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
+import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.tts.TaskRemovalResume
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -21,12 +25,64 @@ internal class EpubSpeechSurface(
     private val speechSession: EpubSpeechSession,
     private val speechFollow: EpubSpeechFollow,
     speech: State<TtsState>,
+    private val title: String,
     val lifecycle: Lifecycle,
     private val context: Context,
 ) {
     private val ttsState by speech
     private val syncSpeechOnTurn by speechFollow.syncState
     private val nativeVerticalLocation by viewport.state.nativeVerticalLocationState
+
+    val ownsPlayback get() = ttsState.isReaderSpeechFor(speechSession.bookId, title)
+    val followingCurrentBook get() = speechFollow.follows && ownsPlayback
+    val sessionActive get() = (ttsState.currentText != null || ttsState.isLoading) && ttsState.playbackSource == "READER"
+
+    @Composable
+    fun TrackDetachment() {
+        val book = speechSession.bookId
+        val follows = speechFollow.follows
+        val owned = ownsPlayback
+        LaunchedEffect(book, follows, owned) {
+            if (owned) TaskRemovalResume.detachedBook = if (follows) null else book
+        }
+    }
+
+    fun browseAway() {
+        viewport.sectionJump = null
+        speechFollow.browse(ownsPlayback)
+    }
+
+    fun takeViewport() {
+        navigation.moves.cancel()
+        search.interrupt()
+        browseAway()
+    }
+
+    fun cancelRelocation() {
+        speechFollow.cancel()
+        navigation.clearPositionNavigation()
+        browseAway()
+    }
+
+    fun changeSync(enabled: Boolean, applySync: (SyncEvent) -> Unit) {
+        speechFollow.sync(enabled)
+        saveReadAloudSync(context, enabled)
+        Toast.makeText(
+            context,
+            when {
+                !enabled -> R.string.tts_sync_disabled
+                viewport.currentRenderMode == RenderMode.VERTICAL_SCROLL -> R.string.tts_sync_scroll_enabled
+                else -> R.string.tts_sync_enabled
+            },
+            if (enabled) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
+        ).show()
+        if (enabled) {
+            applySync(SyncEvent.Enable(ownsPlayback && !ttsState.sessionEndedByStop, ttsState.isPlaying || ttsState.isLoading))
+        } else {
+            if (speechSession.sync.state.phase is SyncPhase.Turning) ReaderSpeechRequests.invalidate()
+            applySync(SyncEvent.Disable)
+        }
+    }
 
     fun readerVisible() = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
         (context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
@@ -48,7 +104,7 @@ internal class EpubSpeechSurface(
     }
 
     @Composable
-    fun Observe(ttsController: TtsController, title: String, applySync: (SyncEvent) -> Unit) {
+    fun Observe(ttsController: TtsController, applySync: (SyncEvent) -> Unit) {
         val syncController = speechSession.sync
         val bookId = speechSession.bookId
         val paginatedPagerState = viewport.paginatedPagerState
@@ -71,7 +127,7 @@ internal class EpubSpeechSurface(
         )
 
         TtsHighlightHandler(
-            follow = speechFollow.followsPages(viewport.showBars) && ttsState.isReaderSpeechFor(bookId, title),
+            follow = speechFollow.followsPages(viewport.showBars) && ownsPlayback,
             beforeFollow = follow@{ target ->
                 val from = paginatedPagerState.currentPage
                 val book = paginator as? BookPaginator ?: return@follow true

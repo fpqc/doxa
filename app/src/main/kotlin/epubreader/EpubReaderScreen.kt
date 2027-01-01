@@ -36,7 +36,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.net.Uri
 import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
@@ -488,51 +487,27 @@ internal fun EpubReaderHost(
         }
     }
 
-    fun isActiveReaderTtsForCurrentBook(): Boolean = ttsState.isReaderSpeechFor(bookId, epubBook.title)
+    val speechSurface = EpubSpeechSurface(
+        viewport, navigation, search, speechSession, speechFollow, speechState, epubBook.title,
+        LocalLifecycleOwner.current.lifecycle, context,
+    )
 
     val speechTracking = remember(speechSession, speechFollow, epubBook, locatorConverter, bookPosition) {
         EpubSpeechTracking(speechSession, speechFollow, epubBook, locatorConverter, bookPosition)
     }
 
-    fun browseAway() {
-        viewport.sectionJump = null
-        speechFollow.browse(isActiveReaderTtsForCurrentBook())
-    }
-
-    val followsSpeech = speechFollow.follows
-    androidx.compose.runtime.LaunchedEffect(bookId, followsSpeech, ttsState.bookId, ttsState.playbackSource) {
-        if (isActiveReaderTtsForCurrentBook()) {
-            io.github.fpqc.doxa.tts.TaskRemovalResume.detachedBook = if (followsSpeech) null else bookId
-        }
-    }
-    fun takeViewport() {
-        navigation.moves.cancel()
-        search.interrupt()
-        browseAway()
-    }
+    speechSurface.TrackDetachment()
     fun manualBrowse() {
         if (!pageOverviewOpen) visit.historyVisit.dismiss()
-        takeViewport()
+        speechSurface.takeViewport()
     }
     val latestBrowseAway by rememberSpeechCallback(::manualBrowse)
-
-    fun clearPendingTtsRelocationState(reason: String) {
-        Timber.tag("TTS_CHAPTER_CHANGE_DIAG").d("Clearing pending TTS relocation state. reason=%s", reason)
-        speechFollow.cancel()
-        navigation.clearPositionNavigation()
-        browseAway()
-    }
 
     val pages = EpubPageTracking(viewport, bookPosition, navigation, epubBook, locatorConverter)
     val pendingTab = remember(bookId, scope) { PendingTabChange(scope) }
     val tabs = EpubReaderTabs(pendingTab, uiState, viewModel, annotations, pages, sheets)
 
     val syncController = speechSession.sync
-    val speechSurface = EpubSpeechSurface(
-        viewport, navigation, search, speechSession, speechFollow, speechState,
-        LocalLifecycleOwner.current.lifecycle, context,
-    )
-
     BindSpeechProjection(bookId, paginator as? BookPaginator, speechBook, replacements.speech)
 
     val speechStarts = EpubSpeechStarts(
@@ -553,7 +528,7 @@ internal fun EpubReaderHost(
 
     val permissionStart = speechSession.permission
     val requestSpeechPermission = rememberSpeechPermissionRequest(permissionStart) {
-        isActiveReaderTtsForCurrentBook() && !ttsState.sessionEndedByStop && !ttsState.sessionFinished
+        speechSurface.ownsPlayback && !ttsState.sessionEndedByStop && !ttsState.sessionFinished
     }
 
     fun startTtsFromSelectionPaginated(
@@ -593,7 +568,7 @@ internal fun EpubReaderHost(
 
     val turnReaderPage = turns.pageAction(viewport, navigation, prefs, motionPolicy)
 
-    speechSurface.Observe(ttsController, epubBook.title, applySync)
+    speechSurface.Observe(ttsController, applySync)
 
     val narration = rememberEpubNarration(
         bookId, epubBook, uiState.selectedEpubUri, paginatorState, currentChapterIndexState,
@@ -616,7 +591,7 @@ internal fun EpubReaderHost(
     ReaderPositionEffects(
         speechSurface.lifecycle, scope,
         ReaderLifecycleActions(
-            followsSpeech = followsSpeech && isActiveReaderTtsForCurrentBook(),
+            followsSpeech = speechSurface.followingCurrentBook,
             flush = pages::flush,
             saveSpeech = { reason -> speechTracking.save(layoutSession, reason) },
             locateSpeech = speechFollow::resume,
@@ -650,7 +625,7 @@ internal fun EpubReaderHost(
 
     val jumps = EpubBookJumps(
         scope, epubBook, locatorConverter, navigation, drawerState, viewport,
-        jumpTrail, visit, ::browseAway, ::clearPendingTtsRelocationState,
+        jumpTrail, visit, speechSurface,
     )
 
     val searchActions = EpubSearchActions(search, jumps, keyboardController, focusManager)
@@ -687,33 +662,9 @@ internal fun EpubReaderHost(
         }
     }
 
-    io.github.fpqc.doxa.ReadAloudSurface(ttsState.isPlaying && isActiveReaderTtsForCurrentBook())
+    io.github.fpqc.doxa.ReadAloudSurface(ttsState.isPlaying && speechSurface.ownsPlayback)
 
-    // Read-aloud entry point, built once for both reading modes. Hoisted out of the page chrome
-    // on purpose: that code lives in lambdas that already sit at the JVM method-size ceiling and
-    // close to the 255-argument dex cap, and an inline copy of the permission dance costs both.
-    // One copy also keeps the horizontal and vertical modes from drifting apart.
-    val isTtsSessionActive =
-        (ttsState.currentText != null || ttsState.isLoading) && ttsState.playbackSource == "READER"
-    val changePageSync: (Boolean) -> Unit = { enabled ->
-        speechFollow.sync(enabled)
-        saveReadAloudSync(context, enabled)
-        Toast.makeText(
-            context,
-            when {
-                !enabled -> R.string.tts_sync_disabled
-                currentRenderMode == RenderMode.VERTICAL_SCROLL -> R.string.tts_sync_scroll_enabled
-                else -> R.string.tts_sync_enabled
-            },
-            if (enabled) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
-        ).show()
-        if (enabled) {
-            applySync(SyncEvent.Enable(isActiveReaderTtsForCurrentBook() && !ttsState.sessionEndedByStop, ttsState.isPlaying || ttsState.isLoading))
-        } else {
-            if (syncController.state.phase is SyncPhase.Turning) ReaderSpeechRequests.invalidate()
-            applySync(SyncEvent.Disable)
-        }
-    }
+    val isTtsSessionActive = speechSurface.sessionActive
     val onToggleReadAloud: () -> Unit = {
         if (isTtsSessionActive || syncController.state.phase is SyncPhase.Starting) {
             applySync(SyncEvent.Stop)
@@ -784,7 +735,7 @@ internal fun EpubReaderHost(
             isDarkTheme = paper.dark,
             currentChapterInPaginatedMode = { currentChapterInPaginatedMode },
             ttsState = ttsState, liveSpeech = liveSpeech,
-            highlightWords = highlightWords && isActiveReaderTtsForCurrentBook() &&
+            highlightWords = highlightWords && speechSurface.ownsPlayback &&
                 narration?.active != true && !ttsState.sessionFinished && !ttsState.sessionEndedByStop,
             mediaOverlayFragment = narration?.projection?.fragment,
             viewport = viewport,
@@ -813,7 +764,7 @@ internal fun EpubReaderHost(
                 }
             },
             onOverviewPageSelected = if (pageOverviewOpen) { spread ->
-                if (spread != paginatedPagerState.currentPage) takeViewport()
+                if (spread != paginatedPagerState.currentPage) speechSurface.takeViewport()
                 if (searchState.isSearchActive) {
                     keyboardController?.hide()
                     focusManager.clearFocus()
@@ -827,7 +778,7 @@ internal fun EpubReaderHost(
                 } else selectOverviewPage(spread)
             } else null,
             turnReaderPage = { turnReaderPage(it, true) },
-            onSyncToChunk = if (syncSpeechOnTurn && isTtsSessionActive && isActiveReaderTtsForCurrentBook()) {
+            onSyncToChunk = if (syncSpeechOnTurn && isTtsSessionActive && speechSurface.ownsPlayback) {
                 { cfi, offset, chapter -> startTtsFromSelectionPaginated(cfi, offset, chapter, wholeChunk = true) }
             } else null,
             startTtsFromSelectionPaginated = { cfi, offset, chapter -> startTtsFromSelectionPaginated(cfi, offset, chapter) },
@@ -877,7 +828,7 @@ internal fun EpubReaderHost(
             EpubFootnoteNavigationSheet(jumps, effectiveBg, effectiveText)
 
             EpubReaderPageSliderLayer(
-                slider, jumps, paginatedJump, search, searchActions, scope, ::takeViewport, openChapters,
+                slider, jumps, paginatedJump, search, searchActions, scope, speechSurface::takeViewport, openChapters,
                 pageOverviewOpen, epubSliderChromeVisible, countingProgress, rsvpPages,
                 markers.origin, markers.history, markers.bookmarks, sliderBottomPadding, floatingPageInfo,
                 prefs.pageInfoPosition, pageInfoBarHeight, effectiveBg, effectiveText, motionPolicy,
@@ -1070,7 +1021,7 @@ internal fun EpubReaderHost(
                     narration,
                     searchState.isSearchActive || navigation.showFormatAdjustmentBars,
                     nativeVerticalLocationState,
-                    onSyncChange = changePageSync,
+                    onSyncChange = { speechSurface.changeSync(it, applySync) },
                     applySync = applySync,
                     openSettings = { sheets.open(EpubSheet.Speech) },
                 )

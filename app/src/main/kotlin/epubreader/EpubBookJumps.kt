@@ -27,8 +27,7 @@ internal class EpubBookJumps(
     val viewport: EpubViewport,
     private val jumpTrail: EpubJumpTrail,
     val visit: EpubOverviewVisit,
-    private val browseAway: () -> Unit,
-    private val clearPendingTtsRelocationState: (String) -> Unit,
+    private val speech: EpubSpeechSurface,
 ) {
     private val chapters get() = epubBook.chapters
 
@@ -111,7 +110,7 @@ internal class EpubBookJumps(
         target: SharedReaderLocator?,
         currentLocator: SharedReaderLocator? = viewport.currentEpubJumpLocator()
     ) {
-        if (target != null && target != currentLocator) browseAway()
+        if (target != null && target != currentLocator) speech.browseAway()
         jumpTrail.record(currentLocator, target, chapters.size, visit.historyVisit, visit::jumpPreview)
     }
 
@@ -124,7 +123,7 @@ internal class EpubBookJumps(
             if (image == null && paged && book?.findChapterIndexForPage(viewport.currentSpreadFirstBookPage()) == index) return@launch
             if (image != null && !paged) {
                 recordEpubJump(chapterStartJumpLocator(index))
-                clearPendingTtsRelocationState("sidebar_image_vertical")
+                speech.cancelRelocation()
             }
             if (paged && book != null) beginToc()
             val target = resolve {
@@ -156,7 +155,7 @@ internal class EpubBookJumps(
             val chapterIndex = jump.chapter
             when (val mode = viewport.currentRenderMode) {
                 RenderMode.VERTICAL_SCROLL -> {
-                    clearPendingTtsRelocationState("epub_jump_history")
+                    speech.cancelRelocation()
                     val landing = resolve { jump.nativeVertical(viewport.nativeVerticalTotalPages) }
                     if (source !== viewport.paginator || mode != viewport.currentRenderMode) return@launch
                     viewport.land(this, mode, chapterIndex, landing.page, landing.locator)
