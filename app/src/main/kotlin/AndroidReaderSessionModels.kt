@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa
 
 import android.net.Uri
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.updateAndGet
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.epub.CalibreBundleResult
 import io.github.fpqc.doxa.epub.EpubBook
@@ -43,8 +45,51 @@ internal fun androidReaderSessionRestoreAction(
     },
 )
 
+private fun ReaderScreenState.nextReaderOpenId(): Long = readerOpenId + 1
+
+/** Supersede pending work but leave the old page visible until a seamless switch is ready. */
+internal fun ReaderScreenState.reserveReaderOpen(): ReaderScreenState = copy(readerOpenId = nextReaderOpenId())
+
+internal fun ReaderScreenState.canStartReaderRestore(expected: Long): Boolean =
+    readerOpenId == expected && selectedBookId == null && selectedPdfUri == null && selectedEpubUri == null
+
+/** Recheck on every CAS retry. A rejected restore must never borrow the winning request's ID. */
+internal fun MutableStateFlow<ReaderScreenState>.startReaderRestore(
+    expected: Long,
+    item: RecentFileItem,
+    uri: Uri,
+    resume: SourceResume? = null,
+): Long? = updateAndGet { current ->
+    if (!current.canStartReaderRestore(expected)) return null
+    val fixed = item.type in PDF_VIEWER_FILE_TYPES
+    val opening = startReaderSession(current, item.bookId, item.type)
+    val session = if (fixed) markReaderSessionReady(opening, item.bookId) else opening
+    session.copy(
+        selectedPdfUri = if (fixed) uri else null,
+        selectedEpubBook = null,
+        selectedEpubUri = if (fixed) null else uri,
+        initialLocator = if (fixed) null else resume?.locator,
+        initialCfi = if (fixed) null else resume?.cfi,
+        initialBookmarksJson = item.bookmarksJson,
+        initialHighlightsJson = if (fixed) null else item.highlightsJson,
+        initialPageInBook = if (fixed) item.lastPage else null,
+        initialPageInBookIsExplicit = false,
+        isOpeningFromTtsNotification = false,
+    )
+}.readerOpenId
+
+internal fun MutableStateFlow<ReaderScreenState>.startReaderRecovery(
+    expected: Long,
+    bookId: String,
+    type: FileType,
+    uri: Uri,
+): Long? = updateAndGet { current ->
+    if (!current.isCurrentOpen(expected, bookId) || current.selectedEpubUri != uri) return null
+    startReaderSession(current, bookId, type)
+}.readerOpenId
+
 internal fun closeReaderSession(current: ReaderScreenState): ReaderScreenState =
-    current.withReaderSessionState(ReaderSessionOrchestrator.close(current.readerSession)).copy(readerOpenId = current.readerOpenId + 1)
+    current.withReaderSessionState(ReaderSessionOrchestrator.close(current.readerSession)).copy(readerOpenId = current.nextReaderOpenId())
 
 internal fun startReaderSession(
     current: ReaderScreenState,
@@ -59,7 +104,7 @@ internal fun startReaderSession(
             current.selectedPdfUri?.toString() ?: current.selectedEpubUri?.toString().orEmpty(),
         ),
     ),
-).copy(librarySearchDeepLink = null, readerOpenId = current.readerOpenId + 1)
+).copy(librarySearchDeepLink = null, readerOpenId = current.nextReaderOpenId())
 
 internal fun ReaderScreenState.isCurrentOpen(request: Long, bookId: String): Boolean =
     readerOpenId == request && selectedBookId == bookId

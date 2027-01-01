@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa
 
+import android.net.Uri
+import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.data.BookTagCrossRef
 import io.github.fpqc.doxa.data.RecentFileItem
@@ -380,6 +383,52 @@ class AndroidLibraryProjectionAdapterTest {
         assertEquals("current", retry.failReflowOpen(retry.readerOpenId, "a", "current").errorMessage)
         val closed = closeReaderSession(retry)
         assertTrue(closed === closed.completeReflowOpen(retry.readerOpenId, "a", old))
+    }
+
+    @Test
+    fun `seamless reservation invalidates old work without dropping the visible book`() {
+        val book = EpubBook("old.epub", "Old", "", "en", null)
+        val first = startReaderSession(ReaderScreenState(), "a", FileType.EPUB)
+        val visible = first.completeReflowOpen(first.readerOpenId, "a", book)
+        val reserved = visible.reserveReaderOpen()
+        assertEquals(visible.copy(readerOpenId = first.readerOpenId + 1), reserved)
+        assertTrue(reserved === reserved.failReflowOpen(first.readerOpenId, "a", "late"))
+    }
+
+    @Test
+    fun `stale startup cannot steal a request even after the other reader closed`() {
+        val state = MutableStateFlow(ReaderScreenState())
+        val expected = state.value.readerOpenId
+        val uri = mockk<Uri>()
+        val item = recentFile("a")
+        val accepted = state.startReaderRestore(expected, item, uri)
+        assertEquals(expected + 1, accepted)
+        assertEquals(uri, state.value.selectedEpubUri)
+        assertTrue(state.value.isLoading)
+        assertEquals(null, state.startReaderRestore(expected, item, uri))
+        val closed = closeReaderSession(state.value).copy(selectedEpubUri = null)
+        state.value = closed
+        val pdf = item.copy(type = FileType.PDF, lastPage = 17)
+        assertEquals(null, state.startReaderRestore(expected, pdf, uri))
+        assertTrue(state.value === closed)
+        assertEquals(closed.readerOpenId + 1, state.startReaderRestore(closed.readerOpenId, pdf, uri))
+        assertEquals(uri, state.value.selectedPdfUri)
+        assertEquals(17, state.value.initialPageInBook)
+        assertEquals(false, state.value.isLoading)
+    }
+
+    @Test
+    fun `recovery must own both the request and the selected source`() {
+        val uri = mockk<Uri>()
+        val opening = startReaderSession(ReaderScreenState(), "a", FileType.EPUB).copy(selectedEpubUri = uri)
+        val state = MutableStateFlow(opening)
+        val request = opening.readerOpenId
+        assertEquals(null, state.startReaderRecovery(request, "a", FileType.EPUB, mockk<Uri>()))
+        assertTrue(state.value === opening)
+        assertEquals(request + 1, state.startReaderRecovery(request, "a", FileType.EPUB, uri))
+        val winner = state.value
+        assertEquals(null, state.startReaderRecovery(request, "a", FileType.EPUB, uri))
+        assertTrue(state.value === winner)
     }
 
     private fun recentFile(

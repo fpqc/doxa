@@ -1619,9 +1619,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
         viewModelScope.launch {
             val item = bookStore.getFileForReading(restoreBookId)
-            val latest = _internalState.value
-            if (latest.readerOpenId != currentState.readerOpenId || latest.selectedBookId != null ||
-                latest.selectedPdfUri != null || latest.selectedEpubUri != null) return@launch
+            if (!_internalState.value.canStartReaderRestore(currentState.readerOpenId)) return@launch
             val restoreUri = item?.getUri()
             val restoreAction = androidReaderSessionRestoreAction(
                 restoreBookId,
@@ -1645,51 +1643,16 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
             when {
                 item.type in PDF_VIEWER_FILE_TYPES -> {
-                    _internalState.update { state ->
-                        if (state.selectedBookId != null || state.selectedPdfUri != null || state.selectedEpubUri != null) {
-                            state
-                        } else {
-                            markReaderSessionReady(
-                                startReaderSession(state, item.bookId, item.type),
-                                item.bookId,
-                            ).copy(
-                                selectedPdfUri = restoreUri,
-                                selectedEpubBook = null,
-                                selectedEpubUri = null,
-                                initialLocator = null,
-                                initialCfi = null,
-                                initialBookmarksJson = item.bookmarksJson,
-                                initialHighlightsJson = null,
-                                initialPageInBook = item.lastPage,
-                                initialPageInBookIsExplicit = false,
-                                isOpeningFromTtsNotification = false
-                            )
-                        }
-                    }
+                    _internalState.startReaderRestore(currentState.readerOpenId, item, restoreUri) ?: return@launch
                     persistReaderSession(item.bookId, item.type)
                     Timber.tag("ReaderRestore").i("Restored reader session for ${item.bookId} (${item.type}).")
                 }
                 item.type in EPUB_READER_FILE_TYPES -> {
                     val resume = io.github.fpqc.doxa.tts.TaskRemovalResume.take(appContext, item) ?: SourceResume.read(item)
 
-                    val request = _internalState.updateAndGet { state ->
-                        if (state.selectedBookId != null || state.selectedPdfUri != null || state.selectedEpubUri != null) {
-                            state
-                        } else {
-                            startReaderSession(state, item.bookId, item.type).copy(
-                                selectedPdfUri = null,
-                                selectedEpubBook = null,
-                                selectedEpubUri = restoreUri,
-                                initialLocator = resume?.locator,
-                                initialCfi = resume?.cfi,
-                                initialBookmarksJson = item.bookmarksJson,
-                                initialHighlightsJson = item.highlightsJson,
-                                initialPageInBook = null,
-                                initialPageInBookIsExplicit = false,
-                                isOpeningFromTtsNotification = false
-                            )
-                        }
-                    }.readerOpenId
+                    val request = _internalState.startReaderRestore(
+                        currentState.readerOpenId, item, restoreUri, resume,
+                    ) ?: return@launch
 
                     runCatching {
                         reflowOpener.open(item.type, item.bookId, item.displayName, restoreUri)
@@ -1750,13 +1713,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     return@withLock
                 }
 
-                val request = _internalState.updateAndGet {
-                    if (it.isCurrentOpen(state.readerOpenId, bookId) && it.selectedEpubUri == uri) {
-                        startReaderSession(it, bookId, type)
-                    } else {
-                        it
-                    }
-                }.readerOpenId
+                val request = _internalState.startReaderRecovery(state.readerOpenId, bookId, type, uri)
+                    ?: return@withLock
 
                 runCatching {
                     val item = bookStore.getFileByBookId(bookId)
@@ -3585,7 +3543,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 .d("Starting seamless switch to ${item.bookId}, position: $syncPosition")
 
             // Keep the old page visible until the replacement is ready.
-            var request = _internalState.updateAndGet { it.copy(readerOpenId = it.readerOpenId + 1) }.readerOpenId
+            var request = _internalState.updateAndGet { it.reserveReaderOpen() }.readerOpenId
             // Callers hand us summary-projected items, which never carry
             // bookmarks/highlights; pull the full row so the seamlessly
             // opened reader starts with its saved state.
