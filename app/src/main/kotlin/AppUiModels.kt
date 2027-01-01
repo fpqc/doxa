@@ -113,8 +113,6 @@ data class ReaderScreenState(
     val isAddingBooksToShelf: Boolean get() = shelfState.isAddingBooks
     val showCreateShelfDialog: Boolean get() = shelfState.showCreateDialog
     val createShelfSelectedBookIds: Set<String> get() = shelfState.createShelfBookIds
-    val showRenameShelfDialogFor: String? get() = shelfState.renameDialogShelfId
-    val showDeleteShelfDialogFor: String? get() = shelfState.deleteDialogShelfId
     val addBooksSource: AddBooksSource get() = shelfState.addBooksSource
     val booksSelectedForAdding: Set<String> get() = shelfState.selectedBookIdsForAdding
     val pinnedHomeBookIds: Set<String> get() = pinState.homeBookIds

@@ -95,32 +95,17 @@ internal class LibraryShelves(
         }
     }
 
-    private fun dismissRenameShelfDialog() {
-        applyShelf(AppShelfAction.RenameDialogChanged(null))
-    }
-
-    private fun dismissDeleteShelfDialog() {
-        applyShelf(AppShelfAction.DeleteDialogChanged(null))
-    }
-
     fun renameShelf(shelfId: String, newName: String) {
         val cleanName = SharedLibraryEditor.cleanShelfName(newName)
-        if (!SharedLibraryEditor.canMutateShelf(shelfId) || cleanName == null) {
-            dismissRenameShelfDialog()
-            return
-        }
+        if (!SharedLibraryEditor.canMutateShelf(shelfId) || cleanName == null) return
         scope.launch {
             mutations.renameShelf(shelfId, cleanName)
             applyShelf(AppShelfAction.ShelfRenameCompleted(shelfId), persist = true)
-            dismissRenameShelfDialog()
         }
     }
 
     fun deleteShelf(shelfId: String) {
-        if (!SharedLibraryEditor.canMutateShelf(shelfId)) {
-            dismissDeleteShelfDialog()
-            return
-        }
+        if (!SharedLibraryEditor.canMutateShelf(shelfId)) return
         scope.launch {
             applyShelf(AppShelfAction.ShelfDeleted, persist = true)
             mutations.deleteShelf(shelfId)
