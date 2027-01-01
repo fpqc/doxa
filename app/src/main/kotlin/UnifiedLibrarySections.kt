@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -90,27 +89,6 @@ internal fun UnifiedFoldersSection(
             isLoading = isLoading,
         )
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun UnifiedLibraryControlsSheet(currentFilter: UnifiedLibraryFilter, currentSortOrder: SortOrder, onFilterChanged: (UnifiedLibraryFilter) -> Unit, onSortChanged: (SortOrder) -> Unit, onAdvancedFiltersClick: () -> Unit, onDismiss: () -> Unit) {
-    io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedLibraryControlsSheet(
-        currentFilter = currentFilter,
-        currentSortOrder = currentSortOrder,
-        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedControlsStrings(
-            title = stringResource(R.string.unified_library_sort_filter),
-            readStatus = stringResource(R.string.filter_read_status),
-            sort = stringResource(R.string.content_desc_sort),
-            advancedFilters = stringResource(R.string.filter_library),
-            filterLabels = UnifiedLibraryFilter.entries.associateWith { stringResource(it.labelRes) },
-            sortLabels = SortOrder.entries.associateWith { stringResource(it.labelRes) },
-        ),
-        onFilterChanged = onFilterChanged,
-        onSortChanged = onSortChanged,
-        onAdvancedFilters = onAdvancedFiltersClick,
-        onDismiss = onDismiss,
-    )
 }
 
 @Composable

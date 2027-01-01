@@ -1526,7 +1526,6 @@
     <string name="unified_library_search_books">بحث</string>
     <string name="unified_library_grid_view">عرض شبكي</string>
     <string name="unified_library_list_view">عرض قائمة</string>
-    <string name="unified_library_sort_filter">فرز وتصفية</string>
     <string name="unified_library_account">الحساب</string>
     <string name="unified_library_signed_out">لم يتم تسجيل الدخول</string>
     <string name="unified_library_manage_account">الحساب والمزامنة</string>

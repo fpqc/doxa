@@ -1523,7 +1523,6 @@
     <string name="unified_library_search_books">Пошук</string>
     <string name="unified_library_grid_view">Сітка</string>
     <string name="unified_library_list_view">Список</string>
-    <string name="unified_library_sort_filter">Сортування та фільтри</string>
     <string name="unified_library_account">Обліковий запис</string>
     <string name="unified_library_signed_out">Не виконано входу</string>
     <string name="unified_library_manage_account">Обліковий запис і синхронізація</string>

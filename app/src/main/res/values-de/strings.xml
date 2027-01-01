@@ -1524,7 +1524,6 @@
     <string name="unified_library_search_books">Suchen</string>
     <string name="unified_library_grid_view">Rasteransicht</string>
     <string name="unified_library_list_view">Listenansicht</string>
-    <string name="unified_library_sort_filter">Sortieren und filtern</string>
     <string name="unified_library_account">Konto</string>
     <string name="unified_library_signed_out">Nicht angemeldet</string>
     <string name="unified_library_manage_account">Konto &amp; Synchronisierung</string>

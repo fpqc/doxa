@@ -1521,7 +1521,6 @@
     <string name="unified_library_search_books">검색</string>
     <string name="unified_library_grid_view">격자 보기</string>
     <string name="unified_library_list_view">목록 보기</string>
-    <string name="unified_library_sort_filter">정렬 및 필터</string>
     <string name="unified_library_account">계정</string>
     <string name="unified_library_signed_out">로그인되어 있지 않습니다</string>
     <string name="unified_library_manage_account">계정 및 동기화</string>

@@ -1520,7 +1520,6 @@
     <string name="unified_library_search_books">Buscar</string>
     <string name="unified_library_grid_view">Vista de cuadrícula</string>
     <string name="unified_library_list_view">Vista de lista</string>
-    <string name="unified_library_sort_filter">Ordenar y filtrar</string>
     <string name="unified_library_account">Cuenta</string>
     <string name="unified_library_signed_out">No has iniciado sesión</string>
     <string name="unified_library_manage_account">Cuenta y sincronización</string>

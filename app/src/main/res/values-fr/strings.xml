@@ -1515,7 +1515,6 @@
     <string name="unified_library_search_books">Rechercher</string>
     <string name="unified_library_grid_view">Vue en grille</string>
     <string name="unified_library_list_view">Vue en liste</string>
-    <string name="unified_library_sort_filter">Trier et filtrer</string>
     <string name="unified_library_account">Compte</string>
     <string name="unified_library_continue_reading">Continuer la lecture</string>
     <string name="unified_library_signed_out">Vous n\'êtes pas connecté</string>

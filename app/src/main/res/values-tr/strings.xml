@@ -1516,7 +1516,6 @@
     <string name="unified_library_search_books">Ara</string>
     <string name="unified_library_grid_view">Izgara görünümü</string>
     <string name="unified_library_list_view">Liste görünümü</string>
-    <string name="unified_library_sort_filter">Sırala ve filtrele</string>
     <string name="unified_library_account">Hesap</string>
     <string name="unified_library_signed_out">Giriş yapmadınız</string>
     <string name="unified_library_manage_account">Hesap ve eşitleme</string>

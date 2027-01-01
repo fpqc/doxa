@@ -93,7 +93,6 @@
     <string name="library_large_rows">שורות גדולות</string>
     <string name="unified_library_grid_view">תצוגת רשת</string>
     <string name="unified_library_list_view">תצוגת רשימה</string>
-    <string name="unified_library_sort_filter">מיון וסינון</string>
     <string name="unified_library_account">חשבון</string>
     <string name="unified_library_signed_out">לא התחברת לחשבון</string>
     <string name="unified_library_manage_account">חשבון וסנכרון</string>

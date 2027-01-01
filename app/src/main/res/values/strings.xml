@@ -136,7 +136,6 @@
     <string name="library_large_rows">Large rows</string>
     <string name="unified_library_grid_view">Grid view</string>
     <string name="unified_library_list_view">List view</string>
-    <string name="unified_library_sort_filter">Sort and filter</string>
     <string name="unified_library_account">Account</string>
     <string name="unified_library_signed_out">You are not signed in</string>
     <string name="unified_library_manage_account">Account and sync</string>

@@ -1522,7 +1522,6 @@
     <string name="unified_library_search_books">Zoeken</string>
     <string name="unified_library_grid_view">Rasterweergave</string>
     <string name="unified_library_list_view">Lijstweergave</string>
-    <string name="unified_library_sort_filter">Sorteren en filteren</string>
     <string name="unified_library_account">Account</string>
     <string name="unified_library_signed_out">U bent niet ingelogd</string>
     <string name="unified_library_manage_account">Account en synchronisatie</string>
