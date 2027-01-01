@@ -128,7 +128,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -1456,31 +1455,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 onDeleted()
             }
         }
-    }
-
-    private fun getFastFileId(context: Context, uri: Uri): String {
-        var result = uri.toString()
-        try {
-            if (uri.scheme == "file") {
-                uri.path?.let {
-                    val file = File(it)
-                    result = "${file.name}_${file.length()}"
-                }
-            } else {
-                context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-                        val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                        val size = if (sizeIndex != -1) cursor.getLong(sizeIndex) else 0L
-                        val name = if (nameIndex != -1) cursor.getString(nameIndex) else "unknown"
-                        result = "${name}_${size}"
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to generate fast file ID")
-        }
-        return result
     }
 
     fun savePdfWithAnnotations(
