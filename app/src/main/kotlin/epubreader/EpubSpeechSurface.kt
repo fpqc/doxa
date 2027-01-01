@@ -19,11 +19,11 @@ import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
 /** Sync reads the live controls and settled position, including while a turn is in flight. */
 @androidx.annotation.OptIn(UnstableApi::class)
 internal class EpubSpeechSurface(
-    private val viewport: EpubViewport,
+    val viewport: EpubViewport,
     private val navigation: EpubReaderNavigationState,
     private val search: EpubSearchSession,
-    private val speechSession: EpubSpeechSession,
-    private val speechFollow: EpubSpeechFollow,
+    val speechSession: EpubSpeechSession,
+    val speechFollow: EpubSpeechFollow,
     speech: State<TtsState>,
     private val title: String,
     val lifecycle: Lifecycle,

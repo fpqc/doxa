@@ -8,6 +8,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -23,21 +24,16 @@ import kotlinx.coroutines.isActive
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun rememberEpubSyncCommands(
-    bookId: String,
+    surface: EpubSpeechSurface,
+    starts: EpubSpeechStarts,
     title: String,
-    controller: ReadAloudSyncController,
-    permission: PendingSpeechPermission,
-    sync: State<Boolean>,
-    lifecycle: Lifecycle,
     tts: TtsController,
     speech: State<TtsState>,
-    readerVisible: () -> Boolean,
-    controlsVisible: () -> Boolean,
-    position: () -> SpeechPosition,
-    closeControls: () -> Unit,
-    startPage: suspend (Long, Int?, Boolean, Boolean) -> Unit,
-    startPassage: (SpeechPosition.Passage) -> Unit,
-): (SyncEvent) -> Unit = key(bookId) {
+): (SyncEvent) -> Unit = key(surface.speechSession.bookId) {
+    val bookId = surface.speechSession.bookId
+    val controller = surface.speechSession.sync
+    val permission = surface.speechSession.permission
+    val lifecycle = surface.lifecycle
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -50,22 +46,20 @@ internal fun rememberEpubSyncCommands(
             }
             SyncAction.Resume -> tts.syncTransport(bookId, play = true)
             SyncAction.ShowPlayHint -> Toast.makeText(context, R.string.tts_sync_play_hint, Toast.LENGTH_SHORT).show()
-            SyncAction.CloseControls -> closeControls()
-            is SyncAction.Load -> controller.loadForReader(action, scope, startPage, startPassage)
+            SyncAction.CloseControls -> surface.enterSyncedReading()
+            is SyncAction.Load -> controller.loadForReader(action, scope, starts::page, starts::retarget)
         }
     }
 
     val latestApply by rememberSpeechCallback(::apply)
-    val latestPosition by rememberSpeechCallback(position)
-    val latestVisible by rememberSpeechCallback(readerVisible)
-    val latestControls by rememberSpeechCallback(controlsVisible)
-    val enabled by sync
+    val latestSurface by rememberUpdatedState(surface)
+    val enabled by surface.speechFollow.syncState
     val binding = remember(lifecycle, enabled, controller, permission, tts) {
         EpubSpeechBinding(
             bookId, controller, permission,
-            active = { enabled && latestVisible() },
-            controlsVisible = { latestControls() },
-            position = { latestPosition() },
+            active = { enabled && latestSurface.readerVisible() },
+            controlsVisible = { latestSurface.controlsVisible() },
+            position = { latestSurface.position() },
             playback = { tts.ttsState.value },
             send = { latestApply(it) },
         )
@@ -90,7 +84,7 @@ internal fun rememberEpubSyncCommands(
 
     // Read the owner-filtered state here. A dormant reader must not resume over Listen.
     val state by speech
-    LaunchedEffect(binding, controlsVisible(), state.playbackSource, state.bookId, state.sessionEndedByStop) {
+    LaunchedEffect(binding, surface.controlsVisible(), state.playbackSource, state.bookId, state.sessionEndedByStop) {
         binding.reconcile(state, title)
     }
     remember { { event: SyncEvent -> latestApply(event) } }

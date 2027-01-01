@@ -1,7 +1,11 @@
 package io.github.fpqc.doxa.epubreader
 
 import androidx.media3.common.util.UnstableApi
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
+import io.github.fpqc.doxa.ReaderAutoScrollSession
 import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.requestReaderSpeech
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.LocatorConverter
@@ -23,10 +27,10 @@ internal inline fun selectedSpeechPassage(
  * while the service takes ownership only when submit succeeds. */
 @androidx.annotation.OptIn(UnstableApi::class)
 internal class EpubSpeechStarts(
-    private val session: EpubSpeechSession,
-    private val follow: EpubSpeechFollow,
-    private val viewport: EpubViewport,
-    private val paginatedJump: PaginatedJump,
+    private val surface: EpubSpeechSurface,
+    private val scope: CoroutineScope,
+    private val scroll: ReaderAutoScrollSession,
+    private val requestPermission: (() -> Unit) -> Unit,
     private val locatorConverter: LocatorConverter,
     private val epubBook: EpubBook,
     private val coverImagePath: String?,
@@ -34,7 +38,53 @@ internal class EpubSpeechStarts(
     private val prefs: EpubReaderReadingPrefsState,
     private val ttsController: TtsController,
 ) {
-    fun selection(scope: CoroutineScope, request: Long, passage: SpeechPosition.Passage) {
+    private val session = surface.speechSession
+    private val follow = surface.speechFollow
+    private val viewport = surface.viewport
+
+    fun toggle(applySync: (SyncEvent) -> Unit) {
+        if (surface.sessionActive || session.sync.state.phase is SyncPhase.Starting) {
+            applySync(SyncEvent.Stop)
+            ttsController.stop()
+            return
+        }
+        requestPermission {
+            scroll.stop()
+            follow.start()
+            surface.enterSyncedReading()
+            val request = requestReaderSpeech()
+            session.begin(request, if (follow.syncState.value) surface.position() else null)
+            scope.launch { page(request) }
+        }
+    }
+
+    fun selection(cfi: String, offset: Int, chapter: Int?) = select(cfi, offset, chapter, whole = false)
+
+    fun chunk(cfi: String, offset: Int, chapter: Int) = select(cfi, offset, chapter, whole = true)
+
+    private fun select(cfi: String, offset: Int, chapter: Int?, whole: Boolean) {
+        val passage = selectedSpeechPassage(cfi, offset, chapter, whole) {
+            if (viewport.currentRenderMode == RenderMode.VERTICAL_SCROLL) viewport.currentChapterIndex
+            else (viewport.paginator as? BookPaginator)?.findChapterIndexForPage(viewport.currentSpreadFirstBookPage())
+        }
+        requestPassage(passage, retarget = false)
+    }
+
+    fun retarget(passage: SpeechPosition.Passage) = requestPassage(passage, retarget = true)
+
+    private fun requestPassage(passage: SpeechPosition.Passage?, retarget: Boolean) {
+        if (passage != null) requestPermission {
+            // A queued Sync command cannot reclaim playback from another player.
+            if (retarget && !PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return@requestPermission
+            follow.start()
+            val request = if (retarget) ReaderSpeechRequests.next() else requestReaderSpeech()
+            surface.enterSyncedReading()
+            submitPassage(request, passage)
+        }
+        scroll.stop()
+    }
+
+    private fun submitPassage(request: Long, passage: SpeechPosition.Passage) {
         session.begin(request, passage.takeIf { follow.syncState.value })
         scope.launch {
             session.sync.prepareStart(request) {
@@ -63,7 +113,7 @@ internal class EpubSpeechStarts(
             val active = { ReaderSpeechRequests.valid(request) && viewport.paginator === bookPaginator }
             speechLanding(viewport.bookPageToSpread(page), viewport.spreads().spreadCount(bookPaginator.totalPageCount, isTwoPageSpread),
                 destinationPage == null, active, { bookPaginator.firstSpeechOnSpread(it, isTwoPageSpread) },
-                paginatedJump::toSpread) ?: run {
+                viewport.paginatedJump::toSpread) ?: run {
                 if (active()) session.sync.waitForText(request, page)
                 return@prepareStart false
             }
