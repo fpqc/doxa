@@ -19,7 +19,7 @@ flowchart TD
   EP --> VP["Viewport · layout readiness and navigation"]
   EP --> AN["Annotations · book data and layout-local lookup"]
   EP --> SY["Speech follow · attach, detach and locate"]
-  EP --> UI["Chrome and input · controls, gestures and focus"]
+  EP --> UI["Reader input · controls, gestures and focus"]
   SY --> VP
   SY --> TT["Playback session · explicit commands and cursor"]
   TT --> LO["Device speech · focus, utterances and offsets"]
@@ -70,7 +70,11 @@ A track is complete when its owner can reject a stale result, perform the transi
 - `EpubBookmarkPlacement` binds the ribbon and toolbar to the same index. A vertical tap captures its location before the asynchronous CFI lookup. `EpubSpeechStarts` likewise fixes the selected passage before requesting permission.
 - `ReaderAutoScrollSession` owns the resume deadline. Closing or manually pausing the controls cancels it. Speed preferences may be global or per book. `ReaderDefinition` discards late responses when the reader dismisses a lookup.
 - Each PDF pane keeps the two dock bounds separately. `PdfViewerTextBoxSurfaceState` sends a list edit’s cursor to the selected box. Only the matching acknowledgement consumes the request.
-- `PdfDocumentSaves` keeps the writer and snapshot together through a rich-text flush. A previous document’s save may finish after a tab switch. It must still write to the original book.
+- `PdfDocumentSaves` keeps each mounted document’s writer with its latest snapshot. A queued save captures its page immediately. A lifecycle flush reads the latest page of that same mount, even after switching tabs.
+- Each `RichTextController` loads one book’s legacy page text. Leaving the editor no longer writes a read-only copy back to disk. Conversion and page edits share a queue. Conversion requires an idle layout and saves and verifies the replacement boxes before retiring the unchanged source. If the second write fails, both copies can remain. Retrying with the same layout reuses matching boxes. A mismatch stops conversion.
+- `EpubPaper` resolves the theme and panel overrides. The current composition shares one decoded texture with the controls and the active reading mode. Changing opacity reuses the image.
+- `ManualPageTurns` retains the turn until the speed reader resolves its destination. Replacing the spread cancels that lookup. A late overview tap cannot close the new overview or move speech after layout replacement.
+- `LibraryStartup` releases waiting tasks once, after the initial inventory or its fallback. The splash has its own deadline. Closing a library tab also retires an admitted open without opening a sibling or stopping speech.
 
 ### Audit and validation
 
