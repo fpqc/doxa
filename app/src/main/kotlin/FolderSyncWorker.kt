@@ -38,7 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import androidx.core.content.edit
 import io.github.fpqc.doxa.data.LocalSyncUtils
 import io.github.fpqc.doxa.data.FolderBookMetadata
 import io.github.fpqc.doxa.data.effectiveReadingPositionModifiedTimestamp
@@ -192,29 +191,23 @@ class FolderSyncWorker(
         return withContext(Dispatchers.IO) {
             syncMutex.withLock {
                 var allSuccess = true
-                val completedScanUris = mutableSetOf<String>()
+                val completedScans = mutableListOf<SyncedFolder>()
 
                 for (folderConfig in foldersToProcess) {
                     val outcome = performSyncForFolder(folderConfig, isMetadataOnly)
                     if (!outcome.success) allSuccess = false
-                    if (outcome.completedScan) completedScanUris += folderConfig.uriString
+                    if (outcome.completedScan) completedScans += folderConfig
                 }
 
                 // lastScanTime is a watermark for a complete physical scan,
                 // not an attempt.  Never advance it for a failed/partial SAF
                 // enumeration, an unlinked folder, or a metadata-only pass.
-                if (jsonString != null && completedScanUris.isNotEmpty()) {
+                if (jsonString != null && completedScans.isNotEmpty()) {
                     try {
-                        val array = org.json.JSONArray(jsonString)
-                        val now = System.currentTimeMillis()
-                        for (i in 0 until array.length()) {
-                            val obj = array.getJSONObject(i)
-                            if (obj.optString("uri") in completedScanUris) {
-                                obj.put("lastScanTime", now)
-                            }
-                        }
-                        prefs.edit { putString(SyncedFolderPrefs.KEY_SYNCED_FOLDERS_JSON, array.toString()) }
-                    } catch (_: Exception) {}
+                        SyncedFolderPrefs.recordScans(prefs, completedScans, System.currentTimeMillis())
+                    } catch (e: Exception) {
+                        Timber.w(e, "Could not update folder scan watermark")
+                    }
                 }
                 val elapsed = ReaderPerfLog.elapsedMs(workerStart)
                 ReaderPerfLog.i(

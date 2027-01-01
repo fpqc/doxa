@@ -2061,52 +2061,15 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun loadSyncedFoldersFromPrefs(): List<SyncedFolder> {
-        val jsonString = prefs.getString(SyncedFolderPrefs.KEY_SYNCED_FOLDERS_JSON, null)
-        val oldUri = prefs.getString(SyncedFolderPrefs.KEY_LEGACY_SYNCED_FOLDER_URI, null)
-        val decodedFolders = SyncedFolderPrefs.decodeSyncedFolders(
-            jsonString = jsonString,
-            legacyUri = oldUri,
-            legacyLastScanTime = prefs.getLong(SyncedFolderPrefs.KEY_LEGACY_LAST_FOLDER_SCAN_TIME, 0L),
-            legacyNameResolver = { uri -> getDisplayPathFromUri(appContext, uri) }
-        )
-        val folders = decodedFolders.map { folder ->
-            val existingRootId = folder.cloudRootId
-            if (existingRootId?.isNotBlank() == true) {
-                folder.copy(cloudRootId = existingRootId.trim())
-            } else {
-                // Migrate legacy URI-only bindings to a fresh logical root.
-                // The random seed is never uploaded and the generated ID is
-                // persisted locally alongside the provider URI.
-                folder.copy(cloudRootId = cloudFolderRootId("android-root:${UUID.randomUUID()}"))
-            }
-        }
-        if (jsonString != null && folders != decodedFolders) {
-            saveSyncedFoldersToPrefs(folders)
-        }
+    private fun loadSyncedFoldersFromPrefs(): List<SyncedFolder> =
+        SyncedFolderPrefs.loadAndMigrate(prefs) { getDisplayPathFromUri(appContext, it) }
 
-        if (jsonString == null && prefs.contains(SyncedFolderPrefs.KEY_LEGACY_SYNCED_FOLDER_URI) && oldUri != null) {
-            saveSyncedFoldersToPrefs(folders)
-            prefs.edit {
-                remove(SyncedFolderPrefs.KEY_LEGACY_SYNCED_FOLDER_URI)
-                remove(SyncedFolderPrefs.KEY_LEGACY_LAST_FOLDER_SCAN_TIME)
-            }
-        }
-        return folders.distinctBy { it.uriString }
-    }
-
-    private fun saveSyncedFoldersToPrefs(folders: List<SyncedFolder>) {
-        prefs.edit {
-            putString(
-                SyncedFolderPrefs.KEY_SYNCED_FOLDERS_JSON,
-                // App-private cloud materializations have a separate
-                // account-scoped registry. Keeping them out of this legacy
-                // JSON means older builds continue to see only SAF folders.
-                SyncedFolderPrefs.encodeSyncedFolders(
-                    folders.filterNot { it.isAppManaged || it.isCloudPlaceholder }
-                )
-            )
-        }
+    private fun editSyncedFolders(
+        change: (List<SyncedFolder>) -> List<SyncedFolder>,
+    ): List<SyncedFolder> {
+        val folders = SyncedFolderPrefs.update(prefs, _internalState.value.syncedFolders, change)
+        _internalState.update { it.copy(syncedFolders = folders) }
+        return folders
     }
 
     fun addSyncedFolder(folderUri: Uri) {
@@ -2143,14 +2106,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     localSyncEnabled = true,
                     cloudRootId = cloudFolderRootId("android-root:${UUID.randomUUID()}"),
                 )
-                val newStats = currentFolders.withSyncedFolder(newFolder)
-                saveSyncedFoldersToPrefs(newStats)
-
-                _internalState.update {
-                    it.copy(
-                        syncedFolders = newStats
-                    )
-                }
+                editSyncedFolders { it.withSyncedFolder(newFolder) }
 
                 triggerFolderSyncWorker(
                     metadataOnly = false,
@@ -2172,10 +2128,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             SafeWorkManager.cancelUniqueWork(appContext, FolderSyncWorker.WORK_NAME_ONETIME)
             SafeWorkManager.cancelUniqueWork(appContext, MetadataExtractionWorker.WORK_NAME)
 
-            val currentFolders = _internalState.value.syncedFolders.withoutSyncedFolder(folder.uriString)
-
-            saveSyncedFoldersToPrefs(currentFolders)
-            _internalState.update { it.copy(syncedFolders = currentFolders) }
+            val currentFolders = editSyncedFolders { it.withoutSyncedFolder(folder.uriString) }
 
             val filesToRemove = bookStore.getFilesBySourceFolder(folder.uriString)
             folderMirrorStore.deleteFilesBySourceFolder(folder.uriString)
@@ -2203,12 +2156,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         removeSyncDataFolder: Boolean = false
     ) {
         viewModelScope.launch {
-            val previousFolders = _internalState.value.syncedFolders
-            if (previousFolders.none { it.uriString == folder.uriString }) return@launch
-            val currentFolders = previousFolders.withSyncedFolderLocalSync(folder.uriString, enabled)
-            val updatedFolder = currentFolders.first { it.uriString == folder.uriString }
-            saveSyncedFoldersToPrefs(currentFolders)
-            _internalState.update { it.copy(syncedFolders = currentFolders) }
+            val updatedFolder = editSyncedFolders { it.withSyncedFolderLocalSync(folder.uriString, enabled) }
+                .firstOrNull { it.uriString == folder.uriString } ?: return@launch
 
             if (enabled) {
                 showBanner(appContext.getString(R.string.banner_folder_local_sync_enabled))
@@ -2338,13 +2287,14 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     }
 
                     WorkInfo.State.SUCCEEDED -> {
+                        val folders = loadSyncedFoldersFromPrefs()
                         _internalState.update {
                             it.copy(
                                 isLoading = false,
                                 isRefreshing = false,
                                 bannerMessage = if (showFeedback) BannerMessage(appContext.getString(R.string.banner_folder_sync_complete)) else it.bannerMessage,
                                 lastFolderScanTime = System.currentTimeMillis(),
-                                syncedFolders = loadSyncedFoldersFromPrefs()
+                                syncedFolders = folders
                             )
                         }
                     }
@@ -2372,20 +2322,12 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun updateFolderFilters(folder: SyncedFolder, newFilters: Set<FileType>) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val previousFolders = _internalState.value.syncedFolders
-            if (previousFolders.any { it.uriString == folder.uriString }) {
-                val currentFolders = previousFolders.withSyncedFolderFileTypes(
-                    uriString = folder.uriString,
-                    requestedFileTypes = newFilters,
-                    supportedFileTypes = ANDROID_SYNCABLE_FILE_TYPES,
-                )
-                val sanitizedFilters = currentFolders
-                    .first { it.uriString == folder.uriString }
-                    .allowedFileTypes
-                saveSyncedFoldersToPrefs(currentFolders)
-                _internalState.update { it.copy(syncedFolders = currentFolders) }
+        viewModelScope.launch {
+            val sanitizedFilters = editSyncedFolders {
+                it.withSyncedFolderFileTypes(folder.uriString, newFilters, ANDROID_SYNCABLE_FILE_TYPES)
+            }.firstOrNull { it.uriString == folder.uriString }?.allowedFileTypes ?: return@launch
 
+            withContext(Dispatchers.IO) {
                 val filesToRemove = bookStore.getFilesBySourceFolder(folder.uriString)
                     .filter { it.type !in sanitizedFilters }
 
@@ -2398,15 +2340,12 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                     bookStore.deleteFilePermanently(idsToRemove)
                 }
-
-                withContext(Dispatchers.Main) {
-                    triggerFolderSyncWorker(
-                        metadataOnly = false,
-                        showFeedback = true,
-                        targetFolderUriString = folder.uriString
-                    )
-                }
             }
+            triggerFolderSyncWorker(
+                metadataOnly = false,
+                showFeedback = true,
+                targetFolderUriString = folder.uriString
+            )
         }
     }
 
@@ -2430,10 +2369,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             }
 
-            prefs.edit {
-                remove(SyncedFolderPrefs.KEY_SYNCED_FOLDERS_JSON)
-                remove(SyncedFolderPrefs.KEY_LEGACY_SYNCED_FOLDER_URI)
-            }
+            SyncedFolderPrefs.clear(prefs)
             _internalState.update { it.copy(syncedFolders = emptyList()) }
         }
     }
