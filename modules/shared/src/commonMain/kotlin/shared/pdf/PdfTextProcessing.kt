@@ -16,11 +16,6 @@ data class PdfProcessedText(
     }
 }
 
-data class PdfOcrWord(
-    val text: String,
-    val bounds: PdfPageBounds?
-)
-
 object PdfTextProcessing {
     fun preprocessForTts(rawText: String): PdfProcessedText {
         if (rawText.isBlank()) return PdfProcessedText("", emptyList())
@@ -182,36 +177,6 @@ object PdfTextProcessing {
         return merged
     }
 
-    fun findOcrWordSequence(words: List<PdfOcrWord>, textChunk: String): List<PdfPageBounds> {
-        if (textChunk.isBlank() || words.isEmpty()) return emptyList()
-        val targetWords = textChunk.split(Regex("\\s+")).filter(String::isNotEmpty)
-        if (targetWords.isEmpty() || targetWords.size > words.size) return emptyList()
-
-        for (start in 0..words.size - targetWords.size) {
-            val matchedBounds = mutableListOf<PdfPageBounds>()
-            var matches = true
-            for (offset in targetWords.indices) {
-                val word = words[start + offset]
-                if (!wordsMatch(word.text, targetWords[offset])) {
-                    matches = false
-                    break
-                }
-                word.bounds?.let(matchedBounds::add)
-            }
-            if (matches) return matchedBounds
-        }
-        return emptyList()
-    }
-
-    private fun wordsMatch(ocrWord: String, targetWord: String): Boolean {
-        return ocrWord.equals(targetWord, ignoreCase = true) ||
-            ocrWord.replace(TrailingOcrPunctuation, "").equals(targetWord, ignoreCase = true) ||
-            targetWord.replace(TrailingTargetPunctuation, "").equals(ocrWord, ignoreCase = true)
-    }
-
     private fun PdfPageBounds.toPdfCoordinateBounds(): PdfPageBounds =
         PdfPageBounds(left = left, top = bottom, right = right, bottom = top)
-
-    private val TrailingOcrPunctuation = Regex("[.,;:!?\"')$]")
-    private val TrailingTargetPunctuation = Regex("[.,;:!?\"'(]$")
 }

@@ -54,26 +54,22 @@ class ReaderOverflowMenuTest {
     }
 
     @Test
-    fun pdfSectionsPreserveFlavorAndFileCapabilityRules() {
+    fun pdfSectionsPreserveFileCapabilityRules() {
         val nonPdfSections = pdfOverflowMenuSections(
             hiddenTools = setOf(PdfReaderTool.SHARE.name),
             hasHiddenToolbarTools = false,
-            isPro = false,
             effectiveFileType = FileType.CBZ,
         )
-        val proPdfSections = pdfOverflowMenuSections(
+        val pdfSections = pdfOverflowMenuSections(
             hiddenTools = emptySet(),
             hasHiddenToolbarTools = true,
-            isPro = true,
             effectiveFileType = FileType.PDF,
             canPrintDocument = true,
         )
 
-        assertFalse(PdfOverflowMenuSection.OCR_LANGUAGE in nonPdfSections)
         assertFalse(PdfOverflowMenuSection.FILE_ACTIONS in nonPdfSections)
-        assertTrue(PdfOverflowMenuSection.HIDDEN_TOOLS in proPdfSections)
-        assertTrue(PdfOverflowMenuSection.OCR_LANGUAGE in proPdfSections)
-        assertTrue(PdfOverflowMenuSection.FILE_ACTIONS in proPdfSections)
-        assertEquals(PdfOverflowMenuSection.FILE_INFO, proPdfSections.last())
+        assertTrue(PdfOverflowMenuSection.HIDDEN_TOOLS in pdfSections)
+        assertTrue(PdfOverflowMenuSection.FILE_ACTIONS in pdfSections)
+        assertEquals(PdfOverflowMenuSection.FILE_INFO, pdfSections.last())
     }
 }

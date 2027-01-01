@@ -717,7 +717,6 @@
     <string name="content_desc_underline">Allajoonimine</string>
     <string name="content_desc_strikethrough">Läbikriipsutatud</string>
     <string name="content_desc_insert_text_box">Sisesta tekstikast</string>
-    <string name="error_ocr_selection">OCR valiku viga: %1$s</string>
     <string name="error_selection">Valiku viga: %1$s</string>
     <string name="error_processing_page">Viga lehe töötlemisel: %1$s</string>
     <string name="error_unable_to_display_page">Lehte %1$d ei saa kuvada.</string>
@@ -733,7 +732,6 @@
     <string name="import_svg">Impordi SVG</string>
     <string name="msg_imported_svg_strokes">Imporditud %1$d SVG lööki!</string>
     <string name="error_import_svg_failed">SVG importimine ebaõnnestus või tühi.</string>
-    <string name="menu_ocr_language">OCR Keel</string>
     <string name="menu_insert_blank_page">Sisesta tühi leht</string>
     <string name="menu_delete_page">Kustuta leht</string>
     <string name="generating_reflow_progress">Tekib… %1$d%%</string>
@@ -748,13 +746,6 @@
     <string name="msg_search_result_index">Tulemus %1$d / %2$d</string>
     <string name="msg_search_pages_count">%1$d+ Lehekülgi</string>
     <string name="action_summarize_page">Lehe kokkuvõte (lehekülg %1$d)</string>
-    <string name="msg_downloading_language_pack">Allalaadimine %1$s keelepakett…</string>
-    <string name="title_select_ocr_language">Vali OCR Keel</string>
-    <string name="desc_select_ocr_language">Paremate tekstituvastustulemuste saamiseks vali selle dokumendi peamine keel/kiri.</string>
-    <string name="desc_ocr_language_change_later">Saad seda hiljem muuta jaotises Rohkem valikuid &gt; OCR-i keel.</string>
-    <string name="title_reindex_document">Kas dokument uuesti indekseerida?</string>
-    <string name="desc_reindex_document_warning">Muudad OCR-i kirja väärtuseks %1$s.\n\nOtsingu täpsuse tagamiseks peame olemasoleva indeksi tühjendama ja OCR-i vajavad lehed selle uue keelega uuesti skannima.\n\nSee toimub taustal.</string>
-    <string name="action_reindex">Indekseeri uuesti</string>
     <string name="title_password_protected">Parooliga kaitstud</string>
     <string name="desc_password_protected">See dokument on krüpteeritud. Selle vaatamiseks sisestage parool.</string>
     <string name="label_password">Parool</string>
@@ -952,11 +943,6 @@
     <string name="content_desc_toggle_editing_mode">Lülitage redigeerimisrežiim sisse</string>
     <string name="content_desc_smart_comic_zoom">Nutikas koomiksisuum</string>
     <string name="highlight_customize_title">Esiletõstete kohandamine</string>
-    <string name="ocr_language_latin">inglise, hispaania, prantsuse jne.</string>
-    <string name="ocr_language_devanagari">hindi, marati, sanskriti + inglise keel</string>
-    <string name="ocr_language_chinese">hiina + inglise keel</string>
-    <string name="ocr_language_japanese">jaapani + inglise keel</string>
-    <string name="ocr_language_korean">korea + inglise keel</string>
     <string name="msg_page_unavailable">Leht pole saadaval</string>
     <string name="default_document_title">Dokument</string>
     <string name="generated_author">Loodud</string>
@@ -994,14 +980,12 @@
     <string name="action_restore">Taasta</string>
     <string name="option_selected_format">%1$s valitud</string>
     <string name="reader_defaults">Lugeja vaikeseaded</string>
-    <string name="pdf_specific_settings_existing_reader">PDF-spetsiifiline OCR, annotatsioon ja tööriista seaded jäävad PDF lugeja.</string>
     <string name="ai_definition_title">AI Definitsioon</string>
     <string name="chapter_number_format">Peatükk %1$d</string>
     <string name="location_generic">Asukoht</string>
     <string name="custom_font_fallback">Kohandatud font</string>
     <string name="error_occurred_format">Ilmnes viga: %1$s</string>
     <string name="error_loading_document_format">Viga dokumendi laadimisel: %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">OCR sellelt lehelt teksti ei leitud.</string>
     <string name="error_page_text_not_extractable">Leht näib olevat tühi või teksti ei saa välja tõmmata.</string>
     <string name="pdf_error_blank_page_summary">Tühja lehe kokkuvõtet ei saa teha.</string>
     <string name="pdf_error_document_not_loaded">Dokumenti ei laaditud.</string>
@@ -1482,7 +1466,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">Salvestatud lugeja esiletõstmise läbipaistvusega.</string>
     <string name="desktop_pin">Kinnita</string>
     <string name="desktop_reader_managed_pdf_tools">Lugeja hallatav PDF tööriistad</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">Automaatne kerimine, OCR, märkuste vaikeseaded ja PDF-ainult tööriista nähtavust hallatakse aktiivses PDF lugeja.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s of %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">Lugeja tööriistariba vaikeseadeid hallatakse sellel platvormil olevast lugejast.</string>
     <string name="desktop_reader_tools">Lugeja tööriistad</string>
@@ -1823,7 +1806,6 @@
     <string name="settings_hub_literal_35">PDF-i teema</string>
     <string name="settings_hub_literal_36">PDF-i ja koomiksite vaikeeteema fikseeritud paigutuse režiimis</string>
     <string name="settings_hub_literal_37">PDF-i lugeja tööriistad</string>
-    <string name="settings_hub_literal_38">Automaatne kerimine, OCR, märkused ja PDF-i tööriistad jäävad PDF-i lugejasse</string>
     <string name="settings_hub_literal_39">Lugeja tööriistaribade vaikesätted</string>
     <string name="settings_hub_literal_40">Nähtavad tööriistad, alumise riba toimingud ja lugeja ületäitmenüü</string>
     <string name="settings_hub_literal_41">Globaalsed TTS-i asendused</string>
@@ -1840,11 +1822,9 @@
     <string name="settings_hub_literal_52">PDF-i teema</string>
     <string name="settings_hub_literal_53">PDF-i ja koomiksite vaikeeteemad, eraldi EPUB-i teemadest</string>
     <string name="settings_hub_literal_54">PDF-i lugeja tööriistad</string>
-    <string name="settings_hub_literal_55">Automaatne kerimine, OCR, märkused ja PDF-ispetsiifilised tööriistad</string>
     <string name="settings_hub_literal_56">Teksti ja EPUB-i vaikesätted</string>
     <string name="settings_hub_literal_57">Tipograafia, EPUB-i teema, tekstuur, välimuse käitumine ja teksti paigutus</string>
     <string name="settings_hub_literal_58">PDF-i ja koomiksite vaikesätted</string>
-    <string name="settings_hub_literal_59">PDF-i teema, välimuse sätted, tööriistad, automaatne kerimine, OCR ja märkuste käitumine, kus saadaval</string>
     <string name="settings_hub_literal_60">Lugeja tööriistariba ja tööriistad</string>
     <string name="settings_hub_literal_61">Vali nähtavad lugeja tööriistad, alumise riba tööriistad ja ületäitmenüü</string>
     <string name="settings_hub_literal_62">Üksikraamatu alistused</string>
@@ -2356,7 +2336,7 @@
     <string name="settings_hub_pdf_appearance_title">Teema ja välimus</string>
     <string name="settings_hub_pdf_comics_summary">Fikseeritud küljenduse välimus ja lugeja PDF-tööriistad</string>
     <string name="settings_hub_pdf_filenames_summary">Kuva PDF-i salvestatud pealkirja asemel failinimi</string>
-    <string name="settings_hub_pdf_tools_summary">Automaatne kerimine, tekstituvastus, annotatsioonid ja PDF-i eritööriistad jäävad PDF-lugejasse.</string>
+    <string name="settings_hub_pdf_tools_summary">Automaatse kerimise, märkuste ja muude PDF-tööriistade seadistamiseks ava PDF-fail.</string>
     <string name="settings_hub_per_book_summary">Vaikeseaded kehtivad uutele raamatutele. Lugemise ajal tehtud muudatused on selle raamatu puhul ülimuslikud.</string>
     <string name="settings_hub_reader_toolbar_summary">Kohanda üla- ja alariba ning kiirseadete paneeli</string>
     <string name="settings_hub_reader_toolbar_title">Kohanda lugeja juhtelemente</string>

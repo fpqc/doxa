@@ -21,10 +21,7 @@ package io.github.fpqc.doxa.pdf.data
 
 import android.content.Context
 import android.database.SQLException
-import android.graphics.RectF
 import timber.log.Timber
-import androidx.core.graphics.createBitmap
-import io.github.fpqc.doxa.pdf.OcrHelper
 import io.legere.pdfiumandroid.suspend.PdfDocumentKt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -113,21 +110,6 @@ class PdfTextRepository(private val context: Context) {
         }
     }
 
-    suspend fun getBookLanguage(bookId: String): String? = withContext(Dispatchers.IO) {
-        cacheDbOr(null) { metaDao.getMetadata(bookId)?.ocrLanguage }
-    }
-
-    suspend fun setBookLanguage(bookId: String, language: String) = withContext(Dispatchers.IO) {
-        cacheDbOr(Unit) {
-            val existing = metaDao.getMetadata(bookId)
-            if (existing != null) {
-                metaDao.updateLanguage(bookId, language)
-            } else {
-                metaDao.insertMetadata(PdfMetadata(bookId, 0, "", language))
-            }
-        }
-    }
-
     suspend fun getIndexedPages(bookId: String): Set<Int> {
         return withContext(Dispatchers.IO) {
             dao.getIndexedPageIndices(bookId).toSet()
@@ -186,11 +168,9 @@ class PdfTextRepository(private val context: Context) {
         bookId: String,
         document: PdfDocumentKt,
         pageIndex: Int,
-        onOcrModelDownloading: () -> Unit = {}
-    ): Boolean {
-        return withContext(Dispatchers.IO) {
+    ) {
+        withContext(Dispatchers.IO) {
             var text = ""
-            var ocrUsed = false
 
             try {
                 PdfiumEngineProvider.withPdfiumBackground {
@@ -208,40 +188,6 @@ class PdfTextRepository(private val context: Context) {
                 }
             } catch (e: Exception) {
                 Timber.tag(TAG).e(e, "Native extraction failed for page $pageIndex")
-            }
-
-            if (text.isBlank()) {
-                var bitmap: android.graphics.Bitmap? = null
-                try {
-                    PdfiumEngineProvider.withPdfiumBackground {
-                        document.openPage(pageIndex)?.use { page ->
-                            val targetWidth = 1080
-                            val ptrWidth = page.getPageWidthPoint()
-                            val ptrHeight = page.getPageHeightPoint()
-
-                            if (ptrWidth > 0 && ptrHeight > 0) {
-                                val aspectRatio = ptrWidth.toFloat() / ptrHeight.toFloat()
-                                val targetHeight = (targetWidth / aspectRatio).toInt().coerceAtLeast(1)
-
-                                bitmap = createBitmap(targetWidth, targetHeight)
-                                page.renderPageBitmap(bitmap!!, 0, 0, targetWidth, targetHeight, false)
-                            }
-                        }
-                    }
-                    bitmap?.let {
-                        try {
-                            val visionText = OcrHelper.extractTextFromBitmap(it, onOcrModelDownloading)
-                            text = visionText?.text ?: ""
-                            ocrUsed = true
-                        } finally {
-                            it.recycle()
-                            bitmap = null
-                        }
-                    }
-                } catch (e: Exception) {
-                    bitmap?.recycle()
-                    Timber.tag(TAG).e(e, "OCR failed for page $pageIndex")
-                }
             }
 
             if (text.isNotEmpty()) {
@@ -276,10 +222,9 @@ class PdfTextRepository(private val context: Context) {
                     Timber.tag(TAG).i("Page $pageIndex: Text became empty after cleaning. Skipping insertion.")
                 }
             } else {
-                Timber.tag(TAG).v("Page $pageIndex: No text found (Native or OCR).")
+                Timber.tag(TAG).v("Page $pageIndex: No text found.")
             }
 
-            ocrUsed && text.isNotEmpty()
         }
     }
 
@@ -287,7 +232,6 @@ class PdfTextRepository(private val context: Context) {
         bookId: String,
         document: PdfDocumentKt,
         pageIndex: Int,
-        onModelDownloading: () -> Unit = {}
     ): String {
         return withContext(Dispatchers.IO) {
             val cachedText = dao.getPageText(bookId, pageIndex)
@@ -295,7 +239,7 @@ class PdfTextRepository(private val context: Context) {
                 return@withContext cachedText
             }
 
-            indexPage(bookId, document, pageIndex, onModelDownloading)
+            indexPage(bookId, document, pageIndex)
             dao.getPageText(bookId, pageIndex) ?: ""
         }
     }
@@ -304,11 +248,9 @@ class PdfTextRepository(private val context: Context) {
         bookId: String,
         document: ReaderDocument,
         pageIndex: Int,
-        onOcrModelDownloading: () -> Unit = {}
-    ): Boolean {
-        return withContext(Dispatchers.IO) {
+    ) {
+        withContext(Dispatchers.IO) {
             var text = ""
-            var ocrUsed = false
 
             try {
                 PdfiumEngineProvider.awaitBackgroundPdfiumTurn()
@@ -324,117 +266,11 @@ class PdfTextRepository(private val context: Context) {
                 Timber.tag(TAG).e(e, "ReaderDocument extraction failed for page $pageIndex")
             }
 
-            if (text.isBlank()) {
-                var bitmap: android.graphics.Bitmap? = null
-                try {
-                    PdfiumEngineProvider.awaitBackgroundPdfiumTurn()
-                    document.openPage(pageIndex)?.use { page ->
-                        val targetWidth = 1080
-                        val pageWidth = page.getPageWidthPoint()
-                        val pageHeight = page.getPageHeightPoint()
-                        if (pageWidth > 0 && pageHeight > 0) {
-                            val aspectRatio = pageWidth.toFloat() / pageHeight.toFloat()
-                            val targetHeight = (targetWidth / aspectRatio).toInt().coerceAtLeast(1)
-                            bitmap = createBitmap(targetWidth, targetHeight)
-                            page.renderPageBitmap(bitmap!!, 0, 0, targetWidth, targetHeight, false)
-                        }
-                    }
-
-                    bitmap?.let {
-                        try {
-                            val visionText = OcrHelper.extractTextFromBitmap(it, onOcrModelDownloading)
-                            text = visionText?.text.orEmpty()
-                            ocrUsed = true
-                        } finally {
-                            it.recycle()
-                            bitmap = null
-                        }
-                    }
-                } catch (e: Exception) {
-                    bitmap?.recycle()
-                    Timber.tag(TAG).e(e, "ReaderDocument OCR failed for page $pageIndex")
-                }
-            }
-
             val cleaned = cleanIndexedText(text)
             if (cleaned.isNotBlank()) {
                 replacePageText(bookId = bookId, pageIndex = pageIndex, content = cleaned)
             }
 
-            ocrUsed && cleaned.isNotEmpty()
-        }
-    }
-
-    suspend fun hasNativeText(document: PdfDocumentKt, pageIndex: Int): Boolean {
-        return withContext(Dispatchers.IO) {
-            try {
-                PdfiumEngineProvider.withPdfium {
-                    document.openPage(pageIndex)?.use { page ->
-                        page.openTextPage().use { textPage ->
-                            textPage.textPageCountChars() > 0
-                        }
-                    } ?: false
-                }
-            } catch (_: Exception) {
-                false
-            }
-        }
-    }
-
-    suspend fun getOcrSearchRects(
-        document: PdfDocumentKt,
-        pageIndex: Int,
-        query: String,
-        onModelDownloading: () -> Unit = {}
-    ): List<RectF> {
-        return withContext(Dispatchers.IO) {
-            val rects = mutableListOf<RectF>()
-            var bitmap: android.graphics.Bitmap? = null
-            var targetWidth = 0
-            var targetHeight = 0
-            try {
-                PdfiumEngineProvider.withPdfium {
-                    document.openPage(pageIndex)?.use { page ->
-                        targetWidth = 1080
-                        val ptrWidth = page.getPageWidthPoint()
-                        val ptrHeight = page.getPageHeightPoint()
-
-                        if (ptrWidth <= 0 || ptrHeight <= 0) return@use
-
-                        val aspectRatio = ptrWidth.toFloat() / ptrHeight.toFloat()
-                        targetHeight = (targetWidth / aspectRatio).toInt().coerceAtLeast(1)
-
-                        bitmap = createBitmap(targetWidth, targetHeight)
-                        page.renderPageBitmap(bitmap!!, 0, 0, targetWidth, targetHeight, false)
-                    }
-                }
-
-                val renderedBitmap = bitmap ?: return@withContext rects
-                val visionText = OcrHelper.extractTextFromBitmap(renderedBitmap, onModelDownloading)
-
-                visionText?.textBlocks?.forEach { block ->
-                    block.lines.forEach { line ->
-                        line.elements.forEach { element ->
-                            if (element.text.contains(query, ignoreCase = true)) {
-                                element.boundingBox?.let { box ->
-                                    val normalized = RectF(
-                                        box.left.toFloat() / targetWidth,
-                                        box.top.toFloat() / targetHeight,
-                                        box.right.toFloat() / targetWidth,
-                                        box.bottom.toFloat() / targetHeight
-                                    )
-                                    rects.add(normalized)
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                Timber.tag(TAG).e(e, "Failed to get OCR rects for page $pageIndex")
-            } finally {
-                bitmap?.recycle()
-            }
-            rects
         }
     }
 

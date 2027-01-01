@@ -217,12 +217,6 @@ class PdfViewerScreenTest {
         composeTestRule.onNodeWithContentDescription(text(R.string.action_search)).performClick()
         composeTestRule.waitForIdle()
 
-        val ocrLanguageText = text(R.string.ocr_language_latin)
-        if (composeTestRule.onAllNodesWithText(ocrLanguageText).fetchSemanticsNodes().isNotEmpty()) {
-            composeTestRule.onNodeWithText(ocrLanguageText).performClick()
-            composeTestRule.waitForIdle()
-        }
-
         composeTestRule.onNodeWithTag("SearchTextField").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("SearchTextField").performTextInput("test query")

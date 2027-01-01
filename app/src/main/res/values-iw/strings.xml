@@ -1105,7 +1105,7 @@
     <string name="settings_hub_pdf_comics_title">PDF וקומיקס</string>
     <string name="settings_hub_pdf_filenames_summary">הצגת שמות קבצים במקום הכותרות המוטמעות בקובצי PDF</string>
     <string name="settings_hub_pdf_filenames_title">שימוש בשמות קובצי PDF</string>
-    <string name="settings_hub_pdf_tools_summary">גלילה אוטומטית, זיהוי תווים, סימונים וכלים ייחודיים ל־PDF נשארים במסך קריאת PDF.</string>
+    <string name="settings_hub_pdf_tools_summary">כדי להגדיר גלילה אוטומטית, הערות וכלי PDF נוספים, יש לפתוח קובץ PDF.</string>
     <string name="settings_hub_pdf_tools_title">כלי קריאת PDF</string>
     <string name="settings_hub_per_book_summary">ברירות המחדל חלות על ספרים חדשים. לשינויים במסך הקריאה יש עדיפות בספר שבו בוצעו.</string>
     <string name="settings_hub_per_book_title">הגדרות ייחודיות לכל ספר</string>
@@ -1205,7 +1205,6 @@
     <string name="settings_hub_literal_35">ברירות מחדל לערכת הנושא של PDF</string>
     <string name="settings_hub_literal_36">ערכת נושא כברירת מחדל לקובצי PDF ולקומיקס כשיש תמיכה בתצוגה בפריסה קבועה</string>
     <string name="settings_hub_literal_37">כלי קריאת PDF</string>
-    <string name="settings_hub_literal_38">גלילה אוטומטית, זיהוי תווים, סימונים וכלים ייחודיים ל־PDF נשארים במסך קריאת PDF</string>
     <string name="settings_hub_literal_39">הגדרות ברירת מחדל לסרגל כלי הקריאה</string>
     <string name="settings_hub_literal_40">כלים גלויים, פעולות בסרגל התחתון וכלים בתפריט הנוסף במסך הקריאה</string>
     <string name="settings_hub_literal_41">החלפות כלליות בהקראה</string>
@@ -1222,11 +1221,9 @@
     <string name="settings_hub_literal_52">ברירות מחדל לערכת הנושא של PDF</string>
     <string name="settings_hub_literal_53">ברירות מחדל לערכות נושא של PDF וקומיקס, בנפרד מערכות הנושא של EPUB</string>
     <string name="settings_hub_literal_54">כלי קריאת PDF</string>
-    <string name="settings_hub_literal_55">גלילה אוטומטית, זיהוי תווים, סימונים וכלים ייחודיים ל־PDF</string>
     <string name="settings_hub_literal_56">ברירות מחדל לטקסט ול־EPUB</string>
     <string name="settings_hub_literal_57">עיצוב, ערכת נושא של EPUB, מרקם, אופן התצוגה ופריסת הטקסט</string>
     <string name="settings_hub_literal_58">ברירות מחדל ל־PDF ולקומיקס</string>
-    <string name="settings_hub_literal_59">ערכת נושא של PDF, ברירות מחדל לתצוגה, כלים, גלילה אוטומטית, זיהוי תווים ואופן הסימון כשיש תמיכה בכך</string>
     <string name="settings_hub_literal_60">סרגל כלים וכלי קריאה</string>
     <string name="settings_hub_literal_61">בחירת הכלים הגלויים, הכלים בסרגל התחתון והכלים בתפריט הנוסף במסך הקריאה</string>
     <string name="settings_hub_literal_62">הגדרות ייחודיות לכל ספר</string>
@@ -1302,7 +1299,6 @@
     <string name="content_desc_align_left">יישור לשמאל</string>
     <string name="content_desc_align_center">מרכוז</string>
     <string name="content_desc_align_right">יישור לימין</string>
-    <string name="error_ocr_selection">שגיאה בזיהוי טקסט בבחירה: %1$s</string>
     <string name="error_selection">שגיאה בבחירה: %1$s</string>
     <string name="error_processing_page">שגיאה בעיבוד העמוד: %1$s</string>
     <string name="error_unable_to_display_page">לא ניתן להציג את עמוד %1$d.</string>
@@ -1341,7 +1337,6 @@
     <string name="import_svg">ייבוא SVG</string>
     <string name="msg_imported_svg_strokes">יובאו %1$d משיכות עט מקובץ SVG!</string>
     <string name="error_import_svg_failed">ייבוא קובץ ה-SVG נכשל או שהקובץ ריק.</string>
-    <string name="menu_ocr_language">שפת זיהוי הטקסט</string>
     <string name="menu_insert_blank_page">הוספת עמוד ריק</string>
     <string name="menu_delete_page">מחיקת עמוד</string>
     <string name="generating_reflow_progress">יצירה… %1$d%%</string>
@@ -1366,13 +1361,6 @@
     <string name="msg_search_result_index">תוצאה %1$d מתוך %2$d</string>
     <string name="msg_search_pages_count">%1$d עמודים לפחות</string>
     <string name="action_summarize_page">סיכום עמוד %1$d</string>
-    <string name="msg_downloading_language_pack">הורדת חבילת השפה %1$s…</string>
-    <string name="title_select_ocr_language">בחירת שפה לזיהוי טקסט</string>
-    <string name="desc_select_ocr_language">לשיפור הדיוק בזיהוי הטקסט, יש לבחור את השפה או את מערכת הכתב העיקרית במסמך.</string>
-    <string name="desc_ocr_language_change_later">אפשר לשנות זאת בהמשך דרך אפשרויות נוספות &gt; שפת זיהוי הטקסט.</string>
-    <string name="title_reindex_document">ליצור מחדש את האינדקס של המסמך?</string>
-    <string name="desc_reindex_document_warning">מערכת הכתב לזיהוי טקסט תשתנה ל-%1$s.\n\nכדי להבטיח תוצאות חיפוש מדויקות, יש למחוק את האינדקס הקיים ולסרוק מחדש בשפה החדשה את העמודים שדורשים זיהוי טקסט.\n\nהתהליך יתבצע ברקע.</string>
-    <string name="action_reindex">יצירת האינדקס מחדש</string>
     <string name="title_password_protected">מוגן בסיסמה</string>
     <string name="desc_password_protected">המסמך מוצפן. כדי להציג אותו יש להזין סיסמה.</string>
     <string name="label_password">סיסמה</string>
@@ -1606,11 +1594,6 @@
     <string name="content_desc_toggle_editing_mode">מעבר למצב עריכה או יציאה ממנו</string>
     <string name="content_desc_smart_comic_zoom">תקריב חכם לקומיקס</string>
     <string name="highlight_customize_title">התאמה אישית של הדגשות</string>
-    <string name="ocr_language_latin">אנגלית, ספרדית, צרפתית ועוד</string>
-    <string name="ocr_language_devanagari">הינדי, מראטהי, סנסקריט ואנגלית</string>
-    <string name="ocr_language_chinese">סינית ואנגלית</string>
-    <string name="ocr_language_japanese">יפנית ואנגלית</string>
-    <string name="ocr_language_korean">קוריאנית ואנגלית</string>
     <string name="msg_page_unavailable">העמוד אינו זמין</string>
     <string name="default_document_title">מסמך</string>
     <string name="generated_author">נוצר</string>
@@ -1648,14 +1631,12 @@
     <string name="action_restore">שחזור</string>
     <string name="option_selected_format">נבחרו %1$s</string>
     <string name="reader_defaults">ברירות המחדל של הקורא</string>
-    <string name="pdf_specific_settings_existing_reader">ההגדרות לזיהוי טקסט, להערות ולכלים ייחודיים ל-PDF נשארות בקורא ה-PDF.</string>
     <string name="ai_definition_title">הגדרה בעזרת בינה מלאכותית</string>
     <string name="chapter_number_format">פרק %1$d</string>
     <string name="location_generic">מיקום</string>
     <string name="custom_font_fallback">גופן בהתאמה אישית</string>
     <string name="error_occurred_format">אירעה שגיאה: %1$s</string>
     <string name="error_loading_document_format">שגיאה בטעינת המסמך: %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">לא זוהה טקסט בעמוד הזה.</string>
     <string name="error_page_text_not_extractable">נראה שהעמוד ריק או שלא ניתן לחלץ ממנו טקסט.</string>
     <string name="pdf_error_blank_page_summary">לא ניתן לסכם עמוד ריק.</string>
     <string name="pdf_error_document_not_loaded">המסמך לא נטען.</string>
@@ -2155,7 +2136,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">נשמר עם שקיפות ההדגשה של הקורא.</string>
     <string name="desktop_pin">הצמדה</string>
     <string name="desktop_reader_managed_pdf_tools">כלי PDF המנוהלים בקורא</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">הגלילה האוטומטית, זיהוי הטקסט, ברירות המחדל להערות והצגת הכלים הייחודיים ל־PDF מנוהלים בקורא ה־PDF הפעיל.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s מתוך %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">במערכת הזאת ברירות המחדל של סרגל הכלים מנוהלות מתוך הקורא.</string>
     <string name="desktop_reader_tools">כלי קריאה</string>

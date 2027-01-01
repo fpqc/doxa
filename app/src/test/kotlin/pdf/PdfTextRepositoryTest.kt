@@ -108,6 +108,24 @@ class PdfTextRepositoryTest {
     }
 
     @Test
+    fun indexingAnImageOnlyPageSkipsRasterization() = runTest {
+        val document = mockk<ReaderDocument>()
+        val page = mockk<ReaderPage>(relaxed = true)
+        val textPage = mockk<ReaderTextPage>(relaxed = true)
+        coEvery { document.openPage(0) } returns page
+        coEvery { page.openTextPage() } returns textPage
+        coEvery { textPage.textPageCountChars() } returns 0
+
+        repository.indexReaderPage("scan", document, 0)
+
+        coVerify(exactly = 0) {
+            page.getPageWidthPoint()
+            page.renderPageBitmap(any(), any(), any(), any(), any(), any())
+            dao.insertPageText(any())
+        }
+    }
+
+    @Test
     fun `indexReaderPage replaces existing page text before inserting new text`() = runTest {
         val document = mockk<ReaderDocument>()
         val page = mockk<ReaderPage>(relaxed = true)

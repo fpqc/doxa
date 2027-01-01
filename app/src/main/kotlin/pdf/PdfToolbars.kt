@@ -63,14 +63,12 @@ internal typealias PdfOverflowMenuSection = io.github.fpqc.doxa.shared.PdfOverfl
 internal fun pdfOverflowMenuSections(
     hiddenTools: Set<String>,
     hasHiddenToolbarTools: Boolean,
-    isPro: Boolean,
     effectiveFileType: FileType,
     hasFileInfo: Boolean = true,
     canPrintDocument: Boolean = true
 ): List<PdfOverflowMenuSection> = io.github.fpqc.doxa.shared.pdfOverflowMenuSections(
     hiddenTools = hiddenTools,
     hasHiddenToolbarTools = hasHiddenToolbarTools,
-    isPro = isPro,
     effectiveFileType = effectiveFileType,
     hasFileInfo = hasFileInfo,
     canPrintDocument = canPrintDocument,
@@ -122,7 +120,6 @@ internal fun PdfTopBar(
     onShowPenPlayground: () -> Unit,
     onImportSvg: () -> Unit,
     onShowCustomizeTools: () -> Unit,
-    onShowOcrLanguage: () -> Unit,
     onShowVisualOptions: () -> Unit,
     onShowScreenOrientation: () -> Unit,
     onShowSlider: () -> Unit,
@@ -401,7 +398,6 @@ internal fun PdfTopBar(
                                     sections = pdfOverflowMenuSections(
                                         hiddenTools = hiddenTools,
                                         hasHiddenToolbarTools = hiddenToolbarTools.isNotEmpty(),
-                                        isPro = BuildConfig.IS_PRO,
                                         effectiveFileType = effectiveFileType,
                                         canPrintDocument = canPrintDocument,
                                     ),
@@ -466,15 +462,6 @@ internal fun PdfTopBar(
                                                 text = { Text(stringResource(R.string.file_information)) },
                                                 onClick = { showMoreMenu = false; onShowFileInfo() },
                                                 leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                                            )
-                                        }
-                                        PdfOverflowMenuSection.OCR_LANGUAGE -> {
-                                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                                text = { Text(stringResource(R.string.menu_ocr_language)) },
-                                                onClick = { showMoreMenu = false; onShowOcrLanguage() },
-                                                leadingIcon = {
-                                                    Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.Translate, contentDescription = null, modifier = Modifier.size(20.dp))
-                                                }
                                             )
                                         }
                                         PdfOverflowMenuSection.VISUAL_OPTIONS -> {

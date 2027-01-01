@@ -2582,9 +2582,6 @@ Lkotlin/UnsignedKt;
 [Lkotlin/Lazy;
 [Lkotlin/LazyThreadSafetyMode;
 [Lkotlin/Pair;
-Lio/github/fpqc/doxa/pdf/ocr/OcrBlock;
-Lio/github/fpqc/doxa/pdf/ocr/OcrLine;
-Lio/github/fpqc/doxa/pdf/ocr/OcrResult;
 SPLio/github/fpqc/doxa/pdf/PdfRichTextRepository;-><clinit>()V
 SPLio/github/fpqc/doxa/pdf/PdfRichTextRepository;-><init>(Landroid/content/Context;)V
 Lio/github/fpqc/doxa/pdf/DocumentFactory;
@@ -15151,7 +15148,6 @@ Lio/github/fpqc/doxa/MediaNotificationBitmapLoader$Companion;
 Lio/github/fpqc/doxa/MediaNotificationBitmapLoader;
 Lio/github/fpqc/doxa/MyApplication$onCreate$1;
 Lio/github/fpqc/doxa/MyApplication;
-Lio/github/fpqc/doxa/OcrEngine;
 Lio/github/fpqc/doxa/PendingExternalFileRemoval;
 Lio/github/fpqc/doxa/ProScreenKt;
 Lio/github/fpqc/doxa/ProUpgradeState;

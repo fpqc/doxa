@@ -1,11 +1,5 @@
 package io.github.fpqc.doxa.shared.ui
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -31,15 +25,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.fpqc.doxa.shared.LocalEInkDisplay
 
 /**
  * Jump-history bar: back / clear / forward, each weighted equally. Android
@@ -158,60 +148,5 @@ fun SharedMobilePdfPageScrubbingOverlay(
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
-    }
-}
-
-/**
- * Android parity (PdfPageRendering.OcrProcessingIndicator): a pulsing primary
- * ring at the touch point while selection OCR runs on a scanned page. The
- * expanding stroke fades out so the reader can see recognition is happening
- * without blocking the gesture.
- */
-@Composable
-fun SharedMobilePdfOcrProcessingIndicator(position: Offset) {
-    // An expanding, fading ring is drawn with a new alpha on every frame: on an e-ink
-    // panel that is a full-waveform repaint per frame around the touch point, which is
-    // the most expensive thing the screen can do. A steady ring says the same thing and
-    // costs one repaint.
-    if (LocalEInkDisplay.current.enabled) {
-        val color = MaterialTheme.colorScheme.primary
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                color = color,
-                radius = 36.dp.toPx(),
-                center = position,
-                style = Stroke(width = 3.dp.toPx()),
-            )
-        }
-        return
-    }
-    val infiniteTransition = rememberInfiniteTransition(label = "ocr_indicator_transition")
-    val animatedRadius by infiniteTransition.animateFloat(
-        initialValue = 20f,
-        targetValue = 120f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "ocr_radius",
-    )
-    val animatedAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.8f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "ocr_alpha",
-    )
-    val color = MaterialTheme.colorScheme.primary
-
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        drawCircle(
-            color = color.copy(alpha = animatedAlpha),
-            radius = animatedRadius,
-            center = position,
-            style = Stroke(width = (4.dp * animatedAlpha).toPx()),
-        )
     }
 }

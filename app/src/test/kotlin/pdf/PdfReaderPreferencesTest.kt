@@ -28,7 +28,7 @@ class PdfReaderPreferencesTest {
         val context = contextWithPrefs(prefs)
 
         val order = loadPdfToolOrder(context)
-        val expectedTools = PdfReaderTool.entries.filter(::isPdfReaderToolAvailable)
+        val expectedTools = PdfReaderTool.entries
 
         assertEquals(listOf(PdfReaderTool.SEARCH, PdfReaderTool.TOC), order.take(2))
         assertEquals(expectedTools.size, order.size)
@@ -54,7 +54,7 @@ class PdfReaderPreferencesTest {
         val context = contextWithPrefs(prefs)
 
         val order = loadPdfToolOrder(context)
-        val expectedTools = PdfReaderTool.entries.filter(::isPdfReaderToolAvailable)
+        val expectedTools = PdfReaderTool.entries
 
         assertEquals(PdfReaderTool.DICTIONARY, order.first())
         assertEquals(PdfReaderTool.SPLIT_VIEW, order[1])
@@ -89,7 +89,7 @@ class PdfReaderPreferencesTest {
                 PdfReaderTool.SEARCH.name
             )
         )
-        val expectedTools = PdfReaderTool.entries.filter(::isPdfReaderToolAvailable)
+        val expectedTools = PdfReaderTool.entries
 
         assertEquals(listOf(PdfReaderTool.SEARCH, PdfReaderTool.TOC), restoredOrder.take(2))
         assertEquals(expectedTools.size, restoredOrder.size)
@@ -123,7 +123,6 @@ class PdfReaderPreferencesTest {
             DOCK_LOCATION_KEY to "MISSING",
             DOCK_OFFSET_X_KEY to 12.5f,
             DOCK_OFFSET_Y_KEY to -7.25f,
-            OCR_LANGUAGE_KEY to "UNKNOWN",
             PDF_SYSTEM_UI_MODE_KEY to Int.MIN_VALUE,
             PDF_PAGE_SPREAD_MODE_KEY to "SIDEWAYS"
         )
@@ -131,10 +130,8 @@ class PdfReaderPreferencesTest {
 
         assertEquals(DisplayMode.VERTICAL_SCROLL, loadDisplayMode(context))
         assertEquals(DockLocation.BOTTOM to Offset(12.5f, -7.25f), loadDockState(context))
-        assertEquals(OcrLanguage.LATIN, loadOcrLanguage(context))
         assertEquals(SystemUiMode.SYNC, loadPdfSystemUiMode(context))
         assertEquals(ReaderPageSpreadMode.AUTO, loadPdfPageSpreadMode(context))
-        assertFalse(hasUserSelectedOcrLanguage(context))
     }
 
     @Test
@@ -144,15 +141,12 @@ class PdfReaderPreferencesTest {
 
         saveDisplayMode(context, DisplayMode.PAGINATION)
         saveDockState(context, DockLocation.FLOATING, Offset(3f, 4f))
-        saveOcrLanguage(context, OcrLanguage.JAPANESE)
         savePdfSystemUiMode(context, SystemUiMode.HIDDEN)
         savePdfPageSpreadMode(context, ReaderPageSpreadMode.TWO_PAGE)
         savePdfFirstPageStandaloneInSpread(context, true)
 
         assertEquals(DisplayMode.PAGINATION, loadDisplayMode(context))
         assertEquals(DockLocation.FLOATING to Offset(3f, 4f), loadDockState(context))
-        assertEquals(OcrLanguage.JAPANESE, loadOcrLanguage(context))
-        assertTrue(hasUserSelectedOcrLanguage(context))
         assertEquals(SystemUiMode.HIDDEN, loadPdfSystemUiMode(context))
         assertEquals(ReaderPageSpreadMode.TWO_PAGE, loadPdfPageSpreadMode(context))
         assertTrue(loadPdfFirstPageStandaloneInSpread(context))

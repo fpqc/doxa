@@ -567,7 +567,6 @@
     <string name="content_desc_eraser">Silgi</string>
     <string name="content_desc_undo">Geri al</string>
     <string name="content_desc_redo">İleri al</string>
-    <string name="error_ocr_selection">OCR seçim hatası: %1$s</string>
     <string name="error_selection">Seçim hatası: %1$s</string>
     <string name="error_processing_page">Sayfa işleme hatası: %1$s</string>
     <string name="error_unable_to_display_page">Sayfa %1$d görüntülenemedi.</string>
@@ -582,7 +581,6 @@
     <string name="import_svg">SVG içe aktar</string>
     <string name="msg_imported_svg_strokes">%1$d SVG fırça darbesi içeri aktarıldı!</string>
     <string name="error_import_svg_failed">SVG içe aktarılamadı ya da içi boş.</string>
-    <string name="menu_ocr_language">OCR Dili</string>
     <string name="menu_insert_blank_page">Boş Sayfa Yerleştir</string>
     <string name="menu_delete_page">Sayfayı Sil</string>
     <string name="generating_reflow_progress">Üretiliyor …%%%1$d</string>
@@ -595,13 +593,6 @@
     <string name="msg_search_result_index">Sonuç %1$d/%2$d</string>
     <string name="msg_search_pages_count">%1$d+ Sayfa</string>
     <string name="action_summarize_page">Sayfayı Özetle (Sayfa %1$d)</string>
-    <string name="msg_downloading_language_pack">%1$s dil paketi indiriliyor…</string>
-    <string name="title_select_ocr_language">OCR Dilini Seç</string>
-    <string name="desc_select_ocr_language">Daha iyi metin tanıma sonuçları elde etmek için bu belgenin ana dilini/yazısını seçin.</string>
-    <string name="desc_ocr_language_change_later">Bunu daha sonra Daha Fazla Ayarlar &gt; OCR Dili bölümünden değiştirebilirsiniz.</string>
-    <string name="title_reindex_document">Belge Yeniden Dizinlensin mi?</string>
-    <string name="desc_reindex_document_warning">OCR betiğini %1$s olarak değiştiriyorsunuz.\n\nArama doğruluğunu sağlamak için mevcut dizini temizlememiz ve OCR gerektiren sayfaları bu yeni dil kullanılarak yeniden taramamız gerekiyor.\n\nBu işlem arka planda gerçekleştirilecektir.</string>
-    <string name="action_reindex">Yeniden Dizinle</string>
     <string name="title_password_protected">Şifre Korumalı</string>
     <string name="desc_password_protected">Bu belge şifrelenmiş. Açmak için lütfen şifreyi girin.</string>
     <string name="label_password">Şifre</string>
@@ -947,11 +938,6 @@
     <string name="content_desc_toggle_editing_mode">Düzenleme Modunu Değiştir</string>
     <string name="content_desc_smart_comic_zoom">Akıllı Komik Yakınlaştırma</string>
     <string name="highlight_customize_title">Öne Çıkanları Özelleştir</string>
-    <string name="ocr_language_latin">İngilizce, İspanyolca, Fransızca vb.</string>
-    <string name="ocr_language_devanagari">Hintçe, Marathi, Sanskritçe + İngilizce</string>
-    <string name="ocr_language_chinese">Çince + İngilizce</string>
-    <string name="ocr_language_japanese">Japonca + İngilizce</string>
-    <string name="ocr_language_korean">Korece + İngilizce</string>
     <string name="default_document_title">Belge</string>
     <string name="generated_author">Oluşturuldu</string>
     <string name="reflow_display_name_format">%1$s (Metin Görünümü)</string>
@@ -988,14 +974,12 @@
     <string name="action_restore">Geri yükle</string>
     <string name="option_selected_format">%1$s seçilmiş</string>
     <string name="reader_defaults">Okuyucu varsayılanları</string>
-    <string name="pdf_specific_settings_existing_reader">PDF-özel OCR, ek açıklama ve araç ayarları PDF okuyucu.</string>
     <string name="ai_definition_title">AI Tanım</string>
     <string name="chapter_number_format">Bölüm %1$d</string>
     <string name="location_generic">Konum</string>
     <string name="custom_font_fallback">Özel Yazı Tipi</string>
     <string name="error_occurred_format">Bir hata oluştu: %1$s</string>
     <string name="error_loading_document_format">Belge yüklenirken hata oluştu: %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">OCR bu sayfada metin bulunamadı.</string>
     <string name="error_page_text_not_extractable">Sayfa boş görünüyor veya metin çıkarılamıyor.</string>
     <string name="pdf_error_blank_page_summary">Boş bir sayfa özetlenemez.</string>
     <string name="pdf_error_document_not_loaded">Belge yüklenmedi.</string>
@@ -1473,7 +1457,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">Okuyucunun vurguladığı şeffaflıkla kaydedildi.</string>
     <string name="desktop_pin">Sabitle</string>
     <string name="desktop_reader_managed_pdf_tools">Okuyucu tarafından yönetilen PDF araçları</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">Otomatik kaydırma, OCR, not varsayılanları ve PDF araçlarının görünürlüğü etkin PDF okuyucusunda yönetilir.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">Okuyucu araç çubuğu varsayılanları bu platformdaki okuyucudan yönetilir.</string>
     <string name="desktop_reader_tools">Okuyucu araçları</string>
@@ -1818,7 +1801,6 @@
     <string name="settings_hub_literal_35">Varsayılan PDF teması</string>
     <string name="settings_hub_literal_36">Sabit düzen modunda PDF ve çizgi romanlar için varsayılan tema</string>
     <string name="settings_hub_literal_37">PDF okuyucu araçları</string>
-    <string name="settings_hub_literal_38">Otomatik kaydırma, OCR, notlar ve PDF araçları PDF okuyucusunda kalır</string>
     <string name="settings_hub_literal_39">Varsayılan okuyucu araç çubukları</string>
     <string name="settings_hub_literal_40">Görünür araçlar, alt çubuk işlemleri ve okuyucu taşma menüsü</string>
     <string name="settings_hub_literal_41">Genel TTS değiştirmeleri</string>
@@ -1835,11 +1817,9 @@
     <string name="settings_hub_literal_52">Varsayılan PDF teması</string>
     <string name="settings_hub_literal_53">PDF ve çizgi romanlar için varsayılan temalar, EPUB temalarından ayrı</string>
     <string name="settings_hub_literal_54">PDF okuyucu araçları</string>
-    <string name="settings_hub_literal_55">Otomatik kaydırma, OCR, notlar ve PDF\'ye özgü araçlar</string>
     <string name="settings_hub_literal_56">Metin ve EPUB varsayılanları</string>
     <string name="settings_hub_literal_57">Tipografi, EPUB teması, doku, görünüm davranışı ve metin düzeni</string>
     <string name="settings_hub_literal_58">PDF ve çizgi roman varsayılanları</string>
-    <string name="settings_hub_literal_59">PDF teması, görünüm ayarları, araçlar, otomatik kaydırma, OCR ve kullanılabildiği yerlerde not davranışı</string>
     <string name="settings_hub_literal_60">Okuyucu araç çubuğu ve araçları</string>
     <string name="settings_hub_literal_61">Görünür okuyucu araçlarını, alt çubuk araçlarını ve taşma menüsünü seçin</string>
     <string name="settings_hub_literal_62">Kitaba özel geçersiz kılmalar</string>
@@ -2354,7 +2334,7 @@
     <string name="settings_hub_pdf_appearance_title">Tema ve görünüm</string>
     <string name="settings_hub_pdf_comics_summary">Sabit düzen görünümü ve okuyucunun yönettiği PDF araçları</string>
     <string name="settings_hub_pdf_filenames_summary">Gömülü PDF başlıkları yerine dosya adlarını göster</string>
-    <string name="settings_hub_pdf_tools_summary">Otomatik kaydırma, optik karakter tanıma, ek açıklamalar ve PDF’ye özel araçlar PDF okuyucusunda kalır.</string>
+    <string name="settings_hub_pdf_tools_summary">Otomatik kaydırmayı, açıklamaları ve diğer PDF araçlarını ayarlamak için bir PDF açın.</string>
     <string name="settings_hub_per_book_summary">Varsayılanlar yeni kitaplar için geçerlidir. Okuyucuda yapılan değişiklikler ilgili kitapta önceliğini korur.</string>
     <string name="settings_hub_reader_toolbar_summary">Üst çubuğu, alt çubuğu ve hızlı ayarlar panelini düzenleyin</string>
     <string name="settings_hub_reader_toolbar_title">Okuma denetimlerini özelleştir</string>

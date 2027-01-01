@@ -20,7 +20,7 @@ class SharedPdfToolbarCustomizationDialogTest {
 
     @Test
     fun resetEmitsDefaultsSanitizedForAvailableFlavorTools() {
-        val availableTools = PdfReaderTool.entries.toSet() - PdfReaderTool.OCR_LANGUAGE
+        val availableTools = PdfReaderTool.entries.toSet() - PdfReaderTool.SHARE
         var hidden: Set<String>? = null
         var order: List<PdfReaderTool>? = null
         var bottom: Set<String>? = null
@@ -49,7 +49,7 @@ class SharedPdfToolbarCustomizationDialogTest {
             assertThat(hidden).isEqualTo(defaults.hiddenToolIds)
             assertThat(order).isEqualTo(defaults.toolOrder)
             assertThat(bottom).isEqualTo(defaults.bottomToolIds)
-            assertThat(order).doesNotContain(PdfReaderTool.OCR_LANGUAGE)
+            assertThat(order).doesNotContain(PdfReaderTool.SHARE)
         }
     }
 

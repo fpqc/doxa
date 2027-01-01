@@ -660,7 +660,6 @@
     <string name="content_desc_underline">Gạch chân</string>
     <string name="content_desc_strikethrough">Gạch ngang</string>
     <string name="content_desc_insert_text_box">Chèn hộp văn bản</string>
-    <string name="error_ocr_selection">Lỗi chọn OCR: %1$s</string>
     <string name="error_selection">Lỗi lựa chọn: %1$s</string>
     <string name="error_processing_page">Lỗi xử lý trang: %1$s</string>
     <string name="error_unable_to_display_page">Không thể hiển thị trang %1$d.</string>
@@ -676,7 +675,6 @@
     <string name="import_svg">Nhập SVG</string>
     <string name="msg_imported_svg_strokes">Đã nhập %1$d nét SVG!</string>
     <string name="error_import_svg_failed">Không thể nhập SVG hoặc SVG trống.</string>
-    <string name="menu_ocr_language">Ngôn ngữ OCR</string>
     <string name="menu_insert_blank_page">Chèn trang trắng</string>
     <string name="menu_delete_page">Xóa trang</string>
     <string name="generating_reflow_progress">Đang tạo… %1$d%%</string>
@@ -691,13 +689,6 @@
     <string name="msg_search_result_index">Kết quả %1$d / %2$d</string>
     <string name="msg_search_pages_count">%1$d+ trang</string>
     <string name="action_summarize_page">Tóm tắt trang (trang %1$d)</string>
-    <string name="msg_downloading_language_pack">Đang tải gói ngôn ngữ %1$s…</string>
-    <string name="title_select_ocr_language">Chọn ngôn ngữ OCR</string>
-    <string name="desc_select_ocr_language">Chọn ngôn ngữ/chữ viết chính của tài liệu này để nhận kết quả nhận dạng văn bản tốt hơn.</string>
-    <string name="desc_ocr_language_change_later">Bạn có thể thay đổi sau trong Tùy chọn khác &gt; Ngôn ngữ OCR.</string>
-    <string name="title_reindex_document">Lập chỉ mục lại tài liệu?</string>
-    <string name="desc_reindex_document_warning">Bạn đang đổi chữ viết OCR sang %1$s.\n\nĐể đảm bảo độ chính xác tìm kiếm, chúng tôi cần xóa chỉ mục hiện có và quét lại các trang cần OCR bằng ngôn ngữ mới này.\n\nViệc này sẽ diễn ra trong nền.</string>
-    <string name="action_reindex">Lập chỉ mục lại</string>
     <string name="title_password_protected">Được bảo vệ bằng mật khẩu</string>
     <string name="desc_password_protected">Tài liệu này được mã hóa. Vui lòng nhập mật khẩu để xem.</string>
     <string name="label_password">Mật khẩu</string>
@@ -893,11 +884,6 @@
     <string name="content_desc_toggle_editing_mode">Bật/tắt chế độ chỉnh sửa</string>
     <string name="content_desc_smart_comic_zoom">Thu phóng truyện tranh thông minh</string>
     <string name="highlight_customize_title">Tùy chỉnh tô sáng</string>
-    <string name="ocr_language_latin">Tiếng Anh, Tây Ban Nha, Pháp, v.v.</string>
-    <string name="ocr_language_devanagari">Hindi, Marathi, Sanskrit + Tiếng Anh</string>
-    <string name="ocr_language_chinese">Tiếng Trung + Tiếng Anh</string>
-    <string name="ocr_language_japanese">Tiếng Nhật + Tiếng Anh</string>
-    <string name="ocr_language_korean">Tiếng Hàn + Tiếng Anh</string>
     <string name="msg_page_unavailable">Trang không khả dụng</string>
     <string name="default_document_title">Tài liệu</string>
     <string name="generated_author">Đã tạo</string>
@@ -935,14 +921,12 @@
     <string name="action_restore">Khôi phục</string>
     <string name="option_selected_format">Đã chọn %1$s</string>
     <string name="reader_defaults">Mặc định trình đọc</string>
-    <string name="pdf_specific_settings_existing_reader">Các cài đặt OCR, chú thích và công cụ riêng cho PDF vẫn nằm trong trình đọc PDF.</string>
     <string name="ai_definition_title">Định nghĩa AI</string>
     <string name="chapter_number_format">Chương %1$d</string>
     <string name="location_generic">Vị trí</string>
     <string name="custom_font_fallback">Phông chữ tùy chỉnh</string>
     <string name="error_occurred_format">Đã xảy ra lỗi: %1$s</string>
     <string name="error_loading_document_format">Lỗi khi tải tài liệu: %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">OCR không tìm thấy văn bản trên trang này.</string>
     <string name="error_page_text_not_extractable">Trang có vẻ trống hoặc không thể trích xuất văn bản.</string>
     <string name="pdf_error_blank_page_summary">Không thể tóm tắt trang trắng.</string>
     <string name="pdf_error_document_not_loaded">Tài liệu chưa được tải.</string>
@@ -1475,7 +1459,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">Được lưu cùng độ trong suốt tô sáng của trình đọc.</string>
     <string name="desktop_pin">Ghim</string>
     <string name="desktop_reader_managed_pdf_tools">Công cụ PDF do trình đọc quản lý</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">Tự động cuộn, OCR, mặc định chú thích và hiển thị công cụ chỉ dành cho PDF được quản lý bên trong trình đọc PDF đang hoạt động.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s trên %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">Mặc định thanh công cụ trình đọc được quản lý từ trình đọc trên nền tảng này.</string>
     <string name="desktop_reader_tools">Công cụ đọc</string>
@@ -1776,7 +1759,6 @@
     <string name="settings_hub_literal_35">Mặc định chủ đề PDF</string>
     <string name="settings_hub_literal_36">Chủ đề mặc định cho PDF và truyện tranh nơi hỗ trợ bố cục cố định</string>
     <string name="settings_hub_literal_37">Công cụ trình đọc PDF</string>
-    <string name="settings_hub_literal_38">Tự động cuộn, OCR, chú thích và công cụ riêng của PDF nằm trong trình đọc PDF</string>
     <string name="settings_hub_literal_39">Mặc định thanh công cụ trình đọc</string>
     <string name="settings_hub_literal_40">Công cụ hiển thị, tác vụ thanh dưới và công cụ tràn của trình đọc</string>
     <string name="settings_hub_literal_41">Thay thế TTS toàn cục</string>
@@ -1793,11 +1775,9 @@
     <string name="settings_hub_literal_52">Mặc định chủ đề PDF</string>
     <string name="settings_hub_literal_53">Mặc định chủ đề PDF và truyện tranh, tách khỏi chủ đề EPUB</string>
     <string name="settings_hub_literal_54">Công cụ trình đọc PDF</string>
-    <string name="settings_hub_literal_55">Tự động cuộn, OCR, chú thích và công cụ riêng của PDF</string>
     <string name="settings_hub_literal_56">Mặc định văn bản và EPUB</string>
     <string name="settings_hub_literal_57">Định dạng, chủ đề EPUB, kết cấu, hành vi hiển thị và bố cục văn bản</string>
     <string name="settings_hub_literal_58">Mặc định PDF và truyện tranh</string>
-    <string name="settings_hub_literal_59">Chủ đề PDF, mặc định hiển thị, công cụ, tự động cuộn, OCR và hành vi chú thích nơi có</string>
     <string name="settings_hub_literal_60">Thanh công cụ và công cụ trình đọc</string>
     <string name="settings_hub_literal_61">Chọn công cụ hiển thị, công cụ thanh dưới và công cụ tràn của trình đọc</string>
     <string name="settings_hub_literal_62">Ghi đè theo từng sách</string>
@@ -2352,7 +2332,7 @@
     <string name="settings_hub_pdf_appearance_title">Chủ đề và giao diện</string>
     <string name="settings_hub_pdf_comics_summary">Giao diện bố cục cố định và công cụ PDF do trình đọc quản lý</string>
     <string name="settings_hub_pdf_filenames_summary">Hiện tên tệp thay cho tiêu đề nhúng trong PDF</string>
-    <string name="settings_hub_pdf_tools_summary">Tự động cuộn, OCR, chú thích và công cụ riêng cho PDF vẫn nằm trong trình đọc PDF.</string>
+    <string name="settings_hub_pdf_tools_summary">Mở tệp PDF để thiết lập tính năng tự cuộn, chú thích và các công cụ PDF khác.</string>
     <string name="settings_hub_per_book_summary">Cài đặt mặc định áp dụng cho sách mới. Những thay đổi trong trình đọc vẫn được ưu tiên cho cuốn sách đó.</string>
     <string name="settings_hub_reader_toolbar_summary">Sắp xếp thanh trên, thanh dưới và bảng cài đặt nhanh</string>
     <string name="settings_hub_reader_toolbar_title">Tùy chỉnh điều khiển trình đọc</string>

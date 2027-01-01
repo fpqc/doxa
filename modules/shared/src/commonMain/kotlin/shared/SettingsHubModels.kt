@@ -688,10 +688,10 @@ private fun SharedSettingsHubInput.pdfComicsCategory(): SharedSettingsCategorySp
                     title = t("pdf_tools_title", "PDF reader tools"),
                     summary = t(
                         "pdf_tools_summary",
-                        "Auto-scroll, OCR, annotations, and PDF-only tools stay inside the PDF reader."
+                        "Open a PDF to adjust auto-scroll, annotations and other PDF tools."
                     ),
                     kind = SharedSettingsItemKind.INFO,
-                    keywords = listOf("ocr", "auto scroll", "annotation", "panel detection")
+                    keywords = listOf("auto scroll", "annotation", "panel detection")
                 )
             )
         }

@@ -382,7 +382,7 @@ fun SettingsScreen(
                     SharedSettingsAction.HELP_FEEDBACK -> navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FEEDBACK)
                     SharedSettingsAction.SUPPORT -> navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.SUPPORT_PROJECT)
                     SharedSettingsAction.ABOUT -> showAboutDialog = true
-                    SharedSettingsAction.PDF_READER_DEFAULTS -> viewModel.showBanner(context.getString(R.string.pdf_specific_settings_existing_reader))
+                    SharedSettingsAction.PDF_READER_DEFAULTS -> viewModel.showBanner(context.getString(R.string.settings_hub_pdf_tools_summary))
                     SharedSettingsAction.TEXT_READER_DEFAULTS,
                     SharedSettingsAction.READER_TOOLBAR,
                     SharedSettingsAction.TTS_REPLACEMENTS,

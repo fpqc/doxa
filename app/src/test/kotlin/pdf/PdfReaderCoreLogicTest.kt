@@ -9,10 +9,6 @@ import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import io.github.fpqc.doxa.pdf.data.PdfAnnotationRepository
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import io.github.fpqc.doxa.pdf.data.VirtualPage
-import io.github.fpqc.doxa.pdf.ocr.OcrBlock
-import io.github.fpqc.doxa.pdf.ocr.OcrElement
-import io.github.fpqc.doxa.pdf.ocr.OcrLine
-import io.github.fpqc.doxa.pdf.ocr.OcrResult
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -694,29 +690,6 @@ class PdfReaderCoreLogicTest {
     }
 
     @Test
-    fun `findRectsForTextChunkInOcrVisual matches words case-insensitively across elements`() {
-        val result = ocrResult(
-            OcrElement("The", Rect(0, 0, 10, 10), emptyList()),
-            OcrElement("Quick", Rect(12, 0, 30, 10), emptyList()),
-            OcrElement("Brown.", Rect(32, 0, 55, 10), emptyList()),
-            OcrElement("Fox", Rect(57, 0, 70, 10), emptyList())
-        )
-
-        val rects = findRectsForTextChunkInOcrVisual(result, "quick brown")
-
-        assertEquals(listOf(Rect(12, 0, 30, 10), Rect(32, 0, 55, 10)), rects)
-    }
-
-    @Test
-    fun `findRectsForTextChunkInOcrVisual returns empty for blank text missing words and missing OCR elements`() {
-        val result = ocrResult(OcrElement("Only", Rect(0, 0, 10, 10), emptyList()))
-
-        assertEquals(emptyList<Rect>(), findRectsForTextChunkInOcrVisual(result, ""))
-        assertEquals(emptyList<Rect>(), findRectsForTextChunkInOcrVisual(result, "missing"))
-        assertEquals(emptyList<Rect>(), findRectsForTextChunkInOcrVisual(OcrResult("", emptyList()), "Only"))
-    }
-
-    @Test
     fun `findWordBoundaries expands from middle of word across letters and digits`() = runTest {
         val textPage = FakeReaderTextPage("Start A1b2 end")
 
@@ -786,16 +759,6 @@ class PdfReaderCoreLogicTest {
 
         override suspend fun loadWebLink(): ReaderWebLinks? = null
         override fun close() = Unit
-    }
-
-    private fun ocrResult(vararg elements: OcrElement): OcrResult {
-        val line = OcrLine(
-            text = elements.joinToString(" ") { it.text },
-            boundingBox = null,
-            elements = elements.toList()
-        )
-        val block = OcrBlock(text = line.text, boundingBox = null, lines = listOf(line))
-        return OcrResult(text = line.text, textBlocks = listOf(block))
     }
 
     private fun embeddedAnnotation(

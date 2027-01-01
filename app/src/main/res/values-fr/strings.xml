@@ -568,7 +568,6 @@
     <string name="content_desc_undo">Annuler</string>
     <string name="content_desc_redo">Rétablir</string>
     <string name="content_desc_show_dock">Montrer le dock</string>
-    <string name="error_ocr_selection">Erreur de sélection OCR: %1$s</string>
     <string name="error_selection">Erreur de sélection: %1$s</string>
     <string name="error_processing_page">Erreur en affichant la page: %1$s</string>
     <string name="error_unable_to_display_page">Impossible d\'afficher la page: %1$d</string>
@@ -584,7 +583,6 @@
     <string name="import_svg">Importer un SVG</string>
     <string name="msg_imported_svg_strokes">Importation de%1$d contenus de SVG !</string>
     <string name="error_import_svg_failed">Échec de l\'imporation du SVG ou SVG vide.</string>
-    <string name="menu_ocr_language">Langue de la reconnaissance de caractères</string>
     <string name="menu_insert_blank_page">Insérer une page blanche</string>
     <string name="menu_delete_page">Supprimer la page</string>
     <string name="generating_reflow_progress">Génération... %1$d%%</string>
@@ -599,13 +597,6 @@
     <string name="msg_search_result_index">Résultat %1$d / %2$d</string>
     <string name="msg_search_pages_count">%1$d+ pages</string>
     <string name="action_summarize_page">Résumer la page (page %1$d)</string>
-    <string name="msg_downloading_language_pack">Téléchargment de paquet de langues %1$s…</string>
-    <string name="title_select_ocr_language">Séléctionner une langue pour la reconnaissance de caractères</string>
-    <string name="desc_select_ocr_language">Choisissez la langue principale de ce document pour de meilleurs résultats.</string>
-    <string name="desc_ocr_language_change_later">Vous pouvez changer cette option plus dans dans Plus d\'Options &gt; Langage OCR.</string>
-    <string name="title_reindex_document">Réindexer le document ?</string>
-    <string name="desc_reindex_document_warning">Vous allez changer la langue de reconnaissance de caractères en %1$s.\n\nPour s\'assurer de la qualité de la recherche, nous avons besoin de nettoyer l\'index actuel et de rescanner les pages qui nécessitent de la reconnaissance de caractères avec cette nouvelle langue.\n\nCela aura lieu en arrière-plan.</string>
-    <string name="action_reindex">Réindexer</string>
     <string name="title_password_protected">Protégé par un mot de passe</string>
     <string name="desc_password_protected">Ce document est chiffré. Merci d\'entrer le mot de passe pour l\'ouvrir.</string>
     <string name="label_password">Mot de passe</string>
@@ -947,11 +938,6 @@
     <string name="content_desc_toggle_editing_mode">Basculer le mode d\'édition</string>
     <string name="content_desc_smart_comic_zoom">Zoom intelligent sur la bande dessinée</string>
     <string name="highlight_customize_title">Personnaliser les faits saillants</string>
-    <string name="ocr_language_latin">Anglais, espagnol, français, etc.</string>
-    <string name="ocr_language_devanagari">Hindi, Marathi, Sanskrit + Anglais</string>
-    <string name="ocr_language_chinese">Chinois + Anglais</string>
-    <string name="ocr_language_japanese">Japonais + Anglais</string>
-    <string name="ocr_language_korean">Coréen + Anglais</string>
     <string name="default_document_title">Documenter</string>
     <string name="generated_author">Généré</string>
     <string name="reflow_display_name_format">%1$s (Vue texte)</string>
@@ -988,14 +974,12 @@
     <string name="action_restore">Restaurer</string>
     <string name="option_selected_format">%1$s sélectionné</string>
     <string name="reader_defaults">Paramètres par défaut du lecteur</string>
-    <string name="pdf_specific_settings_existing_reader">PDF-spécifiques OCR, les annotations et les paramètres d\'outils restent dans PDF lecteur.</string>
     <string name="ai_definition_title">AI Définition</string>
     <string name="chapter_number_format">Chapitre %1$d</string>
     <string name="location_generic">Emplacement</string>
     <string name="custom_font_fallback">Police personnalisée</string>
     <string name="error_occurred_format">Une erreur s\'est produite : %1$s</string>
     <string name="error_loading_document_format">Erreur lors du chargement du document : %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">OCR n\'a trouvé aucun texte sur cette page.</string>
     <string name="error_page_text_not_extractable">La page semble vide ou le texte ne peut pas être extrait.</string>
     <string name="pdf_error_blank_page_summary">Impossible de résumer une page blanche.</string>
     <string name="pdf_error_document_not_loaded">Document non chargé.</string>
@@ -1473,7 +1457,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">Enregistré avec la transparence du lecteur.</string>
     <string name="desktop_pin">Épingle</string>
     <string name="desktop_reader_managed_pdf_tools">Géré par les lecteurs PDF outils</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">Le défilement automatique, OCR, les valeurs par défaut des annotations et PDF-la visibilité des outils uniquement sont gérés à l\'intérieur du PDF actif. lecteur.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s de %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">Les paramètres par défaut de la barre d\'outils du lecteur sont gérés à partir du lecteur sur cette plateforme.</string>
     <string name="desktop_reader_tools">Outils de lecture</string>
@@ -1771,7 +1754,6 @@
     <string name="settings_hub_literal_35">Thèmes PDF</string>
     <string name="settings_hub_literal_36">Thème PDF et BD par défaut là où l’apparence à mise en page fixe est prise en charge</string>
     <string name="settings_hub_literal_37">Outils du lecteur PDF</string>
-    <string name="settings_hub_literal_38">Défilement auto, OCR, annotations et outils propres au PDF restent dans le lecteur PDF</string>
     <string name="settings_hub_literal_39">Barres d’outils du lecteur</string>
     <string name="settings_hub_literal_40">Outils visibles, actions de la barre inférieure et outils supplémentaires du lecteur</string>
     <string name="settings_hub_literal_41">Remplacements TTS globaux</string>
@@ -1788,11 +1770,9 @@
     <string name="settings_hub_literal_52">Thèmes PDF</string>
     <string name="settings_hub_literal_53">Thèmes PDF et BD par défaut, distincts des thèmes EPUB</string>
     <string name="settings_hub_literal_54">Outils du lecteur PDF</string>
-    <string name="settings_hub_literal_55">Défilement auto, OCR, annotations et outils propres au PDF</string>
     <string name="settings_hub_literal_56">Réglages texte et EPUB</string>
     <string name="settings_hub_literal_57">Format, thème EPUB, texture, comportement visuel et mise en page du texte</string>
     <string name="settings_hub_literal_58">Réglages PDF et BD</string>
-    <string name="settings_hub_literal_59">Thème PDF, réglages visuels, outils, défilement auto, OCR et annotations, le cas échéant</string>
     <string name="settings_hub_literal_60">Barres et outils du lecteur</string>
     <string name="settings_hub_literal_61">Choisir les outils visibles, la barre inférieure et les outils supplémentaires</string>
     <string name="settings_hub_literal_62">Réglages par livre</string>
@@ -2347,7 +2327,7 @@
     <string name="settings_hub_pdf_appearance_title">Thème et apparence</string>
     <string name="settings_hub_pdf_comics_summary">Apparence des mises en page fixes et outils PDF gérés par le lecteur</string>
     <string name="settings_hub_pdf_filenames_summary">Afficher les noms de fichiers à la place des titres intégrés aux PDF</string>
-    <string name="settings_hub_pdf_tools_summary">Le défilement automatique, la reconnaissance de texte, les annotations et les outils propres aux PDF restent dans le lecteur PDF.</string>
+    <string name="settings_hub_pdf_tools_summary">Ouvrez un PDF pour régler le défilement automatique, les annotations et les autres outils PDF.</string>
     <string name="settings_hub_per_book_summary">Les valeurs par défaut s’appliquent aux nouveaux livres. Les modifications effectuées dans le lecteur restent prioritaires pour le livre concerné.</string>
     <string name="settings_hub_reader_toolbar_summary">Organiser les barres supérieure et inférieure et le volet des réglages rapides</string>
     <string name="settings_hub_reader_toolbar_title">Personnaliser les commandes de lecture</string>

@@ -76,7 +76,6 @@ class PdfTextRepositoryCorruptionTest {
         every { database.pdfMetaDao() } returns metaDao
         coEvery { metaDao.getMetadata(any()) } throws corrupt
         coEvery { metaDao.insertMetadata(any()) } throws corrupt
-        coEvery { metaDao.updateLanguage(any(), any()) } throws corrupt
         mockkObject(PdfTextDatabase.Companion)
         every { PdfTextDatabase.getDatabase(any()) } returns database
         every { PdfTextDatabase.invalidateInstance() } just runs
@@ -84,10 +83,8 @@ class PdfTextRepositoryCorruptionTest {
         try {
             val repository = PdfTextRepository(RuntimeEnvironment.getApplication())
 
-            repository.setBookLanguage("book", "LATIN")
             repository.savePageRatios("book", listOf(1f, 2f))
             assertNull(repository.getPageRatios("book"))
-            assertNull(repository.getBookLanguage("book"))
         } finally {
             unmockkObject(PdfTextDatabase.Companion)
         }
@@ -105,7 +102,7 @@ class PdfTextRepositoryCorruptionTest {
         try {
             val repository = PdfTextRepository(RuntimeEnvironment.getApplication())
             try {
-                repository.setBookLanguage("book", "LATIN")
+                repository.savePageRatios("book", listOf(1f))
                 throw AssertionError("expected the failure to propagate")
             } catch (expected: IllegalArgumentException) {
                 assertEquals("bug, not a cache failure", expected.message)

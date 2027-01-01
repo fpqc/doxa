@@ -658,7 +658,6 @@
     <string name="content_desc_underline">अंडरलाइन</string>
     <string name="content_desc_strikethrough">स्ट्राइकथ्रू</string>
     <string name="content_desc_insert_text_box">टेक्स्ट बॉक्स डालें</string>
-    <string name="error_ocr_selection">OCR चयन त्रुटि: %1$s</string>
     <string name="error_selection">चयन त्रुटि: %1$s</string>
     <string name="error_processing_page">पेज प्रोसेस करने में त्रुटि: %1$s</string>
     <string name="error_unable_to_display_page">पेज %1$d नहीं दिखाया जा सकता।</string>
@@ -674,7 +673,6 @@
     <string name="import_svg">SVG आयात करें</string>
     <string name="msg_imported_svg_strokes">%1$d SVG स्ट्रोक आयात हुए!</string>
     <string name="error_import_svg_failed">SVG आयात करने में विफल या खाली है।</string>
-    <string name="menu_ocr_language">OCR भाषा</string>
     <string name="menu_insert_blank_page">खाली पेज डालें</string>
     <string name="menu_delete_page">पेज हटाएं</string>
     <string name="generating_reflow_progress">जनरेट हो रहा है… %1$d%%</string>
@@ -689,13 +687,6 @@
     <string name="msg_search_result_index">परिणाम %1$d / %2$d</string>
     <string name="msg_search_pages_count">%1$d+ पेज</string>
     <string name="action_summarize_page">पेज का सारांश बनाएं (पेज %1$d)</string>
-    <string name="msg_downloading_language_pack">%1$s भाषा पैक डाउनलोड हो रहा है…</string>
-    <string name="title_select_ocr_language">OCR भाषा चुनें</string>
-    <string name="desc_select_ocr_language">बेहतर टेक्स्ट पहचान परिणामों के लिए इस दस्तावेज़ की मुख्य भाषा/लिपि चुनें।</string>
-    <string name="desc_ocr_language_change_later">आप इसे बाद में अधिक विकल्प &gt; OCR भाषा में बदल सकते हैं।</string>
-    <string name="title_reindex_document">दस्तावेज़ फिर से इंडेक्स करें?</string>
-    <string name="desc_reindex_document_warning">आप OCR लिपि को %1$s में बदल रहे हैं।\n\nखोज की सटीकता सुनिश्चित करने के लिए, हमें मौजूदा इंडेक्स साफ करना होगा और जिन पेजों को OCR चाहिए उन्हें इस नई भाषा से फिर स्कैन करना होगा।\n\nयह बैकग्राउंड में होगा।</string>
-    <string name="action_reindex">फिर इंडेक्स करें</string>
     <string name="title_password_protected">पासवर्ड सुरक्षित</string>
     <string name="desc_password_protected">यह दस्तावेज़ एन्क्रिप्टेड है। देखने के लिए पासवर्ड दर्ज करें।</string>
     <string name="label_password">पासवर्ड</string>
@@ -891,11 +882,6 @@
     <string name="content_desc_toggle_editing_mode">संपादन मोड बदलें</string>
     <string name="content_desc_smart_comic_zoom">स्मार्ट कॉमिक ज़ूम</string>
     <string name="highlight_customize_title">हाइलाइट कस्टमाइज़ करें</string>
-    <string name="ocr_language_latin">अंग्रेज़ी, स्पेनिश, फ़्रेंच आदि</string>
-    <string name="ocr_language_devanagari">हिंदी, मराठी, संस्कृत + अंग्रेज़ी</string>
-    <string name="ocr_language_chinese">चीनी + अंग्रेज़ी</string>
-    <string name="ocr_language_japanese">जापानी + अंग्रेज़ी</string>
-    <string name="ocr_language_korean">कोरियाई + अंग्रेज़ी</string>
     <string name="msg_page_unavailable">पेज उपलब्ध नहीं</string>
     <string name="default_document_title">दस्तावेज़</string>
     <string name="generated_author">जनरेट किया गया</string>
@@ -933,14 +919,12 @@
     <string name="action_restore">बहाल करें</string>
     <string name="option_selected_format">%1$s चयनित</string>
     <string name="reader_defaults">रीडर डिफ़ॉल्ट</string>
-    <string name="pdf_specific_settings_existing_reader">PDF-विशिष्ट OCR, एनोटेशन और टूल सेटिंग्स PDF रीडर में ही रहती हैं।</string>
     <string name="ai_definition_title">AI परिभाषा</string>
     <string name="chapter_number_format">अध्याय %1$d</string>
     <string name="location_generic">स्थान</string>
     <string name="custom_font_fallback">कस्टम फ़ॉन्ट</string>
     <string name="error_occurred_format">एक त्रुटि हुई: %1$s</string>
     <string name="error_loading_document_format">दस्तावेज़ लोड करने में त्रुटि: %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">OCR को इस पेज पर कोई टेक्स्ट नहीं मिला।</string>
     <string name="error_page_text_not_extractable">पेज खाली लगता है या टेक्स्ट निकाला नहीं जा सकता।</string>
     <string name="pdf_error_blank_page_summary">खाली पेज का सारांश नहीं बनाया जा सकता।</string>
     <string name="pdf_error_document_not_loaded">दस्तावेज़ लोड नहीं हुआ।</string>
@@ -1473,7 +1457,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">रीडर हाइलाइट पारदर्शिता के साथ सहेजा गया।</string>
     <string name="desktop_pin">पिन</string>
     <string name="desktop_reader_managed_pdf_tools">पाठक-प्रबंधित PDF उपकरण</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">ऑटो-स्क्रॉल, OCR, एनोटेशन डिफ़ॉल्ट, और PDF-केवल टूल दृश्यता को सक्रिय PDF के अंदर प्रबंधित किया जाता है। पाठक.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s का %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">इस प्लेटफ़ॉर्म पर रीडर टूलबार डिफॉल्ट को रीडर से प्रबंधित किया जाता है।</string>
     <string name="desktop_reader_tools">पाठक उपकरण</string>
@@ -1736,7 +1719,6 @@
     <string name="settings_hub_literal_35">PDF थीम डिफ़ॉल्ट</string>
     <string name="settings_hub_literal_36">फ़िक्स्ड-लेआउट उपलब्ध होने पर PDF और कॉमिक की डिफ़ॉल्ट थीम</string>
     <string name="settings_hub_literal_37">PDF रीडर टूल</string>
-    <string name="settings_hub_literal_38">ऑटो-स्क्रॉल, OCR, एनोटेशन और PDF-ओनली टूल PDF रीडर में ही रहते हैं</string>
     <string name="settings_hub_literal_39">रीडर टूलबार डिफ़ॉल्ट</string>
     <string name="settings_hub_literal_40">दिखने वाले टूल, बॉटम-बार एक्शन और रीडर ओवरफ़्लो टूल</string>
     <string name="settings_hub_literal_41">ग्लोबल TTS रिप्लेसमेंट</string>
@@ -1753,11 +1735,9 @@
     <string name="settings_hub_literal_52">PDF थीम डिफ़ॉल्ट</string>
     <string name="settings_hub_literal_53">PDF और कॉमिक थीम डिफ़ॉल्ट, EPUB थीम से अलग</string>
     <string name="settings_hub_literal_54">PDF रीडर टूल</string>
-    <string name="settings_hub_literal_55">ऑटो-स्क्रॉल, OCR, एनोटेशन और PDF-ओनली टूल</string>
     <string name="settings_hub_literal_56">टेक्स्ट और EPUB डिफ़ॉल्ट</string>
     <string name="settings_hub_literal_57">फ़ॉर्मैट, EPUB थीम, टेक्सचर, विज़ुअल व्यवहार और टेक्स्ट लेआउट</string>
     <string name="settings_hub_literal_58">PDF और कॉमिक डिफ़ॉल्ट</string>
-    <string name="settings_hub_literal_59">PDF थीम, विज़ुअल डिफ़ॉल्ट, टूल, ऑटो-स्क्रॉल, OCR और एनोटेशन व्यवहार (जहाँ उपलब्ध)</string>
     <string name="settings_hub_literal_60">रीडर टूलबार और टूल</string>
     <string name="settings_hub_literal_61">दिखने वाले टूल, बॉटम-बार टूल और रीडर ओवरफ़्लो टूल चुनें</string>
     <string name="settings_hub_literal_62">हर किताब के ओवरराइड</string>
@@ -2351,7 +2331,7 @@
     <string name="settings_hub_pdf_appearance_title">थीम और दिखावट</string>
     <string name="settings_hub_pdf_comics_summary">तय लेआउट की दिखावट और रीडर के PDF टूल</string>
     <string name="settings_hub_pdf_filenames_summary">PDF में दर्ज शीर्षक की जगह फ़ाइल का नाम दिखाएँ</string>
-    <string name="settings_hub_pdf_tools_summary">ऑटो स्क्रॉल, OCR, एनोटेशन और PDF के खास टूल PDF रीडर में ही मिलेंगे।</string>
+    <string name="settings_hub_pdf_tools_summary">अपने आप स्क्रॉल होने, टिप्पणियों और दूसरे PDF टूल की सेटिंग बदलने के लिए कोई PDF खोलें।</string>
     <string name="settings_hub_per_book_summary">डिफ़ॉल्ट सेटिंग नई किताबों पर लागू होती हैं। रीडर में किए गए बदलावों को उस किताब के लिए प्राथमिकता मिलेगी।</string>
     <string name="settings_hub_reader_toolbar_summary">ऊपर और नीचे के बार और क्विक सेटिंग पैनल को व्यवस्थित करें</string>
     <string name="settings_hub_reader_toolbar_title">रीडर के कंट्रोल अपनी पसंद के मुताबिक बदलें</string>

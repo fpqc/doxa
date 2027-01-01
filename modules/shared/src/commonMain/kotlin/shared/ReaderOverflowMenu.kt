@@ -58,7 +58,6 @@ fun epubOverflowMenuSections(
 enum class PdfOverflowMenuSection {
     CUSTOMIZE_TOOLBAR,
     HIDDEN_TOOLS,
-    OCR_LANGUAGE,
     VISUAL_OPTIONS,
     READING_MODE,
     TAP_TO_TURN,
@@ -76,14 +75,12 @@ enum class PdfOverflowMenuSection {
 fun pdfOverflowMenuSections(
     hiddenTools: Set<String>,
     hasHiddenToolbarTools: Boolean,
-    isPro: Boolean,
     effectiveFileType: FileType,
     hasFileInfo: Boolean = true,
     canPrintDocument: Boolean = true,
 ): List<PdfOverflowMenuSection> = buildList {
     add(PdfOverflowMenuSection.CUSTOMIZE_TOOLBAR)
     if (hasHiddenToolbarTools) add(PdfOverflowMenuSection.HIDDEN_TOOLS)
-    if (isPro && PdfReaderTool.OCR_LANGUAGE.name !in hiddenTools) add(PdfOverflowMenuSection.OCR_LANGUAGE)
     if (PdfReaderTool.VISUAL_OPTIONS.name !in hiddenTools) add(PdfOverflowMenuSection.VISUAL_OPTIONS)
     if (PdfReaderTool.READING_MODE.name !in hiddenTools) add(PdfOverflowMenuSection.READING_MODE)
     if (PdfReaderTool.TAP_TO_TURN.name !in hiddenTools) add(PdfOverflowMenuSection.TAP_TO_TURN)

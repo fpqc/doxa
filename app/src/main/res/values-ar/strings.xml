@@ -569,7 +569,6 @@
     <string name="content_desc_undo">تراجع</string>
     <string name="content_desc_redo">إعادة</string>
     <string name="content_desc_show_dock">إظهار الشريط السفلي</string>
-    <string name="error_ocr_selection">خطأ في تحديد التعرّف الضوئي على الحروف: %1$s</string>
     <string name="error_selection">خطأ في التحديد: %1$s</string>
     <string name="error_processing_page">خطأ أثناء معالجة الصفحة: %1$s</string>
     <string name="error_unable_to_display_page">تعذر عرض الصفحة %1$d.</string>
@@ -585,7 +584,6 @@
     <string name="import_svg">استيراد ملف SVG</string>
     <string name="msg_imported_svg_strokes">تم استيراد %1$d من مسارات SVG!</string>
     <string name="error_import_svg_failed">فشل استيراد ملف SVG أو الملف فارغ.</string>
-    <string name="menu_ocr_language">لغة التعرّف الضوئي</string>
     <string name="menu_insert_blank_page">إدراج صفحة فارغة</string>
     <string name="menu_delete_page">حذف الصفحة</string>
     <string name="generating_reflow_progress">جاري الإنشاء… ‎%1$d%%‎</string>
@@ -600,13 +598,6 @@
     <string name="msg_search_result_index">النتيجة %1$d / %2$d</string>
     <string name="msg_search_pages_count">%1$d+ صفحة</string>
     <string name="action_summarize_page">تلخيص الصفحة (صفحة %1$d)</string>
-    <string name="msg_downloading_language_pack">جاري تنزيل حزمة اللغة (%1$s)…</string>
-    <string name="title_select_ocr_language">اختيار لغة التعرّف الضوئي</string>
-    <string name="desc_select_ocr_language">اختر اللغة أو نظام الكتابة الأساسي لهذا المستند للحصول على نتائج أفضل في التعرّف على النصوص.</string>
-    <string name="desc_ocr_language_change_later">يمكنك تغيير هذا لاحقاً من مزيد من الخيارات &gt; لغة التعرّف الضوئي.</string>
-    <string name="title_reindex_document">إعادة فهرسة المستند؟</string>
-    <string name="desc_reindex_document_warning">أنت تقوم بتغيير نظام كتابة التعرّف الضوئي إلى %1$s.\n\nلضمان دقة البحث، نحتاج إلى مسح الفهرس الحالي وإعادة فحص الصفحات التي تتطلب تعرّفاً ضوئياً باستخدام هذه اللغة الجديدة.\n\nسيحدث هذا في الخلفية.</string>
-    <string name="action_reindex">إعادة فهرسة</string>
     <string name="title_password_protected">محمي بكلمة مرور</string>
     <string name="desc_password_protected">هذا المستند مشفر. يرجى إدخال كلمة المرور لعرضه.</string>
     <string name="label_password">كلمة المرور</string>
@@ -949,11 +940,6 @@
     <string name="content_desc_toggle_editing_mode">تبديل وضع التحرير</string>
     <string name="content_desc_smart_comic_zoom">التكبير الهزلي الذكي</string>
     <string name="highlight_customize_title">تخصيص النقاط البارزة</string>
-    <string name="ocr_language_latin">الإنجليزية، الإسبانية، الفرنسية، الخ</string>
-    <string name="ocr_language_devanagari">الهندية، الماراثية، السنسكريتية + الإنجليزية</string>
-    <string name="ocr_language_chinese">الصينية + الإنجليزية</string>
-    <string name="ocr_language_japanese">اليابانية + الإنجليزية</string>
-    <string name="ocr_language_korean">الكورية + الإنجليزية</string>
     <string name="default_document_title">وثيقة</string>
     <string name="generated_author">تم إنشاؤها</string>
     <string name="reflow_display_name_format">%1$s (عرض النص)</string>
@@ -990,14 +976,12 @@
     <string name="action_restore">استعادة</string>
     <string name="option_selected_format">%1$s مختارة</string>
     <string name="reader_defaults">افتراضيات القارئ</string>
-    <string name="pdf_specific_settings_existing_reader">PDF-الخاصة بـ OCR والتعليقات التوضيحية وإعدادات الأداة تظل في PDF قارئ.</string>
     <string name="ai_definition_title">AI التعريف</string>
     <string name="chapter_number_format">الفصل %1$d</string>
     <string name="location_generic">الموقع</string>
     <string name="custom_font_fallback">الخط المخصص</string>
     <string name="error_occurred_format">حدث خطأ: %1$s</string>
     <string name="error_loading_document_format">حدث خطأ أثناء تحميل المستند: %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">OCR لم يتم العثور على نص في هذه الصفحة.</string>
     <string name="error_page_text_not_extractable">تبدو الصفحة فارغة أو النص غير قابل للاستخراج.</string>
     <string name="pdf_error_blank_page_summary">لا يمكن تلخيص صفحة فارغة.</string>
     <string name="pdf_error_document_not_loaded">لم يتم تحميل المستند.</string>
@@ -1475,7 +1459,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">المحفوظة مع القارئ تسليط الضوء على الشفافية.</string>
     <string name="desktop_pin">تثبيت</string>
     <string name="desktop_reader_managed_pdf_tools">أدوات PDF مُدارة في القارئ</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">يتم إدارة التمرير التلقائي وOCR والإعدادات الافتراضية للتعليقات التوضيحية ورؤية أدوات PDF داخل قارئ PDF النشط.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s من %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">تتم إدارة الإعدادات الافتراضية لشريط أدوات القارئ من القارئ على هذا النظام الأساسي.</string>
     <string name="desktop_reader_tools">أدوات القارئ</string>
@@ -1814,7 +1797,6 @@
     <string name="settings_hub_literal_35">مظهر PDF الافتراضي</string>
     <string name="settings_hub_literal_36">المظهر الافتراضي لملفات PDF والقصص المصورة في وضع التخطيط الثابت</string>
     <string name="settings_hub_literal_37">أدوات قارئ PDF</string>
-    <string name="settings_hub_literal_38">يبقى التمرير التلقائي وOCR والتعليقات التوضيحية وأدوات PDF داخل قارئ PDF</string>
     <string name="settings_hub_literal_39">أشرطة أدوات القارئ الافتراضية</string>
     <string name="settings_hub_literal_40">الأدوات المرئية وإجراءات الشريط السفلي وقائمة التجاوز للقارئ</string>
     <string name="settings_hub_literal_41">الاستبدالات العامة لـ TTS</string>
@@ -1831,11 +1813,9 @@
     <string name="settings_hub_literal_52">مظهر PDF الافتراضي</string>
     <string name="settings_hub_literal_53">مظاهر افتراضية لملفات PDF والقصص المصورة منفصلة عن مظاهر EPUB</string>
     <string name="settings_hub_literal_54">أدوات قارئ PDF</string>
-    <string name="settings_hub_literal_55">تمرير تلقائي وOCR وتعليقات توضيحية وأدوات خاصة بـ PDF</string>
     <string name="settings_hub_literal_56">الإعدادات الافتراضية للنص وEPUB</string>
     <string name="settings_hub_literal_57">التنسيق ومظهر EPUB والملمس وسلوك المظهر وتخطيط النص</string>
     <string name="settings_hub_literal_58">الإعدادات الافتراضية لـ PDF والقصص المصورة</string>
-    <string name="settings_hub_literal_59">مظهر PDF وإعدادات المظهر والأدوات والتمرير التلقائي وOCR وسلوك التعليقات التوضيحية حيثما تتوفر</string>
     <string name="settings_hub_literal_60">شريط أدوات القارئ وأدواته</string>
     <string name="settings_hub_literal_61">اختر أدوات القارئ المرئية وأدوات الشريط السفلي وقائمة التجاوز</string>
     <string name="settings_hub_literal_62">تجاوزات لكل كتاب</string>
@@ -2419,7 +2399,7 @@
     <string name="settings_hub_pdf_appearance_title">السمة والمظهر</string>
     <string name="settings_hub_pdf_comics_summary">مظهر الصفحات ذات التخطيط الثابت وأدوات PDF في القارئ</string>
     <string name="settings_hub_pdf_filenames_summary">إظهار أسماء الملفات بدلًا من العناوين المضمّنة في ملفات PDF</string>
-    <string name="settings_hub_pdf_tools_summary">يبقى التمرير التلقائي والتعرّف الضوئي على النصوص والتعليقات التوضيحية وأدوات PDF الخاصة داخل قارئ PDF.</string>
+    <string name="settings_hub_pdf_tools_summary">افتح ملف PDF لضبط التمرير التلقائي والتعليقات التوضيحية وأدوات PDF الأخرى.</string>
     <string name="settings_hub_per_book_summary">تسري الإعدادات الافتراضية على الكتب الجديدة. وللتغييرات التي تجريها داخل القارئ الأولوية في الكتاب المعني.</string>
     <string name="settings_hub_reader_toolbar_summary">رتّب عناصر الشريطين العلوي والسفلي ولوحة الإعدادات السريعة</string>
     <string name="settings_hub_reader_toolbar_title">تخصيص عناصر التحكم في القارئ</string>

@@ -87,7 +87,6 @@ class PdfTopBarLayoutTest {
                         onShowPenPlayground = {},
                         onImportSvg = {},
                         onShowCustomizeTools = {},
-                        onShowOcrLanguage = {},
                         onShowVisualOptions = {},
                         onShowScreenOrientation = {},
                         onShowSlider = {},

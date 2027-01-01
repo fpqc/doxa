@@ -5,8 +5,7 @@ import androidx.compose.ui.graphics.Color
 /**
  * Port of Android's highlight-all ("Highlight Selectable Text") logic in
  * PdfPageComposable.kt: rects come from the PDFium text page
- * (`textPageGetRectsForRanges` over the whole page), falling back to OCR when
- * the PDF has no selectable text, and are rendered as merged line rects with a
+ * (`textPageGetRectsForRanges` over the whole page), and are rendered as merged line rects with a
  * page scrim that is punched out over the text.
  */
 

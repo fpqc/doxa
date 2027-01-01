@@ -568,7 +568,6 @@
     <string name="content_desc_undo">Rückgängig</string>
     <string name="content_desc_redo">Erneut</string>
     <string name="content_desc_show_dock">Dock anzeigen</string>
-    <string name="error_ocr_selection">OCR-Auswahl-Fehler: %1$s</string>
     <string name="error_selection">Auswahl-Fehler: %1$s</string>
     <string name="error_processing_page">Fehler beim Verarbeiten der Seite: %1$s</string>
     <string name="error_unable_to_display_page">Seite kann nicht angezeigt werden: %1$d.</string>
@@ -584,7 +583,6 @@
     <string name="import_svg">SVG importieren</string>
     <string name="msg_imported_svg_strokes">%1$d SVG-Striche importiert!</string>
     <string name="error_import_svg_failed">Fehler beim Importieren der SVG-Datei oder leer.</string>
-    <string name="menu_ocr_language">OCR-Sprache</string>
     <string name="menu_insert_blank_page">Leere Seite einfügen</string>
     <string name="menu_delete_page">Seite löschen</string>
     <string name="generating_reflow_progress">Generieren… %1$d%%</string>
@@ -599,13 +597,6 @@
     <string name="msg_search_result_index">Ergebnis %1$d / %2$d</string>
     <string name="msg_search_pages_count">%1$d+ Seiten</string>
     <string name="action_summarize_page">Seite zusammenfassen (Seite %1$d)</string>
-    <string name="msg_downloading_language_pack">Sprachpaket %1$s wird heruntergeladen…</string>
-    <string name="title_select_ocr_language">OCR-Sprache auswählen</string>
-    <string name="desc_select_ocr_language">Wählen Sie die primäre Sprache/Schrift dieses Dokuments für bessere Texterkennungsergebnisse.</string>
-    <string name="desc_ocr_language_change_later">Sie können dies später unter weitere Optionen &gt; OCR-Sprache ändern.</string>
-    <string name="title_reindex_document">Dokument neu indizieren?</string>
-    <string name="desc_reindex_document_warning">Sie ändern die OCR-Schrift auf %1$s.\n\nUm die Suchgenauigkeit zu gewährleisten, müssen wir den vorhandenen Index löschen und Seiten, die OCR mit dieser neuen Schrift benötigen, neu scannen.\n\nDas wird im Hintergrund geschehen.</string>
-    <string name="action_reindex">Neu indizieren</string>
     <string name="title_password_protected">Passwortgeschützt</string>
     <string name="desc_password_protected">Dieses Dokument ist verschlüsselt. Bitte geben Sie das Passwort ein, um es anzuzeigen.</string>
     <string name="label_password">Passwort</string>
@@ -920,11 +911,6 @@
     <string name="content_desc_new_tab">Neuer Tab</string>
     <string name="content_desc_highlight_all_text">Ganzen Text hervorheben</string>
     <string name="content_desc_toggle_editing_mode">Bearbeitungsmodus umschalten</string>
-    <string name="ocr_language_latin">Englisch, Spanisch, Französisch, etc.</string>
-    <string name="ocr_language_devanagari">Hindi, Marathi, Sanskrit + Englisch</string>
-    <string name="ocr_language_chinese">Chinesisch + Englisch</string>
-    <string name="ocr_language_japanese">Japanisch + Englisch</string>
-    <string name="ocr_language_korean">Koreanisch + Englisch</string>
     <string name="default_document_title">Dokument</string>
     <string name="generated_author">Generiert</string>
     <string name="action_add_edit">Hinzufügen / Bearbeiten</string>
@@ -961,7 +947,6 @@
     <string name="custom_font_fallback">Benutzerdefinierte Schrift</string>
     <string name="error_occurred_format">Ein Fehler ist aufgetreten: %1$s</string>
     <string name="error_loading_document_format">Fehler beim Laden des Dokuments: %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">OCR hat keinen Text auf dieser Seite gefunden.</string>
     <string name="error_page_text_not_extractable">Seite scheint leer zu sein oder Text nicht extrahierbar.</string>
     <string name="pdf_error_blank_page_summary">Leere Seite kann nicht zusammengefasst werden.</string>
     <string name="pdf_error_document_not_loaded">Dokument nicht geladen.</string>
@@ -1075,7 +1060,6 @@
     <string name="setting_pull_distance_change_chapter">Ziehen Sie die Distanz, um das Kapitel zu wechseln</string>
     <string name="banner_screen_capture_protection_on">Der Bildschirmaufnahmeschutz ist aktiviert</string>
     <string name="banner_screen_capture_protection_off">Der Bildschirmaufnahmeschutz ist deaktiviert</string>
-    <string name="pdf_specific_settings_existing_reader">PDF-spezifische OCR-, Anmerkungs- und Werkzeugeinstellungen bleiben im PDF Leser.</string>
     <string name="ai_error_offline_oss">AI Funktionen sind im Offline-Modus OSS nicht verfügbar bauen.</string>
     <string name="ai_error_choose_model">Wählen Sie ein Modell für %1$s in AI Schlüssel- und Modelleinstellungen.</string>
     <string name="ai_error_add_provider_key">Fügen Sie einen %1$s hinzu API Geben Sie AI ein Schlüssel- und Modelleinstellungen.</string>
@@ -1473,7 +1457,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">Gespeichert mit Leser-Highlight-Transparenz.</string>
     <string name="desktop_pin">Anheften</string>
     <string name="desktop_reader_managed_pdf_tools">Vom Leser verwaltete PDF-Tools</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">Auto-Scrollen, OCR, Anmerkungsstandards und die Sichtbarkeit von PDF-Tools werden im aktiven PDF-Leser verwaltet.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s von %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">Die Standardeinstellungen der Reader-Symbolleiste werden vom Reader auf dieser Plattform verwaltet.</string>
     <string name="desktop_reader_tools">Reader-Tools</string>
@@ -1812,7 +1795,6 @@
     <string name="settings_hub_literal_35">PDF-Standarddesign</string>
     <string name="settings_hub_literal_36">Standarddesign für PDFs und Comics im Modus mit festem Layout</string>
     <string name="settings_hub_literal_37">PDF-Lesertools</string>
-    <string name="settings_hub_literal_38">Auto-Scrollen, OCR, Anmerkungen und PDF-Tools bleiben im PDF-Leser</string>
     <string name="settings_hub_literal_39">Standard-Symbolleisten des Lesers</string>
     <string name="settings_hub_literal_40">Sichtbare Tools, Aktionen der unteren Leiste und Overflow-Menü des Lesers</string>
     <string name="settings_hub_literal_41">Globale TTS-Ersetzungen</string>
@@ -1829,11 +1811,9 @@
     <string name="settings_hub_literal_52">PDF-Standarddesign</string>
     <string name="settings_hub_literal_53">Standarddesigns für PDFs und Comics, getrennt von EPUB-Designs</string>
     <string name="settings_hub_literal_54">PDF-Lesertools</string>
-    <string name="settings_hub_literal_55">Auto-Scrollen, OCR, Anmerkungen und PDF-spezifische Tools</string>
     <string name="settings_hub_literal_56">Text- und EPUB-Standards</string>
     <string name="settings_hub_literal_57">Typografie, EPUB-Design, Textur, Erscheinungsbild und Textlayout</string>
     <string name="settings_hub_literal_58">PDF- und Comic-Standards</string>
-    <string name="settings_hub_literal_59">PDF-Design, Erscheinungsbild, Tools, Auto-Scrollen, OCR und Anmerkungsverhalten, wo verfügbar</string>
     <string name="settings_hub_literal_60">Leser-Symbolleiste und -Tools</string>
     <string name="settings_hub_literal_61">Wählen Sie sichtbare Lesertools, Tools der unteren Leiste und das Overflow-Menü</string>
     <string name="settings_hub_literal_62">Überschreibungen pro Buch</string>
@@ -2355,7 +2335,7 @@
     <string name="settings_hub_pdf_appearance_title">Design und Darstellung</string>
     <string name="settings_hub_pdf_comics_summary">Darstellung bei festem Layout und im Lesemodus verwaltete PDF-Werkzeuge</string>
     <string name="settings_hub_pdf_filenames_summary">Dateinamen statt eingebetteter PDF-Titel anzeigen</string>
-    <string name="settings_hub_pdf_tools_summary">Automatisches Scrollen, Texterkennung, Anmerkungen und PDF-spezifische Werkzeuge bleiben im PDF-Reader.</string>
+    <string name="settings_hub_pdf_tools_summary">Öffne eine PDF-Datei, um den automatischen Bildlauf, Anmerkungen und weitere PDF-Werkzeuge einzustellen.</string>
     <string name="settings_hub_per_book_summary">Standardwerte gelten für neue Bücher. Änderungen im Lesemodus haben für das jeweilige Buch weiterhin Vorrang.</string>
     <string name="settings_hub_reader_toolbar_summary">Obere und untere Leiste sowie die Schnelleinstellungen anordnen</string>
     <string name="settings_hub_reader_toolbar_title">Lesesteuerung anpassen</string>

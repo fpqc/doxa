@@ -27,7 +27,6 @@ fun selectMobileEpubReaderBackAction(
 enum class MobilePdfReaderBackAction {
     EXIT_PASSWORD_PROMPT,
     CLOSE_VISUAL_OPTIONS,
-    CLOSE_REINDEX_DIALOG,
     STOP_AUTO_SCROLL,
     CLOSE_DRAWER,
     STOP_RICH_TEXT_EDITING,
@@ -47,7 +46,6 @@ enum class MobilePdfReaderBackAction {
 data class MobilePdfReaderBackState(
     val passwordPromptVisible: Boolean = false,
     val visualOptionsVisible: Boolean = false,
-    val reindexDialogVisible: Boolean = false,
     val autoScrollActive: Boolean = false,
     val drawerOpen: Boolean = false,
     val richTextEditing: Boolean = false,
@@ -67,7 +65,6 @@ fun selectMobilePdfReaderBackAction(state: MobilePdfReaderBackState): MobilePdfR
     when {
         passwordPromptVisible -> MobilePdfReaderBackAction.EXIT_PASSWORD_PROMPT
         visualOptionsVisible -> MobilePdfReaderBackAction.CLOSE_VISUAL_OPTIONS
-        reindexDialogVisible -> MobilePdfReaderBackAction.CLOSE_REINDEX_DIALOG
         autoScrollActive -> MobilePdfReaderBackAction.STOP_AUTO_SCROLL
         drawerOpen -> MobilePdfReaderBackAction.CLOSE_DRAWER
         richTextEditing -> MobilePdfReaderBackAction.STOP_RICH_TEXT_EDITING

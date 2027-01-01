@@ -658,7 +658,6 @@
     <string name="content_desc_underline">Onderstrepen</string>
     <string name="content_desc_strikethrough">Doorhalen</string>
     <string name="content_desc_insert_text_box">Tekstvak invoegen</string>
-    <string name="error_ocr_selection">OCR selectiefout: %1$s</string>
     <string name="error_selection">Selectiefout: %1$s</string>
     <string name="error_processing_page">Fout bij verwerken van pagina: %1$s</string>
     <string name="error_unable_to_display_page">Kan pagina %1$d niet weergeven.</string>
@@ -674,7 +673,6 @@
     <string name="import_svg">Importeer SVG</string>
     <string name="msg_imported_svg_strokes">Geïmporteerde %1$d SVG-slagen!</string>
     <string name="error_import_svg_failed">Kan SVG niet importeren of is leeg.</string>
-    <string name="menu_ocr_language">OCR-taal</string>
     <string name="menu_insert_blank_page">Lege pagina invoegen</string>
     <string name="menu_delete_page">Pagina verwijderen</string>
     <string name="generating_reflow_progress">Genereren… %1$d%%</string>
@@ -689,13 +687,6 @@
     <string name="msg_search_result_index">Resultaat %1$d / %2$d</string>
     <string name="msg_search_pages_count">%1$d+ pagina\'s</string>
     <string name="action_summarize_page">Pagina samenvatten (Pagina %1$d)</string>
-    <string name="msg_downloading_language_pack">%1$s-taalpakket downloaden…</string>
-    <string name="title_select_ocr_language">Selecteer OCR-taal</string>
-    <string name="desc_select_ocr_language">Kies de primaire taal/script van dit document voor betere tekstherkenningsresultaten.</string>
-    <string name="desc_ocr_language_change_later">U kunt dit later wijzigen in Meer opties &gt; OCR Taal.</string>
-    <string name="title_reindex_document">Document opnieuw indexeren?</string>
-    <string name="desc_reindex_document_warning">U wijzigt het OCR-script in %1$s.\n\nOm de zoeknauwkeurigheid te garanderen, moeten we de bestaande index wissen en pagina\'s waarvoor OCR vereist is, opnieuw scannen met deze nieuwe taal.\n\nDit gebeurt op de achtergrond.</string>
-    <string name="action_reindex">Opnieuw indexeren</string>
     <string name="title_password_protected">Wachtwoord Protected</string>
     <string name="desc_password_protected">Dit document is gecodeerd. Voer het wachtwoord in om het te bekijken.</string>
     <string name="label_password">Wachtwoord</string>
@@ -891,11 +882,6 @@
     <string name="content_desc_toggle_editing_mode">Schakel de bewerkingsmodus in</string>
     <string name="content_desc_smart_comic_zoom">Slimme zoom voor strips</string>
     <string name="highlight_customize_title">Hoogtepunten aanpassen</string>
-    <string name="ocr_language_latin">Engels, Spaans, Frans, enz.</string>
-    <string name="ocr_language_devanagari">Hindi, Marathi, Sanskriet + Engels</string>
-    <string name="ocr_language_chinese">Chinees + Engels</string>
-    <string name="ocr_language_japanese">Japans + Engels</string>
-    <string name="ocr_language_korean">Koreaans + Engels</string>
     <string name="msg_page_unavailable">Pagina niet beschikbaar</string>
     <string name="default_document_title">Document</string>
     <string name="generated_author">Gegenereerd</string>
@@ -933,14 +919,12 @@
     <string name="action_restore">Herstellen</string>
     <string name="option_selected_format">%1$s geselecteerd</string>
     <string name="reader_defaults">Standaardinstellingen van de lezer</string>
-    <string name="pdf_specific_settings_existing_reader">PDF-specifieke OCR-, annotatie- en gereedschapsinstellingen blijven in de PDF-lezer staan.</string>
     <string name="ai_definition_title">AI-definitie</string>
     <string name="chapter_number_format">Hoofdstuk %1$d</string>
     <string name="location_generic">Locatie</string>
     <string name="custom_font_fallback">Aangepast lettertype</string>
     <string name="error_occurred_format">Er is een fout opgetreden: %1$s</string>
     <string name="error_loading_document_format">Fout bij laden van document: %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">OCR heeft geen tekst gevonden op deze pagina.</string>
     <string name="error_page_text_not_extractable">Pagina lijkt leeg of tekst kan niet worden geëxtraheerd.</string>
     <string name="pdf_error_blank_page_summary">Kan een lege pagina niet samenvatten.</string>
     <string name="pdf_error_document_not_loaded">Document niet geladen.</string>
@@ -1473,7 +1457,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">Opgeslagen met transparantie van de lezermarkering.</string>
     <string name="desktop_pin">Vastzetten</string>
     <string name="desktop_reader_managed_pdf_tools">Door lezer beheerd PDF gereedschap</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">Automatisch scrollen, OCR, standaardannotaties en de zichtbaarheid van PDF-specifieke tools worden beheerd in de actieve PDF-lezer.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s van %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">De standaardinstellingen van de werkbalk van de lezer worden beheerd vanuit de lezer op dit platform.</string>
     <string name="desktop_reader_tools">Lezershulpmiddelen</string>
@@ -1777,7 +1760,6 @@
     <string name="settings_hub_literal_35">Standaard PDF-thema</string>
     <string name="settings_hub_literal_36">Standaardthema voor PDF en strips waar vaste lay-out wordt ondersteund</string>
     <string name="settings_hub_literal_37">PDF-lezerstools</string>
-    <string name="settings_hub_literal_38">Automatisch scrollen, OCR, annotaties en PDF-specifieke tools blijven in de PDF-lezer</string>
     <string name="settings_hub_literal_39">Standaarden lezerwerkbalk</string>
     <string name="settings_hub_literal_40">Zichtbare tools, onderbalkacties en overloptools van de lezer</string>
     <string name="settings_hub_literal_41">Globale TTS-vervangingen</string>
@@ -1794,11 +1776,9 @@
     <string name="settings_hub_literal_52">Standaard PDF-thema</string>
     <string name="settings_hub_literal_53">Standaardthema\'s voor PDF en strips, los van EPUB-thema\'s</string>
     <string name="settings_hub_literal_54">PDF-lezerstools</string>
-    <string name="settings_hub_literal_55">Automatisch scrollen, OCR, annotaties en PDF-specifieke tools</string>
     <string name="settings_hub_literal_56">Standaarden tekst en EPUB</string>
     <string name="settings_hub_literal_57">Formaat, EPUB-thema, textuur, visueel gedrag en tekstlay-out</string>
     <string name="settings_hub_literal_58">Standaarden PDF en strips</string>
-    <string name="settings_hub_literal_59">PDF-thema, visuele standaarden, tools, automatisch scrollen, OCR en annotatiegedrag waar beschikbaar</string>
     <string name="settings_hub_literal_60">Lezerwerkbalk en tools</string>
     <string name="settings_hub_literal_61">Kies zichtbare tools, onderbalktools en overloptools van de lezer</string>
     <string name="settings_hub_literal_62">Overschrijvingen per boek</string>
@@ -2353,7 +2333,7 @@
     <string name="settings_hub_pdf_appearance_title">Thema en uiterlijk</string>
     <string name="settings_hub_pdf_comics_summary">Weergave met vaste indeling en PDF-hulpmiddelen die de lezer beheert</string>
     <string name="settings_hub_pdf_filenames_summary">Bestandsnamen tonen in plaats van ingesloten PDF-titels</string>
-    <string name="settings_hub_pdf_tools_summary">Automatisch scrollen, tekstherkenning, aantekeningen en speciale PDF-hulpmiddelen blijven in de PDF-lezer.</string>
+    <string name="settings_hub_pdf_tools_summary">Open een pdf om automatisch scrollen, aantekeningen en andere pdf-hulpmiddelen in te stellen.</string>
     <string name="settings_hub_per_book_summary">Standaardwaarden gelden voor nieuwe boeken. Wijzigingen tijdens het lezen houden voorrang voor dat boek.</string>
     <string name="settings_hub_reader_toolbar_summary">De bovenbalk, onderbalk en het paneel met snelle instellingen indelen</string>
     <string name="settings_hub_reader_toolbar_title">Leesbediening aanpassen</string>

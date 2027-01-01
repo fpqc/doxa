@@ -93,7 +93,6 @@ import io.github.fpqc.doxa.shared.ui.SharedSelectionMenuSize
 import io.github.fpqc.doxa.shared.ui.SharedSelectionMenuViewport
 import io.github.fpqc.doxa.shared.ui.drawHighlightNoteBadge
 import io.github.fpqc.doxa.shared.ui.sharedSelectionMenuPlacement
-import io.github.fpqc.doxa.shared.ui.SharedMobilePdfOcrProcessingIndicator
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorRect
 import io.github.fpqc.doxa.shared.pdf.RichParagraphUiState
@@ -604,7 +603,6 @@ internal fun PdfHighlightsLayer(
     mergedSearchFocusedRects: List<Rect>,
     mergedSearchAllRects: List<Rect>,
     searchHighlightMode: SearchHighlightMode,
-    ocrHoverHighlights: List<RectF>,
     mergedSelectionRects: List<Rect>,
     userHighlightScreenRects: List<Pair<PdfUserHighlight, List<Rect>>>,
     centeringOffsetX: Float,
@@ -731,22 +729,6 @@ internal fun PdfHighlightsLayer(
                         color = ttsHighlightColor,
                         topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
                         size = Size(rect.width().toFloat(), rect.height().toFloat())
-                    )
-                }
-            }
-
-            // 7. OCR Hover
-            ocrHoverHighlights.forEach { rectF ->
-                val left = rectF.left * actualBitmapWidthPx
-                val top = rectF.top * actualBitmapHeightPx
-                val width = rectF.width() * actualBitmapWidthPx
-                val height = rectF.height() * actualBitmapHeightPx
-                val absLeft = left + centeringOffsetX
-                val absTop = top + centeringOffsetY
-                if (absLeft < size.width && absTop < size.height && (absLeft + width) > 0 && (absTop + height) > 0) {
-                    drawRect(
-                        color = Color(0xFFFFAB00).copy(alpha = 0.5f), // Generic highlight color
-                        topLeft = Offset(left, top), size = Size(width, height)
                     )
                 }
             }
@@ -1012,7 +994,6 @@ internal fun PdfPageSelectionsLayer(
     mergedSearchFocusedRects: List<Rect>,
     mergedSearchAllRects: List<Rect>,
     searchHighlightMode: SearchHighlightMode,
-    ocrHoverHighlights: List<RectF>,
     mergedSelectionRects: List<Rect>,
     userHighlightScreenRects: List<Pair<PdfUserHighlight, List<Rect>>>,
     centeringOffsetX: Float,
@@ -1040,7 +1021,6 @@ internal fun PdfPageSelectionsLayer(
         mergedSearchFocusedRects = mergedSearchFocusedRects,
         mergedSearchAllRects = mergedSearchAllRects,
         searchHighlightMode = searchHighlightMode,
-        ocrHoverHighlights = ocrHoverHighlights,
         mergedSelectionRects = mergedSelectionRects,
         userHighlightScreenRects = userHighlightScreenRects,
         centeringOffsetX = centeringOffsetX,
@@ -1092,8 +1072,6 @@ internal fun PdfPageRenderer(
     onBookmarkClick: () -> Unit,
     centeringPaddingTop: Dp,
     centeringPaddingEnd: Dp,
-    isPerformingOcr: Boolean,
-    ocrRipplePos: Offset?,
     layoutCoordinates: LayoutCoordinates?,
     contentToScreenCoordinates: (Offset) -> Offset,
     density: Density,
@@ -1242,7 +1220,6 @@ internal fun PdfPageRenderer(
                 mergedSearchFocusedRects = selectionData.mergedSearchFocusedRects.item,
                 mergedSearchAllRects = selectionData.mergedSearchAllRects.item,
                 searchHighlightMode = selectionData.searchHighlightMode,
-                ocrHoverHighlights = selectionData.ocrHoverHighlights.item,
                 mergedSelectionRects = selectionData.mergedSelectionRects.item,
                 userHighlightScreenRects = selectionData.userHighlightScreenRects.item,
                 centeringOffsetX = selectionData.centeringOffsetX,
@@ -1712,10 +1689,6 @@ internal fun PdfPageRenderer(
                 .align(Alignment.TopEnd)
                 .padding(top = centeringPaddingTop, end = centeringPaddingEnd)
         )
-
-        if (isPerformingOcr && ocrRipplePos != null) {
-            SharedMobilePdfOcrProcessingIndicator(position = ocrRipplePos)
-        }
 
         if (isBubbleZoomModeActive && isActivePage) {
             if (isDetectingBubbles) {

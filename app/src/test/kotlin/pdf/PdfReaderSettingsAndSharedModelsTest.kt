@@ -2,7 +2,6 @@ package io.github.fpqc.doxa.pdf
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.FileType
 import io.github.fpqc.doxa.pdf.data.AnnotationSettingsRepository
 import io.github.fpqc.doxa.pdf.data.AnnotationToolSettings
@@ -456,7 +455,7 @@ class PdfReaderSettingsAndSharedModelsTest {
             ),
             defaultPdfHiddenTools()
         )
-        val expectedToolOrder = PdfReaderTool.entries.filter(::isPdfReaderToolAvailable)
+        val expectedToolOrder = PdfReaderTool.entries
 
         assertEquals(expectedToolOrder, defaultPdfToolOrder())
         assertEquals(
@@ -523,7 +522,6 @@ class PdfReaderSettingsAndSharedModelsTest {
                     PdfReaderTool.PRINT
                 )
             )
-            if (BuildConfig.IS_PRO) add(PdfReaderTool.OCR_LANGUAGE)
         }
 
         assertEquals(
@@ -534,9 +532,6 @@ class PdfReaderSettingsAndSharedModelsTest {
                 .toSet()
         )
         assertFalse(defaultItems.any { it.toolId == "FULL_SCREEN" })
-        if (!BuildConfig.IS_PRO) {
-            assertFalse(defaultItems.any { it.toolId == PdfReaderTool.OCR_LANGUAGE.id })
-        }
     }
 
     @Test
@@ -548,7 +543,6 @@ class PdfReaderSettingsAndSharedModelsTest {
                 PdfReaderTool.PRINT.name
             ),
             hasHiddenToolbarTools = false,
-            isPro = false,
             effectiveFileType = FileType.PDF,
             hasFileInfo = false
         )
@@ -562,7 +556,6 @@ class PdfReaderSettingsAndSharedModelsTest {
         val sections = pdfOverflowMenuSections(
             hiddenTools = setOf(PdfReaderTool.PRINT.name),
             hasHiddenToolbarTools = false,
-            isPro = false,
             effectiveFileType = FileType.PDF,
             hasFileInfo = false
         )
@@ -578,7 +571,6 @@ class PdfReaderSettingsAndSharedModelsTest {
                 PdfReaderTool.SAVE_COPY.name
             ),
             hasHiddenToolbarTools = false,
-            isPro = false,
             effectiveFileType = FileType.PDF,
             hasFileInfo = false,
             canPrintDocument = false
@@ -592,21 +584,18 @@ class PdfReaderSettingsAndSharedModelsTest {
         val visibleSections = pdfOverflowMenuSections(
             hiddenTools = emptySet(),
             hasHiddenToolbarTools = false,
-            isPro = false,
             effectiveFileType = FileType.PDF,
             hasFileInfo = true
         )
         val missingItemSections = pdfOverflowMenuSections(
             hiddenTools = emptySet(),
             hasHiddenToolbarTools = false,
-            isPro = false,
             effectiveFileType = FileType.PDF,
             hasFileInfo = false
         )
         val hiddenSections = pdfOverflowMenuSections(
             hiddenTools = setOf(PdfReaderTool.FILE_INFO.name),
             hasHiddenToolbarTools = false,
-            isPro = false,
             effectiveFileType = FileType.PDF,
             hasFileInfo = true
         )

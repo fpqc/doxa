@@ -36,11 +36,11 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
         // Lower these ceilings as files shrink. Temporary increases are tracked in docs/roadmap.md.
         // Keep the 1,500-line default for new files and enforce import rules everywhere.
         val ratchetedExceptions = mapOf(
-            "app/src/main/kotlin/pdf/PdfViewerScreen.kt" to 12_973,
+            "app/src/main/kotlin/pdf/PdfViewerScreen.kt" to 12_292,
             "app/src/main/kotlin/MainViewModel.kt" to 5_920,
             "app/src/main/kotlin/epubreader/EpubReaderScreen.kt" to 4_834,
-            "app/src/main/kotlin/pdf/PdfPageComposable.kt" to 4_736,
-            "app/src/main/kotlin/pdf/PdfVerticalReader.kt" to 3_800,
+            "app/src/main/kotlin/pdf/PdfPageComposable.kt" to 4_188,
+            "app/src/main/kotlin/pdf/PdfVerticalReader.kt" to 3_770,
             "app/src/main/kotlin/paginatedreader/NativeVerticalReaderScreen.kt" to 3_401,
             "app/src/main/kotlin/paginatedreader/PaginatedReaderContent.kt" to 3_428,
             "app/src/main/kotlin/tts/TtsPlaybackManager.kt" to 3_281,
@@ -58,7 +58,7 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
             "modules/shared/src/commonMain/kotlin/shared/reader/SharedEpubSemanticBlocks.kt" to 2_007,
             "modules/shared/src/commonMain/kotlin/shared/CloudFolderSync.kt" to 1_944,
             "modules/shared/src/mobileMain/kotlin/shared/ui/SharedMobileLibraryComponents.kt" to 1_923,
-            "app/src/main/kotlin/pdf/PdfPageRendering.kt" to 1_901,
+            "app/src/main/kotlin/pdf/PdfPageRendering.kt" to 1_872,
             "modules/shared/src/readerJvmMain/kotlin/paginatedreader/HtmlParser.kt" to 1_977,
             "app/src/main/kotlin/AudiobooksUi.kt" to 1_875,
             "modules/shared/src/commonMain/kotlin/shared/ui/NonReaderScreens.kt" to 1_758,

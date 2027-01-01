@@ -658,7 +658,6 @@
     <string name="content_desc_underline">Podkreślenie</string>
     <string name="content_desc_strikethrough">Przekreślenie</string>
     <string name="content_desc_insert_text_box">Wstaw pole tekstowe</string>
-    <string name="error_ocr_selection">Błąd zaznaczenia OCR: %1$s</string>
     <string name="error_selection">Błąd zaznaczenia: %1$s</string>
     <string name="error_processing_page">Błąd przetwarzania strony: %1$s</string>
     <string name="error_unable_to_display_page">Nie można wyświetlić strony %1$d.</string>
@@ -674,7 +673,6 @@
     <string name="import_svg">Importuj SVG</string>
     <string name="msg_imported_svg_strokes">Zaimportowano %1$d pociągnięć SVG.</string>
     <string name="error_import_svg_failed">Nie udało się zaimportować SVG albo plik jest pusty.</string>
-    <string name="menu_ocr_language">Język OCR</string>
     <string name="menu_insert_blank_page">Wstaw pustą stronę</string>
     <string name="menu_delete_page">Usuń stronę</string>
     <string name="generating_reflow_progress">Generowanie… %1$d%%</string>
@@ -689,13 +687,6 @@
     <string name="msg_search_result_index">Wynik %1$d / %2$d</string>
     <string name="msg_search_pages_count">%1$d+ stron</string>
     <string name="action_summarize_page">Podsumuj stronę (strona %1$d)</string>
-    <string name="msg_downloading_language_pack">Pobieranie pakietu języka %1$s…</string>
-    <string name="title_select_ocr_language">Wybierz język OCR</string>
-    <string name="desc_select_ocr_language">Wybierz główny język/skrypt tego dokumentu, aby uzyskać lepsze wyniki rozpoznawania tekstu.</string>
-    <string name="desc_ocr_language_change_later">Możesz zmienić to później w Więcej opcji &gt; Język OCR.</string>
-    <string name="title_reindex_document">Ponownie zindeksować dokument?</string>
-    <string name="desc_reindex_document_warning">Zmieniasz skrypt OCR na %1$s.\n\nAby zapewnić dokładność wyszukiwania, musimy wyczyścić istniejący indeks i ponownie przeskanować strony wymagające OCR z użyciem tego nowego języka.\n\nOdbędzie się to w tle.</string>
-    <string name="action_reindex">Indeksuj ponownie</string>
     <string name="title_password_protected">Chronione hasłem</string>
     <string name="desc_password_protected">Ten dokument jest zaszyfrowany. Wpisz hasło, aby go wyświetlić.</string>
     <string name="label_password">Hasło</string>
@@ -891,11 +882,6 @@
     <string name="content_desc_toggle_editing_mode">Przełącz tryb edycji</string>
     <string name="content_desc_smart_comic_zoom">Inteligentne powiększenie komiksu</string>
     <string name="highlight_customize_title">Dostosuj podświetlenia</string>
-    <string name="ocr_language_latin">Angielski, hiszpański, francuski itd.</string>
-    <string name="ocr_language_devanagari">Hindi, marathi, sanskryt + angielski</string>
-    <string name="ocr_language_chinese">Chiński + angielski</string>
-    <string name="ocr_language_japanese">Japoński + angielski</string>
-    <string name="ocr_language_korean">Koreański + angielski</string>
     <string name="msg_page_unavailable">Strona niedostępna</string>
     <string name="default_document_title">Dokument</string>
     <string name="generated_author">Wygenerowano</string>
@@ -933,14 +919,12 @@
     <string name="action_restore">Przywróć</string>
     <string name="option_selected_format">Wybrano %1$s</string>
     <string name="reader_defaults">Domyślne czytnika</string>
-    <string name="pdf_specific_settings_existing_reader">Ustawienia OCR, adnotacji i narzędzi specyficzne dla PDF pozostają w czytniku PDF.</string>
     <string name="ai_definition_title">Definicja AI</string>
     <string name="chapter_number_format">Rozdział %1$d</string>
     <string name="location_generic">Lokalizacja</string>
     <string name="custom_font_fallback">Niestandardowa czcionka</string>
     <string name="error_occurred_format">Wystąpił błąd: %1$s</string>
     <string name="error_loading_document_format">Błąd ładowania dokumentu: %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">OCR nie znalazł tekstu na tej stronie.</string>
     <string name="error_page_text_not_extractable">Strona wydaje się pusta albo tekstu nie można wyodrębnić.</string>
     <string name="pdf_error_blank_page_summary">Nie można podsumować pustej strony.</string>
     <string name="pdf_error_document_not_loaded">Dokument nie został załadowany.</string>
@@ -1473,7 +1457,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">Zapisano z przezroczystością podświetlenia czytnika.</string>
     <string name="desktop_pin">Szpilka</string>
     <string name="desktop_reader_managed_pdf_tools">Narzędzia zarządzane w czytniku PDF</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">Automatyczne przewijanie, OCR, domyślne adnotacje i widoczność narzędzi PDF są zarządzane w aktywnym czytniku PDF.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s z %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">Domyślnymi ustawieniami paska narzędzi czytnika zarządza się z poziomu czytnika na tej platformie.</string>
     <string name="desktop_reader_tools">Narzędzia czytnika</string>
@@ -1810,7 +1793,6 @@
     <string name="settings_hub_literal_35">Domyślny motyw PDF</string>
     <string name="settings_hub_literal_36">Domyślny motyw dla PDF i komiksów, gdzie obsługiwany jest stały układ</string>
     <string name="settings_hub_literal_37">Narzędzia czytnika PDF</string>
-    <string name="settings_hub_literal_38">Automatyczne przewijanie, OCR, adnotacje i narzędzia PDF pozostają w czytniku PDF</string>
     <string name="settings_hub_literal_39">Domyślne paski narzędzi czytnika</string>
     <string name="settings_hub_literal_40">Widoczne narzędzia, akcje dolnego paska i menu przepełnienia czytnika</string>
     <string name="settings_hub_literal_41">Globalne podstawienia TTS</string>
@@ -1827,11 +1809,9 @@
     <string name="settings_hub_literal_52">Domyślny motyw PDF</string>
     <string name="settings_hub_literal_53">Domyślne motywy dla PDF i komiksów, niezależne od motywów EPUB</string>
     <string name="settings_hub_literal_54">Narzędzia czytnika PDF</string>
-    <string name="settings_hub_literal_55">Automatyczne przewijanie, OCR, adnotacje i narzędzia specyficzne dla PDF</string>
     <string name="settings_hub_literal_56">Domyślne tekstu i EPUB</string>
     <string name="settings_hub_literal_57">Typografia, motyw EPUB, tekstura, zachowanie wizualne i układ tekstu</string>
     <string name="settings_hub_literal_58">Domyślne PDF i komiksów</string>
-    <string name="settings_hub_literal_59">Motyw PDF, ustawienia wizualne, narzędzia, automatyczne przewijanie, OCR i zachowanie adnotacji, gdzie dostępne</string>
     <string name="settings_hub_literal_60">Pasek narzędzi i narzędzia czytnika</string>
     <string name="settings_hub_literal_61">Wybierz widoczne narzędzia czytnika, narzędzia dolnego paska i menu przepełnienia</string>
     <string name="settings_hub_literal_62">Nadpisania per książka</string>
@@ -2353,7 +2333,7 @@
     <string name="settings_hub_pdf_appearance_title">Motyw i wygląd</string>
     <string name="settings_hub_pdf_comics_summary">Wygląd stron o stałym układzie i narzędzia czytnika PDF</string>
     <string name="settings_hub_pdf_filenames_summary">Pokazuj nazwy plików zamiast tytułów zapisanych w plikach PDF</string>
-    <string name="settings_hub_pdf_tools_summary">Automatyczne przewijanie, OCR, adnotacje i narzędzia do plików PDF pozostają w czytniku PDF.</string>
+    <string name="settings_hub_pdf_tools_summary">Otwórz plik PDF, aby skonfigurować automatyczne przewijanie, adnotacje i inne narzędzia PDF.</string>
     <string name="settings_hub_per_book_summary">Ustawienia domyślne dotyczą nowych książek. Zmiany wprowadzone podczas czytania mają pierwszeństwo w danej książce.</string>
     <string name="settings_hub_reader_toolbar_summary">Rozmieść elementy górnego i dolnego paska oraz panelu szybkich ustawień</string>
     <string name="settings_hub_reader_toolbar_title">Dostosuj elementy sterujące czytnika</string>

@@ -22,10 +22,8 @@ package io.github.fpqc.doxa.pdf
 import io.github.fpqc.doxa.shared.AnnotationIdentity
 import io.github.fpqc.doxa.shared.AnnotationIds
 import io.github.fpqc.doxa.shared.afterEdit
-import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RectF
-import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -93,15 +91,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import io.github.fpqc.doxa.OcrEngine
 import io.github.fpqc.doxa.R
-import io.github.fpqc.doxa.pdf.ocr.OcrElement
-import io.github.fpqc.doxa.pdf.ocr.OcrLine
-import io.github.fpqc.doxa.pdf.ocr.OcrResult
-import io.github.fpqc.doxa.pdf.ocr.OcrSymbol
 import io.github.fpqc.doxa.shared.HighlightStyle
 import io.github.fpqc.doxa.shared.pdf.DEFAULT_SHARED_PDF_COMMENT_AUTHOR
-import io.github.fpqc.doxa.shared.pdf.PdfOcrWord
 import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
 import io.github.fpqc.doxa.shared.pdf.PdfProcessedText
 import io.github.fpqc.doxa.shared.pdf.PdfTextProcessing
@@ -119,20 +111,6 @@ import io.github.fpqc.doxa.shared.ui.sharedMobileAnnotationSheetInsets
 import timber.log.Timber
 import java.text.DateFormat
 import java.util.Date
-
-enum class OcrLanguage(@StringRes val displayNameRes: Int) {
-    LATIN(R.string.ocr_language_latin),
-    DEVANAGARI(R.string.ocr_language_devanagari),
-    CHINESE(R.string.ocr_language_chinese),
-    JAPANESE(R.string.ocr_language_japanese),
-    KOREAN(R.string.ocr_language_korean)
-}
-
-internal data class OcrSymbolInfo(
-    val symbol: OcrSymbol,
-    val parentElement: OcrElement,
-    val parentLine: OcrLine
-)
 
 private class MenuActionItem(
     val iconRes: Int? = null,
@@ -185,23 +163,6 @@ internal data class CustomPdfMenuState(
     val selectedColor: PdfHighlightColor? = null,
     val selectedStyle: HighlightStyle = HighlightStyle.BACKGROUND
 )
-
-internal enum class PdfSelectionMethod {
-    PDFIUM, OCR
-}
-
-internal object OcrHelper {
-    fun init(language: OcrLanguage) {
-        OcrEngine.init(language)
-    }
-
-    suspend fun extractTextFromBitmap(
-        bitmap: Bitmap,
-        onModelDownloading: () -> Unit
-    ): OcrResult? {
-        return OcrEngine.extractTextFromBitmap(bitmap, onModelDownloading)
-    }
-}
 
 internal suspend fun findWordBoundaries(
     textPage: ReaderTextPage,
@@ -549,25 +510,9 @@ internal fun mergeRectsIntoLines(rects: List<Rect>): List<Rect> {
         .map(PdfPageBounds::toAndroidRect)
 }
 
-internal fun findRectsForTextChunkInOcrVisual(
-    visionText: OcrResult,
-    textChunkToHighlight: String
-): List<Rect> {
-    val allOcrElements = visionText.textBlocks.flatMap { tb -> tb.lines.flatMap { l -> l.elements } }
-    return PdfTextProcessing.findOcrWordSequence(
-        words = allOcrElements.map { element ->
-            PdfOcrWord(element.text, element.boundingBox?.toSharedBounds())
-        },
-        textChunk = textChunkToHighlight
-    ).map(PdfPageBounds::toAndroidRect)
-}
-
 internal typealias ProcessedText = PdfProcessedText
 
-internal sealed class TtsHighlightData {
-    data class Pdfium(val startIndex: Int, val length: Int) : TtsHighlightData()
-    data class Ocr(val text: String) : TtsHighlightData()
-}
+internal data class TtsHighlightData(val startIndex: Int, val length: Int)
 
 internal fun preprocessTextForTts(rawText: String): ProcessedText {
     return PdfTextProcessing.preprocessForTts(rawText)

@@ -1517,7 +1517,7 @@
     <string name="settings_hub_pdf_comics_title">PDF &amp; Comics</string>
     <string name="settings_hub_pdf_filenames_summary">Show filenames instead of embedded PDF titles</string>
     <string name="settings_hub_pdf_filenames_title">Use PDF filenames</string>
-    <string name="settings_hub_pdf_tools_summary">Auto-scroll, OCR, annotations, and PDF-only tools stay inside the PDF reader.</string>
+    <string name="settings_hub_pdf_tools_summary">Open a PDF to adjust auto-scroll, annotations and other PDF tools.</string>
     <string name="settings_hub_pdf_tools_title">PDF reader tools</string>
     <!-- Defaults for new books can be changed inside each book. -->
     <string name="settings_hub_per_book_summary">Defaults apply to new books. Changes made inside the reader still win for that book.</string>
@@ -1618,7 +1618,6 @@
     <string name="settings_hub_literal_35">PDF Theme Defaults</string>
     <string name="settings_hub_literal_36">Default PDF and comic theme where fixed-layout appearance is supported</string>
     <string name="settings_hub_literal_37">PDF Reader Tools</string>
-    <string name="settings_hub_literal_38">Auto-scroll, OCR, annotation, and PDF-only tools remain in the PDF reader</string>
     <string name="settings_hub_literal_39">Reader Toolbar Defaults</string>
     <string name="settings_hub_literal_40">Visible tools, bottom-bar actions, and reader overflow tools</string>
     <string name="settings_hub_literal_41">Global TTS Replacements</string>
@@ -1635,11 +1634,9 @@
     <string name="settings_hub_literal_52">PDF theme defaults</string>
     <string name="settings_hub_literal_53">PDF and comic theme defaults, separate from EPUB themes</string>
     <string name="settings_hub_literal_54">PDF reader tools</string>
-    <string name="settings_hub_literal_55">Auto-scroll, OCR, annotations, and PDF-only tools</string>
     <string name="settings_hub_literal_56">Text and EPUB defaults</string>
     <string name="settings_hub_literal_57">Format, EPUB theme, texture, visual behavior, and text layout</string>
     <string name="settings_hub_literal_58">PDF and comic defaults</string>
-    <string name="settings_hub_literal_59">PDF theme, visual defaults, tools, auto-scroll, OCR, and annotation behavior where available</string>
     <string name="settings_hub_literal_60">Reader toolbar and tools</string>
     <string name="settings_hub_literal_61">Choose visible tools, bottom-bar tools, and reader overflow tools</string>
     <string name="settings_hub_literal_62">Per-book overrides</string>
@@ -1723,8 +1720,6 @@
     <string name="content_desc_align_right">Align right</string>
 
     <!-- PdfPageComposable -->
-    <!-- OCR = Optical Character Recognition. %1$s = error reason string. Example: "OCR selection error: No text detected". -->
-    <string name="error_ocr_selection">OCR selection error: %1$s</string>
     <!-- Selection engine error. %1$s = error reason string from the selection engine. Example: "Selection error: Region is outside page bounds". -->
     <string name="error_selection">Selection error: %1$s</string>
     <!-- Page rendering error. %1$s = error reason string from the rendering engine. Example: "Error processing page: Bitmap allocation failed". -->
@@ -1775,8 +1770,6 @@
     <string name="msg_imported_svg_strokes">Imported %1$d SVG strokes!</string>
     <!-- SVG = Scalable Vector Graphics (file format name — do not translate). -->
     <string name="error_import_svg_failed">Failed to import SVG or empty.</string>
-    <!-- OCR = Optical Character Recognition. -->
-    <string name="menu_ocr_language">OCR Language</string>
     <string name="menu_insert_blank_page">Insert Blank Page</string>
     <string name="menu_delete_page">Delete Page</string>
     <!-- Progress indicator while generating a text/reflow view. %1$d = percentage complete from 0 to 100. %% is a literal percent sign. Example: "Generating... 50%". -->
@@ -1810,20 +1803,6 @@
     <string name="msg_search_pages_count">%1$d+ Pages</string>
     <!-- Overflow menu item in the PDF reader. %1$d = the current page number. Example: "Summarize Page (Page 12)". -->
     <string name="action_summarize_page">Summarize Page (Page %1$d)</string>
-    <!-- OCR = Optical Character Recognition. %1$s = the language/locale name being downloaded. Example: "Downloading Chinese (Simplified) language pack...". -->
-    <string name="msg_downloading_language_pack">Downloading %1$s language pack…</string>
-    <!-- OCR = Optical Character Recognition. -->
-    <string name="title_select_ocr_language">Select OCR Language</string>
-    <!-- OCR = Optical Character Recognition. -->
-    <string name="desc_select_ocr_language">Choose the primary language/script of this document for better text recognition results.</string>
-    <!-- OCR = Optical Character Recognition. "More Options" is a UI menu name — keep consistent. -->
-    <string name="desc_ocr_language_change_later">You can change this later in More Options &gt; OCR Language.</string>
-    <!-- OCR = Optical Character Recognition. -->
-    <string name="title_reindex_document">Re-index Document?</string>
-    <!-- OCR = Optical Character Recognition. %1$s = the name of the new OCR script/language selected by the user. Example: "You are changing the OCR script to Chinese.\n\nTo ensure search accuracy, we need to clear the existing index and re-scan pages that require OCR using this new language.\n\nThis will happen in the background." -->
-    <string name="desc_reindex_document_warning">You are changing the OCR script to %1$s.\n\nTo ensure search accuracy, we need to clear the existing index and re-scan pages that require OCR using this new language.\n\nThis will happen in the background.</string>
-    <!-- OCR = Optical Character Recognition. Button to confirm re-indexing. -->
-    <string name="action_reindex">Re-index</string>
     <string name="title_password_protected">Password Protected</string>
     <string name="desc_password_protected">This document is encrypted. Please enter the password to view it.</string>
     <string name="label_password">Password</string>
@@ -2119,11 +2098,6 @@
     <string name="content_desc_toggle_editing_mode">Toggle Editing Mode</string>
     <string name="content_desc_smart_comic_zoom">Smart Comic Zoom</string>
     <string name="highlight_customize_title">Customize Highlights</string>
-    <string name="ocr_language_latin">English, Spanish, French, etc.</string>
-    <string name="ocr_language_devanagari">Hindi, Marathi, Sanskrit + English</string>
-    <string name="ocr_language_chinese">Chinese + English</string>
-    <string name="ocr_language_japanese">Japanese + English</string>
-    <string name="ocr_language_korean">Korean + English</string>
 
     <!-- UniversalDocument -->
     <string name="msg_page_unavailable">Page Unavailable</string>
@@ -2181,8 +2155,6 @@
     <string name="option_selected_format">%1$s selected</string>
     <string name="reader_defaults">Reader defaults</string>
     <!-- Debug-only placeholder, not shown in normal user flows. -->
-    <!-- PDF and OCR are technical feature names; keep the acronyms as-is. -->
-    <string name="pdf_specific_settings_existing_reader">PDF-specific OCR, annotation, and tool settings remain in the PDF reader.</string>
     <!-- Provider/product name. Do not translate. -->
     <string name="provider_gemini" translatable="false">Gemini</string>
     <!-- Provider/product name. Do not translate. -->
@@ -2201,8 +2173,6 @@
     <string name="error_occurred_format">An error occurred: %1$s</string>
     <!-- Document-load error. %1$s = error detail from the document loader. Example: "Error loading document: File is encrypted". -->
     <string name="error_loading_document_format">Error loading document: %1$s</string>
-    <!-- OCR = Optical Character Recognition. Keep the acronym as-is. -->
-    <string name="error_no_text_on_page_after_ocr">OCR found no text on this page.</string>
     <string name="error_page_text_not_extractable">Page seems empty or text not extractable.</string>
     <!-- PDF = Portable Document Format. Keep the acronym as-is. -->
     <string name="pdf_error_blank_page_summary">Cannot summarize a blank page.</string>
@@ -2817,8 +2787,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">Saved with reader highlight transparency.</string>
     <string name="desktop_pin">Pin</string>
     <string name="desktop_reader_managed_pdf_tools">Reader-managed PDF tools</string>
-    <!-- Desktop settings note: auto-scroll, OCR, annotation defaults and PDF tool visibility are managed inside the active PDF reader, not here. -->
-    <string name="desktop_reader_managed_pdf_tools_desc">Auto-scroll, OCR, annotation defaults, and PDF-only tool visibility are managed inside the active PDF reader.</string>
     <!-- Desktop reader page info. %1$s = page mode; %2$s = page or spread label; %3$d = total pages; %4$d = progress percentage. Example: "Page 12 of 240 (5%)". -->
     <string name="desktop_reader_page_info_format">%1$s %2$s of %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">Reader toolbar defaults are managed from the reader on this platform.</string>

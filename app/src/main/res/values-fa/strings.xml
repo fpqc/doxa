@@ -415,4 +415,5 @@
     <string name="reader_switch_mode_for_page_spread">نمای دوصفحه‌ای به حالت صفحه‌به‌صفحه نیاز دارد. به این حالت بروید؟</string>
     <string name="reader_switch_mode_action">تغییر حالت</string>
     <string name="about_doxa_license_desc">مجوز Doxa.</string>
+    <string name="settings_hub_pdf_tools_summary">برای تنظیم پیمایش خودکار، یادداشت‌ها و دیگر ابزارهای PDF، یک فایل PDF باز کنید.</string>
 </resources>

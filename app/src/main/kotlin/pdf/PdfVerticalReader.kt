@@ -26,7 +26,6 @@ import io.github.fpqc.doxa.shared.ReaderTheme
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
-import android.graphics.RectF
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -395,15 +394,12 @@ internal fun PdfVerticalReader(
     onInternalLinkClicked: (Int) -> Unit,
     bookmarks: StableHolder<Set<PdfBookmark>>,
     onBookmarkClick: (Int) -> Unit,
-    onOcrStateChange: (Boolean) -> Unit,
-    onGetOcrSearchRects: suspend (Int, String) -> List<RectF>,
     isEditMode: Boolean = false,
     allAnnotations: () -> Map<Int, List<PdfAnnotation>> = { emptyMap() },
     drawingState: PdfDrawingState,
     onDrawStart: (Int, PdfPoint, Boolean) -> Unit,
     onDraw: (Int, PdfPoint, Boolean) -> Unit,
     onDrawEnd: () -> Unit,
-    onOcrModelDownloading: () -> Unit = {},
     selectedTool: InkType,
     richTextController: RichTextController? = null,
     textBoxes: List<PdfTextBox> = emptyList(),
@@ -2882,21 +2878,6 @@ internal fun PdfVerticalReader(
                             val pageTtsData =
                                 if (ttsReadingPage == page.index) ttsHighlightData else null
 
-                            var ocrHighlightRects by remember {
-                                mutableStateOf<List<RectF>>(emptyList())
-                            }
-                            val stableOcrHighlightRects = remember(ocrHighlightRects) {
-                                StableHolder(ocrHighlightRects)
-                            }
-                            LaunchedEffect(searchResultToHighlight, page.index) {
-                                ocrHighlightRects = emptyList()
-                                if (searchResultToHighlight != null && searchResultToHighlight.locationInSource == page.index) {
-                                    ocrHighlightRects = onGetOcrSearchRects(
-                                        page.index, searchResultToHighlight.query
-                                    )
-                                }
-                            }
-
                             val searchResultForPage =
                                 if (searchResultToHighlight?.locationInSource == page.index) {
                                     searchResultToHighlight
@@ -3088,7 +3069,6 @@ internal fun PdfVerticalReader(
                                     searchQuery = searchQuery,
                                     searchHighlightMode = searchHighlightMode,
                                     searchResultToHighlight = searchResultForPage,
-                                    ocrHoverHighlights = stableOcrHighlightRects,
                                     onSingleTap = onSingleTapLambda,
                                     onRichTextTap = onRichTextTapLambda,
                                     onWordSelectedForAiDefinition = onWordSelectedForAiDefinition,
@@ -3098,7 +3078,6 @@ internal fun PdfVerticalReader(
                                     onLinkClicked = onLinkClicked,
                                     onInternalLinkClicked = onInternalLinkClicked,
                                     isBookmarked = isBookmarked,
-                                    onOcrStateChange = onOcrStateChange,
                                     onBookmarkClick = { onBookmarkClick(page.index) },
                                     isZoomEnabled = false,
                                     isScrolling = isDragging ||
@@ -3124,7 +3103,6 @@ internal fun PdfVerticalReader(
                                     onDraw = onDrawLambda,
                                     onDrawEnd = onDrawEnd,
                                     visibleScreenRect = visibleScreenRectLambda,
-                                    onOcrModelDownloading = onOcrModelDownloading,
                                     selectedTool = selectedTool,
                                     richTextController = richTextController,
                                     isStylusOnlyMode = isStylusOnlyMode,

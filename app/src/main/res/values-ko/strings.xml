@@ -658,7 +658,6 @@
     <string name="content_desc_underline">밑줄</string>
     <string name="content_desc_strikethrough">취소선</string>
     <string name="content_desc_insert_text_box">텍스트 상자 삽입</string>
-    <string name="error_ocr_selection">OCR 선택 오류: %1$s</string>
     <string name="error_selection">선택 오류: %1$s</string>
     <string name="error_processing_page">페이지 처리 오류: %1$s</string>
     <string name="error_unable_to_display_page">%1$d페이지를 표시할 수 없습니다.</string>
@@ -674,7 +673,6 @@
     <string name="import_svg">SVG 가져오기</string>
     <string name="msg_imported_svg_strokes">SVG 스트로크 %1$d개를 가져왔습니다!</string>
     <string name="error_import_svg_failed">SVG 가져오기에 실패했거나 비어 있습니다.</string>
-    <string name="menu_ocr_language">OCR 언어</string>
     <string name="menu_insert_blank_page">빈 페이지 삽입</string>
     <string name="menu_delete_page">페이지 삭제</string>
     <string name="generating_reflow_progress">생성 중… %1$d%%</string>
@@ -689,13 +687,6 @@
     <string name="msg_search_result_index">결과 %1$d / %2$d</string>
     <string name="msg_search_pages_count">%1$d+ 페이지</string>
     <string name="action_summarize_page">페이지 요약 (페이지 %1$d)</string>
-    <string name="msg_downloading_language_pack">%1$s 언어 팩 다운로드 중…</string>
-    <string name="title_select_ocr_language">OCR 언어 선택</string>
-    <string name="desc_select_ocr_language">텍스트 인식 결과를 개선하려면 이 문서의 기본 언어/문자를 선택하세요.</string>
-    <string name="desc_ocr_language_change_later">나중에 더보기 옵션 &gt; OCR 언어에서 변경할 수 있습니다.</string>
-    <string name="title_reindex_document">문서를 다시 인덱싱할까요?</string>
-    <string name="desc_reindex_document_warning">OCR 문자를 %1$s(으)로 변경하고 있습니다.\n\n검색 정확도를 위해 기존 인덱스를 지우고 이 새 언어로 OCR이 필요한 페이지를 다시 스캔해야 합니다.\n\n이 작업은 백그라운드에서 진행됩니다.</string>
-    <string name="action_reindex">다시 인덱싱</string>
     <string name="title_password_protected">비밀번호 보호됨</string>
     <string name="desc_password_protected">이 문서는 암호화되어 있습니다. 보려면 비밀번호를 입력하세요.</string>
     <string name="label_password">비밀번호</string>
@@ -891,11 +882,6 @@
     <string name="content_desc_toggle_editing_mode">편집 모드 전환</string>
     <string name="content_desc_smart_comic_zoom">스마트 코믹 줌</string>
     <string name="highlight_customize_title">하이라이트 사용자 지정</string>
-    <string name="ocr_language_latin">영어, 스페인어, 프랑스어 등</string>
-    <string name="ocr_language_devanagari">힌디어, 마라티어, 산스크리트어 + 영어</string>
-    <string name="ocr_language_chinese">중국어 + 영어</string>
-    <string name="ocr_language_japanese">일본어 + 영어</string>
-    <string name="ocr_language_korean">한국어 + 영어</string>
     <string name="msg_page_unavailable">페이지를 사용할 수 없음</string>
     <string name="default_document_title">문서</string>
     <string name="generated_author">생성됨</string>
@@ -933,14 +919,12 @@
     <string name="action_restore">복원</string>
     <string name="option_selected_format">%1$s 선택됨</string>
     <string name="reader_defaults">리더 기본값</string>
-    <string name="pdf_specific_settings_existing_reader">PDF 전용 OCR, 주석, 도구 설정은 PDF 리더에 남아 있습니다.</string>
     <string name="ai_definition_title">AI 정의</string>
     <string name="chapter_number_format">%1$d장</string>
     <string name="location_generic">위치</string>
     <string name="custom_font_fallback">사용자 지정 글꼴</string>
     <string name="error_occurred_format">오류가 발생했습니다: %1$s</string>
     <string name="error_loading_document_format">문서 불러오기 오류: %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">OCR이 이 페이지에서 텍스트를 찾지 못했습니다.</string>
     <string name="error_page_text_not_extractable">페이지가 비어 있거나 텍스트를 추출할 수 없는 것 같습니다.</string>
     <string name="pdf_error_blank_page_summary">빈 페이지는 요약할 수 없습니다.</string>
     <string name="pdf_error_document_not_loaded">문서가 불러와지지 않았습니다.</string>
@@ -1473,7 +1457,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">리더 하이라이트 투명도와 함께 저장되었습니다.</string>
     <string name="desktop_pin">핀</string>
     <string name="desktop_reader_managed_pdf_tools">리더 관리 PDF 도구</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">자동 스크롤, OCR, 주석 기본값 및 PDF 전용 도구 가시성은 활성 PDF 리더.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">리더 도구 모음 기본값은 이 플랫폼의 리더에서 관리됩니다.</string>
     <string name="desktop_reader_tools">리더 도구</string>
@@ -1776,7 +1759,6 @@
     <string name="settings_hub_literal_35">PDF 테마 기본값</string>
     <string name="settings_hub_literal_36">고정 레이아웃 모양을 지원하는 경우 PDF 및 만화의 기본 테마</string>
     <string name="settings_hub_literal_37">PDF 리더 도구</string>
-    <string name="settings_hub_literal_38">자동 스크롤, OCR, 주석, PDF 전용 도구는 PDF 리더에 유지됩니다</string>
     <string name="settings_hub_literal_39">리더 툴바 기본값</string>
     <string name="settings_hub_literal_40">표시할 도구, 하단 바 작업, 리더 더보기 도구</string>
     <string name="settings_hub_literal_41">전역 TTS 바꾸기</string>
@@ -1793,11 +1775,9 @@
     <string name="settings_hub_literal_52">PDF 테마 기본값</string>
     <string name="settings_hub_literal_53">PDF 및 만화 기본 테마(EPUB 테마와 별도)</string>
     <string name="settings_hub_literal_54">PDF 리더 도구</string>
-    <string name="settings_hub_literal_55">자동 스크롤, OCR, 주석, PDF 전용 도구</string>
     <string name="settings_hub_literal_56">텍스트 및 EPUB 기본값</string>
     <string name="settings_hub_literal_57">형식, EPUB 테마, 질감, 화면 동작, 텍스트 레이아웃</string>
     <string name="settings_hub_literal_58">PDF 및 만화 기본값</string>
-    <string name="settings_hub_literal_59">PDF 테마, 화면 기본값, 도구, 자동 스크롤, OCR, 주석 동작(지원되는 경우)</string>
     <string name="settings_hub_literal_60">리더 툴바 및 도구</string>
     <string name="settings_hub_literal_61">표시할 도구, 하단 바 도구, 리더 더보기 도구를 선택합니다</string>
     <string name="settings_hub_literal_62">책별 재정의</string>
@@ -2352,7 +2332,7 @@
     <string name="settings_hub_pdf_appearance_title">테마 및 모양</string>
     <string name="settings_hub_pdf_comics_summary">고정 레이아웃의 모양과 리더에서 관리하는 PDF 도구</string>
     <string name="settings_hub_pdf_filenames_summary">PDF에 저장된 제목 대신 파일 이름 표시</string>
-    <string name="settings_hub_pdf_tools_summary">자동 스크롤, OCR, 주석, PDF 전용 도구는 PDF 리더 안에서 사용할 수 있습니다.</string>
+    <string name="settings_hub_pdf_tools_summary">자동 스크롤, 주석 등 PDF 도구를 설정하려면 PDF를 여세요.</string>
     <string name="settings_hub_per_book_summary">기본값은 새 책에 적용됩니다. 리더에서 설정을 변경한 책에는 해당 설정이 우선합니다.</string>
     <string name="settings_hub_reader_toolbar_summary">상단 바, 하단 바 및 빠른 설정 패널 배치</string>
     <string name="settings_hub_reader_toolbar_title">리더 조작 맞춤설정</string>

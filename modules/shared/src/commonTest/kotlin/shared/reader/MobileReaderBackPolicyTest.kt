@@ -39,7 +39,6 @@ class MobileReaderBackPolicyTest {
         val orderedFlags = listOf<(MobilePdfReaderBackState) -> MobilePdfReaderBackState>(
             { it.copy(passwordPromptVisible = true) },
             { it.copy(visualOptionsVisible = true) },
-            { it.copy(reindexDialogVisible = true) },
             { it.copy(autoScrollActive = true) },
             { it.copy(drawerOpen = true) },
             { it.copy(richTextEditing = true) },

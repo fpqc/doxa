@@ -568,7 +568,6 @@
     <string name="content_desc_undo">Отменить</string>
     <string name="content_desc_redo">Повторить</string>
     <string name="content_desc_show_dock">Показать панель инструментов</string>
-    <string name="error_ocr_selection">Ошибка при распознавании текста (OCR): %1$s</string>
     <string name="error_selection">Ошибка выделения: %1$s</string>
     <string name="error_processing_page">Ошибка при обработке страницы: %1$s</string>
     <string name="error_unable_to_display_page">Невозможно отобразить страницу %1$d.</string>
@@ -584,7 +583,6 @@
     <string name="import_svg">Импорт SVG</string>
     <string name="msg_imported_svg_strokes">SVG штрихи %1$d успешно импортированы!</string>
     <string name="error_import_svg_failed">Ошибка импорта SVG.</string>
-    <string name="menu_ocr_language">Язык OCR</string>
     <string name="menu_insert_blank_page">Вставить пустую страницу</string>
     <string name="menu_delete_page">Удалить страницу</string>
     <string name="generating_reflow_progress">Создание текстовой версии... %1$d%%</string>
@@ -598,13 +596,6 @@
     <string name="msg_results_found_pages">Найдено на страницах %1$d+</string>
     <string name="msg_search_result_index">Индекс результатов поиска %1$d / %2$d</string>
     <string name="action_summarize_page">Суммаризация страницы (Страница %1$d)</string>
-    <string name="msg_downloading_language_pack">Скачивание языкового пакета %1$s…</string>
-    <string name="title_select_ocr_language">Выберите язык распознавания (OCR)</string>
-    <string name="desc_select_ocr_language">Укажите язык текста для точного распознавания.</string>
-    <string name="desc_ocr_language_change_later">Вы сможете изменить это позже в разделе Дополнительные параметры &gt; Язык распознавания текста.</string>
-    <string name="title_reindex_document">Переиндексировать документ?</string>
-    <string name="desc_reindex_document_warning">Вы меняете язык OCR на %1$s.\n\nДля обеспечения точности поиска необходимо очистить существующий индекс и повторно отсканировать страницы, требующие OCR, с использованием этого нового языка.\n\nЭта операция будет выполняться в фоновом режиме.</string>
-    <string name="action_reindex">Переиндексировать</string>
     <string name="title_password_protected">Защищено паролем</string>
     <string name="desc_password_protected">Этот файл защищен паролем. Введите его для открытия.</string>
     <string name="label_password">Пароль</string>
@@ -854,11 +845,6 @@
     <string name="content_desc_toggle_editing_mode">Переключить режим редактирования</string>
     <string name="content_desc_smart_comic_zoom">Умный масштаб комикса</string>
     <string name="highlight_customize_title">Настроить выделение</string>
-    <string name="ocr_language_latin">Английский, испанский, французский и т. д.</string>
-    <string name="ocr_language_devanagari">Деванагари</string>
-    <string name="ocr_language_chinese">Китайский</string>
-    <string name="ocr_language_japanese">Японский</string>
-    <string name="ocr_language_korean">Корейский</string>
     <string name="default_document_title">Документ без названия</string>
     <string name="generated_author">Сгенерированный автор</string>
     <string name="reflow_display_name_format">%1$s (Просмотр текста)</string>
@@ -936,14 +922,12 @@
     <string name="action_restore">Восстановить</string>
     <string name="option_selected_format">Выбрано: %1$s</string>
     <string name="reader_defaults">Настройки читалки по умолчанию</string>
-    <string name="pdf_specific_settings_existing_reader">Специфичные для PDF настройки OCR, кратких содержаний и инструментов остаются в PDF-читалке.</string>
     <string name="ai_definition_title">Определение ИИ</string>
     <string name="chapter_number_format">Глава %1$d</string>
     <string name="location_generic">Позиция</string>
     <string name="custom_font_fallback">Пользовательский шрифт</string>
     <string name="error_occurred_format">Произошла ошибка: %1$s</string>
     <string name="error_loading_document_format">Ошибка загрузки документа: %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">OCR не нашел текста на этой странице.</string>
     <string name="error_page_text_not_extractable">Страница пуста или текст невозможно извлечь.</string>
     <string name="pdf_error_blank_page_summary">Невозможно создать краткое содержание для пустой страницы.</string>
     <string name="pdf_error_document_not_loaded">Документ не загружен.</string>
@@ -1435,7 +1419,6 @@
     <string name="desktop_pdf_highlighter_alpha_desc">Сохраняется с прозрачностью выделения из читалки.</string>
     <string name="desktop_pin">Закрепить</string>
     <string name="desktop_reader_managed_pdf_tools">Инструменты PDF, управляемые читалкой</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">Автопрокрутка, распознавание текста (OCR), параметры аннотаций по умолчанию и видимость инструментов только для PDF настраиваются внутри активного модуля чтения PDF.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s из %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">Параметры панели инструментов читалки по умолчанию настраиваются непосредственно в читалке на этой платформе.</string>
     <string name="desktop_reader_tools">Инструменты чтения</string>
@@ -1987,7 +1970,6 @@
 
     <string name="settings_hub_literal_37">Инструменты PDF-чтения</string>
 
-    <string name="settings_hub_literal_38">Автопрокрутка, OCR, аннотации и инструменты только для PDF остаются в PDF-читалке</string>
 
     <string name="settings_hub_literal_39">Панели инструментов чтения</string>
 
@@ -2021,7 +2003,6 @@
 
     <string name="settings_hub_literal_54">Инструменты PDF-чтения</string>
 
-    <string name="settings_hub_literal_55">Автопрокрутка, OCR, аннотации и инструменты только для PDF</string>
 
     <string name="settings_hub_literal_56">Настройки текста и EPUB</string>
 
@@ -2029,7 +2010,6 @@
 
     <string name="settings_hub_literal_58">Настройки PDF и комиксов</string>
 
-    <string name="settings_hub_literal_59">Тема PDF, визуальные настройки, инструменты, автопрокрутка, OCR и аннотации, где доступны</string>
 
     <string name="settings_hub_literal_60">Панели и инструменты чтения</string>
 
@@ -2734,7 +2714,7 @@
     <string name="settings_hub_pdf_appearance_title">Тема и внешний вид</string>
     <string name="settings_hub_pdf_comics_summary">Оформление страниц с фиксированной вёрсткой и инструменты чтения PDF</string>
     <string name="settings_hub_pdf_filenames_summary">Показывать имена файлов вместо заголовков из PDF</string>
-    <string name="settings_hub_pdf_tools_summary">Автопрокрутка, распознавание текста, аннотации и специальные инструменты PDF остаются в режиме чтения PDF.</string>
+    <string name="settings_hub_pdf_tools_summary">Откройте PDF, чтобы настроить автопрокрутку, аннотации и другие инструменты PDF.</string>
     <string name="settings_hub_per_book_summary">По умолчанию настройки применяются к новым книгам. Изменения при чтении имеют приоритет для конкретной книги.</string>
     <string name="settings_hub_reader_toolbar_summary">Настройте верхнюю и нижнюю панели и шторку быстрых настроек</string>
     <string name="settings_hub_reader_toolbar_title">Настроить управление чтением</string>

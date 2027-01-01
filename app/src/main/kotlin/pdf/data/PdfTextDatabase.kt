@@ -55,6 +55,7 @@ data class PdfMetadata(
     @PrimaryKey val bookId: String,
     val totalPages: Int,
     val ratiosJson: String,
+    // Retained for the version 5 cache schema. No recognition engine reads this column.
     val ocrLanguage: String = "LATIN"
 )
 
@@ -135,9 +136,6 @@ interface PdfMetaDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMetadata(metadata: PdfMetadata)
-
-    @Query("UPDATE pdf_metadata SET ocrLanguage = :language WHERE bookId = :bookId")
-    suspend fun updateLanguage(bookId: String, language: String)
 }
 
 @Database(entities = [PdfSearchIndex::class, PdfMetadata::class], version = 5, exportSchema = false)

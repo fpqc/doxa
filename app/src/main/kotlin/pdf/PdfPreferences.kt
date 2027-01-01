@@ -21,8 +21,6 @@ internal const val SETTINGS_PREFS_NAME = "epub_reader_settings"
 internal const val TTS_MODE_KEY = "tts_mode"
 internal const val DISPLAY_MODE_KEY = "pdf_display_mode"
 internal const val PDF_DARK_MODE_KEY = "pdf_dark_mode"
-internal const val OCR_LANGUAGE_KEY = "ocr_language_key"
-internal const val OCR_LANGUAGE_SELECTED_KEY = "ocr_language_selected_key"
 internal const val DOCK_LOCATION_KEY = "dock_location"
 internal const val DOCK_OFFSET_X_KEY = "dock_offset_x"
 internal const val DOCK_OFFSET_Y_KEY = "dock_offset_y"
@@ -82,7 +80,6 @@ val PdfReaderTool.titleRes: Int
         PdfReaderTool.AI_FEATURES -> R.string.ai_features_title
         PdfReaderTool.EDIT_MODE -> R.string.tool_edit_mode
         PdfReaderTool.TTS_CONTROLS -> R.string.tool_tts_controls
-        PdfReaderTool.OCR_LANGUAGE -> R.string.menu_ocr_language
         PdfReaderTool.READING_MODE -> R.string.tool_reading_mode
         PdfReaderTool.KEEP_SCREEN_ON -> R.string.menu_keep_screen_on
         PdfReaderTool.SCREEN_ORIENTATION -> R.string.menu_screen_orientation
@@ -105,11 +102,7 @@ internal fun defaultPdfHiddenTools(): Set<String> {
     )
 }
 
-internal fun isPdfReaderToolAvailable(tool: PdfReaderTool): Boolean {
-    return BuildConfig.IS_PRO || tool != PdfReaderTool.OCR_LANGUAGE
-}
-
-internal fun defaultPdfToolOrder(): List<PdfReaderTool> = PdfReaderTool.entries.filter(::isPdfReaderToolAvailable)
+internal fun defaultPdfToolOrder(): List<PdfReaderTool> = PdfReaderTool.entries
 
 internal fun defaultPdfBottomTools(): Set<String> {
     return PdfToolbarPreferences()
@@ -634,29 +627,6 @@ private fun pdfLockedOffsetXKey(bookId: String, displayMode: String) = "pdf_lock
 
 private fun pdfLockedOffsetYKey(bookId: String, displayMode: String) = "pdf_locked_offset_y_${bookId}_$displayMode"
 
-internal fun saveOcrLanguage(context: Context, language: OcrLanguage) {
-    val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    prefs.edit {
-        putString(OCR_LANGUAGE_KEY, language.name)
-        putBoolean(OCR_LANGUAGE_SELECTED_KEY, true)
-    }
-}
-
-internal fun loadOcrLanguage(context: Context): OcrLanguage {
-    val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    val name = prefs.getString(OCR_LANGUAGE_KEY, OcrLanguage.LATIN.name)
-    return try {
-        OcrLanguage.valueOf(name ?: OcrLanguage.LATIN.name)
-    } catch (_: Exception) {
-        OcrLanguage.LATIN
-    }
-}
-
-internal fun hasUserSelectedOcrLanguage(context: Context): Boolean {
-    val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
-    return prefs.getBoolean(OCR_LANGUAGE_SELECTED_KEY, false)
-}
-
 internal fun saveDockState(context: Context, location: DockLocation, offset: Offset) {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
     prefs.edit {
@@ -721,7 +691,7 @@ internal fun loadDisplayMode(context: Context): DisplayMode {
 }
 
 internal data class TtsPageData(
-    val pageIndex: Int, val processedText: ProcessedText, val fromOcr: Boolean
+    val pageIndex: Int, val processedText: ProcessedText
 )
 
 internal fun savePdfDarkMode(context: Context, isDark: Boolean) {

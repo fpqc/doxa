@@ -658,7 +658,6 @@
     <string name="content_desc_underline">Menggarisbawahi</string>
     <string name="content_desc_strikethrough">Dicoret</string>
     <string name="content_desc_insert_text_box">Sisipkan Kotak Teks</string>
-    <string name="error_ocr_selection">Kesalahan pemilihan OCR: %1$s</string>
     <string name="error_selection">Kesalahan pemilihan: %1$s</string>
     <string name="error_processing_page">Halaman pemrosesan kesalahan: %1$s</string>
     <string name="error_unable_to_display_page">Tidak dapat menampilkan halaman %1$d.</string>
@@ -674,7 +673,6 @@
     <string name="import_svg">Impor SVG</string>
     <string name="msg_imported_svg_strokes">Goresan %1$d SVG yang diimpor!</string>
     <string name="error_import_svg_failed">Gagal mengimpor SVG atau kosong.</string>
-    <string name="menu_ocr_language">Bahasa OCR</string>
     <string name="menu_insert_blank_page">Sisipkan Halaman Kosong</string>
     <string name="menu_delete_page">Hapus Halaman</string>
     <string name="generating_reflow_progress">Menghasilkan… %1$d%%</string>
@@ -689,13 +687,6 @@
     <string name="msg_search_result_index">Hasil %1$d / %2$d</string>
     <string name="msg_search_pages_count">%1$d+ Halaman</string>
     <string name="action_summarize_page">Halaman Ringkas (Halaman %1$d)</string>
-    <string name="msg_downloading_language_pack">Mengunduh paket bahasa %1$s…</string>
-    <string name="title_select_ocr_language">Pilih Bahasa OCR</string>
-    <string name="desc_select_ocr_language">Pilih bahasa/skrip utama dokumen ini untuk hasil pengenalan teks yang lebih baik.</string>
-    <string name="desc_ocr_language_change_later">Anda dapat mengubahnya nanti di Opsi Lainnya &gt; Bahasa OCR.</string>
-    <string name="title_reindex_document">Indeks ulang Dokumen?</string>
-    <string name="desc_reindex_document_warning">Anda mengubah skrip OCR menjadi %1$s.\n\nUntuk memastikan akurasi pencarian, kita perlu menghapus indeks yang ada dan memindai ulang halaman yang memerlukan OCR menggunakan bahasa baru ini.\n\nIni akan terjadi di latar belakang.</string>
-    <string name="action_reindex">Indeks ulang</string>
     <string name="title_password_protected">Kata sandi Proterdeteksi</string>
     <string name="desc_password_protected">Dokumen ini dienkripsi. Silakan masukkan kata sandi untuk melihatnya.</string>
     <string name="label_password">Kata sandi</string>
@@ -893,11 +884,6 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="content_desc_toggle_editing_mode">Alihkan Mode Pengeditan</string>
     <string name="content_desc_smart_comic_zoom">Smart Comic Zoom</string>
     <string name="highlight_customize_title">Sesuaikan Sorotan</string>
-    <string name="ocr_language_latin">Inggris, Spanyol, Prancis, dll.</string>
-    <string name="ocr_language_devanagari">Hindi, Marathi, Sansekerta + Inggris</string>
-    <string name="ocr_language_chinese">Cina + Inggris</string>
-    <string name="ocr_language_japanese">Jepang + Inggris</string>
-    <string name="ocr_language_korean">Korea + Inggris</string>
     <string name="msg_page_unavailable">Halaman Tidak Tersedia</string>
     <string name="default_document_title">Dokumen</string>
     <string name="generated_author">Dihasilkan</string>
@@ -935,14 +921,12 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="action_restore">Memulihkan</string>
     <string name="option_selected_format">%1$s dipilih</string>
     <string name="reader_defaults">Default pembaca</string>
-    <string name="pdf_specific_settings_existing_reader">PDF khusus OCR, anotasi, dan pengaturan alat tetap ada di pembaca PDF.</string>
     <string name="ai_definition_title">Definisi AI</string>
     <string name="chapter_number_format">Bab %1$d</string>
     <string name="location_generic">Lokasi</string>
     <string name="custom_font_fallback">Font Khusus</string>
     <string name="error_occurred_format">Terjadi kesalahan: %1$s</string>
     <string name="error_loading_document_format">Kesalahan saat memuat dokumen: %1$s</string>
-    <string name="error_no_text_on_page_after_ocr">OCR tidak menemukan teks di halaman ini.</string>
     <string name="error_page_text_not_extractable">Halaman tampak kosong atau teks tidak dapat diekstraksi.</string>
     <string name="pdf_error_blank_page_summary">Tidak dapat meringkas halaman kosong.</string>
     <string name="pdf_error_document_not_loaded">Dokumen tidak dimuat.</string>
@@ -1437,7 +1421,6 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="desktop_pdf_highlighter_alpha_desc">Disimpan dengan transparansi sorotan pembaca.</string>
     <string name="desktop_pin">Sematkan</string>
     <string name="desktop_reader_managed_pdf_tools">Alat PDF yang dikelola pembaca</string>
-    <string name="desktop_reader_managed_pdf_tools_desc">Gulir otomatis, OCR, bawaan anotasi, dan visibilitas alat khusus PDF dikelola di dalam pembaca PDF yang aktif.</string>
     <string name="desktop_reader_page_info_format">%1$s %2$s dari %3$d (%4$d%%)</string>
     <string name="desktop_reader_toolbar_managed_in_reader">Setelan bawaan bilah alat pembaca dikelola dari pembaca di platform ini.</string>
     <string name="desktop_reader_tools">Alat pembaca</string>
@@ -1737,7 +1720,6 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="settings_hub_literal_35">Default Tema PDF</string>
     <string name="settings_hub_literal_36">Tema bawaan PDF dan komik bila tampilan fixed-layout didukung</string>
     <string name="settings_hub_literal_37">Alat Reader PDF</string>
-    <string name="settings_hub_literal_38">Auto-scroll, OCR, anotasi, dan alat khusus PDF tetap di dalam reader PDF</string>
     <string name="settings_hub_literal_39">Default Bilah Alat Reader</string>
     <string name="settings_hub_literal_40">Alat yang terlihat, tindakan bilah bawah, dan alat overflow reader</string>
     <string name="settings_hub_literal_41">Penggantian TTS Global</string>
@@ -1754,11 +1736,9 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="settings_hub_literal_52">Default tema PDF</string>
     <string name="settings_hub_literal_53">Default tema PDF dan komik, terpisah dari tema EPUB</string>
     <string name="settings_hub_literal_54">Alat reader PDF</string>
-    <string name="settings_hub_literal_55">Auto-scroll, OCR, anotasi, dan alat khusus PDF</string>
     <string name="settings_hub_literal_56">Default Teks dan EPUB</string>
     <string name="settings_hub_literal_57">Format, tema EPUB, tekstur, perilaku visual, dan tata letak teks</string>
     <string name="settings_hub_literal_58">Default PDF dan komik</string>
-    <string name="settings_hub_literal_59">Tema PDF, default visual, alat, auto-scroll, OCR, dan perilaku anotasi bila tersedia</string>
     <string name="settings_hub_literal_60">Bilah alat dan alat reader</string>
     <string name="settings_hub_literal_61">Pilih alat yang terlihat, alat bilah bawah, dan alat overflow reader</string>
     <string name="settings_hub_literal_62">Penimpaan per buku</string>
@@ -2353,7 +2333,7 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="settings_hub_pdf_appearance_title">Tema dan tampilan</string>
     <string name="settings_hub_pdf_comics_summary">Tampilan tata letak tetap dan alat PDF yang dikelola pembaca</string>
     <string name="settings_hub_pdf_filenames_summary">Tampilkan nama berkas alih-alih judul yang tersimpan di PDF</string>
-    <string name="settings_hub_pdf_tools_summary">Gulir otomatis, OCR, anotasi, dan alat khusus PDF tetap tersedia di pembaca PDF.</string>
+    <string name="settings_hub_pdf_tools_summary">Buka PDF untuk mengatur gulir otomatis, anotasi, dan alat PDF lainnya.</string>
     <string name="settings_hub_per_book_summary">Setelan bawaan berlaku untuk buku baru. Perubahan di layar baca tetap diutamakan untuk buku tersebut.</string>
     <string name="settings_hub_reader_toolbar_summary">Atur bilah atas, bilah bawah, dan panel pengaturan cepat</string>
     <string name="settings_hub_reader_toolbar_title">Sesuaikan kontrol pembaca</string>

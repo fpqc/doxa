@@ -34,7 +34,6 @@ import android.content.ClipData
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -521,11 +520,6 @@ fun PdfViewerScreen(
         ReaderScreenOrientationEffect(screenOrientationMode)
     }
 
-    var ocrLanguage by remember { mutableStateOf(loadOcrLanguage(context)) }
-    var hasSelectedOcrLanguage by remember { mutableStateOf(hasUserSelectedOcrLanguage(context)) }
-    var showOcrLanguageDialog by remember { mutableStateOf(false) }
-    var showReindexDialog by remember { mutableStateOf<OcrLanguage?>(null) }
-    var pendingActionAfterOcrSelection by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     var showCustomizeToolsSheet by remember { mutableStateOf(false) }
     var hiddenToolNames by rememberSaveable {
@@ -566,19 +560,6 @@ fun PdfViewerScreen(
     }
 
     val isOss = !BuildConfig.IS_PRO
-
-    val executeWithOcrCheck = remember(hasSelectedOcrLanguage, ownsPaneGlobals) {
-        { action: () -> Unit ->
-            if (ownsPaneGlobals) {
-                if (isOss || hasSelectedOcrLanguage) {
-                    action()
-                } else {
-                    pendingActionAfterOcrSelection = action
-                    showOcrLanguageDialog = true
-                }
-            }
-        }
-    }
 
     var searchHighlightMode by remember { mutableStateOf(SearchHighlightMode.ALL) }
 
@@ -639,7 +620,6 @@ fun PdfViewerScreen(
             currentActiveScale = pdfViewerMutableValue({ currentActiveScale }, { currentActiveScale = it }),
             isScrollLocked = pdfViewerMutableValue({ isScrollLocked }, { isScrollLocked = it }),
             lockedState = pdfViewerMutableValue({ lockedState }, { lockedState = it }),
-            ocrLanguage = pdfViewerMutableValue({ ocrLanguage }, { ocrLanguage = it }),
             pdfFirstPageStandaloneInSpread = pdfViewerMutableValue({ pdfFirstPageStandaloneInSpread }, { pdfFirstPageStandaloneInSpread = it }),
             pdfPageSpreadMode = pdfViewerMutableValue({ pdfPageSpreadMode }, { pdfPageSpreadMode = it }),
             pendingPaginationSpreadRestorePage = pdfViewerMutableValue({ pendingPaginationSpreadRestorePage }, { pendingPaginationSpreadRestorePage = it }),
@@ -676,11 +656,9 @@ fun PdfViewerScreen(
             drawerState = drawerState,
             excludeImages = pdfViewerMutableValue({ excludeImages }, { excludeImages = it }),
             reverseColorMode = pdfViewerMutableValue({ reverseColorMode }, { reverseColorMode = it }),
-            executeWithOcrCheck = executeWithOcrCheck,
             focusManager = focusManager,
             focusRequester = focusRequester,
             globalTextureTransparency = pdfViewerMutableValue({ globalTextureTransparency }, { globalTextureTransparency = it }),
-            hasSelectedOcrLanguage = pdfViewerMutableValue({ hasSelectedOcrLanguage }, { hasSelectedOcrLanguage = it }),
             hiddenTools = hiddenTools,
             initialBookmarksJson = initialBookmarksJson,
             initialPage = initialPage,
@@ -693,7 +671,6 @@ fun PdfViewerScreen(
             isSplitPane = isSplitPane,
             keyboardController = keyboardController,
             lockedState = pdfViewerMutableValue({ lockedState }, { lockedState = it }),
-            ocrLanguage = pdfViewerMutableValue({ ocrLanguage }, { ocrLanguage = it }),
             onBookmarksChanged = onBookmarksChanged,
             onNavigateBack = onNavigateBack,
             onOpenSplit = onOpenSplit,
@@ -707,7 +684,6 @@ fun PdfViewerScreen(
             pdfFirstPageStandaloneInSpread = pdfViewerMutableValue({ pdfFirstPageStandaloneInSpread }, { pdfFirstPageStandaloneInSpread = it }),
             pdfPageSpreadMode = pdfViewerMutableValue({ pdfPageSpreadMode }, { pdfPageSpreadMode = it }),
             pdfUri = pdfUri,
-            pendingActionAfterOcrSelection = pdfViewerMutableValue({ pendingActionAfterOcrSelection }, { pendingActionAfterOcrSelection = it }),
             pendingPaginationSpreadRestorePage = pdfViewerMutableValue({ pendingPaginationSpreadRestorePage }, { pendingPaginationSpreadRestorePage = it }),
             pendingRestorePage = pdfViewerMutableValue({ pendingRestorePage }, { pendingRestorePage = it }),
             poppedUpPanelBitmap = pdfViewerMutableValue({ poppedUpPanelBitmap }, { poppedUpPanelBitmap = it }),
@@ -716,10 +692,8 @@ fun PdfViewerScreen(
             searchHighlightMode = pdfViewerMutableValue({ searchHighlightMode }, { searchHighlightMode = it }),
             showBars = pdfViewerMutableValue({ showBars }, { showBars = it }),
             showCustomizeToolsSheet = pdfViewerMutableValue({ showCustomizeToolsSheet }, { showCustomizeToolsSheet = it }),
-            showOcrLanguageDialog = pdfViewerMutableValue({ showOcrLanguageDialog }, { showOcrLanguageDialog = it }),
             showPageNumberOverlay = pdfViewerMutableValue({ showPageNumberOverlay }, { showPageNumberOverlay = it }),
             showPasswordDialog = pdfViewerMutableValue({ showPasswordDialog }, { showPasswordDialog = it }),
-            showReindexDialog = pdfViewerMutableValue({ showReindexDialog }, { showReindexDialog = it }),
             showScreenOrientationSheet = pdfViewerMutableValue({ showScreenOrientationSheet }, { showScreenOrientationSheet = it }),
             showThemePanel = pdfViewerMutableValue({ showThemePanel }, { showThemePanel = it }),
             showTopTabStrip = pdfViewerMutableValue({ showTopTabStrip }, { showTopTabStrip = it }),
@@ -761,11 +735,9 @@ private class PdfViewerScreenContentInputs(
     val drawerState: DrawerState,
     val excludeImages: PdfViewerMutableValue<Boolean>,
     val reverseColorMode: PdfViewerMutableValue<PdfReverseColorMode>,
-    val executeWithOcrCheck: ((() -> Unit) -> Unit),
     val focusManager: androidx.compose.ui.focus.FocusManager,
     val focusRequester: FocusRequester,
     val globalTextureTransparency: PdfViewerMutableValue<Float>,
-    val hasSelectedOcrLanguage: PdfViewerMutableValue<Boolean>,
     val hiddenTools: Set<String>,
     val initialBookmarksJson: String?,
     val initialPage: Int?,
@@ -778,7 +750,6 @@ private class PdfViewerScreenContentInputs(
     val isSplitPane: Boolean,
     val keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?,
     val lockedState: PdfViewerMutableValue<Triple<Float, Float, Float>?>,
-    val ocrLanguage: PdfViewerMutableValue<OcrLanguage>,
     val onBookmarksChanged: (bookmarksJson: String) -> Unit,
     val onNavigateBack: () -> Unit,
     val onOpenSplit: (() -> Unit)?,
@@ -792,7 +763,6 @@ private class PdfViewerScreenContentInputs(
     val pdfFirstPageStandaloneInSpread: PdfViewerMutableValue<Boolean>,
     val pdfPageSpreadMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode>,
     val pdfUri: Uri,
-    val pendingActionAfterOcrSelection: PdfViewerMutableValue<(() -> Unit)?>,
     val pendingPaginationSpreadRestorePage: PdfViewerMutableValue<Int?>,
     val pendingRestorePage: PdfViewerMutableValue<Int?>,
     val poppedUpPanelBitmap: PdfViewerMutableValue<Bitmap?>,
@@ -801,10 +771,8 @@ private class PdfViewerScreenContentInputs(
     val searchHighlightMode: PdfViewerMutableValue<SearchHighlightMode>,
     val showBars: PdfViewerMutableValue<Boolean>,
     val showCustomizeToolsSheet: PdfViewerMutableValue<Boolean>,
-    val showOcrLanguageDialog: PdfViewerMutableValue<Boolean>,
     val showPageNumberOverlay: PdfViewerMutableValue<Boolean>,
     val showPasswordDialog: PdfViewerMutableValue<Boolean>,
-    val showReindexDialog: PdfViewerMutableValue<OcrLanguage?>,
     val showScreenOrientationSheet: PdfViewerMutableValue<Boolean>,
     val showThemePanel: PdfViewerMutableValue<Boolean>,
     val showTopTabStrip: PdfViewerMutableValue<Boolean>,
@@ -965,11 +933,9 @@ private fun PdfViewerScreenContent(
     val drawerState = inputs.drawerState
     var excludeImages by inputs.excludeImages
     var reverseColorMode by inputs.reverseColorMode
-    val executeWithOcrCheck = inputs.executeWithOcrCheck
     val focusManager = inputs.focusManager
     val focusRequester = inputs.focusRequester
     var globalTextureTransparency by inputs.globalTextureTransparency
-    var hasSelectedOcrLanguage by inputs.hasSelectedOcrLanguage
     val hiddenTools = inputs.hiddenTools
     val initialBookmarksJson = inputs.initialBookmarksJson
     val initialPage = inputs.initialPage
@@ -982,7 +948,6 @@ private fun PdfViewerScreenContent(
     val isSplitPane = inputs.isSplitPane
     val keyboardController = inputs.keyboardController
     var lockedState by inputs.lockedState
-    var ocrLanguage by inputs.ocrLanguage
     val onBookmarksChanged = inputs.onBookmarksChanged
     val onNavigateBack = inputs.onNavigateBack
     val onOpenSplit = inputs.onOpenSplit
@@ -995,7 +960,6 @@ private fun PdfViewerScreenContent(
     var pdfFirstPageStandaloneInSpread by inputs.pdfFirstPageStandaloneInSpread
     var pdfPageSpreadMode by inputs.pdfPageSpreadMode
     val pdfUri = inputs.pdfUri
-    var pendingActionAfterOcrSelection by inputs.pendingActionAfterOcrSelection
     var pendingPaginationSpreadRestorePage by inputs.pendingPaginationSpreadRestorePage
     var pendingRestorePage by inputs.pendingRestorePage
     var poppedUpPanelBitmap by inputs.poppedUpPanelBitmap
@@ -1004,10 +968,8 @@ private fun PdfViewerScreenContent(
     var searchHighlightMode by inputs.searchHighlightMode
     var showBars by inputs.showBars
     var showCustomizeToolsSheet by inputs.showCustomizeToolsSheet
-    var showOcrLanguageDialog by inputs.showOcrLanguageDialog
     var showPageNumberOverlay by inputs.showPageNumberOverlay
     var showPasswordDialog by inputs.showPasswordDialog
-    var showReindexDialog by inputs.showReindexDialog
     var showScreenOrientationSheet by inputs.showScreenOrientationSheet
     var showThemePanel by inputs.showThemePanel
     var showTopTabStrip by inputs.showTopTabStrip
@@ -1082,7 +1044,6 @@ private fun PdfViewerScreenContent(
     val onAutoScrollInteraction = surfaceState.onAutoScrollInteraction
     var paginationDraggingBoxId by surfaceState.paginationDraggingBoxId
     val showBanner = surfaceState.showBanner
-    val onOcrStateChange = surfaceState.onOcrStateChange
     var showZoomIndicator by surfaceState.showZoomIndicator
     var bookmarks by surfaceState.bookmarks
     var showPenPlayground by surfaceState.showPenPlayground
@@ -2474,7 +2435,7 @@ private fun PdfViewerScreenContent(
                 }
 
                 if (extractedText.isBlank() && currentBookId != null && pdfDocument != null) {
-                    Timber.d("Extracted text is blank. Attempting repository/OCR fallback...")
+                    Timber.d("Extracted text is blank. Attempting repository fallback...")
                     try {
                         val pdfDocKt = (pdfDocument as? PdfDocumentWrapper)?.pdfDocument
                         if (pdfDocKt != null) {
@@ -2790,7 +2751,6 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    var ocrUsedForCurrentPageTts by remember { mutableStateOf(false) }
 
     var showAiHubSheet by remember { mutableStateOf(false) }
     var summarizationResult by remember { mutableStateOf<SummarizationResult?>(null) }
@@ -2827,15 +2787,6 @@ private fun PdfViewerScreenContent(
     @Suppress("DEPRECATION") val clipboardManager = LocalClipboardManager.current
 
     var showRenameBookmarkDialog by remember { mutableStateOf<PdfBookmark?>(null) }
-
-    var isOcrModelDownloading by remember { mutableStateOf(false) }
-
-    LaunchedEffect(isOcrModelDownloading) {
-        if (isOcrModelDownloading) {
-            delay(10_000)
-            isOcrModelDownloading = false
-        }
-    }
 
     val saveStateAndExit = {
         if (ownsPaneGlobals) {
@@ -2887,38 +2838,36 @@ private fun PdfViewerScreenContent(
         { isLoading: Boolean -> isHighlightingLoading = isLoading }
     }
 
-    val onDictionaryLookupStable = remember(executeWithOcrCheck, useOnlineDictionary, selectedDictPackage, ownsPaneGlobals) {
+    val onDictionaryLookupStable = remember(useOnlineDictionary, selectedDictPackage, ownsPaneGlobals) {
         { text: String ->
             if (ownsPaneGlobals) {
-                executeWithOcrCheck {
-                    val effectiveUseOnline = areReaderAiFeaturesEnabled(context) && useOnlineDictionary
+                val effectiveUseOnline = areReaderAiFeaturesEnabled(context) && useOnlineDictionary
 
-                    if (effectiveUseOnline) {
-                        selectedTextForAi = text
-                        showAiDefinitionPopup = true
-                        coroutineScope.launch {
-                            isAiDefinitionLoading = true
-                            aiDefinitionResult = null
-                            fetchAiDefinition(
-                                text = text,
-                                onUpdate = { chunk ->
-                                    val currentDefinition = aiDefinitionResult?.definition ?: ""
-                                    aiDefinitionResult = AiDefinitionResult(definition = currentDefinition + chunk)
-                                },
-                                onError = { error ->
-                                    aiDefinitionResult = AiDefinitionResult(error = error)
-                                },
-                                onFinish = { isAiDefinitionLoading = false },
-                                context = context
-                            )
-                        }
+                if (effectiveUseOnline) {
+                    selectedTextForAi = text
+                    showAiDefinitionPopup = true
+                    coroutineScope.launch {
+                        isAiDefinitionLoading = true
+                        aiDefinitionResult = null
+                        fetchAiDefinition(
+                            text = text,
+                            onUpdate = { chunk ->
+                                val currentDefinition = aiDefinitionResult?.definition ?: ""
+                                aiDefinitionResult = AiDefinitionResult(definition = currentDefinition + chunk)
+                            },
+                            onError = { error ->
+                                aiDefinitionResult = AiDefinitionResult(error = error)
+                            },
+                            onFinish = { isAiDefinitionLoading = false },
+                            context = context
+                        )
+                    }
+                } else {
+                    if (!selectedDictPackage.isNullOrEmpty()) {
+                        ExternalDictionaryHelper.launchDictionary(context, selectedDictPackage!!, text)
                     } else {
-                        if (!selectedDictPackage.isNullOrEmpty()) {
-                            ExternalDictionaryHelper.launchDictionary(context, selectedDictPackage!!, text)
-                        } else {
-                            Toast.makeText(context, context.getString(R.string.toast_select_dictionary_first), Toast.LENGTH_SHORT).show()
-                            showDictionarySettingsSheet = true
-                        }
+                        Toast.makeText(context, context.getString(R.string.toast_select_dictionary_first), Toast.LENGTH_SHORT).show()
+                        showDictionarySettingsSheet = true
                     }
                 }
             }
@@ -2963,31 +2912,6 @@ private fun PdfViewerScreenContent(
         remember(bookmarks, pdfDocument, currentBookId, flatTableOfContents, totalPages) {
             { pageIndex: Int -> onToggleBookmark(pageIndex) }
         }
-
-    val onOcrStateChangeStable = remember {
-        { isScanning: Boolean -> onOcrStateChange(isScanning) }
-    }
-
-    val onGetOcrSearchRectsStable = remember(pdfTextRepository, pdfDocument) {
-        val callback: suspend (Int, String) -> List<RectF> = { page, query ->
-            val pdfDocKt = (pdfDocument as? PdfDocumentWrapper)?.pdfDocument
-            if (pdfDocKt != null) {
-                val hasNative = pdfTextRepository.hasNativeText(pdfDocKt, page)
-                if (!hasNative) {
-                    pdfTextRepository.getOcrSearchRects(
-                        document = pdfDocKt,
-                        pageIndex = page,
-                        query = query,
-                        onModelDownloading = { isOcrModelDownloading = true })
-                } else {
-                    emptyList()
-                }
-            } else {
-                emptyList()
-            }
-        }
-        callback
-    }
 
     suspend fun summarizeCurrentPage(
         onUpdate: (SummarizationResult) -> Unit, onFinish: () -> Unit
@@ -3170,7 +3094,6 @@ private fun PdfViewerScreenContent(
             var rawPageText: String? = null
             var tempPage: ReaderPage? = null
             var tempTextPage: ReaderTextPage? = null
-            @Suppress("CanBeVal") var ocrAttempted = false
 
             try {
                 withContext(Dispatchers.IO) {
@@ -3201,19 +3124,12 @@ private fun PdfViewerScreenContent(
                 withContext(Dispatchers.IO) { tempTextPage?.close() }
             }
 
-            ocrUsedForCurrentPageTts = false
             withContext(Dispatchers.IO) {
                 tempPage?.close()
             }
-            if (rawPageText.isNullOrBlank()) {
-                Timber.i("TTS: Pdfium text is blank or extraction failed. OCR fallback is temporarily disabled.")
-            } else {
-                Timber.d("TTS: Closed page $pageToRead after successful Pdfium text extraction.")
-            }
-
             if (rawPageText != null && rawPageText!!.isNotBlank()) {
                 val processedText = preprocessTextForTts(rawPageText!!)
-                ttsPageData = TtsPageData(pageToRead, processedText, ocrUsedForCurrentPageTts)
+                ttsPageData = TtsPageData(pageToRead, processedText)
                 ttsDisplayPageIndex = displayPageForTts
 
                 val cleanStartIndex = if (startCharIndex != null && startCharIndex >= 0) {
@@ -3279,10 +3195,7 @@ private fun PdfViewerScreenContent(
                     isAutoPagingForTts = false
                 }
             } else {
-                val finalError = when {
-                    ocrAttempted -> context.getString(R.string.error_no_text_on_page_after_ocr)
-                    else -> context.getString(R.string.error_page_text_not_extractable)
-                }
+                val finalError = context.getString(R.string.error_page_text_not_extractable)
 
                 val nextPage = pageToRead + 1
                 if (nextPage < totalPages) {
@@ -3316,11 +3229,10 @@ private fun PdfViewerScreenContent(
     val startTtsWithPermissionCheck: (Int?, Int?) -> Unit = remember(
         context,
         activity,
-        executeWithOcrCheck,
         ownsPaneGlobals,
     ) {
         { pageOverride, startCharIndex ->
-            if (ownsPaneGlobals) executeWithOcrCheck {
+            if (ownsPaneGlobals) {
                 when {
                     ContextCompat.checkSelfPermission(
                         context, Manifest.permission.POST_NOTIFICATIONS
@@ -3413,47 +3325,43 @@ private fun PdfViewerScreenContent(
             return@LaunchedEffect
         }
 
-        if (currentTtsData.fromOcr) {
-            ttsHighlightData = TtsHighlightData.Ocr(currentText)
-        } else {
-            var cleanStartIndex = -1
+        var cleanStartIndex = -1
 
-            if (chunkIndex >= 0) {
-                val chunks = splitTextIntoChunks(currentTtsData.processedText.cleanText)
-                if (chunkIndex < chunks.size) {
-                    var runningIndex = 0
-                    for (i in 0 until chunkIndex) {
-                        val prevChunk = chunks[i]
-                        val foundAt = currentTtsData.processedText.cleanText.indexOf(
-                            prevChunk, runningIndex
-                        )
-                        if (foundAt != -1) {
-                            runningIndex = foundAt + prevChunk.length
-                        }
-                    }
-                    cleanStartIndex = currentTtsData.processedText.cleanText.indexOf(
-                        currentText, runningIndex
+        if (chunkIndex >= 0) {
+            val chunks = splitTextIntoChunks(currentTtsData.processedText.cleanText)
+            if (chunkIndex < chunks.size) {
+                var runningIndex = 0
+                for (i in 0 until chunkIndex) {
+                    val prevChunk = chunks[i]
+                    val foundAt = currentTtsData.processedText.cleanText.indexOf(
+                        prevChunk, runningIndex
                     )
+                    if (foundAt != -1) {
+                        runningIndex = foundAt + prevChunk.length
+                    }
                 }
+                cleanStartIndex = currentTtsData.processedText.cleanText.indexOf(
+                    currentText, runningIndex
+                )
             }
+        }
 
-            if (cleanStartIndex == -1) {
-                cleanStartIndex = currentTtsData.processedText.cleanText.indexOf(currentText)
-            }
+        if (cleanStartIndex == -1) {
+            cleanStartIndex = currentTtsData.processedText.cleanText.indexOf(currentText)
+        }
 
-            if (cleanStartIndex != -1) {
-                val cleanEndIndex = cleanStartIndex + currentText.length
-                if (cleanEndIndex <= currentTtsData.processedText.indexMap.size) {
-                    val originalStartIndex = currentTtsData.processedText.indexMap[cleanStartIndex]
-                    val originalEndIndex = currentTtsData.processedText.indexMap[cleanEndIndex - 1]
-                    val originalLength = originalEndIndex - originalStartIndex + 1
-                    ttsHighlightData = TtsHighlightData.Pdfium(originalStartIndex, originalLength)
-                } else {
-                    ttsHighlightData = null
-                }
+        if (cleanStartIndex != -1) {
+            val cleanEndIndex = cleanStartIndex + currentText.length
+            if (cleanEndIndex <= currentTtsData.processedText.indexMap.size) {
+                val originalStartIndex = currentTtsData.processedText.indexMap[cleanStartIndex]
+                val originalEndIndex = currentTtsData.processedText.indexMap[cleanEndIndex - 1]
+                val originalLength = originalEndIndex - originalStartIndex + 1
+                ttsHighlightData = TtsHighlightData(originalStartIndex, originalLength)
             } else {
                 ttsHighlightData = null
             }
+        } else {
+            ttsHighlightData = null
         }
     }
 
@@ -3502,7 +3410,6 @@ private fun PdfViewerScreenContent(
 
         if (showPasswordDialog) isPasswordError = false
 
-        ocrUsedForCurrentPageTts = false
         flatTableOfContents = emptyList()
 
         val fastId = getFastFileId(context, effectivePdfUri)
@@ -3888,7 +3795,6 @@ private fun PdfViewerScreenContent(
                 currentActiveOffset = Offset.Zero
             }
         }
-        ocrUsedForCurrentPageTts = false
     }
 
     LaunchedEffect(resetZoomTrigger) {
@@ -3959,7 +3865,6 @@ private fun PdfViewerScreenContent(
 
     var searchHighlightTarget by remember { mutableStateOf<SearchResult?>(null) }
 
-    var isOcrScanning by remember { mutableStateOf(false) }
 
     LaunchedEffect(effectivePdfUri, currentBookId, totalPages) {
         if (currentBookId == null || totalPages == 0) return@LaunchedEffect
@@ -3970,11 +3875,6 @@ private fun PdfViewerScreenContent(
         val indexingCore = pdfiumCore ?: return@LaunchedEffect
 
         withContext(Dispatchers.IO) {
-            val storedLang = pdfTextRepository.getBookLanguage(currentBookId!!)
-            if (storedLang == null) {
-                pdfTextRepository.setBookLanguage(currentBookId!!, ocrLanguage.name)
-            }
-
             isBackgroundIndexing = true
             var bgPfd: ParcelFileDescriptor? = null
             var bgDoc: PdfDocumentKt? = null
@@ -4016,7 +3916,7 @@ private fun PdfViewerScreenContent(
                                 bookId = currentBookId!!,
                                 document = bgDoc,
                                 pageIndex = pageIndex,
-                                onOcrModelDownloading = { isOcrModelDownloading = true })
+                                )
                         } catch (e: Exception) {
                             Timber.e(e, "Indexer: Failed on page $pageIndex")
                         }
@@ -4047,7 +3947,6 @@ private fun PdfViewerScreenContent(
                                 bookId = currentBookId!!,
                                 document = openedGenericDoc,
                                 pageIndex = pageIndex,
-                                onOcrModelDownloading = { isOcrModelDownloading = true }
                             )
                         } catch (e: Exception) {
                             Timber.e(e, "Indexer: Failed on page $pageIndex")
@@ -4255,7 +4154,6 @@ private fun PdfViewerScreenContent(
             MobilePdfReaderBackState(
                 passwordPromptVisible = showPasswordDialog,
                 visualOptionsVisible = showVisualOptionsSheet,
-                reindexDialogVisible = showReindexDialog != null,
                 autoScrollActive = isAutoScrollModeActive,
                 drawerOpen = drawerState.isOpen,
                 richTextEditing = isEditMode,
@@ -4274,7 +4172,6 @@ private fun PdfViewerScreenContent(
         when (backAction) {
             MobilePdfReaderBackAction.EXIT_PASSWORD_PROMPT -> onNavigateBack()
             MobilePdfReaderBackAction.CLOSE_VISUAL_OPTIONS -> showVisualOptionsSheet = false
-            MobilePdfReaderBackAction.CLOSE_REINDEX_DIALOG -> showReindexDialog = null
             MobilePdfReaderBackAction.STOP_AUTO_SCROLL -> {
                 isAutoScrollModeActive = false
                 isAutoScrollPlaying = false
@@ -4321,7 +4218,6 @@ private fun PdfViewerScreenContent(
         surfaceState.currentActiveOffset = pdfViewerMutableValue({ currentActiveOffset }, { currentActiveOffset = it })
         surfaceState.showVerticalPageGap = pdfViewerMutableValue({ showVerticalPageGap }, { showVerticalPageGap = it })
         surfaceState.searchHighlightTarget = pdfViewerMutableValue({ searchHighlightTarget }, { searchHighlightTarget = it })
-        surfaceState.isOcrModelDownloading = pdfViewerMutableValue({ isOcrModelDownloading }, { isOcrModelDownloading = it })
         surfaceState.pageAspectRatios = pdfViewerMutableValue({ pageAspectRatios }, { pageAspectRatios = it })
         surfaceState.globalTextureTransparency = pdfViewerMutableValue({ globalTextureTransparency }, { globalTextureTransparency = it })
         surfaceState.excludeImages = pdfViewerMutableValue({ excludeImages }, { excludeImages = it })
@@ -4339,7 +4235,6 @@ private fun PdfViewerScreenContent(
         surfaceState.lockedState = pdfViewerMutableValue({ lockedState }, { lockedState = it })
         surfaceState.clickedLinkUrl = pdfViewerMutableValue({ clickedLinkUrl }, { clickedLinkUrl = it })
         surfaceState.poppedUpPanelBitmap = pdfViewerMutableValue({ poppedUpPanelBitmap }, { poppedUpPanelBitmap = it })
-        surfaceState.ocrLanguage = pdfViewerMutableValue({ ocrLanguage }, { ocrLanguage = it })
         surfaceState.systemUiMode = pdfViewerMutableValue({ systemUiMode }, { systemUiMode = it })
         surfaceState.sliderCurrentPage = pdfViewerMutableValue({ sliderCurrentPage }, { sliderCurrentPage = it })
         surfaceState.isFastScrubbing = pdfViewerMutableValue({ isFastScrubbing }, { isFastScrubbing = it })
@@ -4354,19 +4249,14 @@ private fun PdfViewerScreenContent(
     bindPdfViewerSurfaceChunk {
         surfaceState.showSaveDialog = pdfViewerMutableValue({ showSaveDialog }, { showSaveDialog = it })
         surfaceState.showShareDialog = pdfViewerMutableValue({ showShareDialog }, { showShareDialog = it })
-        surfaceState.showOcrLanguageDialog = pdfViewerMutableValue({ showOcrLanguageDialog }, { showOcrLanguageDialog = it })
-        surfaceState.showReindexDialog = pdfViewerMutableValue({ showReindexDialog }, { showReindexDialog = it })
         surfaceState.showCustomizeToolsSheet = pdfViewerMutableValue({ showCustomizeToolsSheet }, { showCustomizeToolsSheet = it })
-        surfaceState.pendingActionAfterOcrSelection = pdfViewerMutableValue({ pendingActionAfterOcrSelection }, { pendingActionAfterOcrSelection = it })
         surfaceState.pendingSaveMode = pdfViewerMutableValue({ pendingSaveMode }, { pendingSaveMode = it })
         surfaceState.showBars = pdfViewerMutableValue({ showBars }, { showBars = it })
         surfaceState.sliderStartPage = pdfViewerMutableValue({ sliderStartPage }, { sliderStartPage = it })
         surfaceState.isHighlightingLoading = pdfViewerMutableValue({ isHighlightingLoading }, { isHighlightingLoading = it })
         surfaceState.isAutoPagingForTts = pdfViewerMutableValue({ isAutoPagingForTts }, { isAutoPagingForTts = it })
-        surfaceState.hasSelectedOcrLanguage = pdfViewerMutableValue({ hasSelectedOcrLanguage }, { hasSelectedOcrLanguage = it })
         surfaceState.isBackgroundIndexing = pdfViewerMutableValue({ isBackgroundIndexing }, { isBackgroundIndexing = it })
         surfaceState.backgroundIndexingProgress = pdfViewerMutableValue({ backgroundIndexingProgress }, { backgroundIndexingProgress = it })
-        surfaceState.isOcrScanning = pdfViewerMutableValue({ isOcrScanning }, { isOcrScanning = it })
         surfaceState.smartSearchResult = pdfViewerMutableValue({ smartSearchResult }, { smartSearchResult = it })
         surfaceState.currentPdfSearchResult = pdfViewerMutableValue({ currentPdfSearchResult }, { currentPdfSearchResult = it })
     }
@@ -4381,7 +4271,6 @@ private fun PdfViewerScreenContent(
         surfaceState.isTtsPlayingOrLoading = isTtsPlayingOrLoading
         surfaceState.context = context
         surfaceState.coroutineScope = coroutineScope
-        surfaceState.executeWithOcrCheck = executeWithOcrCheck
         surfaceState.keyboardController = keyboardController
         surfaceState.isTtsSessionActive = isTtsSessionActive
         surfaceState.startTtsWithPermissionCheck = startTtsWithPermissionCheck
@@ -4425,8 +4314,6 @@ private fun PdfViewerScreenContent(
         surfaceState.onLinkClickedStable = onLinkClickedStable
         surfaceState.onInternalLinkNavStable = onInternalLinkNavStable
         surfaceState.onBookmarkClickStable = onBookmarkClickStable
-        surfaceState.onOcrStateChangeStable = onOcrStateChangeStable
-        surfaceState.onGetOcrSearchRectsStable = onGetOcrSearchRectsStable
         surfaceState.textBoxSurfaceState.data.value = PdfViewerTextBoxSurfaceData(
             all = visibleTextBoxes,
             byPage = visibleTextBoxesByPage,
@@ -4550,7 +4437,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     var showHighlightColorPicker by surfaceState.showHighlightColorPicker
     var poppedUpPanelBitmap by surfaceState.poppedUpPanelBitmap
     val visibleUserHighlights = surfaceState.visibleUserHighlights
-    var ocrLanguage by surfaceState.ocrLanguage
     var systemUiMode by surfaceState.systemUiMode
     var showThemePanel by surfaceState.showThemePanel
     var showVisualOptionsSheet by surfaceState.showVisualOptionsSheet
@@ -4566,13 +4452,8 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     var showFileInfoDialog by surfaceState.showFileInfoDialog
     var showSaveDialog by surfaceState.showSaveDialog
     var showShareDialog by surfaceState.showShareDialog
-    var showOcrLanguageDialog by surfaceState.showOcrLanguageDialog
-    var showReindexDialog by surfaceState.showReindexDialog
     var showCustomizeToolsSheet by surfaceState.showCustomizeToolsSheet
-    var pendingActionAfterOcrSelection by surfaceState.pendingActionAfterOcrSelection
     var pendingSaveMode by surfaceState.pendingSaveMode
-    val isOss = surfaceState.isOss
-    var hasSelectedOcrLanguage by surfaceState.hasSelectedOcrLanguage
     val tabStateMap = surfaceState.tabStateMap
     var isBackgroundIndexing by surfaceState.isBackgroundIndexing
     var backgroundIndexingProgress by surfaceState.backgroundIndexingProgress
@@ -5011,88 +4892,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
             },
         )
     }
-    showReindexDialog?.let { newLanguage ->
-        if (BuildConfig.IS_PRO) {
-            SharedMobileInfoConfirmationDialog(
-                title = stringResource(R.string.title_reindex_document),
-                body = stringResource(R.string.desc_reindex_document_warning),
-                confirmLabel = stringResource(R.string.action_reindex),
-                dismissLabel = stringResource(R.string.action_cancel),
-                onDismiss = { showReindexDialog = null },
-                onConfirm = {
-                    coroutineScope.launch {
-                        ocrLanguage = newLanguage
-                        saveOcrLanguage(context, newLanguage)
-                        hasSelectedOcrLanguage = true
-
-                        currentBookId?.let { id ->
-                            isBackgroundIndexing = true
-                            backgroundIndexingProgress = 0f
-                            withContext(Dispatchers.IO) {
-                                pdfTextRepository.clearBookText(id)
-                                pdfTextRepository.setBookLanguage(id, newLanguage.name)
-                            }
-                            isBackgroundIndexing = false
-                        }
-
-                        pendingActionAfterOcrSelection?.invoke()
-                        pendingActionAfterOcrSelection = null
-                        showReindexDialog = null
-                        showOcrLanguageDialog = false
-                    }
-                },
-            )
-        } else {
-            showReindexDialog = null
-        }
-    }
-
-    if (showOcrLanguageDialog && !isOss) {
-        SharedMobileSingleChoiceDialog(
-            title = stringResource(R.string.title_select_ocr_language),
-            description = stringResource(R.string.desc_select_ocr_language),
-            cancelLabel = stringResource(R.string.action_cancel),
-            options = OcrLanguage.entries.map { language ->
-                SharedMobileSingleChoiceOption(language, stringResource(language.displayNameRes))
-            },
-            selectedValue = ocrLanguage,
-            firstRunMessage = if (!hasSelectedOcrLanguage) {
-                stringResource(R.string.desc_ocr_language_change_later)
-            } else null,
-            onDismiss = {
-                showOcrLanguageDialog = false
-                pendingActionAfterOcrSelection = null
-            },
-            onSelected = { selected ->
-                coroutineScope.launch {
-                    val storedLangName = currentBookId?.let {
-                        pdfTextRepository.getBookLanguage(it)
-                    }
-
-                    val hasIndexedPages = currentBookId?.let {
-                        pdfTextRepository.getIndexedPages(it).isNotEmpty()
-                    } == true
-
-                    if (hasIndexedPages && storedLangName != null && storedLangName != selected.name) {
-                        showReindexDialog = selected
-                        showOcrLanguageDialog = false
-                    } else {
-                        ocrLanguage = selected
-                        saveOcrLanguage(context, selected)
-                        hasSelectedOcrLanguage = true
-
-                        currentBookId?.let {
-                            pdfTextRepository.setBookLanguage(it, selected.name)
-                        }
-
-                        showOcrLanguageDialog = false
-                        pendingActionAfterOcrSelection?.invoke()
-                        pendingActionAfterOcrSelection = null
-                    }
-                }
-            })
-    }
-
     if (showTtsSettingsSheet) {
         val bookTitle = effectiveReaderBookTitle
         TtsSettingsSheet(
@@ -5548,7 +5347,6 @@ private class PdfViewerDocumentSetupInputs(
     val currentActiveScale: PdfViewerMutableValue<Float>,
     val isScrollLocked: PdfViewerMutableValue<Boolean>,
     val lockedState: PdfViewerMutableValue<Triple<Float, Float, Float>?>,
-    val ocrLanguage: PdfViewerMutableValue<OcrLanguage>,
     val pdfFirstPageStandaloneInSpread: PdfViewerMutableValue<Boolean>,
     val pdfPageSpreadMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode>,
     val pendingPaginationSpreadRestorePage: PdfViewerMutableValue<Int?>,
@@ -5591,7 +5389,6 @@ private fun PdfViewerDocumentSetup(
     var currentActiveScale by setup.currentActiveScale
     var isScrollLocked by setup.isScrollLocked
     var lockedState by setup.lockedState
-    var ocrLanguage by setup.ocrLanguage
     var pdfFirstPageStandaloneInSpread by setup.pdfFirstPageStandaloneInSpread
     var pdfPageSpreadMode by setup.pdfPageSpreadMode
     var pendingPaginationSpreadRestorePage by setup.pendingPaginationSpreadRestorePage
@@ -5801,7 +5598,6 @@ private fun PdfViewerDocumentSetup(
     fun showBanner(message: String, isError: Boolean = false, isPersistent: Boolean = false) {
         viewModel.showBanner(message, isError, isPersistent)
     }
-    val onOcrStateChange: (Boolean) -> Unit = {}
 
     var showZoomIndicator by remember { mutableStateOf(false) }
     // Restore cached bookmarks for the selected book when returning to a tab;
@@ -6128,7 +5924,6 @@ private fun PdfViewerDocumentSetup(
     }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(ocrLanguage) { OcrHelper.init(ocrLanguage) }
 
     LaunchedEffect(displayMode) { saveDisplayMode(context, displayMode) }
 
@@ -6606,7 +6401,6 @@ private fun PdfViewerDocumentSetup(
     surfaceState.onAutoScrollInteraction = onAutoScrollInteraction
     surfaceState.paginationDraggingBoxId = pdfViewerMutableValue({ paginationDraggingBoxId }, { paginationDraggingBoxId = it })
     surfaceState.showBanner = PdfViewerBanner { message, isError, isPersistent -> showBanner(message, isError, isPersistent) }
-    surfaceState.onOcrStateChange = onOcrStateChange
     surfaceState.showZoomIndicator = pdfViewerMutableValue({ showZoomIndicator }, { showZoomIndicator = it })
     surfaceState.bookmarks = pdfViewerMutableValue({ bookmarks }, { bookmarks = it })
     surfaceState.persistBookmarksNow = { updatedBookmarks ->
@@ -6818,7 +6612,6 @@ private class PdfViewerSurfaceState {
     lateinit var verticalReaderState: VerticalPdfReaderState
     lateinit var isPageSliderVisible: PdfViewerMutableValue<Boolean>
     lateinit var coroutineScope: CoroutineScope
-    lateinit var executeWithOcrCheck: ((() -> Unit) -> Unit)
     lateinit var isEditMode: PdfViewerMutableValue<Boolean>
     var keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController? = null
     var isTtsSessionActive: Boolean = false
@@ -6900,7 +6693,6 @@ private class PdfViewerSurfaceState {
     lateinit var onTranslateTextStable: (String) -> Unit
     lateinit var onSearchTextStable: (String) -> Unit
     lateinit var onInternalLinkNav: (Int) -> Unit
-    lateinit var onOcrStateChange: (Boolean) -> Unit
     lateinit var onToggleBookmark: (Int) -> Unit
     var paginationPagerPageCount: Int by androidx.compose.runtime.mutableStateOf(0)
     lateinit var drawingState: PdfDrawingState
@@ -6922,7 +6714,6 @@ private class PdfViewerSurfaceState {
     val bookmarkDirtyBookIds: androidx.compose.runtime.snapshots.SnapshotStateSet<String> =
         androidx.compose.runtime.mutableStateSetOf()
     lateinit var searchHighlightTarget: PdfViewerMutableValue<SearchResult?>
-    lateinit var isOcrModelDownloading: PdfViewerMutableValue<Boolean>
     lateinit var allAnnotationsProvider: () -> Map<Int, List<PdfAnnotation>>
     var currentStrokeColor: Color by androidx.compose.runtime.mutableStateOf(Color.Unspecified)
     var currentStrokeWidth: Float by androidx.compose.runtime.mutableStateOf(0f)
@@ -6975,8 +6766,6 @@ private class PdfViewerSurfaceState {
     lateinit var onLinkClickedStable: (String) -> Unit
     lateinit var onInternalLinkNavStable: (Int) -> Unit
     lateinit var onBookmarkClickStable: (Int) -> Unit
-    lateinit var onOcrStateChangeStable: (Boolean) -> Unit
-    lateinit var onGetOcrSearchRectsStable: suspend (Int, String) -> List<RectF>
     var bottomScrollLimitPx: androidx.compose.runtime.MutableState<Float> = mutableStateOf(0f)
     var topScrollLimitPx: androidx.compose.runtime.MutableState<Float> = mutableStateOf(0f)
     lateinit var onAutoScrollInteraction: () -> Unit
@@ -6989,7 +6778,6 @@ private class PdfViewerSurfaceState {
     val topOverlayInsetAnimation = Animatable(0.dp, Dp.VectorConverter)
     val topOverlayInsetState: androidx.compose.runtime.State<androidx.compose.ui.unit.Dp> =
         topOverlayInsetAnimation.asState()
-    lateinit var ocrLanguage: PdfViewerMutableValue<OcrLanguage>
     var bubbleZoomDownloadProgress: Float? = null
     lateinit var systemUiMode: PdfViewerMutableValue<SystemUiMode>
     var navBarHeight: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0)
@@ -7011,10 +6799,7 @@ private class PdfViewerSurfaceState {
     lateinit var showFileInfoDialog: PdfViewerMutableValue<Boolean>
     lateinit var showSaveDialog: PdfViewerMutableValue<Boolean>
     lateinit var showShareDialog: PdfViewerMutableValue<Boolean>
-    lateinit var showOcrLanguageDialog: PdfViewerMutableValue<Boolean>
-    lateinit var showReindexDialog: PdfViewerMutableValue<OcrLanguage?>
     lateinit var showCustomizeToolsSheet: PdfViewerMutableValue<Boolean>
-    lateinit var pendingActionAfterOcrSelection: PdfViewerMutableValue<(() -> Unit)?>
     lateinit var pendingSaveMode: PdfViewerMutableValue<SaveMode?>
     lateinit var showBars: PdfViewerMutableValue<Boolean>
     lateinit var sliderStartPage: PdfViewerMutableValue<Int>
@@ -7025,13 +6810,11 @@ private class PdfViewerSurfaceState {
     var isReflowingThisBook: Boolean = false
     lateinit var isPrintBlockedForPasswordProtectedPdf: PdfViewerMutableValue<Boolean>
     var isOss: Boolean = false
-    lateinit var hasSelectedOcrLanguage: PdfViewerMutableValue<Boolean>
     lateinit var initialScrollDone: PdfViewerMutableValue<Boolean>
     lateinit var tabStateMap: androidx.compose.runtime.snapshots.SnapshotStateMap<String, Int>
     var reflowProgressValue: Float = 0f
     lateinit var isBackgroundIndexing: PdfViewerMutableValue<Boolean>
     lateinit var backgroundIndexingProgress: PdfViewerMutableValue<Float>
-    lateinit var isOcrScanning: PdfViewerMutableValue<Boolean>
     lateinit var smartSearchResult: PdfViewerMutableValue<SmartSearchResult?>
     lateinit var currentPdfSearchResult: PdfViewerMutableValue<SearchResult?>
     lateinit var dockLocation: PdfViewerMutableValue<DockLocation>
@@ -7353,7 +7136,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val onDictionaryLookupStable = surfaceState.onDictionaryLookupStable
     val onTranslateTextStable = surfaceState.onTranslateTextStable
     val onSearchTextStable = surfaceState.onSearchTextStable
-    val onOcrStateChange = surfaceState.onOcrStateChange
     val drawingState = surfaceState.drawingState
     val persistInkAnnotationsNow = surfaceState.persistInkAnnotationsNow
     var selectedTextBoxId by surfaceState.selectedTextBoxId
@@ -7366,7 +7148,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val onNoteRequested = surfaceState.onNoteRequested
     var bookmarks by surfaceState.bookmarks
     var searchHighlightTarget by surfaceState.searchHighlightTarget
-    var isOcrModelDownloading by surfaceState.isOcrModelDownloading
     val allAnnotationsProvider = surfaceState.allAnnotationsProvider
     val currentStrokeColor = surfaceState.currentStrokeColor
     val currentStrokeWidth = surfaceState.currentStrokeWidth
@@ -7410,8 +7191,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val onLinkClickedStable = surfaceState.onLinkClickedStable
     val onInternalLinkNavStable = surfaceState.onInternalLinkNavStable
     val onBookmarkClickStable = surfaceState.onBookmarkClickStable
-    val onOcrStateChangeStable = surfaceState.onOcrStateChangeStable
-    val onGetOcrSearchRectsStable = surfaceState.onGetOcrSearchRectsStable
     val visibleTextBoxes = textBoxSurfaceData.all
     val bottomScrollLimitPx = surfaceState.bottomScrollLimitPx.value
     val topScrollLimitPx = surfaceState.topScrollLimitPx.value
@@ -8046,8 +7825,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                 onInternalLinkClicked = onInternalLinkNavStable,
                                 bookmarks = bookmarksHolder,
                                 onBookmarkClick = onBookmarkClickStable,
-                                onOcrStateChange = onOcrStateChangeStable,
-                                onGetOcrSearchRects = onGetOcrSearchRectsStable,
                                 allAnnotations = allAnnotationsProvider,
                                 drawingState = drawingState,
                                 onDrawStart = onDrawStartStable,
@@ -8091,9 +7868,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                         redoStack.clear()
                                         erasedAnnotationsFromStroke.clear()
                                     }
-                                },
-                                onOcrModelDownloading = {
-                                    isOcrModelDownloading = true
                                 },
                                 selectedTool = selectedTool,
                                 richTextController = richTextController,
@@ -8239,7 +8013,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
 }
 
 /**
- * Enter/exit motion for the PDF chrome's transient notices (OCR language download, bubble-zoom
+ * Enter/exit motion for the PDF chrome's bubble-zoom notice (model
  * download progress). These are constant specs - [slideInVertically]/[fadeIn] and their exit
  * counterparts capture nothing from composition - so they are hoisted out of the composable instead
  * of being rebuilt on every recomposition. That matters because the surrounding
@@ -8258,10 +8032,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val verticalReaderState = surfaceState.verticalReaderState
         val coroutineScope = surfaceState.coroutineScope
         var totalPages by surfaceState.totalPages
-        var isOcrModelDownloading by surfaceState.isOcrModelDownloading
         var isMusicianMode by surfaceState.isMusicianMode
         var isAutoScrollModeActive by surfaceState.isAutoScrollModeActive
-        var ocrLanguage by surfaceState.ocrLanguage
         val bubbleZoomDownloadProgress = surfaceState.bubbleZoomDownloadProgress
         val triggerAutoScrollTempPause = surfaceState.triggerAutoScrollTempPause
     val boxMaxWidthFloat = constraints.maxWidth.toFloat()
@@ -8429,47 +8201,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         }
     }
 
-    // OCR language download indicator
-    AnimatedVisibility(
-        visible = isOcrModelDownloading,
-        enter = pdfChromeNoticeEnter,
-        exit = pdfChromeNoticeExit,
-        modifier = Modifier
-            .align(Alignment.TopCenter)
-            .fillMaxWidth()
-            .animatedPadding(top = surfaceState.topOverlayInsetState)
-            .padding(8.dp)
-    ) {
-        Surface(
-            color = MaterialTheme.colorScheme.tertiaryContainer,
-            shape = RoundedCornerShape(8.dp),
-            shadowElevation = 4.dp
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = stringResource(
-                        R.string.msg_downloading_language_pack,
-                        stringResource(ocrLanguage.displayNameRes).substringBefore("(").trim()
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer
-                )
-            }
-        }
-    }
-
     AnimatedVisibility(
         visible = bubbleZoomDownloadProgress != null,
         enter = pdfChromeNoticeEnter,
@@ -8477,8 +8208,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         modifier = Modifier
             .align(Alignment.TopCenter)
             .fillMaxWidth()
-            // shift down slightly if the OCR indicator is also showing
-            .padding(top = if (isOcrModelDownloading) 64.dp else 0.dp)
             .animatedPadding(top = surfaceState.topOverlayInsetState)
             .padding(8.dp)
     ) {
@@ -8546,7 +8275,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val verticalReaderState = surfaceState.verticalReaderState
         var isPageSliderVisible by surfaceState.isPageSliderVisible
         val coroutineScope = surfaceState.coroutineScope
-        val executeWithOcrCheck = surfaceState.executeWithOcrCheck
         var isEditMode by surfaceState.isEditMode
         val keyboardController = surfaceState.keyboardController
         val isTtsSessionActive = surfaceState.isTtsSessionActive
@@ -8626,10 +8354,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         var showFileInfoDialog by surfaceState.showFileInfoDialog
         var showSaveDialog by surfaceState.showSaveDialog
         var showShareDialog by surfaceState.showShareDialog
-        var showOcrLanguageDialog by surfaceState.showOcrLanguageDialog
-        var showReindexDialog by surfaceState.showReindexDialog
         var showCustomizeToolsSheet by surfaceState.showCustomizeToolsSheet
-        var pendingActionAfterOcrSelection by surfaceState.pendingActionAfterOcrSelection
         var pendingSaveMode by surfaceState.pendingSaveMode
         var showBars by surfaceState.showBars
         // Read the pane-owned Compose state in the chrome itself. The setup and
@@ -8653,14 +8378,11 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val isBookmarked = surfaceState.isBookmarked
         val isReflowingThisBook = surfaceState.isReflowingThisBook
         var isPrintBlockedForPasswordProtectedPdf by surfaceState.isPrintBlockedForPasswordProtectedPdf
-        val isOss = surfaceState.isOss
-        var hasSelectedOcrLanguage by surfaceState.hasSelectedOcrLanguage
         var initialScrollDone by surfaceState.initialScrollDone
         val tabStateMap = surfaceState.tabStateMap
         val reflowProgressValue = surfaceState.reflowProgressValue
         var isBackgroundIndexing by surfaceState.isBackgroundIndexing
         var backgroundIndexingProgress by surfaceState.backgroundIndexingProgress
-        var isOcrScanning by surfaceState.isOcrScanning
         var smartSearchResult by surfaceState.smartSearchResult
         var currentPdfSearchResult by surfaceState.currentPdfSearchResult
         val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
@@ -8831,10 +8553,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             showFileInfoDialog = false
             showSaveDialog = false
             showShareDialog = false
-            showOcrLanguageDialog = false
-            showReindexDialog = null
             showCustomizeToolsSheet = false
-            pendingActionAfterOcrSelection = null
             pendingSaveMode = null
             drawerState.close()
             if (ttsState.bookId == bookId) ttsController.stop()
@@ -8874,10 +8593,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     }
     val showPdfSearch = {
         if (ownsPaneGlobals) {
-            executeWithOcrCheck {
-                searchState.isSearchActive = true
-                showBars = true
-            }
+            searchState.isSearchActive = true
+            showBars = true
         }
     }
     val togglePdfHighlights = {
@@ -9023,12 +8740,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             }
         },
         onShowCustomizeTools = { if (ownsPaneGlobals) showCustomizeToolsSheet = true },
-        onShowOcrLanguage = {
-            if (ownsPaneGlobals && !isOss) {
-                hasSelectedOcrLanguage = true
-                showOcrLanguageDialog = true
-            }
-        },
         onShowVisualOptions = { if (ownsPaneGlobals) showVisualOptionsSheet = true },
         onShowScreenOrientation = { if (ownsPaneGlobals) showScreenOrientationSheet = true },
         isTtsPlayingOrLoading = isPdfTtsPlayingOrLoading,
@@ -9194,32 +8905,28 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                 }
             }
 
-            if (!(searchState.isSearchInProgress && isOcrScanning)) {
-
-                // NEW PANEL LOGIC
-                val resultState = smartSearchResult
-                if (resultState is SmartSearchResult.Exact) {
-                    PdfSearchResultsList(
-                        results = resultState.matches, onResultClick = { result ->
-                            navigateToPdfSearchResult(result)
-                            searchState.showSearchResultsPanel = false
-                            keyboardController?.hide()
-                        }, modifier = Modifier.fillMaxSize()
-                    )
-                } else if (resultState is SmartSearchResult.Paged) {
-                    val lazyPagingItems =
-                        resultState.pagingData.collectAsLazyPagingItems()
-                    PdfSearchResultsPanel(
-                        lazyResults = lazyPagingItems,
-                        totalPageCount = resultState.totalPageCount,
-                        onResultClick = { result ->
-                            navigateToPdfSearchResult(result)
-                            searchState.showSearchResultsPanel = false
-                            keyboardController?.hide()
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+            val resultState = smartSearchResult
+            if (resultState is SmartSearchResult.Exact) {
+                PdfSearchResultsList(
+                    results = resultState.matches, onResultClick = { result ->
+                        navigateToPdfSearchResult(result)
+                        searchState.showSearchResultsPanel = false
+                        keyboardController?.hide()
+                    }, modifier = Modifier.fillMaxSize()
+                )
+            } else if (resultState is SmartSearchResult.Paged) {
+                val lazyPagingItems =
+                    resultState.pagingData.collectAsLazyPagingItems()
+                PdfSearchResultsPanel(
+                    lazyResults = lazyPagingItems,
+                    totalPageCount = resultState.totalPageCount,
+                    onResultClick = { result ->
+                        navigateToPdfSearchResult(result)
+                        searchState.showSearchResultsPanel = false
+                        keyboardController?.hide()
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }
@@ -9462,7 +9169,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val ttsState = surfaceState.ttsState
         val ttsController = surfaceState.ttsController
         val drawerState = surfaceState.drawerState
-        val executeWithOcrCheck = surfaceState.executeWithOcrCheck
         val startTtsWithPermissionCheck = surfaceState.startTtsWithPermissionCheck
         var currentActiveScale by surfaceState.currentActiveScale
         var currentActiveOffset by surfaceState.currentActiveOffset
@@ -9508,10 +9214,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         }
         val showPdfSearch = {
             if (ownsPaneGlobals) {
-                executeWithOcrCheck {
-                    searchState.isSearchActive = true
-                    showBars = true
-                }
+                searchState.isSearchActive = true
+                showBars = true
             }
         }
         val togglePdfHighlights = {
@@ -11313,7 +11017,6 @@ private fun PdfViewerPaginationPage(
     val onTranslateTextStable = surfaceState.onTranslateTextStable
     val onSearchTextStable = surfaceState.onSearchTextStable
     val onInternalLinkNav = surfaceState.onInternalLinkNav
-    val onOcrStateChange = surfaceState.onOcrStateChange
     val onToggleBookmark = surfaceState.onToggleBookmark
     val drawingState = surfaceState.drawingState
     val persistInkAnnotationsNow = surfaceState.persistInkAnnotationsNow
@@ -11325,7 +11028,6 @@ private fun PdfViewerPaginationPage(
     val onNoteRequested = surfaceState.onNoteRequested
     var bookmarks by surfaceState.bookmarks
     var searchHighlightTarget by surfaceState.searchHighlightTarget
-    var isOcrModelDownloading by surfaceState.isOcrModelDownloading
     val allAnnotationsProvider = surfaceState.allAnnotationsProvider
     val currentStrokeColor = surfaceState.currentStrokeColor
     val currentStrokeWidth = surfaceState.currentStrokeWidth
@@ -11951,49 +11653,6 @@ private fun PdfViewerPaginationPage(
             bookmarks.any { it.pageIndex == pageIndex }
         }
     }
-    var ocrHighlightRects by remember {
-        mutableStateOf<List<RectF>>(emptyList())
-    }
-
-    LaunchedEffect(searchHighlightTarget, pageIndex) {
-        val target = searchHighlightTarget
-        ocrHighlightRects = emptyList()
-
-        if (target != null && target.locationInSource == pageIndex) {
-            Timber.d(
-                "LaunchedEffect triggered for Page $pageIndex. Checking Native..."
-            )
-            val pdfDocKt = (pdfDocument as? PdfDocumentWrapper)?.pdfDocument
-            val hasNative = if (pdfDocKt != null) pdfTextRepository.hasNativeText(
-                pdfDocKt, pageIndex
-            ) else false
-            Timber.d(
-                "Page $pageIndex Has Native Text: $hasNative"
-            )
-
-            if (!hasNative) {
-                Timber.d(
-                    "Fetching OCR rects for query: '${target.query}'"
-                )
-                val rects = if (pdfDocKt != null) pdfTextRepository.getOcrSearchRects(
-                    document = pdfDocKt,
-                    pageIndex = pageIndex,
-                    query = target.query,
-                    onModelDownloading = {
-                        isOcrModelDownloading = true
-                    }) else emptyList()
-                Timber.d(
-                    "Received ${rects.size} rects from Repository."
-                )
-                ocrHighlightRects = rects
-            } else {
-                Timber.d(
-                    "Native text present. Skipping OCR highlighting."
-                )
-            }
-        }
-    }
-
     val pageAnnotationsProvider =
         remember(pageIndex, allAnnotationsProvider) {
             {
@@ -12001,10 +11660,6 @@ private fun PdfViewerPaginationPage(
                     ?: emptyList()
             }
         }
-
-    val stableOcrRects = remember(ocrHighlightRects) {
-        StableHolder(ocrHighlightRects)
-    }
 
     val currentSelectedTool by rememberUpdatedState(selectedTool)
 
@@ -12244,7 +11899,6 @@ private fun PdfViewerPaginationPage(
         searchQuery = searchState.searchQuery,
         searchHighlightMode = searchHighlightMode,
         searchResultToHighlight = if (isActivePagerPage) searchHighlightTarget else null,
-        ocrHoverHighlights = stableOcrRects,
         modifier = turnSheetModifier.then(
             when {
                 turnSheetSize != null -> Modifier.size(turnSheetSize)
@@ -12264,7 +11918,6 @@ private fun PdfViewerPaginationPage(
         onWordSelectedForAiDefinition = onDictionaryLookupStable,
         onTranslateText = onTranslateTextStable,
         onSearchText = onSearchTextStable,
-        onOcrStateChange = onOcrStateChange,
         onLinkClicked = { url -> clickedLinkUrl = url },
         onInternalLinkClicked = onInternalLinkNav,
         isBookmarked = isPageBookmarked,
@@ -12321,9 +11974,6 @@ private fun PdfViewerPaginationPage(
                 redoStack.clear()
                 erasedAnnotationsFromStroke.clear()
             }
-        },
-        onOcrModelDownloading = {
-            isOcrModelDownloading = true
         },
         userHighlights = visibleUserHighlightsByPage[pageIndex].orEmpty(),
         onHighlightAdd = onHighlightAdd,

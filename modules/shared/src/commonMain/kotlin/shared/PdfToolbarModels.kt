@@ -17,7 +17,6 @@ enum class PdfReaderTool(val id: String, val title: String, val category: String
     AI_FEATURES("ai_features", "AI Features", "Bottom Bar"),
     EDIT_MODE("edit_mode", "Edit Mode", "Bottom Bar"),
     TTS_CONTROLS("tts_controls", "TTS Controls", "Bottom Bar"),
-    OCR_LANGUAGE("ocr_language", "OCR Language", "Overflow Menu"),
     READING_MODE("reading_mode", "Reading Mode", "Overflow Menu"),
     KEEP_SCREEN_ON("keep_screen_on", "Keep Screen On", "Overflow Menu"),
     SCREEN_ORIENTATION("screen_orientation", "Screen Orientation", "Top Bar"),

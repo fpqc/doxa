@@ -107,22 +107,4 @@ class PdfTextProcessingTest {
         assertEquals(1, PdfTextProcessing.mergePdfBoundsIntoLines(oneLineRuns).size)
         assertEquals(1, PdfTextProcessing.mergeScreenBoundsIntoLines(oneLineRuns).size)
     }
-
-    @Test
-    fun `ocr matching ignores case and android trailing punctuation`() {
-        val bounds = PdfPageBounds(12f, 0f, 30f, 10f)
-        val punctuatedBounds = PdfPageBounds(32f, 0f, 55f, 10f)
-
-        assertEquals(
-            listOf(bounds, punctuatedBounds),
-            PdfTextProcessing.findOcrWordSequence(
-                words = listOf(
-                    PdfOcrWord("The", null),
-                    PdfOcrWord("Quick", bounds),
-                    PdfOcrWord("Brown.", punctuatedBounds)
-                ),
-                textChunk = "quick brown"
-            )
-        )
-    }
 }
