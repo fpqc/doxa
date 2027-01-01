@@ -58,7 +58,7 @@ object CalibreBundleExtractor {
                     if (!entry.isDirectory) {
                         if (name.endsWith(".opf")) {
                             opfData = String(zis.readBytes(), Charsets.UTF_8)
-                            Timber.d("CalibreExtractor: Extracted OPF data, length=${opfData?.length}")
+                            Timber.d("CalibreExtractor: Extracted OPF data, length=${opfData.length}")
                         } else if (name == "cover.jpg" || name == "cover.jpeg" || name.endsWith(".jpg")) {
                             // Prefer exact 'cover.jpg' but grab the first image as fallback
                             if (coverBytes == null || name.startsWith("cover")) {
@@ -93,11 +93,10 @@ object CalibreBundleExtractor {
 
             if (tempBookFile != null && opfData != null && extractedType != null) {
                 val finalBookFile = bookImporter.createBookFile("$copyName.$ext")
-                Files.move(tempBookFile.toPath(), finalBookFile.toPath())
 
                 var coverPath: String? = null
                 if (coverBytes != null) {
-                    val bitmap = BitmapFactory.decodeByteArray(coverBytes, 0, coverBytes!!.size)
+                    val bitmap = BitmapFactory.decodeByteArray(coverBytes, 0, coverBytes.size)
                     if (bitmap != null) {
                         coverPath = bookArtifactStore.saveCoverToCache(bitmap, zipUri)
                     }
@@ -112,7 +111,7 @@ object CalibreBundleExtractor {
                 try {
                     val factory = secureDocumentBuilderFactory()
                     val builder = factory.newDocumentBuilder()
-                    val document = builder.parse(ByteArrayInputStream(opfData!!.toByteArray(Charsets.UTF_8)))
+                    val document = builder.parse(ByteArrayInputStream(opfData.toByteArray(Charsets.UTF_8)))
                     val metadataNodes = document.getElementsByTagName("metadata")
                     Timber.d("CalibreExtractor: Parsed OPF XML. metadataNodes count: ${metadataNodes.length}")
 
@@ -148,9 +147,9 @@ object CalibreBundleExtractor {
 
                 Timber.d("CalibreExtractor: Final extracted info - title=$title, author=$author, series=$seriesName, index=$seriesIndex")
 
-                return@withContext CalibreBundleResult(
+                val result = CalibreBundleResult(
                     internalBookUri = finalBookFile.toUri(),
-                    type = extractedType!!,
+                    type = extractedType,
                     title = title,
                     author = author,
                     description = description,
@@ -158,6 +157,9 @@ object CalibreBundleExtractor {
                     seriesIndex = seriesIndex,
                     coverCachePath = coverPath
                 )
+                // Until all fallible preparation succeeds, finally still owns the staged file.
+                Files.move(tempBookFile.toPath(), finalBookFile.toPath())
+                return@withContext result
             }
 
         } catch (e: Exception) {
