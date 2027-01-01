@@ -1887,7 +1887,6 @@ private fun PdfPageEdits(
     var virtualPages by surfaceState.virtualPages
     var loadedPageLayoutBookId by surfaceState.loadedPageLayoutBookId
     var pageLayoutMutationVersion by surfaceState.pageLayoutMutationVersion
-    val pagerState = surfaceState.pagerState
     val scrollPaginationToDisplayPage = surfaceState.scrollPaginationToDisplayPage
     val currentPage = surfaceState.currentPage
     var isDocumentReady by surfaceState.isDocumentReady
@@ -2080,7 +2079,12 @@ private fun PdfPageEdits(
                     "ui.insert.scroll.start bookId=$activeBookId targetIndex=$targetIndex displayMode=$displayMode"
                 )
                 if (displayMode == DisplayMode.PAGINATION) {
-                    pagerState.animateScrollToPage(targetIndex)
+                    if (surfaceState.totalDisplayPages == result.layout.size) {
+                        surfaceState.animatePaginationToDisplayPage(targetIndex)
+                    } else {
+                        // Wait for the inserted page to exist before mapping it to a spread.
+                        surfaceState.pendingPaginationSpreadRestorePage.value = targetIndex
+                    }
                 } else {
                     verticalReaderState.scrollToPage(targetIndex)
                 }
@@ -4691,14 +4695,8 @@ private fun PdfDocumentNavigation(
             .getOrElse(pagerPage.coerceIn(0, (paginationSpreadStarts.size - 1).coerceAtLeast(0))) { 0 }
     }
 
-    fun paginationPagerPageForDisplayPage(displayPage: Int): Int {
-        if (!PdfSpreadLayout.isTwoPageSpreadEnabled(pdfSpreadSettings)) {
-            return displayPage.coerceIn(0, (paginationPagerPageCount - 1).coerceAtLeast(0))
-        }
-        val normalizedPage = PdfSpreadLayout.normalizePageIndex(displayPage, totalDisplayPages, pdfSpreadSettings)
-        val spreadIndex = paginationSpreadStarts.indexOf(normalizedPage)
-        return spreadIndex.coerceAtLeast(0).coerceIn(0, (paginationPagerPageCount - 1).coerceAtLeast(0))
-    }
+    fun paginationPagerPageForDisplayPage(displayPage: Int): Int =
+        pdfPagerSlot(displayPage, totalDisplayPages, pdfSpreadSettings)
 
     suspend fun scrollPaginationToDisplayPage(displayPage: Int) {
         pagerState.scrollToPage(paginationPagerPageForDisplayPage(displayPage))
@@ -8115,11 +8113,11 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfSpeech
 
     if (isTtsSessionActive && ownsPaneGlobals && ttsReadingPage != null) {
         val paged = displayMode == DisplayMode.PAGINATION
-        val away = if (paged) pagerState.settledPage != ttsReadingPage else
+        val away = if (paged) pagerState.settledPage != surfaceState.paginationPagerPageForDisplayPage(ttsReadingPage) else
             ttsReadingPage !in verticalReaderState.firstVisiblePage..verticalReaderState.lastVisiblePage
         if (away) SpeechReturnButton(showBars) {
             coroutineScope.launch {
-                if (paged) pagerState.scrollToPage(ttsReadingPage)
+                if (paged) surfaceState.scrollPaginationToDisplayPage(ttsReadingPage)
                 else verticalReaderState.scrollToPage(ttsReadingPage)
             }
         }
