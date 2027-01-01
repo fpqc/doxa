@@ -113,12 +113,7 @@ import io.github.fpqc.doxa.shared.SyncedFolderAddDecision
 import io.github.fpqc.doxa.shared.AppReaderSessionAction
 import io.github.fpqc.doxa.shared.PdfSplitOrientation
 import io.github.fpqc.doxa.shared.PdfSplitPane
-import io.github.fpqc.doxa.shared.PdfSplitPaneState
 import io.github.fpqc.doxa.shared.PdfSplitWorkspaceAction
-import io.github.fpqc.doxa.shared.PdfSplitWorkspaceJson
-import io.github.fpqc.doxa.shared.PdfSplitWorkspaceState
-import io.github.fpqc.doxa.shared.recoverMissingPanes
-import io.github.fpqc.doxa.shared.samePdfDocument
 import io.github.fpqc.doxa.shared.cloudFolderRootId
 import io.github.fpqc.doxa.shared.syncedFolderAddDecision
 import io.github.fpqc.doxa.shared.withSyncedFolder
@@ -204,9 +199,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val prefs: SharedPreferences =
         application.getSharedPreferences("reader_user_prefs", Context.MODE_PRIVATE)
-    private val restoredPdfSplitWorkspace = PdfSplitWorkspaceJson.decodeOrEmpty(
-        prefs.getString(KEY_PDF_SPLIT_WORKSPACE, null),
-    )
     private val libraryStateProjector = LibraryStateProjector(AndroidFolderPathResolver())
     private val libraryMutationController by lazy {
         appGraph.libraryMutationController()
@@ -305,7 +297,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             unifiedLibrarySection = prefs.readLibrarySection(),
             libraryLayout = prefs.readLibraryLayout(),
             unifiedShelfListView = prefs.getBoolean(KEY_UNIFIED_LIBRARY_SHELF_LIST_VIEW, true),
-            pdfSplitWorkspace = restoredPdfSplitWorkspace,
+            pdfSplitWorkspace = prefs.readPdfWorkspace(),
             syncedFolders = loadSyncedFoldersFromPrefs(),
             lastFolderScanTime = if (prefs.contains(KEY_LAST_FOLDER_SCAN_TIME)) prefs.getLong(
                 KEY_LAST_FOLDER_SCAN_TIME, 0L
@@ -621,96 +613,24 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun reconcilePdfSplitWorkspace(libraryFiles: List<RecentFileItem>) {
-        val snapshot = _internalState.value.pdfSplitWorkspace
-        if (!snapshot.isOpen) return
-        val cleanSnapshot = snapshot.sanitized()
+    private val pdfWorkspace = PdfWorkspace(_internalState, prefs)
 
-        val recovery = cleanSnapshot.recoverMissingPanes(
-            primaryAvailable = cleanSnapshot.primary?.let {
-                resolveAvailablePdfSplitPane(it, libraryFiles) != null
-            } ?: false,
-            secondaryAvailable = cleanSnapshot.secondary?.let {
-                resolveAvailablePdfSplitPane(it, libraryFiles) != null
-            } ?: false,
-        )
-        if (!recovery.hasMissingPanes) return
-
-        val repairedWorkspace = recovery.workspace.copy(
-            primary = recovery.workspace.primary?.let { document ->
-                resolveAvailablePdfSplitPane(document, libraryFiles)?.let { item ->
-                    PdfSplitPaneState(item.bookId, item.uriString.orEmpty(), document.sessionId)
-                } ?: document
-            },
-            secondary = recovery.workspace.secondary?.let { document ->
-                resolveAvailablePdfSplitPane(document, libraryFiles)?.let { item ->
-                    PdfSplitPaneState(item.bookId, item.uriString.orEmpty(), document.sessionId)
-                } ?: document
-            },
-        ).sanitized()
-        val repairedRecovery = recovery.copy(workspace = repairedWorkspace)
-
-        var applied = false
-        _internalState.update { state ->
-            if (state.pdfSplitWorkspace != snapshot) {
-                state
+    private suspend fun reconcilePdfSplitWorkspace(libraryFiles: List<RecentFileItem>) {
+        val repair = pdfWorkspace.inspect(appContext, libraryFiles) ?: return
+        withContext(Dispatchers.Main.immediate) {
+            if (!pdfWorkspace.recover(repair)) return@withContext
+            val selected = _internalState.value.selectedBookId
+            val survivor = repair.survivor
+            if (survivor != null) {
+                if (selected != survivor.bookId) activatePdfPane(survivor)
+                showBanner(appContext.getString(R.string.pdf_split_reader_missing_document))
             } else {
-                applied = true
-                state.copy(pdfSplitWorkspace = repairedRecovery.workspace)
+                // Close only a session belonging to the lost panes. Never delete an
+                // external file or clear another reader's caches during recovery.
+                if (repair.lost(selected)) closeUnavailablePdfReaderSession()
+                showBanner(appContext.getString(R.string.pdf_split_reader_all_documents_missing))
             }
         }
-        if (!applied) return
-        persistPdfSplitWorkspace(repairedRecovery.workspace)
-
-        viewModelScope.launch(Dispatchers.Main.immediate) {
-            val current = _internalState.value
-            if (current.pdfSplitWorkspace != repairedRecovery.workspace) return@launch
-
-            repairedRecovery.survivingDocument?.let { survivor ->
-                if (current.selectedBookId != survivor.bookId) {
-                    activatePdfPane(survivor, libraryFiles)
-                }
-            } ?: run {
-                // Closing the workspace must not delete an external file or
-                // clear caches owned by another reader. Only clear this
-                // reader session when it still points at one of the missing
-                // split documents.
-                val selectedBookId = current.selectedBookId
-                val missingBookIds = snapshot.primary
-                    ?.let { primary -> setOfNotNull(primary.bookId, snapshot.secondary?.bookId) }
-                    .orEmpty()
-                if (selectedBookId != null && selectedBookId in missingBookIds) {
-                    closeUnavailablePdfReaderSession()
-                }
-            }
-            showBanner(
-                appContext.getString(
-                    if (repairedRecovery.survivingDocument != null) {
-                        R.string.pdf_split_reader_missing_document
-                    } else {
-                        R.string.pdf_split_reader_all_documents_missing
-                    },
-                ),
-            )
-        }
-    }
-
-    private fun resolveAvailablePdfSplitPane(
-        document: PdfSplitPaneState,
-        libraryFiles: Collection<RecentFileItem>,
-    ): RecentFileItem? {
-        val item = libraryFiles.firstOrNull { candidate ->
-            candidate.type == FileType.PDF &&
-                !candidate.isDeleted &&
-                candidate.isAvailable &&
-                candidate.uriString != null &&
-                PdfSplitPaneState(candidate.bookId, candidate.uriString).samePdfDocument(document)
-        } ?: return null
-        val uri = item.getUri() ?: return null
-        val isReadable = runCatching {
-            appContext.contentResolver.openFileDescriptor(uri, "r")?.use { true } == true
-        }.getOrDefault(false)
-        return item.takeIf { isReadable }
     }
 
     private fun closeUnavailablePdfReaderSession() {
@@ -730,111 +650,24 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     /** Opens a second library PDF beside the currently selected PDF. */
-    fun openPdfSplit(
-        secondaryBookId: String,
-    ): Boolean {
-        val current = _internalState.value
-        val primaryUri = current.selectedPdfUri ?: return false
-        if (current.selectedFileType != FileType.PDF) return false
-
-        val secondaryItem = uiState.value.rawLibraryFiles.firstOrNull {
-            it.bookId == secondaryBookId && it.type == FileType.PDF && !it.isDeleted && it.isAvailable
-        } ?: return false
-        val secondaryUri = secondaryItem.getUri() ?: return false
-        val primaryBookId = current.selectedBookId ?: primaryUri.toString()
-        val primaryDocument = PdfSplitPaneState(primaryBookId, primaryUri.toString())
-        val secondaryDocument = PdfSplitPaneState(secondaryItem.bookId, secondaryUri.toString())
-        if (primaryDocument.samePdfDocument(secondaryDocument)) return false
-
-        _internalState.update { state ->
-            val workspace = state.pdfSplitWorkspace
-            val next = if (workspace.isOpen) {
-                workspace.reduce(
-                    PdfSplitWorkspaceAction.PaneOpened(
-                        pane = PdfSplitPane.SECONDARY,
-                        document = PdfSplitPaneState(
-                            bookId = secondaryItem.bookId,
-                            uriString = secondaryUri.toString(),
-                        ),
-                    )
-                )
-            } else {
-                workspace.reduce(
-                    PdfSplitWorkspaceAction.Open(
-                        primary = PdfSplitPaneState(
-                            bookId = primaryBookId,
-                            uriString = primaryUri.toString(),
-                        ),
-                        secondary = PdfSplitPaneState(
-                            bookId = secondaryItem.bookId,
-                            uriString = secondaryUri.toString(),
-                        ),
-                    )
-                )
-            }
-            persistPdfSplitWorkspace(next)
-            state.copy(pdfSplitWorkspace = next)
-        }
-        return true
-    }
+    fun openPdfSplit(secondaryBookId: String): Boolean =
+        pdfWorkspace.open(secondaryBookId, uiState.value.rawLibraryFiles)
 
     fun openPdfSplitPane(
         bookId: String,
         targetPane: PdfSplitPane = PdfSplitPane.SECONDARY,
         expectedRevision: Long? = null,
         expectedSessionId: Long? = null,
-    ): Boolean {
-        val current = _internalState.value
-        val item = uiState.value.rawLibraryFiles.firstOrNull {
-            it.bookId == bookId && it.type == FileType.PDF && !it.isDeleted && it.isAvailable
-        } ?: return false
-        val uri = item.getUri() ?: return false
-        val workspace = current.pdfSplitWorkspace
-        if (!workspace.isOpen) return false
-        val document = PdfSplitPaneState(item.bookId, uri.toString())
-        val otherPane = when (targetPane) {
-            PdfSplitPane.PRIMARY -> workspace.secondary
-            PdfSplitPane.SECONDARY -> workspace.primary
-        }
-        if (otherPane?.samePdfDocument(document) == true) return false
-
-        var didOpen = false
-        _internalState.update { state ->
-            val next = state.pdfSplitWorkspace.reduce(
-                PdfSplitWorkspaceAction.PaneOpened(
-                    pane = targetPane,
-                    document = PdfSplitPaneState(item.bookId, uri.toString()),
-                    expectedRevision = expectedRevision,
-                    expectedSessionId = expectedSessionId,
-                ),
-            )
-            if (next == state.pdfSplitWorkspace) {
-                state
-            } else {
-                didOpen = true
-                persistPdfSplitWorkspace(next)
-                state.copy(pdfSplitWorkspace = next)
-            }
-        }
-        return didOpen
-    }
+    ): Boolean = pdfWorkspace.replace(
+        bookId, targetPane, expectedRevision, expectedSessionId, uiState.value.rawLibraryFiles,
+    )
 
     fun focusPdfSplitPane(
         pane: PdfSplitPane,
         expectedRevision: Long? = null,
         expectedSessionId: Long? = null,
     ) {
-        _internalState.update { state ->
-            val next = state.pdfSplitWorkspace.reduce(
-                PdfSplitWorkspaceAction.FocusChanged(
-                    pane = pane,
-                    expectedRevision = expectedRevision,
-                    expectedSessionId = expectedSessionId,
-                ),
-            )
-            persistPdfSplitWorkspace(next)
-            state.copy(pdfSplitWorkspace = next)
-        }
+        pdfWorkspace.dispatch(PdfSplitWorkspaceAction.FocusChanged(pane, expectedRevision, expectedSessionId))
     }
 
     fun setPdfSplitDividerFraction(
@@ -842,86 +675,24 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         orientation: PdfSplitOrientation? = null,
         expectedRevision: Long? = null,
     ) {
-        _internalState.update { state ->
-            val next = state.pdfSplitWorkspace.reduce(
-                PdfSplitWorkspaceAction.DividerChanged(
-                    fraction = fraction,
-                    orientation = orientation,
-                    expectedRevision = expectedRevision,
-                ),
-            )
-            persistPdfSplitWorkspace(next)
-            state.copy(pdfSplitWorkspace = next)
-        }
+        pdfWorkspace.dispatch(PdfSplitWorkspaceAction.DividerChanged(fraction, orientation, expectedRevision))
     }
 
     fun swapPdfSplitPanes() {
-        _internalState.update { state ->
-            val next = state.pdfSplitWorkspace.reduce(PdfSplitWorkspaceAction.PanesSwapped)
-            persistPdfSplitWorkspace(next)
-            state.copy(pdfSplitWorkspace = next)
-        }
+        pdfWorkspace.dispatch(PdfSplitWorkspaceAction.PanesSwapped)
     }
 
-    /**
-     * Closes one pane. The remaining pane stays in the workspace so it can be
-     * expanded naturally or receive another document. Returns whether the
-     * workspace still has a reader pane.
-     */
+    /** True while at least one workspace pane remains. */
     fun closePdfSplitPane(
         pane: PdfSplitPane,
         expectedRevision: Long? = null,
         expectedSessionId: Long? = null,
-    ): Boolean {
-        val action = PdfSplitWorkspaceAction.PaneClosed(
-            pane = pane,
-            expectedRevision = expectedRevision,
-            expectedSessionId = expectedSessionId,
-        )
-        _internalState.update { state ->
-            val next = state.pdfSplitWorkspace.reduce(action)
-            persistPdfSplitWorkspace(next)
-            state.copy(pdfSplitWorkspace = next)
-        }
-        return _internalState.value.pdfSplitWorkspace.isOpen
-    }
+    ): Boolean = pdfWorkspace.dispatch(
+        PdfSplitWorkspaceAction.PaneClosed(pane, expectedRevision, expectedSessionId),
+    ).isOpen
 
-    /** Leaves split mode while keeping the focused workspace document selected. */
     fun closePdfSplitWorkspace() {
-        val current = _internalState.value
-        val exitDocument = current.pdfSplitWorkspace.exitTargetDocument
-        val selectedBookId = current.selectedBookId
-        _internalState.update { state ->
-            val next = state.pdfSplitWorkspace.reduce(PdfSplitWorkspaceAction.Closed)
-            persistPdfSplitWorkspace(next)
-            state.copy(pdfSplitWorkspace = next)
-        }
-        if (exitDocument != null && exitDocument.bookId != selectedBookId) {
-            activatePdfPane(exitDocument, uiState.value.rawLibraryFiles)
-        }
-    }
-
-    private fun activatePdfPane(
-        bookId: String,
-        libraryFiles: Collection<RecentFileItem>? = null,
-    ) {
-        val item = (libraryFiles ?: uiState.value.rawLibraryFiles).firstOrNull {
-            it.bookId == bookId && it.type == FileType.PDF && !it.isDeleted && it.isAvailable
-        } ?: return
-        activatePdfPane(item)
-    }
-
-    private fun activatePdfPane(
-        document: PdfSplitPaneState,
-        libraryFiles: Collection<RecentFileItem>,
-    ) {
-        val item = libraryFiles.firstOrNull {
-            it.bookId == document.bookId && it.type == FileType.PDF && !it.isDeleted && it.isAvailable
-        } ?: libraryFiles.firstOrNull {
-            it.type == FileType.PDF && !it.isDeleted && it.isAvailable &&
-                it.uriString?.let { uri -> PdfSplitPaneState(it.bookId, uri).samePdfDocument(document) } == true
-        } ?: return
-        activatePdfPane(item)
+        pdfWorkspace.leave(uiState.value.rawLibraryFiles)?.let(::activatePdfPane)
     }
 
     private fun activatePdfPane(item: RecentFileItem) {
@@ -950,16 +721,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             )
         }
         backfillReaderSidecarSnapshot(item.bookId, expectedUriString = uri.toString())
-    }
-
-    private fun persistPdfSplitWorkspace(workspace: PdfSplitWorkspaceState) {
-        prefs.edit {
-            if (workspace.isOpen) {
-                putString(KEY_PDF_SPLIT_WORKSPACE, PdfSplitWorkspaceJson.encode(workspace))
-            } else {
-                remove(KEY_PDF_SPLIT_WORKSPACE)
-            }
-        }
     }
 
     fun openTagSelection(bookIds: Set<String>) {
@@ -4770,7 +4531,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         private const val KEY_PENDING_EXTERNAL_FILE_REMOVALS = "pending_external_file_removals"
         private const val KEY_USE_STRICT_FILE_FILTER = "use_strict_file_filter"
         private const val KEY_USE_PDF_FILE_NAME_AS_DISPLAY_NAME = "use_pdf_file_name_as_display_name"
-        private const val KEY_PDF_SPLIT_WORKSPACE = "pdf_split_workspace"
         private const val KEY_SCREEN_CAPTURE_PROTECTION = "screen_capture_protection_enabled"
 
 

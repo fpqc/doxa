@@ -13810,10 +13810,8 @@ SPLio/github/fpqc/doxa/MainViewModel$3$invokeSuspend$$inlined$map$1$2;->emit(Lja
 SPLio/github/fpqc/doxa/MainViewModel$3$invokeSuspend$$inlined$map$1;-><init>(Lkotlinx/coroutines/flow/Flow;)V
 SPLio/github/fpqc/doxa/MainViewModel$3$invokeSuspend$$inlined$map$1;->collect(Lkotlinx/coroutines/flow/FlowCollector;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLio/github/fpqc/doxa/MainViewModel$3;-><init>(Lio/github/fpqc/doxa/MainViewModel;Lkotlin/coroutines/Continuation;)V
-SPLio/github/fpqc/doxa/MainViewModel$3;->access$invokeSuspend$reconcilePdfSplitWorkspace(Lio/github/fpqc/doxa/MainViewModel;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLio/github/fpqc/doxa/MainViewModel$3;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 SPLio/github/fpqc/doxa/MainViewModel$3;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel$3;->invokeSuspend$reconcilePdfSplitWorkspace(Lio/github/fpqc/doxa/MainViewModel;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLio/github/fpqc/doxa/MainViewModel$4;-><init>(Landroid/app/Application;Lkotlin/coroutines/Continuation;)V
 SPLio/github/fpqc/doxa/MainViewModel$4;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 SPLio/github/fpqc/doxa/MainViewModel$4;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
@@ -13904,7 +13902,6 @@ SPLio/github/fpqc/doxa/MainViewModel;->access$get_internalState$p(Lio/github/fpq
 SPLio/github/fpqc/doxa/MainViewModel;->access$get_libraryReady$p(Lio/github/fpqc/doxa/MainViewModel;)Lkotlinx/coroutines/flow/MutableStateFlow;
 SPLio/github/fpqc/doxa/MainViewModel;->access$get_startupGatePassed$p(Lio/github/fpqc/doxa/MainViewModel;)Lkotlinx/coroutines/flow/MutableStateFlow;
 SPLio/github/fpqc/doxa/MainViewModel;->access$libraryFlow$lambda$0(Ljava/util/List;Ljava/util/List;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel;->access$reconcilePdfSplitWorkspace(Lio/github/fpqc/doxa/MainViewModel;Ljava/util/List;)V
 SPLio/github/fpqc/doxa/MainViewModel;->access$restoreReaderSessionIfNeeded(Lio/github/fpqc/doxa/MainViewModel;)V
 SPLio/github/fpqc/doxa/MainViewModel;->access$scheduleBannerAutoDismiss(Lio/github/fpqc/doxa/MainViewModel;Lio/github/fpqc/doxa/shared/BannerMessage;)V
 SPLio/github/fpqc/doxa/MainViewModel;->access$setStartedActivityCountForFlush$p(Lio/github/fpqc/doxa/MainViewModel;I)V
@@ -13925,7 +13922,6 @@ SPLio/github/fpqc/doxa/MainViewModel;->launchPostLibraryReady$default(Lio/github
 SPLio/github/fpqc/doxa/MainViewModel;->libraryFlow$lambda$0(Ljava/util/List;Ljava/util/List;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLio/github/fpqc/doxa/MainViewModel;->loadSyncedFoldersFromPrefs()Ljava/util/List;
 SPLio/github/fpqc/doxa/MainViewModel;->pendingExternalFileRemovals()Ljava/util/List;
-SPLio/github/fpqc/doxa/MainViewModel;->reconcilePdfSplitWorkspace(Ljava/util/List;)V
 SPLio/github/fpqc/doxa/MainViewModel;->restoreReaderSessionIfNeeded()V
 SPLio/github/fpqc/doxa/MainViewModel;->scheduleBannerAutoDismiss(Lio/github/fpqc/doxa/shared/BannerMessage;)V
 SPLio/github/fpqc/doxa/MainViewModel;->searchLibraryContent(Ljava/lang/String;)V
@@ -14853,7 +14849,6 @@ Lio/github/fpqc/doxa/MainViewModel$openTemporaryExternalFile$2;
 Lio/github/fpqc/doxa/MainViewModel$openTtsNotificationTarget$1;
 Lio/github/fpqc/doxa/MainViewModel$prepareAnnotationExport$1;
 Lio/github/fpqc/doxa/MainViewModel$prepareBookForImport$2;
-Lio/github/fpqc/doxa/MainViewModel$reconcilePdfSplitWorkspace$2;
 Lio/github/fpqc/doxa/MainViewModel$recoverSelectedEpubContent$1;
 Lio/github/fpqc/doxa/MainViewModel$refreshLibrary$2;
 Lio/github/fpqc/doxa/MainViewModel$removePage$2;
