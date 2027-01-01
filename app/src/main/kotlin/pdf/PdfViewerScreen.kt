@@ -476,7 +476,6 @@ fun PdfViewerScreen(
     var showVisualOptionsSheet by remember { mutableStateOf(false) }
     var pdfPageSpreadMode by remember { mutableStateOf(loadPdfPageSpreadMode(context)) }
     var pdfFirstPageStandaloneInSpread by remember { mutableStateOf(loadPdfFirstPageStandaloneInSpread(context)) }
-    var pendingPaginationSpreadRestorePage by remember { mutableStateOf<Int?>(null) }
     var screenOrientationMode by remember { mutableStateOf(loadReaderScreenOrientationMode(context)) }
     var rightToLeftPagination by remember { mutableStateOf(loadPdfRightToLeftPagination(context)) }
     var showScreenOrientationSheet by remember { mutableStateOf(false) }
@@ -599,7 +598,6 @@ fun PdfViewerScreen(
             lockedState = pdfViewerMutableValue({ lockedState }, { lockedState = it }),
             pdfFirstPageStandaloneInSpread = pdfViewerMutableValue({ pdfFirstPageStandaloneInSpread }, { pdfFirstPageStandaloneInSpread = it }),
             pdfPageSpreadMode = pdfViewerMutableValue({ pdfPageSpreadMode }, { pdfPageSpreadMode = it }),
-            pendingPaginationSpreadRestorePage = pdfViewerMutableValue({ pendingPaginationSpreadRestorePage }, { pendingPaginationSpreadRestorePage = it }),
             mount = mount,
             showBars = pdfViewerMutableValue({ showBars }, { showBars = it }),
             showTopTabStrip = pdfViewerMutableValue({ showTopTabStrip }, { showTopTabStrip = it }),
@@ -661,7 +659,6 @@ fun PdfViewerScreen(
             pdfFirstPageStandaloneInSpread = pdfViewerMutableValue({ pdfFirstPageStandaloneInSpread }, { pdfFirstPageStandaloneInSpread = it }),
             pdfPageSpreadMode = pdfViewerMutableValue({ pdfPageSpreadMode }, { pdfPageSpreadMode = it }),
             pdfUri = pdfUri,
-            pendingPaginationSpreadRestorePage = pdfViewerMutableValue({ pendingPaginationSpreadRestorePage }, { pendingPaginationSpreadRestorePage = it }),
             pendingRestorePage = pdfViewerMutableValue({ pendingRestorePage }, { pendingRestorePage = it }),
             poppedUpPanelBitmap = pdfViewerMutableValue({ poppedUpPanelBitmap }, { poppedUpPanelBitmap = it }),
             rightToLeftPagination = pdfViewerMutableValue({ rightToLeftPagination }, { rightToLeftPagination = it }),
@@ -739,7 +736,6 @@ private class PdfViewerScreenContentInputs(
     val pdfFirstPageStandaloneInSpread: PdfViewerMutableValue<Boolean>,
     val pdfPageSpreadMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode>,
     val pdfUri: Uri,
-    val pendingPaginationSpreadRestorePage: PdfViewerMutableValue<Int?>,
     val pendingRestorePage: PdfViewerMutableValue<Int?>,
     val poppedUpPanelBitmap: PdfViewerMutableValue<Bitmap?>,
     val rightToLeftPagination: PdfViewerMutableValue<Boolean>,
@@ -816,7 +812,6 @@ private fun PdfViewerScreenContent(
     var pdfFirstPageStandaloneInSpread by inputs.pdfFirstPageStandaloneInSpread
     var pdfPageSpreadMode by inputs.pdfPageSpreadMode
     val pdfUri = inputs.pdfUri
-    var pendingPaginationSpreadRestorePage by inputs.pendingPaginationSpreadRestorePage
     var pendingRestorePage by inputs.pendingRestorePage
     var poppedUpPanelBitmap by inputs.poppedUpPanelBitmap
     var rightToLeftPagination by inputs.rightToLeftPagination
@@ -1520,7 +1515,6 @@ private fun PdfViewerScreenContent(
         surfaceState.onUpdateToolOrder = onUpdateToolOrder
         surfaceState.pdfFirstPageStandaloneInSpread = pdfViewerMutableValue({ pdfFirstPageStandaloneInSpread }, { pdfFirstPageStandaloneInSpread = it })
         surfaceState.pdfPageSpreadMode = pdfViewerMutableValue({ pdfPageSpreadMode }, { pdfPageSpreadMode = it })
-        surfaceState.pendingPaginationSpreadRestorePage = pdfViewerMutableValue({ pendingPaginationSpreadRestorePage }, { pendingPaginationSpreadRestorePage = it })
         surfaceState.clipboardManager = clipboardManager
         surfaceState.screenOrientationMode = pdfViewerMutableValue({ screenOrientationMode }, { screenOrientationMode = it })
         surfaceState.showPasswordDialog = pdfViewerMutableValue({ showPasswordDialog }, { showPasswordDialog = it })
@@ -4008,7 +4002,6 @@ private class PdfViewerDocumentSetupInputs(
     val lockedState: PdfViewerMutableValue<Triple<Float, Float, Float>?>,
     val pdfFirstPageStandaloneInSpread: PdfViewerMutableValue<Boolean>,
     val pdfPageSpreadMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode>,
-    val pendingPaginationSpreadRestorePage: PdfViewerMutableValue<Int?>,
     val mount: PdfDocumentMount,
     val showBars: PdfViewerMutableValue<Boolean>,
     val showTopTabStrip: PdfViewerMutableValue<Boolean>,
@@ -4646,7 +4639,7 @@ private fun PdfDocumentNavigation(
     val tabStateMap = setup.tabStateMap
     val pdfFirstPageStandaloneInSpread by setup.pdfFirstPageStandaloneInSpread
     val pdfPageSpreadMode by setup.pdfPageSpreadMode
-    var pendingPaginationSpreadRestorePage by setup.pendingPaginationSpreadRestorePage
+    var pendingPaginationSpreadRestorePage by mount.pendingSpreadPage
     var pendingRestorePage by mount.pendingPage
     val document = remember(mount) { mutableStateOf<ReaderDocument?>(null) }
     var pdfDocument by document
@@ -4744,6 +4737,7 @@ private fun PdfDocumentNavigation(
     }
 
     LaunchedEffect(
+        mount,
         pendingPaginationSpreadRestorePage,
         pdfSpreadSettings.pageSpreadMode,
         pdfSpreadSettings.pdfFirstPageStandaloneInSpread,
@@ -4825,6 +4819,7 @@ private fun PdfDocumentNavigation(
     }
     surfaceState.totalDisplayPages = totalDisplayPages
     surfaceState.pdfSpreadSettings = pdfSpreadSettings
+    surfaceState.pendingPaginationSpreadRestorePage = mount.pendingSpreadPage
     surfaceState.pagerState = pagerState
     surfaceState.paginationDisplayPageForPagerPage = ::paginationDisplayPageForPagerPage
     surfaceState.paginationPagerPageForDisplayPage = ::paginationPagerPageForDisplayPage
@@ -5244,7 +5239,7 @@ internal class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var onUpdateToolOrder: (List<PdfReaderTool>) -> Unit
     lateinit var pdfFirstPageStandaloneInSpread: PdfViewerMutableValue<Boolean>
     lateinit var pdfPageSpreadMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode>
-    lateinit var pendingPaginationSpreadRestorePage: PdfViewerMutableValue<Int?>
+    lateinit var pendingPaginationSpreadRestorePage: MutableState<Int?>
     lateinit var readerBrightnessSettings: PdfViewerMutableValue<io.github.fpqc.doxa.ReaderBrightnessSettings>
     lateinit var requestNotificationPermission: () -> Unit
     lateinit var startTtsForOverlay: () -> Unit

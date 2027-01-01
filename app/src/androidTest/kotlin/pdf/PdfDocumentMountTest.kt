@@ -29,6 +29,7 @@ class PdfDocumentMountTest {
             mounted.resolvedId.value = "temporary"
             mounted.selectedBox.value = "box-a"
             mounted.pendingPage.value = 19
+            mounted.pendingSpreadPage.value = 18
             mounted.ready.value = true
             mounted.restored.value = true
             mounted.password.value = "retry"
@@ -39,6 +40,7 @@ class PdfDocumentMountTest {
             assertSame(first, mounted)
             assertTrue(mounted.restored.value)
             assertEquals(19, mounted.pendingPage.value)
+            assertEquals(18, mounted.pendingSpreadPage.value)
             requested.value = "library"
         }
         compose.runOnIdle {
@@ -49,6 +51,10 @@ class PdfDocumentMountTest {
             assertNull(mounted.selectedBox.value)
             assertNull(mounted.password.value)
             assertEquals(5, mounted.pendingPage.value)
+            assertNull(mounted.pendingSpreadPage.value)
+            mounted.pendingSpreadPage.value = 6
+            first.pendingSpreadPage.value = null
+            assertEquals(6, mounted.pendingSpreadPage.value)
             assertFalse(mounted.ready.value)
             assertFalse(mounted.restored.value)
             assertEquals("box-a", first.selectedBox.value)
@@ -63,6 +69,7 @@ class PdfDocumentMountTest {
         }
         val first = compose.runOnIdle {
             mounted.pendingPage.value = 9
+            mounted.pendingSpreadPage.value = 8
             mounted.selectedBox.value = "box-a"
             mounted.ready.value = true
             mounted.restored.value = true
@@ -73,6 +80,7 @@ class PdfDocumentMountTest {
             assertNotSame(first, mounted)
             assertEquals("A", mounted.resolvedId.value)
             assertEquals(9, mounted.pendingPage.value)
+            assertNull(mounted.pendingSpreadPage.value)
             assertEquals("box-a", mounted.selectedBox.value)
             assertFalse(mounted.ready.value)
             assertFalse(mounted.restored.value)

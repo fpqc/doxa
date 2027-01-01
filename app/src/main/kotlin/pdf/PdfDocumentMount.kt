@@ -19,6 +19,8 @@ internal class PdfDocumentMount(
     val password: MutableState<String?>,
     val printBlocked: MutableState<Boolean>,
 ) {
+    // A spread switch can suspend while the pager lays out. Keep the target local to this mount.
+    val pendingSpreadPage = mutableStateOf<Int?>(null)
     val resolvedId = mutableStateOf(paneId)
     val ready = mutableStateOf(false)
     val restored = mutableStateOf(false)
