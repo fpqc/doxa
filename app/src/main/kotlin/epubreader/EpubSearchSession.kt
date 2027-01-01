@@ -125,7 +125,6 @@ internal class EpubSearchSession(
         val ticket = request
         queryJob?.join()
         if (ticket != request || failed) return
-        val selected = state.searchResults.getOrNull(state.currentSearchResultIndex)
         val next = try {
             layout.searchVisible(state.searchQuery)
         } catch (cancel: CancellationException) {
@@ -135,13 +134,15 @@ internal class EpubSearchSession(
             return
         }
         if (ticket != request || previous === lastLayout || lastLayout !== layout) return
+        // Back or another tap can change the selection while this same query reflows.
+        val selected = state.searchResults.getOrNull(state.currentSearchResultIndex)
         val index = next.indexOfFirst { hit ->
             selected != null && hit.locationInSource == selected.locationInSource &&
                 hit.sourceMatch?.offset == selected.sourceMatch?.offset
         }
         state.searchResults = next
         state.currentSearchResultIndex = index
-        mark = next.getOrNull(index)?.let { hit ->
+        mark = if (atOrigin) null else next.getOrNull(index)?.let { hit ->
             val match = hit.sourceMatch ?: return@let null
             EpubSearchMark(Locator(hit.locationInSource, match.block, match.character), match.length)
         }

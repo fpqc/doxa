@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import io.github.fpqc.doxa.paginatedreader.*
+import io.github.fpqc.doxa.epubreader.EpubSearchSession
 import io.github.fpqc.doxa.epubreader.searchVisible
 import io.github.fpqc.doxa.epubreader.AnnotationSession
 import io.github.fpqc.doxa.epubreader.AnnotationRecords
@@ -29,6 +30,9 @@ import io.github.fpqc.doxa.paginatedreader.data.locate
 import io.github.fpqc.doxa.paginatedreader.data.point
 import io.github.fpqc.doxa.paginatedreader.data.LayoutSources
 import io.github.fpqc.doxa.paginatedreader.data.CapturedPosition
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -141,6 +145,40 @@ class SourceBindingTest {
         session.attach(wide)
         assertEquals(kept.id, session.highlights.single().id)
         assertEquals(2, writes.size)
+    }
+
+    @Test fun reflowCannotUndoBackOrAChangedSearchSelection() = runBlocking {
+        val dir = temp.newFolder()
+        val cache = temp.newFolder()
+        File(dir, file.path).writeText("<p>Find one.</p><p>Find two.</p>")
+        fun layout(width: Int) = LayoutSources(cache, "return", input.copy(constraintsMaxWidth = width), dir)
+        val wide = layout(600)
+        val narrow = layout(300)
+        val hits = wide.searchVisible("find")
+        assertEquals(2, hits.size)
+        val search = EpubSearchSession(this) { hits }
+        search.refresh(wide)
+        search.open(ReaderLocator(chapterIndex = 0), null)
+        search.draft = "find"
+        search.submit()
+        yield()
+        search.select(0)
+        val change = launch(start = CoroutineStart.UNDISPATCHED) { search.refresh(narrow) }
+        search.select(1)
+        change.join()
+        assertEquals(1, search.state.currentSearchResultIndex)
+        val rewind = launch(start = CoroutineStart.UNDISPATCHED) { search.refresh(wide) }
+        assertEquals(EpubSearchSession.Exit.REWIND, search.leave(collapse = false, moved = true) { launch {} })
+        rewind.join()
+        assertTrue(search.atOrigin)
+        assertNull(search.mark)
+        val back = launch(start = CoroutineStart.UNDISPATCHED) { search.refresh(narrow) }
+        assertEquals(EpubSearchSession.Exit.LIST, search.leave(collapse = false, moved = false) { error("already returned") })
+        back.join()
+        assertTrue(search.state.showSearchResultsPanel)
+        assertEquals(-1, search.state.currentSearchResultIndex)
+        assertNull(search.mark)
+        search.close()
     }
 
     @Test fun searchKeepsSourceIdentityAcrossSectionsAndHiddenDuplicates() = runBlocking {
