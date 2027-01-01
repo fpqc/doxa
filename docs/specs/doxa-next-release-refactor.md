@@ -97,3 +97,23 @@ Local checks cover architecture, portability, shared and app tests, Android test
 1. **Annotation dock settling.** In `PdfViewerChromeBottomAndEditing`, drag start, preview, release, cancellation and the glide update pane-local placement. Check interaction with the text dock and saved placement. First characterize interruption during a second drag and rotation, then separate snap decisions from animation ownership.
 2. **Book opening.** In MainViewModel, trace request IDs and selected URIs across asynchronous open, restore and replacement. Existing completion guards reduce urgency. Test a late completion after a rapid switch before consolidating repeated checks.
 3. **EPUB bottom overlays.** Speech, media and auto-scroll have independent layout animations. Compare slider and marker reserves before sharing any padding policy. Keep playback ownership separate from visibility.
+
+### First follow-up pass
+
+| Slice | Earlier path | Owner and expiry | What changed |
+| --- | --- | --- | --- |
+| DOCK | Each drag wrote location, preview, offset, dragging and a separate glide. Two release callbacks also moved the opposite wheel. | One `PdfDockMotion` per tool per pane. A fresh drag interrupts its glide. Release or cancellation clears preview. Disposal cancels the composition scope. | `settleTo` 91 → 18 lines and `settleTextTo` 92 → 22. Hosts sample geometry and save placement. The largest new block is the 22-line drop calculation. |
+| OPEN · 9139f2d8 | Restore and recovery could enter the same session through separate checks. | MainViewModel checks the reader generation before handing off the open. | Late restore and replacement tests exercise the guard. Check asynchronous folder resolution before the handoff next. |
+| CHRM | The EPUB host calculated bottom page information twice. | Current chrome visibility and placement derive one reserve. No additional writer. | `EpubReaderHost` 4,136 → 4,124 lines. Only speech adds slider and marker height. Media and auto-scroll retain separate animation targets. |
+
+DOCK characterization `1f5ccd34` redirects a glide halfway through. The same test runs against the new owner alongside interruption, threshold and pane width coverage. `PdfViewerChromeBottomAndEditing` went from 905 to 777 lines, `PdfViewerChromeTts` from 934 to 789, setup from 1,144 to 1,127 and screen content from 3,388 to 3,384. The compiler-sensitive hosts still pass the pane carrier for other concerns. History is the next independent transition.
+
+PDFX-06 (`e0719117`) removed the unused native vector path. PDFX-07 uses PDFium’s visible page origin for annotations and raster overlays. A dimensions-only fallback could not represent a cropped page’s origin. Unedited exports still copy the original bytes. The rotated fixture checks both raw annotation points and rendered text.
+
+WSL passed 3,402 shared and 2,202 Android host tests, architecture, portability and Debug assembly. Pixel 8 Pro Test ticket 3822 passed six instrumented PDF tests including the crop case, mid-animation reversal and independent panes. Physical keyboard switching and full split-pane drags remain open.
+
+| Commit | Change |
+| --- | --- |
+| `8858dea3` | PDFX-07 |
+| `92f8a46f` | DOCK |
+| `61c77b1b` | CHRM |
