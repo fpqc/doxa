@@ -939,8 +939,18 @@ class RecentFilesRepository(
             recentFileDao.deleteFilePermanently(listOf(current.bookId))
             current
         } ?: return@withContext false
-        cleanupLocalBookArtifacts(removed, "cloud retirement")
+        cleanRetiredArtifacts(removed)
         true
+    }
+
+    // A fresh import may reuse this hash between the committed delete and cleanup.
+    // Fence ID-based files against reinsertion without unlinking anything before commit.
+    internal suspend fun cleanRetiredArtifacts(removed: RecentFileEntity) {
+        database.withTransaction {
+            if (recentFileDao.getFileByBookId(removed.bookId) == null) {
+                cleanupLocalBookArtifacts(removed, "cloud retirement")
+            }
+        }
     }
 
     override suspend fun deleteFilePermanently(bookIds: List<String>) = withContext(Dispatchers.IO) {

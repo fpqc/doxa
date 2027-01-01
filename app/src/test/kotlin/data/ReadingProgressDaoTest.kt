@@ -397,6 +397,28 @@ class ReadingProgressDaoTest {
     }
 
     @Test
+    fun delayedCleanupCannotEraseHighlightsFromAReimport() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val repository = RecentFilesRepository(context, db)
+        val retired = book()
+        books.insertOrUpdateFile(retired)
+        books.deleteFilePermanently(listOf(retired.bookId))
+        books.insertOrUpdateFile(retired)
+        val highlights = io.github.fpqc.doxa.pdf.data.PdfHighlightRepository(context)
+            .getFileForSync(retired.bookId)
+        try {
+            highlights.writeText("new highlights")
+            repository.cleanRetiredArtifacts(retired)
+            assertEquals("new highlights", highlights.readText())
+            books.deleteFilePermanently(listOf(retired.bookId))
+            repository.cleanRetiredArtifacts(retired)
+            check(!highlights.exists())
+        } finally {
+            highlights.delete()
+        }
+    }
+
+    @Test
     fun `deleting a book cascades to its progress row`() = runTest {
         books.insertOrUpdateFile(book())
         progress.upsert(progressEntity(chapter = 3, cfi = "/3/0:0", percent = 40f, timestamp = 3_000L))
