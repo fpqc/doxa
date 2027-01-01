@@ -391,9 +391,7 @@ import org.json.JSONObject
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -1148,22 +1146,7 @@ private fun PdfViewerScreenContent(
     var ttsHighlightData by remember { mutableStateOf<TtsHighlightData?>(null) }
     var isLoadingDocument by remember { mutableStateOf(true) }
 
-    val displayPageRatios by remember(pageAspectRatios, virtualPages) {
-        derivedStateOf {
-            if (virtualPages.isEmpty()) {
-                pageAspectRatios
-            } else {
-                virtualPages.map { vp ->
-                    when (vp) {
-                        is VirtualPage.PdfPage -> pageAspectRatios.getOrElse(vp.pdfIndex) { 1f }
-                        is VirtualPage.BlankPage -> {
-                            if (vp.height > 0) vp.width.toFloat() / vp.height.toFloat() else 1f
-                        }
-                    }
-                }
-            }
-        }
-    }
+    val displayPageRatios = remember { PdfDisplayRatios({ pageAspectRatios }, { virtualPages }) }
 
     fun displayPageToPdfPage(displayPageIndex: Int): Int? {
         // Read the live surface value instead of a composition-time snapshot: this
@@ -1577,36 +1560,6 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    val calculateSnappedPoint = remember(pageAspectRatios) {
-        { pageIndex: Int, currentPoint: PdfPoint, startPoint: PdfPoint? ->
-            if (startPoint == null) {
-                currentPoint
-            } else {
-                val aspectRatio = pageAspectRatios.getOrElse(pageIndex) { 1f }
-
-                val dx = (currentPoint.x - startPoint.x) * aspectRatio
-                val dy = (currentPoint.y - startPoint.y)
-
-                val angleRad = atan2(dy, dx)
-                val angleDeg = (angleRad * 180 / PI)
-                val absAngle = abs(angleDeg)
-
-                val threshold = 10.0
-
-                val isHorizontal = absAngle < threshold || abs(absAngle - 180.0) < threshold
-                val isVertical = abs(absAngle - 90.0) < threshold
-
-                if (isHorizontal) {
-                    currentPoint.copy(y = startPoint.y)
-                } else if (isVertical) {
-                    currentPoint.copy(x = startPoint.x)
-                } else {
-                    currentPoint
-                }
-            }
-        }
-    }
-
     val onDeletePage: () -> Unit = {
         coroutineScope.launch {
             val activeBookId = currentBookId ?: return@launch
@@ -1730,7 +1683,7 @@ private fun PdfViewerScreenContent(
     val insertTextBoxAtPage = { pageIndex: Int, centerXRel: Float, centerYRel: Float ->
         val newStyle = toolSettings.textStyle
 
-        val pageRatio = displayPageRatios.getOrElse(pageIndex) { 1f }
+        val pageRatio = displayPageRatios[pageIndex]
         val screenWidthPx = view.width.toFloat().takeIf { it > 0f } ?: with(density) { 360.dp.toPx() }
         val fontSizeNorm = pdfTextBoxFontSizeNorm(
             displayFontSizeSp = newStyle.fontSize,
@@ -2773,80 +2726,6 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    fun isAnnotationHit(
-        annotation: PdfAnnotation,
-        hitPoint: PdfPoint,
-        lastHitPoint: PdfPoint?,
-        pageAspectRatio: Float,
-        threshold: Float
-    ): Boolean {
-        if (annotation.points.isEmpty()) return false
-
-        val effectiveThreshold = threshold + (annotation.strokeWidth / 2f)
-        val thresholdSq = effectiveThreshold * effectiveThreshold
-
-        fun distSqToEraser(px: Float, pyScaled: Float): Float {
-            val e1x = hitPoint.x
-            val e1yScaled = hitPoint.y / pageAspectRatio
-            if (lastHitPoint == null) {
-                val dx = px - e1x
-                val dy = pyScaled - e1yScaled
-                return dx * dx + dy * dy
-            }
-            val e0x = lastHitPoint.x
-            val e0yScaled = lastHitPoint.y / pageAspectRatio
-
-            val ex = e1x - e0x
-            val ey = e1yScaled - e0yScaled
-            val segLenSq = (ex * ex + ey * ey)
-            if (segLenSq < 1e-8f) {
-                val dx = px - e1x
-                val dy = pyScaled - e1yScaled
-                return dx * dx + dy * dy
-            }
-            val t = ((px - e0x) * ex + (pyScaled - e0yScaled) * ey) / segLenSq
-            val tClamped = t.coerceIn(0f, 1f)
-            val closestX = e0x + ex * tClamped
-            val closestY = e0yScaled + ey * tClamped
-            val dx = px - closestX
-            val dy = pyScaled - closestY
-            return dx * dx + dy * dy
-        }
-
-        if (annotation.points.size == 1) {
-            val p = annotation.points[0]
-            return distSqToEraser(p.x, p.y / pageAspectRatio) < thresholdSq
-        }
-
-        for (i in 0 until annotation.points.size - 1) {
-            val a = annotation.points[i]
-            val b = annotation.points[i + 1]
-
-            val pax = (hitPoint.x - a.x)
-            val pay = (hitPoint.y - a.y) / pageAspectRatio
-            val bax = (b.x - a.x)
-            val bay = (b.y - a.y) / pageAspectRatio
-
-            val segmentLenSq = (bax * bax + bay * bay).coerceAtLeast(1e-6f)
-            val t = (pax * bax + pay * bay) / segmentLenSq
-            val tClamped = t.coerceIn(0f, 1f)
-
-            val closestX = bax * tClamped
-            val closestY = bay * tClamped
-
-            val distSq = (pax - closestX) * (pax - closestX) + (pay - closestY) * (pay - closestY)
-
-            if (distSq < thresholdSq) return true
-
-            if (lastHitPoint != null) {
-                if (distSqToEraser(a.x, a.y / pageAspectRatio) < thresholdSq) return true
-                if (distSqToEraser(b.x, b.y / pageAspectRatio) < thresholdSq) return true
-            }
-        }
-
-        return false
-    }
-
     fun startTts(
         pageToReadOverride: Int? = null,
         startCharIndex: Int? = null,
@@ -3805,7 +3684,6 @@ private fun PdfViewerScreenContent(
         surfaceState.currentActiveOffset = pdfViewerMutableValue({ currentActiveOffset }, { currentActiveOffset = it })
         surfaceState.showVerticalPageGap = pdfViewerMutableValue({ showVerticalPageGap }, { showVerticalPageGap = it })
         surfaceState.searchHighlightTarget = pdfViewerMutableValue({ searchHighlightTarget }, { searchHighlightTarget = it })
-        surfaceState.pageAspectRatios = pdfViewerMutableValue({ pageAspectRatios }, { pageAspectRatios = it })
         surfaceState.globalTextureTransparency = pdfViewerMutableValue({ globalTextureTransparency }, { globalTextureTransparency = it })
         surfaceState.excludeImages = pdfViewerMutableValue({ excludeImages }, { excludeImages = it })
         surfaceState.reverseColorMode = pdfViewerMutableValue({ reverseColorMode }, { reverseColorMode = it })
@@ -3874,7 +3752,6 @@ private fun PdfViewerScreenContent(
         surfaceState.requestShare = requestShare
         surfaceState.requestSaveCopy = requestSaveCopy
         surfaceState.onNavigateBack = onNavigateBack
-        surfaceState.calculateSnappedPoint = calculateSnappedPoint
         surfaceState.dynamicBeyondViewportPageCount = dynamicBeyondViewportPageCount
         surfaceState.visibleUserHighlightsByPage = visibleUserHighlightsByPage
         surfaceState.onDictionaryLookupStable = onDictionaryLookupStable
@@ -3919,9 +3796,6 @@ private fun PdfViewerScreenContent(
     }
 
     bindPdfViewerSurfaceChunk {
-        surfaceState.isAnnotationHit = { annotation: PdfAnnotation, hitPoint: PdfPoint, lastHitPoint: PdfPoint?, pageAspectRatio: Float, threshold: Float ->
-            isAnnotationHit(annotation, hitPoint, lastHitPoint, pageAspectRatio, threshold)
-        }
         surfaceState.navigateToPdfSearchResult = { result: SearchResult -> navigateToPdfSearchResult(result) }
     }
 
@@ -6104,7 +5978,6 @@ private class PdfViewerSurfaceState {
     lateinit var activeDocumentRenderKey: String
     var isHighlighterSnapEnabled: Boolean by androidx.compose.runtime.mutableStateOf(false)
     var isCurrentToolHighlighter: Boolean by androidx.compose.runtime.mutableStateOf(false)
-    lateinit var calculateSnappedPoint: (Int, PdfPoint, PdfPoint?) -> PdfPoint
     lateinit var isLoadingDocument: PdfViewerMutableValue<Boolean>
     lateinit var errorMessage: PdfViewerMutableValue<String?>
     lateinit var pdfDocument: PdfViewerMutableValue<ReaderDocument?>
@@ -6143,7 +6016,7 @@ private class PdfViewerSurfaceState {
     lateinit var drawingState: PdfDrawingState
     lateinit var persistInkAnnotationsNow: (Map<Int, List<PdfAnnotation>>, Collection<PdfAnnotation>, String) -> Job
     lateinit var selectedTextBoxId: PdfViewerMutableValue<String?>
-    lateinit var displayPageRatios: List<Float>
+    lateinit var displayPageRatios: PdfDisplayRatios
     lateinit var onHighlightAdd: (Int, Pair<Int, Int>, String, PdfHighlightColor, HighlightStyle) -> Unit
     lateinit var onHighlightUpdate: (String, PdfHighlightColor, HighlightStyle?) -> Unit
     lateinit var onHighlightDelete: (String) -> Unit
@@ -6164,7 +6037,6 @@ private class PdfViewerSurfaceState {
     var currentStrokeWidth: Float by androidx.compose.runtime.mutableStateOf(0f)
     var currentEraserStrokeWidth: Float by androidx.compose.runtime.mutableStateOf(0f)
     lateinit var erasedAnnotationsFromStroke: androidx.compose.runtime.snapshots.SnapshotStateMap<Int, MutableList<PdfAnnotation>>
-    lateinit var pageAspectRatios: PdfViewerMutableValue<List<Float>>
     lateinit var allAnnotations: PdfViewerMutableValue<Map<Int, List<PdfAnnotation>>>
     lateinit var lastEraserPoint: PdfViewerMutableValue<PdfPoint?>
     lateinit var inkSelection: PdfViewerMutableValue<PdfInkSelection>
@@ -6305,7 +6177,6 @@ private class PdfViewerSurfaceState {
     lateinit var detectSpeechBubblesForPage: PdfViewerSpeechBubbleDetector
     lateinit var stepJumpHistory: (PdfJumpStep) -> Unit
     lateinit var navigateToPdfPage: (Int, PdfNavigationReason) -> Unit
-    lateinit var isAnnotationHit: (PdfAnnotation, PdfPoint, PdfPoint?, Float, Float) -> Boolean
     lateinit var navigateToPdfSearchResult: (SearchResult) -> Unit
     lateinit var showBanner: PdfViewerBanner
     lateinit var aiDefinitionResult: PdfViewerMutableValue<AiDefinitionResult?>
@@ -6528,7 +6399,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
     val isHighlighterSnapEnabled = surfaceState.isHighlighterSnapEnabled
     val isCurrentToolHighlighter = surfaceState.isCurrentToolHighlighter
-    val calculateSnappedPoint = surfaceState.calculateSnappedPoint
     var isLoadingDocument by surfaceState.isLoadingDocument
     var errorMessage by surfaceState.errorMessage
     var pdfDocument by surfaceState.pdfDocument
@@ -6568,7 +6438,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val currentStrokeWidth = surfaceState.currentStrokeWidth
     val currentEraserStrokeWidth = surfaceState.currentEraserStrokeWidth
     val erasedAnnotationsFromStroke = surfaceState.erasedAnnotationsFromStroke
-    var pageAspectRatios by surfaceState.pageAspectRatios
     var allAnnotations by surfaceState.allAnnotations
     var lastEraserPoint by surfaceState.lastEraserPoint
     var inkSelection by surfaceState.inkSelection
@@ -6611,7 +6480,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val onSingleTapStable = surfaceState.onSingleTapStable
     val paginationDisplayPageForPagerPage = surfaceState.paginationDisplayPageForPagerPage
     val detectSpeechBubblesForPage = surfaceState.detectSpeechBubblesForPage
-    val isAnnotationHit = surfaceState.isAnnotationHit
     val boxConstraints = constraints
     LaunchedEffect(boxConstraints.maxWidth, boxConstraints.maxHeight) {
         pdfSplitZoomDiag(
@@ -6858,10 +6726,10 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                                 currentEraserStrokeWidthState
                                             )
 
-                                            val aspectRatio = pageAspectRatios.getOrElse(pageIndex) { 1f }
+                                            val aspectRatio = displayPageRatios[pageIndex]
                                             val existing = allAnnotations[pageIndex] ?: emptyList()
                                             val toRemove = existing.filter {
-                                                isAnnotationHit(it, point, lastEraserPoint, aspectRatio, eraserStrokeWidth)
+                                                pdfAnnotationHit(it, point, lastEraserPoint, aspectRatio, eraserStrokeWidth)
                                             }
                                             if (toRemove.isNotEmpty()) {
                                                 val batch =
@@ -6895,7 +6763,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
 
                         // ---- Ink selection editing ops (SELECT tool) ----
                         fun selectionAspectFor(pageIndex: Int): Float =
-                            displayPageRatios.getOrElse(pageIndex) { 1f }
+                            displayPageRatios[pageIndex]
 
                         fun currentSelectedAnnotations(): List<PdfAnnotation> {
                             val page = inkSelection.pageIndex ?: return emptyList()
@@ -7139,7 +7007,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                             Triple(color, thickness, hasHighlighter)
                         }
 
-                        val onDrawStable = remember(isHighlighterSnapEnabled, isCurrentToolHighlighter, calculateSnappedPoint) {
+                        val onDrawStable = remember(isHighlighterSnapEnabled, isCurrentToolHighlighter, displayPageRatios) {
                             { pageIndex: Int, point: PdfPoint, isEraserOverride: Boolean ->
                                 val effectiveTool = if (isEraserOverride) InkType.ERASER else currentSelectedTool
                                 if (effectiveTool == InkType.SELECT) {
@@ -7150,10 +7018,10 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                         currentStrokeWidthState,
                                         currentEraserStrokeWidthState
                                     )
-                                    val aspectRatio = pageAspectRatios.getOrElse(pageIndex) { 1f }
+                                    val aspectRatio = displayPageRatios[pageIndex]
                                     val existing = allAnnotations[pageIndex] ?: emptyList()
                                     val toRemove = existing.filter {
-                                        isAnnotationHit(it, point, lastEraserPoint, aspectRatio, eraserStrokeWidth)
+                                        pdfAnnotationHit(it, point, lastEraserPoint, aspectRatio, eraserStrokeWidth)
                                     }
                                     lastEraserPoint = point
                                     if (toRemove.isNotEmpty()) {
@@ -7170,7 +7038,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                 } else {
                                     if (currentIsHighlighter && currentSnapEnabled) {
                                         val startPoint = drawingState.currentAnnotation?.points?.firstOrNull()
-                                        val effectivePoint = calculateSnappedPoint(pageIndex, point, startPoint)
+                                        val effectivePoint = displayPageRatios.snap(pageIndex, point, startPoint)
                                         drawingState.updateDrag(resolveInkPointTimestamp(effectivePoint))
                                     } else {
                                         drawingState.onDraw(resolveInkPointTimestamp(point))
@@ -7194,9 +7062,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                             }
                             val bookmarksHolder =
                                 remember(bookmarks) { StableHolder(bookmarks) }
-                            val ratiosHolder = remember(displayPageRatios) {
-                                StableHolder(displayPageRatios)
-                            }
+                            val ratios = displayPageRatios.values
+                            val ratiosHolder = remember(ratios) { StableHolder(ratios) }
 
                             PdfVerticalReader(
                                 state = verticalReaderState,
@@ -9408,7 +9275,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             derivedStateOf {
                 val box = textBoxes.find { it.id == selectedTextBoxId }
                 if (box != null) {
-                    val pageRatio = displayPageRatios.getOrElse(box.pageIndex) { 1f }
+                    val pageRatio = displayPageRatios[box.pageIndex]
                     val estimatedPageHeightPx = if (pageRatio > 0) boxMaxWidthFloat / pageRatio else boxMaxWidthFloat
 
                     val fontSizePx = box.fontSize * estimatedPageHeightPx
@@ -9503,7 +9370,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                                 controller.pageLayouts,
                                             ) { pageIndex ->
                                                 val canvasWidthPx = boxMaxWidthFloat.toInt().coerceAtLeast(1)
-                                                val ratio = displayPageRatios.getOrElse(pageIndex) { 1f }
+                                                val ratio = displayPageRatios[pageIndex]
                                                 val canvasHeightPx = (if (ratio > 0) boxMaxWidthFloat / ratio else boxMaxWidthFloat)
                                                     .toInt().coerceAtLeast(1)
                                                 IntSize(canvasWidthPx, canvasHeightPx)
@@ -9772,7 +9639,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                         val idx = textBoxes.indexOfFirst { it.id == selectedTextBoxId }
                         if (idx != -1) {
                             val old = textBoxes[idx]
-                            val pageRatio = displayPageRatios.getOrElse(old.pageIndex) { 1f }
+                            val pageRatio = displayPageRatios[old.pageIndex]
                             val estimatedPageHeightPx = if (pageRatio > 0) boxMaxWidthFloat / pageRatio else boxMaxWidthFloat
 
                             val newFontSizePx = with(currentDensity) { newStyle.fontSize.toPx() }
@@ -10078,7 +9945,6 @@ private fun PdfViewerPaginationPage(
     val currentPage = surfaceState.currentPage
     val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
     val isHighlighterSnapEnabled = surfaceState.isHighlighterSnapEnabled
-    val calculateSnappedPoint = surfaceState.calculateSnappedPoint
     var pdfDocument by surfaceState.pdfDocument
     var totalPages by surfaceState.totalPages
     var tapToNavigateEnabled by surfaceState.tapToNavigateEnabled
@@ -10118,7 +9984,6 @@ private fun PdfViewerPaginationPage(
     val currentStrokeWidth = surfaceState.currentStrokeWidth
     val currentEraserStrokeWidth = surfaceState.currentEraserStrokeWidth
     val erasedAnnotationsFromStroke = surfaceState.erasedAnnotationsFromStroke
-    var pageAspectRatios by surfaceState.pageAspectRatios
     var allAnnotations by surfaceState.allAnnotations
     var lastEraserPoint by surfaceState.lastEraserPoint
     val currentIsHighlighter = surfaceState.currentIsHighlighter
@@ -10153,7 +10018,6 @@ private fun PdfViewerPaginationPage(
     val animatePaginationToDisplayPage = surfaceState.animatePaginationToDisplayPage
     val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
     val detectSpeechBubblesForPage = surfaceState.detectSpeechBubblesForPage
-    val isAnnotationHit = surfaceState.isAnnotationHit
     val onPaginationPreSingleTap: (Offset, Float) -> Boolean = { tapOffset, pageLeft ->
         val canTurnPagesByTap = tapToNavigateEnabled &&
             !pdfInkOwnsPageGesture(isDrawingActive, selectedTool) &&
@@ -10703,7 +10567,7 @@ private fun PdfViewerPaginationPage(
         spreadPageIndices.forEach { pageIndex ->
             key(pageIndex) {
                 val spreadPageWidth = if (spreadPageCount > 1) {
-                    val pageAspectRatio = displayPageRatios.getOrElse(pageIndex) { 1f }
+                    val pageAspectRatio = displayPageRatios[pageIndex]
                     with(density) {
                         pdfSpreadPageSlotWidth(
                             containerWidth = boxMaxWidthFloat,
@@ -10724,7 +10588,7 @@ private fun PdfViewerPaginationPage(
                     pdfPaginationTurnSheetSize(
                         availableWidth = spreadPageWidth,
                         availableHeight = with(density) { boxMaxHeightFloat.toDp() },
-                        aspectRatio = displayPageRatios.getOrElse(pageIndex) { 1f },
+                        aspectRatio = displayPageRatios[pageIndex],
                     )
                 } else {
                     null
@@ -10755,7 +10619,6 @@ private fun PdfViewerPaginationPage(
     )
     val currentIsHighlighterState by rememberUpdatedState(currentIsHighlighter)
     val currentSnapEnabledState by rememberUpdatedState(currentSnapEnabled)
-    val currentCalculateSnappedPoint by rememberUpdatedState(calculateSnappedPoint)
 
     @Suppress("ControlFlowWithEmptyBody") val onDrawPagination =
         remember(pageIndex) {
@@ -10768,10 +10631,10 @@ private fun PdfViewerPaginationPage(
                         currentStrokeWidthState,
                         currentEraserStrokeWidthState
                     )
-                    val aspectRatio = pageAspectRatios.getOrElse(pageIndex) { 1f }
+                    val aspectRatio = displayPageRatios[pageIndex]
                     val existing = allAnnotations[pageIndex] ?: emptyList()
                     val toRemove = existing.filter {
-                        isAnnotationHit(it, point, lastEraserPoint, aspectRatio, eraserStrokeWidth)
+                        pdfAnnotationHit(it, point, lastEraserPoint, aspectRatio, eraserStrokeWidth)
                     }
                     lastEraserPoint = point
                     if (toRemove.isNotEmpty()) {
@@ -10791,7 +10654,7 @@ private fun PdfViewerPaginationPage(
                 } else {
                     if (currentIsHighlighterState && currentSnapEnabledState) {
                         val startPoint = drawingState.currentAnnotation?.points?.firstOrNull()
-                        val effectivePoint = currentCalculateSnappedPoint(pageIndex, point, startPoint)
+                        val effectivePoint = displayPageRatios.snap(pageIndex, point, startPoint)
                         drawingState.updateDrag(resolveInkPointTimestamp(effectivePoint))
                     } else {
                         drawingState.onDraw(resolveInkPointTimestamp(point))
@@ -10816,10 +10679,10 @@ private fun PdfViewerPaginationPage(
                             currentStrokeWidthState,
                             currentEraserStrokeWidthState
                         )
-                        val aspectRatio = pageAspectRatios.getOrElse(pageIndex) { 1f }
+                        val aspectRatio = displayPageRatios[pageIndex]
                         val existing = allAnnotations[pageIndex] ?: emptyList()
                         val toRemove = existing.filter {
-                            isAnnotationHit(it, point, lastEraserPoint, aspectRatio, eraserStrokeWidth)
+                            pdfAnnotationHit(it, point, lastEraserPoint, aspectRatio, eraserStrokeWidth)
                         }
                         if (toRemove.isNotEmpty()) {
                             val batch =
@@ -10921,7 +10784,7 @@ private fun PdfViewerPaginationPage(
                         containerHeight = boxMaxHeightFloat,
                         pageGap = spreadPageGapPx,
                         spreadPageCount = spreadPageCount,
-                        pageAspectRatio = displayPageRatios.getOrElse(displayIndex) { 1f }
+                        pageAspectRatio = displayPageRatios[displayIndex]
                     )
                 }
                 val contentLeft = (
@@ -11145,7 +11008,7 @@ private fun PdfViewerPaginationPage(
         draggingBoxId = paginationDraggingBoxId,
         onTextBoxDragStart = { box, _, _ ->
             Timber.tag("PdfTextBoxDebug").d("Pagination onTextBoxDragStart [ID: ${box.id}] initialized")
-            val pageAspectRatio = displayPageRatios.getOrElse(pageIndex) { 1f }
+            val pageAspectRatio = displayPageRatios[pageIndex]
 
             val containerWidthPx = paginationPageState.boxMaxWidth
             val containerHeightPx = paginationPageState.boxMaxHeight
@@ -11220,12 +11083,7 @@ private fun PdfViewerPaginationPage(
                     } else {
                         currentSpreadPageIndices.firstOrNull() ?: currentPaginationDisplayPage()
                     }
-                    val targetVirtualPage = virtualPages.getOrNull(targetPage)
-                    val pageAspectRatio = if (targetVirtualPage is VirtualPage.BlankPage) {
-                        if (targetVirtualPage.height > 0) targetVirtualPage.width.toFloat() / targetVirtualPage.height.toFloat() else 1f
-                    } else {
-                        displayPageRatios.getOrElse(targetPage) { 1f }
-                    }
+                    val pageAspectRatio = displayPageRatios[targetPage]
 
                     val containerWidthPx = paginationPageState.boxMaxWidth
                     val containerHeightPx = paginationPageState.boxMaxHeight
