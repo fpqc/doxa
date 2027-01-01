@@ -439,7 +439,7 @@ internal fun PdfVerticalReader(
     onPaletteClick: () -> Unit = {},
     lockedState: Triple<Float, Float, Float>? = null,
     onZoomAndPanChanged: ((Float, Offset) -> Unit)? = null,
-    resetZoomTrigger: Long = 0L,
+    zoomResets: PdfZoomResets? = null,
     isBubbleZoomModeActive: Boolean = false,
     showPageGap: Boolean = true,
     showPageNumberOverlay: Boolean = true,
@@ -1093,51 +1093,46 @@ internal fun PdfVerticalReader(
             panYAnimatable.updateBounds(lowerBound = minPanY, upperBound = safeHeaderHeight)
         }
 
-        LaunchedEffect(resetZoomTrigger) {
-            if (resetZoomTrigger != 0L && cameraZoom > fitZoom && !isScrollLocked) {
-                pdfSplitZoomDiag(
-                    "vert.resetZoomTrigger zoom=${cameraZoom.diagF()} -> fit=${fitZoom.diagF()} " +
-                        "trigger=$resetZoomTrigger"
+        PdfZoomResetEffect(zoomResets, documentKey, pdfDocument.item, screenWidth, screenHeight, fitZoom, isScrollLocked) {
+            if (needsPdfZoomReset(cameraZoom, fitZoom, isScrollLocked)) {
+                pdfSplitZoomDiag("vert.resetZoomTrigger zoom=${cameraZoom.diagF()} -> fit=${fitZoom.diagF()}")
+                zoomAnimatable.stop()
+                panXAnimatable.stop()
+                panYAnimatable.stop()
+
+                val startZoom = cameraZoom
+                val startPanX = cameraPanX
+                val startPanY = cameraPanY
+
+                val pivotScreenX = screenWidth / 2f
+                val pivotScreenY = screenHeight / 2f
+
+                val pivotContentX = (pivotScreenX - startPanX) / startZoom
+                val pivotContentY = (pivotScreenY - startPanY) / startZoom
+
+                val rawNextPanX = pivotScreenX - (pivotContentX * fitZoom)
+                val rawNextPanY = pivotScreenY - (pivotContentY * fitZoom)
+
+                val (finalZoom, finalX, finalY) = clampCamera(fitZoom, rawNextPanX, rawNextPanY)
+
+                panXAnimatable.updateBounds(
+                    lowerBound = minOf(finitePdfZoomValue(panXAnimatable.lowerBound ?: finalX, finalX), finalX, finitePdfZoomValue(startPanX, finalX)),
+                    upperBound = maxOf(finitePdfZoomValue(panXAnimatable.upperBound ?: finalX, finalX), finalX, finitePdfZoomValue(startPanX, finalX))
                 )
-                scope.launch {
-                    zoomAnimatable.stop()
-                    panXAnimatable.stop()
-                    panYAnimatable.stop()
+                panYAnimatable.updateBounds(
+                    lowerBound = minOf(finitePdfZoomValue(panYAnimatable.lowerBound ?: finalY, finalY), finalY, finitePdfZoomValue(startPanY, finalY)),
+                    upperBound = maxOf(finitePdfZoomValue(panYAnimatable.upperBound ?: finalY, finalY), finalY, finitePdfZoomValue(startPanY, finalY))
+                )
 
-                    val startZoom = cameraZoom
-                    val startPanX = cameraPanX
-                    val startPanY = cameraPanY
-
-                    val pivotScreenX = screenWidth / 2f
-                    val pivotScreenY = screenHeight / 2f
-
-                    val pivotContentX = (pivotScreenX - startPanX) / startZoom
-                    val pivotContentY = (pivotScreenY - startPanY) / startZoom
-
-                    val rawNextPanX = pivotScreenX - (pivotContentX * fitZoom)
-                    val rawNextPanY = pivotScreenY - (pivotContentY * fitZoom)
-
-                    val (finalZoom, finalX, finalY) = clampCamera(fitZoom, rawNextPanX, rawNextPanY)
-
-                    panXAnimatable.updateBounds(
-                        lowerBound = minOf(finitePdfZoomValue(panXAnimatable.lowerBound ?: finalX, finalX), finalX, finitePdfZoomValue(startPanX, finalX)),
-                        upperBound = maxOf(finitePdfZoomValue(panXAnimatable.upperBound ?: finalX, finalX), finalX, finitePdfZoomValue(startPanX, finalX))
-                    )
-                    panYAnimatable.updateBounds(
-                        lowerBound = minOf(finitePdfZoomValue(panYAnimatable.lowerBound ?: finalY, finalY), finalY, finitePdfZoomValue(startPanY, finalY)),
-                        upperBound = maxOf(finitePdfZoomValue(panYAnimatable.upperBound ?: finalY, finalY), finalY, finitePdfZoomValue(startPanY, finalY))
-                    )
-
-                    coroutineScope {
-                        launch { zoomAnimatable.animateTo(finalZoom, animationSpec = tween(400, easing = FastOutSlowInEasing)) }
-                        launch { panXAnimatable.animateTo(finalX, animationSpec = tween(400, easing = FastOutSlowInEasing)) }
-                        launch { panYAnimatable.animateTo(finalY, animationSpec = tween(400, easing = FastOutSlowInEasing)) }
-                    }
-
-                    onZoomChange(cameraZoom)
-
-                    updatePanBoundsForZoom(finalZoom)
+                coroutineScope {
+                    launch { zoomAnimatable.animateTo(finalZoom, animationSpec = tween(400, easing = FastOutSlowInEasing)) }
+                    launch { panXAnimatable.animateTo(finalX, animationSpec = tween(400, easing = FastOutSlowInEasing)) }
+                    launch { panYAnimatable.animateTo(finalY, animationSpec = tween(400, easing = FastOutSlowInEasing)) }
                 }
+
+                onZoomChange(cameraZoom)
+
+                updatePanBoundsForZoom(finalZoom)
             }
         }
 

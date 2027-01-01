@@ -1150,8 +1150,6 @@ private fun PdfViewerScreenContent(
     var ttsHighlightData by remember { mutableStateOf<TtsHighlightData?>(null) }
     var isLoadingDocument by remember { mutableStateOf(true) }
 
-    var resetZoomTrigger by remember { mutableLongStateOf(0L) }
-
     val displayPageRatios by remember(pageAspectRatios, virtualPages) {
         derivedStateOf {
             if (virtualPages.isEmpty()) {
@@ -3466,17 +3464,18 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    LaunchedEffect(resetZoomTrigger) {
+    PdfZoomResetEffect(
+        if (displayMode == DisplayMode.PAGINATION && PdfSpreadLayout.isTwoPageSpreadEnabled(pdfSpreadSettings))
+            surfaceState.zoomResets else null,
+        pdfDocument, pagerState, currentPage, totalDisplayPages, isScrollLocked,
+    ) {
         if (
-            resetZoomTrigger != 0L &&
-            displayMode == DisplayMode.PAGINATION &&
-            PdfSpreadLayout.visiblePageIndices(currentPage, totalDisplayPages, pdfSpreadSettings).size > 1 &&
-            currentActiveScale > 1f &&
-            !isScrollLocked
+            needsPdfZoomReset(currentActiveScale, 1f, isScrollLocked) &&
+            PdfSpreadLayout.visiblePageIndices(currentPage, totalDisplayPages, pdfSpreadSettings).size > 1
         ) {
             pdfSplitZoomDiag(
                 "pag.resetZoomTrigger $currentDiagPaneContext from=${currentActiveScale.diagF()} " +
-                    "page=$currentPage trigger=$resetZoomTrigger"
+                    "page=$currentPage"
             )
             val startScale = currentActiveScale
             val startOffset = currentActiveOffset
@@ -3821,7 +3820,6 @@ private fun PdfViewerScreenContent(
         surfaceState.searchHighlightMode = pdfViewerMutableValue({ searchHighlightMode }, { searchHighlightMode = it })
         surfaceState.showAllTextHighlights = pdfViewerMutableValue({ showAllTextHighlights }, { showAllTextHighlights = it })
         surfaceState.showPageNumberOverlay = pdfViewerMutableValue({ showPageNumberOverlay }, { showPageNumberOverlay = it })
-        surfaceState.resetZoomTrigger = pdfViewerMutableValue({ resetZoomTrigger }, { resetZoomTrigger = it })
         surfaceState.lockedState = pdfViewerMutableValue({ lockedState }, { lockedState = it })
         surfaceState.clickedLinkUrl = pdfViewerMutableValue({ clickedLinkUrl }, { clickedLinkUrl = it })
         surfaceState.poppedUpPanelBitmap = pdfViewerMutableValue({ poppedUpPanelBitmap }, { poppedUpPanelBitmap = it })
@@ -6233,7 +6231,7 @@ private class PdfViewerSurfaceState {
     lateinit var showAllTextHighlights: PdfViewerMutableValue<Boolean>
     lateinit var showPageNumberOverlay: PdfViewerMutableValue<Boolean>
     val selectionDismissal = PdfSelectionDismissal()
-    lateinit var resetZoomTrigger: PdfViewerMutableValue<Long>
+    val zoomResets = PdfZoomResets()
     lateinit var lockedState: PdfViewerMutableValue<Triple<Float, Float, Float>?>
     lateinit var isStylusOnlyMode: PdfViewerMutableValue<Boolean>
     lateinit var isAutoScrollPlaying: PdfViewerMutableValue<Boolean>
@@ -6636,7 +6634,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     var searchHighlightMode by surfaceState.searchHighlightMode
     var showAllTextHighlights by surfaceState.showAllTextHighlights
     var showPageNumberOverlay by surfaceState.showPageNumberOverlay
-    var resetZoomTrigger by surfaceState.resetZoomTrigger
     var lockedState by surfaceState.lockedState
     var isStylusOnlyMode by surfaceState.isStylusOnlyMode
     var isAutoScrollPlaying by surfaceState.isAutoScrollPlaying
@@ -7436,7 +7433,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                     currentActiveScale = newScale
                                     currentActiveOffset = newOffset
                                 },
-                                resetZoomTrigger = resetZoomTrigger,
+                                zoomResets = surfaceState.zoomResets,
                                 isBubbleZoomModeActive = isBubbleZoomModeActive,
                                 onDetectBubbles = { sourcePageIndex, bitmap ->
                                     detectSpeechBubblesForPage(sourcePageIndex, bitmap)
@@ -9310,7 +9307,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val selectedTextBoxId by surfaceState.selectedTextBoxId
         val displayPageRatios = surfaceState.displayPageRatios
         var ttsDisplayPageIndex by surfaceState.ttsDisplayPageIndex
-        var resetZoomTrigger by surfaceState.resetZoomTrigger
         var isAutoScrollPlaying by surfaceState.isAutoScrollPlaying
         var isAutoScrollTempPaused by surfaceState.isAutoScrollTempPaused
         var autoScrollSpeed by surfaceState.autoScrollSpeed
@@ -9383,9 +9379,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     ) {
         ZoomPercentageIndicator(
             percentage = zoomIndicatorPercentage,
-            onResetZoomClick = {
-                resetZoomTrigger = System.currentTimeMillis()
-            }
+            onResetZoomClick = surfaceState.zoomResets::request
         )
     }
 
@@ -10187,7 +10181,6 @@ private fun PdfViewerPaginationPage(
     var searchHighlightMode by surfaceState.searchHighlightMode
     var showAllTextHighlights by surfaceState.showAllTextHighlights
     var showPageNumberOverlay by surfaceState.showPageNumberOverlay
-    var resetZoomTrigger by surfaceState.resetZoomTrigger
     var lockedState by surfaceState.lockedState
     var isStylusOnlyMode by surfaceState.isStylusOnlyMode
     var isAutoScrollPlaying by surfaceState.isAutoScrollPlaying
@@ -11065,7 +11058,7 @@ private fun PdfViewerPaginationPage(
             { 1f }
         },
         selectionDismissal = surfaceState.selectionDismissal,
-        resetZoomTrigger = if (useSharedSpreadZoom) 0L else resetZoomTrigger,
+        zoomResets = if (useSharedSpreadZoom) null else surfaceState.zoomResets,
         pageAnnotations = pageAnnotationsProvider,
         drawingState = drawingState,
         onDrawStart = onDrawStartPagination,

@@ -284,7 +284,7 @@ internal fun PdfPageComposable(
     isVerticalScroll: Boolean = false,
     showPageNumberOverlay: Boolean = true,
     visualScaleProvider: () -> Float = { 1f },
-    resetZoomTrigger: Long = 0L,
+    zoomResets: PdfZoomResets? = null,
     onTtsHighlightCenterCalculated: ((Float) -> Unit)? = null,
     onSearchHighlightCenterCalculated: ((Float) -> Unit)? = null,
     activeTheme: ReaderTheme = ReaderTheme("no_theme", "No Theme", Color.Unspecified, Color.Unspecified, false),
@@ -1779,31 +1779,30 @@ internal fun PdfPageComposable(
         }
     }
 
-    LaunchedEffect(resetZoomTrigger) {
-        if (resetZoomTrigger != 0L && scale > 1f && isZoomEnabled && !isVerticalScroll && !isScrollLocked) {
-            pdfSplitZoomDiag(
-                "page.resetZoomTrigger page=$pageIndex from=${scale.diagF()} trigger=$resetZoomTrigger"
-            )
-            coroutineScope.launch {
-                val startScale = scale
-                val startOffset = offset
-                Animatable(0f).animateTo(
-                    1f, animationSpec = tween(durationMillis = 300)
-                ) {
-                    val progress = value
-                    scale = androidx.compose.ui.util.lerp(
-                        startScale, 1f, progress
-                    )
-                    offset = androidx.compose.ui.geometry.lerp(
-                        startOffset, Offset.Zero, progress
-                    )
-                    onScaleChanged(scale)
-                }
-                if (scale <= 1.05f) {
-                    scale = 1f
-                    offset = Offset.Zero
-                    onScaleChanged(scale)
-                }
+    PdfZoomResetEffect(
+        if (isZoomEnabled && !isVerticalScroll) zoomResets else null,
+        pdfDocumentItem, targetPageId, zoomResetViewport, isScrollLocked,
+    ) {
+        if (needsPdfZoomReset(scale, 1f, isScrollLocked)) {
+            pdfSplitZoomDiag("page.resetZoomTrigger page=$pageIndex from=${scale.diagF()}")
+            val startScale = scale
+            val startOffset = offset
+            Animatable(0f).animateTo(
+                1f, animationSpec = tween(durationMillis = 300)
+            ) {
+                val progress = value
+                scale = androidx.compose.ui.util.lerp(
+                    startScale, 1f, progress
+                )
+                offset = androidx.compose.ui.geometry.lerp(
+                    startOffset, Offset.Zero, progress
+                )
+                onScaleChanged(scale)
+            }
+            if (scale <= 1.05f) {
+                scale = 1f
+                offset = Offset.Zero
+                onScaleChanged(scale)
             }
         }
     }
