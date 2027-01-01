@@ -48,8 +48,8 @@ internal fun parseTranscriptElements(html: String): TranscriptElement {
     for (token in sharedEpubXmlTokens(html)) {
         if (token.start > cursor) {
             val raw = html.substring(cursor, token.start)
-            // Whitespace-only runs between inline elements are word separators, not
             // Preserve whitespace between inline elements for transcript matching.
+            val parent = stack.last()
             if (raw.isNotBlank() || parent.localName !in SharedEpubBlockTags) {
                 parent.children += TranscriptText(raw.decodeEpubEntities())
             }
