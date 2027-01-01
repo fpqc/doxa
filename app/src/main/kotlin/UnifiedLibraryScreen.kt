@@ -114,7 +114,7 @@ internal fun ShelfDraftLifetime(
     }
 }
 
-/** Android-only successor experiment for the separate Home and Library destinations. */
+/** Android library, shelves, listening and import destinations. */
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -137,7 +137,6 @@ fun UnifiedLibraryScreen(
     val downloadedBookIds = remember(catalog) { catalog?.downloadedIds().orEmpty() }
     var storage by rememberSaveable { mutableStateOf<LibraryTransfer?>(null) }
     if (sftp != null) SftpDialogs(sftp)
-    val audiobookImporter = remember(context) { AudiobookImporter(context.applicationContext) }
     val importedAudiobooks by remember(context) { AppDatabase.getDatabase(context).audiobookDao().observeAll() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val bookTtsProgress by remember(context) { AppDatabase.getDatabase(context).bookTtsListeningProgressDao().observeAll() }
@@ -204,114 +203,9 @@ fun UnifiedLibraryScreen(
         cloudSyncEnabled = false,
         foldersWithLocalSyncEnabled = uiState.syncedFolders.map { it.localSyncEnabled },
     )
-    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        uri?.let(viewModel.folders::addSyncedFolder)
-    }
-
-    fun importAudiobooks(uris: List<Uri> = emptyList(), folder: Uri? = null) {
-        if (uris.isEmpty() && folder == null) return
-        scope.launch {
-            val results = runCatching {
-                if (folder != null) {
-                    audiobookImporter.importFolder(
-                        treeUri = folder,
-                        roleConvention = io.github.fpqc.doxa.shared.SharedAudiobookTagRoleConvention.STANDARD,
-                    )
-                } else {
-                    audiobookImporter.importAll(
-                        uris = uris,
-                        roleConvention = io.github.fpqc.doxa.shared.SharedAudiobookTagRoleConvention.STANDARD,
-                    )
-                }
-            }.getOrElse { listOf(Result.failure(it)) }
-            val imported = results.count { it.isSuccess }
-            val failures = results.count { it.isFailure }
-            when {
-                imported > 0 && failures > 0 -> viewModel.showBanner(
-                    context.resources.getQuantityString(
-                        R.plurals.listen_audiobooks_imported_partial,
-                        imported,
-                        imported,
-                        failures,
-                    )
-                )
-                imported > 0 -> viewModel.showBanner(
-                    context.resources.getQuantityString(
-                        R.plurals.listen_audiobooks_imported,
-                        imported,
-                        imported,
-                    )
-                )
-                results.isEmpty() -> viewModel.showBanner(
-                    context.getString(R.string.audiobooks_no_files_found)
-                )
-                else -> {
-                    val error = results.firstNotNullOfOrNull { it.exceptionOrNull() }
-                    val duplicateOnly = results.all { result ->
-                        result.exceptionOrNull()?.message
-                            ?.contains("already in Listen", ignoreCase = true) == true
-                    }
-                    viewModel.showBanner(
-                        message = error?.message?.takeIf(String::isNotBlank)
-                            ?: context.getString(R.string.audiobooks_import_failed),
-                        isError = !duplicateOnly,
-                    )
-                }
-            }
-        }
-    }
-
-    val audiobookMultiplePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        importAudiobooks(uris)
-    }
-    val audiobookFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        uri?.let { importAudiobooks(folder = it) }
-    }
-    val homeImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        scope.launch {
-            val (audioUris, readerUris) = classifyHomeDocuments(uris) { isAudiobookImportUri(context, it) }
-            if (audioUris.isNotEmpty()) importAudiobooks(audioUris)
-            if (readerUris.isNotEmpty()) viewModel.onFilesSelected(readerUris)
-        }
-    }
+    val imports = rememberLibraryImports(viewModel, uiState.useStrictFileFilter)
     val originals = libraryViewModel<LibraryOriginalPicker>()
-    originals.pending?.let { request ->
-        val registry = checkNotNull(LocalActivityResultRegistryOwner.current).activityResultRegistry
-        DisposableEffect(registry, originals, request) {
-            val launcher = originals.bind(registry, request, save = { source, destination ->
-                val uri = source.item.uriString
-                val client = sftp?.client
-                when {
-                    uri != null -> viewModel.saveOriginalFile(uri.toUri(), destination)
-                    client != null && source.stillMatches(client.record(source.item.bookId)?.scope) ->
-                        client.export(source.item, destination)
-                    else -> viewModel.showBanner(
-                        context.getString(R.string.cl_lib_library_access_changed_review_the_current_permission_and),
-                        isError = true,
-                    )
-                }
-            }, failed = { error ->
-                val message = if (error is ActivityNotFoundException) {
-                    context.getString(R.string.document_picker_unavailable)
-                } else {
-                    context.getString(R.string.error_saving_file, error.localizedMessage.orEmpty())
-                }
-                viewModel.showBanner(message, isError = true)
-            })
-            onDispose { launcher.unregister() }
-        }
-    }
-    LibraryAnnotationPicker(viewModel)
-
-    fun launchDocumentPicker(launch: () -> Unit) {
-        try {
-            launch()
-        } catch (_: ActivityNotFoundException) {
-            viewModel.showBanner(context.getString(R.string.document_picker_unavailable), isError = true)
-        }
-    }
-
+    LibraryExports(viewModel, originals)
     fun shareOriginal(item: RecentFileItem) {
         val sourceUri = item.uriString?.toUri() ?: return
         if (!item.canExportOriginalFile()) return
@@ -475,13 +369,6 @@ fun UnifiedLibraryScreen(
         ) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 val sectionStates = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
-                val importBooks: () -> Unit = {
-                    launchDocumentPicker {
-                        homeImportPicker.launch(
-                            libraryImportMimeTypes(uiState.useStrictFileFilter, audiobooksOnly = false)
-                        )
-                    }
-                }
                 io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedScaffold(
                     section = section,
                     showingShelf = isViewingShelf,
@@ -489,7 +376,7 @@ fun UnifiedLibraryScreen(
                     addAudiobookDescription = stringResource(R.string.listen_add),
                     newShelfLabel = stringResource(R.string.fab_new_shelf),
                     showFloatingActionButton = selectedItems.isEmpty(),
-                    onImport = importBooks,
+                    onImport = imports::books,
                     onAddAudiobook = { showAudiobookAddSheet = true },
                     onNewShelf = viewModel.shelves::showCreateShelfDialog,
                     canPullToSync = (canPullToSync || sftp?.remote?.state != null) && !cloudLibraryDemo.enabled,
@@ -826,7 +713,7 @@ fun UnifiedLibraryScreen(
                                     folders = uiState.syncedFolders,
                                     allRecentFiles = uiState.rawLibraryFiles,
                                     isLoading = uiState.isLoading,
-                                    onAddFolder = { launchDocumentPicker { folderPicker.launch(null) } },
+                                    onAddFolder = imports::folder,
                                     onScan = viewModel.folders::scanSyncedFolder,
                                     onSyncMetadata = viewModel.folders::syncFolderMetadata,
                                     onToggleLocalSync = viewModel.folders::setFolderLocalSyncEnabled,
@@ -868,15 +755,11 @@ fun UnifiedLibraryScreen(
         AudiobookAddSheet(
             onChooseFiles = {
                 showAudiobookAddSheet = false
-                launchDocumentPicker {
-                    audiobookMultiplePicker.launch(
-                        libraryImportMimeTypes(uiState.useStrictFileFilter, audiobooksOnly = true)
-                    )
-                }
+                imports.audioFiles()
             },
             onChooseFolder = {
                 showAudiobookAddSheet = false
-                launchDocumentPicker { audiobookFolderPicker.launch(null) }
+                imports.audioFolder()
             },
             onDismiss = {
                 showAudiobookAddSheet = false
@@ -1123,4 +1006,135 @@ internal fun filterUnifiedLibraryBooks(
     // because Library Beta re-derives the list from raw books instead of using
     // the projector's already ordered `libraryBooks`.
     return ordered.withPinnedFirst(pinnedBookIds) { it.bookId }
+}
+
+private class LibraryImports(
+    private val viewModel: MainViewModel, private val context: android.content.Context, private val strict: Boolean,
+    private val documents: androidx.activity.result.ActivityResultLauncher<Array<String>>,
+    private val directory: androidx.activity.result.ActivityResultLauncher<Uri?>,
+    private val audio: androidx.activity.result.ActivityResultLauncher<Array<String>>,
+    private val audioDirectory: androidx.activity.result.ActivityResultLauncher<Uri?>,
+) {
+    private fun launchDocumentPicker(launch: () -> Unit) {
+        try {
+            launch()
+        } catch (_: ActivityNotFoundException) {
+            viewModel.showBanner(context.getString(R.string.document_picker_unavailable), isError = true)
+        }
+    }
+    fun books() = launchDocumentPicker { documents.launch(libraryImportMimeTypes(strict, false)) }
+    fun folder() = launchDocumentPicker { directory.launch(null) }
+    fun audioFiles() = launchDocumentPicker { audio.launch(libraryImportMimeTypes(strict, true)) }
+    fun audioFolder() = launchDocumentPicker { audioDirectory.launch(null) }
+}
+
+@Composable
+private fun rememberLibraryImports(viewModel: MainViewModel, strict: Boolean): LibraryImports {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val audiobookImporter = remember(context) { AudiobookImporter(context.applicationContext) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let(viewModel.folders::addSyncedFolder)
+    }
+
+    fun importAudiobooks(uris: List<Uri> = emptyList(), folder: Uri? = null) {
+        if (uris.isEmpty() && folder == null) return
+        scope.launch {
+            val results = runCatching {
+                if (folder != null) {
+                    audiobookImporter.importFolder(
+                        treeUri = folder,
+                        roleConvention = io.github.fpqc.doxa.shared.SharedAudiobookTagRoleConvention.STANDARD,
+                    )
+                } else {
+                    audiobookImporter.importAll(
+                        uris = uris,
+                        roleConvention = io.github.fpqc.doxa.shared.SharedAudiobookTagRoleConvention.STANDARD,
+                    )
+                }
+            }.getOrElse { listOf(Result.failure(it)) }
+            val imported = results.count { it.isSuccess }
+            val failures = results.count { it.isFailure }
+            when {
+                imported > 0 && failures > 0 -> viewModel.showBanner(
+                    context.resources.getQuantityString(
+                        R.plurals.listen_audiobooks_imported_partial,
+                        imported,
+                        imported,
+                        failures,
+                    )
+                )
+                imported > 0 -> viewModel.showBanner(
+                    context.resources.getQuantityString(
+                        R.plurals.listen_audiobooks_imported,
+                        imported,
+                        imported,
+                    )
+                )
+                results.isEmpty() -> viewModel.showBanner(
+                    context.getString(R.string.audiobooks_no_files_found)
+                )
+                else -> {
+                    val error = results.firstNotNullOfOrNull { it.exceptionOrNull() }
+                    val duplicateOnly = results.all { result ->
+                        result.exceptionOrNull()?.message
+                            ?.contains("already in Listen", ignoreCase = true) == true
+                    }
+                    viewModel.showBanner(
+                        message = error?.message?.takeIf(String::isNotBlank)
+                            ?: context.getString(R.string.audiobooks_import_failed),
+                        isError = !duplicateOnly,
+                    )
+                }
+            }
+        }
+    }
+
+    val audiobookMultiplePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        importAudiobooks(uris)
+    }
+    val audiobookFolderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let { importAudiobooks(folder = it) }
+    }
+    val homeImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            val (audioUris, readerUris) = classifyHomeDocuments(uris) { isAudiobookImportUri(context, it) }
+            if (audioUris.isNotEmpty()) importAudiobooks(audioUris)
+            if (readerUris.isNotEmpty()) viewModel.onFilesSelected(readerUris)
+        }
+    }
+    return LibraryImports(viewModel, context, strict, homeImportPicker, folderPicker, audiobookMultiplePicker, audiobookFolderPicker)
+}
+
+@Composable
+private fun LibraryExports(viewModel: MainViewModel, originals: LibraryOriginalPicker) {
+    val context = LocalContext.current
+    originals.pending?.let { request ->
+        val registry = checkNotNull(LocalActivityResultRegistryOwner.current).activityResultRegistry
+        DisposableEffect(registry, originals, request) {
+            val launcher = originals.bind(registry, request, save = { source, destination ->
+                val uri = source.item.uriString
+                val client = viewModel.sftp?.client
+                when {
+                    uri != null -> viewModel.saveOriginalFile(uri.toUri(), destination)
+                    client != null && source.stillMatches(client.record(source.item.bookId)?.scope) ->
+                        client.export(source.item, destination)
+                    else -> viewModel.showBanner(
+                        context.getString(R.string.cl_lib_library_access_changed_review_the_current_permission_and),
+                        isError = true,
+                    )
+                }
+            }, failed = { error ->
+                val message = if (error is ActivityNotFoundException) {
+                    context.getString(R.string.document_picker_unavailable)
+                } else {
+                    context.getString(R.string.error_saving_file, error.localizedMessage.orEmpty())
+                }
+                viewModel.showBanner(message, isError = true)
+            })
+            onDispose { launcher.unregister() }
+        }
+    }
+    LibraryAnnotationPicker(viewModel)
 }
