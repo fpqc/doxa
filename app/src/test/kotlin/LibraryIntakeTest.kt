@@ -100,4 +100,34 @@ class LibraryIntakeTest {
         assertSame(failure, result.exceptionOrNull())
         verify { listOf(cloud, search) wasNot Called }
     }
+
+    @Test fun suppliedCoverAndTitleWinWhileMissingAuthorComesFromParsedBook() = runBlocking {
+        val bundle = CalibreBundleResult(uri, FileType.EPUB, "Bundle", null, "Notes", "Series", 2.0, "cached")
+        intake.record(uri, FileType.EPUB, "id", book, "book.epub", true, bundleResult = bundle)
+        with(saved.captured) {
+            assertEquals("Bundle", title)
+            assertEquals("Author", author)
+            assertEquals("cached", coverImagePath)
+            assertEquals("Notes", description)
+            assertEquals("Series", seriesName)
+        }
+        verify { listOf(parser, artifacts) wasNot Called }
+    }
+
+    @Test fun failedSlideThumbnailIsAttemptedOnce() = runBlocking {
+        mockkConstructor(ContentThumbnailGenerator::class)
+        mockkConstructor(io.github.fpqc.doxa.pptx.PptxCoverGenerator::class)
+        try {
+            every { context.applicationContext } returns context
+            coEvery { anyConstructed<ContentThumbnailGenerator>().generate(any(), any()) } returns null
+            coEvery { anyConstructed<io.github.fpqc.doxa.pptx.PptxCoverGenerator>().generateCover(any(), any()) } returns null
+            intake.record(uri, FileType.PPTX, "id", customDisplayName = "deck.pptx", isRecent = false)
+            coVerify(exactly = 1) { anyConstructed<ContentThumbnailGenerator>().generate(any(), any()) }
+            coVerify(exactly = 0) { anyConstructed<io.github.fpqc.doxa.pptx.PptxCoverGenerator>().generateCover(any(), any()) }
+            assertEquals("deck.pptx", saved.captured.title)
+            assertNull(saved.captured.coverImagePath)
+        } finally {
+            unmockkConstructor(ContentThumbnailGenerator::class, io.github.fpqc.doxa.pptx.PptxCoverGenerator::class)
+        }
+    }
 }
