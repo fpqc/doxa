@@ -400,7 +400,6 @@ internal fun PdfVerticalReader(
     onSelectionPaletteChange: (List<androidx.compose.ui.graphics.Color>) -> Unit = {},
     onSelectionThickness: (Float) -> Unit = {},
     onSelectionThicknessFinished: () -> Unit = {},
-    onSelectionClear: () -> Unit = {},
     selectionEditColor: androidx.compose.ui.graphics.Color? = null,
     selectionEditThickness: Float = 0.008f,
     selectionThicknessRange: ClosedFloatingPointRange<Float> = 0.001f..0.015f,

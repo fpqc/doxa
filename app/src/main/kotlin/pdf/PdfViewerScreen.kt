@@ -291,7 +291,6 @@ import io.github.fpqc.doxa.savePdfRightToLeftPagination
 import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.saveReaderScreenOrientationMode
 import io.github.fpqc.doxa.saveTtsReplacementPreferences
-import io.github.fpqc.doxa.scaledToCanvasLimit
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.HighlightStyle
 import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
@@ -449,7 +448,6 @@ fun PdfViewerScreen(
     var globalTextureTransparency by remember { mutableFloatStateOf(loadGlobalTextureTransparency(context)) }
     val documentCache = remember { DocumentCache(3) }
     val tabStateMap = remember { mutableStateMapOf<String, Int>() }
-    var poppedUpPanelBitmap by remember { mutableStateOf<Bitmap?>(null) }
     val debugMarketingThemeEnabled by DebugMarketingThemeState.enabled.collectAsStateWithLifecycle()
 
     val activeTheme = remember(currentThemeId, customThemes, debugMarketingThemeEnabled) {
@@ -660,7 +658,6 @@ fun PdfViewerScreen(
             pdfPageSpreadMode = pdfViewerMutableValue({ pdfPageSpreadMode }, { pdfPageSpreadMode = it }),
             pdfUri = pdfUri,
             pendingRestorePage = pdfViewerMutableValue({ pendingRestorePage }, { pendingRestorePage = it }),
-            poppedUpPanelBitmap = pdfViewerMutableValue({ poppedUpPanelBitmap }, { poppedUpPanelBitmap = it }),
             rightToLeftPagination = pdfViewerMutableValue({ rightToLeftPagination }, { rightToLeftPagination = it }),
             screenOrientationMode = pdfViewerMutableValue({ screenOrientationMode }, { screenOrientationMode = it }),
             searchHighlightMode = pdfViewerMutableValue({ searchHighlightMode }, { searchHighlightMode = it }),
@@ -737,7 +734,6 @@ private class PdfViewerScreenContentInputs(
     val pdfPageSpreadMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderPageSpreadMode>,
     val pdfUri: Uri,
     val pendingRestorePage: PdfViewerMutableValue<Int?>,
-    val poppedUpPanelBitmap: PdfViewerMutableValue<Bitmap?>,
     val rightToLeftPagination: PdfViewerMutableValue<Boolean>,
     val screenOrientationMode: PdfViewerMutableValue<io.github.fpqc.doxa.shared.reader.ReaderScreenOrientationMode>,
     val searchHighlightMode: PdfViewerMutableValue<SearchHighlightMode>,
@@ -813,7 +809,6 @@ private fun PdfViewerScreenContent(
     var pdfPageSpreadMode by inputs.pdfPageSpreadMode
     val pdfUri = inputs.pdfUri
     var pendingRestorePage by inputs.pendingRestorePage
-    var poppedUpPanelBitmap by inputs.poppedUpPanelBitmap
     var rightToLeftPagination by inputs.rightToLeftPagination
     var screenOrientationMode by inputs.screenOrientationMode
     var searchHighlightMode by inputs.searchHighlightMode
@@ -1434,7 +1429,6 @@ private fun PdfViewerScreenContent(
         surfaceState.showPageNumberOverlay = pdfViewerMutableValue({ showPageNumberOverlay }, { showPageNumberOverlay = it })
         surfaceState.lockedState = pdfViewerMutableValue({ lockedState }, { lockedState = it })
         surfaceState.clickedLinkUrl = pdfViewerMutableValue({ clickedLinkUrl }, { clickedLinkUrl = it })
-        surfaceState.poppedUpPanelBitmap = pdfViewerMutableValue({ poppedUpPanelBitmap }, { poppedUpPanelBitmap = it })
         surfaceState.systemUiMode = pdfViewerMutableValue({ systemUiMode }, { systemUiMode = it })
         surfaceState.showThemePanel = pdfViewerMutableValue({ showThemePanel }, { showThemePanel = it })
         surfaceState.showVisualOptionsSheet = pdfViewerMutableValue({ showVisualOptionsSheet }, { showVisualOptionsSheet = it })
@@ -5088,7 +5082,6 @@ internal class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var paginationDraggingOffset: PdfViewerMutableValue<Offset>
     lateinit var highlightColorPickerInitialSlot: PdfViewerMutableValue<PdfHighlightColor>
     lateinit var showHighlightColorPicker: PdfViewerMutableValue<Boolean>
-    lateinit var poppedUpPanelBitmap: PdfViewerMutableValue<Bitmap?>
     var isPdfDarkMode: Boolean = false
     // Setup owns both states. Only the vertical branch observes header animation frames.
     lateinit var verticalHeaderHeight: State<Dp>
@@ -6106,7 +6099,6 @@ private fun PdfVerticalViewport(
             onSelectionPaletteChange = onSelectionPaletteChange,
             onSelectionThickness = onSelectionThickness,
             onSelectionThicknessFinished = onSelectionThicknessFinished,
-            onSelectionClear = onSelectionClear,
             selectionEditColor = selectionEditState.first,
             selectionEditThickness = selectionEditState.second,
             selectionPalette = if (selectionEditState.third) {
@@ -8782,7 +8774,6 @@ private fun PdfViewerPaginationPage(
     var paginationDraggingOffset by surfaceState.paginationDraggingOffset
     var highlightColorPickerInitialSlot by surfaceState.highlightColorPickerInitialSlot
     var showHighlightColorPicker by surfaceState.showHighlightColorPicker
-    var poppedUpPanelBitmap by surfaceState.poppedUpPanelBitmap
     val onSingleTapStable = surfaceState.onSingleTapStable
     val paginationDisplayPageForPagerPage = surfaceState.paginationDisplayPageForPagerPage
     val animatePaginationToDisplayPage = surfaceState.animatePaginationToDisplayPage
@@ -9299,14 +9290,7 @@ private fun PdfViewerPaginationPage(
         onDetectBubbles = { sourcePageIndex, bitmap ->
             detectSpeechBubblesForPage(sourcePageIndex, bitmap)
         },
-        onShowPanelPopup = { bitmapWithRects ->
-            val safeBitmap = bitmapWithRects.scaledToCanvasLimit()
-            if (safeBitmap !== bitmapWithRects && !bitmapWithRects.isRecycled) {
-                bitmapWithRects.recycle()
-            }
-            poppedUpPanelBitmap?.takeUnless { it.isRecycled }?.recycle()
-            poppedUpPanelBitmap = safeBitmap
-        },
+
         onTwoFingerSwipe = { direction ->
             coroutineScope.launch {
                 val current = currentPaginationDisplayPage()

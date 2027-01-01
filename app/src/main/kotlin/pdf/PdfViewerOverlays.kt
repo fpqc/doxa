@@ -24,10 +24,8 @@ package io.github.fpqc.doxa.pdf
 
 import io.github.fpqc.doxa.shared.afterEdit
 import android.widget.Toast
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,15 +40,11 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -59,7 +53,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -69,12 +62,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,7 +87,6 @@ import io.github.fpqc.doxa.pdf.data.VirtualPage
 import io.github.fpqc.doxa.saveCustomThemes
 import io.github.fpqc.doxa.saveGlobalTextureTransparency
 import io.github.fpqc.doxa.saveReaderScreenOrientationMode
-import io.github.fpqc.doxa.scaledToCanvasLimit
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import io.github.fpqc.doxa.shared.pdf.PdfNavigationReason
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderDrawer
@@ -144,7 +133,6 @@ internal fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     // Preserve the stacking order of the drawer content, panels and dialogs.
     PdfReaderDrawer(surfaceState)
     PdfSummaryAndSpeechPrompts(surfaceState)
-    PdfPanelPreview(surfaceState)
     PdfDocumentPrompts(surfaceState)
     PdfNewTabPicker(surfaceState)
 
@@ -354,68 +342,6 @@ private fun PdfSummaryAndSpeechPrompts(surfaceState: PdfViewerSurfaceState) {
                 startTtsForOverlay()
             },
         )
-    }
-}
-
-@Composable
-@androidx.compose.runtime.NonSkippableComposable
-private fun PdfPanelPreview(surfaceState: PdfViewerSurfaceState) {
-    var poppedUpPanelBitmap by surfaceState.poppedUpPanelBitmap
-
-    if (poppedUpPanelBitmap != null) {
-        val sourcePanelBitmap = poppedUpPanelBitmap
-        val displayPanelBitmap = remember(sourcePanelBitmap) {
-            sourcePanelBitmap?.scaledToCanvasLimit()
-        }
-        DisposableEffect(sourcePanelBitmap, displayPanelBitmap) {
-            onDispose {
-                if (displayPanelBitmap != null && displayPanelBitmap !== sourcePanelBitmap && !displayPanelBitmap.isRecycled) {
-                    displayPanelBitmap.recycle()
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.85f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) {
-                    poppedUpPanelBitmap?.recycle()
-                    poppedUpPanelBitmap = null
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            displayPanelBitmap?.takeUnless { it.isRecycled }?.let { panelBitmap ->
-                Image(
-                    bitmap = panelBitmap.asImageBitmap(),
-                    contentDescription = stringResource(R.string.content_desc_annotated_page),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                        .clip(RoundedCornerShape(12.dp)),
-                    contentScale = ContentScale.Fit
-                )
-            }
-
-            IconButton(
-                onClick = {
-                    poppedUpPanelBitmap?.recycle()
-                    poppedUpPanelBitmap = null
-                },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(24.dp)
-                    .background(Color.Black.copy(alpha = 0.6f), CircleShape)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = stringResource(R.string.content_desc_close_image),
-                    tint = Color.White
-                )
-            }
-        }
     }
 }
 
