@@ -35,7 +35,6 @@ import kotlinx.serialization.ExperimentalSerializationApi
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import androidx.compose.foundation.interaction.DragInteraction
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -881,36 +880,9 @@ internal fun EpubReaderHost(
         )
     }
 
-    fun beginSpeechTurn(): Long {
-        if (syncSpeechOnTurn && readerVisible() && !controlsVisible()) applySync(SyncEvent.BeginTurn(visibleSpeechPosition()))
-        return syncController.state.request
-    }
-
-    fun finishSpeechTurn(sequence: Long) {
-        if (syncController.state.phase !is SyncPhase.Turning) return
-        scope.launch {
-            androidx.compose.runtime.withFrameNanos { }
-            snapshotFlow { paginatedPagerState.isScrollInProgress }.first { !it }
-            if (readerVisible() && !controlsVisible()) applySync(SyncEvent.Settle(sequence, visibleSpeechPosition()))
-        }
-    }
-
-    fun beginReaderTurn(): () -> Unit {
-        val pages = rsvpPages
-        if (pages == null) {
-            val sequence = beginSpeechTurn()
-            return { finishSpeechTurn(sequence) }
-        }
-        val from = viewport.spreadToBookPage(paginatedPagerState.settledPage)
-        val id = pages.beginTurn()
-        return {
-            scope.launch {
-                androidx.compose.runtime.withFrameNanos { }
-                snapshotFlow { paginatedPagerState.isScrollInProgress }.first { !it }
-                pages.settleTurn(id, from, viewport.spreadToBookPage(paginatedPagerState.settledPage))
-            }
-        }
-    }
+    val turns = rememberManualPageTurns(
+        viewport, paginatedJump, rsvpPages, syncController, applySync, latestBrowseAway,
+    ) { syncSpeechOnTurn && readerVisible() && !controlsVisible() }
 
     val readerStyle = LocalPageTurnStyle.current?.style
     val turnStyle = if (ReaderExperiments.composeContent) ReaderExperiments.pager.style(readerStyle) else readerStyle
@@ -923,8 +895,7 @@ internal fun EpubReaderHost(
 
     val turnReaderPage: suspend (Int, Boolean) -> Unit = turn@{ target, tap ->
         if (!canTurnReaderPage() || target == paginatedPagerState.currentPage) return@turn
-        manualBrowse()
-        val finishTurn = beginReaderTurn()
+        val turn = turns.begin()
         try {
             val animateTurn = motionPolicy.shouldAnimate(prefs.isPageTurnAnimationEnabled)
             if (paginatedJump.present(target, if (animateTurn) turnDuration else 0)) return@turn
@@ -935,25 +906,7 @@ internal fun EpubReaderHost(
                 paginatedPagerState.animateScrollToPage(target, animationSpec = tween(turnDuration))
             } else paginatedPagerState.scrollToPage(target)
         } finally {
-            finishTurn()
-        }
-    }
-
-    val beginDragTurn by rememberSpeechCallback(::beginReaderTurn)
-    LaunchedEffect(bookId, paginatedPagerState, paginatedJump, syncSpeechOnTurn, currentRenderMode) {
-        if (currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
-        val turns = mutableMapOf<DragInteraction.Start, () -> Unit>()
-        kotlinx.coroutines.flow.merge(
-            paginatedPagerState.interactionSource.interactions, paginatedJump.contentDrags.interactions
-        ).collect { interaction ->
-            when (interaction) {
-                is DragInteraction.Start -> {
-                    latestBrowseAway()
-                    turns[interaction] = beginDragTurn()
-                }
-                is DragInteraction.Stop -> turns.remove(interaction.start)?.invoke()
-                is DragInteraction.Cancel -> turns.remove(interaction.start)?.invoke()
-            }
+            turns.finish(turn)
         }
     }
 

@@ -126,6 +126,39 @@ class RsvpSessionTest {
         reader.dispose()
     }
 
+    @Test fun replacingSpreadDuringDragReleasesOnlyItsHoldWithoutSeeking() = runTest {
+        val reader = session()
+        val pages = RsvpPages(reader, 3, this, { 0 }, { error("an interrupted drag must not seek") })
+        reader.open(FakeProvider("one two six ten"), null, 0)
+        runCurrent()
+        reader.play()
+        fun turns() = ManualPageTurns(
+            this, pages, ReadAloudSyncController(), { error("unexpected speech command") },
+            browse = {}, canSync = { false }, page = { 0 }, awaitIdle = { error("old spread") },
+        )
+        val old = turns()
+        val drag = old.begin()
+        advanceTimeBy(1500)
+        assertEquals("one", reader.currentWord?.text)
+        old.dispose()
+        old.finish(drag)
+        assertNull(old.begin())
+        runCurrent()
+        assertEquals("two", reader.currentWord?.text)
+
+        val replacement = turns()
+        replacement.begin()
+        val newer = pages.beginTurn()
+        replacement.dispose()
+        advanceTimeBy(1500)
+        assertEquals("two", reader.currentWord?.text)
+        pages.cancelTurn(newer)
+        runCurrent()
+        assertEquals("six", reader.currentWord?.text)
+        pages.dispose()
+        reader.dispose()
+    }
+
     @Test fun manualTurnsHoldPlaybackAndSeekOnlyTheLastSettledPage() = runTest {
         val reader = session()
         val pages = RsvpPages(reader, 3, this, { 0 }, { Locator(0, 4, 20 + it * 4) })

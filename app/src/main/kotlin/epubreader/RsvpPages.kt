@@ -71,6 +71,10 @@ internal class RsvpPages(
         }
     }
 
+    fun cancelTurn(id: Long) {
+        if (id == turnId) interruptTurn()
+    }
+
     private fun interruptTurn() {
         ++turnId
         seek?.cancel()
