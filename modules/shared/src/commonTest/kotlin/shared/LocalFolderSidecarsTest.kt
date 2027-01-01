@@ -21,7 +21,7 @@ class LocalFolderSidecarsTest {
         for (name in listOf(old, new, "doxasyncdata", "EPISTEMESYNCDATA")) {
             assertEquals(name, LocalFolderSidecars.selectSyncDirName(listOf("Book.epub", name)))
             assertTrue(LocalFolderSidecars.isInsideSyncDir("Series/$name/file.epub"))
-            assertTrue(isCloudFolderMetadataSidecarPath("$name/.book_abc123def456.json"))
+            assertTrue(LocalFolderSidecars.isSidecarName("$name/.book_abc123def456.json"))
             assertFalse(LocalFolderSidecars.isSidecarName("$name.epub"))
         }
         for (names in listOf(listOf(old, new), listOf(new, old), listOf(old, old), listOf(new, new.lowercase()))) {
