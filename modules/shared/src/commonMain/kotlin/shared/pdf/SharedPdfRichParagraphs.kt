@@ -404,12 +404,12 @@ fun applyRichParagraphKeystroke(
 ): NormalizedRichParagraphEdit {
     val oldText = old.text
     val rawDiff = newText.length - oldText.length
-    if (rawDiff == 0) {
+    if (newText == oldText) {
         return NormalizedRichParagraphEdit(
             text = oldText,
             selection = TextRange(
-                newSelection.min.coerceIn(0, oldText.length),
-                newSelection.max.coerceIn(0, oldText.length),
+                newSelection.start.coerceIn(0, oldText.length),
+                newSelection.end.coerceIn(0, oldText.length),
             ),
             effectiveShift = RichTextShift(0, 0, 0),
             shifts = emptyList(),
@@ -419,17 +419,16 @@ fun applyRichParagraphKeystroke(
             typedEnd = -1,
         )
     }
-    // Clamp change coords (IME/test edge: bulk insert with cursor at 0).
-    val rawCursor = newSelection.end.coerceIn(0, newText.length)
-    val rawChangeStart = if (rawDiff > 0) {
-        (rawCursor - rawDiff).coerceIn(0, (newText.length - rawDiff).coerceAtLeast(0))
-    } else {
-        rawCursor.coerceIn(0, oldText.length)
-    }
-    val rawChangeEndOld = if (rawDiff > 0) {
-        rawChangeStart
-    } else {
-        (rawChangeStart - rawDiff).coerceIn(rawChangeStart, oldText.length)
+    // Prefer the caret when repeated characters make the change ambiguous.
+    val cursorStart = (newSelection.end - rawDiff.coerceAtLeast(0)).coerceIn(0, minOf(oldText.length, newText.length))
+    val oldTail = cursorStart - rawDiff.coerceAtMost(0)
+    val newTail = oldTail + rawDiff
+    val direct = oldText.regionMatches(0, newText, 0, cursorStart) &&
+        oldText.regionMatches(oldTail, newText, newTail, oldText.length - oldTail)
+    val rawChangeStart = if (direct) cursorStart else oldText.commonPrefixWith(newText).length
+    val rawChangeEndOld = if (direct) oldTail else {
+        val shared = oldText.commonSuffixWith(newText).length
+        oldText.length - minOf(shared, minOf(oldText.length, newText.length) - rawChangeStart)
     }
 
     val oldBounds = richParagraphBounds(oldText)
@@ -450,9 +449,9 @@ fun applyRichParagraphKeystroke(
     var effectiveShift = RichTextShift(rawChangeStart, rawChangeEndOld, rawDiff)
     var typedStart = if (rawDiff > 0) rawChangeStart else -1
     var typedEnd = if (rawDiff > 0) rawChangeStart + rawDiff else -1
-    var selStart = newSelection.min.coerceIn(0, newText.length)
-    var selEnd = newSelection.max.coerceIn(0, newText.length)
-    if (rawDiff > 0) {
+    var selStart = newSelection.start.coerceIn(0, newText.length)
+    var selEnd = newSelection.end.coerceIn(0, newText.length)
+    if (rawDiff > 0 && rawChangeStart == rawChangeEndOld) {
         val inserted = newText.substring(rawChangeStart, rawChangeStart + rawDiff)
         val paraIndex = oldBounds.indexOfLast { it.start <= rawChangeStart }.coerceAtLeast(0)
         val contentStart = oldContentStartOf(paraIndex).coerceAtMost(oldText.length)
@@ -481,28 +480,9 @@ fun applyRichParagraphKeystroke(
     }
 
     // --- 2. Structural reconcile on the (possibly relocated) change.
-    val diff = working.length - oldText.length
-    val cursor = selEnd.coerceIn(0, working.length)
-    val changeStart = if (diff > 0) {
-        (cursor - diff).coerceIn(0, (working.length - diff).coerceAtLeast(0))
-    } else {
-        cursor.coerceIn(0, oldText.length)
-    }
-    val changeEndOld = if (diff > 0) {
-        changeStart
-    } else {
-        (changeStart - diff).coerceIn(changeStart, oldText.length)
-    }
-    val insertedText = if (diff > 0) {
-        working.substring(changeStart.coerceIn(0, working.length), cursor)
-    } else {
-        ""
-    }
-    val deletedText = if (diff < 0) {
-        oldText.substring(changeStart.coerceIn(0, oldText.length), changeEndOld.coerceIn(0, oldText.length))
-    } else {
-        ""
-    }
+    val (changeStart, changeEndOld, diff) = effectiveShift
+    val insertedText = working.substring(changeStart, changeEndOld + diff)
+    val deletedText = oldText.substring(changeStart, changeEndOld)
 
     val newAttrs = oldAttrs.toMutableList()
     val shifts = mutableListOf<RichTextShift>()
@@ -536,8 +516,9 @@ fun applyRichParagraphKeystroke(
     val splitIndex = oldBounds
         .indexOfFirst { it.start <= changeStart && changeStart <= it.end }
         .takeIf { it >= 0 } ?: (oldBounds.size - 1)
-    if (diff > 0 && insertedText.contains('\n')) {
-        val added = insertedText.count { it == '\n' }
+    val lineDelta = insertedText.count { it == '\n' } - deletedText.count { it == '\n' }
+    if (lineDelta > 0) {
+        val added = lineDelta
         val source = oldAttrs.getOrElse(splitIndex) { SharedPdfRichParagraph() }
         // Empty marker-only source exits the list (Samsung empty-item rule).
         val sourceContentStart = oldContentStartOf(splitIndex)
@@ -581,11 +562,11 @@ fun applyRichParagraphKeystroke(
                 shiftTracked(shift)
             }
         }
-    } else if (diff < 0 && deletedText.contains('\n')) {
+    } else if (lineDelta < 0) {
         // Merge: each deleted newline removes one paragraph; the survivor
         // keeps the FIRST paragraph's attributes. Dropped list paragraphs
         // lose their markers at known offsets (no sniffing).
-        val removedNewlines = deletedText.count { it == '\n' }
+        val removedNewlines = -lineDelta
         val survIndex = oldBounds
             .indexOfFirst { it.start <= changeStart && changeStart <= it.end }
             .takeIf { it >= 0 } ?: (oldBounds.size - 1)
@@ -680,7 +661,8 @@ fun applyRichParagraphKeystroke(
     }
 
     // --- 3. Ensure markers for listed paragraphs (skip continuation head).
-    var currentBounds = richParagraphBounds(sb.toString())
+    val initialLength = sb.length
+    val currentBounds = richParagraphBounds(sb.toString())
     while (newAttrs.size < currentBounds.size) newAttrs += SharedPdfRichParagraph()
     while (newAttrs.size > currentBounds.size) newAttrs.removeAt(newAttrs.size - 1)
     var runCount = 0
@@ -691,7 +673,7 @@ fun applyRichParagraphKeystroke(
             return@forEachIndexed
         }
         if (index == 0 && !firstStartsAtParagraphStart) return@forEachIndexed
-        val contentStart = bound.start + if (index == 0) contentOffset else 0
+        val contentStart = bound.start + (sb.length - initialLength) + if (index == 0) contentOffset else 0
         if (attrs.listType == SharedPdfRichListType.BULLET) {
             runCount = 0
             if (richMarkerLengthAt(sb.toString(), contentStart) == 0) {
@@ -704,7 +686,6 @@ fun applyRichParagraphKeystroke(
                     end = contentStart + SHARED_PDF_RICH_BULLET_MARKER.length,
                     style = markerStyleFor(index),
                 )
-                currentBounds = richParagraphBounds(sb.toString())
             }
         } else {
             runCount += 1
@@ -733,7 +714,6 @@ fun applyRichParagraphKeystroke(
                     end = contentStart + want.length,
                     style = markerStyleFor(index),
                 )
-                currentBounds = richParagraphBounds(sb.toString())
             }
         }
     }

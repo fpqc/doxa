@@ -10,6 +10,21 @@ import kotlin.test.assertTrue
 class SharedPdfTextBoxParagraphsTest {
 
     @Test
+    fun equalLengthReplacementKeepsNewTextAndSelectionDirection() {
+        val center = SharedPdfRichParagraph(alignment = SharedPdfRichTextAlign.CENTER)
+        val result = sharedPdfTextBoxKeystroke("cat", listOf(center), "dog", TextRange(3, 0))
+        assertEquals("dog", result.text)
+        assertEquals(TextRange(3, 0), result.selection)
+        assertEquals(listOf(center), result.paragraphs)
+    }
+
+    @Test
+    fun unchangedTextKeepsReversedSelection() {
+        val result = sharedPdfTextBoxKeystroke("cat", emptyList(), "cat", TextRange(3, 1))
+        assertEquals(TextRange(3, 1), result.selection)
+    }
+
+    @Test
     fun `legacy codec round trips alignment and lists sparsely`() {
         val box = SharedPdfLegacyTextBox(
             id = "b1",

@@ -17,6 +17,43 @@ class SharedPdfRichParagraphsTest {
     private fun plain(text: String): AnnotatedString = AnnotatedString(text)
 
     @Test
+    fun sameLengthImeCorrectionKeepsTheComposition() = runTest {
+        val controller = SharedPdfRichTextController(
+            scope = this,
+            onDocumentChange = {},
+            documentToAnnotatedString = { document, _ -> AnnotatedString(document.text) },
+            annotatedStringToDocument = { text, _ -> SharedPdfRichDocument(text.text) },
+        )
+        controller.onValueChanged(TextFieldValue("cat", TextRange(3)))
+        controller.onValueChanged(TextFieldValue("dog", TextRange(3), TextRange(0, 3)))
+        assertEquals("dog", controller.globalTextFieldValue.text)
+        assertEquals(TextRange(0, 3), controller.globalTextFieldValue.composition)
+    }
+
+    @Test
+    fun replacingBreakWithSpaceKeepsTheFollowingParagraphStyle() {
+        val left = SharedPdfRichParagraph()
+        val center = SharedPdfRichParagraph(alignment = SharedPdfRichTextAlign.CENTER)
+        val before = sharedPdfTextBoxAnnotatedString("a\nb\nc", listOf(left, left, center), SpanStyle())
+        val result = applyRichParagraphKeystroke(before, "a b\nc", TextRange(2))
+        assertEquals("a b\nc", result.text)
+        assertEquals(listOf(left, center), result.paragraphs)
+        assertEquals(RichTextShift(1, 2, 0), result.effectiveShift)
+    }
+
+    @Test
+    fun splittingBeforeTenRenumbersLaterItemsAtTheirCurrentOffsets() {
+        val number = SharedPdfRichParagraph(listType = SharedPdfRichListType.NUMBERED)
+        val text = (1..11).joinToString("\n") { "$it. row$it" }
+        val before = sharedPdfTextBoxAnnotatedString(text, List(11) { number }, SpanStyle())
+        val split = text.indexOf("\n9.")
+        val raw = text.replaceRange(split, split, "\n")
+        val result = applyRichParagraphKeystroke(before, raw, TextRange(split + 1))
+        assertEquals(text.take(split) + "\n9. \n10. row9\n11. row10\n12. row11", result.text)
+        assertEquals(TextRange(split + 4), result.selection)
+    }
+
+    @Test
     fun `toggle bullet inserts marker and tracks selection`() {
         val result = toggleRichParagraphList(
             annotated = plain("hello"),
