@@ -70,6 +70,31 @@ class GeneratedSpeechCacheTest {
         testScheduler.advanceUntilIdle()
     }
 
+    @Test fun delayedSkipCannotTrimOrStartPrefetchForAReplacementPlaylist() = runTest {
+        val (lifetime, cache) = fixture()
+        val replacement = chunk()
+        cache.publish(0, replacement, { true }) {}
+        var generation = 1
+        val registrations = mutableListOf<Int>()
+        fun resume(index: Int, request: Int) = launch(start = CoroutineStart.UNDISPATCHED) {
+            cache.onPlayer({ generation == request }) {
+                cache.retainOnly(index)
+                registrations += index
+            }
+        }
+
+        val late = resume(4, generation)
+        generation++
+        val live = resume(0, generation)
+        late.join()
+        live.join()
+        assertEquals(listOf(0), registrations)
+        assertEquals(replacement, cache[0])
+        lifetime.release({}, { cache.finish() })
+        testScheduler.advanceUntilIdle()
+        assertFalse(replacement.exists())
+    }
+
     @Test fun cancellationBeforePlayerAdoptionDiscardsTheUnpublishedFile() = runTest {
         val (lifetime, cache) = fixture()
         val pending = chunk()

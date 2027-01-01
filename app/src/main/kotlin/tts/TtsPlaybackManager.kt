@@ -548,7 +548,7 @@ class TtsPlaybackManager(
                         player.removeMediaItem(it)
                     }
 
-                    prefetchNextChunkAudio(currentIdx)
+                    prefetchNextChunkAudio(currentIdx, generation)
                 }
             }
             SLICE_CURRENT_AND_RELOAD_COMMAND -> {
@@ -801,7 +801,7 @@ class TtsPlaybackManager(
                         preparationJob?.cancel()
                         player.pause()
                         deferTransitionPrefetchForGeneration(retryGeneration)
-                        preparationJob = scope.launch retryPrepare@{
+                        preparationJob = scope.launch {
                             try {
                                 prepareAndPlayFirstChunk(
                                     generation = retryGeneration,
@@ -809,11 +809,7 @@ class TtsPlaybackManager(
                                     playWhenReady = shouldResumePlayback,
                                     prefetchAfterPrepare = false
                                 )
-                                if (!isPlaybackGenerationActive(retryGeneration)) return@retryPrepare
-                                retainGeneratedChunk(targetIndex, retryGeneration)
-                                if (!isPlaybackGenerationActive(retryGeneration)) return@retryPrepare
-                                releaseTransitionPrefetchForGeneration(retryGeneration)
-                                prefetchNextChunkAudio(targetIndex)
+                                resumePrefetchAfterSkip(targetIndex, retryGeneration)
                             } finally {
                                 releaseTransitionPrefetchForGeneration(retryGeneration)
                             }
@@ -839,7 +835,7 @@ class TtsPlaybackManager(
                         player.playWhenReady = play
                         if (play) player.play()
                         _ttsState.update { it.copy(isLoading = false, isPlaying = play) }
-                        prefetchNextChunkAudio(targetIndex)
+                        prefetchNextChunkAudio(targetIndex, waitGeneration)
                     } else {
                         logChunkNavWarnMain(
                             "skip-wait-inflight-no-playlist-target",
@@ -885,7 +881,7 @@ class TtsPlaybackManager(
             ) }
             wordTrackingJob?.cancel()
             player.seekTo(targetPlaylistIndex, 0L)
-            prefetchNextChunkAudio(targetIndex)
+            prefetchNextChunkAudio(targetIndex, newGeneration)
             player.playWhenReady = shouldResumePlayback && !readerSuppressesPlayback()
             logChunkNavMain(
                 "skip-reuse-after-seek",
@@ -930,29 +926,7 @@ class TtsPlaybackManager(
                     playWhenReady = shouldResumePlayback,
                     prefetchAfterPrepare = false
                 )
-                if (!isPlaybackGenerationActive(newGeneration)) {
-                    logChunkNav(
-                        "skip-rebuild-stale-after-prepare",
-                        "targetChunk=$targetIndex generation=$newGeneration currentGeneration=${currentPlaybackGeneration()}"
-                    )
-                    return@launch
-                }
-
-                retainGeneratedChunk(targetIndex, newGeneration)
-                if (!isPlaybackGenerationActive(newGeneration)) {
-                    logChunkNav(
-                        "skip-rebuild-stale-after-cleanup",
-                        "targetChunk=$targetIndex generation=$newGeneration currentGeneration=${currentPlaybackGeneration()}"
-                    )
-                    return@launch
-                }
-
-                logChunkNav(
-                    "skip-rebuild-cleanup-complete",
-                    "targetChunk=$targetIndex retained=[$targetIndex]"
-                )
-                releaseTransitionPrefetchForGeneration(newGeneration)
-                prefetchNextChunkAudio(targetIndex)
+                resumePrefetchAfterSkip(targetIndex, newGeneration)
             } finally {
                 releaseTransitionPrefetchForGeneration(newGeneration)
             }
@@ -1701,9 +1675,11 @@ class TtsPlaybackManager(
         chunkGenerationFailures.clear()
     }
 
-    private suspend fun retainGeneratedChunk(index: Int, generation: Int) {
-        withContext(Dispatchers.Main) {
-            if (isPlaybackGenerationActive(generation)) generated.retainOnly(index)
+    private suspend fun resumePrefetchAfterSkip(index: Int, generation: Int) {
+        generated.onPlayer({ isPlaybackGenerationActive(generation) }) {
+            generated.retainOnly(index)
+            releaseTransitionPrefetchForGeneration(generation)
+            prefetchNextChunkAudio(index, generation)
         }
     }
 
@@ -1853,14 +1829,7 @@ class TtsPlaybackManager(
                     sourceCfi = updatedChunk.sourceCfi,
                     startOffsetInSource = updatedChunk.startOffsetInSource
                 ) }
-            }
-            if (!isPlaybackGenerationActive(generation)) return
-            if (prefetchAfterPrepare) {
-                logChunkNav(
-                    "prepare-first-prefetch-request",
-                    "chunk=$startAtIndex"
-                )
-                prefetchNextChunkAudio(startAtIndex)
+                if (prefetchAfterPrepare) prefetchNextChunkAudio(startAtIndex, generation)
             }
         } else {
             withContext(Dispatchers.Main) {
@@ -2050,27 +2019,21 @@ class TtsPlaybackManager(
             )
             return
         }
-        prefetchNextChunkAudio(currentChunkIndex)
+        prefetchNextChunkAudio(currentChunkIndex, currentPlaybackGeneration())
     }
 
     private fun scheduleMissingChunkRetry(currentIndex: Int, targetIndex: Int, generation: Int) {
-        scope.launch {
+        scope.launch(Dispatchers.Main) {
             delay(TTS_MISSING_CHUNK_RETRY_DELAY_MS)
             if (!isPlaybackGenerationActive(generation)) return@launch
             if (generated.contains(targetIndex) || prefetchingJobs.containsKey(targetIndex)) return@launch
-
-            val shouldRetry = withContext(Dispatchers.Main) {
-                val activeChunkIndex = currentChunkIndexFromPlayer()
-                activeChunkIndex == currentIndex && _ttsState.value.isLoading
-            }
-            if (!shouldRetry) return@launch
-
+            if (currentChunkIndexFromPlayer() != currentIndex || !_ttsState.value.isLoading) return@launch
             lastPrefetchIndex = -1
             logChunkNav(
                 "prefetch-retry-missing-required-chunk",
                 "currentChunk=$currentIndex targetChunk=$targetIndex generation=$generation"
             )
-            prefetchNextChunkAudio(currentIndex)
+            prefetchNextChunkAudio(currentIndex, generation)
         }
     }
 
@@ -2225,7 +2188,7 @@ class TtsPlaybackManager(
                             "player-ended-prefetch-restart",
                             "currentChunk=$currentChunkIndex expectedNext=$nextIdx isPrefetching=$isPrefetching"
                         )
-                        prefetchNextChunkAudio(currentChunkIndex)
+                        prefetchNextChunkAudio(currentChunkIndex, currentPlaybackGeneration())
                     }
                     logChunkNavMain(
                         "player-ended-waiting-next",
@@ -2276,7 +2239,9 @@ class TtsPlaybackManager(
         handleStopTts(userInitiated = true)
     }
 
-    private fun prefetchNextChunkAudio(currentIndex: Int) {
+    @androidx.annotation.MainThread
+    private fun prefetchNextChunkAudio(currentIndex: Int, generation: Int) {
+        if (!isPlaybackGenerationActive(generation) || lifetime.released) return
         val owner = dispatch
         val ticket = owner?.audioTicket()
         fun stale() = owner !== dispatch || ticket != null && !owner.acceptsAudio(ticket)
@@ -2301,7 +2266,6 @@ class TtsPlaybackManager(
             return
         }
         lastPrefetchIndex = currentIndex
-        val generation = currentPlaybackGeneration()
         logChunkNav(
             "prefetch-loop-start",
             "currentChunk=$currentIndex generation=$generation"
@@ -2312,7 +2276,8 @@ class TtsPlaybackManager(
             )
         }
 
-        prefetchLoopJob = scope.launch {
+        // Register workers on the same looper as cancellation. Synthesis and file IO stay on IO.
+        prefetchLoopJob = scope.launch(Dispatchers.Main.immediate) {
             for (i in 1..PREFETCH_LOOKAHEAD) {
                 if (!isPlaybackGenerationActive(generation) || stale()) {
                     logChunkNav(
@@ -2342,8 +2307,12 @@ class TtsPlaybackManager(
                         "currentChunk=$currentIndex targetChunk=$targetIndex lookahead=$i generation=$generation"
                     )
 
-                    val job = launch {
-                        val nextChunk = textChunks.getOrNull(targetIndex) ?: return@launch
+                    val nextChunk = textChunks.getOrNull(targetIndex) ?: continue
+                    val metadata = publication
+                    val count = textChunks.size
+                    val speaker = currentSpeakerId
+                    val mode = currentTtsMode
+                    val job = launch(Dispatchers.IO) {
                         if (!isPlaybackGenerationActive(generation) || stale()) return@launch
                         val prefetchStartTime = System.currentTimeMillis()
                         Timber.tag("TTS_CLOUD_DIAG").i("Starting prefetch generation for chunk $targetIndex")
@@ -2359,8 +2328,7 @@ class TtsPlaybackManager(
                         )
 
                         val spokenText = nextChunk.spokenText.ifBlank { nextChunk.text }
-                        val metadata = publication
-                        val ttsAudioData = generateAudioChunk(metadata.bookTitle ?: appContext.getString(R.string.tts_unknown_book), metadata.chapterTitle, targetIndex, textChunks.size, spokenText, currentSpeakerId, currentTtsMode)
+                        val ttsAudioData = generateAudioChunk(metadata.bookTitle ?: appContext.getString(R.string.tts_unknown_book), metadata.chapterTitle, targetIndex, count, spokenText, speaker, mode)
 
                         val prefetchElapsedMs = System.currentTimeMillis() - prefetchStartTime
                         Timber.tag("TTS_CLOUD_DIAG").i("Prefetch audio setup for chunk $targetIndex took ${prefetchElapsedMs}ms")
@@ -2479,21 +2447,15 @@ class TtsPlaybackManager(
                             )
                             continue
                         }
-                        val shouldStopAfterMissingChunk = withContext(Dispatchers.Main) {
-                            val playlistIndex = findPlaylistIndexForChunk(targetIndex)
-                            shouldStopTtsPrefetchAfterMissingChunk(
-                                isLoaded = generated.contains(targetIndex),
-                                playlistIndex = playlistIndex
-                            ).also { shouldStop ->
-                                if (shouldStop) {
-                                    logChunkNavWarnMain(
-                                        "prefetch-stop-after-missing-chunk",
-                                        "Stopping TTS prefetch after missing immediate next chunk $targetIndex."
-                                    )
-                                }
-                            }
-                        }
+                        val shouldStopAfterMissingChunk = shouldStopTtsPrefetchAfterMissingChunk(
+                            isLoaded = generated.contains(targetIndex),
+                            playlistIndex = findPlaylistIndexForChunk(targetIndex)
+                        )
                         if (shouldStopAfterMissingChunk) {
+                            logChunkNavWarnMain(
+                                "prefetch-stop-after-missing-chunk",
+                                "Stopping TTS prefetch after missing immediate next chunk $targetIndex."
+                            )
                             scheduleMissingChunkRetry(
                                 currentIndex = currentIndex,
                                 targetIndex = targetIndex,

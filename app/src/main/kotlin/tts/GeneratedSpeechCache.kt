@@ -22,12 +22,18 @@ internal class GeneratedSpeechCache(
     fun contains(index: Int) = files.containsKey(index)
     operator fun get(index: Int): File? = files[index]
 
+    // Validate on the player looper, in the same turn as registration or publication.
+    suspend fun onPlayer(current: () -> Boolean, commit: () -> Unit) {
+        withContext(playerDispatcher) {
+            if (!lifetime.released && current()) commit()
+        }
+    }
+
     /** Called from generation IO. Cancellation can win either side of the looper handoff. */
     suspend fun publish(index: Int, file: File, current: () -> Boolean, accepted: () -> Unit) {
         var adopted = false
         try {
-            withContext(playerDispatcher) {
-                if (lifetime.released || !current()) return@withContext
+            onPlayer(current) {
                 val previous = files.put(index, file)
                 adopted = true
                 if (previous != null && previous != file) dispose(listOf(previous))
