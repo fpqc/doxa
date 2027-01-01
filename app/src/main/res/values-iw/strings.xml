@@ -2331,7 +2331,7 @@
     <string name="desktop_no_images">אין תמונות בספר הזה</string>
     <string name="content_desc_save_or_share_image">שמירה או שיתוף של התמונה</string>
     <string name="dialog_external_link_message">לחצת על קישור חיצוני\n\n%1$s\n\nמה ברצונך לעשות?</string>
-    <string name="dialog_legacy_page_text_title">הערות טקסט בסגנון Word הוסרו</string>
+    <string name="pdf_conversion_failed">לא ניתן היה להשלים את המרת הטקסט. לפני ניסיון נוסף יש לפתוח מחדש את קובץ ה־PDF ולבדוק את תיבות הטקסט.</string>
     <string name="dialog_legacy_page_text_desc">הערות טקסט בסגנון Word אינן נתמכות עוד. כעת זמינות רק תיבות טקסט. להמיר את הטקסט הישן ב־%1$d עמודים לתיבות טקסט? היישור והרשימות יישמרו. במקרה של שילוב סגנונות יישמר הסגנון העיקרי.</string>
     <string name="banner_legacy_page_text">כעת זמינות רק תיבות טקסט. להמיר את הטקסט הישן ב־%1$d עמודים?</string>
     <string name="action_convert_to_text_boxes">המרה</string>

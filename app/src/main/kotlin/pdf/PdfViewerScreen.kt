@@ -975,7 +975,7 @@ private fun PdfViewerScreenContent(
     // A late write may finish after a tab switch. Give each document its own latest snapshot,
     // persistence mutex and callbacks, even when both documents use the same file URI.
     val saveBookId = currentBookId
-    val saves = key(saveBookId, effectivePdfUri) {
+    val saves = key(saveBookId, effectivePdfUri, richTextController) {
         val savePosition by rememberUpdatedState(onSavePosition)
         val persistence = remember(annotationRepository, textBoxRepository, highlightRepository) {
             PdfReaderPersistence(
@@ -1291,8 +1291,8 @@ private fun PdfViewerScreenContent(
     }
 
     val onInsertPage: () -> Unit = {
-        coroutineScope.launch {
-            val activeBookId = currentBookId ?: return@launch
+        saves.launchPageEdit(coroutineScope, { surfaceState.documentSaves === saves && currentBookId == saveBookId }) {
+            val activeBookId = currentBookId ?: return@launchPageEdit
             Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
                 "ui.insert.request bookId=$activeBookId loadedLayoutBookId=$loadedPageLayoutBookId " +
                     "isReady=$isDocumentReady mutation=$pageLayoutMutationVersion currentPage=$currentPage " +
@@ -1310,7 +1310,7 @@ private fun PdfViewerScreenContent(
                         "isReady=$isDocumentReady virtualCount=${virtualPages.size}"
                 )
                 Timber.tag("RichTextMigration").w("INSERT: Ignoring page insert until saved layout is loaded.")
-                return@launch
+                return@launchPageEdit
             }
             val layoutBeforeInsert = virtualPages.ifEmpty {
                 (0 until totalPages).map { VirtualPage.PdfPage(it) }
@@ -1355,6 +1355,7 @@ private fun PdfViewerScreenContent(
                 }
             }
 
+            if (surfaceState.documentSaves !== saves || currentBookId != activeBookId) return@launchPageEdit
             run {
                 val annotationsBeforeInsert = allAnnotations
                 val undoStackBeforeInsert = undoStack.toList()
@@ -1443,6 +1444,7 @@ private fun PdfViewerScreenContent(
                     savedResult
                 }
 
+                if (surfaceState.documentSaves !== saves || currentBookId != activeBookId) return@launchPageEdit
                 Timber.tag("RichTextMigration").i("INSERT: Layout update complete. New virtualPages size: ${result.layout.size}")
 
                 virtualPages = result.layout
@@ -1488,8 +1490,8 @@ private fun PdfViewerScreenContent(
     }
 
     val onDeletePage: () -> Unit = {
-        coroutineScope.launch {
-            val activeBookId = currentBookId ?: return@launch
+        saves.launchPageEdit(coroutineScope, { surfaceState.documentSaves === saves && currentBookId == saveBookId }) {
+            val activeBookId = currentBookId ?: return@launchPageEdit
             Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
                 "ui.delete.request bookId=$activeBookId loadedLayoutBookId=$loadedPageLayoutBookId " +
                     "isReady=$isDocumentReady mutation=$pageLayoutMutationVersion currentPage=$currentPage " +
@@ -1507,7 +1509,7 @@ private fun PdfViewerScreenContent(
                         "isReady=$isDocumentReady virtualCount=${virtualPages.size}"
                 )
                 Timber.tag("RichTextMigration").w("DELETE: Ignoring page delete until saved layout is loaded.")
-                return@launch
+                return@launchPageEdit
             }
             val layoutBeforeDelete = virtualPages.ifEmpty {
                 (0 until totalPages).map { VirtualPage.PdfPage(it) }
@@ -1543,6 +1545,7 @@ private fun PdfViewerScreenContent(
                     )
                     savedResult
                 }
+                if (surfaceState.documentSaves !== saves || currentBookId != activeBookId) return@launchPageEdit
                 Timber.tag("RichTextMigration").i("DELETE: Layout update complete. New virtualPages size: ${result.layout.size}")
 
                 val shiftedBoxes = remapPdfTextBoxesForLayoutChange(
@@ -5492,7 +5495,7 @@ private class PdfViewerSurfaceState(scope: CoroutineScope) {
     val autoScroll = ReaderAutoScrollSession(scope)
     val definition = ReaderDefinition()
     val pageScrub = PdfPageScrub()
-    var richTextController: RichTextController? = null
+    var richTextController: RichTextController? by mutableStateOf(null)
     val selectedTool: androidx.compose.runtime.MutableState<InkType> = mutableStateOf(InkType.PEN)
     var density: androidx.compose.runtime.MutableState<androidx.compose.ui.unit.Density> =
         mutableStateOf(androidx.compose.ui.unit.Density(1f))
@@ -8590,6 +8593,118 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfZoomIn
 }
 
 @Composable
+private fun androidx.compose.foundation.layout.BoxScope.LegacyTextConversion(
+    surfaceState: PdfViewerSurfaceState,
+    richTextController: RichTextController,
+    boxMaxWidthFloat: Float,
+) {
+    // Legacy page text (retired editor): documents that already carry it
+    // render read-only and must be converted — converting is the only
+    // action offered.
+    val saves = surfaceState.documentSaves
+    val context = surfaceState.context
+    val coroutineScope = rememberCoroutineScope()
+    val textBoxes = surfaceState.textBoxes
+    val displayPageRatios = surfaceState.displayPageRatios
+    val layoutBook by surfaceState.loadedPageLayoutBookId
+    val ready by surfaceState.isDocumentReady
+    val session by surfaceState.annotationSession
+    val currentBook by surfaceState.currentBookId
+    var showLegacyConvertDialog by remember(saves) { mutableStateOf(false) }
+    var legacyConverting by remember(saves) { mutableStateOf(false) }
+    val legacyPageCount = richTextController.pageLayouts.count {
+        it.visibleText.text.isNotBlank()
+    }
+    val showLegacyBanner = legacyPageCount > 0 && !legacyConverting &&
+        richTextController.isLoaded && ready && !saves.pageMutationActive && layoutBook == currentBook &&
+        session.canUseFor(currentBook)
+
+    if (showLegacyBanner) {
+        Surface(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 12.dp, start = 16.dp, end = 16.dp),
+            shape = RoundedCornerShape(16.dp),
+            tonalElevation = 4.dp,
+            shadowElevation = 4.dp,
+        ) {
+            Row(
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.banner_legacy_page_text, legacyPageCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { showLegacyConvertDialog = true }) {
+                    Text(stringResource(R.string.action_convert_to_text_boxes))
+                }
+            }
+        }
+    }
+    if (showLegacyConvertDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!legacyConverting) showLegacyConvertDialog = false },
+            dismissButton = {
+                TextButton(
+                    enabled = !legacyConverting,
+                    onClick = { showLegacyConvertDialog = false },
+                ) { Text(stringResource(R.string.action_cancel)) }
+            },
+            title = { Text(stringResource(R.string.action_convert_to_text_boxes)) },
+            text = { Text(stringResource(R.string.dialog_legacy_page_text_desc, legacyPageCount)) },
+            confirmButton = {
+                TextButton(
+                    enabled = showLegacyBanner,
+                    onClick = {
+                        val book = currentBook
+                        val source = richTextController.snapshotDocument()
+                        if (book == null || source == null || legacyConverting) return@TextButton
+                        saves.launchPageMutation(coroutineScope) {
+                            if (surfaceState.documentSaves !== saves || layoutBook != book) return@launchPageMutation
+                            legacyConverting = true
+                            try {
+                                val original = textBoxes.toList()
+                                val replacement = legacyBoxReplacement(
+                                    source, richTextController.pageLayouts, original, surfaceState.totalDisplayPages,
+                                ) { page ->
+                                    val ratio = displayPageRatios[page]
+                                    val height = if (ratio > 0) boxMaxWidthFloat / ratio else boxMaxWidthFloat
+                                    IntSize(boxMaxWidthFloat.toInt().coerceAtLeast(1), height.toInt().coerceAtLeast(1))
+                                }
+                                saves.persistence.convertLegacy(
+                                    book, richTextController, source, original, replacement,
+                                    isCurrent = {
+                                        surfaceState.documentSaves === saves &&
+                                            currentBook == book && layoutBook == book &&
+                                            session.canUseFor(book) &&
+                                            textBoxes.toList() == original
+                                    },
+                                    publish = { textBoxes.addAll(replacement.drop(original.size)) },
+                                )
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Timber.tag("PdfTextBoxDebug").e(e, "Legacy page text conversion failed")
+                                if (surfaceState.documentSaves === saves) {
+                                    val message = context.getString(R.string.pdf_conversion_failed)
+                                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                }
+                            } finally {
+                                legacyConverting = false
+                                showLegacyConvertDialog = false
+                            }
+                        }
+                    }
+                ) { Text(stringResource(R.string.action_convert_to_text_boxes)) }
+            }
+        )
+    }
+}
+
+@Composable
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfTextDockLayer(
     surfaceState: PdfViewerSurfaceState,
@@ -8733,105 +8848,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfTextDo
             }
         }
 
-        // Legacy page text (retired editor): documents that already carry it
-        // render read-only and must be converted — converting is the only
-        // action offered.
-        val saves = surfaceState.documentSaves
-        val ready by surfaceState.isDocumentReady
-        val session by surfaceState.annotationSession
-        val currentBook by surfaceState.currentBookId
-        var showLegacyConvertDialog by remember(saves) { mutableStateOf(false) }
-        var legacyConverting by remember(saves) { mutableStateOf(false) }
-        val legacyPageCount = richTextController?.pageLayouts?.count {
-            it.visibleText.text.isNotBlank()
-        } ?: 0
-        val showLegacyBanner = legacyPageCount > 0 && !legacyConverting &&
-            richTextController.isLoaded && ready &&
-            session.canUseFor(currentBook)
-
         Box(modifier = Modifier.fillMaxSize()) {
-            if (showLegacyBanner) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(top = 12.dp, start = 16.dp, end = 16.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    tonalElevation = 4.dp,
-                    shadowElevation = 4.dp,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.banner_legacy_page_text, legacyPageCount),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = { showLegacyConvertDialog = true }) {
-                            Text(stringResource(R.string.action_convert_to_text_boxes))
-                        }
-                    }
-                }
-            }
-            if (showLegacyConvertDialog) {
-                AlertDialog(
-                    onDismissRequest = { if (!legacyConverting) showLegacyConvertDialog = false },
-                    dismissButton = {
-                        TextButton(
-                            enabled = !legacyConverting,
-                            onClick = { showLegacyConvertDialog = false },
-                        ) { Text(stringResource(R.string.action_cancel)) }
-                    },
-                    title = { Text(stringResource(R.string.action_convert_to_text_boxes)) },
-                    text = { Text(stringResource(R.string.dialog_legacy_page_text_desc, legacyPageCount)) },
-                    confirmButton = {
-                        TextButton(
-                            enabled = showLegacyBanner,
-                            onClick = {
-                                val book = currentBook
-                                val source = richTextController.snapshotDocument()
-                                if (book == null || source == null || legacyConverting) return@TextButton
-                                legacyConverting = true
-                                coroutineScope.launch {
-                                    try {
-                                        val original = textBoxes.toList()
-                                        val replacement = legacyBoxReplacement(
-                                            source, richTextController.pageLayouts, original, surfaceState.totalDisplayPages,
-                                        ) { page ->
-                                            val ratio = displayPageRatios[page]
-                                            val height = if (ratio > 0) boxMaxWidthFloat / ratio else boxMaxWidthFloat
-                                            IntSize(boxMaxWidthFloat.toInt().coerceAtLeast(1), height.toInt().coerceAtLeast(1))
-                                        }
-                                        saves.persistence.convertLegacy(
-                                            book, richTextController, source, original, replacement,
-                                            isCurrent = {
-                                                surfaceState.documentSaves === saves &&
-                                                    currentBook == book &&
-                                                    session.canUseFor(book) &&
-                                                    textBoxes.toList() == original
-                                            },
-                                            publish = { textBoxes.addAll(replacement.drop(original.size)) },
-                                        )
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (e: Exception) {
-                                        Timber.tag("PdfTextBoxDebug").e(e, "Legacy page text conversion failed")
-                                        if (surfaceState.documentSaves === saves) {
-                                            val message = context.getString(R.string.error_saving_pdf, context.getString(R.string.action_convert_to_text_boxes))
-                                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                                        }
-                                    } finally {
-                                        legacyConverting = false
-                                        showLegacyConvertDialog = false
-                                    }
-                                }
-                            }
-                        ) { Text(stringResource(R.string.action_convert_to_text_boxes)) }
-                    }
-                )
-            }
+            LegacyTextConversion(surfaceState, richTextController, boxMaxWidthFloat)
             val isTextTopBottomSticky =
                 (textDockLocation == DockLocation.TOP || textDockLocation == DockLocation.BOTTOM) && !isTextDockDragging
             val isTextSideSticky = isPdfTextDockSideDocked(textDockLocation) && !isTextDockDragging

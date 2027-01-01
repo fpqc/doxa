@@ -2450,7 +2450,7 @@
     <string name="desktop_label_comment">टिप्पणी</string>
     <string name="desktop_save_comment">टिप्पणी सहेजें</string>
     <string name="desktop_no_images">इस किताब में कोई इमेज नहीं है</string>
-    <string name="dialog_legacy_page_text_title">Word जैसे टेक्स्ट एनोटेशन हटा दिए गए</string>
+    <string name="pdf_conversion_failed">टेक्स्ट का रूपांतरण पूरा नहीं हो सका। दोबारा कोशिश करने से पहले PDF फिर से खोलें और टेक्स्ट बॉक्स जाँचें।</string>
     <string name="dialog_legacy_page_text_desc">Word जैसे टेक्स्ट एनोटेशन अब उपलब्ध नहीं हैं। अब सिर्फ़ टेक्स्ट बॉक्स इस्तेमाल किए जा सकते हैं। क्या %1$d पेजों के पुराने टेक्स्ट को टेक्स्ट बॉक्स में बदलें? संरेखण और सूचियाँ बनी रहेंगी। मिली-जुली शैलियों की जगह सबसे ज़्यादा इस्तेमाल हुई शैली लागू होगी।</string>
     <string name="banner_legacy_page_text">अब सिर्फ़ टेक्स्ट बॉक्स उपलब्ध हैं। क्या %1$d पेजों के पुराने टेक्स्ट को बदलें?</string>
     <string name="action_convert_to_text_boxes">बदलें</string>

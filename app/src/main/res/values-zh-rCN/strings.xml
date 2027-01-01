@@ -2450,7 +2450,7 @@
     <string name="desktop_label_comment">评论</string>
     <string name="desktop_save_comment">保存评论</string>
     <string name="desktop_no_images">本书没有图片</string>
-    <string name="dialog_legacy_page_text_title">已移除类似 Word 的文本批注功能</string>
+    <string name="pdf_conversion_failed">未能完成文本转换。请重新打开 PDF，检查文本框后再试。</string>
     <string name="dialog_legacy_page_text_desc">已停止支持类似 Word 的文本批注，目前仅支持文本框。要将 %1$d 页上的旧版文本转换为文本框吗？对齐方式和列表会保留。混用的样式将统一为最常用的样式。</string>
     <string name="banner_legacy_page_text">目前仅支持文本框。要转换 %1$d 页上的旧版文本吗？</string>
     <string name="action_convert_to_text_boxes">转换</string>

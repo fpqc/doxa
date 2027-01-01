@@ -2451,7 +2451,7 @@
     <string name="desktop_label_comment">Bình luận</string>
     <string name="desktop_save_comment">Lưu bình luận</string>
     <string name="desktop_no_images">Sách này không có hình ảnh</string>
-    <string name="dialog_legacy_page_text_title">Đã bỏ chú thích văn bản kiểu Word</string>
+    <string name="pdf_conversion_failed">Không thể hoàn tất việc chuyển đổi văn bản. Hãy mở lại tệp PDF và kiểm tra các hộp văn bản trước khi thử lại.</string>
     <string name="dialog_legacy_page_text_desc">Không còn hỗ trợ chú thích văn bản kiểu Word. Hiện chỉ dùng được hộp văn bản. Chuyển văn bản kiểu cũ trên %1$d trang thành hộp văn bản? Căn chỉnh và danh sách sẽ được giữ nguyên. Nếu có nhiều kiểu, tất cả sẽ chuyển sang kiểu phổ biến nhất.</string>
     <string name="banner_legacy_page_text">Hiện chỉ có thể dùng hộp văn bản. Chuyển đổi văn bản kiểu cũ trên %1$d trang?</string>
     <string name="action_convert_to_text_boxes">Chuyển đổi</string>

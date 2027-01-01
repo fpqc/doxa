@@ -2446,7 +2446,7 @@
     <string name="desktop_label_comment">Commentaire</string>
     <string name="desktop_save_comment">Enregistrer le commentaire</string>
     <string name="desktop_no_images">Aucune image dans ce livre</string>
-    <string name="dialog_legacy_page_text_title">Fin des annotations de type traitement de texte</string>
+    <string name="pdf_conversion_failed">La conversion du texte a échoué. Rouvrez le PDF et vérifiez les zones de texte avant de réessayer.</string>
     <string name="dialog_legacy_page_text_desc">Les annotations de type traitement de texte ont été remplacées par des zones de texte. Convertir l’ancien texte de %1$d pages en zones de texte ? L’alignement et les listes seront conservés. Si plusieurs styles coexistent, le style dominant sera appliqué.</string>
     <string name="banner_legacy_page_text">Seules les zones de texte sont désormais disponibles. Convertir l’ancien texte de %1$d pages ?</string>
     <string name="action_convert_to_text_boxes">Convertir</string>

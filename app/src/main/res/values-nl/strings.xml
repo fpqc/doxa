@@ -2452,7 +2452,7 @@
     <string name="desktop_label_comment">Commentaar</string>
     <string name="desktop_save_comment">Commentaar opslaan</string>
     <string name="desktop_no_images">Geen afbeeldingen in dit boek</string>
-    <string name="dialog_legacy_page_text_title">Tekstaantekeningen zoals in Word verwijderd</string>
+    <string name="pdf_conversion_failed">De tekst kon niet volledig worden omgezet. Open de pdf opnieuw en controleer de tekstvakken voordat je het opnieuw probeert.</string>
     <string name="dialog_legacy_page_text_desc">Tekstaantekeningen zoals in Word zijn vervangen door tekstvakken. Oude tekst op %1$d pagina’s omzetten naar tekstvakken? Uitlijning en lijsten blijven behouden. Bij gemengde stijlen wordt de meest gebruikte stijl toegepast.</string>
     <string name="banner_legacy_page_text">Er zijn nu alleen tekstvakken beschikbaar. Oude tekst op %1$d pagina’s omzetten?</string>
     <string name="action_convert_to_text_boxes">Omzetten</string>

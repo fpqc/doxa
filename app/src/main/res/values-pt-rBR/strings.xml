@@ -2450,7 +2450,7 @@
     <string name="desktop_label_comment">Comentário</string>
     <string name="desktop_save_comment">Salvar comentário</string>
     <string name="desktop_no_images">Este livro não tem imagens</string>
-    <string name="dialog_legacy_page_text_title">Anotações no estilo do Word removidas</string>
+    <string name="pdf_conversion_failed">Não foi possível concluir a conversão do texto. Reabra o PDF e confira as caixas de texto antes de tentar novamente.</string>
     <string name="dialog_legacy_page_text_desc">As caixas de texto substituíram as anotações no estilo do Word. Converter o texto antigo de %1$d páginas em caixas de texto? O alinhamento e as listas serão mantidos. Se houver vários estilos, será usado o predominante.</string>
     <string name="banner_legacy_page_text">Agora só há caixas de texto. Converter o texto antigo de %1$d páginas?</string>
     <string name="action_convert_to_text_boxes">Converter</string>

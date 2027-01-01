@@ -2456,7 +2456,7 @@
     <string name="textbox_menu_lock">تثبيت موضع مربع النص وحجمه</string>
     <string name="textbox_menu_unlock">إلغاء تثبيت موضع مربع النص وحجمه</string>
     <string name="ai_settings_no_fish_voices">لم يُعثر على أصوات Fish. احفظ مفتاح API لخدمة Fish وأنشئ أصواتًا على fish.audio.</string>
-    <string name="dialog_legacy_page_text_title">أُزيلت التعليقات النصية على نمط Word</string>
+    <string name="pdf_conversion_failed">تعذّر إكمال تحويل النص. أعد فتح ملف PDF وتحقّق من مربعات النص قبل المحاولة مرة أخرى.</string>
     <string name="dialog_legacy_page_text_desc">لم تعد التعليقات النصية على نمط Word مدعومة، ولا تتوفر الآن سوى مربعات النص. هل تريد تحويل النصوص القديمة إلى مربعات نص؟ عدد الصفحات: %1$d. سيُحتفَظ بالمحاذاة والقوائم، وإذا تعددت الأنماط فسيُطبَّق النمط الغالب.</string>
     <string name="banner_legacy_page_text">لم تعد تتوفر سوى مربعات النص. هل تريد تحويل النصوص القديمة؟ عدد الصفحات: %1$d.</string>
     <string name="action_convert_to_text_boxes">تحويل</string>

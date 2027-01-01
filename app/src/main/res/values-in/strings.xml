@@ -2452,7 +2452,7 @@ Pengguna Pro mendapat 10 ringkasan gratis per hari.</string>
     <string name="desktop_label_comment">Komentar</string>
     <string name="desktop_save_comment">Simpan komentar</string>
     <string name="desktop_no_images">Buku ini tidak memuat gambar</string>
-    <string name="dialog_legacy_page_text_title">Anotasi teks bergaya Word dihapus</string>
+    <string name="pdf_conversion_failed">Konversi teks tidak dapat diselesaikan. Buka kembali PDF dan periksa kotak teks sebelum mencoba lagi.</string>
     <string name="dialog_legacy_page_text_desc">Anotasi teks bergaya Word tidak lagi didukung. Kini hanya tersedia kotak teks. Konversi teks lama pada %1$d halaman menjadi kotak teks? Perataan dan daftar tetap dipertahankan. Jika ada beberapa gaya, hanya gaya yang paling banyak digunakan yang dipertahankan.</string>
     <string name="banner_legacy_page_text">Kini hanya tersedia kotak teks. Konversi teks lama pada %1$d halaman?</string>
     <string name="action_convert_to_text_boxes">Konversi</string>

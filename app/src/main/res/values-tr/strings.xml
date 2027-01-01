@@ -2453,7 +2453,7 @@
     <string name="desktop_label_comment">Yorum</string>
     <string name="desktop_save_comment">Yorumu kaydet</string>
     <string name="desktop_no_images">Bu kitapta görsel yok</string>
-    <string name="dialog_legacy_page_text_title">Word benzeri metin açıklamaları kaldırıldı</string>
+    <string name="pdf_conversion_failed">Metin dönüştürme işlemi tamamlanamadı. Yeniden denemeden önce PDF’yi tekrar açıp metin kutularını kontrol edin.</string>
     <string name="dialog_legacy_page_text_desc">Word benzeri metin açıklamalarının yerini metin kutuları aldı. %1$d sayfadaki eski metin, metin kutularına dönüştürülsün mü? Hizalama ve listeler korunur. Birden fazla stil varsa en yaygın stil uygulanır.</string>
     <string name="banner_legacy_page_text">Artık yalnızca metin kutuları kullanılabiliyor. %1$d sayfadaki eski metin dönüştürülsün mü?</string>
     <string name="action_convert_to_text_boxes">Dönüştür</string>

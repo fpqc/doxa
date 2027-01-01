@@ -2454,7 +2454,7 @@
     <string name="desktop_label_comment">Kommentar</string>
     <string name="desktop_save_comment">Kommentar speichern</string>
     <string name="desktop_no_images">Keine Bilder in diesem Buch</string>
-    <string name="dialog_legacy_page_text_title">Textanmerkungen wie in Word entfernt</string>
+    <string name="pdf_conversion_failed">Die Textumwandlung konnte nicht abgeschlossen werden. Öffne die PDF-Datei erneut und prüfe die Textfelder, bevor du es noch einmal versuchst.</string>
     <string name="dialog_legacy_page_text_desc">Textanmerkungen wie in Word wurden durch Textfelder ersetzt. Alten Text auf %1$d Seiten in Textfelder umwandeln? Ausrichtung und Listen bleiben erhalten. Bei gemischten Stilen wird der vorherrschende Stil übernommen.</string>
     <string name="banner_legacy_page_text">Nur noch Textfelder sind verfügbar. Alten Text auf %1$d Seiten umwandeln?</string>
     <string name="action_convert_to_text_boxes">Umwandeln</string>

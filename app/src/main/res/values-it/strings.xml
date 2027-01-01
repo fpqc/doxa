@@ -2451,7 +2451,7 @@
     <string name="desktop_label_comment">Commento</string>
     <string name="desktop_save_comment">Salva commento</string>
     <string name="desktop_no_images">Nessuna immagine in questo libro</string>
-    <string name="dialog_legacy_page_text_title">Annotazioni in stile Word rimosse</string>
+    <string name="pdf_conversion_failed">Impossibile completare la conversione del testo. Riapri il PDF e controlla le caselle di testo prima di riprovare.</string>
     <string name="dialog_legacy_page_text_desc">Le annotazioni in stile Word sono state sostituite dalle caselle di testo. Convertire il vecchio testo su %1$d pagine in caselle di testo? Allineamento ed elenchi saranno mantenuti. In presenza di più stili verrà applicato quello prevalente.</string>
     <string name="banner_legacy_page_text">Ora sono disponibili solo le caselle di testo. Convertire il vecchio testo su %1$d pagine?</string>
     <string name="action_convert_to_text_boxes">Converti</string>

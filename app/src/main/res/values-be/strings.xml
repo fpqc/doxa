@@ -2453,7 +2453,7 @@
     <string name="desktop_label_comment">Каментарый</string>
     <string name="desktop_save_comment">Захаваць каментарый</string>
     <string name="desktop_no_images">У гэтай кнізе няма выяў</string>
-    <string name="dialog_legacy_page_text_title">Тэкставыя анатацыі ў стылі Word больш не падтрымліваюцца</string>
+    <string name="pdf_conversion_failed">Не ўдалося завяршыць пераўтварэнне тэксту. Зноў адкрыйце PDF і праверце тэкставыя палі перад паўторнай спробай.</string>
     <string name="dialog_legacy_page_text_desc">Тэкставыя анатацыі ў стылі Word больш не падтрымліваюцца. Цяпер даступныя толькі тэкставыя блокі. Пераўтварыць старыя анатацыі ў тэкставыя блокі? Колькасць старонак: %1$d. Выраўноўванне і спісы захаваюцца. Калі ў тэксце некалькі стыляў, застанецца пераважны.</string>
     <string name="banner_legacy_page_text">Цяпер даступныя толькі тэкставыя блокі. Пераўтварыць тэкст старога фармату? Колькасць старонак: %1$d.</string>
     <string name="action_convert_to_text_boxes">Пераўтварыць</string>

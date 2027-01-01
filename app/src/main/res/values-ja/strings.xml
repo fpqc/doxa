@@ -2451,7 +2451,7 @@
     <string name="desktop_label_comment">コメント</string>
     <string name="desktop_save_comment">コメントを保存</string>
     <string name="desktop_no_images">この本には画像がありません</string>
-    <string name="dialog_legacy_page_text_title">Word形式のテキスト注釈は廃止されました</string>
+    <string name="pdf_conversion_failed">テキストの変換を完了できませんでした。PDF を開き直し、テキストボックスを確認してからもう一度お試しください。</string>
     <string name="dialog_legacy_page_text_desc">Wordのように入力するテキスト注釈は廃止され、現在はテキストボックスのみ使用できます。%1$dページにある旧形式のテキストをテキストボックスに変換しますか？配置とリストは維持されます。複数のスタイルが混在する場合は、最も多く使われているスタイルに統一されます。</string>
     <string name="banner_legacy_page_text">現在はテキストボックスのみ使用できます。%1$dページにある旧形式のテキストを変換しますか？</string>
     <string name="action_convert_to_text_boxes">変換</string>

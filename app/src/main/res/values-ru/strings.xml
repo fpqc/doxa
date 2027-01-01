@@ -2833,7 +2833,7 @@
     <string name="desktop_label_comment">Комментарий</string>
     <string name="desktop_save_comment">Сохранить комментарий</string>
     <string name="desktop_no_images">В этой книге нет изображений</string>
-    <string name="dialog_legacy_page_text_title">Текстовые аннотации в стиле Word больше не поддерживаются</string>
+    <string name="pdf_conversion_failed">Не удалось завершить преобразование текста. Снова откройте PDF и проверьте текстовые поля перед повторной попыткой.</string>
     <string name="dialog_legacy_page_text_desc">Текстовые аннотации в стиле Word больше не поддерживаются. Теперь доступны только текстовые блоки. Преобразовать старые аннотации в текстовые блоки? Страниц: %1$d. Выравнивание и списки сохранятся. Если в тексте несколько стилей, останется преобладающий.</string>
     <string name="banner_legacy_page_text">Теперь доступны только текстовые блоки. Преобразовать текст старого формата? Страниц: %1$d.</string>
     <string name="action_convert_to_text_boxes">Преобразовать</string>

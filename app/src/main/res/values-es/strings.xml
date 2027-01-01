@@ -2450,7 +2450,7 @@
     <string name="desktop_label_comment">Comentario</string>
     <string name="desktop_save_comment">Guardar comentario</string>
     <string name="desktop_no_images">Este libro no contiene imágenes</string>
-    <string name="dialog_legacy_page_text_title">Se han retirado las anotaciones de tipo Word</string>
+    <string name="pdf_conversion_failed">No se pudo terminar de convertir el texto. Vuelve a abrir el PDF y revisa los cuadros de texto antes de intentarlo de nuevo.</string>
     <string name="dialog_legacy_page_text_desc">Los cuadros de texto han sustituido a las anotaciones de tipo Word. ¿Convertir el texto antiguo de %1$d páginas en cuadros de texto? Se conservarán la alineación y las listas. Si hay varios estilos, se usará el predominante.</string>
     <string name="banner_legacy_page_text">Ahora solo hay cuadros de texto. ¿Convertir el texto antiguo de %1$d páginas?</string>
     <string name="action_convert_to_text_boxes">Convertir</string>

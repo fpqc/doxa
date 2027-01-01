@@ -2455,7 +2455,7 @@
     <string name="desktop_label_comment">Kommentaar</string>
     <string name="desktop_save_comment">Salvesta kommentaar</string>
     <string name="desktop_no_images">Selles raamatus pole pilte</string>
-    <string name="dialog_legacy_page_text_title">Wordi-laadseid tekstimärkusi enam ei toetata</string>
+    <string name="pdf_conversion_failed">Teksti teisendamist ei saanud lõpule viia. Ava PDF-fail uuesti ja kontrolli enne uut katset tekstikaste.</string>
     <string name="dialog_legacy_page_text_desc">Wordi-laadseid tekstimärkusi enam ei toetata. Nüüd saab kasutada ainult tekstikaste. Kas teisendada vanad märkused tekstikastideks? Lehekülgi: %1$d. Joondus ja loendid säilivad. Mitme laadi korral jääb alles valdav laad.</string>
     <string name="banner_legacy_page_text">Nüüd saab kasutada ainult tekstikaste. Kas teisendada vanas vormingus tekst? Lehekülgi: %1$d.</string>
     <string name="action_convert_to_text_boxes">Teisenda</string>

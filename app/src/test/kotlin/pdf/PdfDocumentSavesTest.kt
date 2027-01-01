@@ -8,6 +8,8 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -20,6 +22,44 @@ class PdfDocumentSavesTest {
         currentPage = page, pendingRestorePage = null, totalPages = 30,
         annotations = emptyMap(), textBoxes = emptyList(), highlights = emptyList(), bookmarks = emptySet(),
     )
+
+    @Test fun remapAndConversionCannotOverlapOrReplayAfterCancellation() = runTest {
+        val mounted = PdfDocumentSaves(this, mutableStateOf(snapshot("A", 0)), mockk())
+        val other = PdfDocumentSaves(this, mutableStateOf(snapshot("B", 0)), mockk())
+        val entered = CompletableDeferred<Unit>()
+        val hold = CompletableDeferred<Unit>()
+        val insert = mounted.launchPageEdit(this, { true }) {
+            entered.complete(Unit)
+            hold.await()
+        }
+        entered.await()
+        assertTrue(mounted.pageMutationActive)
+        var converted = false
+        mounted.launchPageMutation(this) { converted = true }.join()
+        assertFalse(converted)
+        var otherEdited = false
+        other.launchPageMutation(this) { otherEdited = true }.join()
+        assertTrue(otherEdited)
+        val requested = mutableListOf<String>()
+        val second = mounted.launchPageEdit(this, { true }) { requested += "second" }
+        val third = mounted.launchPageEdit(this, { true }) { requested += "third" }
+        var current = true
+        val stale = mounted.launchPageEdit(this, { current }) { requested += "stale" }
+        kotlinx.coroutines.yield()
+        assertTrue(requested.isEmpty())
+        current = false
+        insert.cancel()
+        insert.join()
+        second.join()
+        third.join()
+        stale.join()
+        org.junit.Assert.assertEquals(listOf("second", "third"), requested)
+        assertFalse(mounted.pageMutationActive)
+        assertFalse(converted)
+        mounted.launchPageMutation(this) { converted = true }.join()
+        assertTrue(converted)
+        assertFalse(mounted.pageMutationActive)
+    }
 
     @Test fun queuedSaveKeepsItsPageWhileLifecycleChecksTheLatestPage() = runTest {
         val writer = mockk<PdfReaderPersistence>(relaxed = true)

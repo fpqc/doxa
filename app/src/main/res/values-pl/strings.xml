@@ -2452,7 +2452,7 @@
     <string name="desktop_label_comment">Komentarz</string>
     <string name="desktop_save_comment">Zapisz komentarz</string>
     <string name="desktop_no_images">W tej książce nie ma obrazów</string>
-    <string name="dialog_legacy_page_text_title">Wycofano adnotacje tekstowe w stylu programu Word</string>
+    <string name="pdf_conversion_failed">Nie udało się dokończyć konwersji tekstu. Otwórz ponownie plik PDF i sprawdź pola tekstowe przed kolejną próbą.</string>
     <string name="dialog_legacy_page_text_desc">Adnotacje tekstowe w stylu programu Word nie są już obsługiwane. Dostępne są tylko pola tekstowe. Przekonwertować stare adnotacje na pola tekstowe? Liczba stron: %1$d. Wyrównanie i listy zostaną zachowane. Jeśli tekst ma kilka stylów, pozostanie tylko dominujący.</string>
     <string name="banner_legacy_page_text">Teraz dostępne są tylko pola tekstowe. Przekonwertować tekst w starym formacie? Liczba stron: %1$d.</string>
     <string name="action_convert_to_text_boxes">Konwertuj</string>
