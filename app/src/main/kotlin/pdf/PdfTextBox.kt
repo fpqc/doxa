@@ -263,10 +263,7 @@ fun ResizableTextBox(
     if (pageWidthPx <= 0 || pageHeightPx <= 0) return
 
     val density = LocalDensity.current
-    val focusRequester = remember { FocusRequester() }
     val currentOnBoundsChanged by rememberUpdatedState(onBoundsChanged)
-    val currentOnTextChanged by rememberUpdatedState(onTextChanged)
-    val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnDragStart by rememberUpdatedState(onDragStart)
     val currentOnDrag by rememberUpdatedState(onDrag)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
@@ -274,15 +271,375 @@ fun ResizableTextBox(
 
     // Counter-scale fixed sizes so they render proportionally regardless of the zoom level
     val handleSize = (10f / scale).dp
-    val handleTouchSize = (40f / scale).dp
     val handleSizePx = with(density) { handleSize.toPx() }
-    val halfHandlePx = handleSizePx / 2f
-    val handleTouchSizePx = with(density) { handleTouchSize.toPx() }
+    val bounds = remember(box.id, pageWidthPx, pageHeightPx) {
+        PdfBoxBounds(box.relativeBounds, pageWidthPx, pageHeightPx)
+    }
+    LaunchedEffect(bounds, box.relativeBounds) { bounds.synchronize(box.relativeBounds) }
+    val currentRectPx = bounds.rect
+    val isDraggingOrResizing = bounds.moving
 
+    val requiredBottomSpacePx = with(density) { 60.dp.toPx() } / scale
+
+    // Freeze handle position while dragging to prevent UI jumping
+    var isHandleAtTop by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentRectPx, pageHeightPx, handlePosition, requiredBottomSpacePx, isDraggingOrResizing) {
+        if (!isDraggingOrResizing) {
+            isHandleAtTop = when (handlePosition) {
+                HandlePosition.TOP -> true
+                HandlePosition.BOTTOM -> false
+                HandlePosition.AUTO -> {
+                    if (pageHeightPx <= 0f) false
+                    else (pageHeightPx - currentRectPx.bottom) < requiredBottomSpacePx
+                }
+            }
+        }
+    }
+
+    val dragPillTouchWidth = (TEXT_BOX_DRAG_PILL_TOUCH_WIDTH_DP / scale).dp
+    val dragPillTouchHeight = (TEXT_BOX_DRAG_PILL_TOUCH_HEIGHT_DP / scale).dp
+    val dragPillWidthPx = with(density) { dragPillTouchWidth.toPx() }
+    val dragPillHeightPx = with(density) { dragPillTouchHeight.toPx() }
+    val dragPillGapPx = with(density) { (TEXT_BOX_DRAG_PILL_GAP_DP / scale).dp.toPx() }
+    // Compact action menu: constant on-screen size, opposite end from the pill.
+    val showActionMenu = isSelected && onTextBoxMenuAction != null
+    val actionMenuWidthDp = pdfTextBoxActionMenuWidthDp().dp
+    val actionMenuHeightDp = TEXT_BOX_ACTION_MENU_HEIGHT_DP.dp
+    val actionMenuWidthPx = with(density) { actionMenuWidthDp.toPx() / scale }
+    val actionMenuHeightPx = with(density) { actionMenuHeightDp.toPx() / scale }
+    val chromeLayout = calculateTextBoxChromeLayout(
+        textBoundsPx = currentRectPx,
+        isSelected = isSelected,
+        isHandleAtTop = isHandleAtTop,
+        handleSizePx = handleSizePx,
+        dragPillWidthPx = dragPillWidthPx,
+        dragPillHeightPx = dragPillHeightPx,
+        dragPillGapPx = dragPillGapPx,
+        hasActionMenu = showActionMenu,
+        actionMenuWidthPx = actionMenuWidthPx,
+        actionMenuHeightPx = actionMenuHeightPx,
+    )
+
+    Box(
+        modifier = modifier
+            .zIndex(if (isSelected) 10f else 0f)
+            .graphicsLayer {
+                translationX = chromeLayout.outerTranslationX
+                translationY = chromeLayout.outerTranslationY
+            }
+            .size(
+                width = with(density) { chromeLayout.containerWidthPx.toDp() },
+                height = with(density) { chromeLayout.containerHeightPx.toDp() }
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset(
+                        chromeLayout.contentOffsetX.roundToInt(),
+                        chromeLayout.contentOffsetY.roundToInt()
+                    )
+                }
+                .size(
+                    width = with(density) { chromeLayout.contentWidthPx.toDp() },
+                    height = with(density) { chromeLayout.contentHeightPx.toDp() }
+                )
+                .zIndex(1f)
+        ) {
+            PdfBoxEditor(
+                box, isSelected, isEditMode, isDarkMode, pageHeightPx, scale, onTextChanged, onSelect,
+                onSelectionChanged, pendingSelection, onSelectionApplied,
+            )
+
+            if (isSelected && !box.isLocked) {
+                PdfBoxResizeHandles(
+                    bounds, box, isDarkMode, pageWidthPx, pageHeightPx, scale, onBoundsChanged,
+                )
+            }
+        }
+
+        if (isSelected && !box.isLocked) {
+            DragPill(
+                isDarkMode = isDarkMode,
+                scale = scale,
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            chromeLayout.dragPillLeftPx.roundToInt(),
+                            chromeLayout.dragPillTopPx.roundToInt()
+                        )
+                    }
+                    .size(width = dragPillTouchWidth, height = dragPillTouchHeight)
+                    .zIndex(20f)
+                    .pointerInput(bounds) {
+                        detectEagerDragGestures(
+                            onDragStart = { offset ->
+                                Timber.tag("PdfTextBoxDebug").d("DragPill DragStart [ID: ${box.id}] at offset=$offset")
+                                bounds.begin()
+                                currentOnDragStart(offset)
+                            },
+                            onDragEnd = {
+                                val normalized = bounds.finish()
+                                Timber.tag("PdfTextBoxDebug").d("DragPill DragEnd[ID: ${box.id}] finalNormalized=$normalized")
+                                currentOnBoundsChanged(normalized)
+                                currentOnDragEnd()
+                            },
+                            onDragCancel = {
+                                bounds.cancel()
+                                currentOnDragCancel()
+                            }
+                        ) { change, dragAmount ->
+                            val w = bounds.rect.width
+                            val h = bounds.rect.height
+                            val rawLeft = bounds.rect.left + dragAmount.x
+                            val rawTop = bounds.rect.top + dragAmount.y
+                            val newLeft = rawLeft.coerceIn(0f, maxOf(0f, pageWidthPx - w))
+                            val newTop = rawTop.coerceIn(0f, maxOf(0f, pageHeightPx - h))
+                            val newRect = Rect(newLeft, newTop, newLeft + w, newTop + h)
+                            bounds.preview(newRect)
+                            currentOnDrag(dragAmount, newRect)
+                        }
+                    }
+            )
+        }
+
+        if (showActionMenu) {
+            TextBoxActionMenu(
+                isLocked = box.isLocked,
+                isDarkMode = isDarkMode,
+                scale = scale,
+                onAction = onTextBoxMenuAction,
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            chromeLayout.actionMenuLeftPx.roundToInt(),
+                            chromeLayout.actionMenuTopPx.roundToInt()
+                        )
+                    }
+                    .zIndex(20f)
+            )
+        }
+    }
+}
+
+/**
+ * Compact action menu floating at the end of a selected text box opposite the
+ * drag pill: delete, duplicate, and lock/unlock. Constant on-screen size
+ * (like the handles), destructive action tinted with the theme error color.
+ */
+@Composable
+private fun TextBoxActionMenu(
+    isLocked: Boolean,
+    isDarkMode: Boolean,
+    scale: Float,
+    onAction: (PdfTextBoxMenuAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val safeScale = scale.takeIf { it.isFinite() && it > 0f } ?: 1f
+    val menuWidth = (pdfTextBoxActionMenuWidthDp() / safeScale).dp
+    val menuHeight = (TEXT_BOX_ACTION_MENU_HEIGHT_DP / safeScale).dp
+    Row(
+        modifier = modifier.width(menuWidth).height(menuHeight),
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape((12f / safeScale).dp),
+            color = if (isDarkMode) Color(0xFF2A2A2A) else Color.White,
+            contentColor = if (isDarkMode) Color.White else Color.Black,
+            tonalElevation = (3f / safeScale).dp,
+            shadowElevation = (4f / safeScale).dp,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PdfTextBoxMenuAction.entries.forEachIndexed { index, action ->
+                    if (index > 0) {
+                        Box(
+                            Modifier
+                                .width((TEXT_BOX_ACTION_DIVIDER_WIDTH_DP / safeScale).dp)
+                                .height((16f / safeScale).dp)
+                                .background(
+                                    (if (isDarkMode) Color.White else Color.Black).copy(alpha = 0.15f)
+                                )
+                        )
+                    }
+                    IconButton(
+                        onClick = { onAction(action) },
+                        modifier = Modifier.size((TEXT_BOX_ACTION_BUTTON_SIZE_DP / safeScale).dp)
+                    ) {
+                        Icon(
+                            imageVector = when (action) {
+                                PdfTextBoxMenuAction.DELETE -> Icons.Default.Delete
+                                PdfTextBoxMenuAction.DUPLICATE -> Icons.Default.ContentCopy
+                                PdfTextBoxMenuAction.LOCK ->
+                                    if (isLocked) Icons.Default.LockOpen else Icons.Default.Lock
+                            },
+                            contentDescription = stringResource(
+                                when (action) {
+                                    PdfTextBoxMenuAction.DELETE -> R.string.textbox_menu_delete
+                                    PdfTextBoxMenuAction.DUPLICATE -> R.string.textbox_menu_duplicate
+                                    PdfTextBoxMenuAction.LOCK ->
+                                        if (isLocked) R.string.textbox_menu_unlock else R.string.textbox_menu_lock
+                                }
+                            ),
+                            tint = if (action == PdfTextBoxMenuAction.DELETE) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                Color.Unspecified
+                            },
+                            modifier = Modifier.size((13f / safeScale).dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DragPill(
+    modifier: Modifier = Modifier,
+    isDarkMode: Boolean,
+    scale: Float = 1f
+) {
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            modifier = Modifier
+                .size(
+                    width = (TEXT_BOX_DRAG_PILL_VISUAL_WIDTH_DP / scale).dp,
+                    height = (TEXT_BOX_DRAG_PILL_VISUAL_HEIGHT_DP / scale).dp
+                ),
+            shape = CircleShape,
+            color = if (isDarkMode) Color.White else Color.Black,
+            contentColor = if (isDarkMode) Color.Black else Color.White,
+            shadowElevation = (4f / scale).dp
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(id = R.drawable.drag_handle),
+                    contentDescription = stringResource(R.string.content_desc_drag_text_box),
+                    modifier = Modifier.size((20f / scale).dp)
+                )
+            }
+        }
+    }
+}
+
+private fun applyPdfBoxEdit(
+    box: PdfTextBox,
+    newValue: TextFieldValue,
+    fieldValue: TextFieldValue,
+    fieldParagraphs: List<SharedPdfRichParagraph>,
+    boxSpanStyle: SpanStyle,
+): Pair<TextFieldValue, List<SharedPdfRichParagraph>> {
+    // Route every keystroke through shared list/alignment
+    // maintenance (same Samsung-Notes rules as rich text:
+    // marker relocation, Enter inheritance, backspace exit,
+    // numbered renumber) plus stored-alignment preservation
+    // for empty paragraphs. Plain typing inside unchanged
+    // structure flows through UNTOUCHED: rebuilding the
+    // AnnotatedString on every keystroke (and dropping
+    // TextFieldValue.composition) interrupts the IME
+    // pipeline — predictive text, autocorrect and
+    // space-commit silently swallow characters.
+    // Paragraph base: when the field text matches the box,
+    // the box paragraphs are freshest (they include our
+    // echoes plus any dock change that landed after our
+    // last keystroke — using stale field paragraphs here
+    // is what wiped empty-line alignment on the next
+    // keystroke). When they differ the parent echo is
+    // lagging, so the field paragraphs are newer.
+    val oldFieldText = fieldValue.text
+    val useBoxParagraphs = oldFieldText == box.text
+    val baseParagraphs = if (useBoxParagraphs) box.paragraphs else fieldParagraphs
+    val result = sharedPdfTextBoxKeystroke(
+        oldText = oldFieldText,
+        oldParagraphs = baseParagraphs,
+        newText = newValue.text,
+        newSelection = newValue.selection,
+        markerFallbackStyle = boxSpanStyle
+    )
+    val newParagraphs = result.paragraphs.trimmedRichParagraphs()
+    val textSame = result.text == newValue.text
+    val selSame = result.selection == newValue.selection
+    val parasSame = newParagraphs == fieldParagraphs
+    val structural = result.shifts.isNotEmpty() ||
+        !textSame ||
+        !selSame ||
+        !parasSame
+    // Span authority: IME edits fragment or drop our
+    // ParagraphStyle runs (typing at a run end falls
+    // outside the style) and list tags. Until the next
+    // sync the field then renders LEFT (flicker) and the
+    // fragmented boundaries split MultiParagraph into
+    // phantom lines. So boxes with any non-default
+    // paragraph always rebuild from the normalized
+    // result, restoring clean merged runs. Text and
+    // selection are identical here, so the composition
+    // offsets stay valid and the IME session survives.
+    // Plain boxes have no paragraph spans to lose and
+    // keep the untouched passthrough.
+    val hasNonDefault = newParagraphs.any {
+        it.alignment != SharedPdfRichTextAlign.LEFT ||
+            it.listType != SharedPdfRichListType.NONE
+    }
+    val needsRebuild = structural || hasNonDefault
+    Timber.tag(TEXT_BOX_TRACE_TAG).d(
+        "value_change id=${box.id} newText=${pdfTextBoxTraceText(newValue.text)} " +
+            "newSel=${newValue.selection} composition=${newValue.composition} " +
+            "baseSrc=${if (useBoxParagraphs) "box" else "field"} " +
+            "resultText=${pdfTextBoxTraceText(result.text)} resultSel=${result.selection} " +
+            "shifts=${result.shifts.size} paras=${pdfTextBoxTraceParagraphs(newParagraphs)} " +
+            "textSame=$textSame selSame=$selSame parasSame=$parasSame " +
+            "inPStyles=${newValue.annotatedString.paragraphStyles.size} " +
+            "structural=$structural spanFixup=${hasNonDefault && !structural} " +
+            "rebuild=$needsRebuild"
+    )
+    val value = if (needsRebuild) {
+        // Rebuild annotated from the normalized result;
+        // box style covers marker spans. Composition is
+        // only valid when the text itself is unchanged
+        // (offsets still line up).
+        val normalized = sharedPdfTextBoxAnnotatedString(
+            result.text,
+            result.paragraphs,
+            boxSpanStyle
+        )
+        val composition =
+            if (result.text == newValue.text) newValue.composition else null
+        Timber.tag(TEXT_BOX_TRACE_TAG).d(
+            "rebuild id=${box.id} sel=${result.selection} " +
+                "compositionKept=${composition != null}"
+        )
+        TextFieldValue(normalized, result.selection, composition)
+    } else {
+        newValue
+    }
+    return value to newParagraphs
+}
+
+@Composable
+private fun PdfBoxEditor(
+    box: PdfTextBox,
+    isSelected: Boolean,
+    isEditMode: Boolean,
+    isDarkMode: Boolean,
+    pageHeightPx: Float,
+    scale: Float,
+    onTextChanged: (String, List<SharedPdfRichParagraph>) -> Unit,
+    onSelect: () -> Unit,
+    onSelectionChanged: (TextRange) -> Unit,
+    pendingSelection: TextBoxPendingSelection?,
+    onSelectionApplied: (Long) -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val currentOnTextChanged by rememberUpdatedState(onTextChanged)
+    val currentOnSelect by rememberUpdatedState(onSelect)
+    val handleSize = (10f / scale).dp
     val borderColor = if (isDarkMode) Color.White else Color.Black
-    val handleColor = if (isDarkMode) Color.White else Color.Black
-
-    var isDraggingOrResizing by remember { mutableStateOf(false) }
     var isTextFieldFocused by remember { mutableStateOf(false) }
     val isTextInputEnabled = pdfTextBoxOwnsInput(isEditMode, isSelected)
 
@@ -419,9 +776,6 @@ fun ResizableTextBox(
     LaunchedEffect(fieldValue.text, fieldParagraphs, fieldValue.selection, isSelected) {
         if (isSelected) currentOnSelectionChanged(fieldValue.selection)
     }
-    androidx.compose.runtime.SideEffect {
-        Timber.tag("PdfTextBoxDebug").v("ResizableTextBox Recompose [ID: ${box.id}] | isSelected=$isSelected | scale=$scale | pagePx=${pageWidthPx}x${pageHeightPx} | bounds=${box.relativeBounds}")
-    }
     LaunchedEffect(
         box.id,
         box.pageIndex,
@@ -437,17 +791,6 @@ fun ResizableTextBox(
                 "textLength=${box.text.length}"
         )
     }
-    var currentRectPx by remember {
-        mutableStateOf(
-            Rect(
-                left = box.relativeBounds.left * pageWidthPx,
-                top = box.relativeBounds.top * pageHeightPx,
-                right = box.relativeBounds.right * pageWidthPx,
-                bottom = box.relativeBounds.bottom * pageHeightPx
-            )
-        )
-    }
-
     LaunchedEffect(
         isSelected,
         isEditMode,
@@ -477,524 +820,232 @@ fun ResizableTextBox(
             requestResult.getOrThrow()
         }
     }
-
-    LaunchedEffect(box.relativeBounds, pageWidthPx, pageHeightPx) {
-        if (!isDraggingOrResizing) {
-            val newPx = Rect(
-                left = box.relativeBounds.left * pageWidthPx,
-                top = box.relativeBounds.top * pageHeightPx,
-                right = box.relativeBounds.right * pageWidthPx,
-                bottom = box.relativeBounds.bottom * pageHeightPx
-            )
-            Timber.tag("PdfTextBoxDebug").d("LaunchedEffect bounds recalculation [ID: ${box.id}] | currentRectPx=$newPx")
-
-            if (kotlin.math.abs(newPx.left - currentRectPx.left) > 1f ||
-                kotlin.math.abs(newPx.top - currentRectPx.top) > 1f ||
-                kotlin.math.abs(newPx.width - currentRectPx.width) > 1f ||
-                kotlin.math.abs(newPx.height - currentRectPx.height) > 1f
-            ) {
-                currentRectPx = newPx
-            }
-        }
-    }
-
-    val requiredBottomSpacePx = with(density) { 60.dp.toPx() } / scale
-
-    // Freeze handle position while dragging to prevent UI jumping
-    var isHandleAtTop by remember { mutableStateOf(false) }
-
-    LaunchedEffect(currentRectPx, pageHeightPx, handlePosition, requiredBottomSpacePx, isDraggingOrResizing) {
-        if (!isDraggingOrResizing) {
-            isHandleAtTop = when (handlePosition) {
-                HandlePosition.TOP -> true
-                HandlePosition.BOTTOM -> false
-                HandlePosition.AUTO -> {
-                    if (pageHeightPx <= 0f) false
-                    else (pageHeightPx - currentRectPx.bottom) < requiredBottomSpacePx
+    // --- 1. Content Body ---
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(handleSize / 2)
+            .pointerInput(box.id) {
+                detectTapGestures {
+                    Timber.tag("PdfTextBoxDebug").d("TextBox Tapped[ID: ${box.id}]")
+                    Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
+                        "event=select_tap id=${box.id} page=${box.pageIndex} " +
+                            "selectedBefore=$isSelected editMode=$isEditMode enabled=$isTextInputEnabled"
+                    )
+                    currentOnSelect()
                 }
             }
+            .then(
+                if (isSelected) Modifier.border((1.5f / scale).dp, borderColor) else Modifier
+            )
+    ) {
+        BasicTextField(
+            value = fieldValue,
+            onValueChange = { newValue ->
+                Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
+                    "event=value_change id=${box.id} page=${box.pageIndex} " +
+                        "oldLength=${fieldValue.text.length} newLength=${newValue.text.length} " +
+                        "selected=$isSelected editMode=$isEditMode enabled=$isTextInputEnabled " +
+                        "focused=$isTextFieldFocused"
+                )
+                val (updated, paragraphs) = applyPdfBoxEdit(box, newValue, fieldValue, fieldParagraphs, boxSpanStyle)
+                fieldValue = updated
+                fieldParagraphs = paragraphs
+                currentOnTextChanged(updated.text, paragraphs)
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp)
+                .verticalScroll(rememberScrollState())
+                .focusRequester(focusRequester)
+                .onFocusChanged { focusState ->
+                    isTextFieldFocused = focusState.isFocused
+                    Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
+                        "event=focus_changed id=${box.id} page=${box.pageIndex} " +
+                            "focused=${focusState.isFocused} captured=${focusState.isCaptured} " +
+                            "selected=$isSelected editMode=$isEditMode enabled=$isTextInputEnabled " +
+                            "textLength=${box.text.length}"
+                    )
+                },
+            textStyle = TextStyle(
+                color = box.color,
+                background = box.backgroundColor,
+                fontFamily = fontFamily,
+                // Empty text carries no paragraph style range, so the
+                // caret would always sit left: fall back to the stored
+                // alignment so it renders center/right as selected.
+                // Non-empty text is covered by explicit paragraph
+                // spans, which take precedence over this.
+                textAlign = if (fieldValue.text.isEmpty()) {
+                    fieldParagraphs.getOrElse(0) {
+                        SharedPdfRichParagraph()
+                    }.alignment.toComposeTextAlign()
+                } else {
+                    TextAlign.Unspecified
+                },
+                fontSize = with(LocalDensity.current) {
+                    (box.fontSize * pageHeightPx).toSp()
+                },
+                fontWeight = if (box.isBold) FontWeight.Bold else FontWeight.Normal,
+                fontStyle = if (box.isItalic) FontStyle.Italic else FontStyle.Normal,
+                textDecoration = run {
+                    val decs = mutableListOf<TextDecoration>()
+                    if (box.isUnderline) decs.add(TextDecoration.Underline)
+                    if (box.isStrikeThrough) decs.add(TextDecoration.LineThrough)
+                    if (decs.isEmpty()) TextDecoration.None else TextDecoration.combine(decs)
+                }
+            ),
+            cursorBrush = SolidColor(if (isDarkMode) Color.White else MaterialTheme.colorScheme.primary),
+            enabled = isTextInputEnabled,
+            readOnly = !isEditMode
+        )
+    }
+}
+
+@Composable
+private fun PdfBoxResizeHandles(
+    bounds: PdfBoxBounds,
+    box: PdfTextBox,
+    isDarkMode: Boolean,
+    pageWidthPx: Float,
+    pageHeightPx: Float,
+    scale: Float,
+    onBoundsChanged: (Rect) -> Unit,
+) {
+    val density = LocalDensity.current
+    val currentOnBoundsChanged by rememberUpdatedState(onBoundsChanged)
+    val handleSize = (10f / scale).dp
+    val handleTouchSize = (40f / scale).dp
+    val handleSizePx = with(density) { handleSize.toPx() }
+    val halfHandlePx = handleSizePx / 2f
+    val handleTouchSizePx = with(density) { handleTouchSize.toPx() }
+    val handleColor = if (isDarkMode) Color.White else Color.Black
+
+    val handles = ResizeHandle.entries.filter { it != ResizeHandle.NONE }
+
+    fun getHandleCenter(handle: ResizeHandle, w: Float, h: Float): Offset {
+        return when (handle) {
+            ResizeHandle.TOP_LEFT -> Offset(halfHandlePx, halfHandlePx)
+            ResizeHandle.TOP_CENTER -> Offset(halfHandlePx + w / 2, halfHandlePx)
+            ResizeHandle.TOP_RIGHT -> Offset(halfHandlePx + w, halfHandlePx)
+            ResizeHandle.RIGHT_CENTER -> Offset(halfHandlePx + w, halfHandlePx + h / 2)
+            ResizeHandle.BOTTOM_RIGHT -> Offset(halfHandlePx + w, halfHandlePx + h)
+            ResizeHandle.BOTTOM_CENTER -> Offset(halfHandlePx + w / 2, halfHandlePx + h)
+            ResizeHandle.BOTTOM_LEFT -> Offset(halfHandlePx, halfHandlePx + h)
+            ResizeHandle.LEFT_CENTER -> Offset(halfHandlePx, halfHandlePx + h / 2)
+            else -> Offset.Zero
         }
     }
 
-    val dragPillTouchWidth = (TEXT_BOX_DRAG_PILL_TOUCH_WIDTH_DP / scale).dp
-    val dragPillTouchHeight = (TEXT_BOX_DRAG_PILL_TOUCH_HEIGHT_DP / scale).dp
-    val dragPillWidthPx = with(density) { dragPillTouchWidth.toPx() }
-    val dragPillHeightPx = with(density) { dragPillTouchHeight.toPx() }
-    val dragPillGapPx = with(density) { (TEXT_BOX_DRAG_PILL_GAP_DP / scale).dp.toPx() }
-    // Compact action menu: constant on-screen size, opposite end from the pill.
-    val showActionMenu = isSelected && onTextBoxMenuAction != null
-    val actionMenuWidthDp = pdfTextBoxActionMenuWidthDp().dp
-    val actionMenuHeightDp = TEXT_BOX_ACTION_MENU_HEIGHT_DP.dp
-    val actionMenuWidthPx = with(density) { actionMenuWidthDp.toPx() / scale }
-    val actionMenuHeightPx = with(density) { actionMenuHeightDp.toPx() / scale }
-    val chromeLayout = calculateTextBoxChromeLayout(
-        textBoundsPx = currentRectPx,
-        isSelected = isSelected,
-        isHandleAtTop = isHandleAtTop,
-        handleSizePx = handleSizePx,
-        dragPillWidthPx = dragPillWidthPx,
-        dragPillHeightPx = dragPillHeightPx,
-        dragPillGapPx = dragPillGapPx,
-        hasActionMenu = showActionMenu,
-        actionMenuWidthPx = actionMenuWidthPx,
-        actionMenuHeightPx = actionMenuHeightPx,
-    )
+    handles.forEach { handle ->
+        val center = getHandleCenter(handle, bounds.rect.width, bounds.rect.height)
 
-    Box(
-        modifier = modifier
-            .zIndex(if (isSelected) 10f else 0f)
-            .graphicsLayer {
-                translationX = chromeLayout.outerTranslationX
-                translationY = chromeLayout.outerTranslationY
-            }
-            .size(
-                width = with(density) { chromeLayout.containerWidthPx.toDp() },
-                height = with(density) { chromeLayout.containerHeightPx.toDp() }
-            )
-    ) {
         Box(
             modifier = Modifier
                 .offset {
                     IntOffset(
-                        chromeLayout.contentOffsetX.roundToInt(),
-                        chromeLayout.contentOffsetY.roundToInt()
+                        (center.x - handleTouchSizePx / 2).roundToInt(),
+                        (center.y - handleTouchSizePx / 2).roundToInt()
                     )
                 }
-                .size(
-                    width = with(density) { chromeLayout.contentWidthPx.toDp() },
-                    height = with(density) { chromeLayout.contentHeightPx.toDp() }
-                )
-                .zIndex(1f)
+                .size(handleTouchSize)
+                .pointerInput(bounds, handle, scale) {
+                    detectEagerDragGestures(
+                        onDragStart = {
+                            Timber.tag("PdfTextBoxDebug").d("ResizeHandle DragStart[ID: ${box.id}] Handle=$handle")
+                            bounds.begin()
+                        },
+                        onDragEnd = {
+                            val normalized = bounds.finish()
+                            Timber.tag("PdfTextBoxDebug").d("ResizeHandle DragEnd [ID: ${box.id}] finalNormalized=$normalized")
+                            currentOnBoundsChanged(normalized)
+                        },
+                        onDragCancel = bounds::cancel
+                    ) { change, dragAmount ->
+                        Timber.tag("PdfTextBoxDebug").v("ResizeHandle Drag [ID: ${box.id}] Handle=$handle | dragAmount=$dragAmount")
+
+                        var l = bounds.rect.left
+                        var t = bounds.rect.top
+                        var r = bounds.rect.right
+                        var b = bounds.rect.bottom
+                        val dx = dragAmount.x
+                        val dy = dragAmount.y
+                        val minSize = 50f / scale
+
+                        when (handle) {
+                            ResizeHandle.TOP_LEFT -> {
+                                l = (l + dx).coerceIn(0f, maxOf(0f, r - minSize))
+                                t = (t + dy).coerceIn(0f, maxOf(0f, b - minSize))
+                            }
+                            ResizeHandle.TOP_CENTER -> t = (t + dy).coerceIn(0f, maxOf(0f, b - minSize))
+                            ResizeHandle.TOP_RIGHT -> {
+                                r = (r + dx).coerceIn(l + minSize, maxOf(l + minSize, pageWidthPx))
+                                t = (t + dy).coerceIn(0f, maxOf(0f, b - minSize))
+                            }
+                            ResizeHandle.RIGHT_CENTER -> r = (r + dx).coerceIn(l + minSize, maxOf(l + minSize, pageWidthPx))
+                            ResizeHandle.BOTTOM_RIGHT -> {
+                                r = (r + dx).coerceIn(l + minSize, maxOf(l + minSize, pageWidthPx))
+                                b = (b + dy).coerceIn(t + minSize, maxOf(t + minSize, pageHeightPx))
+                            }
+                            ResizeHandle.BOTTOM_CENTER -> b = (b + dy).coerceIn(t + minSize, maxOf(t + minSize, pageHeightPx))
+                            ResizeHandle.BOTTOM_LEFT -> {
+                                l = (l + dx).coerceIn(0f, maxOf(0f, r - minSize))
+                                b = (b + dy).coerceIn(t + minSize, maxOf(t + minSize, pageHeightPx))
+                            }
+                            ResizeHandle.LEFT_CENTER -> l = (l + dx).coerceIn(0f, maxOf(0f, r - minSize))
+                            else -> {}
+                        }
+                        bounds.preview(Rect(l, t, r, b))
+                    }
+                }
         ) {
-            // --- 1. Content Body ---
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(handleSize / 2)
-                    .pointerInput(Unit) {
-                        detectTapGestures {
-                            Timber.tag("PdfTextBoxDebug").d("TextBox Tapped[ID: ${box.id}]")
-                            Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
-                                "event=select_tap id=${box.id} page=${box.pageIndex} " +
-                                    "selectedBefore=$isSelected editMode=$isEditMode enabled=$isTextInputEnabled"
-                            )
-                            currentOnSelect()
-                        }
-                    }
-                    .then(
-                        if (isSelected) Modifier.border((1.5f / scale).dp, borderColor) else Modifier
-                    )
-            ) {
-                BasicTextField(
-                    value = fieldValue,
-                    onValueChange = { newValue ->
-                        Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
-                            "event=value_change id=${box.id} page=${box.pageIndex} " +
-                                "oldLength=${fieldValue.text.length} newLength=${newValue.text.length} " +
-                                "selected=$isSelected editMode=$isEditMode enabled=$isTextInputEnabled " +
-                                "focused=$isTextFieldFocused"
-                        )
-                        // Route every keystroke through shared list/alignment
-                        // maintenance (same Samsung-Notes rules as rich text:
-                        // marker relocation, Enter inheritance, backspace exit,
-                        // numbered renumber) plus stored-alignment preservation
-                        // for empty paragraphs. Plain typing inside unchanged
-                        // structure flows through UNTOUCHED: rebuilding the
-                        // AnnotatedString on every keystroke (and dropping
-                        // TextFieldValue.composition) interrupts the IME
-                        // pipeline — predictive text, autocorrect and
-                        // space-commit silently swallow characters.
-                        // Paragraph base: when the field text matches the box,
-                        // the box paragraphs are freshest (they include our
-                        // echoes plus any dock change that landed after our
-                        // last keystroke — using stale field paragraphs here
-                        // is what wiped empty-line alignment on the next
-                        // keystroke). When they differ the parent echo is
-                        // lagging, so the field paragraphs are newer.
-                        val oldFieldText = fieldValue.text
-                        val useBoxParagraphs = oldFieldText == box.text
-                        val baseParagraphs = if (useBoxParagraphs) box.paragraphs else fieldParagraphs
-                        val result = sharedPdfTextBoxKeystroke(
-                            oldText = oldFieldText,
-                            oldParagraphs = baseParagraphs,
-                            newText = newValue.text,
-                            newSelection = newValue.selection,
-                            markerFallbackStyle = boxSpanStyle
-                        )
-                        val newParagraphs = result.paragraphs.trimmedRichParagraphs()
-                        val textSame = result.text == newValue.text
-                        val selSame = result.selection == newValue.selection
-                        val parasSame = newParagraphs == fieldParagraphs
-                        val structural = result.shifts.isNotEmpty() ||
-                            !textSame ||
-                            !selSame ||
-                            !parasSame
-                        // Span authority: IME edits fragment or drop our
-                        // ParagraphStyle runs (typing at a run end falls
-                        // outside the style) and list tags. Until the next
-                        // sync the field then renders LEFT (flicker) and the
-                        // fragmented boundaries split MultiParagraph into
-                        // phantom lines. So boxes with any non-default
-                        // paragraph always rebuild from the normalized
-                        // result, restoring clean merged runs. Text and
-                        // selection are identical here, so the composition
-                        // offsets stay valid and the IME session survives.
-                        // Plain boxes have no paragraph spans to lose and
-                        // keep the untouched passthrough.
-                        val hasNonDefault = newParagraphs.any {
-                            it.alignment != SharedPdfRichTextAlign.LEFT ||
-                                it.listType != SharedPdfRichListType.NONE
-                        }
-                        val needsRebuild = structural || hasNonDefault
-                        Timber.tag(TEXT_BOX_TRACE_TAG).d(
-                            "value_change id=${box.id} newText=${pdfTextBoxTraceText(newValue.text)} " +
-                                "newSel=${newValue.selection} composition=${newValue.composition} " +
-                                "baseSrc=${if (useBoxParagraphs) "box" else "field"} " +
-                                "resultText=${pdfTextBoxTraceText(result.text)} resultSel=${result.selection} " +
-                                "shifts=${result.shifts.size} paras=${pdfTextBoxTraceParagraphs(newParagraphs)} " +
-                                "textSame=$textSame selSame=$selSame parasSame=$parasSame " +
-                                "inPStyles=${newValue.annotatedString.paragraphStyles.size} " +
-                                "structural=$structural spanFixup=${hasNonDefault && !structural} " +
-                                "rebuild=$needsRebuild"
-                        )
-                        fieldValue = if (needsRebuild) {
-                            // Rebuild annotated from the normalized result;
-                            // box style covers marker spans. Composition is
-                            // only valid when the text itself is unchanged
-                            // (offsets still line up).
-                            val normalized = sharedPdfTextBoxAnnotatedString(
-                                result.text,
-                                result.paragraphs,
-                                boxSpanStyle
-                            )
-                            val composition =
-                                if (result.text == newValue.text) newValue.composition else null
-                            Timber.tag(TEXT_BOX_TRACE_TAG).d(
-                                "rebuild id=${box.id} sel=${result.selection} " +
-                                    "compositionKept=${composition != null}"
-                            )
-                            TextFieldValue(normalized, result.selection, composition)
-                        } else {
-                            newValue
-                        }
-                        fieldParagraphs = newParagraphs
-                        currentOnTextChanged(result.text, fieldParagraphs)
-                    },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(8.dp)
-                        .verticalScroll(rememberScrollState())
-                        .focusRequester(focusRequester)
-                        .onFocusChanged { focusState ->
-                            isTextFieldFocused = focusState.isFocused
-                            Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
-                                "event=focus_changed id=${box.id} page=${box.pageIndex} " +
-                                    "focused=${focusState.isFocused} captured=${focusState.isCaptured} " +
-                                    "selected=$isSelected editMode=$isEditMode enabled=$isTextInputEnabled " +
-                                    "textLength=${box.text.length}"
-                            )
-                        },
-                    textStyle = TextStyle(
-                        color = box.color,
-                        background = box.backgroundColor,
-                        fontFamily = fontFamily,
-                        // Empty text carries no paragraph style range, so the
-                        // caret would always sit left: fall back to the stored
-                        // alignment so it renders center/right as selected.
-                        // Non-empty text is covered by explicit paragraph
-                        // spans, which take precedence over this.
-                        textAlign = if (fieldValue.text.isEmpty()) {
-                            fieldParagraphs.getOrElse(0) {
-                                SharedPdfRichParagraph()
-                            }.alignment.toComposeTextAlign()
-                        } else {
-                            TextAlign.Unspecified
-                        },
-                        fontSize = with(LocalDensity.current) {
-                            (box.fontSize * pageHeightPx).toSp()
-                        },
-                        fontWeight = if (box.isBold) FontWeight.Bold else FontWeight.Normal,
-                        fontStyle = if (box.isItalic) FontStyle.Italic else FontStyle.Normal,
-                        textDecoration = run {
-                            val decs = mutableListOf<TextDecoration>()
-                            if (box.isUnderline) decs.add(TextDecoration.Underline)
-                            if (box.isStrikeThrough) decs.add(TextDecoration.LineThrough)
-                            if (decs.isEmpty()) TextDecoration.None else TextDecoration.combine(decs)
-                        }
-                    ),
-                    cursorBrush = SolidColor(if (isDarkMode) Color.White else MaterialTheme.colorScheme.primary),
-                    enabled = isTextInputEnabled,
-                    readOnly = !isEditMode
-                )
-            }
-
-            if (isSelected && !box.isLocked) {
-                val handles = ResizeHandle.entries.filter { it != ResizeHandle.NONE }
-
-                fun getHandleCenter(handle: ResizeHandle, w: Float, h: Float): Offset {
-                    return when (handle) {
-                        ResizeHandle.TOP_LEFT -> Offset(halfHandlePx, halfHandlePx)
-                        ResizeHandle.TOP_CENTER -> Offset(halfHandlePx + w / 2, halfHandlePx)
-                        ResizeHandle.TOP_RIGHT -> Offset(halfHandlePx + w, halfHandlePx)
-                        ResizeHandle.RIGHT_CENTER -> Offset(halfHandlePx + w, halfHandlePx + h / 2)
-                        ResizeHandle.BOTTOM_RIGHT -> Offset(halfHandlePx + w, halfHandlePx + h)
-                        ResizeHandle.BOTTOM_CENTER -> Offset(halfHandlePx + w / 2, halfHandlePx + h)
-                        ResizeHandle.BOTTOM_LEFT -> Offset(halfHandlePx, halfHandlePx + h)
-                        ResizeHandle.LEFT_CENTER -> Offset(halfHandlePx, halfHandlePx + h / 2)
-                        else -> Offset.Zero
-                    }
-                }
-
-                handles.forEach { handle ->
-                    val center = getHandleCenter(handle, currentRectPx.width, currentRectPx.height)
-
-                    Box(
-                        modifier = Modifier
-                            .offset {
-                                IntOffset(
-                                    (center.x - handleTouchSizePx / 2).roundToInt(),
-                                    (center.y - handleTouchSizePx / 2).roundToInt()
-                                )
-                            }
-                            .size(handleTouchSize)
-                            .pointerInput(box.id, handle, pageWidthPx, pageHeightPx) {
-                                detectEagerDragGestures(
-                                    onDragStart = {
-                                        Timber.tag("PdfTextBoxDebug").d("ResizeHandle DragStart[ID: ${box.id}] Handle=$handle")
-                                        isDraggingOrResizing = true
-                                    },
-                                    onDragEnd = {
-                                        isDraggingOrResizing = false
-                                        val normalized = Rect(
-                                            left = currentRectPx.left / pageWidthPx,
-                                            top = currentRectPx.top / pageHeightPx,
-                                            right = currentRectPx.right / pageWidthPx,
-                                            bottom = currentRectPx.bottom / pageHeightPx
-                                        )
-                                        Timber.tag("PdfTextBoxDebug").d("ResizeHandle DragEnd [ID: ${box.id}] finalNormalized=$normalized")
-                                        currentOnBoundsChanged(normalized)
-                                    },
-                                    onDragCancel = { isDraggingOrResizing = false }
-                                ) { change, dragAmount ->
-                                    Timber.tag("PdfTextBoxDebug").v("ResizeHandle Drag [ID: ${box.id}] Handle=$handle | dragAmount=$dragAmount")
-
-                                    var l = currentRectPx.left
-                                    var t = currentRectPx.top
-                                    var r = currentRectPx.right
-                                    var b = currentRectPx.bottom
-                                    val dx = dragAmount.x
-                                    val dy = dragAmount.y
-                                    val minSize = 50f / scale
-
-                                    when (handle) {
-                                        ResizeHandle.TOP_LEFT -> {
-                                            l = (l + dx).coerceIn(0f, maxOf(0f, r - minSize))
-                                            t = (t + dy).coerceIn(0f, maxOf(0f, b - minSize))
-                                        }
-                                        ResizeHandle.TOP_CENTER -> t = (t + dy).coerceIn(0f, maxOf(0f, b - minSize))
-                                        ResizeHandle.TOP_RIGHT -> {
-                                            r = (r + dx).coerceIn(l + minSize, maxOf(l + minSize, pageWidthPx))
-                                            t = (t + dy).coerceIn(0f, maxOf(0f, b - minSize))
-                                        }
-                                        ResizeHandle.RIGHT_CENTER -> r = (r + dx).coerceIn(l + minSize, maxOf(l + minSize, pageWidthPx))
-                                        ResizeHandle.BOTTOM_RIGHT -> {
-                                            r = (r + dx).coerceIn(l + minSize, maxOf(l + minSize, pageWidthPx))
-                                            b = (b + dy).coerceIn(t + minSize, maxOf(t + minSize, pageHeightPx))
-                                        }
-                                        ResizeHandle.BOTTOM_CENTER -> b = (b + dy).coerceIn(t + minSize, maxOf(t + minSize, pageHeightPx))
-                                        ResizeHandle.BOTTOM_LEFT -> {
-                                            l = (l + dx).coerceIn(0f, maxOf(0f, r - minSize))
-                                            b = (b + dy).coerceIn(t + minSize, maxOf(t + minSize, pageHeightPx))
-                                        }
-                                        ResizeHandle.LEFT_CENTER -> l = (l + dx).coerceIn(0f, maxOf(0f, r - minSize))
-                                        else -> {}
-                                    }
-                                    currentRectPx = Rect(l, t, r, b)
-                                }
-                            }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(handleSize)
-                                .background(handleColor, CircleShape)
-                                .align(Alignment.Center)
-                        )
-                    }
-                }
-            }
-        }
-
-        if (isSelected && !box.isLocked) {
-            DragPill(
-                isDarkMode = isDarkMode,
-                scale = scale,
-                modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            chromeLayout.dragPillLeftPx.roundToInt(),
-                            chromeLayout.dragPillTopPx.roundToInt()
-                        )
-                    }
-                    .size(width = dragPillTouchWidth, height = dragPillTouchHeight)
-                    .zIndex(20f)
-                    .pointerInput(box.id, pageWidthPx, pageHeightPx) {
-                        detectEagerDragGestures(
-                            onDragStart = { offset ->
-                                Timber.tag("PdfTextBoxDebug").d("DragPill DragStart [ID: ${box.id}] at offset=$offset")
-                                isDraggingOrResizing = true
-                                currentOnDragStart(offset)
-                            },
-                            onDragEnd = {
-                                isDraggingOrResizing = false
-                                val normalized = Rect(
-                                    left = currentRectPx.left / pageWidthPx,
-                                    top = currentRectPx.top / pageHeightPx,
-                                    right = currentRectPx.right / pageWidthPx,
-                                    bottom = currentRectPx.bottom / pageHeightPx
-                                )
-                                Timber.tag("PdfTextBoxDebug").d("DragPill DragEnd[ID: ${box.id}] finalNormalized=$normalized")
-                                currentOnBoundsChanged(normalized)
-                                currentOnDragEnd()
-                            },
-                            onDragCancel = {
-                                isDraggingOrResizing = false
-                                currentOnDragCancel()
-                            }
-                        ) { change, dragAmount ->
-                            val w = currentRectPx.width
-                            val h = currentRectPx.height
-                            val rawLeft = currentRectPx.left + dragAmount.x
-                            val rawTop = currentRectPx.top + dragAmount.y
-                            val newLeft = rawLeft.coerceIn(0f, maxOf(0f, pageWidthPx - w))
-                            val newTop = rawTop.coerceIn(0f, maxOf(0f, pageHeightPx - h))
-                            val newRect = Rect(newLeft, newTop, newLeft + w, newTop + h)
-                            currentRectPx = newRect
-                            currentOnDrag(dragAmount, newRect)
-                        }
-                    }
-            )
-        }
-
-        if (showActionMenu) {
-            TextBoxActionMenu(
-                isLocked = box.isLocked,
-                isDarkMode = isDarkMode,
-                scale = scale,
-                onAction = onTextBoxMenuAction,
-                modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            chromeLayout.actionMenuLeftPx.roundToInt(),
-                            chromeLayout.actionMenuTopPx.roundToInt()
-                        )
-                    }
-                    .zIndex(20f)
+                    .size(handleSize)
+                    .background(handleColor, CircleShape)
+                    .align(Alignment.Center)
             )
         }
     }
 }
+/** Preview belongs to one box in one measured page. Only a completed gesture publishes bounds. */
+internal class PdfBoxBounds(initial: Rect, val width: Float, val height: Float) {
+    private fun pixels(rect: Rect) =
+        Rect(rect.left * width, rect.top * height, rect.right * width, rect.bottom * height)
 
-/**
- * Compact action menu floating at the end of a selected text box opposite the
- * drag pill: delete, duplicate, and lock/unlock. Constant on-screen size
- * (like the handles), destructive action tinted with the theme error color.
- */
-@Composable
-private fun TextBoxActionMenu(
-    isLocked: Boolean,
-    isDarkMode: Boolean,
-    scale: Float,
-    onAction: (PdfTextBoxMenuAction) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val safeScale = scale.takeIf { it.isFinite() && it > 0f } ?: 1f
-    val menuWidth = (pdfTextBoxActionMenuWidthDp() / safeScale).dp
-    val menuHeight = (TEXT_BOX_ACTION_MENU_HEIGHT_DP / safeScale).dp
-    Row(
-        modifier = modifier.width(menuWidth).height(menuHeight),
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Surface(
-            shape = RoundedCornerShape((12f / safeScale).dp),
-            color = if (isDarkMode) Color(0xFF2A2A2A) else Color.White,
-            contentColor = if (isDarkMode) Color.White else Color.Black,
-            tonalElevation = (3f / safeScale).dp,
-            shadowElevation = (4f / safeScale).dp,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PdfTextBoxMenuAction.entries.forEachIndexed { index, action ->
-                    if (index > 0) {
-                        Box(
-                            Modifier
-                                .width((TEXT_BOX_ACTION_DIVIDER_WIDTH_DP / safeScale).dp)
-                                .height((16f / safeScale).dp)
-                                .background(
-                                    (if (isDarkMode) Color.White else Color.Black).copy(alpha = 0.15f)
-                                )
-                        )
-                    }
-                    IconButton(
-                        onClick = { onAction(action) },
-                        modifier = Modifier.size((TEXT_BOX_ACTION_BUTTON_SIZE_DP / safeScale).dp)
-                    ) {
-                        Icon(
-                            imageVector = when (action) {
-                                PdfTextBoxMenuAction.DELETE -> Icons.Default.Delete
-                                PdfTextBoxMenuAction.DUPLICATE -> Icons.Default.ContentCopy
-                                PdfTextBoxMenuAction.LOCK ->
-                                    if (isLocked) Icons.Default.LockOpen else Icons.Default.Lock
-                            },
-                            contentDescription = stringResource(
-                                when (action) {
-                                    PdfTextBoxMenuAction.DELETE -> R.string.textbox_menu_delete
-                                    PdfTextBoxMenuAction.DUPLICATE -> R.string.textbox_menu_duplicate
-                                    PdfTextBoxMenuAction.LOCK ->
-                                        if (isLocked) R.string.textbox_menu_unlock else R.string.textbox_menu_lock
-                                }
-                            ),
-                            tint = if (action == PdfTextBoxMenuAction.DELETE) {
-                                MaterialTheme.colorScheme.error
-                            } else {
-                                Color.Unspecified
-                            },
-                            modifier = Modifier.size((13f / safeScale).dp)
-                        )
-                    }
-                }
-            }
-        }
+    var rect by mutableStateOf(pixels(initial))
+        private set
+    var moving by mutableStateOf(false)
+        private set
+    private var rollback = rect
+
+    fun synchronize(bounds: Rect) {
+        val px = pixels(bounds)
+        if (moving) {
+            rollback = px
+        } else if (kotlin.math.abs(px.left - rect.left) > 1f ||
+            kotlin.math.abs(px.top - rect.top) > 1f ||
+            kotlin.math.abs(px.width - rect.width) > 1f ||
+            kotlin.math.abs(px.height - rect.height) > 1f
+        ) rect = px
     }
-}
 
-@Composable
-private fun DragPill(
-    modifier: Modifier = Modifier,
-    isDarkMode: Boolean,
-    scale: Float = 1f
-) {
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center
-    ) {
-        Surface(
-            modifier = Modifier
-                .size(
-                    width = (TEXT_BOX_DRAG_PILL_VISUAL_WIDTH_DP / scale).dp,
-                    height = (TEXT_BOX_DRAG_PILL_VISUAL_HEIGHT_DP / scale).dp
-                ),
-            shape = CircleShape,
-            color = if (isDarkMode) Color.White else Color.Black,
-            contentColor = if (isDarkMode) Color.Black else Color.White,
-            shadowElevation = (4f / scale).dp
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    painter = painterResource(id = R.drawable.drag_handle),
-                    contentDescription = stringResource(R.string.content_desc_drag_text_box),
-                    modifier = Modifier.size((20f / scale).dp)
-                )
-            }
-        }
+    fun begin() {
+        rollback = rect
+        moving = true
+    }
+
+    fun preview(bounds: Rect) {
+        rect = bounds
+    }
+
+    fun cancel() {
+        if (moving) rect = rollback
+        moving = false
+    }
+
+    fun finish(): Rect {
+        moving = false
+        return Rect(rect.left / width, rect.top / height, rect.right / width, rect.bottom / height)
     }
 }
