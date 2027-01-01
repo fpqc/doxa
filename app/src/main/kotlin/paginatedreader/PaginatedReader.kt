@@ -106,15 +106,12 @@ import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
 import io.github.fpqc.doxa.shared.HighlightStyle
 import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -239,7 +236,6 @@ internal fun PaginatedReaderScreen(
         }
     } else Modifier
 
-    var isNavigatingByLink by remember { mutableStateOf(false) }
     var localExplicitNavigationAnchor by remember { mutableStateOf<Locator?>(null) }
     var localExplicitNavigationEpoch by remember { mutableLongStateOf(0L) }
     val latestExternalNavigationAnchor by rememberUpdatedState(explicitNavigationAnchor)
@@ -595,8 +591,10 @@ internal fun PaginatedReaderScreen(
             currentPaginatorRef.value = paginator
         }
 
+        val link = remember(paginator) { PaginatedLinkRequest(coroutineScope) }
         DisposableEffect(paginator) {
             onDispose {
+                link.dispose()
                 if (currentPaginatorRef.value === paginator) {
                     currentPaginatorRef.value = null
                 }
@@ -716,7 +714,7 @@ internal fun PaginatedReaderScreen(
                     localAgeMs in 0L..EXPLICIT_NAVIGATION_SHIFT_ANCHOR_WINDOW_MS
                 val activeExplicitAnchor = when {
                     latestIsExternalNavigationInProgress -> latestExternalNavigationAnchor
-                    isNavigatingByLink -> localExplicitNavigationAnchor
+                    link.resolving -> localExplicitNavigationAnchor
                     else -> null
                 }
                 val recentExplicitAnchor = when {
@@ -762,7 +760,7 @@ internal fun PaginatedReaderScreen(
                 }
 
                 Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
-                    "shift_received shift=$shiftAmount currentPage=$currentPageBeforeShift anchorSource=$anchorSource anchor=$anchor currentLocator=$currentPageLocator fallback=$fallbackLocator externalInProgress=$latestIsExternalNavigationInProgress linkInProgress=$isNavigatingByLink externalAgeMs=$externalAgeMs localAgeMs=$localAgeMs"
+                    "shift_received shift=$shiftAmount currentPage=$currentPageBeforeShift anchorSource=$anchorSource anchor=$anchor currentLocator=$currentPageLocator fallback=$fallbackLocator externalInProgress=$latestIsExternalNavigationInProgress linkInProgress=${link.resolving} externalAgeMs=$externalAgeMs localAgeMs=$localAgeMs"
                 )
 
                 val resolvedPage = anchor?.let { locator ->
@@ -863,55 +861,52 @@ internal fun PaginatedReaderScreen(
             },
             onInternalLinkNavigated = onInternalLinkNavigated,
             onLinkClick = { currentChapterPath, href, onNavComplete ->
-                coroutineScope.launch(Dispatchers.IO) {
-                    Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                        "nav_request currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} " +
-                            "href=${href.readerLinkDiagPreview()}"
-                    )
-                    withContext(Dispatchers.Main) { isNavigatingByLink = true }
-                    try {
-                        val footnoteHtml = resolveReaderFootnoteHtml(book, currentChapterPath, href)
-                        if (!footnoteHtml.isNullOrBlank()) {
-                            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                                "nav_footnote_open href=${href.readerLinkDiagPreview()} htmlChars=${footnoteHtml.length}"
+                link.start(
+                    readFootnote = {
+                        Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
+                            "nav_request currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} href=${href.readerLinkDiagPreview()}"
+                        )
+                        resolveReaderFootnoteHtml(book, currentChapterPath, href)
+                    },
+                    resolvePage = {
+                        Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
+                            "nav_resolve_start currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} " +
+                                "href=${href.readerLinkDiagPreview()}"
+                        )
+                        (paginator as? BookPaginator)?.findStablePageForHref(currentChapterPath, href)
+                    },
+                    showFootnote = { footnoteHtml ->
+                        Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
+                            "nav_footnote_open href=${href.readerLinkDiagPreview()} htmlChars=$footnoteHtml.length"
+                        )
+                        onFootnoteRequested(footnoteHtml)
+                    },
+                    navigate = { targetPage ->
+                        if (targetPage != null) {
+                            val targetAnchor = (paginator as? BookPaginator)?.getLocatorForPage(targetPage)
+                            val navigationEpoch = System.currentTimeMillis()
+                            localExplicitNavigationAnchor = targetAnchor
+                            localExplicitNavigationEpoch = navigationEpoch
+                            Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
+                                "link_resolved href=$href targetPage=$targetPage anchor=$targetAnchor epoch=$navigationEpoch"
                             )
-                            withContext(Dispatchers.Main) { onFootnoteRequested(footnoteHtml) }
-                        } else {
                             Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                                "nav_resolve_start currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} " +
+                                "nav_resolve_success href=${href.readerLinkDiagPreview()} targetPage=$targetPage " +
+                                    "targetAnchor=$targetAnchor"
+                            )
+                            paginator.onUserScrolledTo(targetPage)
+                            onNavComplete(targetPage)
+                        } else {
+                            Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).w(
+                                "link_failed href=$href currentChapterPath=$currentChapterPath"
+                            )
+                            Timber.tag(TAG_PAGINATED_LINK_DIAG).w(
+                                "nav_resolve_failed currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} " +
                                     "href=${href.readerLinkDiagPreview()}"
                             )
-                            val targetPage = (paginator as? BookPaginator)?.findStablePageForHref(currentChapterPath, href)
-                            withContext(Dispatchers.Main) {
-                                if (targetPage != null) {
-                                    val targetAnchor = (paginator as? BookPaginator)?.getLocatorForPage(targetPage)
-                                    val navigationEpoch = System.currentTimeMillis()
-                                    localExplicitNavigationAnchor = targetAnchor
-                                    localExplicitNavigationEpoch = navigationEpoch
-                                    Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
-                                        "link_resolved href=$href targetPage=$targetPage anchor=$targetAnchor epoch=$navigationEpoch"
-                                    )
-                                    Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                                        "nav_resolve_success href=${href.readerLinkDiagPreview()} targetPage=$targetPage " +
-                                            "targetAnchor=$targetAnchor"
-                                    )
-                                    paginator.onUserScrolledTo(targetPage)
-                                    onNavComplete(targetPage)
-                                } else {
-                                    Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).w(
-                                        "link_failed href=$href currentChapterPath=$currentChapterPath"
-                                    )
-                                    Timber.tag(TAG_PAGINATED_LINK_DIAG).w(
-                                        "nav_resolve_failed currentChapterPath=${currentChapterPath.readerLinkDiagPreview()} " +
-                                            "href=${href.readerLinkDiagPreview()}"
-                                    )
-                                }
-                            }
                         }
-                    } finally {
-                        withContext(Dispatchers.Main) { isNavigatingByLink = false }
-                    }
-                }
+                    },
+                )
             },
             onTap = onTap,
             onWordSelectedForAiDefinition = onWordSelectedForAiDefinition,
@@ -935,7 +930,7 @@ internal fun PaginatedReaderScreen(
         )
 
         androidx.compose.animation.AnimatedVisibility(
-            visible = isNavigatingByLink,
+            visible = link.resolving,
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut()
         ) {
