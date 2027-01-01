@@ -14739,7 +14739,6 @@ Lio/github/fpqc/doxa/MainViewModel$downloadGoogleFont$1;
 Lio/github/fpqc/doxa/MainViewModel$exportLogsToFile$1;
 Lio/github/fpqc/doxa/MainViewModel$generateAndImportReflowFile$1;
 Lio/github/fpqc/doxa/MainViewModel$getRecentFileSnapshot$1;
-Lio/github/fpqc/doxa/MainViewModel$hideItemsFromRecentsView$1;
 Lio/github/fpqc/doxa/MainViewModel$importExternalFile$2;
 Lio/github/fpqc/doxa/MainViewModel$importFonts$1;
 Lio/github/fpqc/doxa/MainViewModel$installReadingPositionFlushOnBackground$1$onActivityStopped$1;
@@ -15857,7 +15856,6 @@ Lio/github/fpqc/doxa/data/RecentFilesRepository$hasFolderBooksNeedingTextMetadat
 Lio/github/fpqc/doxa/data/RecentFilesRepository$importAnnotationBundle$2;
 Lio/github/fpqc/doxa/data/RecentFilesRepository$makeBookAvailable$2;
 Lio/github/fpqc/doxa/data/RecentFilesRepository$markAsDeleted$2;
-Lio/github/fpqc/doxa/data/RecentFilesRepository$markAsNotRecent$2;
 Lio/github/fpqc/doxa/data/RecentFilesRepository$migrateBookIdLocally$2;
 Lio/github/fpqc/doxa/data/RecentFilesRepository$pruneCoverCache$2;
 Lio/github/fpqc/doxa/data/RecentFilesRepository$removeCloudDeleteGenerationFromDatabase$2;

@@ -290,9 +290,6 @@ interface RecentFileDao {
         id: String, missingUri: String, type: FileType, modified: Long, available: Boolean, uri: String
     ): Int
 
-    @Query("UPDATE recent_files SET isRecent = 0, lastModifiedTimestamp = :timestamp WHERE bookId IN (:bookIds)")
-    suspend fun markAsNotRecent(bookIds: List<String>, timestamp: Long)
-
     @Query("""
         SELECT * FROM recent_files
         WHERE sourceFolderUri IS NOT NULL

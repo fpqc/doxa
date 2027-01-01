@@ -1014,22 +1014,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun hideItemsFromRecentsView() {
-        val itemsToHide = _internalState.value.contextualActionItems
-        if (itemsToHide.isNotEmpty()) {
-            Timber.d("DeleteDebug: Hiding ${itemsToHide.size} items from recents view.")
-            viewModelScope.launch {
-                val bookIdsToHide = itemsToHide.map { it.bookId }
-                Timber.d("DeleteDebug: Marking book IDs as not recent: $bookIdsToHide")
-                bookStore.markAsNotRecent(bookIdsToHide)
-                _internalState.update { it.withClearedLibraryBookSelection() }
-
-            }
-        } else {
-            Timber.w("DeleteDebug: Attempted to hide items, but none were selected.")
-        }
-    }
-
     open fun clearSelectedFile() {
         Timber.i("clearSelectedFile called.")
 
@@ -1107,10 +1091,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     fun showBanner(message: String, isError: Boolean = false, isPersistent: Boolean = false) {
         val delivery = BannerDelivery(message, isError, isPersistent)
         _internalState.update { it.copy(bannerDelivery = delivery) }
-    }
-
-    fun errorMessageShown() {
-        _internalState.update { it.copy(errorMessage = null) }
     }
 
     fun onFilesSelected(uris: List<Uri>) {

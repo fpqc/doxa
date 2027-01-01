@@ -949,24 +949,6 @@ class RecentFilesRepository(
         ) == 1
     }
 
-    override suspend fun markAsNotRecent(bookIds: List<String>) = withContext(Dispatchers.IO) {
-        bookIds.chunked(900).forEach { chunk ->
-            if (chunk.isNotEmpty()) {
-                Timber.d("DeleteDebug: DAO - Marking ${chunk.size} items as not recent.")
-                recentFileDao.markAsNotRecent(chunk, System.currentTimeMillis())
-            }
-        }
-    }
-
-    override suspend fun markAsDeleted(bookIds: List<String>) = withContext(Dispatchers.IO) {
-        bookIds.chunked(900).forEach { chunk ->
-            if (chunk.isNotEmpty()) {
-                recentFileDao.markAsDeleted(chunk, System.currentTimeMillis())
-                Timber.d("DeleteDebug: DAO - Marked ${chunk.size} items as deleted.")
-            }
-        }
-    }
-
     override suspend fun retireExternalCopy(bookId: String, uriString: String): Boolean = withContext(Dispatchers.IO) {
         // A hash identifies content. Only the exact private URI identifies the imported copy.
         val copy = AndroidBackupRestoreCoordinator.privateOriginal(context.filesDir, uriString)

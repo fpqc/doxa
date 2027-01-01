@@ -59,8 +59,6 @@ interface AndroidBookStore {
     /** Attach already verified bytes only if the observed private original is still missing. */
     suspend fun restoreMissingOriginal(observed: RecentFileItem, replacement: Uri): Boolean
     suspend fun makeBookAvailable(bookId: String, internalUri: Uri)
-    suspend fun markAsNotRecent(bookIds: List<String>)
-    suspend fun markAsDeleted(bookIds: List<String>)
     /** Retire only the observed, unavailable local row after its cloud generation was removed. */
     suspend fun retireCloudRow(expected: RecentFileItem): Boolean
     /** True for a removed or already absent copy. False if the journal no longer identifies it. */
