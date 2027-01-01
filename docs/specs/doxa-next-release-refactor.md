@@ -117,3 +117,136 @@ WSL passed 3,402 shared and 2,202 Android host tests, architecture, portability 
 | `8858dea3` | PDFX-07 |
 | `92f8a46f` | DOCK |
 | `61c77b1b` | CHRM |
+
+### Ownership pass · 3e2b42e3
+
+The old call site, owner and reset boundary determine what can leave the host. Spans count signatures through closing braces. The remaining Compose hosts still coordinate rendering, platform integration and measured layout.
+
+| Slice | Change and lifetime | Evidence |
+| --- | --- | --- |
+| OPEN · 47fa72f8 | A library tap owns preflight until a newer tap or reader generation. Both the folder resolver and search history return through this check. | Recent click 63 → 41 lines, hit 35 → 20. Tests pause resolution while another tap or close wins. |
+| LIBS · 282423bc, 1ea19ce3 | LibrarySelection resolves ordered IDs using selected snapshots first. Only missing rows need the projection. Removed unused Android shelf actions. | A 20,000-row fixture rejects any catalog read during selection clear or filter change. |
+| PROJ · 0ccb26ee, d3f874c6, 9e4b5345, 5de29ba5 | The projector builds its five lists from store rows once. One cached set of derived Android fields survives unrelated state updates and expires on input changes. Only selected books feed the tag sheet. | Shared input 29 → 17 lines. Cache restoration grew 11 → 29 lines to spell out the fields. Tests compare warm and fresh results including selection, pinning, order and tabs. |
+| VOIC · 940a30d7, 52be652a, fd72d5a9 | A playback timer counts only active seconds. A separate start ID owns idle shutdown. Service release terminates observers while allowing detached resource cleanup. | Service command 141 → 107 lines. Virtual time covers pause, replacement and teardown. |
+| PLAY · 92429dcb, 2babcee7 | The app owns the imported player connection. A sheet can cancel its pending opening. Narration projections subscribe only while observed. | UnifiedLibraryScreen 1,027 → 1,009 lines. Tests exercise stale connection and dismissal before auto-start. |
+| PAGE · 12f32a3e, c3959c7f, a4a9669d | One adjacent turn consumes an armed edge. Each pane clears its handle drag, lens and scrolling together. A visit owns the search locator formerly written to a thumbnail. | PaginatedReaderContent 2,505 → 2,362, vertical reader 1,521 → 1,470. Tests cover reversal, release, cancellation and marker reuse. |
+| JUMP · bd560501, 7b218bef, 162017bf | One book in one pane owns Back and Forward. A main-thread handoff transfers the loaded document to that pane’s cache. Unaccepted loads close on cancellation. Eviction or disposal closes accepted documents. | PDF content 3,384 → 3,191, setup 1,127 → 1,098, navigation 840 → 805. Removed 92 unused local aliases and nine redundant fields. Tests cover late delivery, eviction, reversal and independent panes. |
+
+The temporary characterization pass ran 2,222 app tests. The integrated build passed 2,252 app and 3,402 shared tests, architecture, portability and both Debug assemblies. The same 74 Pixel 8 Pro checks passed before and after (six PDF, 46 navigation and reader, 22 media). These checks do not measure frame times. A separate offline ExoPlayer test exercised two WAV chunks per chapter before stream cleanup.
+
+
+### Follow-up ownership and cleanup
+
+| Responsibility | Owner and reset | Checks |
+| --- | --- | --- |
+| PDF slider and zoom | One pending scrub per pane. Direct jumps and disposal cancel the delay. Attached cameras collect reset requests without replay. A new request cancels the old animation. | Virtual time covers supersession and disposal. Keep 200 ms scrub and 300/400 ms camera animations. |
+| Cached PDF ratios | Only the entry still attached to the same document may publish one correction. Reopen retries interrupted work. | Interrupted pass, no-change pass and subsequent warm reuse. |
+| EPUB selection | A delayed extension must still point to its outgoing selection. Clear, replacement or retraction invalidates it. | Delayed layout, dismissal and reversal. |
+| Reader system bars | Each active reader window captures host appearance on entry, reapplies on configuration changes and restores on disposal. Activity retains edge-to-edge ownership. | EPUB controller 76 → 18 lines. PDF setup 1,098 → 1,053. |
+| Startup and indexing | One inventory gate per ViewModel. Each delayed job retains its delay. The index observes local rows only while enabled. Activity flush callbacks unregister at final ViewModel clear. | Splash and inventory timeouts stay separate. Repeated enablement, shutdown, failure and recreation. |
+| Listen | A pending sheet selection owns its parser result, archive, progress and error. Playback retains a separate current source until a playable replacement is ready. | Connect 36 → 29 lines. Verify supersession, unreadable archives and interrupted saves. |
+| Voice and connection | A preview callback belongs to its engine. A queued speech start belongs to its connection attempt. | Delayed completion, failed binding, cancellation and explicit retry. |
+| Runtime cleanup | All generated audio producers supply files or errors. No producer registered a custom stream. Media3 handles normal data sources. | Service creation 126 → 92 lines. The offline instrumented test uses generated WAV data and verifies completion counts. No paid voice calls. |
+
+The second baseline included eight additional app tests (2,260 total). The WAV baseline ran on the Test profile with local player volume zero. Host comparisons use identical fixture inputs. Instrumented configuration dispatch covers effect ownership without claiming a physical rotation measurement.
+
+
+Characterizations `3ace0238`, `e22f6569`, `bcc53541` preceded the following changes.
+
+| Commits | Boundary |
+| --- | --- |
+| `2f0675dc`, `0de10f41`, `5697d460`, `580ec0f8` | Scrub, zoom, selection extension and cached geometry |
+| `8b890481`, `b431b4a3`, `634e40a4`, `554b5af8`, `b79ce2d1`, `c4ee79be` | Index, position flush, obsolete preferences, readiness and tag assignment |
+| `1a945592`, `ce21d832`, `173fbc4b`, `3c7d2474`, `b1c39060`, `07897404` | Listen, preview, TTS connection, stream retirement, dependencies and bars |
+
+At `000aa59f`, 2,284 app and 3,400 shared tests passed. Two tests specific to the obsolete stream left with it. Largest added named function identified in this group was `requestConnection` (46 lines). The same 74 Pixel tests plus cached speech and two window tests passed (77).
+
+### Library projection measurement
+
+An isolated JVM test compared `47fa72f8` with `000aa59f` in one process. Medians per operation are in microseconds. These measure projection work only. Scheduling, database I/O, rendering and actual phone latency are outside the measurement.
+
+| Books | Cold before → after | Unchanged before → after | Clear selection before → after |
+| --- | ---: | ---: | ---: |
+| 100 | 1,595 → 1,271 | 142 → 3.46 | 4.98 → 0.98 |
+| 1,000 | 7,323 → 6,198 | 493 → 1.37 | 46.76 → 0.87 |
+
+The reliable difference is structural. Unchanged projections reuse row and shelf lists. Clearing selection reads zero book rows at both sizes, down from one read per book. Cold runs still map every row. Small timing differences across sizes can reflect warmup.
+
+### Final ownership audit
+
+Baseline tests `3ecfe107` and `d9ca0131` captured file selection, displayed ratios, speech, shelf choice and replacement (2,295 app tests). All three existing narration integration tests passed on the Pixel before changes.
+
+| Commits | Responsibility removed from the host | Remaining boundary |
+| --- | --- | --- |
+| `45d70fd5`, `d9edeb97`, `1605386a`, `9cdf1cdf` | Shared displayed ratios, one file resolution and a focused speech observer. Focus loss rechecks the book after waiting for the drawer. | Compose still owns viewport and drawer state. |
+| `01e5927b`, `34a009b6`, `4976d279`, `616e8294`, `9cb75fc5` | Folder predicates avoid annotation parsing. The selected shelf or tag supplies the exact rows used by both rendering and Select all. | List order and stable book IDs stay with the library. |
+| `e0c606bc`, `41f1daa8`, `d04340b4`, `433b1e29` | One picker draft expires on navigation, rejects delayed submissions and preserves choices on retry. Filter updates after suspension use current state. | Composition owns route notification. The ViewModel owns submission. |
+| `a7ed6714`, `1b59163a`, `c9d87db7`, `bf399ee2`, `5f24897a` | Summary streams, completion and cache writes have one owner per operation. Reopening the same chapter retains active work. Stale chapter and PDF source results are ignored. | Persisted PDF cache still uses title and display index. Same-title collisions need a separate cache decision. |
+| `eba8ddc9`, `1f24c3aa`, `4a43c76e` | Paginator disposal invalidates pending links. Import classification leaves the UI thread and drops quadratic membership scans. Explicit stop invalidates narration attachments and retires listeners. | Provider permission and navigation remain at the Android boundary. |
+| `6b94d466`, `fc9cc76a` | Removed 222 stale profile rules and unused test dependencies. | Release validation uses GitHub Actions. |
+
+At `4bd96301` the app passed 2,329 tests and shared passed 3,400. A separate documentation commit changed HEAD during packaging. The monitored rerun passed against the new revision. Pixel 8 Test passed 84 checks including picker state restoration, narration release and all 77 earlier cases. From `6371ead1` to this point, Android production Kotlin shrank by 433 lines across 71 files. PDF content fell from 3,390 to 2,965 lines and setup from 1,180 to 1,038. EPUB host fell from 4,136 to 3,978. Unified library grew from 1,265 to 1,277 lines as session checks arrived. The largest named body added in a new Android file across the series was `pdfAnnotationHit` at 73 lines. It carries the existing hit-test logic out of the host. The summary overlay occupies 50 lines.
+
+### Three priority hosts
+
+The following measurements compare `6371ead1` with the follow-up commits below. File counts include imports, whitespace and comments. Function spans count declaration through the matching closing line, so nested declarations contribute to the containing function.
+
+| Host | Initial lines | At `6a97287a` | After follow-ups | Examples |
+| --- | ---: | ---: | ---: | --- |
+| MainViewModel | 4,893 | 4,543 | 4,314 | Open 227 → 165, split repair 73 → 17, worker scheduling 124 → 84 |
+| EpubReaderScreen | 4,560 | 4,204 | 4,195 | Host 4,136 → 3,776. Page geometry, search and Sync still share the composed viewport. |
+| TtsPlaybackManager | 3,250 | 2,691 | 2,586 | Prefetch 260 → 237, skip 223 → 197, first chunk 184 → 166 |
+
+At `6a97287a`, 2,355 app and 3,410 shared tests passed. The Pixel 8 Pro passed 92 checks including the previous speech scenario with two background pauses. The search test restores saved Compose state. It does not kill the process.
+
+- `c5d7813f`, `883c1414` cover editable shelf actions and search return after re-query. `59368e8e` removes 45 unused Firebase profile rows.
+- `64a15850`, `d517ed29` separate stop, replacement failure and ordinary chapter completion. A single ticket covers work before a session exists.
+- `6a78d5b4`, `d336def8` replace four annotation export launchers with a single result owner.
+- `f7de29b9`, `ec8b3a1c`, `46862c21` give EPUB narration a session-scoped projection, replacing six host effects. Clock-only updates stay out of the host. A restart at the same clip changes run identity. A newer manual seek owns the viewport.
+- `b62fb778`, `0a787bac` replace eight split-workspace writes with one checked publication and test a missing file behind an available row.
+- `07fecd6c` moves Media3 connection and UI metadata to session presentation and one immutable chapter snapshot. Removed the disabled transport button builders. The actual commands remain available.
+
+### MainViewModel ownership map
+
+Inventory at the 4,543-line workspace draft. The file has 101 direct `_internalState.update…` calls. Several writes can belong to the same operation. Keep the immutable reader snapshot until a consumer needs a different lifetime. Do not mirror it in a second store.
+
+| Order | Existing boundary | Owner and lifetime | Contract and acceptance |
+| --- | --- | --- | --- |
+| A | Split panes (616–710) | PdfWorkspace, one revision in ReaderScreenState per reader session | Probe each pane once off Main. Commit only a matching revision. Preserve focused exit, missing-pane repair and cold restore. |
+| B | Tab admission (440–532, 888, 3531) | A pure decision over the two live groups and the current library snapshot | No work with tabs disabled. Match first row, group order and admission limits. A newer tap or closed tab retires a delayed text switch. |
+| C | Open and replacement (2998–3690, 3826–4000) | Foreground request identity before asynchronous work, reader generation once a book is selected | Import may finish after navigation. A stale result cannot reopen a book or clear its replacement. Exercise simultaneous search, tab, notification and provider callbacks. Remove unobserved event sends before moving admission. |
+| D | Reader payload (restore, clear, seamless switch and open) | Session reducer owns initial locator, CFI, annotations, highlights, search link and launch origin | Replace or clear the complete payload together. Check restore, reader close and stale consumption. Preserve position drain and external-file cleanup ordering. |
+| E | Synced folders (2094–2469) | Preferences own current bindings. Each scheduled scan owns its UI until superseded | Apply results to matching current bindings. Do not resurrect removed folders. A canceled predecessor must leave newer feedback alone. Keep provider work outside the write lock. |
+| F | Exports (1640–1750) | ViewModel holds one pending document. The activity owns picker registration | A matching result consumes the rendered text once. Restore registration on recreation. Never guess the destination after process death. |
+| G | Audio (267–279, 3020–3095, onCleared) | Preserve separate library and notification sheet preparation. Keep the service alive after UI dismissal | Reader and Listen requests use separate identities. Do not bind the service on ordinary startup. |
+| H | Banner display, search, appearance | Observe the displayed message and its expiry. Keep existing search and appearance owners | Check repeated identical messages and persistent errors before changing the timer. Avoid another screen-wide state wrapper. |
+
+B governs reader admission before C and D. E, F and the standalone Media3 and narration work can proceed independently. Serialize edits at the integration point. Match the quick JVM compiler to the app compiler and Compose plugin, then verify the combined result with Gradle and device tests.
+
+#### Follow-up commits
+
+| Area | Revisions |
+| --- | --- |
+| Tab admission, stale switches and parity | `f4eb3fc6`, `83627953`, `bfd8a24f` |
+| Event retirement, delayed notifications, startup and file opens | `7e62b1b6`, `7f0a7d25`, `a3169e56`, `8ed0fbe7`, `5bd5f52e`, `6ab8ce63` |
+| Speech cache, prefetch and profile | `98130273`, `5580c504`, `84766f04` |
+| Folder binding persistence and foreground scan feedback | `5d9af117`, `e99b8a3f` |
+| EPUB navigation lifetime and file size checks | `eb7ccfee`, `44f5380b` |
+
+### Final review
+
+Across the three priority hosts the reduction was 1,608 lines. Across all production Kotlin under `app/src/main/kotlin` the net reduction was 415 lines (5,139 added, 5,554 removed). The difference includes new owners and regression fixes. The reader hosts still compose platform controls, report measured geometry and coordinate scroll effects. Moving each argument to a forwarding object would keep those dependencies and hide the active writers.
+
+- A buffered navigation channel had four producers and no receiver. The same isolated JVM test reached the parser 64 times on the earlier build, then stalled on request 65. With state-driven navigation alone, all 70 requests reached the synthetic parser. The test also checks that file-open logging issues no provider query. The review-request channel and its old counter writes were unused. Existing preferences remain untouched.
+- A differential JVM probe compared 20,000 tab actions across 1,000 deterministic snapshots. A smaller 800-case sample remains in the test suite. Group admission preserves first-match ordering and skips scanning disabled tabs. No duplicate library ID set is retained.
+- Generated speech uses one readiness map. Detach a retired generation before scheduling cleanup. Check generation again on the player dispatcher before publishing timing or scheduling lookahead. The permanent AI voice cache survives. Existing skip and notification commands still work independently of presentation.
+- A refused replacement scan leaves its predecessor under observation. Worker completions update only the same enabled folder configuration. The app keeps existing grants, storage formats and deletion policy.
+- Canceling an awaited page scroll left a navigation flag set in a coroutine probe. The current request now clears it on every exit. Overlapping requests use a sequence number to keep an older completion from clearing a newer one.
+
+#### Remaining limits
+
+The remaining investigations require distinct evidence or a policy choice. First, destructive actions on replaced library rows need a store-level identity check. A screen-only refresh cannot close that race. Second, persisted PDF summary keys can collide after inserting a blank or opening a book with the same title. A cache migration needs a separate compatibility decision. Third, the media service can serve more than one host. Changing cross-host playback priority needs an explicit behavior contract. Keep the proposed profile-wide deletion rules separate from the shipped Cloud Library.
+
+The local comparisons cover JVM projection work and Debug correctness. No signed release, frame-time or memory comparison was made. Tests used local media, simulated stale callbacks, saved-state recreation and configuration changes. They do not establish behavior with live paid voice services, actual process death, a physical keyboard or every drag on a split screen. A release performance claim requires matched production runs.
+
+At `44f5380b`, architecture and portability checks, both Libre Debug assemblies and 5,799 host tests (2,389 app and 3,410 shared) passed with no skips. The Pixel 8 Pro Test profile passed the same 92 checks on the resulting APKs, including six PDF tests, nine library and restored-search tests, eight cached voice, system bar and narration tests, 46 reader and navigation tests, 22 media tests and one two-pause background speech test.
