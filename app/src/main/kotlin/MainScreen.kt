@@ -35,11 +35,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavHostController
 import io.github.fpqc.doxa.audiobook.NowListeningHost
+import io.github.fpqc.doxa.data.RecentFileItem
+import io.github.fpqc.doxa.shared.BookItem as SharedBookItem
 import io.github.fpqc.doxa.shared.SharedLibraryEditor
 import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
 import io.github.fpqc.doxa.shared.ui.SharedAddToShelfDialog
 import io.github.fpqc.doxa.shared.ui.SharedMobileMainScaffold
 import io.github.fpqc.doxa.shared.ui.SharedMobileTagSheet
+import java.util.IdentityHashMap
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -94,9 +97,7 @@ fun MainScreen(
         }
         if (uiState.showAddSelectedToShelfDialogFor.isNotEmpty()) {
             SharedAddToShelfDialog(
-                shelves = uiState.shelves
-                    .filter { shelf -> shelf.type == ShelfType.MANUAL && SharedLibraryEditor.canMutateShelf(shelf.id) }
-                    .map { shelf -> shelf.toSharedShelf { it.toSharedBookItem() } },
+                shelves = remember(uiState.shelves) { addToShelfChoices(uiState.shelves) },
                 onDismiss = viewModel.shelves::closeAddSelectedToShelf,
                 onCreateShelf = {
                     val selectedBookIds = uiState.showAddSelectedToShelfDialogFor
@@ -115,4 +116,14 @@ fun MainScreen(
 // but do not convert unrelated books or parse reader annotations.
 internal fun ReaderScreenState.tagSheetBooks() = rawLibraryFiles.mapNotNull { book ->
     if (book.bookId in showTagSelectionDialogFor) book.toSharedProjectionBookItem() else null
+}
+
+// The dialog uses the full shared list as its selection reset key. Preserve its
+// equality, but map a row shared by books, directBooks or other shelves once.
+internal fun addToShelfChoices(shelves: List<Shelf>): List<io.github.fpqc.doxa.shared.Shelf> {
+    val mapped = IdentityHashMap<RecentFileItem, SharedBookItem>()
+    return shelves.mapNotNull { shelf ->
+        if (shelf.type != ShelfType.MANUAL || !SharedLibraryEditor.canMutateShelf(shelf.id)) return@mapNotNull null
+        shelf.toSharedShelf { book -> mapped.getOrPut(book) { book.toSharedBookItem() } }
+    }
 }

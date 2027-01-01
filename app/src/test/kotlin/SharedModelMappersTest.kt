@@ -247,9 +247,10 @@ class SharedModelMappersTest {
             first, first.copy(id = "unshelved"), first.copy(id = "auto", type = ShelfType.TAG),
             first.copy(id = " "), second,
         )
-        val choices = shelves
-            .filter { it.type == ShelfType.MANUAL && io.github.fpqc.doxa.shared.SharedLibraryEditor.canMutateShelf(it.id) }
-            .map { shelf -> shelf.toSharedShelf { it.toSharedBookItem() } }
+        val choices = addToShelfChoices(shelves)
+        assertSame(choices[0].books.single(), choices[0].directBooks.single())
+        assertSame(choices[0].books.single(), choices[1].books.first())
+        assertSame(choices[1].books.last(), choices[1].directBooks.single())
         assertEquals(listOf("first", "second"), choices.map { it.id })
         assertEquals(listOf(first, second).map { shelf -> shelf.toSharedShelf { it.toSharedBookItem() } }, choices)
         assertFalse(choices.first() == first.copy(books = listOf(other)).toSharedShelf { it.toSharedBookItem() })
