@@ -2,6 +2,8 @@ package io.github.fpqc.doxa.audiobook
 
 import android.content.ComponentName
 import android.content.Context
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -104,6 +106,7 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
     private lateinit var player: ExoPlayer
     private lateinit var sessionPlayer: AudiobookSessionPlayer
     private var session: MediaSession? = null
+    private var unregisterPlayback: (() -> Unit)? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val database by lazy { AppDatabase.getDatabase(this) }
     private var saveJob: Job? = null
@@ -143,10 +146,18 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
             "audiobook-service-created",
             "session=reader-audiobook-playback sessionAvailable=${session != null}"
         )
+        unregisterPlayback = PlaybackHandoff.register(PlaybackHost.LISTEN) {
+            sleepTimerJob?.cancel()
+            sleepTimerJob = null
+            // IDLE withdraws the Media3 notification. Keep the playlist and
+            // exact part cursor so opening Listen again needs no database race.
+            player.pause()
+            player.stop()
+        }
         saveJob = scope.launch {
             while (isActive) {
                 delay(5_000)
-                persistPosition()
+                if (PlaybackHandoff.canPublish(PlaybackHost.LISTEN)) persistPosition()
             }
         }
     }
@@ -306,6 +317,7 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
 
     override fun onDestroy() {
         logMediaTransport("audiobook-service-destroyed", "sessionAlive=${session != null}")
+        unregisterPlayback?.invoke()
         foregroundStartGuard.release()
         saveJob?.cancel()
         sleepTimerJob?.cancel()
@@ -358,25 +370,37 @@ class AudiobookController(context: Context) : Player.Listener {
     private var sleepCountdownJob: Job? = null
     private var sleepTimerRemainingMs: Long = 0L
 
-    fun connect(book: AudiobookPlaybackRequest, beforeAutoPlay: (() -> Unit)? = null): Job {
+    private var unregisterPlayback: (() -> Unit)? = null
+    private var yielded = false
+
+    fun connect(book: AudiobookPlaybackRequest, autoStart: Boolean = false): Job {
+        if (autoStart) PlaybackHandoff.claim(PlaybackHost.LISTEN)
+        yielded = false
         connectSession()
         return opening.select(
             book.bookId,
             load = { controller?.let { loadIfNeeded(it, book) } },
-            autoPlay = beforeAutoPlay?.let { before ->
-                {
-                    val player = controller
-                    if (player != null && player.currentMediaItem?.mediaId == book.bookId && !player.playWhenReady) {
-                        before()
-                        player.play()
-                    }
+            autoPlay = if (!autoStart) null else ({
+                val player = controller
+                if (player != null && player.currentMediaItem?.mediaId == book.bookId && !player.playWhenReady) {
+                    play(player)
                 }
-            },
+            }),
         )
     }
 
     fun connectSession() {
         if (!scope.isActive || future != null) return
+        if (unregisterPlayback == null) {
+            unregisterPlayback = PlaybackHandoff.register(PlaybackHost.LISTEN) {
+                opening.cancel()
+                clearCountdown()
+                yielded = true
+                _state.value = _state.value.copy(
+                    bookId = null, isPlaying = false, isLoading = false, sleepTimerRemainingMs = 0L,
+                )
+            }
+        }
         controller?.let { previous ->
             if (previous.isConnected) return
             previous.removeListener(this)
@@ -457,7 +481,7 @@ class AudiobookController(context: Context) : Player.Listener {
         }
         controller.setMediaItems(items, startIndex, startPosition)
         controller.setPlaybackSpeed(speed)
-        controller.prepare()
+        if (PlaybackHandoff.canPublish(PlaybackHost.LISTEN)) controller.prepare()
         updateState()
     }
 
@@ -473,8 +497,18 @@ class AudiobookController(context: Context) : Player.Listener {
             fileSize = File(filePath).length().coerceAtLeast(0L),
         )
 
-    fun togglePlay(onBeforePlay: () -> Unit = {}) {
-        controller?.let { if (it.isPlaying) it.pause() else { onBeforePlay(); it.play() } }
+    private fun play(player: MediaController) {
+        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+        player.play()
+    }
+
+    fun togglePlay() {
+        val player = controller ?: return
+        if (player.isPlaying) player.pause() else {
+            PlaybackHandoff.claim(PlaybackHost.LISTEN)
+            yielded = false
+            play(player)
+        }
     }
     fun seekTo(positionMs: Long) {
         val controller = controller ?: return
@@ -542,7 +576,7 @@ class AudiobookController(context: Context) : Player.Listener {
 
     private fun updateState() {
         val player = controller ?: return
-        // A handoff to generated speech stops the service without calling this controller.
+        // A stop from the notification bypasses the sheet.
         if (player.mediaItemCount == 0 && sleepCountdownJob != null) clearCountdown()
         val metadata = player.currentMediaItem?.mediaMetadata
         val extras = metadata?.extras
@@ -553,13 +587,13 @@ class AudiobookController(context: Context) : Player.Listener {
             ?: 0L
         _state.value = AudiobookPlaybackState(
             connected = true,
-            bookId = player.currentMediaItem?.mediaId,
+            bookId = if (yielded) null else player.currentMediaItem?.mediaId,
             // The reader's "Now listening" bar names the book and has no library entry to look it
             // up from, so the title travels on the state instead of being resolved by id.
             title = currentBook?.takeIf { it.bookId == player.currentMediaItem?.mediaId }?.title
                 ?: metadata?.title?.toString(),
-            isPlaying = player.isPlaying,
-            isLoading = player.playbackState == Player.STATE_BUFFERING,
+            isPlaying = !yielded && player.isPlaying,
+            isLoading = !yielded && player.playbackState == Player.STATE_BUFFERING,
             positionMs = (partStart + player.currentPosition.coerceAtLeast(0L)).coerceAtMost(duration.takeIf { it > 0L } ?: Long.MAX_VALUE),
             durationMs = duration,
             speed = player.playbackParameters.speed,
@@ -569,6 +603,7 @@ class AudiobookController(context: Context) : Player.Listener {
     }
 
     fun release() {
+        unregisterPlayback?.invoke()
         pollJob?.cancel()
         sleepCountdownJob?.cancel()
         controller?.removeListener(this)

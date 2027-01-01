@@ -57,7 +57,11 @@ import io.github.fpqc.doxa.MediaNotificationBitmapLoader
 import io.github.fpqc.doxa.mediaButtonKeyEventDetails
 import io.github.fpqc.doxa.playerTransportSnapshot
 import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
+import io.github.fpqc.doxa.MediaButtonRouting
 import io.github.fpqc.doxa.audiobook.BookTtsSessionCoordinator
+import io.github.fpqc.doxa.audiobook.acceptsBookSpeechStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -374,7 +378,9 @@ private class TtsSessionPlayer(
             "tts-session-player-play",
             "directLocal=${isDirectLocalPlayback()} localPlaying=${localIsPlaying()} ${playerTransportSnapshot(this)}"
         )
-        if (readerConsumesPlay()) return
+        if (!isDirectLocalPlayback() && mediaItemCount == 0) return
+        PlaybackHandoff.claim(PlaybackHost.SPEECH)
+        if (!PlaybackHandoff.canPublish(PlaybackHost.SPEECH) || readerConsumesPlay()) return
         if (isDirectLocalPlayback()) playDirectLocal() else super.play()
     }
 
@@ -482,6 +488,7 @@ class TtsService : MediaSessionService() {
     private lateinit var playbackManager: TtsPlaybackManager
     private lateinit var cacheManager: TtsCacheManager
     private lateinit var bookTtsCoordinator: BookTtsSessionCoordinator
+    private var unregisterSpeech: (() -> Unit)? = null
     private var foregroundNotificationShown = false
     // Set when a media-notification dismissal starts this service; consumed by the transport stop
     // it triggers so the stop log says whether the user (or the OEM's media card) ended the session.
@@ -540,6 +547,14 @@ class TtsService : MediaSessionService() {
                     "notificationDismissed=$notificationDismissed " +
                     playerTransportSnapshot(if (::player.isInitialized) player else null)
             )
+        }
+        when (intent?.action) {
+            ACTION_START_BOOK_TTS, ACTION_BOOK_TTS_PREVIOUS_CHAPTER,
+            ACTION_BOOK_TTS_NEXT_CHAPTER, ACTION_BOOK_TTS_SELECT_CHAPTER -> if (!intent.acceptsBookSpeechStart()) {
+                // onCreate already entered the foreground. Avoid leaving an idle service behind.
+                if (player.mediaItemCount == 0 && !playbackManager.isActivelySpeaking()) foregroundIdleStop.arm(startId)
+                return START_NOT_STICKY
+            }
         }
         when (intent?.action) {
             ACTION_START_BOOK_TTS -> {
@@ -622,6 +637,7 @@ class TtsService : MediaSessionService() {
     }
 
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        if (!PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return
         val hasNotificationPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         val playerState = if (::player.isInitialized) {
@@ -1088,6 +1104,7 @@ class TtsService : MediaSessionService() {
             onPlaybackSessionStopped = {
                 runOnApplicationThread { onPlaybackSessionStopped() }
             },
+            onReaderStart = { bookSleepTimer.cancel(); bookTtsCoordinator.yieldPlayback() },
             onExplicitStopRequested = {
                 // Manual stop and sleep-timer stop both terminate the complete session.
                 // Natural chapter handoffs never invoke this callback.
@@ -1109,7 +1126,10 @@ class TtsService : MediaSessionService() {
                     playbackManager.localPlaybackState() == Player.STATE_BUFFERING
             },
             localPlaybackState = playbackManager::localPlaybackState,
-            readerConsumesPlay = playbackManager::readerConsumesPlay,
+            readerConsumesPlay = {
+                MediaButtonRouting.recordPlaybackService(this, TtsService::class.java)
+                playbackManager.readerConsumesPlay()
+            },
             notifyReaderPause = playbackManager::notifyReaderPause,
             playDirectLocal = playbackManager::playFromTransport,
             pauseDirectLocal = playbackManager::pauseFromTransport,
@@ -1131,6 +1151,14 @@ class TtsService : MediaSessionService() {
         mediaSession?.let { playbackManager.setMediaSession(it) }
         playbackManager.setDirectLocalPlayerStateInvalidator(sessionPlayer::invalidateDirectLocalState)
         bookTtsCoordinator = BookTtsSessionCoordinator(this, scope, playbackManager)
+        unregisterSpeech = PlaybackHandoff.register(PlaybackHost.SPEECH) {
+            bookSleepTimer.cancel()
+            bookTtsCoordinator.yieldPlayback()
+            playbackManager.yieldPlayback()
+            // Keep the resumable cursor, but give the winning player the notification.
+            stopTtsForeground()
+            getSystemService(NotificationManager::class.java).cancel(TTS_FOREGROUND_NOTIFICATION_ID)
+        }
         logMediaTransport(
             "tts-service-created",
             "session=reader-tts-playback sessionAvailable=${mediaSession != null}"
@@ -1163,6 +1191,8 @@ class TtsService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        unregisterSpeech?.invoke()
+        unregisterSpeech = null
         Timber.d("TtsService is being destroyed.")
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).w("TtsService onDestroy.")
         logMediaTransport("tts-service-destroyed", "sessionAlive=${mediaSession != null}")

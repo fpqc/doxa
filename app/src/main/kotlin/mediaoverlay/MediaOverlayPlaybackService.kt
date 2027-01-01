@@ -1,5 +1,7 @@
 package io.github.fpqc.doxa.mediaoverlay
 
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -101,6 +103,8 @@ class MediaOverlayPlaybackService : MediaSessionService(), Player.Listener {
      */
     private val archive = SharedMediaOverlayArchiveHolder()
 
+    private var unregister: (() -> Unit)? = null
+
     override fun onCreate() {
         super.onCreate()
         setMediaNotificationProvider(MediaOverlayNotificationProvider(this))
@@ -132,6 +136,10 @@ class MediaOverlayPlaybackService : MediaSessionService(), Player.Listener {
             .setCallback(MediaOverlaySessionCallback())
             .build()
         player = exoPlayer
+        unregister = PlaybackHandoff.register(PlaybackHost.NARRATION) {
+            exoPlayer.pause()
+            exoPlayer.stop()
+        }
     }
 
     private inner class MediaOverlaySessionCallback : MediaSession.Callback {
@@ -199,6 +207,11 @@ class MediaOverlayPlaybackService : MediaSessionService(), Player.Listener {
      */
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         if (isPlaying) {
+            if (!PlaybackHandoff.canPublish(PlaybackHost.NARRATION)) {
+                player?.pause()
+                player?.stop()
+                return
+            }
             MediaButtonRouting.recordPlaybackService(this, MediaOverlayPlaybackService::class.java)
         }
     }
@@ -229,6 +242,7 @@ class MediaOverlayPlaybackService : MediaSessionService(), Player.Listener {
     }
 
     override fun onDestroy() {
+        unregister?.invoke()
         foregroundStartGuard.release()
         archive.close()
         player?.removeListener(this)

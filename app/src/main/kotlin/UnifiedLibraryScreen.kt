@@ -150,7 +150,7 @@ fun UnifiedLibraryScreen(
     val bookTtsProgress by remember(context) { AppDatabase.getDatabase(context).bookTtsListeningProgressDao().observeAll() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val importedPlayback by audiobookController.state.collectAsStateWithLifecycle()
-    val ttsPlayback by viewModel.ttsController.ttsState.collectAsStateWithLifecycle()
+    val ttsPlayback by viewModel.ttsController.ttsState.readerPlayback()
     // Publisher narration outlives the player sheet by design (ListenOverlayHost
     // is process-wide), so the mini player observes it directly: collapsing the
     // sheet must leave a way back, exactly like the TTS service state above.
@@ -578,14 +578,7 @@ fun UnifiedLibraryScreen(
                                         item = item,
                                         isPlaying = importedPlayback.isPlaying,
                                         progress = liveProgress,
-                                        onTogglePlay = {
-                                            audiobookController.togglePlay(
-                                                onBeforePlay = {
-                                                    viewModel.ttsController.stop()
-                                                    listenOverlayHost.stop()
-                                                }
-                                            )
-                                        },
+                                        onTogglePlay = audiobookController::togglePlay,
                                         onExpand = {
                                             audiobookPlayerItem = item
                                         },
@@ -972,22 +965,6 @@ fun UnifiedLibraryScreen(
     audiobookPlayerItem?.let { item ->
         AudiobookPlayerSheet(
             item = item,
-            onBeforePlay = {
-                when (
-                    io.github.fpqc.doxa.shared.sharedListeningHandoff(
-                        io.github.fpqc.doxa.shared.SharedListeningTarget.IMPORTED_AUDIOBOOK,
-                    )
-                ) {
-                    // An imported audiobook wins over generated listening of
-                    // either kind: TTS synthesis and publisher narration both
-                    // stop, so two real-audio sources never play at once.
-                    io.github.fpqc.doxa.shared.SharedListeningHandoff.STOP_TTS -> {
-                        viewModel.ttsController.stop()
-                        listenOverlayHost.stop()
-                    }
-                    io.github.fpqc.doxa.shared.SharedListeningHandoff.STOP_AUDIOBOOK -> Unit
-                }
-            },
             onDismiss = { audiobookPlayerItem = null },
             controller = audiobookController,
             listenTtsController = listenTtsController,

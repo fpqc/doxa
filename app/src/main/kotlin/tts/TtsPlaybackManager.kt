@@ -34,6 +34,8 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.MediaButtonRouting
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.logMediaTransport
 import io.github.fpqc.doxa.mediaButtonKeyEventDetails
@@ -165,7 +167,8 @@ class TtsPlaybackManager(
     // media cards drop and rebuild the card at every chapter change.
     private val onPlaybackSessionPreparing: (bookTitle: String?, chapterTitle: String?, continuation: Boolean) -> Unit = { _, _, _ -> },
     private val onPlaybackSessionStopped: () -> Unit = {},
-    private val onExplicitStopRequested: () -> Unit = {}
+    private val onExplicitStopRequested: () -> Unit = {},
+    private val onReaderStart: () -> Unit = {},
 ) : MediaSession.Callback, Player.Listener, DirectLocalTtsListener, DirectLocalTtsAudioFocusListener {
 
     private val appContext = context.applicationContext
@@ -322,24 +325,13 @@ class TtsPlaybackManager(
         )
     }
 
-    private fun advancePlaybackGeneration(): Int {
-        return playbackGeneration.incrementAndGet()
-    }
-
-    private fun currentPlaybackGeneration(): Int {
-        return playbackGeneration.get()
-    }
-
-    private fun isPlaybackGenerationActive(generation: Int): Boolean {
-        return playbackGeneration.get() == generation
-    }
+    private fun advancePlaybackGeneration() = playbackGeneration.incrementAndGet()
+    private fun currentPlaybackGeneration() = playbackGeneration.get()
+    private fun isPlaybackGenerationActive(generation: Int) = playbackGeneration.get() == generation
 
     private fun deferTransitionPrefetchForGeneration(generation: Int) {
         deferredTransitionPrefetchGeneration.set(generation)
-        logChunkNav(
-            "transition-prefetch-defer-set",
-            "generation=$generation"
-        )
+        logChunkNav("transition-prefetch-defer-set", "generation=$generation")
     }
 
     private fun releaseTransitionPrefetchForGeneration(generation: Int) {
@@ -348,10 +340,7 @@ class TtsPlaybackManager(
                 NO_DEFERRED_TRANSITION_PREFETCH_GENERATION
             )
         ) {
-            logChunkNav(
-                "transition-prefetch-defer-clear",
-                "generation=$generation"
-            )
+            logChunkNav("transition-prefetch-defer-clear", "generation=$generation")
         }
     }
 
@@ -467,7 +456,8 @@ class TtsPlaybackManager(
                 }
             }
             START_TTS_COMMAND -> {
-                if (args.containsKey(KEY_READER_REQUEST) && !ReaderSpeechRequests.valid(args.getLong(KEY_READER_REQUEST))) {
+                if (!PlaybackHandoff.acceptsSpeechCommand(args.getLong(KEY_SPEECH_COMMAND, -1L)) ||
+                    (args.containsKey(KEY_READER_REQUEST) && !ReaderSpeechRequests.valid(args.getLong(KEY_READER_REQUEST)))) {
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
                 val chunks = args.speechInput?.units?.takeIf { it.isNotEmpty() }
@@ -489,6 +479,7 @@ class TtsPlaybackManager(
                 val playbackSource = args.getString(KEY_PLAYBACK_SOURCE)
                 val ttsMode = resolveTtsModeForCurrentBuild(appContext, ttsModeName)
 
+                onReaderStart()
                 handleStartTts(chunks, speakerId, bookId, bookTitle, chapterTitle, coverImageUri, chapterIndex, totalChapters, pageIndex, startChunkIndex, ttsMode, playbackSource, args)
             }
             STOP_TTS_COMMAND -> {
@@ -582,25 +573,15 @@ class TtsPlaybackManager(
         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }
 
-    fun canSkipToPreviousChunk(): Boolean {
-        return canSkipTtsChunk(direction = -1)
-    }
-
-    fun canSkipToNextChunk(): Boolean {
-        return canSkipTtsChunk(direction = 1)
-    }
-
-    fun skipToPreviousChunkFromTransport() {
-        handleSkipTtsChunk(direction = -1)
-    }
-
-    fun skipToNextChunkFromTransport() {
-        handleSkipTtsChunk(direction = 1)
-    }
+    fun canSkipToPreviousChunk() = canSkipTtsChunk(direction = -1)
+    fun canSkipToNextChunk() = canSkipTtsChunk(direction = 1)
+    fun skipToPreviousChunkFromTransport() = handleSkipTtsChunk(direction = -1)
+    fun skipToNextChunkFromTransport() = handleSkipTtsChunk(direction = 1)
 
     fun isDirectLocalPlayback(): Boolean = currentTtsMode == TtsMode.BASE && textChunks.isNotEmpty()
 
     fun playFromTransport() {
+        if (!PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return
         logMediaTransport(
             "tts-transport-play",
             "localPlaying=${_ttsState.value.isPlaying} chunk=${_ttsState.value.currentChunkIndex} ${mediaTransportSnapshot()}"
@@ -630,6 +611,16 @@ class TtsPlaybackManager(
         pauseLocalSpeech()
     }
 
+    /** Keep the current player position or local utterance offset. Focus gain must not restart it. */
+    internal fun yieldPlayback() {
+        preparingPlay = false
+        visibleReader()?.pause()
+        pauseFromTransport()
+        directLocalAudioFocusManager.abandonFocus()
+        ReaderSpeechRequests.interruptedBook = null
+        visibleReader()?.interruption(false)
+    }
+
     private fun pauseLocalSpeech() {
         advancePlaybackGeneration()
         directLocalTtsPlayer.stop()
@@ -652,7 +643,8 @@ class TtsPlaybackManager(
     }
 
     private fun visibleReader() = ReaderSpeechRequests.reader(publication.bookId, _ttsState.value.playbackSource)
-    fun readerSuppressesPlayback() = visibleReader()?.suppressPlayback == true
+    fun readerSuppressesPlayback() =
+        !PlaybackHandoff.canPublish(PlaybackHost.SPEECH) || visibleReader()?.suppressPlayback == true
     fun readerConsumesPlay() = visibleReader()?.externalPlay() == true
     fun notifyReaderPause() {
         if (_ttsState.value.playbackSource == "READER") {
@@ -968,6 +960,7 @@ class TtsPlaybackManager(
     }
 
     private fun startLocalChunk(chunkIndex: Int, spokenStartOffset: Int, generation: Int) {
+        if (!PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return
         val chunk = textChunks.getOrNull(chunkIndex) ?: return
         val spokenText = chunk.spokenText.ifBlank { chunk.text }
         val safeOffset = spokenStartOffset.coerceIn(0, spokenText.length)
@@ -1234,6 +1227,7 @@ class TtsPlaybackManager(
     }
 
     override fun onLocalTtsInterruptionBegan() {
+        if (!PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return
         if (_ttsState.value.playbackSource == "READER") {
             ReaderSpeechRequests.interruptedBook = publication.bookId
             visibleReader()?.interruption(true)
@@ -1436,7 +1430,9 @@ class TtsPlaybackManager(
             return
         }
         ReaderSpeechRequests.sessionStarting(bookId, playbackSource, args.containsKey(KEY_READER_REQUEST))
-        MediaButtonRouting.recordPlaybackService(appContext, TtsService::class.java.name)
+        if (!args.getBoolean(KEY_START_PAUSED, false)) {
+            MediaButtonRouting.recordPlaybackService(appContext, TtsService::class.java.name)
+        }
 
         val continueSession = args.getBoolean(KEY_CONTINUE_SESSION, false)
         val speed = args.getFloat("playback_speed", 1f)
@@ -2289,6 +2285,7 @@ class TtsPlaybackManager(
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (playWhenReady && !PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) player.pause()
         if (!isDirectLocalPlayback() && !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
             notifyReaderPause()
         }

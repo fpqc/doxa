@@ -548,7 +548,6 @@ internal fun AudiobookAddSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun AudiobookPlayerSheet(
     item: AudiobookUiItem,
-    onBeforePlay: () -> Unit,
     onDismiss: () -> Unit,
     controller: AudiobookController,
     listenTtsController: BookTtsAudiobookController,
@@ -563,7 +562,7 @@ internal fun AudiobookAddSheet(
     val request = item.playbackRequest
     // The sheet owns only this selection. Dismissal leaves the app's binding, timer and audio alone.
     DisposableEffect(controller, item.id, item.autoStart) {
-        val opening = request?.let { controller.connect(it, if (item.autoStart) onBeforePlay else null) }
+        val opening = request?.let { controller.connect(it, autoStart = item.autoStart) }
         onDispose { opening?.cancel() }
     }
     val storedBook = remember(item) {
@@ -602,7 +601,7 @@ internal fun AudiobookAddSheet(
         ),
         audiobook = sharedAudiobook,
         playback = playback,
-        onTogglePlayback = { controller.togglePlay(onBeforePlay) },
+        onTogglePlayback = controller::togglePlay,
         onSeek = controller::seekTo,
         onSpeedChange = controller::setSpeed,
         onSleepTimer = { minutes ->

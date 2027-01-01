@@ -7,11 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.shared.SharedListeningActivity
 import io.github.fpqc.doxa.shared.SharedNowListeningBarState
-import io.github.fpqc.doxa.shared.SharedReaderTtsAvailability
-import io.github.fpqc.doxa.shared.sharedReaderTtsAvailability
 
 /**
- * The reader's listen transport, its read-aloud gate and the two UI flags that hang off both.
+ * The reader’s Listen transport and its initial visibility.
  *
  * One object rather than six values because the reader body is a single Compose lambda, and a
  * lambda carries its captures as method arguments. Dex caps one invocation at 255 argument words;
@@ -44,19 +42,7 @@ class EpubReaderListenUi(
             it.activity == SharedListeningActivity.LISTEN_NARRATION
         }
 
-    /** Read-aloud availability, as the chrome renders it. */
-    val availability: SharedReaderTtsAvailability
-        get() = sharedReaderTtsAvailability(session)
-
-    val readAloudBlocked: Boolean
-        get() = availability == SharedReaderTtsAvailability.BLOCKED_BY_LISTEN
-
-    /**
-     * Entering the book must not look like the audio stopped; chrome starts hidden.
-     *
-     * This is the only state the holder owns now: the read-aloud conflict is answered in the
-     * chrome itself (muted and inert), so there is no deferred start waiting on a dialog.
-     */
+    // Entering a book leaves the existing Listen transport available.
     var revealBar by mutableStateOf(session != null)
 
     fun togglePlayback() = togglePlaybackState.value()

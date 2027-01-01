@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa.audiobook
 
 import android.os.Handler
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
 import androidx.annotation.OptIn
 import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.Player
@@ -62,6 +64,15 @@ internal class AudiobookSessionPlayer(delegate: Player) : ForwardingSimpleBasePl
         if (next != null) commands.addAll(Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
         return state.buildUpon().setAvailableCommands(commands.build()).build()
     }
+
+    // A MediaController command can reach the player after another host's Play.
+    override fun handlePrepare(): ListenableFuture<*> =
+        if (PlaybackHandoff.canPublish(PlaybackHost.LISTEN)) super.handlePrepare()
+        else Futures.immediateVoidFuture()
+
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> =
+        if (!playWhenReady || PlaybackHandoff.canPublish(PlaybackHost.LISTEN)) super.handleSetPlayWhenReady(playWhenReady)
+        else Futures.immediateVoidFuture()
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> {
         val direction = when (seekCommand) {

@@ -24,6 +24,11 @@
 
 package io.github.fpqc.doxa.pdf
 
+import io.github.fpqc.doxa.readerPlayback
+import io.github.fpqc.doxa.requestReaderSpeech
+import io.github.fpqc.doxa.PlaybackHost
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.tts.ReaderSpeechRequests
 import io.github.fpqc.doxa.shared.AnnotationIds
 import io.github.fpqc.doxa.shared.afterEdit
 import android.Manifest
@@ -550,7 +555,7 @@ fun PdfViewerScreen(
     val annotationSettingsRepo = remember(context) { AnnotationSettingsRepository(context) }
     val toolSettings by annotationSettingsRepo.settings.collectAsStateWithLifecycle()
     val ttsController = ttsControllerOverride ?: rememberTtsController()
-    val ttsState by ttsController.ttsState.collectAsStateWithLifecycle()
+    val ttsState by ttsController.ttsState.readerPlayback()
     val surfaceState = remember { PdfViewerSurfaceState() }
     val documentSetup = remember(
         uiState,
@@ -2647,29 +2652,21 @@ private fun PdfViewerScreenContent(
         if (isSplitPane && !isPaneFocused) {
             return
         }
-        Timber.d("TTS button clicked: Starting TTS for current page/selection")
         if (pdfDocument == null || totalPages == 0) {
             return
         }
+        if (continueSession && !PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return
+        val request = if (continueSession) ReaderSpeechRequests.next() else requestReaderSpeech()
         coroutineScope.launch {
             // Live read: startTts can be reached through long-lived remembered callbacks
             // whose captured snapshot predates the document load.
             val requestedDisplayPage = pageToReadOverride ?: surfaceState.currentPage
             val pageToRead = displayPageToPdfPage(requestedDisplayPage)
             if (pageToRead == null) {
-                Timber.tag(TTS_DIAG_TAG).w(
-                    "startTts.reject requestedDisplayPage=$requestedDisplayPage " +
-                        "currentPageSnapshot=$currentPage liveTotalDisplayPages=${surfaceState.totalDisplayPages} " +
-                        "totalPdfPages=$totalPages virtual=${virtualPages.pdfLayoutDebugSummary()}"
-                )
                 Timber.w("TTS: Ignoring blank or invalid display page $requestedDisplayPage.")
                 return@launch
             }
             val displayPageForTts = pdfPageToDisplayPage(pageToRead) ?: requestedDisplayPage
-            Timber.tag(TTS_DIAG_TAG).i(
-                "startTts.mapped displayPage=$requestedDisplayPage pdfPage=$pageToRead " +
-                    "totalDisplayPages=${surfaceState.totalDisplayPages}"
-            )
             // PDFium highlights use offsets in the original, untrimmed text.
             val rawPageText = try {
                 withContext(Dispatchers.IO) {
@@ -2686,6 +2683,7 @@ private fun PdfViewerScreenContent(
                 Timber.e(e, "TTS: Error extracting text via Pdfium for page $pageToRead")
                 null
             }
+            if (!ReaderSpeechRequests.valid(request)) return@launch
             if (!rawPageText.isNullOrBlank()) {
                 val processedText = preprocessTextForTts(rawPageText)
                 ttsPageData = TtsPageData(pageToRead, processedText)
@@ -2737,6 +2735,7 @@ private fun PdfViewerScreenContent(
                 }
 
                 ttsController.start(
+                    readerRequest = request,
                     chunks = ttsChunks.withTtsReplacements(ttsReplacementPreferences, bookId),
                     bookTitle = bookTitle,
                     chapterTitle = pageTitle,

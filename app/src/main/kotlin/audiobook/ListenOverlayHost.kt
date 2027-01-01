@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa.audiobook
 
 import android.content.Context
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
 import io.github.fpqc.doxa.epubreader.loadTtsPitch
 import io.github.fpqc.doxa.epubreader.loadTtsSpeechRate
 import io.github.fpqc.doxa.mediaoverlay.AndroidMediaOverlayNarrationProgressStore
@@ -162,6 +164,8 @@ class ListenOverlayHost private constructor(context: Context) {
     }
 
     init {
+        // This singleton and its pending chapter selection have process lifetime.
+        PlaybackHandoff.register(PlaybackHost.NARRATION) { stop() }
         engine.setSpeed(_speed.value)
         scope.launch {
             engine.state.collect(::onPlaybackState)

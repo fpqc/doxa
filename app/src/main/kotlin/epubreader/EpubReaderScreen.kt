@@ -24,6 +24,10 @@
 
 package io.github.fpqc.doxa.epubreader
 
+import io.github.fpqc.doxa.readerPlayback
+import io.github.fpqc.doxa.requestReaderSpeech
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
 import io.github.fpqc.doxa.shared.AnnotationIds
 import io.github.fpqc.doxa.paginatedreader.data.CapturedPosition
 import io.github.fpqc.doxa.SourceResume
@@ -709,7 +713,7 @@ internal fun EpubReaderHost(
     var paginatedExplicitNavigationAnchor by paginatedExplicitNavigationAnchorState
 
     val ttsController = viewModel.ttsController
-    val liveSpeech = ttsController.ttsState.collectAsStateWithLifecycle()
+    val liveSpeech = ttsController.ttsState.readerPlayback()
     val ttsState by remember(liveSpeech, isNativeVerticalMode) { readerSpeechState(liveSpeech, isNativeVerticalMode) }
 
     val bookProgress = remember(chapters) { EpubBookProgress(chapters) }
@@ -1401,7 +1405,7 @@ internal fun EpubReaderHost(
                 nativeStartLocator?.charOffset ?: 0, wholeVisibleChunk, ttsReplacementPreferences, bookId,
                 prefs.currentTtsMode == TtsPlaybackManager.TtsMode.BASE)
                 ?: return@prepareStart false
-            if (!ReaderSpeechRequests.valid(request) || listenUi.readAloudBlocked ||
+            if (!ReaderSpeechRequests.valid(request) ||
                 paginator !== bookPaginator) return@prepareStart false
             val unit = start.chunks[start.index]
             val source = unit.sourceIndex ?: return@prepareStart false
@@ -1429,7 +1433,6 @@ internal fun EpubReaderHost(
     }
 
     fun startTts() {
-        if (listenUi.readAloudBlocked) return
         if (isAutoScrollModeActive) {
             isAutoScrollModeActive = false
             isAutoScrollPlaying = false
@@ -1438,7 +1441,7 @@ internal fun EpubReaderHost(
         enterSyncedReading()
         Timber.d("TTS button clicked: Starting TTS")
 
-        val request = ReaderSpeechRequests.next()
+        val request = requestReaderSpeech()
         if (syncSpeechOnTurn) syncController.dispatch(SyncEvent.Start(visibleSpeechPosition()))
         syncController.trackStart(request)
         scope.launch { startNativeSpeech(request) }
@@ -1482,11 +1485,12 @@ internal fun EpubReaderHost(
         startOffset: Int,
         chapterIndexOverride: Int? = null,
         wholeChunk: Boolean = false,
+        retarget: Boolean = false,
     ) {
-        if (listenUi.readAloudBlocked) return
         requestSpeechPermission {
             speechView = SpeechViewport.Attached
-            val request = ReaderSpeechRequests.next()
+            if (retarget && !PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return@requestSpeechPermission
+            val request = if (retarget) ReaderSpeechRequests.next() else requestReaderSpeech()
             if (syncSpeechOnTurn) {
                 enterSyncedReading()
                 val target = SpeechPosition.Passage(chapterIndexOverride ?: currentChapterInPaginatedMode ?: currentChapterIndex,
@@ -1510,7 +1514,7 @@ internal fun EpubReaderHost(
                     if (paginator !== bookPaginator) return@prepareStart false
                     if (wholeChunk && (!isActiveReaderTtsForCurrentBook() ||
                             ttsState.sessionEndedByStop || ttsState.sessionFinished)) return@prepareStart false
-                    if (!ReaderSpeechRequests.valid(request) || listenUi.readAloudBlocked) return@prepareStart false
+                    if (!ReaderSpeechRequests.valid(request)) return@prepareStart false
                     pendingSpeechSource = chapterIndex
                     val chapterTitle = start.chunks[start.index].sectionTitle ?: chapters.getOrNull(chapterIndex)?.title
                     val coverUriString = coverImagePath?.let { Uri.fromFile(File(it)).toString() }
@@ -1554,7 +1558,7 @@ internal fun EpubReaderHost(
                 startPage = ::startNativeSpeech,
                 startPassage = { passage ->
                     startTtsFromSelectionPaginated(
-                        passage.cfi, passage.offset, passage.chapter, passage.wholeChunk,
+                        passage.cfi, passage.offset, passage.chapter, passage.wholeChunk, retarget = true,
                     )
                 }
             )
@@ -2651,15 +2655,11 @@ internal fun EpubReaderHost(
             applySync(SyncEvent.Disable)
         }
     }
-    val readAloudAvailability = listenUi.availability
     val onToggleReadAloud: () -> Unit = {
         if (isTtsSessionActive || syncController.state.phase is SyncPhase.Starting) {
             applySync(SyncEvent.Stop)
             Timber.d("TTS button clicked: Stopping TTS")
             ttsController.stop()
-        } else if (listenUi.readAloudBlocked) {
-            // Muted and inert while a listen session owns the audio: the chrome already says why,
-            // and the listen bar's stop button is how the reader frees read-aloud.
         } else {
             requestSpeechPermission(::startTts)
         }
@@ -3527,7 +3527,6 @@ internal fun EpubReaderHost(
                     onToggleMediaOverlay = {
                         narration?.toggle(
                             context, currentChapterIndex, lastKnownLocator,
-                            stopSpeech = { if (isActiveReaderTtsForCurrentBook()) ttsController.stop() },
                             unavailable = { showBanner(context.getString(R.string.media_overlay_chapter_unavailable)) },
                         )
                     },
@@ -3654,7 +3653,6 @@ internal fun EpubReaderHost(
                         }
                     },
                     onToggleSearch = searchActions.open,
-                    readAloudAvailability = readAloudAvailability,
                     onToggleTts = onToggleReadAloud,
                     onOpenFileInfo = { navigation.showFileInfoDialog = true },
                     onToggleReflow = if (onToggleReflow != null) {

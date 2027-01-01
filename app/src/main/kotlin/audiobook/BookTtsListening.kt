@@ -11,6 +11,8 @@ import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
 import io.github.fpqc.doxa.FileType
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.EpubParser
@@ -34,9 +36,6 @@ import io.github.fpqc.doxa.shared.SharedListenAudioSource
 import io.github.fpqc.doxa.shared.SharedListenMediaOverlayInfo
 import io.github.fpqc.doxa.shared.isOverlay
 import io.github.fpqc.doxa.shared.resolveSharedListenAudioSource
-import io.github.fpqc.doxa.shared.SharedListeningHandoff
-import io.github.fpqc.doxa.shared.SharedListeningTarget
-import io.github.fpqc.doxa.shared.sharedListeningHandoff
 import io.github.fpqc.doxa.shared.SharedTtsListenStartPolicy
 import io.github.fpqc.doxa.shared.SharedTtsListenStartPolicyWire
 import io.github.fpqc.doxa.shared.resolveSharedTtsListenChapter
@@ -50,6 +49,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +66,9 @@ import org.jsoup.Jsoup
 import timber.log.Timber
 import io.github.fpqc.doxa.tts.TtsController
 import io.github.fpqc.doxa.tts.TtsService
+import io.github.fpqc.doxa.tts.acceptsSpeechCommand
+import io.github.fpqc.doxa.tts.KEY_SPEECH_COMMAND
+import io.github.fpqc.doxa.tts.ReaderSpeechRequests
 import io.github.fpqc.doxa.tts.ACTION_START_BOOK_TTS
 import io.github.fpqc.doxa.tts.ACTION_BOOK_TTS_PREVIOUS_CHAPTER
 import io.github.fpqc.doxa.tts.ACTION_BOOK_TTS_NEXT_CHAPTER
@@ -402,6 +406,9 @@ internal fun BookTtsListeningProgressEntity.acceptsCheckpoint(
 ): Boolean = !completed && state.playbackSource == "AUDIOBOOK_TTS" &&
     state.bookId == bookId && state.chapterIndex == chapterIndex
 
+internal fun Intent.acceptsBookSpeechStart(): Boolean =
+    PlaybackHandoff.acceptsSpeechCommand(getLongExtra(KEY_SPEECH_COMMAND, -1L))
+
 class BookTtsSessionCoordinator(
     context: Context,
     private val scope: CoroutineScope,
@@ -460,9 +467,20 @@ class BookTtsSessionCoordinator(
                 playChapter(chapter, chunk, candidate = ListenSessionOwner.Session(repository, book, saved))
             }.onFailure { error ->
                 if (error is CancellationException) throw error
+                currentCoroutineContext().ensureActive()
                 Timber.tag(TAG).e(error, "Unable to start headless book TTS for $bookId")
                 playbackManager.stopBookListeningSession()
             }
+        }
+    }
+
+    @androidx.annotation.OptIn(UnstableApi::class)
+    fun yieldPlayback() {
+        transitionJob?.cancel()
+        cancelPendingCheckpoint()
+        val state = playbackManager.ttsState.value
+        if (state.playbackSource == "AUDIOBOOK_TTS" && !state.sessionFinished && state.currentChunkIndex >= 0) {
+            persist(completed = false, state = state)
         }
     }
 
@@ -487,6 +505,7 @@ class BookTtsSessionCoordinator(
         transitionJob?.cancel()
         persistJob?.cancel()
 
+        val request = PlaybackHandoff.version
         val state = playbackManager.ttsState.value
         if (state.playbackSource != "AUDIOBOOK_TTS") return
 
@@ -495,7 +514,9 @@ class BookTtsSessionCoordinator(
             state = state
         )
 
-        playbackManager.stopBookListeningSession()
+        if (request == PlaybackHandoff.version && PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) {
+            playbackManager.stopBookListeningSession()
+        }
     }
 
     @androidx.annotation.OptIn(UnstableApi::class)
@@ -558,6 +579,7 @@ class BookTtsSessionCoordinator(
 
     @UnstableApi
     private fun onPlaybackState(state: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState) {
+        if (!PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return
         val active = sessions.active ?: return
         val progress = active.progress
         if (!progress.acceptsCheckpoint(state)) return
@@ -571,6 +593,7 @@ class BookTtsSessionCoordinator(
                     runCatching { playChapter(chapterIndex + 1, 0) }
                         .onFailure { error ->
                             if (error is CancellationException) throw error
+                            currentCoroutineContext().ensureActive()
                             Timber.tag(TAG).w(error, "No further readable audiobook chapter for book=${book.bookId}")
                             persist(completed = true, state = state)
                             playbackManager.stopBookListeningSession()
@@ -747,6 +770,7 @@ class BookTtsAudiobookController(
         _uiState.value = BookTtsAudiobookUiState(loading = true)
         _overlayInfo.value = SharedListenMediaOverlayInfo()
         _listenSource.value = SharedListenAudioSource.TTS
+        val request = PlaybackHandoff.version
         autoStartPending = autoStart
         return overlayHost.prepare(scope, bookId, onError = { error ->
             _uiState.value = BookTtsAudiobookUiState(error = error.message ?: "Unable to prepare this book")
@@ -763,6 +787,7 @@ class BookTtsAudiobookController(
             }
             if (autoStartPending) {
                 autoStartPending = false
+                if (request != PlaybackHandoff.version) return@prepare
                 if (_listenSource.value.isOverlay() && prepared.overlay.hasNarration) {
                     startOverlaySession(progress?.chapterIndex ?: 0)
                 } else {
@@ -781,31 +806,24 @@ class BookTtsAudiobookController(
             active.bookId == bookId &&
             !active.sessionFinished
         ) {
-            Timber.tag("BOOK_TTS_AUDIOBOOK").i("Ignoring duplicate resume request for active book=$bookId")
+            if (!PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) ttsController.resume()
+            else Timber.tag("BOOK_TTS_AUDIOBOOK").i("Ignoring duplicate resume request for active book=$bookId")
             return
         }
         launchStart(bookId, policy, chapterIndex)
     }
 
     private fun launchStart(bookId: String, policy: String, chapterIndex: Int? = null) {
-        when (sharedListeningHandoff(SharedListeningTarget.GENERATED_BOOK_TTS)) {
-            SharedListeningHandoff.STOP_AUDIOBOOK -> appContext.startService(
-                Intent(appContext, AudiobookPlaybackService::class.java).setAction(ACTION_AUDIOBOOK_STOP),
-            )
-            SharedListeningHandoff.STOP_TTS -> Unit
+        ReaderSpeechRequests.invalidate()
+        PlaybackHandoff.claim(PlaybackHost.SPEECH)
+        val intent = Intent(appContext, TtsService::class.java).apply {
+            action = ACTION_START_BOOK_TTS
+            putExtra(KEY_SPEECH_COMMAND, PlaybackHandoff.version)
+            putExtra(EXTRA_BOOK_TTS_BOOK_ID, bookId)
+            putExtra(EXTRA_BOOK_TTS_START_POLICY, policy)
+            chapterIndex?.let { putExtra(EXTRA_BOOK_TTS_CHAPTER_INDEX, it) }
         }
-        // A TTS start always wins over narration: the engines exclude, and the
-        // sheet only calls this in TTS mode, so stopping here cannot surprise.
-        overlayHost.stop()
-        scope.launch {
-            val intent = Intent(appContext, TtsService::class.java).apply {
-                action = ACTION_START_BOOK_TTS
-                putExtra(EXTRA_BOOK_TTS_BOOK_ID, bookId)
-                putExtra(EXTRA_BOOK_TTS_START_POLICY, policy)
-                chapterIndex?.let { putExtra(EXTRA_BOOK_TTS_CHAPTER_INDEX, it) }
-            }
-            ContextCompat.startForegroundService(appContext, intent)
-        }
+        ContextCompat.startForegroundService(appContext, intent)
     }
 
     /**
@@ -851,8 +869,7 @@ class BookTtsAudiobookController(
         saveListenAudioSource(appContext, book.bookId, source)
         _listenSource.value = source
         if (source.isOverlay()) {
-            ttsController.stop()
-            stopImportedAudiobook()
+            if (playbackState.value.playbackSource == "AUDIOBOOK_TTS") ttsController.stop()
         } else {
             overlayHost.stop()
         }
@@ -875,8 +892,6 @@ class BookTtsAudiobookController(
         if (overlayHost.book.value?.bookId == bookId && overlayHost.playback.value.hasBook) {
             overlayHost.toggle()
         } else {
-            ttsController.stop()
-            stopImportedAudiobook()
             startOverlaySession(_uiState.value.savedProgress?.chapterIndex ?: 0)
         }
     }
@@ -896,8 +911,6 @@ class BookTtsAudiobookController(
         // unreachable by tapping (the sheet disables it), so reaching here
         // with one only resolves to the nearest narrated chapter.
         if (!_overlayInfo.value.hasNarration) return
-        ttsController.stop()
-        stopImportedAudiobook()
         startOverlaySession(chapterIndex)
     }
 
@@ -913,6 +926,7 @@ class BookTtsAudiobookController(
 
     private fun startOverlaySession(chapterIndex: Int) {
         val book = _uiState.value.book ?: return
+        PlaybackHandoff.claim(PlaybackHost.NARRATION)
         val selection = overlayHost.select()
         scope.launch {
             val started = overlayHost.start(book.bookId, chapterIndex, selection)
@@ -922,14 +936,6 @@ class BookTtsAudiobookController(
         }
     }
 
-    private fun stopImportedAudiobook() {
-        when (sharedListeningHandoff(SharedListeningTarget.GENERATED_BOOK_TTS)) {
-            SharedListeningHandoff.STOP_AUDIOBOOK -> appContext.startService(
-                Intent(appContext, AudiobookPlaybackService::class.java).setAction(ACTION_AUDIOBOOK_STOP),
-            )
-            SharedListeningHandoff.STOP_TTS -> Unit
-        }
-    }
     fun previousChunk() = ttsController.skipToPreviousChunk()
     fun nextChunk() = ttsController.skipToNextChunk()
 
@@ -999,8 +1005,11 @@ class BookTtsAudiobookController(
     fun selectChapter(index: Int) = sendChapterAction(ACTION_BOOK_TTS_SELECT_CHAPTER, index)
 
     private fun sendChapterAction(actionName: String, index: Int? = null) {
+        ReaderSpeechRequests.invalidate()
+        PlaybackHandoff.claim(PlaybackHost.SPEECH)
         appContext.startService(Intent(appContext, TtsService::class.java).apply {
             action = actionName
+            putExtra(KEY_SPEECH_COMMAND, PlaybackHandoff.version)
             index?.let { putExtra(EXTRA_BOOK_TTS_CHAPTER_INDEX, it) }
         })
     }

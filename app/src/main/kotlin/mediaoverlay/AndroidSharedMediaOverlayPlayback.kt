@@ -1,5 +1,7 @@
 package io.github.fpqc.doxa.mediaoverlay
 
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
@@ -166,7 +168,7 @@ class AndroidSharedMediaOverlayPlayback(
         if (released) return
         val load = loads.issue(request, bookFile)
         commands.dispatch {
-            if (released || !loads.begin(load)) return@dispatch
+            if (released || !PlaybackHandoff.canPublish(PlaybackHost.NARRATION) || !loads.begin(load)) return@dispatch
             loaded = null
             mainHandler.removeCallbacks(positionPoll)
             val connected = controller
@@ -259,7 +261,7 @@ class AndroidSharedMediaOverlayPlayback(
         val request = next.request
         val resolvedStart = adopt(request) ?: return
         // adopt invokes progress callbacks synchronously. A callback can stop or replace us.
-        if (released || next !== loads.current) return
+        if (released || next !== loads.current || !PlaybackHandoff.canPublish(PlaybackHost.NARRATION)) return
         val runs = request.clips.audioRuns()
         this.runs = runs
         if (runs.isEmpty()) {
@@ -446,6 +448,7 @@ class AndroidSharedMediaOverlayPlayback(
     }
 
     override fun onResumeRequested() {
+        PlaybackHandoff.claim(PlaybackHost.NARRATION)
         controller?.play()
     }
 

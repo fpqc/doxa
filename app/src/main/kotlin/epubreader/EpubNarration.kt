@@ -1,10 +1,12 @@
 package io.github.fpqc.doxa.epubreader
 
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.State
@@ -16,8 +18,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.fpqc.doxa.RenderMode
-import io.github.fpqc.doxa.audiobook.ACTION_AUDIOBOOK_STOP
-import io.github.fpqc.doxa.audiobook.AudiobookPlaybackService
 import io.github.fpqc.doxa.audiobook.ListenOverlayHost
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
@@ -51,6 +51,10 @@ internal fun rememberEpubNarration(
 
     // A replacement gets a fresh collector, projection and play job, even under the same book ID.
     return key(session) {
+        DisposableEffect(session) {
+            val release = PlaybackHandoff.register(PlaybackHost.NARRATION) { session.stop() }
+            onDispose { release() }
+        }
         val engine = session.engine.state
         val controls = remember { engine.distinctUntilChanged(::sameReaderNarration) }
         val playback = controls.collectAsStateWithLifecycle(initialValue = engine.value)
@@ -74,16 +78,14 @@ internal class EpubNarration(
         context: Context,
         chapter: Int,
         locator: Locator?,
-        stopSpeech: () -> Unit,
         unavailable: () -> Unit,
     ) {
         if (active) return session.stop()
-        stopSpeech()
-        runCatching {
-            context.startService(Intent(context, AudiobookPlaybackService::class.java).setAction(ACTION_AUDIOBOOK_STOP))
-        }
+        PlaybackHandoff.claim(PlaybackHost.NARRATION)
+        val command = PlaybackHandoff.version
         ListenOverlayHost.get(context).stop()
         scope.launch {
+            if (PlaybackHandoff.version != command) return@launch
             val started = try {
                 session.start(chapter, locator.narrationOffset(chapter))
             } catch (e: CancellationException) {

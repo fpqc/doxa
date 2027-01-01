@@ -36,6 +36,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import io.github.fpqc.doxa.BuildConfig
+import io.github.fpqc.doxa.PlaybackHandoff
 import io.github.fpqc.doxa.epubreader.loadTtsPitch
 import io.github.fpqc.doxa.epubreader.loadTtsSpeechRate
 import io.github.fpqc.doxa.isByokCloudTtsAvailable
@@ -212,6 +213,9 @@ class TtsController(context: Context) : Player.Listener {
             Timber.tag(TTS_NOTIFICATION_DIAG_TAG).w("TtsController.start aborted because chunks is empty.")
             return
         }
+        // Tagged reader requests already claimed at the gesture, before extracting text.
+        if (readerRequest != null && !ReaderSpeechRequests.valid(readerRequest)) return
+        val command = PlaybackHandoff.speechCommand(readerRequest, continueSession, startPaused) ?: return
         val effectiveTtsMode = resolveTtsModeForCurrentBuild(context, ttsMode.name)
         Timber.d("UI sending START command with mode: $effectiveTtsMode")
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
@@ -228,6 +232,7 @@ class TtsController(context: Context) : Player.Listener {
             chapterIndex?.let { putInt(KEY_CHAPTER_INDEX, it) }
             totalChapters?.let { putInt(KEY_TOTAL_CHAPTERS, it) }
             pageIndex?.let { putInt(KEY_PAGE_INDEX, it) }
+            putLong(KEY_SPEECH_COMMAND, command)
             readerRequest?.let { putLong(KEY_READER_REQUEST, it) }
             putBoolean(KEY_START_PAUSED, startPaused)
             putInt(KEY_START_CHUNK_INDEX, startChunkIndex)

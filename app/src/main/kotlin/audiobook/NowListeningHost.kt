@@ -11,7 +11,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
+import io.github.fpqc.doxa.PlaybackHandoff
+import io.github.fpqc.doxa.PlaybackHost
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -52,7 +53,9 @@ class NowListeningHost(
      */
     val listenTtsController = BookTtsAudiobookController(appContext)
 
-    private val listenTts = listenTtsController.playbackState.map { it.toSharedTtsPlaybackSnapshot() }
+    private val listenTts = combine(listenTtsController.playbackState, PlaybackHandoff.owner) { state, host ->
+        if (host == null || host == PlaybackHost.SPEECH) state.toSharedTtsPlaybackSnapshot() else null
+    }
 
     /** The live listen session, or null when the audio is free. */
     val state: StateFlow<SharedNowListeningBarState?> = combine(
@@ -104,10 +107,7 @@ class NowListeningHost(
         if (state.value?.activity == SharedListeningActivity.LISTEN_TTS) listenTtsController.nextChunk()
     }
 
-    /**
-     * Stops whichever surface owns the audio. This is the reader's escape hatch: a live session
-     * blocks read-aloud, so closing it has to be reachable without leaving the book.
-     */
+    /** Stops whichever Listen surface owns the audio. */
     fun stop() {
         when (state.value?.activity) {
             SharedListeningActivity.IMPORTED_AUDIOBOOK -> audiobookController.stop()

@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.pdf
 
+import io.github.fpqc.doxa.readerPlayback
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.animateFloatAsState
@@ -130,7 +131,7 @@ fun PdfSplitReaderScreen(
     var pickerTargetSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
     var pickerTargetRevision by rememberSaveable { mutableStateOf(0L) }
     val ttsController = rememberTtsController()
-    val ttsState by ttsController.ttsState.collectAsStateWithLifecycle()
+    val ttsState by ttsController.ttsState.readerPlayback()
     val lifecycleOwner = LocalLifecycleOwner.current
     var isAppActive by remember {
         mutableStateOf(lifecycleOwner.lifecycle.currentState == Lifecycle.State.RESUMED)
