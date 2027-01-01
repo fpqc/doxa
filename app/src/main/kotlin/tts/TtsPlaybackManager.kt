@@ -32,6 +32,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.MediaButtonRouting
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.logMediaTransport
@@ -362,7 +363,9 @@ class TtsPlaybackManager(
     }
 
     private fun cancelPrefetchWork() {
-        logChunkNav("prefetch-cancel", "activePrefetching=${stableSortedIntSnapshot(prefetchingJobs.keys)} lastPrefetch=$lastPrefetchIndex")
+        if (BuildConfig.DEBUG) {
+            logChunkNav("prefetch-cancel", "activePrefetching=${stableSortedIntSnapshot(prefetchingJobs.keys)} lastPrefetch=$lastPrefetchIndex")
+        }
         prefetchLoopJob?.cancel()
         prefetchingJobs.values.forEach { it.cancel() }
         prefetchingJobs.clear()
@@ -370,19 +373,18 @@ class TtsPlaybackManager(
     }
 
     private fun logChunkNav(stage: String, details: String) {
+        if (!BuildConfig.DEBUG) return
         Timber.tag(TTS_CHUNK_NAV_DIAG_TAG).i(
             "navEvent=${chunkNavLogSequence.incrementAndGet()} stage=$stage $details ${cacheSnapshot()}"
         )
     }
 
-    private fun logChunkNavMain(stage: String, details: String) {
-        Timber.tag(TTS_CHUNK_NAV_DIAG_TAG).i(
-            "navEvent=${chunkNavLogSequence.incrementAndGet()} stage=$stage $details ${playerSnapshot()} ${stateSnapshot()} ${cacheSnapshot()}"
-        )
-    }
+    private fun logChunkNavWarnMain(stage: String, details: String) =
+        logChunkNavMain(stage, details, android.util.Log.WARN)
 
-    private fun logChunkNavWarnMain(stage: String, details: String) {
-        Timber.tag(TTS_CHUNK_NAV_DIAG_TAG).w(
+    private fun logChunkNavMain(stage: String, details: String, priority: Int = android.util.Log.INFO) {
+        if (!BuildConfig.DEBUG) return
+        Timber.tag(TTS_CHUNK_NAV_DIAG_TAG).log(priority,
             "navEvent=${chunkNavLogSequence.incrementAndGet()} stage=$stage $details ${playerSnapshot()} ${stateSnapshot()} ${cacheSnapshot()}"
         )
     }
@@ -815,15 +817,14 @@ class TtsPlaybackManager(
                         }
                         return@launch
                     }
-                    val completedPlaylistIndex = findPlaylistIndexForChunk(targetIndex)
-                    if (completedPlaylistIndex == null) {
+                    val playlistIndex = findPlaylistIndexForChunk(targetIndex) ?: run {
                         logChunkNavMain(
                             "skip-wait-inflight-missing-playlist",
                             "targetChunk=$targetIndex"
                         )
                         insertPreparedContiguousChunksFrom(targetIndex, waitGeneration)
+                        findPlaylistIndexForChunk(targetIndex)
                     }
-                    val playlistIndex = findPlaylistIndexForChunk(targetIndex)
                     if (playlistIndex != null) {
                         logChunkNavMain(
                             "skip-wait-inflight-seek",
@@ -1583,11 +1584,10 @@ class TtsPlaybackManager(
     private fun insertPreparedContiguousChunksFrom(targetIndex: Int, generation: Int) {
         var nextIndex = targetIndex
         while (nextIndex < textChunks.size && generated.contains(nextIndex)) {
-            val insertPosition = resolveContiguousTtsPlaylistInsertPosition(
-                targetChunkIndex = nextIndex,
-                playlistChunkIds = playlistChunkIds()
-            ) ?: run {
-                if (findPlaylistIndexForChunk(nextIndex) == null) {
+            // The insertion rule rejects duplicates as well as gaps. Read the player once per attempt.
+            val ids = playlistChunkIds()
+            val insertPosition = resolveContiguousTtsPlaylistInsertPosition(nextIndex, ids) ?: run {
+                if (BuildConfig.DEBUG && nextIndex !in ids) {
                     logChunkNavMain(
                         "prefetch-add-defer-non-contiguous",
                         "targetChunk=$nextIndex generation=$generation"
@@ -1902,8 +1902,7 @@ class TtsPlaybackManager(
             if (previousChunkIndex != null && !shouldAdvanceToTtsPlaylistChunk(previousChunkIndex, currentChunkIndex)) {
                 val expectedChunkIndex = resolveNextPlayableTtsChunkIndex(
                     currentChunkIndex = previousChunkIndex,
-                    totalChunks = textChunks.size,
-                    skippedChunkIndices = emptySet()
+                    totalChunks = textChunks.size
                 )
                 logChunkNavWarnMain(
                     "media-transition-recover-non-contiguous",
@@ -2185,7 +2184,7 @@ class TtsPlaybackManager(
         fun current() = isPlaybackGenerationActive(generation) && owner === dispatch &&
             (owner == null || ticket == null || owner.acceptsAudio(ticket))
         if (!current()) return
-        val next = resolveNextPlayableTtsChunkIndex(currentIndex, textChunks.size, emptySet())
+        val next = resolveNextPlayableTtsChunkIndex(currentIndex, textChunks.size)
         if (shouldSkipExistingTtsPrefetchLoop(
                 currentIndex, lastPrefetchIndex, prefetchLoopJob?.isActive == true,
                 next != null && generated.contains(next), next != null && prefetchingJobs.containsKey(next),
@@ -2233,7 +2232,7 @@ class TtsPlaybackManager(
             val wasLoading = _ttsState.value.isLoading
             if (findPlaylistIndexForChunk(index) == null) insertPreparedContiguousChunksFrom(index, generation)
             val active = currentChunkIndexFromPlayer()
-            if (index != resolveNextPlayableTtsChunkIndex(active, textChunks.size, emptySet())) return@publish
+            if (index != resolveNextPlayableTtsChunkIndex(active, textChunks.size)) return@publish
             if (player.playbackState == Player.STATE_ENDED && player.playWhenReady) {
                 logChunkNavMain("prefetch-ended-immediate-next", "currentChunk=$active targetChunk=$index")
                 if (seekToChunkMediaItem(index) && !readerSuppressesPlayback()) player.play()

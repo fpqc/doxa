@@ -72,15 +72,13 @@ class TtsChunkNavigationTest {
 
     @Test
     fun `automatic playlist advance never steps over missing chunks`() {
-        assertEquals(
-            false,
-            shouldAdvanceToTtsPlaylistChunk(
-                currentChunkIndex = 8,
-                playlistChunkIndex = 10,
-                skippedChunkIndices = setOf(9)
-            )
-        )
-        assertEquals(9, resolveNextPlayableTtsChunkIndex(8, 12, setOf(9)))
+        val required = resolveNextPlayableTtsChunkIndex(8, 12)
+        assertEquals(9, required)
+        assertEquals(false, shouldAdvanceToTtsPlaylistChunk(8, 10))
+        assertEquals(true, shouldAdvanceToTtsPlaylistChunk(8, required))
+        assertEquals(0, resolveNextPlayableTtsChunkIndex(-1, 12))
+        assertNull(resolveNextPlayableTtsChunkIndex(11, 12))
+        assertNull(resolveNextPlayableTtsChunkIndex(-1, 0))
     }
 
     @Test

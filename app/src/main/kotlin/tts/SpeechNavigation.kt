@@ -28,13 +28,11 @@ internal fun resolveReusableTtsPlaylistIndex(
 
 internal fun shouldAdvanceToTtsPlaylistChunk(
     currentChunkIndex: Int,
-    playlistChunkIndex: Int?,
-    skippedChunkIndices: Set<Int> = emptySet()
+    playlistChunkIndex: Int?
 ): Boolean {
     return playlistChunkIndex == resolveNextPlayableTtsChunkIndex(
         currentChunkIndex = currentChunkIndex,
-        totalChunks = maxOf(playlistChunkIndex?.plus(1) ?: 0, currentChunkIndex + 2),
-        skippedChunkIndices = skippedChunkIndices
+        totalChunks = maxOf(playlistChunkIndex?.plus(1) ?: 0, currentChunkIndex + 2)
     )
 }
 
@@ -90,11 +88,9 @@ internal fun shouldWaitForInFlightTtsSkip(
     targetPlaylistIndex = targetPlaylistIndex,
 )
 
-@Suppress("UNUSED_PARAMETER")
 internal fun resolveNextPlayableTtsChunkIndex(
     currentChunkIndex: Int,
-    totalChunks: Int,
-    skippedChunkIndices: Set<Int>
+    totalChunks: Int
 ): Int? {
     if (totalChunks <= 0 || currentChunkIndex !in -1 until totalChunks) return null
     return (currentChunkIndex + 1).takeIf { it in 0 until totalChunks }
