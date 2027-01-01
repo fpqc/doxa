@@ -73,7 +73,6 @@ import io.github.fpqc.doxa.pdf.toSharedPdfHighlightAnnotation
 import io.github.fpqc.doxa.pdf.PdfiumCoreProvider
 import io.github.fpqc.doxa.pdf.PdfiumEngineProvider
 import io.github.fpqc.doxa.pdf.PdfiumAnnotationExporter
-import io.github.fpqc.doxa.pdf.ReflowWorker
 import io.github.fpqc.doxa.pdf.pdfLayoutDebugSummary
 import io.github.fpqc.doxa.pdf.remapPdfAnnotationsForLayoutChange
 import io.github.fpqc.doxa.pdf.remapPdfBookmarksJsonForLayoutChange
@@ -119,7 +118,6 @@ import io.github.fpqc.doxa.shared.AppAction as SharedAppAction
 import io.github.fpqc.doxa.shared.LibraryAction as SharedLibraryAction
 import io.github.fpqc.doxa.shared.LibraryTagPolicy
 import io.github.fpqc.doxa.shared.reduce
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -2885,8 +2883,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         readerMetadata.schedule(targetBookId, reason = "highlights")
     }
 
-    private val _reflowWorkInfo = MutableStateFlow<WorkInfo?>(null)
-    val reflowWorkInfo: StateFlow<WorkInfo?> = _reflowWorkInfo.asStateFlow()
+    private val reflowRequests = PdfReflowRequests(viewModelScope)
+    val reflowWorkInfo: StateFlow<WorkInfo?> = reflowRequests.workInfo
 
     fun switchToFileSeamlessly(item: RecentFileItem, syncPosition: Int?) {
         viewModelScope.launch {
@@ -2991,86 +2989,39 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         originalTitle: String,
         autoOpenPage: Int? = null
     ) {
-        Timber.tag("PdfToMdPerf")
-            .d("generateAndImportReflowFile START | pdfBookId=$pdfBookId | pdfUri=$pdfUri")
         val reflowBookId = "${pdfBookId}_reflow"
-
-        viewModelScope.launch {
+        val reader = _internalState.value.readerOpenId
+        reflowRequests.launch {
             val existing = bookStore.getFileByBookId(reflowBookId)
+            if (_internalState.value.readerOpenId != reader) return@launch
             if (existing != null) {
-                if (autoOpenPage != null) {
-                    switchToFileSeamlessly(existing, autoOpenPage)
-                } else {
-                    onRecentFileClicked(existing)
-                }
+                if (autoOpenPage != null) switchToFileSeamlessly(existing, autoOpenPage)
+                else onRecentFileClicked(existing)
                 return@launch
             }
 
-            val inputData =
-                androidx.work.Data.Builder().putString(ReflowWorker.KEY_BOOK_ID, pdfBookId)
-                    .putString(ReflowWorker.KEY_PDF_URI, pdfUri.toString())
-                    .putString(ReflowWorker.KEY_ORIGINAL_TITLE, originalTitle).build()
-
-            val request = OneTimeWorkRequestBuilder<ReflowWorker>().setInputData(inputData)
-                .addTag(ReflowWorker.WORK_NAME).addTag("book_$pdfBookId")
-                // Retry timing only; reflow is local compute, no constraints.
-                .setBackoffCriteria(
-                    androidx.work.BackoffPolicy.EXPONENTIAL,
-                    30L,
-                    TimeUnit.SECONDS
-                )
-                .build()
-
-            val enqueued = SafeWorkManager.enqueueUniqueWork(
-                appContext,
-                "reflow_$pdfBookId", ExistingWorkPolicy.KEEP, request
-            )
-            if (!enqueued) {
-                showBanner(appContext.getString(R.string.error_text_view_generation_failed), true)
-                return@launch
-            }
-            val workInfoFlow = SafeWorkManager.getWorkInfoByIdFlow(appContext, request.id)
-            if (workInfoFlow == null) {
-                showBanner(appContext.getString(R.string.error_text_view_generation_failed), true)
-                return@launch
-            }
-
-            val finalWorkInfo = CompletableDeferred<WorkInfo>()
-
-            launch {
-                workInfoFlow.filterNotNull().first { workInfo ->
-                    _reflowWorkInfo.value = workInfo
-                    if (workInfo.state.isFinished) {
-                        finalWorkInfo.complete(workInfo)
-                        SafeWorkManager.pruneWork(appContext)
-                    }
-                    workInfo.state.isFinished
+            // Generation writes its own HTML and library row. Waiting for it must never
+            // lock out metadata parsing for unrelated imports.
+            val result = reflowRequests.generate(appContext, pdfBookId, pdfUri, originalTitle)
+            if (_internalState.value.readerOpenId != reader) return@launch
+            if (result != null) {
+                if (autoOpenPage == null) return@launch
+                if (result != WorkInfo.State.SUCCEEDED) {
+                    showBanner(appContext.getString(R.string.error_text_view_generation_failed), true)
+                    return@launch
                 }
             }
 
-            if (autoOpenPage != null) {
-                launch {
-                    importMutex.withLock {
-                        val finalInfo = finalWorkInfo.await()
-
-                        if (finalInfo.state == WorkInfo.State.SUCCEEDED) {
-                            var retries = 0
-                            var newItem = bookStore.getFileByBookId(reflowBookId)
-                            while (newItem == null && retries < 10) {
-                                delay(200)
-                                newItem = bookStore.getFileByBookId(reflowBookId)
-                                retries++
-                            }
-                            if (newItem != null) {
-                                switchToFileSeamlessly(newItem, autoOpenPage)
-                            } else {
-                                showBanner(appContext.getString(R.string.error_load_generated_text_view), true)
-                            }
-                        } else {
-                            showBanner(appContext.getString(R.string.error_text_view_generation_failed), true)
-                        }
-                    }
-                }
+            // ReflowWorker commits the row before reporting success. It can also finish
+            // and be pruned before the first work observation reaches us.
+            val generated = bookStore.getFileByBookId(reflowBookId)
+            if (_internalState.value.readerOpenId != reader) return@launch
+            when {
+                generated != null && autoOpenPage != null -> switchToFileSeamlessly(generated, autoOpenPage)
+                generated != null -> return@launch
+                result == WorkInfo.State.SUCCEEDED ->
+                    showBanner(appContext.getString(R.string.error_load_generated_text_view), true)
+                else -> showBanner(appContext.getString(R.string.error_text_view_generation_failed), true)
             }
         }
     }
