@@ -364,7 +364,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     annotationWrites.drain()
                     readerWrites.awaitAll()
                     if (outgoing != null) bookStore.mirrorReadingProgressToRecentFiles(outgoing)
-                    if (!lookup.isCurrent()) return@launch
+                    if (!lookup.finishLookup()) return@launch
                     // openBook checks the latest tab setting, clears the old book
                     // and persists the new session only after its row has loaded.
                     openBook(ReaderOpenTarget(uri, bookId, item.type, item.displayName))
@@ -1341,6 +1341,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             val result = reflowRequests.generate(appContext, pdfBookId, pdfUri, originalTitle)
             if (!request.isCurrent()) return@launch
             if (result != null && result != WorkInfo.State.SUCCEEDED) {
+                request.finishLookup()
                 showBanner(appContext.getString(R.string.error_text_view_generation_failed), true)
                 return@launch
             }
@@ -1348,7 +1349,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             // ReflowWorker commits the row before reporting success. It can also finish
             // and be pruned before the first work observation reaches us.
             val generated = bookStore.getFileByBookId(reflowBookId)
-            if (!request.isCurrent()) return@launch
+            if (!request.finishLookup()) return@launch
             when {
                 generated != null -> switchToFileSeamlessly(generated, autoOpenPage)
                 result == WorkInfo.State.SUCCEEDED ->
@@ -1491,13 +1492,14 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         sftp?.client?.opened(item.bookId)
         if (item.sourceFolderUri == null || item.uriString == null) {
             val uri = if (item.isAvailable) item.getUri() else null
+            if (!lookup.finishLookup()) return
             if (uri == null) return showMissingLocation()
             openBook(ReaderOpenTarget(uri, item.bookId, item.type, item.displayName))
             return
         }
         viewModelScope.launch {
             val uri = withContext(Dispatchers.IO) { resolveFolderBookLocation(item) }
-            if (!lookup.isCurrent()) return@launch
+            if (!lookup.finishLookup()) return@launch
             if (uri == null || !item.isAvailable) return@launch showMissingLocation()
             openBook(ReaderOpenTarget(uri, item.bookId, item.type, item.displayName))
         }
@@ -1524,9 +1526,12 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 else -> item.getUri()
             }
             if (!lookup.isCurrent()) return@launch
-            if (uri == null) return@launch showMissingLocation()
+            if (uri == null) {
+                lookup.finishLookup()
+                return@launch showMissingLocation()
+            }
             val recent = withContext(Dispatchers.IO) { bookStore.getFileForReading(item.bookId) }
-            if (lookup.isCurrent()) openLibrarySearchHitAtUri(uri, item, hit, query, recent)
+            if (lookup.finishLookup()) openLibrarySearchHitAtUri(uri, item, hit, query, recent)
         }
     }
 

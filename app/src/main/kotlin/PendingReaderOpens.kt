@@ -48,12 +48,20 @@ internal class PendingReaderOpens(private val reader: MutableStateFlow<ReaderScr
             return true
         }
 
+        /** Release the recovery gate on a terminal result, including an unavailable target. */
+        @MainThread
+        fun finishLookup(): Boolean {
+            if (importing || !isCurrent()) return false
+            latest = null
+            return true
+        }
+
         /** A late lookup may neither open an old book nor report an error for it. */
         @MainThread
         suspend inline fun <T : Any> resolve(load: () -> T?, missing: () -> Unit): T? {
             if (!isCurrent()) return null
             val result = load()
-            if (!isCurrent()) return null
+            if (!finishLookup()) return null
             if (result == null) missing()
             return result
         }

@@ -394,6 +394,7 @@ internal class ReaderDocuments(
             reader.update { it.copy(isLoading = true, errorMessage = null) }
 
             val uri = effectiveItem.getUri() ?: run {
+                lookup.finishLookup()
                 reader.update {
                     it.copy(
                         isLoading = false, errorMessage = appContext.getString(R.string.error_file_location_not_found)
@@ -453,7 +454,7 @@ internal class ReaderDocuments(
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (e: Exception) {
-                    val current = committed?.let { reader.value.isCurrentOpen(it, bookId) } ?: lookup.isCurrent()
+                    val current = committed?.let { reader.value.isCurrentOpen(it, bookId) } ?: lookup.finishLookup()
                     if (!current) return@launch
                     Timber.e(e, "Failed to switch seamlessly to $type book: $bookId")
                     reader.update {
@@ -465,6 +466,7 @@ internal class ReaderDocuments(
                     }
                 }
             } else {
+                lookup.finishLookup()
                 reader.update {
                     it.copy(
                         isLoading = false,

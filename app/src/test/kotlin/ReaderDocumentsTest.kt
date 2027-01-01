@@ -154,6 +154,8 @@ class ReaderDocumentsTest {
         val reader = documents()
         val book = displayBook()
         val original = state.value.readerOpenId
+        // A notification whose row no longer exists must not permanently block repair.
+        assertNull(reader.pending.begin().resolve<String>({ null }) {})
         val release = CompletableDeferred<Unit>()
         coEvery { store.getFileByBookId("id") } returns null
         coEvery { parser.createEpubBook(any(), "id", originalBookNameHint = "book.epub") } coAnswers {
@@ -193,6 +195,19 @@ class ReaderDocumentsTest {
         assertEquals("Reopen the book", failed.errorMessage)
         assertEquals(ReaderDocuments.Content.Missing, reader.checkContent(failed.readerOpenId, book))
         coVerify(exactly = 1) { store.getFileByBookId("id") }
+    }
+
+    @Test fun failedSeamlessLookupLeavesOldBookEligibleForCacheRecovery() = runTest {
+        val reader = documents()
+        val previous = displayBook()
+        val unavailable = row.copy(uriString = null)
+        coEvery { store.getFileByBookId(row.bookId) } returns unavailable
+        every { context.getString(R.string.error_file_location_not_found) } returns "missing"
+        reader.switchToFileSeamlessly(unavailable, null)
+        runCurrent()
+        assertSame(previous, state.value.selectedEpubBook)
+        assertEquals("missing", state.value.errorMessage)
+        assertFalse(reader.pending.hasLiveLookup())
     }
 
     @Test fun staleViewportCannotRecoverOverANewBookOrStealASeamlessSwitch() = runTest {
