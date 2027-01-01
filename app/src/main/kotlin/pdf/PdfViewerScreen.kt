@@ -4873,11 +4873,7 @@ private fun PdfViewerDocumentSetup(
         derivedStateOf { isEditMode && !isDockMinimized }
     }
 
-    var isAutoScrollLocal by remember { mutableStateOf(loadPdfAutoScrollLocalMode(context, bookId)) }
-
-    LaunchedEffect(bookId) {
-        isAutoScrollLocal = loadPdfAutoScrollLocalMode(context, bookId)
-    }
+    val scrollProfile = remember(context, bookId) { PdfScrollProfile(context, bookId) }
 
     val onPrintDocument: () -> Unit = onPrintDocument@{
         if (!ownsPaneGlobals) return@onPrintDocument
@@ -4898,89 +4894,6 @@ private fun PdfViewerDocumentSetup(
         } catch (e: Exception) {
             Timber.tag("PdfPrint").e(e, "Failed to initialize print job")
             showBanner(context.getString(R.string.error_open_print_settings), isError = true)
-        }
-    }
-
-    val initialSettings = remember(isAutoScrollLocal, bookId) {
-        if (isAutoScrollLocal) {
-            loadPdfAutoScrollLocalSettings(context, bookId) ?: Triple(
-                loadPdfAutoScrollSpeed(context),
-                loadPdfAutoScrollMinSpeed(context),
-                loadPdfAutoScrollMaxSpeed(context)
-            )
-        } else {
-            Triple(
-                loadPdfAutoScrollSpeed(context),
-                loadPdfAutoScrollMinSpeed(context),
-                loadPdfAutoScrollMaxSpeed(context)
-            )
-        }
-    }
-
-    var autoScrollSpeed by remember { mutableFloatStateOf(initialSettings.first) }
-    var autoScrollMinSpeed by remember { mutableFloatStateOf(initialSettings.second) }
-    var autoScrollMaxSpeed by remember { mutableFloatStateOf(initialSettings.third) }
-
-    LaunchedEffect(initialSettings) {
-        autoScrollSpeed = initialSettings.first
-        autoScrollMinSpeed = initialSettings.second
-        autoScrollMaxSpeed = initialSettings.third
-    }
-
-    val onToggleAutoScrollMode = { newIsLocal: Boolean ->
-        isAutoScrollLocal = newIsLocal
-        savePdfAutoScrollLocalMode(context, bookId, newIsLocal)
-
-        if (newIsLocal) {
-            val existingLocal = loadPdfAutoScrollLocalSettings(context, bookId)
-            if (existingLocal == null) {
-                savePdfAutoScrollLocalSettings(context, bookId, autoScrollSpeed, autoScrollMinSpeed, autoScrollMaxSpeed)
-            } else {
-                autoScrollSpeed = existingLocal.first
-                autoScrollMinSpeed = existingLocal.second
-                autoScrollMaxSpeed = existingLocal.third
-            }
-        } else {
-            autoScrollSpeed = loadPdfAutoScrollSpeed(context)
-            autoScrollMinSpeed = loadPdfAutoScrollMinSpeed(context)
-            autoScrollMaxSpeed = loadPdfAutoScrollMaxSpeed(context)
-        }
-    }
-
-    val updateSpeed = { newSpeed: Float ->
-        autoScrollSpeed = newSpeed
-        if (isAutoScrollLocal) {
-            savePdfAutoScrollLocalSettings(context, bookId, newSpeed, autoScrollMinSpeed, autoScrollMaxSpeed)
-        } else {
-            savePdfAutoScrollSpeed(context, newSpeed)
-        }
-    }
-
-    val updateMinSpeed = { newMin: Float ->
-        autoScrollMinSpeed = newMin
-        if (isAutoScrollLocal) {
-            var currentMax = autoScrollMaxSpeed
-            var currentSpeed = autoScrollSpeed
-            if (currentMax < newMin) { currentMax = newMin; autoScrollMaxSpeed = newMin }
-            if (currentSpeed < newMin) { currentSpeed = newMin; autoScrollSpeed = newMin }
-            else if (currentSpeed > currentMax) { currentSpeed = currentMax; autoScrollSpeed = currentMax }
-            savePdfAutoScrollLocalSettings(context, bookId, currentSpeed, newMin, currentMax)
-        } else {
-            savePdfAutoScrollMinSpeed(context, newMin)
-        }
-    }
-
-    val updateMaxSpeed = { newMax: Float ->
-        autoScrollMaxSpeed = newMax
-        if (isAutoScrollLocal) {
-            var currentMin = autoScrollMinSpeed
-            var currentSpeed = autoScrollSpeed
-            if (currentMin > newMax) { currentMin = newMax; autoScrollMinSpeed = newMax }
-            if (currentSpeed > newMax) { currentSpeed = newMax; autoScrollSpeed = newMax }
-            else if (currentSpeed < currentMin) { currentSpeed = currentMin; autoScrollSpeed = currentMin }
-            savePdfAutoScrollLocalSettings(context, bookId, currentSpeed, currentMin, newMax)
-        } else {
-            savePdfAutoScrollMaxSpeed(context, newMax)
         }
     }
 
@@ -5548,15 +5461,8 @@ private fun PdfViewerDocumentSetup(
     surfaceState.highlightToNoteId = pdfViewerMutableValue({ highlightToNoteId }, { highlightToNoteId = it })
     surfaceState.onNoteRequested = onNoteRequested
     surfaceState.isDrawingActive = isDrawingActive
-    surfaceState.isAutoScrollLocal = pdfViewerMutableValue({ isAutoScrollLocal }, { isAutoScrollLocal = it })
+    surfaceState.scrollProfile = scrollProfile
     surfaceState.onPrintDocument = onPrintDocument
-    surfaceState.autoScrollSpeed = pdfViewerMutableValue({ autoScrollSpeed }, { autoScrollSpeed = it })
-    surfaceState.autoScrollMinSpeed = pdfViewerMutableValue({ autoScrollMinSpeed }, { autoScrollMinSpeed = it })
-    surfaceState.autoScrollMaxSpeed = pdfViewerMutableValue({ autoScrollMaxSpeed }, { autoScrollMaxSpeed = it })
-    surfaceState.onToggleAutoScrollMode = onToggleAutoScrollMode
-    surfaceState.updateSpeed = updateSpeed
-    surfaceState.updateMinSpeed = updateMinSpeed
-    surfaceState.updateMaxSpeed = updateMaxSpeed
     surfaceState.customHighlightColors = pdfViewerMutableValue({ customHighlightColors }, { customHighlightColors = it })
     surfaceState.showHighlightColorPicker = pdfViewerMutableValue({ showHighlightColorPicker }, { showHighlightColorPicker = it })
     surfaceState.highlightColorPickerInitialSlot = pdfViewerMutableValue({ highlightColorPickerInitialSlot }, { highlightColorPickerInitialSlot = it })
@@ -5872,7 +5778,7 @@ private class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var onInternalLinkNavStable: (Int) -> Unit
     lateinit var onBookmarkClickStable: (Int) -> Unit
     lateinit var visibleUserHighlights: List<PdfUserHighlight>
-    lateinit var autoScrollSpeed: PdfViewerMutableValue<Float>
+    lateinit var scrollProfile: PdfScrollProfile
     lateinit var isMusicianMode: PdfViewerMutableValue<Boolean>
     var bubbleZoomDownloadProgress: Float? = null
     lateinit var systemUiMode: PdfViewerMutableValue<SystemUiMode>
@@ -5941,15 +5847,8 @@ private class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var ttsOverlaySize: PdfViewerMutableValue<ReaderTtsOverlaySize>
     lateinit var currentTtsMode: PdfViewerMutableValue<TtsPlaybackManager.TtsMode>
     lateinit var isAutoScrollCollapsed: PdfViewerMutableValue<Boolean>
-    lateinit var autoScrollMinSpeed: PdfViewerMutableValue<Float>
-    lateinit var autoScrollMaxSpeed: PdfViewerMutableValue<Float>
     lateinit var autoScrollUseSlider: PdfViewerMutableValue<Boolean>
-    lateinit var isAutoScrollLocal: PdfViewerMutableValue<Boolean>
     lateinit var onSingleTapStable: () -> Unit
-    lateinit var updateSpeed: (Float) -> Unit
-    lateinit var updateMinSpeed: (Float) -> Unit
-    lateinit var updateMaxSpeed: (Float) -> Unit
-    lateinit var onToggleAutoScrollMode: (Boolean) -> Unit
     lateinit var paginationDisplayPageForPagerPage: (Int) -> Int
     lateinit var scrollPaginationToDisplayPage: PdfViewerSuspendPageAction
     lateinit var animatePaginationToDisplayPage: PdfViewerSuspendPageAction
@@ -6249,7 +6148,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val onBookmarkClickStable = surfaceState.onBookmarkClickStable
     val visibleTextBoxes = textBoxSurfaceData.all
     val visibleUserHighlights = surfaceState.visibleUserHighlights
-    var autoScrollSpeed by surfaceState.autoScrollSpeed
     val onSingleTapStable = surfaceState.onSingleTapStable
     val paginationDisplayPageForPagerPage = surfaceState.paginationDisplayPageForPagerPage
     val detectSpeechBubblesForPage = surfaceState.detectSpeechBubblesForPage
@@ -7012,7 +6910,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                 },
                                 isAutoScrollPlaying = surfaceState.autoScroll.playing,
                                 isAutoScrollTempPaused = surfaceState.autoScroll.temporarilyPaused,
-                                autoScrollSpeed = autoScrollSpeed * 0.5f,
+                                autoScrollSpeed = surfaceState.scrollProfile.values.speed * 0.5f,
                                 onInteractionListener = { surfaceState.autoScroll.pauseTemporarily(300L) },
                                 lockedState = lockedState,
                                 showPageGap = showVerticalPageGap,
@@ -9573,18 +9471,11 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAutoSc
     val context = surfaceState.context
     val verticalReaderState = surfaceState.verticalReaderState
     val coroutineScope = surfaceState.coroutineScope
-    var autoScrollSpeed by surfaceState.autoScrollSpeed
     var isMusicianMode by surfaceState.isMusicianMode
     var showBars by surfaceState.showBars
     var isAutoScrollCollapsed by surfaceState.isAutoScrollCollapsed
-    var autoScrollMinSpeed by surfaceState.autoScrollMinSpeed
-    var autoScrollMaxSpeed by surfaceState.autoScrollMaxSpeed
+    val speeds = surfaceState.scrollProfile
     var autoScrollUseSlider by surfaceState.autoScrollUseSlider
-    var isAutoScrollLocal by surfaceState.isAutoScrollLocal
-    val updateSpeed = surfaceState.updateSpeed
-    val updateMinSpeed = surfaceState.updateMinSpeed
-    val updateMaxSpeed = surfaceState.updateMaxSpeed
-    val onToggleAutoScrollMode = surfaceState.onToggleAutoScrollMode
 
     val alignmentBias by animateFloatAsState(
         targetValue = if (isAutoScrollCollapsed) 1f else 0f,
@@ -9604,42 +9495,12 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAutoSc
             isPlaying = surfaceState.autoScroll.playing,
             isTempPaused = surfaceState.autoScroll.temporarilyPaused,
             onPlayPauseToggle = surfaceState.autoScroll::toggle,
-            speed = autoScrollSpeed,
-            minSpeed = autoScrollMinSpeed,
-            maxSpeed = autoScrollMaxSpeed,
-            onSpeedChange = { updateSpeed(it) },
-            onMinSpeedChange = { newMin ->
-                updateMinSpeed(newMin)
-                if (!isAutoScrollLocal) {
-                    if (autoScrollMaxSpeed < newMin) {
-                        autoScrollMaxSpeed = newMin
-                        savePdfAutoScrollMaxSpeed(context, newMin)
-                    }
-                    if (autoScrollSpeed < newMin) {
-                        autoScrollSpeed = newMin
-                        savePdfAutoScrollSpeed(context, newMin)
-                    } else if (autoScrollSpeed > autoScrollMaxSpeed) {
-                        autoScrollSpeed = autoScrollMaxSpeed
-                        savePdfAutoScrollSpeed(context, autoScrollMaxSpeed)
-                    }
-                }
-            },
-            onMaxSpeedChange = { newMax ->
-                updateMaxSpeed(newMax)
-                if (!isAutoScrollLocal) {
-                    if (autoScrollMinSpeed > newMax) {
-                        autoScrollMinSpeed = newMax
-                        savePdfAutoScrollMinSpeed(context, newMax)
-                    }
-                    if (autoScrollSpeed > newMax) {
-                        autoScrollSpeed = newMax
-                        savePdfAutoScrollSpeed(context, newMax)
-                    } else if (autoScrollSpeed < autoScrollMinSpeed) {
-                        autoScrollSpeed = autoScrollMinSpeed
-                        savePdfAutoScrollSpeed(context, autoScrollMinSpeed)
-                    }
-                }
-            },
+            speed = speeds.values.speed,
+            minSpeed = speeds.values.minSpeed,
+            maxSpeed = speeds.values.maxSpeed,
+            onSpeedChange = speeds::updateSpeed,
+            onMinSpeedChange = speeds::updateMinSpeed,
+            onMaxSpeedChange = speeds::updateMaxSpeed,
             onClose = {
                 surfaceState.autoScroll.stop()
                 showBars = true
@@ -9661,8 +9522,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAutoSc
                 autoScrollUseSlider = !autoScrollUseSlider
                 savePdfAutoScrollUseSlider(context, autoScrollUseSlider)
             },
-            isLocalMode = isAutoScrollLocal,
-            onLocalModeToggle = onToggleAutoScrollMode,
+            isLocalMode = speeds.local,
+            onLocalModeToggle = speeds::selectLocal,
             onScrollToTop = {
                 surfaceState.autoScroll.pauseTemporarily(1000L)
                 coroutineScope.launch {

@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -98,6 +99,24 @@ class AutoScrollControlsTest {
     }
 
     @Test
+    fun fixedSpeedDoesNotOfferAnExtraStep() {
+        collapsed.value = false
+        speed.floatValue = 3.1f
+        showControls(min = 3f, max = 3f)
+        composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_slower)).assertIsNotEnabled()
+        composeTestRule.onNodeWithContentDescription(text(R.string.content_desc_faster)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun fixedSliderExposesOnlyTheSavedValue() {
+        collapsed.value = false
+        showControls(min = 3f, max = 3f, slider = true)
+        composeTestRule.onNode(androidx.compose.ui.test.hasProgressBarRangeInfo(
+            androidx.compose.ui.semantics.ProgressBarRangeInfo(3f, 3f..3f),
+        )).assertIsNotEnabled()
+    }
+
+    @Test
     fun speedReadoutAndStepperFollowTheAndroidOneDecimalFormat() {
         collapsed.value = false
         showControls()
@@ -176,6 +195,9 @@ class AutoScrollControlsTest {
 
     private fun showControls(
         withScrollToTop: Boolean = false,
+        min: Float = 0.5f,
+        max: Float = 5f,
+        slider: Boolean = false,
     ) {
         composeTestRule.setContent {
             MaterialTheme {
@@ -187,8 +209,8 @@ class AutoScrollControlsTest {
                         playing.value = next
                     },
                     speed = speed.floatValue,
-                    minSpeed = 0.5f,
-                    maxSpeed = 5f,
+                    minSpeed = min,
+                    maxSpeed = max,
                     onSpeedChange = { reportedSpeeds += it },
                     onMinSpeedChange = {},
                     onMaxSpeedChange = {},
@@ -197,7 +219,7 @@ class AutoScrollControlsTest {
                     onCollapseChange = { collapseChanges += it },
                     isMusicianMode = false,
                     onMusicianModeToggle = { musicianModeClicks += 1 },
-                    useSlider = false,
+                    useSlider = slider,
                     onInputModeToggle = { inputModeClicks += 1 },
                     isLocalMode = localMode.value,
                     onLocalModeToggle = { localModeChoices += it },

@@ -276,7 +276,8 @@ fun SharedMobileAutoScrollControls(
     var showModeMenu by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
     var resumeAfterHelp by remember { mutableStateOf(false) }
-    val safeSpeed = speed.coerceIn(minSpeed, maxSpeed.coerceAtLeast(minSpeed))
+    val safeMax = maxSpeed.coerceAtLeast(minSpeed)
+    val safeSpeed = speed.coerceIn(minSpeed, safeMax)
     val playPauseDescription = if (isPlaying) labels.pause else labels.play
     Surface(
         shape = RoundedCornerShape(28.dp),
@@ -512,7 +513,6 @@ fun SharedMobileAutoScrollControls(
                                     )
                                 }
                                 Spacer(Modifier.height(4.dp))
-                                val safeMax = maxSpeed.coerceAtLeast(minSpeed + 0.1f)
                                 if (useSlider) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -528,7 +528,10 @@ fun SharedMobileAutoScrollControls(
                                         val steps = ((safeMax - minSpeed) / 0.1f).roundToInt() - 1
                                         Slider(
                                             state = rememberControlledSliderState(safeSpeed, minSpeed..safeMax, steps.coerceAtLeast(0)),
-                                            onValueChange = { onSpeedChange(snapSharedMobileAutoScrollSpeed(it)) },
+                                            enabled = safeMax > minSpeed,
+                                            onValueChange = {
+                                                onSpeedChange(snapSharedMobileAutoScrollSpeed(it).coerceIn(minSpeed, safeMax))
+                                            },
                                             modifier = Modifier.weight(1f),
                                         )
                                     }
@@ -544,6 +547,7 @@ fun SharedMobileAutoScrollControls(
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             IconButton(
+                                                enabled = safeSpeed > minSpeed,
                                                 onClick = {
                                                     onSpeedChange(
                                                         snapSharedMobileAutoScrollSpeed(safeSpeed - 0.1f)
@@ -564,6 +568,7 @@ fun SharedMobileAutoScrollControls(
                                                 textAlign = TextAlign.Center
                                             )
                                             IconButton(
+                                                enabled = safeSpeed < safeMax,
                                                 onClick = {
                                                     onSpeedChange(
                                                         snapSharedMobileAutoScrollSpeed(safeSpeed + 0.1f)

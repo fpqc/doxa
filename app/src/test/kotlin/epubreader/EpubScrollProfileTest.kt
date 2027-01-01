@@ -34,17 +34,40 @@ class EpubScrollProfileTest {
         for (local in listOf(false, true)) {
             reopen().apply {
                 onToggleAutoScrollMode(local)
-                updateMinSpeed(12f)
+                updateMaxSpeed(5f)
+                updateMinSpeed(9f)
             }
             reopen().apply {
-                assertEquals(12f, autoScrollMaxSpeed, 0f)
-                assertEquals(12f, autoScrollSpeed, 0f)
+                assertEquals(9f, autoScrollMaxSpeed, 0f)
+                assertEquals(9f, autoScrollSpeed, 0f)
                 updateMaxSpeed(2f)
             }
             reopen().apply {
                 assertEquals(2f, autoScrollMinSpeed, 0f)
                 assertEquals(2f, autoScrollSpeed, 0f)
             }
+        }
+    }
+
+    @Test fun fixedBoundsClampRestoredAndRequestedSpeedsInBothProfiles() {
+        saveAutoScrollMinSpeed(context, 3f)
+        saveAutoScrollMaxSpeed(context, 3f)
+        saveAutoScrollSpeed(context, 3.1f)
+        saveAutoScrollLocalSettings(context, "book", 2.9f, 3f, 3f)
+        reopen().apply {
+            assertEquals(3f, autoScrollSpeed, 0f)
+            updateSpeed(3.1f)
+            assertEquals(3f, loadAutoScrollSpeed(context), 0f)
+            onToggleAutoScrollMode(true)
+            assertEquals(3f, autoScrollSpeed, 0f)
+            updateSpeed(2.9f)
+            assertEquals(3f, autoScrollSpeed, 0f)
+        }
+        reopen().apply {
+            assertEquals(3f, autoScrollSpeed, 0f)
+            updateMinSpeed(12f)
+            assertEquals(10f, autoScrollMinSpeed, 0f)
+            assertEquals(10f, autoScrollSpeed, 0f)
         }
     }
 }

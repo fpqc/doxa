@@ -216,6 +216,29 @@ class PdfReaderPreferencesTest {
     }
 
     @Test
+    fun `fixed speed survives stale input and local profile changes`() {
+        val context = contextWithPrefs(InMemorySharedPreferences())
+        savePdfAutoScrollMinSpeed(context, 3f)
+        savePdfAutoScrollMaxSpeed(context, 3f)
+        savePdfAutoScrollSpeed(context, 3.1f)
+        savePdfAutoScrollLocalSettings(context, "book", 2f, 4f, 3f)
+        val speeds = PdfScrollProfile(context, "book")
+        assertEquals(3f, speeds.values.speed, 0f)
+        speeds.updateSpeed(3.1f)
+        assertEquals(3f, loadPdfAutoScrollSpeed(context), 0f)
+        speeds.selectLocal(true)
+        assertEquals(4f, speeds.values.speed, 0f)
+        assertEquals(4f, speeds.values.maxSpeed, 0f)
+        speeds.updateMaxSpeed(1f)
+        speeds.updateSpeed(5f)
+        assertEquals(Triple(1f, 1f, 1f), loadPdfAutoScrollLocalSettings(context, "book"))
+        assertEquals(1f, PdfScrollProfile(context, "book").values.speed, 0f)
+        speeds.selectLocal(false)
+        assertEquals(3f, speeds.values.speed, 0f)
+        assertEquals(3f, PdfScrollProfile(context, "book").values.minSpeed, 0f)
+    }
+
+    @Test
     fun `auto scroll global and per book preferences round trip with null local settings until speed exists`() {
         val prefs = InMemorySharedPreferences()
         val context = contextWithPrefs(prefs)
