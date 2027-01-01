@@ -19,25 +19,19 @@
  */
 package io.github.fpqc.doxa.epubreader
 
-import timber.log.Timber
-import android.graphics.Color
 import android.view.KeyEvent
 import android.view.View
 import android.view.Window
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import io.github.fpqc.doxa.paginatedreader.AndroidEpubKeyCommand
 import io.github.fpqc.doxa.paginatedreader.androidEpubKeyCommandOrNull
+import io.github.fpqc.doxa.ReaderSystemBarsEffect
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.shared.reader.mobileEpubSystemBarBackdrops
 import io.github.fpqc.doxa.shared.reader.mobileEpubSystemBarsVisibility
@@ -48,9 +42,6 @@ fun EpubReaderSystemUiController(
     window: Window?,
     view: View,
     showBars: Boolean,
-    initialIsAppearanceLightStatusBars: Boolean,
-    initialIsAppearanceLightNavigationBars: Boolean,
-    initialSystemBarsBehavior: Int,
     readerBackground: ComposeColor,
     systemUiMode: SystemUiMode
 ) {
@@ -60,65 +51,10 @@ fun EpubReaderSystemUiController(
         contentBackground = readerBackground,
     )
 
-    DisposableEffect(
-        window,
-        view,
-        initialIsAppearanceLightStatusBars,
-        initialIsAppearanceLightNavigationBars,
-        initialSystemBarsBehavior
-    ) {
-        if (window == null) {
-            Timber.w("Window is null, cannot control system UI.")
-            return@DisposableEffect onDispose {}
-        }
-        val insetsController = WindowCompat.getInsetsController(window, view)
-        val originalStatusBarColor = window.statusBarColor
-        val originalNavigationBarColor = window.navigationBarColor
-        Timber.d("Applying immersive mode.")
-
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
-        insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-
-        onDispose {
-            Timber.d("Restoring system UI.")
-            WindowCompat.setDecorFitsSystemWindows(window, true)
-            window.statusBarColor = originalStatusBarColor
-            window.navigationBarColor = originalNavigationBarColor
-            insetsController.show(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.statusBars())
-            insetsController.isAppearanceLightStatusBars = initialIsAppearanceLightStatusBars
-            insetsController.isAppearanceLightNavigationBars = initialIsAppearanceLightNavigationBars
-            insetsController.systemBarsBehavior = initialSystemBarsBehavior
-        }
-    }
-
-    // The status bar is transparent, so its icons must follow what actually paints the strip:
-    // the toolbar surface while chrome is up, the reader page otherwise. Reader-chrome colors
-    // come from the app theme, not the reader theme, which is why a dark app bar over a light
-    // page used to leave dark icons on dark chrome.
-    LaunchedEffect(window, view, systemBarIconFlags) {
-        if (window != null) {
-            val insetsController = WindowCompat.getInsetsController(window, view)
-            systemBarIconFlags.lightStatusBarAppearance?.let {
-                insetsController.isAppearanceLightStatusBars = it
-            }
-            systemBarIconFlags.lightNavigationBarAppearance?.let {
-                insetsController.isAppearanceLightNavigationBars = it
-            }
-        }
-    }
-
-    LaunchedEffect(showBars, systemUiMode, window, view) {
-        if (window != null) {
-            val insetsController = WindowCompat.getInsetsController(window, view)
-            val visibility = mobileEpubSystemBarsVisibility(systemUiMode, showBars)
-            if (visibility.statusBarsVisible) insetsController.show(WindowInsetsCompat.Type.statusBars())
-            else insetsController.hide(WindowInsetsCompat.Type.statusBars())
-            if (visibility.navigationBarsVisible) insetsController.show(WindowInsetsCompat.Type.navigationBars())
-            else insetsController.hide(WindowInsetsCompat.Type.navigationBars())
-        }
-    }
+    ReaderSystemBarsEffect(
+        window, view, mobileEpubSystemBarsVisibility(systemUiMode, showBars),
+        systemBarIconFlags, alwaysTransient = true,
+    )
 }
 
 fun Modifier.volumeScrollHandler(

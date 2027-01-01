@@ -127,9 +127,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -452,13 +450,6 @@ internal fun EpubReaderHost(
     fun showBanner(message: String, isError: Boolean = false, isPersistent: Boolean = false) {
         viewModel.showBanner(message, isError, isPersistent)
     }
-    DisposableEffect(window, view) {
-        onDispose {
-            window?.let {
-                WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.systemBars())
-            }
-        }
-    }
     val focusManager = LocalFocusManager.current
     val searchFocusRequester = remember { FocusRequester() }
     val containerFocusRequester = remember { FocusRequester() }
@@ -637,27 +628,6 @@ internal fun EpubReaderHost(
     val bottomChromePadding = chromeInset + if (bottomBarTools.isEmpty()) 0.dp else SharedReaderEpubBottomBarHeight
     val roundedCornerBottomPadding = rememberBottomRoundedCornerPadding(view)
     val pageInfoCornerBottomPadding = roundedCornerBottomPadding.coerceAtMost(8.dp)
-
-    val initialIsAppearanceLightStatusBars = remember(window, view) {
-        window?.let {
-            WindowCompat.getInsetsController(
-                it,
-                view
-            ).isAppearanceLightStatusBars
-        } == true
-    }
-    val initialIsAppearanceLightNavigationBars = remember(window, view) {
-        window?.let {
-            WindowCompat.getInsetsController(
-                it,
-                view
-            ).isAppearanceLightNavigationBars
-        } == true
-    }
-    val initialSystemBarsBehavior = remember(window, view) {
-        window?.let { WindowCompat.getInsetsController(it, view).systemBarsBehavior }
-            ?: WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-    }
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val readerExit = remember(epubBook) { EpubReaderExit() }
@@ -2152,9 +2122,6 @@ internal fun EpubReaderHost(
         window = window,
         view = view,
         showBars = showBars,
-        initialIsAppearanceLightStatusBars = initialIsAppearanceLightStatusBars,
-        initialIsAppearanceLightNavigationBars = initialIsAppearanceLightNavigationBars,
-        initialSystemBarsBehavior = initialSystemBarsBehavior,
         readerBackground = effectiveBg,
         systemUiMode = prefs.systemUiMode
     )

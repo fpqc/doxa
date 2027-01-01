@@ -203,9 +203,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -227,6 +224,7 @@ import io.github.fpqc.doxa.ReaderScreenState
 import io.github.fpqc.doxa.PDF_RENAME_TRACE_TAG
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.ReaderBrightnessEffect
+import io.github.fpqc.doxa.ReaderSystemBarsEffect
 import io.github.fpqc.doxa.ReaderBrightnessSheet
 import io.github.fpqc.doxa.ReaderFileInfoDialogs
 import io.github.fpqc.doxa.ReaderScreenOrientationEffect
@@ -5356,68 +5354,23 @@ private fun PdfViewerDocumentSetup(
         saveReaderBrightnessSettings(context, settings)
     }
 
-    val initialIsAppearanceLightStatusBars = remember(window, view) {
-        window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars } == true
-    }
-    val initialIsAppearanceLightNavigationBars = remember(window, view) {
-        window?.let { WindowCompat.getInsetsController(it, view).isAppearanceLightNavigationBars } == true
-    }
-
-    DisposableEffect(window, view, isSplitPane, ownsPaneGlobals) {
-        onDispose {
-            if (ownsPaneGlobals) window?.let {
-                val insetsController = WindowCompat.getInsetsController(it, view)
-                insetsController.show(WindowInsetsCompat.Type.systemBars())
-                insetsController.isAppearanceLightStatusBars = initialIsAppearanceLightStatusBars
-                insetsController.isAppearanceLightNavigationBars = initialIsAppearanceLightNavigationBars
-            }
+    if (ownsPaneGlobals) {
+        // The split workspace keeps the status bar above both panes. Only the focused pane
+        // controls system bars, and document-only strips keep the host's icon appearance.
+        val visibility = if (isSplitPane) {
+            MobileReaderSystemBarsVisibility(statusBarsVisible = true, navigationBarsVisible = false)
+        } else {
+            mobilePdfSystemBarsVisibility(systemUiMode, showStandardBars)
         }
-    }
-
-    // The transparent system bars need icons that contrast with what actually paints their
-    // strip. The reader bars use the app-theme surface, which can disagree with the device
-    // theme (dark app bar in dark mode over a light reader theme, for example), so the old
-    // system-driven appearance left black icons on dark chrome. Bars without chrome keep the
-    // host's default appearance because the strip then shows the document.
-    val systemBarIconFlags = mobileReaderSystemBarIconFlags(
-        backdrops = mobilePdfSystemBarBackdrops(
-            topBarVisible = showTopBar,
-            bottomBarVisible = showBottomBar,
-        ),
-        chromeBackground = MaterialTheme.colorScheme.surface,
-        contentBackground = MaterialTheme.colorScheme.surface,
-    )
-    LaunchedEffect(window, view, ownsPaneGlobals, systemBarIconFlags) {
-        if (!ownsPaneGlobals || window == null) return@LaunchedEffect
-        val insetsController = WindowCompat.getInsetsController(window, view)
-        insetsController.isAppearanceLightStatusBars =
-            systemBarIconFlags.lightStatusBarAppearance ?: initialIsAppearanceLightStatusBars
-        insetsController.isAppearanceLightNavigationBars =
-            systemBarIconFlags.lightNavigationBarAppearance ?: initialIsAppearanceLightNavigationBars
-    }
-
-    LaunchedEffect(systemUiMode, showStandardBars, isSplitPane, ownsPaneGlobals) {
-        if (!ownsPaneGlobals) return@LaunchedEffect
-        if (window != null) {
-            val insetsController = WindowCompat.getInsetsController(window, view)
-            // Split view is immersive: the workspace owns the screen, so the
-            // system navigation bar hides away (a swipe reveals it
-            // transiently). The status bar stays visible for the workspace
-            // toolbar above the panes.
-            val visibility = if (isSplitPane) {
-                MobileReaderSystemBarsVisibility(statusBarsVisible = true, navigationBarsVisible = false)
-            } else {
-                mobilePdfSystemBarsVisibility(systemUiMode, showStandardBars)
-            }
-            if (visibility.statusBarsVisible) insetsController.show(WindowInsetsCompat.Type.statusBars())
-            else insetsController.hide(WindowInsetsCompat.Type.statusBars())
-            if (visibility.navigationBarsVisible) insetsController.show(WindowInsetsCompat.Type.navigationBars())
-            else insetsController.hide(WindowInsetsCompat.Type.navigationBars())
-            if (!visibility.statusBarsVisible || !visibility.navigationBarsVisible) {
-                insetsController.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            }
-        }
+        val icons = mobileReaderSystemBarIconFlags(
+            backdrops = mobilePdfSystemBarBackdrops(
+                topBarVisible = showTopBar,
+                bottomBarVisible = showBottomBar,
+            ),
+            chromeBackground = MaterialTheme.colorScheme.surface,
+            contentBackground = MaterialTheme.colorScheme.surface,
+        )
+        ReaderSystemBarsEffect(window, view, visibility, icons)
     }
 
     val dockHeight = PdfMainDockHeight
