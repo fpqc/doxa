@@ -8,7 +8,10 @@ import io.github.fpqc.doxa.shared.SearchResult
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.EpubChapter
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -152,8 +155,9 @@ class EpubReaderSearchTest {
         session.draft = "needle"
         session.submit()
         advanceUntilIdle()
+        val moves = EpubViewportMoves()
         fun select() {
-            session.previewNative(session.select(0)!!, paginator, vertical = true) { _, _ -> error("pager") }
+            session.previewNative(session.select(0)!!, paginator, vertical = true, moves = moves) { _, _ -> error("pager") }
         }
         var commits = 0
         select()
@@ -185,6 +189,38 @@ class EpubReaderSearchTest {
     }
 
     @Test
+    fun anotherJumpSupersedesSearchBeforeThePageResolves() = runTest {
+        val hit = searchResult(chapter = 0, chunk = 0, occurrence = 0)
+        val session = EpubSearchSession(this) { listOf(hit) }
+        val paginator = mockk<BookPaginator>()
+        val locator = Locator(0, 1, 4)
+        val ready = CompletableDeferred<Int>()
+        val entered = CompletableDeferred<Unit>()
+        coEvery { paginator.findStableLocatorForSearchResult(hit) } returns locator
+        coEvery { paginator.findStablePageForLocator(locator) } coAnswers {
+            entered.complete(Unit)
+            withContext(NonCancellable) { ready.await() }
+        }
+        session.open(null, null)
+        session.draft = "needle"
+        session.submit()
+        advanceUntilIdle()
+        val moves = EpubViewportMoves()
+        val pages = mutableListOf<Int>()
+        session.previewNative(session.select(0)!!, paginator, vertical = false, moves = moves) { page, _ ->
+            pages.add(page)
+        }
+        entered.await()
+        session.whenSettled(0) { error("committed superseded search") }
+        moves.launch(this) { pages.add(4) }.join()
+        ready.complete(99)
+        advanceUntilIdle()
+        assertEquals(listOf(4), pages)
+        assertEquals(null, session.landing)
+        assertEquals(null, session.mark)
+    }
+
+    @Test
     fun `paginated navigation asks paginator for target page and invokes suspend scroll callback`() = runTest {
         val hit = searchResult(chapter = 0, chunk = 0, occurrence = 0)
         val session = EpubSearchSession(this) { listOf(hit) }
@@ -193,7 +229,7 @@ class EpubReaderSearchTest {
         coEvery { paginator.findStableLocatorForSearchResult(hit) } returns locator
         coEvery { paginator.findStablePageForLocator(locator) } returns 42
         val pages = mutableListOf<Int>()
-        session.previewNative(hit, paginator, vertical = false) { page, target ->
+        session.previewNative(hit, paginator, vertical = false, moves = EpubViewportMoves()) { page, target ->
             assertEquals(locator, target)
             pages.add(page)
         }

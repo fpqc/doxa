@@ -313,13 +313,13 @@ internal class EpubSearchSession(
         hit: SearchResult,
         book: BookPaginator,
         vertical: Boolean,
+        moves: EpubViewportMoves,
         move: suspend (Int, Locator) -> Unit,
     ) {
-        navigation = scope.launch {
-            val exact = book.findStableLocatorForSearchResult(hit)
+        navigation = moves.launch(scope) {
+            val exact = resolve { book.findStableLocatorForSearchResult(hit) }
             if (exact == null && hit.sourceMatch != null) return@launch
-            val page = exact?.let { book.findStablePageForLocator(it) }
-                ?: book.findStableSpineStartPage(hit.locationInSource) ?: return@launch
+            val page = resolve { book.resolveJumpPage(exact, hit.locationInSource) }?.page ?: return@launch
             val target = exact ?: book.getLocatorForPage(page) ?: Locator(hit.locationInSource, 0, 0)
             currentCoroutineContext().ensureActive()
             if (vertical) {

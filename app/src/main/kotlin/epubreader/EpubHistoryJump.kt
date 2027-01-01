@@ -42,9 +42,9 @@ internal class EpubHistoryJump(
             anchor is HistoryAnchor.Fragment -> paginator?.findStableLocatorForAnchor(chapter, anchor.id)
             else -> null
         }
-        val target = locator?.let { paginator?.findStablePageForLocator(it) }
-            ?: page?.takeIf { pageCount <= 0 || it in 0 until pageCount }
-            ?: chapter?.let { paginator?.findStableSpineStartPage(it) }
+        val target = paginator.resolveJumpPage(locator, chapter) {
+            page?.takeIf { pageCount <= 0 || it in 0 until pageCount }
+        }?.page
         // Native scrolling can use the text anchor even while page counts are unknown.
         return Landing(target, locator)
     }
@@ -57,13 +57,13 @@ internal class EpubHistoryJump(
             anchor is HistoryAnchor.Cfi && chapter != null -> resolveCfi(chapter, anchor.value)
             else -> null
         }
-        if (locator != null) {
-            paginator?.findStablePageForLocator(locator)?.let { return Landing(it, locator) }
-        }
-        if (direct != null) return Landing(direct, null)
         // A failed Android text anchor has no chapter-start fallback in paginated mode.
-        if (anchor is HistoryAnchor.Android || chapter == null) return null
-        val start = paginator?.findStableSpineStartPage(chapter) ?: return null
-        return Landing(start, Locator(chapter, 0, 0), chapterStart = true)
+        val fallback = chapter.takeUnless { anchor is HistoryAnchor.Android }
+        val match = paginator.resolveJumpPage(locator, fallback) { direct } ?: return null
+        return when {
+            match.exact -> Landing(match.page, locator)
+            match.chapterStart && chapter != null -> Landing(match.page, Locator(chapter, 0, 0), chapterStart = true)
+            else -> Landing(match.page, null)
+        }
     }
 }
