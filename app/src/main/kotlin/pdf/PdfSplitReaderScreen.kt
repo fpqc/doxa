@@ -1,18 +1,11 @@
 package io.github.fpqc.doxa.pdf
 
-import io.github.fpqc.doxa.readerPlayback
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,29 +45,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -85,29 +68,20 @@ import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.cardTitle
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.getUri
+import io.github.fpqc.doxa.readerPlayback
 import io.github.fpqc.doxa.shared.PdfSplitOrientation
 import io.github.fpqc.doxa.shared.PdfSplitPane
 import io.github.fpqc.doxa.shared.PdfSplitPaneState
-import io.github.fpqc.doxa.shared.PdfSplitWorkspaceState
 import io.github.fpqc.doxa.shared.PdfSplitPresentation
-import io.github.fpqc.doxa.shared.DefaultPdfSplitDividerFraction
-import io.github.fpqc.doxa.shared.MaximumPdfSplitDividerFraction
-import io.github.fpqc.doxa.shared.MinimumPdfSplitDividerFraction
-import io.github.fpqc.doxa.shared.PdfSplitDividerDragState
-import io.github.fpqc.doxa.shared.pdfSplitDividerFractionAtAbsolutePosition
+import io.github.fpqc.doxa.shared.PdfSplitWorkspaceState
 import io.github.fpqc.doxa.shared.resolveLayout
 import io.github.fpqc.doxa.shared.samePdfDocument
 import io.github.fpqc.doxa.tts.TtsController
 import io.github.fpqc.doxa.tts.rememberTtsController
-import kotlin.math.abs
 
 private val PdfSplitDividerTouchTarget = 20.dp
-private val PdfSplitDividerVisualThickness = 3.dp
-private val PdfSplitDividerHandleWidth = 4.dp
-private val PdfSplitDividerHandleHeight = 34.dp
 private val PdfSplitMinPaneWidth = 280.dp
 private val PdfSplitMinPaneHeight = 320.dp
-private const val PdfSplitDoubleTapTimeoutMillis = 300L
 
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @androidx.compose.material3.ExperimentalMaterial3Api
@@ -380,10 +354,11 @@ private fun PdfSplitPaneLayout(
             minPaneHeightPx = minPaneHeightPx,
             dividerThicknessPx = dividerThicknessPx,
         )
-        var dragState by remember(workspace.revision, plan.orientation) {
-            mutableStateOf(PdfSplitDividerDragState(plan.dividerFraction))
+        // Pointer input and its preview must have exactly the same lifetime.
+        val divider = remember(workspace.revision, plan, availableWidth, availableHeight, dividerThicknessPx, isRtl) {
+            PdfSplitDivider(plan, dividerThicknessPx, isRtl, workspace.revision)
         }
-        val displayedFraction = dragState.displayedFraction
+        val displayedFraction = divider.drag.displayedFraction
         val frameWorkspace = workspace.copy(
             dividerFraction = displayedFraction,
             verticalDividerFraction = if (plan.orientation == PdfSplitOrientation.VERTICAL) {
@@ -397,7 +372,7 @@ private fun PdfSplitPaneLayout(
                 workspace.horizontalDividerFraction
             },
         )
-        val framePlan = frameWorkspace.resolveLayout(
+        val framePlan = if (divider.drag.previewFraction == null) plan else frameWorkspace.resolveLayout(
             availableWidthPx = availableWidth,
             availableHeightPx = availableHeight,
             minPaneWidthPx = minPaneWidthPx,
@@ -406,244 +381,18 @@ private fun PdfSplitPaneLayout(
         )
         LaunchedEffect(plan.orientation, plan.presentation, plan.firstPaneSizePx, plan.secondPaneSizePx) {
             pdfSplitZoomDiag(
-                "split.layout orientation=${plan.orientation} presentation=$plan.presentation " +
+                "split.layout orientation=${plan.orientation} presentation=${plan.presentation} " +
                     "rev=${workspace.revision} axis=${availableWidth}x$availableHeight " +
                     "firstPane=${plan.firstPaneSizePx} secondPane=${plan.secondPaneSizePx} " +
                     "dividerFraction=${plan.dividerFraction.diagF()}"
             )
         }
-        val dividerColor = MaterialTheme.colorScheme.outlineVariant
-        val dividerDescription = stringResource(R.string.pdf_split_reader_divider_desc)
-        val dividerDecreaseDescription = stringResource(R.string.pdf_split_reader_divider_decrease)
-        val dividerIncreaseDescription = stringResource(R.string.pdf_split_reader_divider_increase)
-        val axisSizePx = if (plan.orientation == PdfSplitOrientation.VERTICAL) {
-            availableWidth
-        } else {
-            availableHeight
-        }
-        val dividerAbsoluteStartPx = if (
-            plan.orientation == PdfSplitOrientation.VERTICAL && isRtl
-        ) {
-            axisSizePx - plan.firstPaneSizePx - dividerThicknessPx
-        } else {
-            plan.firstPaneSizePx
-        }
-        val visualDividerOffset = with(density) {
-            if (plan.orientation == PdfSplitOrientation.VERTICAL) {
-                (if (isRtl) framePlan.secondPaneSizePx else framePlan.firstPaneSizePx).toDp()
-            } else {
-                framePlan.firstPaneSizePx.toDp()
-            }
-        }
-        val interactionDividerOffset = with(density) {
-            if (plan.orientation == PdfSplitOrientation.VERTICAL) {
-                (if (isRtl) plan.secondPaneSizePx else plan.firstPaneSizePx).toDp()
-            } else {
-                plan.firstPaneSizePx.toDp()
-            }
-        }
-        val currentDividerAbsoluteStartPx = rememberUpdatedState(dividerAbsoluteStartPx)
-        val dividerSemanticsModifier = Modifier
-            .semantics {
-                contentDescription = dividerDescription
-                progressBarRangeInfo = ProgressBarRangeInfo(
-                    current = displayedFraction,
-                    range = MinimumPdfSplitDividerFraction..MaximumPdfSplitDividerFraction,
-                    steps = 0,
-                )
-                setProgress { value ->
-                    val safe = value.coerceIn(
-                        MinimumPdfSplitDividerFraction,
-                        MaximumPdfSplitDividerFraction,
-                    )
-                    dragState = dragState.cancel()
-                    onDividerChange(safe, plan.orientation, workspace.revision)
-                    true
-                }
-                customActions = listOf(
-                    CustomAccessibilityAction(dividerDecreaseDescription) {
-                        val safe = (displayedFraction - 0.05f).coerceIn(
-                            MinimumPdfSplitDividerFraction,
-                            MaximumPdfSplitDividerFraction,
-                        )
-                        dragState = dragState.cancel()
-                        onDividerChange(safe, plan.orientation, workspace.revision)
-                        true
-                    },
-                    CustomAccessibilityAction(dividerIncreaseDescription) {
-                        val safe = (displayedFraction + 0.05f).coerceIn(
-                            MinimumPdfSplitDividerFraction,
-                            MaximumPdfSplitDividerFraction,
-                        )
-                        dragState = dragState.cancel()
-                        onDividerChange(safe, plan.orientation, workspace.revision)
-                        true
-                    },
-                )
-            }
-
-        val dividerPointerModifier = Modifier.pointerInput(
-                workspace.revision,
-                plan.orientation,
-                axisSizePx,
-                dividerThicknessPx,
-                isRtl,
-            ) {
-                var lastTapTimeMillis = Long.MIN_VALUE
-                awaitEachGesture {
-                    val down = awaitFirstDown(
-                        requireUnconsumed = false,
-                        pass = PointerEventPass.Initial,
-                    )
-                    val pointerAxis = if (plan.orientation == PdfSplitOrientation.VERTICAL) {
-                        down.position.x
-                    } else {
-                        down.position.y
-                    }
-                    val pointerAbsoluteAxis = currentDividerAbsoluteStartPx.value + pointerAxis
-                    val dividerCenter = currentDividerAbsoluteStartPx.value + dividerThicknessPx / 2f
-                    if (abs(pointerAbsoluteAxis - dividerCenter) > dividerThicknessPx / 2f) {
-                        return@awaitEachGesture
-                    }
-                    // Once the pointer lands in the divider target, claim the
-                    // stream before either reader pane can cancel it while the
-                    // preview changes pane constraints.
-                    down.consume()
-                    val pointerId = down.id
-                    val startPosition = down.position
-                    var isDragging = false
-                    var didFinish = false
-                    pdfSplitZoomDiag(
-                        "divider.down downAt=$pointerAxis dividerCenter=$dividerCenter " +
-                            "absoluteStart=${currentDividerAbsoluteStartPx.value} orientation=${plan.orientation}"
-                    )
-
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == pointerId }
-                            ?: run {
-                                if (isDragging) dragState = dragState.cancel()
-                                return@awaitEachGesture
-                            }
-                        val movedDistance = (change.position - startPosition).getDistance()
-                        if (!isDragging && movedDistance > viewConfiguration.touchSlop) {
-                            isDragging = true
-                            change.consume()
-                            pdfSplitZoomDiag("divider.dragStart moved=${movedDistance.diagF()} slop=${viewConfiguration.touchSlop}")
-                        }
-
-                        if (isDragging) {
-                            change.consume()
-                            val absolutePointer = if (plan.orientation == PdfSplitOrientation.VERTICAL) {
-                                currentDividerAbsoluteStartPx.value + change.position.x
-                            } else {
-                                currentDividerAbsoluteStartPx.value + change.position.y
-                            }
-                            val rawFraction = pdfSplitDividerFractionAtAbsolutePosition(
-                                pointerPositionPx = absolutePointer,
-                                axisSizePx = axisSizePx,
-                                dividerThicknessPx = dividerThicknessPx,
-                                isRtl = plan.orientation == PdfSplitOrientation.VERTICAL && isRtl,
-                            )
-                            dragState = dragState.preview(rawFraction)
-                            pdfSplitZoomDiag(
-                                "divider.dragPreview rawFraction=${rawFraction.diagF()} " +
-                                    "preview=${dragState.previewFraction?.diagF()} absolutePointer=$absolutePointer"
-                            )
-                        }
-
-                        val isRelease = change.changedToUp() || (
-                            !change.pressed && event.type == PointerEventType.Release
-                            )
-                        if (isRelease) {
-                            if (isDragging) {
-                                val committed = dragState.commit().committedFraction
-                                dragState = dragState.cancel()
-                                pdfSplitZoomDiag(
-                                    "divider.commit committed=${committed.diagF()} " +
-                                        "orientation=${plan.orientation} rev=${workspace.revision}"
-                                )
-                                onDividerChange(committed, plan.orientation, workspace.revision)
-                            } else {
-                                val isDoubleTap = lastTapTimeMillis != Long.MIN_VALUE &&
-                                    down.uptimeMillis - lastTapTimeMillis in 1..PdfSplitDoubleTapTimeoutMillis
-                                if (isDoubleTap) {
-                                    dragState = dragState.cancel()
-                                    pdfSplitZoomDiag("divider.doubleTap reset fraction=$DefaultPdfSplitDividerFraction")
-                                    onDividerChange(
-                                        DefaultPdfSplitDividerFraction,
-                                        plan.orientation,
-                                        workspace.revision,
-                                    )
-                                    lastTapTimeMillis = Long.MIN_VALUE
-                                } else {
-                                    pdfSplitZoomDiag("divider.singleTap downAt=$pointerAxis")
-                                    lastTapTimeMillis = down.uptimeMillis
-                                }
-                            }
-                            didFinish = true
-                            break
-                        }
-                        if (!change.pressed) {
-                            break
-                        }
-                    }
-
-                    if (!didFinish && isDragging) {
-                        dragState = dragState.cancel()
-                        pdfSplitZoomDiag("divider.cancel gestureAborted didFinish=$didFinish isDragging=$isDragging")
-                    }
-                }
-            }
-
-        val isDragging = dragState.previewFraction != null
-        val handleColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-        val handleAlpha by animateFloatAsState(
-            targetValue = if (isDragging) 1f else 0f,
-            animationSpec = spring(dampingRatio = 0.6f),
-            label = "splitDividerHandleAlpha",
-        )
-        val dividerVisualModifier = Modifier.drawBehind {
-            val strokeWidth = PdfSplitDividerVisualThickness.toPx()
-            if (handleAlpha > 0.01f) {
-                val handleWidth = PdfSplitDividerHandleWidth.toPx()
-                val handleHeight = PdfSplitDividerHandleHeight.toPx()
-                val centerY = size.height / 2f
-                val centerX = size.width / 2f
-                if (plan.orientation == PdfSplitOrientation.VERTICAL) {
-                    drawRoundRect(
-                        color = handleColor.copy(alpha = handleAlpha),
-                        topLeft = Offset(centerX - handleWidth / 2f, centerY - handleHeight / 2f),
-                        size = Size(handleWidth, handleHeight),
-                        cornerRadius = CornerRadius(handleWidth / 2f),
-                    )
-                } else {
-                    drawRoundRect(
-                        color = handleColor.copy(alpha = handleAlpha),
-                        topLeft = Offset(centerX - handleHeight / 2f, centerY - handleWidth / 2f),
-                        size = Size(handleHeight, handleWidth),
-                        cornerRadius = CornerRadius(handleWidth / 2f),
-                    )
-                }
-            }
-            if (plan.orientation == PdfSplitOrientation.VERTICAL) {
-                drawLine(
-                    color = dividerColor,
-                    start = Offset(size.width / 2f, 0f),
-                    end = Offset(size.width / 2f, size.height),
-                    strokeWidth = strokeWidth,
-                )
-            } else {
-                drawLine(
-                    color = dividerColor,
-                    start = Offset(0f, size.height / 2f),
-                    end = Offset(size.width, size.height / 2f),
-                    strokeWidth = strokeWidth,
-                )
-            }
-        }
-
-        val dividerInteractionModifier = dividerSemanticsModifier.then(dividerPointerModifier)
+        val dividerVisualModifier = divider.visual()
+        val dividerInteractionModifier = divider.interaction(onDividerChange)
+        // Row and offset are both start-relative. Reversing either again in RTL
+        // puts the primary pane and drag origin on opposite sides.
+        val visualDividerOffset = with(density) { framePlan.firstPaneSizePx.toDp() }
+        val interactionDividerOffset = with(density) { plan.firstPaneSizePx.toDp() }
 
         if (plan.presentation == PdfSplitPresentation.SINGLE) {
             Box(Modifier.fillMaxSize()) {
@@ -664,50 +413,26 @@ private fun PdfSplitPaneLayout(
             // drag from the document area even though the visual layout is
             // side-by-side.
             val dividerHeight = with(density) { availableHeight.toDp() }
-            if (isRtl) {
-                Box(Modifier.fillMaxSize()) {
-                    Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.width(secondWidth).fillMaxHeight()) { second() }
-                        Spacer(Modifier.width(PdfSplitDividerTouchTarget).fillMaxHeight())
-                        Box(Modifier.width(firstWidth).fillMaxHeight()) { first() }
-                    }
-                    Box(
-                        Modifier
-                            .offset(x = visualDividerOffset)
-                            .width(PdfSplitDividerTouchTarget)
-                            .height(dividerHeight)
-                            .then(dividerVisualModifier),
-                    )
-                    Box(
-                        Modifier
-                            .offset(x = interactionDividerOffset)
-                            .width(PdfSplitDividerTouchTarget)
-                            .height(dividerHeight)
-                            .then(dividerInteractionModifier),
-                    )
+            Box(Modifier.fillMaxSize()) {
+                Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.width(firstWidth).fillMaxHeight()) { first() }
+                    Spacer(Modifier.width(PdfSplitDividerTouchTarget).fillMaxHeight())
+                    Box(Modifier.width(secondWidth).fillMaxHeight()) { second() }
                 }
-            } else {
-                Box(Modifier.fillMaxSize()) {
-                    Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.width(firstWidth).fillMaxHeight()) { first() }
-                        Spacer(Modifier.width(PdfSplitDividerTouchTarget).fillMaxHeight())
-                        Box(Modifier.width(secondWidth).fillMaxHeight()) { second() }
-                    }
-                    Box(
-                        Modifier
-                            .offset(x = visualDividerOffset)
-                            .width(PdfSplitDividerTouchTarget)
-                            .height(dividerHeight)
-                            .then(dividerVisualModifier),
-                    )
-                    Box(
-                        Modifier
-                            .offset(x = interactionDividerOffset)
-                            .width(PdfSplitDividerTouchTarget)
-                            .height(dividerHeight)
-                            .then(dividerInteractionModifier),
-                    )
-                }
+                Box(
+                    Modifier
+                        .offset(x = visualDividerOffset)
+                        .width(PdfSplitDividerTouchTarget)
+                        .height(dividerHeight)
+                        .then(dividerVisualModifier),
+                )
+                Box(
+                    Modifier
+                        .offset(x = interactionDividerOffset)
+                        .width(PdfSplitDividerTouchTarget)
+                        .height(dividerHeight)
+                        .then(dividerInteractionModifier),
+                )
             }
         } else {
             val firstHeight = with(density) { framePlan.firstPaneSizePx.toDp() }
