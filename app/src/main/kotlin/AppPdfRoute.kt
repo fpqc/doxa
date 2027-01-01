@@ -67,132 +67,132 @@ internal fun AppPdfRoute(viewModel: MainViewModel, uiState: ReaderScreenState) {
         var showPdfSplitPicker by remember(pdfUri, bookId, uiState.fixedDocumentOpenId, uiState.pdfSplitWorkspace.isOpen, uiState.isLoading) {
             mutableStateOf(false)
         }
-            val navItem = bookId?.let { id ->
-                uiState.allRecentFiles.find { it.bookId == id }
-                    ?: uiState.rawLibraryFiles.find { it.bookId == id }
-                    ?: uiState.recentFiles.find { it.bookId == id }
-            }
-            Timber.tag(PDF_RENAME_TRACE_TAG).i(
-                "navigation.pdf routeBookId=$bookId selectedBookId=${uiState.selectedBookId} " +
-                    "uri=$pdfUri displayName=${navItem?.displayName} title=${navItem?.title} " +
-                    "customName=${navItem?.customName} usePdfFileName=${uiState.usePdfFileNameAsDisplayName}"
-            )
-            Timber.i("Displaying PDF Viewer for URI: $pdfUri, initialPage: $initialPage")
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (uiState.pdfSplitWorkspace.isOpen) {
-                    PdfSplitReaderScreen(
-                        workspace = uiState.pdfSplitWorkspace,
-                        availablePdfs = uiState.rawLibraryFiles.filter {
-                            it.type == FileType.PDF && !it.isDeleted && it.isAvailable
-                        },
-                        usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                        viewModel = viewModel,
-                        onFocusPane = { pane, sessionId ->
-                            viewModel.focusPdfSplitPane(
-                                pane = pane,
-                                expectedSessionId = sessionId,
-                            )
-                        },
-                        onClosePane = { pane, sessionId ->
-                            val remainsOpen = viewModel.closePdfSplitPane(
-                                pane = pane,
-                                expectedSessionId = sessionId,
-                            )
-                            if (!remainsOpen) viewModel.clearSelectedFile()
-                        },
-                        onCloseWorkspace = viewModel::closePdfSplitWorkspace,
-                        onSwapPanes = viewModel::swapPdfSplitPanes,
-                        onDividerChange = { fraction, orientation, revision ->
-                            viewModel.setPdfSplitDividerFraction(
-                                fraction = fraction,
-                                orientation = orientation,
-                                expectedRevision = revision,
-                            )
-                        },
-                        onOpenDocument = { selectedBookId, targetPane, sessionId, revision ->
-                            viewModel.openPdfSplitPane(
-                                bookId = selectedBookId,
-                                targetPane = targetPane,
-                                expectedRevision = revision,
-                                expectedSessionId = sessionId,
-                            )
-                        },
-
-                    )
-                } else {
-                    PdfViewerScreen(
-                        pdfUri = pdfUri,
-                        initialPage = initialPage,
-                        initialBookmarksJson = initialBookmarksJson,
-                        onNavigateBack = {
-                            Timber.d("Back action triggered from PDF Viewer.")
-                            viewModel.clearSelectedFile()
-                        },
-                        onSavePosition = viewModel::savePdfReadingPosition,
-                        onBookmarksChanged = { bookmarksJson ->
-                            if (bookId != null) {
-                                viewModel.saveBookmarks(
-                                    bookId = bookId,
-                                    bookmarksJson = bookmarksJson,
-                                    documentUri = pdfUri,
-                                )
-                            } else {
-                                Timber.w("Could not find bookId to save PDF bookmarks for URI: ${uiState.selectedPdfUri}")
-                            }
-                        },
-
-                        viewModel = viewModel,
-                        onOpenSplit = { showPdfSplitPicker = true },
-                    )
-                }
-
-                if (uiState.isLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
-
-                CustomTopBanner(bannerMessage = uiState.bannerMessage)
-            }
-            if (showPdfSplitPicker && !uiState.pdfSplitWorkspace.isOpen) {
-                PdfSplitPdfPicker(
+        val navItem = bookId?.let { id ->
+            uiState.allRecentFiles.find { it.bookId == id }
+                ?: uiState.rawLibraryFiles.find { it.bookId == id }
+                ?: uiState.recentFiles.find { it.bookId == id }
+        }
+        Timber.tag(PDF_RENAME_TRACE_TAG).i(
+            "navigation.pdf routeBookId=$bookId selectedBookId=${uiState.selectedBookId} " +
+                "uri=$pdfUri displayName=${navItem?.displayName} title=${navItem?.title} " +
+                "customName=${navItem?.customName} usePdfFileName=${uiState.usePdfFileNameAsDisplayName}"
+        )
+        Timber.i("Displaying PDF Viewer for URI: $pdfUri, initialPage: $initialPage")
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (uiState.pdfSplitWorkspace.isOpen) {
+                PdfSplitReaderScreen(
+                    workspace = uiState.pdfSplitWorkspace,
                     availablePdfs = uiState.rawLibraryFiles.filter {
-                            it.type == FileType.PDF &&
-                            !it.isDeleted &&
-                            it.isAvailable &&
-                            it.uriString?.let { uri ->
-                                !PdfSplitPaneState(
-                                    bookId = it.bookId,
-                                    uriString = uri,
-                                ).samePdfDocument(
-                                    PdfSplitPaneState(
-                                        bookId = bookId.orEmpty(),
-                                        uriString = pdfUri.toString(),
-                                    ),
-                                )
-                            } == true
+                        it.type == FileType.PDF && !it.isDeleted && it.isAvailable
                     },
                     usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                    onDismiss = { showPdfSplitPicker = false },
-                    onDocumentSelected = { item ->
-                        showPdfSplitPicker = false
-                        if (viewModel.uiState.value.canChooseSplitPartnerFor(uiState)) {
-                            viewModel.openPdfSplit(item.bookId)
-                    }
+                    viewModel = viewModel,
+                    onFocusPane = { pane, sessionId ->
+                        viewModel.focusPdfSplitPane(
+                            pane = pane,
+                            expectedSessionId = sessionId,
+                        )
                     },
+                    onClosePane = { pane, sessionId ->
+                        val remainsOpen = viewModel.closePdfSplitPane(
+                            pane = pane,
+                            expectedSessionId = sessionId,
+                        )
+                        if (!remainsOpen) viewModel.clearSelectedFile()
+                    },
+                    onCloseWorkspace = viewModel::closePdfSplitWorkspace,
+                    onSwapPanes = viewModel::swapPdfSplitPanes,
+                    onDividerChange = { fraction, orientation, revision ->
+                        viewModel.setPdfSplitDividerFraction(
+                            fraction = fraction,
+                            orientation = orientation,
+                            expectedRevision = revision,
+                        )
+                    },
+                    onOpenDocument = { selectedBookId, targetPane, sessionId, revision ->
+                        viewModel.openPdfSplitPane(
+                            bookId = selectedBookId,
+                            targetPane = targetPane,
+                            expectedRevision = revision,
+                            expectedSessionId = sessionId,
+                        )
+                    },
+
+                )
+            } else {
+                PdfViewerScreen(
+                    pdfUri = pdfUri,
+                    initialPage = initialPage,
+                    initialBookmarksJson = initialBookmarksJson,
+                    onNavigateBack = {
+                        Timber.d("Back action triggered from PDF Viewer.")
+                        viewModel.clearSelectedFile()
+                    },
+                    onSavePosition = viewModel::savePdfReadingPosition,
+                    onBookmarksChanged = { bookmarksJson ->
+                        if (bookId != null) {
+                            viewModel.saveBookmarks(
+                                bookId = bookId,
+                                bookmarksJson = bookmarksJson,
+                                documentUri = pdfUri,
+                            )
+                        } else {
+                            Timber.w("Could not find bookId to save PDF bookmarks for URI: ${uiState.selectedPdfUri}")
+                        }
+                    },
+
+                    viewModel = viewModel,
+                    onOpenSplit = { showPdfSplitPicker = true },
                 )
             }
-        } else if (uiState.isLoading) {
-            Timber.d("PDF URI is null but loading is in progress. Showing loading indicator.")
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+
+            if (uiState.isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.5f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
             }
-        } else {
-            Timber.w("PDF URI is null in ViewModel state while on PDF screen. Navigating back to Main.")
+
+            CustomTopBanner(bannerMessage = uiState.bannerMessage)
         }
+        if (showPdfSplitPicker && !uiState.pdfSplitWorkspace.isOpen) {
+            PdfSplitPdfPicker(
+                availablePdfs = uiState.rawLibraryFiles.filter {
+                        it.type == FileType.PDF &&
+                        !it.isDeleted &&
+                        it.isAvailable &&
+                        it.uriString?.let { uri ->
+                            !PdfSplitPaneState(
+                                bookId = it.bookId,
+                                uriString = uri,
+                            ).samePdfDocument(
+                                PdfSplitPaneState(
+                                    bookId = bookId.orEmpty(),
+                                    uriString = pdfUri.toString(),
+                                ),
+                            )
+                        } == true
+                },
+                usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
+                onDismiss = { showPdfSplitPicker = false },
+                onDocumentSelected = { item ->
+                    showPdfSplitPicker = false
+                    if (viewModel.uiState.value.canChooseSplitPartnerFor(uiState)) {
+                        viewModel.openPdfSplit(item.bookId)
+                    }
+                },
+            )
+        }
+    } else if (uiState.isLoading) {
+        Timber.d("PDF URI is null but loading is in progress. Showing loading indicator.")
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+    } else {
+        Timber.w("PDF URI is null in ViewModel state while on PDF screen. Navigating back to Main.")
+    }
 }
