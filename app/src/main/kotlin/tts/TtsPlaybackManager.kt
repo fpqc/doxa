@@ -56,11 +56,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import io.github.fpqc.doxa.paginatedreader.TtsChunk
 import io.github.fpqc.doxa.shared.LocalTtsInterruptionAction
 import io.github.fpqc.doxa.shared.LocalTtsInterruptionEvent
-import io.github.fpqc.doxa.shared.LocalTtsInterruptionState
 import io.github.fpqc.doxa.shared.TTS_PLAYBACK_SOURCE_AUDIOBOOK
 import io.github.fpqc.doxa.tts.GeneratedSpeechPlan.Result as SpeechResult
 import io.github.fpqc.doxa.tts.GeneratedSpeechPlan.Use as SpeechUse
-import io.github.fpqc.doxa.shared.reduce
 import kotlinx.coroutines.delay
 
 internal fun localSpeechErrorMessage(code: Int): Int = when (code) {
@@ -126,12 +124,6 @@ const val KEY_START_CHUNK_INDEX = "KEY_START_CHUNK_INDEX"
 
 private const val NO_DEFERRED_TRANSITION_PREFETCH_GENERATION = -1
 
-/**
- * How long a chunk start waits for audio focus to come back before giving up visibly.
- * Two 600 ms attempts cover the interruption callbacks a hand-off normally waits out.
- */
-private const val LOCAL_TTS_FOCUS_RETRY_DELAY_MS = 600L
-private const val LOCAL_TTS_FOCUS_RETRY_ATTEMPTS = 2
 internal const val MAX_CHUNK_GENERATION_FAILURES = 2
 
 private fun ttsSessionCommand(action: String): SessionCommand {
@@ -254,7 +246,18 @@ class TtsPlaybackManager(
     private val directLocalTtsPlayer = DirectLocalTtsPlayer(appContext, this)
     private val directLocalAudioFocusManager = DirectLocalTtsAudioFocusManager(appContext, this)
     private val directLocalPlaybackAnchor = DirectLocalTtsPlaybackAnchor(appContext)
-    private var localTtsInterruptionState = LocalTtsInterruptionState()
+    private val deviceFocus = DeviceSpeechFocus(
+        scope, ::isPlaybackGenerationActive, directLocalAudioFocusManager::requestFocus,
+        resume = { held -> startLocalChunk(held.chunkIndex, held.spokenStartOffset, advancePlaybackGeneration()) },
+        exhausted = { held ->
+            logChunkNavWarnMain("speak-focus-retry-exhausted", "chunk=${held.chunkIndex}")
+            _ttsState.update { it.copy(
+                isLoading = false,
+                isPlaying = false,
+                errorMessage = appContext.getString(R.string.tts_error_playback, "audio focus")
+            ) }
+        },
+    )
     private var localSpeechRate = 1f
     private var localSpeechPitch = 1f
     private val deviceQueue = DeviceSpeechQueue()
@@ -264,12 +267,6 @@ class TtsPlaybackManager(
             if (SpeechDispatch.session.value === field || value != null) SpeechDispatch.session.value = value
             field = value
         }
-    // A chunk that could not start because audio focus was refused (a transient interruption
-    // landing on a chapter hand-off). Held so it can be spoken once focus returns instead of
-    // leaving the session silently idle; see startLocalChunk.
-    private var pendingLocalSpeak: PendingLocalSpeak? = null
-    private var pendingLocalSpeakJob: Job? = null
-
     init {
         player.addListener(this)
         // Observe attachment on the same looper as the reader. apply() queues the disk write.
@@ -589,7 +586,7 @@ class TtsPlaybackManager(
     }
 
     fun pauseFromTransport() {
-        localTtsInterruptionState = LocalTtsInterruptionState()
+        deviceFocus.reset()
         logMediaTransport("tts-transport-pause", mediaTransportSnapshot())
         if (!isDirectLocalPlayback()) {
             player.pause()
@@ -613,7 +610,7 @@ class TtsPlaybackManager(
         directLocalTtsPlayer.stop()
         directLocalPlaybackAnchor.pause()
         deviceQueue.pause()
-        clearPendingLocalSpeak()
+        deviceFocus.clearHeld()
         _ttsState.update { it.copy(isPlaying = false, isLoading = false) }
         Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i(
             "pause chunk=${_ttsState.value.currentChunkIndex} resumeOffset=${deviceQueue.offset}"
@@ -840,15 +837,11 @@ class TtsPlaybackManager(
                 "speak-blocked-no-focus chunk=$chunkIndex generation=$generation"
             )
             logMediaTransport("tts-speak-blocked-no-focus", "chunk=$chunkIndex generation=$generation")
-            // Do not idle silently here: this path is reachable exactly at a chapter hand-off
-            // (focus taken between two chapters), and an idle session with no error and no
-            // pending work is indistinguishable from "read-aloud stopped on its own".
-            holdLocalSpeakForFocus(chunkIndex, safeOffset, generation)
+            publishLocalChunkState(chunkIndex, true, false, safeOffset)
+            deviceFocus.hold(utterance)
             return
         }
-        pendingLocalSpeak = null
-        pendingLocalSpeakJob?.cancel()
-        pendingLocalSpeakJob = null
+        deviceFocus.clearHeld()
         directLocalPlaybackAnchor.start()
         publishLocalChunkState(chunkIndex, true, false, safeOffset)
         updateLocalMediaItem(chunkIndex)
@@ -901,73 +894,6 @@ class TtsPlaybackManager(
             ),
             sessionFinished = false
         ) }
-    }
-
-    /** A chunk whose start audio focus refused, kept until focus returns. */
-    private data class PendingLocalSpeak(
-        val chunkIndex: Int,
-        val spokenStartOffset: Int,
-        val generation: Int,
-    )
-
-    /**
-     * Audio focus refused a chunk start. Keep the session alive and retry, rather than the old
-     * behaviour of publishing an idle state and returning: at a chapter boundary that left the
-     * user with no audio, no error and nothing to resume, which read as "TTS stopped by itself".
-     *
-     * Focus usually returns through [onLocalTtsInterruptionEnded]; the bounded retry below covers
-     * a device that never sends that callback, and gives up with a visible error.
-     */
-    private fun holdLocalSpeakForFocus(chunkIndex: Int, spokenStartOffset: Int, generation: Int) {
-        pendingLocalSpeak = PendingLocalSpeak(chunkIndex, spokenStartOffset, generation)
-        publishLocalChunkState(chunkIndex, true, false, spokenStartOffset)
-        pendingLocalSpeakJob?.cancel()
-        pendingLocalSpeakJob = scope.launch(Dispatchers.Main) {
-            repeat(LOCAL_TTS_FOCUS_RETRY_ATTEMPTS) {
-                delay(LOCAL_TTS_FOCUS_RETRY_DELAY_MS)
-                val held = pendingLocalSpeak ?: return@launch
-                if (!isPlaybackGenerationActive(held.generation)) {
-                    pendingLocalSpeak = null
-                    return@launch
-                }
-                if (!directLocalAudioFocusManager.requestFocus()) return@repeat
-                pendingLocalSpeak = null
-                pendingLocalSpeakJob = null
-                startLocalChunk(held.chunkIndex, held.spokenStartOffset, advancePlaybackGeneration())
-                return@launch
-            }
-            val held = pendingLocalSpeak ?: return@launch
-            Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).w("focus-retry-exhausted chunk=${held.chunkIndex}")
-            logChunkNavWarnMain("speak-focus-retry-exhausted", "chunk=${held.chunkIndex}")
-            pendingLocalSpeak = null
-            _ttsState.update { it.copy(
-                isLoading = false,
-                isPlaying = false,
-                errorMessage = appContext.getString(R.string.tts_error_playback, "audio focus")
-            ) }
-        }
-    }
-
-    /** Speaks the held chunk if focus is available now. Returns true when it restarted speech. */
-    private fun speakPendingLocalChunk(): Boolean {
-        val pending = pendingLocalSpeak ?: return false
-        if (!isPlaybackGenerationActive(pending.generation)) {
-            pendingLocalSpeak = null
-            return false
-        }
-        if (!directLocalAudioFocusManager.requestFocus()) return false
-        pendingLocalSpeak = null
-        val retryJob = pendingLocalSpeakJob
-        pendingLocalSpeakJob = null
-        retryJob?.cancel()
-        startLocalChunk(pending.chunkIndex, pending.spokenStartOffset, advancePlaybackGeneration())
-        return true
-    }
-
-    private fun clearPendingLocalSpeak() {
-        pendingLocalSpeak = null
-        pendingLocalSpeakJob?.cancel()
-        pendingLocalSpeakJob = null
     }
 
     private fun updateLocalMediaItem(chunkIndex: Int) {
@@ -1091,20 +1017,17 @@ class TtsPlaybackManager(
             ReaderSpeechRequests.interruptedBook = publication.bookId
             visibleReader()?.interruption(true)
         }
-        scope.launch(Dispatchers.Main) {
-            if (!isDirectLocalPlayback()) return@launch
-            val transition = localTtsInterruptionState.reduce(
-                LocalTtsInterruptionEvent.Began(playbackWasActive = localIsPlaying() || _ttsState.value.isLoading)
-            )
-            localTtsInterruptionState = transition.state
-            Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i("interruption-began action=${transition.action}")
-            logMediaTransport(
-                "tts-interruption-began",
-                "action=${transition.action} wasActive=${transition.state.resumeWhenInterruptionEnds} ${mediaTransportSnapshot()}"
-            )
-            if (transition.action == LocalTtsInterruptionAction.PAUSE) {
-                pauseLocalSpeech()
-            }
+        if (!isDirectLocalPlayback()) return
+        val action = deviceFocus.transition(
+            LocalTtsInterruptionEvent.Began(playbackWasActive = localIsPlaying() || _ttsState.value.isLoading)
+        )
+        Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i("interruption-began action=$action")
+        logMediaTransport(
+            "tts-interruption-began",
+            "action=$action ${mediaTransportSnapshot()}"
+        )
+        if (action == LocalTtsInterruptionAction.PAUSE) {
+            pauseLocalSpeech()
         }
     }
 
@@ -1115,48 +1038,41 @@ class TtsPlaybackManager(
         notifyReaderPause()
         ReaderSpeechRequests.interruptedBook = null
         visibleReader()?.interruption(false)
-        val transition = localTtsInterruptionState.reduce(LocalTtsInterruptionEvent.PermanentLoss)
-        localTtsInterruptionState = transition.state
-        if (transition.action == LocalTtsInterruptionAction.PAUSE) pauseLocalSpeech()
+        val action = deviceFocus.transition(LocalTtsInterruptionEvent.PermanentLoss)
+        if (action == LocalTtsInterruptionAction.PAUSE) pauseLocalSpeech()
     }
 
     override fun onLocalTtsInterruptionEnded(canResume: Boolean) {
         ReaderSpeechRequests.interruptedBook = null
         visibleReader()?.interruption(false)
-        scope.launch(Dispatchers.Main) {
-            val transition = localTtsInterruptionState.reduce(
-                LocalTtsInterruptionEvent.Ended(systemAllowsResume = canResume)
-            )
-            localTtsInterruptionState = transition.state
-            Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i("interruption-ended canResume=$canResume action=${transition.action}")
-            logMediaTransport(
-                "tts-interruption-ended",
-                "canResume=$canResume action=${transition.action} ${mediaTransportSnapshot()}"
-            )
-            if (readerSuppressesPlayback()) return@launch
-            if (transition.action == LocalTtsInterruptionAction.RESUME) {
-                playFromTransport()
-            } else if (canResume && pendingLocalSpeak != null) {
-                // The interruption began while nothing was playing (a chapter had just ended),
-                // so the policy has nothing to resume; the held chunk still has to be spoken.
-                speakPendingLocalChunk()
-            }
+        val action = deviceFocus.transition(
+            LocalTtsInterruptionEvent.Ended(systemAllowsResume = canResume)
+        )
+        Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i("interruption-ended canResume=$canResume action=$action")
+        logMediaTransport(
+            "tts-interruption-ended",
+            "canResume=$canResume action=$action ${mediaTransportSnapshot()}"
+        )
+        if (readerSuppressesPlayback()) return
+        if (action == LocalTtsInterruptionAction.RESUME) {
+            playFromTransport()
+        } else if (canResume) {
+            // The interruption began while nothing was playing (a chapter had just ended),
+            // so the policy has nothing to resume; the held chunk still has to be spoken.
+            deviceFocus.resumeHeld()
         }
     }
 
     override fun onLocalTtsOutputBecameNoisy() {
-        scope.launch(Dispatchers.Main) {
-            if (!isDirectLocalPlayback()) return@launch
-            notifyReaderPause()
-            val transition = localTtsInterruptionState.reduce(
-                LocalTtsInterruptionEvent.OutputBecameNoisy(playbackWasActive = localIsPlaying() || _ttsState.value.isLoading)
-            )
-            localTtsInterruptionState = transition.state
-            Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i("interruption-noisy action=${transition.action}")
-            logMediaTransport("tts-interruption-noisy", "action=${transition.action} ${mediaTransportSnapshot()}")
-            if (transition.action == LocalTtsInterruptionAction.PAUSE) {
-                pauseLocalSpeech()
-            }
+        if (!isDirectLocalPlayback()) return
+        notifyReaderPause()
+        val action = deviceFocus.transition(
+            LocalTtsInterruptionEvent.OutputBecameNoisy(playbackWasActive = localIsPlaying() || _ttsState.value.isLoading)
+        )
+        Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i("interruption-noisy action=$action")
+        logMediaTransport("tts-interruption-noisy", "action=$action ${mediaTransportSnapshot()}")
+        if (action == LocalTtsInterruptionAction.PAUSE) {
+            pauseLocalSpeech()
         }
     }
 
@@ -1229,7 +1145,7 @@ class TtsPlaybackManager(
             if (local) {
                 directLocalTtsPlayer.stop()
                 deviceQueue.reset()
-                clearPendingLocalSpeak()
+                deviceFocus.reset()
                 directLocalAudioFocusManager.abandonFocus()
                 directLocalPlaybackAnchor.pause()
                 player.playbackParameters = androidx.media3.common.PlaybackParameters(localSpeechRate, localSpeechPitch)
@@ -1253,7 +1169,7 @@ class TtsPlaybackManager(
         }
         directLocalTtsPlayer.stop()
         directLocalTtsPlayer.refreshVoice(listen)
-        clearPendingLocalSpeak()
+        deviceFocus.clearHeld()
         deviceQueue.pause()
         if (restart.play) startLocalChunk(index, deviceQueue.offset, generation)
         else if (!local) publishLocalChunkState(index, isLoading = false, isPlaying = false)
@@ -1582,9 +1498,8 @@ class TtsPlaybackManager(
         ReaderSpeechRequests.interruptedBook = null
         directLocalAudioFocusManager.abandonFocus()
         directLocalPlaybackAnchor.pause()
-        localTtsInterruptionState = LocalTtsInterruptionState()
+        deviceFocus.reset()
         deviceQueue.reset()
-        clearPendingLocalSpeak()
         if (clearState) {
             val finalState = TtsState(
                 sessionEndedByStop = userInitiated,

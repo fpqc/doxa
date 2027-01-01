@@ -56,9 +56,15 @@ internal class DirectLocalTtsAudioFocusManager(
     private var interruptionActive = false
     private var becomingNoisyRegistered = false
 
-    private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
-        handleFocusChange(focusChange)
-    }
+    private var activeListener: AudioManager.OnAudioFocusChangeListener? = null
+
+    // Android can deliver a queued event after abandon. A new request must have a
+    // distinct listener so that losing the old focus cannot abandon its replacement.
+    private fun newListener() = object : AudioManager.OnAudioFocusChangeListener {
+        override fun onAudioFocusChange(focusChange: Int) {
+            if (activeListener === this) handleFocusChange(focusChange)
+        }
+    }.also { activeListener = it }
 
     private val becomingNoisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -89,7 +95,7 @@ internal class DirectLocalTtsAudioFocusManager(
             )
             // Spoken audio must pause on duckable transient loss, not lower its volume.
             .setWillPauseWhenDucked(true)
-            .setOnAudioFocusChangeListener(focusChangeListener, mainHandler)
+            .setOnAudioFocusChangeListener(newListener(), mainHandler)
             .build()
             .also { focusRequest = it }
         val result = audioManager.requestAudioFocus(request)
@@ -101,6 +107,7 @@ internal class DirectLocalTtsAudioFocusManager(
     }
 
     fun abandonFocus() {
+        activeListener = null
         val hadRequest = focusRequest != null
         focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
         focusRequest = null

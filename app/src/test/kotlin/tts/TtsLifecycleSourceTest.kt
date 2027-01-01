@@ -120,7 +120,7 @@ class TtsLifecycleSourceTest {
         )
         // A refused request must not idle the session silently (that is how read-aloud used to
         // stop at a chapter hand-off); the chunk is held and retried until focus returns.
-        assertTrue(startLocalChunkBody.contains("holdLocalSpeakForFocus(chunkIndex, safeOffset, generation)"))
+        assertTrue(startLocalChunkBody.contains("deviceFocus.hold(utterance)"))
         assertFalse(startLocalChunkBody.contains("publishLocalChunkState(chunkIndex, isLoading = false, isPlaying = false)"))
     }
 
