@@ -61,6 +61,8 @@ internal class EpubViewport(
         spreads().bookPageToSpread(bookPage, totalBookPageCount(), isTwoPageSpread)
     fun currentSpreadFirstBookPage(): Int = spreadToBookPage(paginatedPagerState.currentPage)
 
+    fun verticalBookmarkPage() = nativeVerticalLocation?.compatPageIndex ?: nativeVerticalCurrentPage
+
     fun currentNativeVerticalLocator(): Locator? {
         val bookPaginator = paginator as? BookPaginator
         val pageChapterIndex = bookPaginator?.findChapterIndexForPage(nativeVerticalCurrentPage)

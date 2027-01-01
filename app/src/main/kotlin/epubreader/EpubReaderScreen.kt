@@ -535,19 +535,8 @@ internal fun EpubReaderHost(
         canonicalSpreads, isTwoPageSpread, section,
     )
 
-    val bookmarkIndex = remember(annotations, paginator) {
-        EpubBookmarkIndex(annotations, (paginator as? BookPaginator)?.bookmarkStarts, viewport.spreads())
-    }
-    val bookmarkPagesReady by remember(paginatorState) { hasPages { (paginator as? BookPaginator)?.totalPageCount ?: 0 } }
-    LaunchedEffect(bookmarkIndex, bookmarkIndex.bookmarks, bookmarkPagesReady) {
-        val book = paginator as? BookPaginator ?: return@LaunchedEffect
-        if (book.totalPageCount > 0) {
-            bookmarkIndex.resolve(
-                fromCfi = { locatorConverter.getLocatorFromCfi(epubBook, it.chapterIndex, it.cfi) },
-                chapterPage = book::resolveChapterPage,
-            )
-        }
-    }
+    val placement = rememberBookmarkPlacement(context, annotations, epubBook, locatorConverter, viewport)
+    val bookmarkIndex = placement.index
 
     val styles = rememberStyleEditor(bookId)
     val displayedStyle = styles.displayed
@@ -926,25 +915,6 @@ internal fun EpubReaderHost(
         )
     }
 
-    fun bookmarkPage(book: BookPaginator, chapter: Int, page: Int): EpubBookmarkPage {
-        val blocks = book.getPageContent(page)?.content.orEmpty()
-        return EpubBookmarkPage(
-            chapter = chapter,
-            title = epubBook.chapters.getOrNull(chapter)?.title ?: context.getString(R.string.unknown_chapter),
-            page = page,
-            firstPage = book.chapterStartPageIndices[chapter],
-            pageCount = book.chapterPageCounts[chapter],
-            blocks = blocks,
-        )
-    }
-
-    fun toggleSpreadBookmark(spread: Int) {
-        val book = paginator as? BookPaginator ?: return
-        bookmarkIndex.toggleSpread(spread, book.totalPageCount, isTwoPageSpread) { page ->
-            book.findChapterIndexForPage(page)?.let { chapter -> bookmarkPage(book, chapter, page) }
-        }
-    }
-
     val bookmarkLimit = overviewBookmarkLimit(configuration.smallestScreenWidthDp)
     val epubJumpHistory = jumpTrail.history
     val historyReturn by remember(visit.historyVisit, epubJumpHistory, isNativeVerticalMode, layoutSession, nativeVerticalTotalPagesState) {
@@ -1138,7 +1108,7 @@ internal fun EpubReaderHost(
                     bookmarkIndex.onSpread(spread, viewport.totalBookPageCount(), isTwoPageSpread) != null,
                     motionPolicy.reduceMotion,
                 ) {
-                    toggleSpreadBookmark(spread)
+                    placement.toggleSpread(viewport, spread)
                 }
             },
             onOverviewPageSelected = if (pageOverviewOpen) { spread ->
@@ -1290,53 +1260,10 @@ internal fun EpubReaderHost(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                val isBookmarked: Boolean
-                val onBookmarkClick: () -> Unit
-
-                when (currentRenderMode) {
-                    RenderMode.VERTICAL_SCROLL -> {
-                        val bookmarkScope = key(bookmarkIndex) { rememberCoroutineScope() }
-                        val marked by remember(
-                            bookmarkIndex, nativeVerticalLocationState, nativeVerticalCurrentPageState,
-                            paginatorState, lastKnownLocatorState,
-                        ) {
-                            bookmarkIndex.verticalMark(
-                                nativeVerticalLocationState, nativeVerticalCurrentPageState, viewport::currentNativeVerticalLocator,
-                            )
-                        }
-                        isBookmarked = marked != null
-                        onBookmarkClick = {
-                            val existing = marked
-                            if (existing != null) {
-                                bookmarkIndex.delete(existing)
-                            } else {
-                                val book = paginator as? BookPaginator
-                                val locator = viewport.currentNativeVerticalLocator()
-                                if (locator != null && book != null) {
-                                    val tappedPage = nativeVerticalLocation?.compatPageIndex ?: nativeVerticalCurrentPage
-                                    val tapped = bookmarkPage(book, locator.chapterIndex, tappedPage)
-                                    bookmarkScope.launch {
-                                        bookmarkIndex.addVertical(locator, tapped) {
-                                            locatorConverter.getCfiFromLocator(epubBook, it)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    RenderMode.PAGINATED -> {
-                        isBookmarked = remember(bookmarkIndex, paginatedPagerState, isTwoPageSpread) {
-                            derivedStateOf {
-                                bookmarkIndex.onSpread(paginatedPagerState.currentPage, viewport.totalBookPageCount(), isTwoPageSpread) != null
-                            }
-                        }.value
-                        onBookmarkClick = { toggleSpreadBookmark(paginatedPagerState.currentPage) }
-                    }
-                }
-
+                val bookmark = placement.control(renderState, viewport)
                 if (currentRenderMode == RenderMode.VERTICAL_SCROLL) io.github.fpqc.doxa.shared.ui.SharedReaderBookmarkButton(
-                    isBookmarked = isBookmarked,
-                    onClick = onBookmarkClick,
+                    isBookmarked = bookmark.selected,
+                    onClick = bookmark.toggle,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(end = 16.dp)
@@ -1409,7 +1336,7 @@ internal fun EpubReaderHost(
                     searchState = searchState,
                     bookTitle = epubBook.title,
                     currentRenderMode = currentRenderMode,
-                    isBookmarked = isBookmarked,
+                    isBookmarked = bookmark.selected,
                     isTtsActive = isTtsSessionActive,
                     hasMediaOverlayNarration = narration != null,
                     isMediaOverlayActive = narration?.active == true,
@@ -1425,7 +1352,7 @@ internal fun EpubReaderHost(
                         EpubSearchField(search, searchFocusRequester, searchActions::collapse, searchActions.takeIf { matches == MatchPlacement.INLINE })
                     },
                     onChangeRenderMode = { layoutSession.requestedMode = it },
-                    onToggleBookmark = onBookmarkClick,
+                    onToggleBookmark = bookmark.toggle,
                     onStartRsvp = {
                         if (!isTtsSessionActive && narration?.active != true && rsvpBook != null &&
                             rsvpSession.startAt(context, rsvpBook, viewport, isNativeVerticalMode, isTwoPageSpread,
