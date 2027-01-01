@@ -13919,16 +13919,6 @@ SPLio/github/fpqc/doxa/MainViewModel$Companion;->getSUPPORTED_MIME_TYPES()[Ljava
 SPLio/github/fpqc/doxa/MainViewModel$installReadingPositionFlushOnBackground$1;-><init>(Lio/github/fpqc/doxa/MainViewModel;)V
 SPLio/github/fpqc/doxa/MainViewModel$installReadingPositionFlushOnBackground$1;->onActivityResumed(Landroid/app/Activity;)V
 SPLio/github/fpqc/doxa/MainViewModel$installReadingPositionFlushOnBackground$1;->onActivityStarted(Landroid/app/Activity;)V
-SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1$invokeSuspend$$inlined$map$1$2$1;-><init>(Lio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1$invokeSuspend$$inlined$map$1$2;Lkotlin/coroutines/Continuation;)V
-SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1$invokeSuspend$$inlined$map$1$2;-><init>(Lkotlinx/coroutines/flow/FlowCollector;)V
-SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1$invokeSuspend$$inlined$map$1$2;->emit(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1$invokeSuspend$$inlined$map$1;-><init>(Lkotlinx/coroutines/flow/Flow;)V
-SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1$invokeSuspend$$inlined$map$1;->collect(Lkotlinx/coroutines/flow/FlowCollector;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1;-><init>(Lio/github/fpqc/doxa/MainViewModel;Lkotlin/coroutines/Continuation;)V
-SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
-SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1;->invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1;->invoke(Lkotlinx/coroutines/CoroutineScope;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1;-><init>(JLio/github/fpqc/doxa/MainViewModel;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)V
 SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 SPLio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
@@ -15035,10 +15025,6 @@ Lio/github/fpqc/doxa/MainViewModel$importExternalFile$2;
 Lio/github/fpqc/doxa/MainViewModel$importFonts$1;
 Lio/github/fpqc/doxa/MainViewModel$installReadingPositionFlushOnBackground$1$onActivityStopped$1;
 Lio/github/fpqc/doxa/MainViewModel$installReadingPositionFlushOnBackground$1;
-Lio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1$invokeSuspend$$inlined$map$1$2$1;
-Lio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1$invokeSuspend$$inlined$map$1$2;
-Lio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1$invokeSuspend$$inlined$map$1;
-Lio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1$1$1;
 Lio/github/fpqc/doxa/MainViewModel$launchPostLibraryReady$1;
 Lio/github/fpqc/doxa/MainViewModel$libraryFlow$3;
 Lio/github/fpqc/doxa/MainViewModel$libraryMutationController$2$1;

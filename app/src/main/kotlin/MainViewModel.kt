@@ -156,7 +156,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import org.json.JSONArray
 import timber.log.Timber
@@ -235,19 +234,15 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     )
     internal val annotationWrites = io.github.fpqc.doxa.epubreader.AnnotationWrites(viewModelScope)
 
-    /**
-     * Cold-start gate: set once the library DB emits, so the splash can stay
-     * until the first projected library is available instead of flashing an
-     * empty Home. A timeout in init flips [startupGatePassed] regardless, so
-     * a slow DB can never pin the splash.
-     */
-    private val _libraryReady = MutableStateFlow(false)
-    val isLibraryReady: StateFlow<Boolean> = _libraryReady.asStateFlow()
+    // The splash can close before startup work is eligible. Neither signal
+    // replaces collecting the actual inventory for reconciliation.
+    private val libraryStartup = LibraryStartup()
+    val isLibraryReady: StateFlow<Boolean> = libraryStartup.ready
     private val _startupGatePassed = MutableStateFlow(false)
     val startupGatePassed: StateFlow<Boolean> = _startupGatePassed.asStateFlow()
 
     /**
-     * Runs [block] on IO after the library DB emits plus [delayMillis].
+     * Runs [block] on IO after the first library emission or fallback plus [delayMillis].
      * Keeps folder scans and session restore off the
      * first-frame critical path. Timing only — no work is skipped.
      */
@@ -256,12 +251,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         block: suspend () -> Unit,
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                withTimeoutOrNull(10_000) {
-                    libraryFlow.map { it.first }.first()
-                }
-            }
-            delay(delayMillis)
+            libraryStartup.awaitDelay(delayMillis)
             runCatching { block() }
                 .onFailure { Timber.e(it, "Post-startup task failed") }
         }
@@ -1400,12 +1390,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         // Library readiness drives the splash gate and defers heavy startup
         // work. Timeout guarantees the gate passes even on a slow DB.
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                withTimeoutOrNull(10_000) {
-                    libraryFlow.map { it.first }.first()
-                }
-            }
-            _libraryReady.value = true
+            libraryStartup.awaitFirstInventory(libraryFlow)
             _startupGatePassed.value = true
         }
         viewModelScope.launch {

@@ -64,6 +64,8 @@ class StartupDeferralPolicyTest {
         val deferred = source.substringAfter("private fun launchPostLibraryReady(")
             .substringBefore("\n    }")
         assertFalse(deferred.contains("startupGatePassed"))
+        assertFalse(deferred.contains("libraryFlow"))
+        assertTrue(deferred.contains("libraryStartup.awaitDelay(delayMillis)"))
         assertTrue(deferred.contains("delayMillis: Long = 2000"))
         assertTrue(source.contains("launchPostLibraryReady(delayMillis = 500) { restoreReaderSessionIfNeeded() }"))
         val splashTimeout = source.substringAfter("delay(3000)").substringBefore("}")
