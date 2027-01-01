@@ -431,7 +431,7 @@ internal fun EpubReaderHost(
     val speechSession = remember(bookId, paginatorState, liveSpeech) {
         EpubSpeechSession(bookId, paginatorState, speechProjection, liveSpeech)
     }
-    val speechState = remember(liveSpeech, isNativeVerticalMode) { readerSpeechState(liveSpeech, isNativeVerticalMode) }
+    val speechState = remember(liveSpeech) { readerSpeechState(liveSpeech) }
     val ttsState by speechState
 
     LaunchedEffect(Unit) {

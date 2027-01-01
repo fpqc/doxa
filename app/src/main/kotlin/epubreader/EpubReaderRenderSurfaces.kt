@@ -157,8 +157,13 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
         length = ttsState.currentText?.length ?: 0
     ).takeIf { ttsState.currentText != null && ttsState.sourceCfi != null && ttsState.startOffsetInSource != -1 }
 
-    val activePlaybackFragment = mediaOverlayFragment ?: if (highlightWords) {
-        speechBand?.withWord(ttsState.currentWordSourceCfi, ttsState.currentWordStartOffset, ttsState.currentWordEndOffset)
+    // The paginated renderer observes words during draw. Only the vertical
+    // surface needs an updated fragment here, never the whole reader host.
+    val activePlaybackFragment = mediaOverlayFragment ?: if (
+        highlightWords && speechBand != null && currentRenderModeState.value == RenderMode.VERTICAL_SCROLL
+    ) {
+        val word = liveSpeech.value
+        speechBand.withWord(word.currentWordSourceCfi, word.currentWordStartOffset, word.currentWordEndOffset)
     } else speechBand
 
     val content = EpubSurfaceContent(
