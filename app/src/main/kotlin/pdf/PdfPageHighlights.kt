@@ -455,9 +455,7 @@ internal suspend fun PdfPageWordSelection.updateSelectionVisuals(
 ) {
     if (charRange == null || currentBitmapWidth == 0 || currentBitmapHeight == 0) {
         withContext(Dispatchers.Main) {
-            selectedWordScreenRects = emptyList()
-            startHandleContentPosition.value = null
-            endHandleContentPosition.value = null
+            if (selectionCharRange.value === charRange) setGeometry(emptyList())
         }
         return
     }
@@ -514,18 +512,7 @@ internal suspend fun PdfPageWordSelection.updateSelectionVisuals(
         }
 
         withContext(Dispatchers.Main) {
-            selectedWordScreenRects = mappedScreenRects
-            if (mappedScreenRects.isNotEmpty()) {
-                val firstRect = mappedScreenRects.first()
-                val lastRect = mappedScreenRects.last()
-                startHandleContentPosition.value =
-                    Offset(firstRect.left.toFloat(), firstRect.bottom.toFloat())
-                endHandleContentPosition.value =
-                    Offset(lastRect.right.toFloat(), lastRect.bottom.toFloat())
-            } else {
-                startHandleContentPosition.value = null
-                endHandleContentPosition.value = null
-            }
+            if (selectionCharRange.value === charRange) setGeometry(mappedScreenRects)
         }
     }
 }

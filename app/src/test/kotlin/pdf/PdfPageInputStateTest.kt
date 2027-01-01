@@ -37,10 +37,62 @@ class PdfPageInputStateTest {
         val bounds = Rect(3, 7, 15, 20)
         val range = 4 to 8
         selectionCharRange.value = range
-        selectedWordScreenRects = listOf(bounds)
+        setGeometry(listOf(bounds))
         customMenuState = CustomPdfMenuState("text", bounds, range)
-        startHandleContentPosition.value = Offset(3f, 20f)
-        endHandleContentPosition.value = Offset(15f, 20f)
+    }
+
+    @Test
+    fun invalidOrAbortedPressLeavesNoLiveHandle() {
+        for (result in listOf(
+            null,
+            PdfLongPressSelection(1 to 4, emptyList(), "abc"),
+            PdfLongPressSelection(1 to 4, listOf(Rect(8, 9, 15, 18)), " "),
+        )) {
+            val words = selectedPage()
+            val request = words.beginLongPress()
+            assertNull(words.startHandleContentPosition.value)
+            assertNull(words.endHandleContentPosition.value)
+            words.finishLongPress(request, result)
+            assertTrue(words.selectedWordScreenRects.isEmpty())
+            assertNull(words.selectionCharRange.value)
+            assertNull(words.customMenuState)
+            assertNull(words.magnifierTarget(Handle.END))
+        }
+    }
+
+    @Test
+    fun currentPressOwnsBothHandlesAndMenuAcrossLines() {
+        val words = selectedPage()
+        val old = words.beginLongPress()
+        val active = words.beginLongPress()
+        val lines = listOf(Rect(17, 5, 49, 15), Rect(6, 18, 22, 24))
+        val result = PdfLongPressSelection(3 to 8, lines, "lines")
+        words.finishLongPress(old, result)
+        assertNull(words.selectionCharRange.value)
+        words.finishLongPress(active, result)
+        assertEquals(Offset(17f, 15f), words.startHandleContentPosition.value)
+        assertEquals(Offset(22f, 24f), words.endHandleContentPosition.value)
+        assertEquals(Offset(17f, 10f), words.magnifierTarget(Handle.START))
+        assertEquals(Offset(22f, 21f), words.magnifierTarget(Handle.END))
+        assertEquals(Rect(6, 5, 49, 24), words.customMenuState?.anchorRect)
+        assertEquals(Rect(17, 5, 49, 15), lines.first())
+    }
+
+    @Test
+    fun delayedMenuCannotReplaceReselectedRangeOrSurviveDismissal() {
+        val words = selectedPage()
+        val initial = checkNotNull(words.selectionCharRange.value)
+        words.clear()
+        words.showMenu(initial, "late")
+        assertNull(words.customMenuState)
+        val result = PdfLongPressSelection(4 to 8, listOf(Rect(6, 8, 16, 24)), "new")
+        words.finishLongPress(words.beginLongPress(), result)
+        words.showMenu(initial, "stale")
+        assertEquals("new", words.customMenuState?.selectedText)
+        val pending = words.beginLongPress()
+        words.clear()
+        words.finishLongPress(pending, result)
+        assertNull(words.selectionCharRange.value)
     }
 
     @Test

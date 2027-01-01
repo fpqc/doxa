@@ -47,16 +47,58 @@ internal class PdfPageWordSelection {
     val selectionCharRange = mutableStateOf<Pair<Int, Int>?>(null)
     var activeDraggingHandle by mutableStateOf<Handle?>(null)
     var selectedWordScreenRects by mutableStateOf<List<Rect>>(emptyList())
+        private set
     val startHandleContentPosition = mutableStateOf<Offset?>(null)
     val endHandleContentPosition = mutableStateOf<Offset?>(null)
     var customMenuState by mutableStateOf<CustomPdfMenuState?>(null)
 
+    private var revision = 0L
+
     fun clear() {
+        revision++
         customMenuState = null
         selectionCharRange.value = null
-        selectedWordScreenRects = emptyList()
-        startHandleContentPosition.value = null
-        endHandleContentPosition.value = null
+        setGeometry(emptyList())
+    }
+
+    fun beginLongPress(): Long {
+        clear()
+        return revision
+    }
+
+    fun finishLongPress(request: Long, selection: PdfLongPressSelection?) {
+        if (request != revision || customMenuState != null) return
+        if (selection == null || selection.text.isNullOrBlank() || selection.screenRects.isEmpty()) return
+        selectionCharRange.value = selection.range
+        setGeometry(selection.screenRects)
+        showMenu(selection.range, selection.text)
+    }
+
+    fun setGeometry(rects: List<Rect>) {
+        selectedWordScreenRects = rects
+        startHandleContentPosition.value = rects.firstOrNull()?.let { Offset(it.left.toFloat(), it.bottom.toFloat()) }
+        endHandleContentPosition.value = rects.lastOrNull()?.let { Offset(it.right.toFloat(), it.bottom.toFloat()) }
+    }
+
+    fun magnifierTarget(handle: Handle): Offset? {
+        val rect = when (handle) {
+            Handle.START -> selectedWordScreenRects.firstOrNull()
+            Handle.END -> selectedWordScreenRects.lastOrNull()
+        } ?: return null
+        val x = if (handle == Handle.START) rect.left else rect.right
+        return Offset(x.toFloat(), rect.exactCenterY())
+    }
+
+    // An async read can finish after dismissal and even after reselecting the same text.
+    fun showMenu(range: Pair<Int, Int>, text: String?) {
+        if (selectionCharRange.value !== range) return
+        if (text.isNullOrBlank() || selectedWordScreenRects.isEmpty()) {
+            customMenuState = null
+            return
+        }
+        val anchor = Rect(selectedWordScreenRects.first())
+        selectedWordScreenRects.forEach { anchor.union(it) }
+        customMenuState = CustomPdfMenuState(selectedText = text, anchorRect = anchor, charRange = range)
     }
 }
 

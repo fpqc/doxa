@@ -77,88 +77,30 @@ internal fun Modifier.pdfSelectionInput(
 
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            var dragStartedOnHandle = false
-            val shp = words.startHandleContentPosition.value
-            val ehp = words.endHandleContentPosition.value
             val handleTouchWidthPx = handleTouchWidthPxState.value
             val handleTouchHeightPx = handleTouchHeightPxState.value
 
-            if (shp != null) {
-                val handleScreenPos = contentToScreenCoordinates(shp)
-                val handleRect = Rect(
-                    (handleScreenPos.x - handleTouchWidthPx / 2).toInt(),
-                    handleScreenPos.y.toInt(),
-                    (handleScreenPos.x + handleTouchWidthPx / 2).toInt(),
-                    (handleScreenPos.y + handleTouchHeightPx).toInt()
-                )
-                if (handleRect.contains(
-                        down.position.x.toInt(), down.position.y.toInt()
-                    )
-                ) {
-                    words.activeDraggingHandle = Handle.START
-                    dragStartedOnHandle = true
-                    down.consume()
-                    words.customMenuState = null
-                    Timber.d("PointerInput: Press on START teardrop handle")
-                }
+            fun touchesHandle(position: Offset?): Boolean {
+                val center = position?.let(contentToScreenCoordinates) ?: return false
+                return Rect(
+                    (center.x - handleTouchWidthPx / 2).toInt(),
+                    center.y.toInt(),
+                    (center.x + handleTouchWidthPx / 2).toInt(),
+                    (center.y + handleTouchHeightPx).toInt()
+                ).contains(down.position.x.toInt(), down.position.y.toInt())
             }
 
-            if (!dragStartedOnHandle && ehp != null) {
-                val handleScreenPos = contentToScreenCoordinates(ehp)
-                val handleRect = Rect(
-                    (handleScreenPos.x - handleTouchWidthPx / 2).toInt(),
-                    handleScreenPos.y.toInt(),
-                    (handleScreenPos.x + handleTouchWidthPx / 2).toInt(),
-                    (handleScreenPos.y + handleTouchHeightPx).toInt()
-                )
-                if (handleRect.contains(
-                        down.position.x.toInt(), down.position.y.toInt()
-                    )
-                ) {
-                    words.activeDraggingHandle = Handle.END
-                    dragStartedOnHandle = true
-                    down.consume()
-                    words.customMenuState = null
-                    Timber.d("PointerInput: Press on END teardrop handle")
-                }
+            val pressedHandle = when {
+                touchesHandle(words.startHandleContentPosition.value) -> Handle.START
+                touchesHandle(words.endHandleContentPosition.value) -> Handle.END
+                else -> null
             }
-
-            if (dragStartedOnHandle) {
-                Timber.d(
-                    "PointerInput: Drag started on handle ${words.activeDraggingHandle}"
-                )
-                motion.showMagnifier = true
+            if (pressedHandle != null) {
+                words.activeDraggingHandle = pressedHandle
+                down.consume()
                 words.customMenuState = null
-
-                val rects = words.selectedWordScreenRects
-                // (keep the magnifier target logic here as
-                // is)
-                if (rects.isNotEmpty()) {
-                    val relevantRect = when (words.activeDraggingHandle) {
-                        Handle.START -> rects.first()
-                        Handle.END -> rects.last()
-                        else -> null
-                    }
-                    val handlePos = when (words.activeDraggingHandle) {
-                        Handle.START -> words.startHandleContentPosition.value
-                        Handle.END -> words.endHandleContentPosition.value
-                        else -> null
-                    }
-                    if (relevantRect != null && handlePos != null) {
-                        motion.magnifierBitmapCenterTarget = Offset(
-                            x = handlePos.x, y = relevantRect.exactCenterY()
-                        )
-                    }
-                } else {
-                    val initialHandlePos = when (words.activeDraggingHandle) {
-                        Handle.START -> words.startHandleContentPosition.value
-                        Handle.END -> words.endHandleContentPosition.value
-                        else -> null
-                    }
-                    initialHandlePos?.let { contentPos ->
-                        motion.magnifierBitmapCenterTarget = contentPos
-                    }
-                }
+                words.magnifierTarget(pressedHandle)?.let { motion.magnifierBitmapCenterTarget = it }
+                motion.showMagnifier = true
 
                 val dragEventChannel = Channel<Offset>(Channel.CONFLATED)
 
@@ -204,43 +146,12 @@ internal fun Modifier.pdfSelectionInput(
                                     }
                                     if (update != null) {
                                         withContext(Dispatchers.Main) {
+                                            if (words.selectionCharRange.value !== currentRange) return@withContext
                                             words.activeDraggingHandle = update.activeHandle
                                             words.selectionCharRange.value = update.range
-                                            words.selectedWordScreenRects = update.screenRects
-                                            if (update.screenRects.isNotEmpty()) {
-                                                val firstRect = update.screenRects.first()
-                                                val lastRect = update.screenRects.last()
-                                                words.startHandleContentPosition.value =
-                                                    Offset(
-                                                        firstRect.left.toFloat(),
-                                                        firstRect.bottom.toFloat()
-                                                    )
-                                                words.endHandleContentPosition.value =
-                                                    Offset(
-                                                        lastRect.right.toFloat(),
-                                                        lastRect.bottom.toFloat()
-                                                    )
-                                                val relevantRect =
-                                                    when (words.activeDraggingHandle) {
-                                                        Handle.START -> firstRect
-                                                        Handle.END -> lastRect
-                                                        null -> null
-                                                    }
-                                                val handleContentPos =
-                                                    when (words.activeDraggingHandle) {
-                                                        Handle.START -> words.startHandleContentPosition.value
-                                                        Handle.END -> words.endHandleContentPosition.value
-                                                        null -> null
-                                                    }
-                                                if (relevantRect != null && handleContentPos != null) {
-                                                    motion.magnifierBitmapCenterTarget = Offset(
-                                                        x = handleContentPos.x,
-                                                        y = relevantRect.exactCenterY()
-                                                    )
-                                                }
-                                            } else {
-                                                words.startHandleContentPosition.value = null
-                                                words.endHandleContentPosition.value = null
+                                            words.setGeometry(update.screenRects)
+                                            words.magnifierTarget(update.activeHandle)?.let {
+                                                motion.magnifierBitmapCenterTarget = it
                                             }
                                         }
                                     }
@@ -294,26 +205,14 @@ internal fun Modifier.pdfSelectionInput(
                                         }
                                     }
                                 }
-                                if (!text.isNullOrBlank()) {
-                                    val combinedRect = Rect(words.selectedWordScreenRects.first())
-                                    words.selectedWordScreenRects.forEach { combinedRect.union(it) }
-
-                                    words.customMenuState = CustomPdfMenuState(
-                                        selectedText = text,
-                                        anchorRect = combinedRect,
-                                        charRange = currentRange
-                                    )
-                                    Timber.d(
-                                        "Menu shown after drag. Anchor: ${words.customMenuState?.anchorRect}"
-                                    )
-                                } else {
-                                    words.customMenuState = null
-                                }
+                                words.showMenu(currentRange, text)
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Timber.e(
                                     e, "Error fetching text for menu after drag"
                                 )
-                                words.customMenuState = null
+                                words.showMenu(currentRange, null)
                             } finally {
                                 withContext(NonCancellable) {
                                     withContext(Dispatchers.IO) {
@@ -353,8 +252,7 @@ internal fun Modifier.pdfSelectionInput(
                     Timber.d(
                         "PointerInput: Long press detected at screen position ${down.position}"
                     )
-                    words.selectionCharRange.value = null
-                    words.customMenuState = null
+                    val request = words.beginLongPress()
                     motion.showMagnifier = false
 
                     coroutineScope.launch {
@@ -371,7 +269,6 @@ internal fun Modifier.pdfSelectionInput(
                                 return@launch
                             }
 
-                            var pdfiumSelectionSuccessful = false
                             val pdfiumSelection = withContext(Dispatchers.IO) {
                                 PdfiumEngineProvider.withPdfiumForegroundInteraction {
                                     PdfiumEngineProvider.withPdfium {
@@ -430,44 +327,9 @@ internal fun Modifier.pdfSelectionInput(
                                 }
                             }
 
-                            if (pdfiumSelection != null) {
-                                val selection = pdfiumSelection
-                                withContext(Dispatchers.Main) {
-                                    words.selectionCharRange.value = selection.range
-                                    words.selectedWordScreenRects = selection.screenRects
-                                    if (selection.screenRects.isNotEmpty()) {
-                                        val firstRect = selection.screenRects.first()
-                                        val lastRect = selection.screenRects.last()
-                                        words.startHandleContentPosition.value =
-                                            Offset(firstRect.left.toFloat(), firstRect.bottom.toFloat())
-                                        words.endHandleContentPosition.value =
-                                            Offset(lastRect.right.toFloat(), lastRect.bottom.toFloat())
-                                        val text = selection.text
-                                        if (!text.isNullOrBlank()) {
-                                            val combinedRect = Rect(firstRect)
-                                            selection.screenRects.forEach { combinedRect.union(it) }
-                                            words.customMenuState = CustomPdfMenuState(
-                                                selectedText = text,
-                                                anchorRect = combinedRect,
-                                                charRange = selection.range
-                                            )
-                                            pdfiumSelectionSuccessful = true
-                                            Timber.d(
-                                                "Long press: PDFIUM selection successful. Menu: ${words.customMenuState?.anchorRect}"
-                                            )
-                                        }
-                                    } else {
-                                        words.startHandleContentPosition.value = null
-                                        words.endHandleContentPosition.value = null
-                                    }
-                                }
-                            }
-
-                            if (!pdfiumSelectionSuccessful) {
-                                words.customMenuState = null
-                                words.selectionCharRange.value = null
-                                words.selectedWordScreenRects = emptyList()
-                            }
+                            words.finishLongPress(request, pdfiumSelection)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Timber.e(
                                 e,
@@ -477,9 +339,6 @@ internal fun Modifier.pdfSelectionInput(
                                 R.string.error_selection,
                                 e.readablePdfErrorDetail()
                             )
-                            words.customMenuState = null
-                            words.selectionCharRange.value = null
-                            words.selectedWordScreenRects = emptyList()
                         } finally {
                             withContext(NonCancellable) {
                                 withContext(Dispatchers.IO) {
