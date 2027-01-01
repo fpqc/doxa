@@ -869,8 +869,8 @@ internal fun EpubReaderHost(
     narration?.Follow(
         currentChapterIndexState, lastKnownLocatorState, bookId, epubBook, locatorConverter,
         currentRenderMode, paginator, paginatedPagerState, viewport.spreads(), isTwoPageSpread,
-    ) { target, fallback, keepVisible ->
-        viewport.requestNativeVerticalLocatorScroll(target, fallback, keepVisible = keepVisible)
+    ) { target, keepVisible ->
+        viewport.requestNativeVerticalLocatorScroll(target, keepVisible = keepVisible)
     }
 
     speechTracking.FollowVertical(ttsState, viewport)

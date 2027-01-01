@@ -110,7 +110,7 @@ internal class EpubNarration(
         pager: PagerState,
         spreads: ReadingSpreads,
         twoPages: Boolean,
-        scroll: (Locator, Int?, Boolean) -> Unit,
+        scroll: (Locator, Boolean) -> Unit,
     ) {
         val visible = chapter.intValue
         val state = controls
@@ -132,7 +132,7 @@ internal class EpubNarration(
                 resolve = { clip?.let { session.project(it.spine, it.index) } },
                 show = { target ->
                     Timber.tag("MediaOverlayDiag").d("Narration moved to chapter $target; following")
-                    if (vertical) scrollTo(Locator(target, 0, 0), null, false)
+                    if (vertical) scrollTo(Locator(target, 0, 0), false)
                     else chapter.intValue = target
                 },
             )
@@ -148,11 +148,8 @@ internal class EpubNarration(
         LaunchedEffect(session, visible, cfi, line.startAbs, mode, paginator, twoPages, pager) {
             if (mode == RenderMode.VERTICAL_SCROLL) {
                 val point = converter.getLocatorFromCfi(book, visible, cfi, bookId) ?: return@LaunchedEffect
-                val target = point.copy(charOffset = line.startAbs)
-                val layout = paginator as? BookPaginator
-                val fallback = layout?.findStablePageForLocator(target) ?: layout?.findStableSpineStartPage(visible)
                 currentCoroutineContext().ensureActive()
-                scrollTo(target, fallback, true)
+                scrollTo(point.copy(charOffset = line.startAbs), true)
             } else if (mode == RenderMode.PAGINATED) {
                 val page = paginator?.findPageForCfiAndOffset(visible, cfi, line.startAbs) ?: return@LaunchedEffect
                 val count = (paginator as? BookPaginator)?.totalPageCount ?: 0
