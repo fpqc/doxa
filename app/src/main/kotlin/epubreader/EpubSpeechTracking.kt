@@ -58,17 +58,21 @@ internal class EpubSpeechTracking(
             state.bookId, state.bookTitle, state.playbackSource, state.sessionEndedByStop,
             state.currentText, state.sourceCfi, state.startOffsetInSource,
         ) {
-            if (!vertical || chapter == null || !state.isReaderSpeechFor(session.bookId, book.title) ||
-                state.currentText.isNullOrBlank() || !follow.currentFor(state, live)) return@LaunchedEffect
-            val cfi = state.sourceCfi?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
-            val offset = state.startOffsetInSource.takeIf { it >= 0 } ?: return@LaunchedEffect
-            val base = converter.getLocatorFromCfi(book, chapter, cfi, session.bookId) ?: return@LaunchedEffect
-            val point = base.copy(charOffset = offset)
-            val fallback = (viewport.paginator as? BookPaginator).resolveJumpPage(point, chapter)?.page
-            currentCoroutineContext().ensureActive()
-            if (!follow.currentFor(state, live) || viewport.currentRenderMode != RenderMode.VERTICAL_SCROLL) return@LaunchedEffect
-            viewport.requestNativeVerticalLocatorScroll(point, fallback, chapter, keepVisible = true)
+            if (vertical && chapter != null) followSentence(state, chapter, viewport)
         }
+    }
+
+    suspend fun followSentence(state: TtsState, chapter: Int, viewport: EpubViewport) {
+        if (!state.isReaderSpeechFor(session.bookId, book.title) ||
+            state.currentText.isNullOrBlank() || !follow.currentFor(state, live)) return
+        val cfi = state.sourceCfi?.takeIf { it.isNotBlank() } ?: return
+        val offset = state.startOffsetInSource.takeIf { it >= 0 } ?: return
+        val base = converter.getLocatorFromCfi(book, chapter, cfi, session.bookId) ?: return
+        currentCoroutineContext().ensureActive()
+        if (!follow.currentFor(state, live) || viewport.currentRenderMode != RenderMode.VERTICAL_SCROLL) return
+        // Vertical flow loads missing blocks by locator. A fallback page would be ignored
+        // and could force pagination of a whole chapter for an already visible sentence.
+        viewport.requestNativeVerticalLocatorScroll(base.copy(charOffset = offset), keepVisible = true)
     }
 
     @Composable
