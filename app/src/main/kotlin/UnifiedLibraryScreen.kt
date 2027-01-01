@@ -901,7 +901,7 @@ fun UnifiedLibraryScreen(
                                             localLibraryFiles = uiState.rawLibraryFiles,
                                             onBookDownloaded = { uri: Uri, title: String ->
                                                 viewModel.showBanner(context.getString(R.string.banner_downloaded, title))
-                                                viewModel.onFileSelected(uri, isFromRecent = false)
+                                                viewModel.onFileSelected(uri)
                                             },
                                             onReadBook = viewModel::onRecentFileClicked,
                                             onStreamBook = { entry, catalog ->

@@ -59,14 +59,22 @@ internal class LibraryImports(
 
     /** Only a single, still-current handoff may navigate. Batches never claim the reader. */
     suspend fun resolveIntent(intent: Intent, request: PendingReaderOpens.Request): List<Uri> {
-        val uris = withContext(Dispatchers.IO) {
-            val mapped = ExternalDocumentIntentMapper.map(intent, context)?.request
-            when {
-                mapped != null -> mapped.documents.map { it.uri.toUri() }
-                // VIEW alone permits direct data when a provider omitted usable metadata.
-                intent.action == Intent.ACTION_VIEW -> listOfNotNull(intent.data)
-                else -> emptyList()
+        val uris = try {
+            withContext(Dispatchers.IO) {
+                val mapped = ExternalDocumentIntentMapper.map(intent, context)?.request
+                when {
+                    mapped != null -> mapped.documents.map { it.uri.toUri() }
+                    // VIEW alone permits direct data when a provider omitted usable metadata.
+                    intent.action == Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+                    else -> emptyList()
+                }
             }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (failure: RuntimeException) {
+            Timber.w(failure, "Could not read external document request")
+            request.finishImport(context.getString(R.string.error_import_file_failed))
+            return emptyList()
         }
         if (uris.size == 1) return if (request.isCurrent()) uris else emptyList()
         request.finishImport()

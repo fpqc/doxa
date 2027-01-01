@@ -38,7 +38,7 @@ class MainViewModelIoPolicyTest {
     @Test
     fun `selection routes do not repeat URI probes on main`() {
         val viewModel = readSource("MainViewModel.kt")
-        val single = viewModel.substringAfter("private fun importExternalFile(")
+        val single = viewModel.substringAfter("private suspend fun importExternalFile(")
             .substringBefore("internal suspend fun saveHighlights")
         val multiple = viewModel.substringAfter("fun onFilesSelected(").substringBefore("fun onFileSelected(")
         assertTrue(single.contains("imports.openSelection(externalUri, request,"))

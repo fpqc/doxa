@@ -175,6 +175,23 @@ class LibraryImportsTest {
         }
     }
 
+    @Test fun unreadableHandoffEndsOnlyItsOwnImport() = runBlocking {
+        val intent = view(source("book.pdf"))
+        every { intent.data } returns null
+        every { intent.clipData } throws IllegalArgumentException("bad clip")
+        every { context.getString(R.string.error_import_file_failed) } returns "Import failed"
+        val reader = MutableStateFlow(ReaderScreenState())
+        val pending = PendingReaderOpens(reader)
+        assertTrue(imports.resolveIntent(intent, pending.beginImport(false)).isEmpty())
+        assertFalse(reader.value.isLoading)
+        assertEquals("Import failed", reader.value.errorMessage)
+        val old = pending.beginImport(false)
+        val newer = pending.beginImport(true)
+        assertTrue(imports.resolveIntent(intent, old).isEmpty())
+        assertTrue(newer.isCurrent())
+        assertNull(reader.value.errorMessage)
+    }
+
     @Test fun unsupportedSendReleasesTheSpinnerWithoutUsingViewFallback() = runBlocking {
         val uri = source("unknown.xyz")
         val intent = view(uri)

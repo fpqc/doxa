@@ -1097,7 +1097,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         if (uris.isEmpty()) return
 
         if (uris.size == 1) {
-            onFileSelected(uris.first(), isFromRecent = false)
+            onFileSelected(uris.first())
             return
         }
 
@@ -1146,25 +1146,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun onFileSelected(
-        uri: Uri,
-        isFromRecent: Boolean = false,
-        isExternalIntent: Boolean = false,
-        isTemporaryExternalIntent: Boolean = false
-    ) {
-        if (isFromRecent) {
-            if (uri.scheme != "opds-pse") Timber.i("Opening recent file: $uri")
-            val request = pendingOpens.begin()
-            viewModelScope.launch {
-                val item = request.resolve({ bookStore.getFileByUri(uri.toString()) }) {
-                    _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_recent_item_not_found)) }
-                } ?: return@launch
-                openBook(ReaderOpenTarget(uri, item.bookId, item.type, item.displayName))
-            }
-        } else {
-            Timber.i("Importing new file: $uri")
-            importExternalFile(uri, isExternalIntent, isTemporaryExternalIntent)
-        }
+    fun onFileSelected(uri: Uri) {
+        val request = pendingOpens.beginImport(temporary = false)
+        viewModelScope.launch { importExternalFile(uri, request, externalCopy = false) }
     }
 
     fun openTtsNotificationTarget(
@@ -1232,45 +1216,38 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         val request = pendingOpens.beginImport(temporary)
         viewModelScope.launch {
             val uris = imports.resolveIntent(intent, request)
-            if (uris.size == 1) importExternalFile(uris.single(), true, temporary, request)
-            else onFilesSelected(uris)
+            when {
+                uris.size != 1 -> onFilesSelected(uris)
+                temporary -> openTemporaryExternalFile(uris.single(), request)
+                else -> importExternalFile(uris.single(), request, externalCopy = true)
+            }
         }
     }
 
-    private fun importExternalFile(
+    private suspend fun importExternalFile(
         externalUri: Uri,
-        isExternalIntent: Boolean = false,
-        isTemporaryExternalIntent: Boolean = false,
-        request: PendingReaderOpens.Request = pendingOpens.beginImport(isTemporaryExternalIntent),
+        request: PendingReaderOpens.Request,
+        externalCopy: Boolean,
     ) {
-        if (isTemporaryExternalIntent) {
-            openTemporaryExternalFile(externalUri, request)
+        imports.openSelection(externalUri, request, ::onRecentFileClicked) { target ->
+            openBook(target, externalCopy = externalCopy)
+        }
+    }
+
+    private suspend fun openTemporaryExternalFile(externalUri: Uri, request: PendingReaderOpens.Request) {
+        val source = imports.describe(externalUri)
+        if (source.type == null) {
+            request.finishImport(appContext.getString(R.string.error_unsupported_file_type))
             return
         }
-
-        viewModelScope.launch {
-            imports.openSelection(externalUri, request, ::onRecentFileClicked) { target ->
-                openBook(target, externalCopy = isExternalIntent)
-            }
-        }
-    }
-
-    private fun openTemporaryExternalFile(externalUri: Uri, request: PendingReaderOpens.Request) {
-        viewModelScope.launch {
-            val source = imports.describe(externalUri)
-            if (source.type == null) {
-                request.finishImport(appContext.getString(R.string.error_unsupported_file_type))
-                return@launch
-            }
-            if (!request.finishImport()) return@launch
-            openBook(ReaderOpenTarget(
-                uri = externalUri,
-                bookId = externalDocuments.temporary(),
-                type = source.type,
-                originalDisplayName = source.name ?: "Temporary File",
-                persistToLibrary = false,
-            ))
-        }
+        if (!request.finishImport()) return
+        openBook(ReaderOpenTarget(
+            uri = externalUri,
+            bookId = externalDocuments.temporary(),
+            type = source.type,
+            originalDisplayName = source.name ?: "Temporary File",
+            persistToLibrary = false,
+        ))
     }
 
     internal suspend fun saveHighlights(bookId: String, highlightsJson: String) {

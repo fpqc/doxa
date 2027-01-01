@@ -768,6 +768,20 @@ class MainViewModelTest {
         verify(exactly = 0) { mockEditor.remove("app_open_count") }
     }
 
+    private fun externalPdfIntent(uri: Uri): android.content.Intent {
+        mockkStatic(Uri::class)
+        val path = uri.toString()
+        every { Uri.parse(path) } returns uri
+        return mockk {
+            every { action } returns android.content.Intent.ACTION_VIEW
+            every { data } returns uri
+            every { type } returns "application/pdf"
+            every { extras } returns null
+            every { clipData } returns null
+            every { flags } returns 0
+        }
+    }
+
     @Test
     fun `temporary external pdf opens directly without importing or adding to library`() = runTest(testDispatcher) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -780,12 +794,7 @@ class MainViewModelTest {
         every { resolver.query(externalUri, null, null, null, null) } returns null
         coEvery { anyConstructed<RecentFilesRepository>().getFileByBookId(match { it.startsWith("temporary-") }) } returns null
 
-        viewModel.onFileSelected(
-            externalUri,
-            isFromRecent = false,
-            isExternalIntent = true,
-            isTemporaryExternalIntent = true
-        )
+        viewModel.openExternalIntent(externalPdfIntent(externalUri), temporary = true)
         advanceUntilIdle()
 
         val selected = viewModel.uiState.first { it.selectedBookId?.startsWith("temporary-") == true && it.selectedPdfUri != null }
@@ -807,12 +816,7 @@ class MainViewModelTest {
         every { resolver.getType(externalUri) } returns "application/pdf"
         every { resolver.query(externalUri, null, null, null, null) } returns null
 
-        viewModel.onFileSelected(
-            externalUri,
-            isFromRecent = false,
-            isExternalIntent = true,
-            isTemporaryExternalIntent = true
-        )
+        viewModel.openExternalIntent(externalPdfIntent(externalUri), temporary = true)
         advanceUntilIdle()
         val selected = viewModel.uiState.first { it.selectedBookId?.startsWith("temporary-") == true }
         val finishEvent = async { viewModel.temporaryExternalOpenFinished.first() }
