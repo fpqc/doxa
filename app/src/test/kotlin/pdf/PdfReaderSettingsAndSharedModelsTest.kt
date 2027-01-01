@@ -235,11 +235,13 @@ class PdfReaderSettingsAndSharedModelsTest {
     fun `page composition does not observe the in-flight stroke`() {
         val source = normalizeWhitespace(readSourceFile("src/main/kotlin/pdf/PdfPageComposable.kt"))
         val composableBody = source.substringAfter("internal fun PdfPageComposable(")
+        val content = normalizeWhitespace(readSourceFile("src/main/kotlin/pdf/PdfPageContent.kt"))
 
         val detector = normalizeWhitespace(readSourceFile("src/main/kotlin/pdf/PdfPageInkInput.kt"))
         assertFalse(
             "composition must not read the live stroke",
             composableBody.contains("drawingState?.currentAnnotation") ||
+                content.contains("drawingState?.currentAnnotation") ||
                 detector.substringBefore(".pointerInput(").contains("drawingState?.currentAnnotation")
         )
     }

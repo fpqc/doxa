@@ -1,7 +1,3 @@
-// PdfPageComposable
-@file:Suppress(
-    "RemoveRedundantQualifierName", "COMPOSE_APPLIER_CALL_MISMATCH", "UnusedVariable", "unused"
-)
 package io.github.fpqc.doxa.pdf
 
 import io.github.fpqc.doxa.shared.ReaderTheme
@@ -9,15 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,46 +18,33 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.shared.SearchResult
-import io.github.fpqc.doxa.loadReaderTextureBitmap
 import io.github.fpqc.doxa.ml.SpeechBubble
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import io.github.fpqc.doxa.pdf.data.VirtualPage
 import io.github.fpqc.doxa.shared.HighlightStyle
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
-import androidx.compose.runtime.State
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import timber.log.Timber
-import kotlin.math.roundToInt
 
 enum class Handle {
     START, END
@@ -243,13 +219,24 @@ internal fun PdfPageComposable(
     onZoomAndPanChanged: ((Float, Offset) -> Unit)? = null,
     onDetectBubbles: suspend (Int, Bitmap) -> List<SpeechBubble> = { _, _ -> emptyList() },
 ) {
+    val ink = PdfPageInk(
+        isEditMode, drawingState, selectedTool, activeToolThickness, eraserToolThickness, isStylusOnlyMode,
+        stylusButtonHovering, isHighlighterSnapEnabled,
+    )
+    val actions = PdfPageActions(
+        onWordSelectedForAiDefinition, onTranslateText, onSearchText, onLinkClicked, onInternalLinkClicked,
+        onHighlightAdd, onHighlightUpdate, onHighlightDelete, onNoteRequested, onTts, customHighlightColors,
+        onPaletteClick,
+    )
+    val boxes = PdfPageBoxes(
+        selectedTextBoxId, onTextBoxChange, onTextBoxSelect, onTextBoxMenuAction, textBoxState,
+    )
     val pdfDocumentItem = pdfDocument.item
     val targetPageId = remember(documentKey, virtualPage, pageIndex) {
         pdfRenderPageId(documentKey, pageIndex, virtualPage)
     }
     val raster = remember(targetPageId, pdfDocumentItem) { PdfPageRaster(targetPageId) }
     val density = LocalDensity.current
-    val context = LocalContext.current
     // Retire taps, flings and animation callbacks with the source page. Tile recycling
     // runs in the render batch’s finally block, even on page replacement.
     val coroutineScope = raster.rememberInputScope()
@@ -261,13 +248,9 @@ internal fun PdfPageComposable(
     // tiles per page through one serialized pdfium mutex, and that churn made
     // strokes lag (worst in 2-page spread mode where both pages tile).
     val stroke = remember(raster) { PdfPageStroke() }
-    val initialCamera = initialPdfPageCamera(
-        isZoomEnabled = isZoomEnabled,
-        isVerticalScroll = isVerticalScroll,
-        isScrollLocked = isScrollLocked,
-        lockedState = lockedState
-    )
-    val camera = remember(raster) { PdfPageCamera(initialCamera) }
+    val camera = remember(raster) {
+        PdfPageCamera(initialPdfPageCamera(isZoomEnabled, isVerticalScroll, isScrollLocked, lockedState))
+    }
     val shouldPauseHighResTileRendering = pausePdfHighResTiles(
         isScrolling, isVerticalScroll, motion, stroke,
     )
@@ -277,71 +260,20 @@ internal fun PdfPageComposable(
     )
 
     val effectiveScale = if (isZoomEnabled && !isVerticalScroll) camera.scale else externalScale
-    val effectiveOffset = if (isZoomEnabled && !isVerticalScroll) camera.offset else Offset.Zero
 
     val isPdfPage = virtualPage == null || virtualPage is VirtualPage.PdfPage
     val pdfPageIndex = (virtualPage as? VirtualPage.PdfPage)?.pdfIndex ?: pageIndex
 
-    val currentVisualScale by rememberUpdatedState(visualScaleProvider)
-    val teardropPx = remember(density) {
-        derivedStateOf { with(density) { 24.dp.toPx() / currentVisualScale() } }
-    }
-
-
     val words = remember(raster) { PdfPageWordSelection() }
 
     val needsTilingNow = shouldRenderPdfHighResTiles(
-        effectiveScale = effectiveScale,
-        targetWidthPx = raster.actualBitmapWidthPx,
-        targetHeightPx = raster.actualBitmapHeightPx,
-        isVerticalScroll = isVerticalScroll,
-        isActivePage = isActivePage
+        effectiveScale, raster.actualBitmapWidthPx, raster.actualBitmapHeightPx, isVerticalScroll, isActivePage,
     )
-
     val canvasWidthPx = remember { mutableFloatStateOf(0f) }
     val canvasHeightPx = remember { mutableFloatStateOf(0f) }
-
-    val isDarkMode = activeTheme.isDark || activeTheme.id == "reverse"
-    // The reverse-color mode only has meaning for the PDF reverse theme. Keep a
-    // persisted mode inert while another theme is selected.
-    val effectiveReverseColorMode = if (activeTheme.id == "reverse") {
-        reverseColorMode
-    } else {
-        PdfReverseColorMode.RGB
-    }
-    val backgroundColor = remember(activeTheme, isVerticalScroll) {
-        if (activeTheme.id == "no_theme" || activeTheme.id == "system") {
-            if (isVerticalScroll) Color.White else Color.Black
-        } else if (activeTheme.id == "reverse") {
-            if (isVerticalScroll) Color.Black else Color.White
-        } else {
-            activeTheme.backgroundColor
-        }
-    }
-
-    val centeringOffsetXState = remember(raster) {
-        derivedStateOf { (canvasWidthPx.floatValue - raster.actualBitmapWidthPx) / 2f }
-    }
-    val centeringOffsetYState = remember(raster) {
-        derivedStateOf { (canvasHeightPx.floatValue - raster.actualBitmapHeightPx) / 2f }
-    }
-
-    val magnifierZoomFactor = 2.0f
-
-    val centeringOffsetX by centeringOffsetXState
-    val centeringOffsetY by centeringOffsetYState
-    val inputScale = if (isZoomEnabled && !isVerticalScroll) camera.scale else 1f
-    val inputOffset = if (isZoomEnabled && !isVerticalScroll) camera.offset else Offset.Zero
-
-    val contentToScreenCoordinates: (Offset) -> Offset = { contentOffset ->
-        pdfPageContentToScreenPoint(
-            content = contentOffset,
-            canvasWidth = canvasWidthPx.floatValue,
-            canvasHeight = canvasHeightPx.floatValue,
-            pageCentering = Offset(centeringOffsetX, centeringOffsetY),
-            cameraScale = inputScale,
-            cameraOffset = inputOffset,
-        )
+    val localCamera = camera.takeIf { isZoomEnabled && !isVerticalScroll }
+    val geometry = remember(raster, localCamera) {
+        PdfPageGeometry(canvasWidthPx, canvasHeightPx, raster, localCamera)
     }
 
     val bubbles = remember(raster) { PdfPageBubbles() }
@@ -350,8 +282,6 @@ internal fun PdfPageComposable(
         isBubbleZoomModeActive, onDetectBubbles, pdfDocumentItem, targetPageId, raster, isPdfPage,
         pdfPageIndex, camera, bubbles, canvasWidthPx, canvasHeightPx, coroutineScope,
     )
-
-    @Suppress("DEPRECATION") val clipboardManager = LocalClipboardManager.current
 
     val hasSelection = words.customMenuState != null || words.selectionCharRange.value != null
     if (hasSelection) {
@@ -368,522 +298,49 @@ internal fun PdfPageComposable(
         searchResultToHighlight, isScrolling, onSearchHighlightCenterCalculated, userHighlights,
         pdfDocumentItem, raster, isPdfPage, pdfPageIndex, camera, marks, effectiveScale,
     )
-    val imageScreenRects = marks.imageScreenRects
-    val placeholderRenderBitmap = rememberPdfReverseBitmap(
-        bitmap = placeholderBitmap,
-        mode = effectiveReverseColorMode,
-        protectedRects = if (excludeImages) imageScreenRects else emptyList(),
-        targetWidth = raster.actualBitmapWidthPx.takeIf { it > 0 } ?: placeholderBitmap?.width ?: 0,
-        targetHeight = raster.actualBitmapHeightPx.takeIf { it > 0 } ?: placeholderBitmap?.height ?: 0,
-    )
 
     PdfPageTileLifecycle(
         pageIndex, virtualPage, spreadCameraProvider, isScrolling, isVerticalScroll,
         visibleScreenRect, isVisible, isActivePage, isAutoScrollPlaying, pdfDocumentItem, raster,
-        isPdfPage, pdfPageIndex, effectiveScale, effectiveOffset, centeringOffsetX,
-        centeringOffsetY, canvasWidthPx, canvasHeightPx, needsTilingNow,
+        isPdfPage, pdfPageIndex, effectiveScale, geometry.inputOffset,
+        geometry.centeringOffsetXState.value, geometry.centeringOffsetYState.value,
+        canvasWidthPx, canvasHeightPx, needsTilingNow,
         shouldPauseHighResTileRendering,
     )
 
     BoxWithConstraints(
         modifier = modifier.pdfPageInput(
             pageIndex, onScaleChanged, onPreSingleTap, onSingleTap, selectionDismissal, onRichTextTap,
-            onLinkClicked, onInternalLinkClicked, onTwoFingerSwipe, isZoomEnabled, isScrolling,
+            actions.onLinkClicked, actions.onInternalLinkClicked, onTwoFingerSwipe, isZoomEnabled, isScrolling,
             isVerticalScroll, visualScaleProvider, onDoubleTap,
-            doubleTapReaderCoordinates, isEditMode,
-            drawingState, onDrawStart, onDraw, onDrawEnd, selectedTool, isScrollLocked,
-            isBubbleZoomModeActive, isStylusOnlyMode, stylusButtonHovering, isHighlighterSnapEnabled,
-            onNoteRequested, pdfDocumentItem, raster, isPdfPage, pdfPageIndex, camera, words, motion,
+            doubleTapReaderCoordinates, ink.isEditMode,
+            ink.drawingState, onDrawStart, onDraw, onDrawEnd, ink.selectedTool, isScrollLocked,
+            isBubbleZoomModeActive, ink.isStylusOnlyMode, ink.stylusButtonHovering, ink.isHighlighterSnapEnabled,
+            actions.onNoteRequested, pdfDocumentItem, raster, isPdfPage, pdfPageIndex, camera, words, motion,
             stroke, marks, bubbles, canvasWidthPx, canvasHeightPx, coroutineScope,
-            centeringOffsetXState, centeringOffsetYState, contentToScreenCoordinates, inputScale,
-            inputOffset,
+            geometry,
         ),
         contentAlignment = Alignment.Center
     ) {
         PdfPageCameraEffects(
-            pageIndex = pageIndex,
-            onScaleChanged = onScaleChanged,
-            externalScale = externalScale,
-            isZoomEnabled = isZoomEnabled,
-            zoomResetViewport = zoomResetViewport,
-            isVerticalScroll = isVerticalScroll,
-            isEditMode = isEditMode,
-            selectedTool = selectedTool,
-            richTextController = richTextController,
-            isScrollLocked = isScrollLocked,
-            lockedState = lockedState,
-            density = density,
-            camera = camera,
-            raster = raster,
+            pageIndex, onScaleChanged, externalScale, isZoomEnabled, zoomResetViewport, isVerticalScroll,
+            ink.isEditMode, ink.selectedTool, richTextController, isScrollLocked, lockedState, density, camera,
+            raster,
         )
         PdfPageSpeechEffect(
-            pageIndex = pageIndex,
-            virtualPage = virtualPage,
-            ttsHighlightData = ttsHighlightData,
-            lazyListState = lazyListState,
-            isVerticalScroll = isVerticalScroll,
-            onTtsHighlightCenterCalculated = onTtsHighlightCenterCalculated,
-            pdfDocumentItem = pdfDocumentItem,
-            camera = camera,
-            isPdfPage = isPdfPage,
-            pdfPageIndex = pdfPageIndex,
-            raster = raster,
+            pageIndex, virtualPage, ttsHighlightData, lazyListState, isVerticalScroll,
+            onTtsHighlightCenterCalculated, pdfDocumentItem, camera, isPdfPage, pdfPageIndex, raster,
         )
-        Box(modifier = Modifier
-            .fillMaxSize()
-            .clipToBounds()
-            .background(backgroundColor)) {
-            val currentContainerMaxWidth = this@BoxWithConstraints.maxWidth
-            val currentContainerMaxHeight = this@BoxWithConstraints.maxHeight
-
-            val containerWidthPx = with(density) { this@BoxWithConstraints.maxWidth.toPx() }
-            val containerHeightPx = with(density) { this@BoxWithConstraints.maxHeight.toPx() }
-
-            val centeringOffsetX = (containerWidthPx - raster.actualBitmapWidthPx) / 2f
-            val centeringOffsetY = (containerHeightPx - raster.actualBitmapHeightPx) / 2f
-
-            RenderPdfPageBitmap(
-                pageIndex = pageIndex,
-                virtualPage = virtualPage,
-                externalScale = externalScale,
-                isVerticalScroll = isVerticalScroll,
-                isVisible = isVisible,
-                pdfDocumentItem = pdfDocumentItem,
-                targetPageId = targetPageId,
-                raster = raster,
-                density = density,
-                context = context,
-                isPdfPage = isPdfPage,
-                pdfPageIndex = pdfPageIndex,
-                currentContainerMaxWidth = currentContainerMaxWidth,
-                currentContainerMaxHeight = currentContainerMaxHeight,
-            )
-            when {
-                raster.isLoadingPage -> {
-                    PdfLoadingPage(
-                        placeholderRenderBitmap,
-                    )
-                }
-
-                raster.pageErrorMessage != null -> {
-                    Text(
-                        text = raster.pageErrorMessage!!,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .align(Alignment.Center)
-                    )
-                }
-
-                raster.bitmapState != null && raster.actualBitmapWidthPx > 0 && raster.actualBitmapHeightPx > 0 -> {
-                    val staticData = rememberPdfStaticData(
-                        pageIndex, isScrolling, isVerticalScroll, activeTheme, activeTextureAlpha, excludeImages,
-                        raster, motion, marks, effectiveScale, isDarkMode, centeringOffsetX,
-                        centeringOffsetY, canvasWidthPx, canvasHeightPx, needsTilingNow,
-                        shouldPauseHighResTileRendering, effectiveReverseColorMode,
-                    )
-                    val selectionData = rememberPdfSelectionData(
-                        pageIndex, showAllTextHighlights, searchHighlightMode, customHighlightColors, raster,
-                        words, marks, isDarkMode, centeringOffsetX, centeringOffsetY,
-                    )
-
-                    val centeringPaddingEnd =
-                        with(density) { centeringOffsetX.coerceAtLeast(0f).toDp() }
-                    val centeringPaddingTop =
-                        with(density) { centeringOffsetY.coerceAtLeast(0f).toDp() }
-
-                    PdfPageRenderer(
-                        staticData = staticData,
-                        selectionData = selectionData,
-                        totalPages = totalPages,
-                        annotationsProvider = pageAnnotations,
-                        drawingState = drawingState,
-                        onCanvasSizeChanged = { w, h ->
-                            if (canvasWidthPx.floatValue != w || canvasHeightPx.floatValue != h) {
-                                canvasWidthPx.floatValue = w
-                                canvasHeightPx.floatValue = h
-                            }
-                        },
-                        scale = camera.scale,
-                        uiScale = effectiveScale,
-                        offset = camera.offset,
-                        startHandlePos = words.startHandleContentPosition.value,
-                        endHandlePos = words.endHandleContentPosition.value,
-                        teardropWidthPx = teardropPx.value,
-                        onHighlightAdd = onHighlightAdd,
-                        onHighlightUpdate = onHighlightUpdate,
-                        onHighlightDelete = onHighlightDelete,
-                        onTts = onTts,
-                        onNote = onNoteRequested,
-                        teardropHeightPx = teardropPx.value,
-                        activeDraggingHandle = words.activeDraggingHandle,
-                        showMagnifier = words.activeDraggingHandle != null,
-                        magnifierCenterTarget = words.activeDraggingHandle?.let(words::magnifierTarget) ?: Offset.Zero,
-                        magnifierZoomFactor = magnifierZoomFactor,
-                        menuState = words.customMenuState,
-                        onMenuDismiss = words::clear,
-                        onCopy = { textToCopy ->
-                            clipboardManager.setText(AnnotatedString(textToCopy))
-                            words.clear()
-                        },
-                        onAiDefine = { textToDefine ->
-                            onWordSelectedForAiDefinition(textToDefine.trim())
-                            words.clear()
-                        },
-                        onTranslate = { textToTranslate ->
-                            onTranslateText(textToTranslate.trim())
-                            words.clear()
-                        },
-                        onSearch = { textToSearch ->
-                            onSearchText(textToSearch.trim())
-                            words.clear()
-                        },
-                        onSelectAll = {
-                            words.customMenuState = null
-                            if (isPdfPage) coroutineScope.launch {
-                                words.selectAll(pdfDocumentItem, pdfPageIndex, raster)
-                            }
-                        },
-                        isBookmarked = isBookmarked,
-                        onBookmarkClick = onBookmarkClick,
-                        centeringPaddingTop = centeringPaddingTop,
-                        centeringPaddingEnd = centeringPaddingEnd,
-                        layoutCoordinates = motion.layoutCoordinates,
-                        contentToScreenCoordinates = contentToScreenCoordinates,
-                        density = density,
-                        isVerticalScroll = isVerticalScroll,
-                        showPageNumberOverlay = showPageNumberOverlay,
-                        isScrolling = isScrolling,
-                        isEditMode = isEditMode,
-                        selectedTool = selectedTool,
-                        eraserPosition = motion.eraserPosition,
-                        isStylusEraserOverride = motion.isStylusEraserOverride,
-                        activeToolThickness = activeToolThickness,
-                        eraserToolThickness = eraserToolThickness,
-                        richTextController = richTextController,
-                        textBoxes = textBoxes,
-                        selectedTextBoxId = selectedTextBoxId,
-                        onTextBoxChange = onTextBoxChange,
-                        onTextBoxSelect = onTextBoxSelect,
-                        onTextBoxMenuAction = onTextBoxMenuAction,
-                        textBoxState = textBoxState,
-                        onTextBoxDragStart = onTextBoxDragStart,
-                        onTextBoxDrag = onTextBoxDrag,
-                        onTextBoxDragEnd = onTextBoxDragEnd,
-                        onTextBoxDragCancel = onTextBoxDragCancel,
-                        onDragPageTurn = onDragPageTurn,
-                        draggingBoxId = draggingBoxId,
-                        onPaletteClick = onPaletteClick,
-                        isBubbleZoomModeActive = isBubbleZoomModeActive,
-                        isActivePage = isActivePage,
-                        isDetectingBubbles = bubbles.isDetectingBubbles,
-                        detectedBubbles = bubbles.detectedBubbles,
-                        animatingBubbleIndex = bubbles.animatingBubbleIndex,
-                        bubbleExpansionProgress = bubbles.bubbleExpansionProgress.value,
-                        expandedBubbleRender = bubbles.expandedBubbleRender
-                    )
-                }
-
-                else -> {
-                    Text(
-                        text = stringResource(R.string.error_unable_to_display_page, pageIndex + 1),
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .align(Alignment.Center)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun rememberPdfStaticData(
-    pageIndex: Int,
-    isScrolling: Boolean,
-    isVerticalScroll: Boolean,
-    activeTheme: ReaderTheme,
-    activeTextureAlpha: Float,
-    excludeImages: Boolean,
-    raster: PdfPageRaster,
-    motion: PdfPageMotion,
-    marks: PdfPageMarks,
-    effectiveScale: Float,
-    isDarkMode: Boolean,
-    centeringOffsetX: Float,
-    centeringOffsetY: Float,
-    canvasWidthPx: MutableFloatState,
-    canvasHeightPx: MutableFloatState,
-    needsTilingNow: Boolean,
-    shouldPauseHighResTileRendering: Boolean,
-    effectiveReverseColorMode: PdfReverseColorMode,
-): PageStaticData {
-    val context = LocalContext.current
-    val imageScreenRects = marks.imageScreenRects
-    val colorFilter = remember(activeTheme, effectiveReverseColorMode) {
-        when (activeTheme.id) {
-            "no_theme", "system" -> null
-            "reverse" if (effectiveReverseColorMode == PdfReverseColorMode.RGB) -> {
-                val colorMatrix = floatArrayOf(
-                    -1f,  0f,  0f,  0f, 255f,
-                    0f, -1f,  0f,  0f, 255f,
-                    0f,  0f, -1f,  0f, 255f,
-                    0f,  0f,  0f,  1f,   0f
-                )
-                ColorFilter.colorMatrix(ColorMatrix(colorMatrix))
-            }
-            // The Okular lightness/luma modes are baked into the page and tile
-            // bitmaps off the main thread. Applying the legacy theme matrix on
-            // top would erase hue/chroma and effectively transform twice.
-            "reverse" -> null
-            else -> {
-                val bgR = activeTheme.backgroundColor.red * 255f
-                val bgG = activeTheme.backgroundColor.green * 255f
-                val bgB = activeTheme.backgroundColor.blue * 255f
-
-                val fgR = activeTheme.textColor.red * 255f
-                val fgG = activeTheme.textColor.green * 255f
-                val fgB = activeTheme.textColor.blue * 255f
-
-                val dr = (bgR - fgR) / 255f
-                val dg = (bgG - fgG) / 255f
-                val db = (bgB - fgB) / 255f
-
-                val lumR = 0.2126f
-                val lumG = 0.7152f
-                val lumB = 0.0722f
-
-                val colorMatrix = floatArrayOf(
-                    dr * lumR, dr * lumG, dr * lumB, 0f, fgR,
-                    dg * lumR, dg * lumG, dg * lumB, 0f, fgG,
-                    db * lumR, db * lumG, db * lumB, 0f, fgB,
-                    0f, 0f, 0f, 1f, 0f
-                )
-                ColorFilter.colorMatrix(ColorMatrix(colorMatrix))
-            }
-        }
-    }
-    val textureBitmap = remember(activeTheme.textureId) {
-        loadReaderTextureBitmap(context, activeTheme.textureId)
-    }
-    val effectiveTextureAlpha = remember(activeTheme.textureId, activeTextureAlpha) {
-        if (activeTheme.textureId == null) 0f else activeTextureAlpha.coerceIn(0f, 1f)
-    }
-    val textureBlendMode = remember(activeTheme.textureId, activeTheme.isDark, activeTheme.id) {
-        if (activeTheme.isDark || activeTheme.id == "reverse") BlendMode.Screen else BlendMode.Multiply
-    }
-    val stableBitmapState = remember(raster.bitmapState) { StableHolder(raster.bitmapState) }
-    val stableTiles = remember(raster.tiles) { StableHolder(raster.tiles) }
-    val stableColorFilter = remember(colorFilter) { StableHolder(colorFilter) }
-    val stableImageRects = remember(imageScreenRects) { StableHolder(imageScreenRects) }
-    // Keep already-rendered tiles drawn during motion (pan/zoom/fling):
-    // only new renders pause. Hiding tiles on touch made the sharp
-    // region drop to low-res, unlike other readers.
-    val shouldDrawHighResTiles = shouldDrawPdfHighResTiles(needsTilingNow)
-    LaunchedEffect(shouldDrawHighResTiles, stableTiles.item.size, effectiveScale) {
-        if (needsTilingNow || stableTiles.item.isNotEmpty()) {
-            pdfZoomDiagnostic(
-                "page=$pageIndex tileVisibility draw=$shouldDrawHighResTiles " +
-                    "tiles=${stableTiles.item.size} scale=$effectiveScale " +
-                    "pause=$shouldPauseHighResTileRendering scrolling=$isScrolling " +
-                    "transforming=${motion.isTransforming} pageGesture=${motion.isPaginationPageGestureActive} " +
-                    "fling=${motion.paginationPanFlingJob != null} cooldown=${motion.isPageTileRenderIdleCooldownActive}"
-            )
-        }
-        if (stableTiles.item.isNotEmpty() && shouldDrawHighResTiles) {
-            PdfVerticalPerfLog.d(
-                "tile-display mode=${if (isVerticalScroll) "vertical" else "pagination"} page=$pageIndex " +
-                    "visible=$shouldDrawHighResTiles tiles=${stableTiles.item.size} pause=$shouldPauseHighResTileRendering " +
-                    "scale=${PdfVerticalPerfLog.f(effectiveScale)}"
-            )
-        }
-    }
-
-    return remember(
-        stableBitmapState,
-        stableTiles,
-        shouldDrawHighResTiles,
-        effectiveScale,
-        centeringOffsetX,
-        centeringOffsetY,
-        canvasWidthPx.floatValue,
-        canvasHeightPx.floatValue,
-        raster.actualBitmapWidthPx,
-        raster.actualBitmapHeightPx,
-        stableColorFilter,
-        isDarkMode,
-        excludeImages,
-        effectiveReverseColorMode,
-        stableImageRects,
-        textureBitmap,
-        effectiveTextureAlpha,
-        textureBlendMode
-    ) {
-        Timber.tag("PdfDrawPerf").v(
-            "STATIC DATA GENERATED: Scale=$effectiveScale, Tiles=${stableTiles.item.size}"
+        PdfPageContent(
+            pageIndex, totalPages, virtualPage, externalScale, showAllTextHighlights, searchHighlightMode,
+            isBookmarked, onBookmarkClick, placeholderBitmap, isScrolling, isVerticalScroll,
+            showPageNumberOverlay, visualScaleProvider, activeTheme, activeTextureAlpha, excludeImages,
+            reverseColorMode, pageAnnotations, richTextController, textBoxes, onTextBoxDragStart,
+            onTextBoxDrag, onTextBoxDragEnd, onTextBoxDragCancel, onDragPageTurn, draggingBoxId, isVisible,
+            isActivePage, isBubbleZoomModeActive, geometry, raster, camera, marks, words, motion, bubbles,
+            ink, actions, boxes, coroutineScope, targetPageId, pdfDocumentItem, isPdfPage, pdfPageIndex,
+            effectiveScale, needsTilingNow, shouldPauseHighResTileRendering,
         )
-        PageStaticData(
-            bitmap = stableBitmapState,
-            tiles = stableTiles,
-            shouldDrawHighResTiles = shouldDrawHighResTiles,
-            effectiveScale = effectiveScale,
-            centeringOffsetX = centeringOffsetX,
-            centeringOffsetY = centeringOffsetY,
-            canvasWidth = canvasWidthPx.floatValue,
-            canvasHeight = canvasHeightPx.floatValue,
-            targetWidth = raster.actualBitmapWidthPx,
-            targetHeight = raster.actualBitmapHeightPx,
-            colorFilter = stableColorFilter,
-            isDarkMode = isDarkMode,
-            excludeImages = excludeImages,
-            reverseColorMode = effectiveReverseColorMode,
-            imageRects = stableImageRects,
-            textureBitmap = StableHolder(textureBitmap),
-            textureAlpha = effectiveTextureAlpha,
-            textureBlendMode = textureBlendMode
-        )
-    }
-}
-
-@Composable
-private fun rememberPdfSelectionData(
-    pageIndex: Int,
-    showAllTextHighlights: Boolean,
-    searchHighlightMode: SearchHighlightMode,
-    customHighlightColors: Map<PdfHighlightColor, Color>,
-    raster: PdfPageRaster,
-    words: PdfPageWordSelection,
-    marks: PdfPageMarks,
-    isDarkMode: Boolean,
-    centeringOffsetX: Float,
-    centeringOffsetY: Float,
-): PageSelectionData {
-    val ttsHighlightColor = Color(0xFFFFECB3).copy(alpha = 0.4f)
-    val allTextPageHighlightRects = marks.allTextPageHighlightRects
-
-    val allTextPageHighlightColor = if (isDarkMode) {
-        Color(0xFFFFEB3B).copy(alpha = 0.4f)
-    } else {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0f)
-    }
-
-    val scrimColorForTextHighlight = if (isDarkMode) {
-        Color.Transparent
-    } else {
-        Color.Black.copy(alpha = 0.4f)
-    }
-
-    val selectionHighlightColor = Color(0x6633B5E5)
-    val mergedSelectionRects =
-        remember(words.selectedWordScreenRects) { mergeRectsIntoLines(words.selectedWordScreenRects) }
-    val mergedTtsHighlightRects =
-        remember(raster.highlightedTextScreenRects, centeringOffsetX, centeringOffsetY) {
-            mergeRectsIntoLines(raster.highlightedTextScreenRects)
-        }
-    val mergedAllTextPageHighlightRects =
-        remember(allTextPageHighlightRects, centeringOffsetX, centeringOffsetY) {
-            mergeRectsIntoLines(allTextPageHighlightRects)
-        }
-
-    val linkHighlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-    val pageLinks = marks.pageLinks
-    val userHighlightScreenRects = marks.userHighlightScreenRects
-    val mergedSearchFocusedRects = marks.searchFocusedRects
-    val mergedSearchAllRects = marks.searchAllRects
-    return remember(
-        pageLinks,
-        showAllTextHighlights,
-        raster.actualBitmapWidthPx,
-        raster.actualBitmapHeightPx,
-        mergedAllTextPageHighlightRects,
-        mergedTtsHighlightRects,
-        mergedSelectionRects,
-        centeringOffsetX,
-        centeringOffsetY,
-        linkHighlightColor,
-        scrimColorForTextHighlight,
-        allTextPageHighlightColor,
-        ttsHighlightColor,
-        selectionHighlightColor,
-        pageIndex,
-        mergedSearchFocusedRects,
-        mergedSearchAllRects,
-        searchHighlightMode,
-        userHighlightScreenRects,
-        customHighlightColors
-    ) {
-        PageSelectionData(
-            pageLinks = StableHolder(pageLinks),
-            showAllTextHighlights = showAllTextHighlights,
-            actualBitmapWidthPx = raster.actualBitmapWidthPx,
-            actualBitmapHeightPx = raster.actualBitmapHeightPx,
-            mergedAllTextPageHighlightRects = StableHolder(
-                mergedAllTextPageHighlightRects
-            ),
-            mergedTtsHighlightRects = StableHolder(mergedTtsHighlightRects),
-            mergedSelectionRects = StableHolder(mergedSelectionRects),
-            centeringOffsetX = centeringOffsetX,
-            centeringOffsetY = centeringOffsetY,
-            linkHighlightColor = linkHighlightColor,
-            scrimColorForTextHighlight = scrimColorForTextHighlight,
-            allTextPageHighlightColor = allTextPageHighlightColor,
-            ttsHighlightColor = ttsHighlightColor,
-            selectionHighlightColor = selectionHighlightColor,
-            pageIndex = pageIndex,
-            mergedSearchFocusedRects = StableHolder(mergedSearchFocusedRects),
-            mergedSearchAllRects = StableHolder(mergedSearchAllRects),
-            searchHighlightMode = searchHighlightMode,
-            userHighlightScreenRects = StableHolder(userHighlightScreenRects),
-            customHighlightColors = StableHolder(customHighlightColors)
-        )
-    }
-}
-
-@Composable
-private fun PdfLoadingPage(
-    placeholderRenderBitmap: Bitmap?,
-) {
-    if (placeholderRenderBitmap != null && !placeholderRenderBitmap.isRecycled) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            if (!placeholderRenderBitmap.isRecycled) {
-                val canvasWidth = size.width
-                val canvasHeight = size.height
-                val bitmapWidth = placeholderRenderBitmap.width
-                val bitmapHeight = placeholderRenderBitmap.height
-
-                if (bitmapWidth <= 0 || bitmapHeight <= 0) return@Canvas
-
-                val canvasAspectRatio = canvasWidth / canvasHeight
-                val bitmapAspectRatio =
-                    bitmapWidth.toFloat() / bitmapHeight.toFloat()
-
-                val dstWidth: Float
-                val dstHeight: Float
-
-                if (bitmapAspectRatio > canvasAspectRatio) {
-                    dstWidth = canvasWidth
-                    dstHeight = dstWidth / bitmapAspectRatio
-                } else {
-                    dstHeight = canvasHeight
-                    dstWidth = dstHeight * bitmapAspectRatio
-                }
-
-                val dstOffset = Offset(
-                    x = (canvasWidth - dstWidth) / 2f,
-                    y = (canvasHeight - dstHeight) / 2f
-                )
-
-                drawImage(
-                    image = placeholderRenderBitmap.asImageBitmap(),
-                    dstOffset = IntOffset(
-                        dstOffset.x.roundToInt(), dstOffset.y.roundToInt()
-                    ),
-                    dstSize = IntSize(
-                        dstWidth.roundToInt(), dstHeight.roundToInt()
-                    )
-                )
-            }
-        }
     }
 }
 
@@ -1183,11 +640,7 @@ private fun Modifier.pdfPageInput(
     canvasWidthPx: MutableFloatState,
     canvasHeightPx: MutableFloatState,
     coroutineScope: CoroutineScope,
-    centeringOffsetXState: State<Float>,
-    centeringOffsetYState: State<Float>,
-    contentToScreenCoordinates: (Offset) -> Offset,
-    inputScale: Float,
-    inputOffset: Offset,
+    geometry: PdfPageGeometry,
 ): Modifier {
     val context = LocalContext.current
     val viewConfiguration = LocalViewConfiguration.current
@@ -1199,16 +652,6 @@ private fun Modifier.pdfPageInput(
     val bubbleTapSlopPx = with(density) { 18.dp.toPx() }
     val pageLinks = marks.pageLinks
     val userHighlightScreenRects = marks.userHighlightScreenRects
-    val screenToContentCoordinates: (Offset) -> Offset = { screenOffset ->
-        pdfPageScreenToContentPoint(
-            screen = screenOffset,
-            canvasWidth = canvasWidthPx.floatValue,
-            canvasHeight = canvasHeightPx.floatValue,
-            pageCentering = Offset(centeringOffsetXState.value, centeringOffsetYState.value),
-            cameraScale = inputScale,
-            cameraOffset = inputOffset,
-        )
-    }
     return this
         .onGloballyPositioned { motion.layoutCoordinates = it }
         .pdfSelectionInput(
@@ -1227,12 +670,12 @@ private fun Modifier.pdfPageInput(
             handleTouchWidthPxState = handleTouchPx,
             handleTouchHeightPxState = handleTouchPx,
             words = words,
-            centeringOffsetXState = centeringOffsetXState,
-            centeringOffsetYState = centeringOffsetYState,
-            inputScale = inputScale,
-            inputOffset = inputOffset,
-            screenToContentCoordinates = screenToContentCoordinates,
-            contentToScreenCoordinates = contentToScreenCoordinates,
+            centeringOffsetXState = geometry.centeringOffsetXState,
+            centeringOffsetYState = geometry.centeringOffsetYState,
+            inputScale = geometry.inputScale,
+            inputOffset = geometry.inputOffset,
+            screenToContentCoordinates = geometry::screenToContent,
+            contentToScreenCoordinates = geometry::contentToScreen,
         )
         .pdfTapInput(
             pageIndex = pageIndex,
@@ -1260,11 +703,11 @@ private fun Modifier.pdfPageInput(
             onPreSingleTap = onPreSingleTap,
             onDoubleTap = onDoubleTap,
             pdfPageIndex = if (isPdfPage) pdfPageIndex else null,
-            centeringOffsetXState = centeringOffsetXState,
-            centeringOffsetYState = centeringOffsetYState,
+            centeringOffsetXState = geometry.centeringOffsetXState,
+            centeringOffsetYState = geometry.centeringOffsetYState,
             words = words,
-            inputScale = inputScale,
-            screenToContentCoordinates = screenToContentCoordinates,
+            inputScale = geometry.inputScale,
+            screenToContentCoordinates = geometry::screenToContent,
             bubbles = bubbles,
             isBubbleZoomModeActive = isBubbleZoomModeActive,
             bubbleTapSlopPx = bubbleTapSlopPx,
@@ -1304,7 +747,7 @@ private fun Modifier.pdfPageInput(
             motion = motion,
             stroke = stroke,
             isScrolling = isScrolling,
-            screenToContentCoordinates = screenToContentCoordinates,
+            screenToContentCoordinates = geometry::screenToContent,
             raster = raster,
         )
 }
