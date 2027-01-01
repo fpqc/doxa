@@ -1841,32 +1841,3 @@ internal fun PdfPageRenderer(
         }
     }
 }
-
-internal fun getNativePointer(obj: Any): Long {
-    val priorityFields = listOf("pagePtr", "mNativePage", "page")
-
-    for (name in priorityFields) {
-        try {
-            val field = obj.javaClass.getDeclaredField(name)
-            field.isAccessible = true
-            val value = field.get(obj)
-            if (value is Long && value != 0L) return value
-            if (value != null && value !is Long) {
-                val nestedPtr = getNativePointer(value)
-                if (nestedPtr != 0L) return nestedPtr
-            }
-        } catch (_: Exception) {}
-    }
-
-    try {
-        for (field in obj.javaClass.declaredFields) {
-            if (field.type == Long::class.java || field.type == Long::class.javaPrimitiveType) {
-                field.isAccessible = true
-                val value = field.get(obj) as Long
-                if (value > 0xFFFFFFFFL) return value
-            }
-        }
-    } catch (_: Exception) {}
-
-    return 0L
-}

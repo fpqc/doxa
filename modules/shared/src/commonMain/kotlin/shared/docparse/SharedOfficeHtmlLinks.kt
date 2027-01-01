@@ -5,10 +5,10 @@ package io.github.fpqc.doxa.shared.docparse
  *
  * Both DOCX engines turn a Word table of contents into `href="#_Toc..."` links, but
  * office_oxide renders internal `w:hyperlink w:anchor` targets without ever parsing
- * `w:bookmarkStart`, so its HTML links nowhere. Mammoth and [SharedDocxDocumentParser]
- * define the destination as `<a id="_Toc...">`, so a render whose links outnumber its
- * anchors is a render whose TOC cannot work. The platform loaders gate on this the same
- * way they already gate on dropped images, and the gate disappears once office_oxide
+ * `w:bookmarkStart`, so its HTML links nowhere. Mammoth defines the destination
+ * as `<a id="_Toc...">`, so a render whose links outnumber its
+ * anchors is a render whose TOC cannot work. The Android importer gates on this the same
+ * way it already gates on dropped images, and the gate disappears once office_oxide
  * emits bookmark ids upstream.
  */
 object SharedOfficeHtmlLinks {

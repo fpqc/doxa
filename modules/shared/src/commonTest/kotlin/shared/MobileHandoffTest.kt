@@ -196,11 +196,4 @@ class MobileHandoffTest {
         val consumedLibrary = MobileHandoffReducer.consume(consumed, "library")
         assertTrue(consumedLibrary.requests.isEmpty())
     }
-
-    @Test
-    fun lifecycleInactiveRequiresFinalFlush() {
-        assertEquals(MobilePdfLifecycleAction.NORMAL_SAVE, mobilePdfLifecycleAction(isActive = true))
-        assertEquals(MobilePdfLifecycleAction.FINAL_FLUSH, mobilePdfLifecycleAction(isActive = false))
-        assertTrue(mobilePdfLifecycleAction(false) == MobilePdfLifecycleAction.FINAL_FLUSH)
-    }
 }

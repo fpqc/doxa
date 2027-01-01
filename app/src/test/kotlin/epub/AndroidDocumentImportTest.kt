@@ -4,6 +4,8 @@ import io.github.fpqc.doxa.FileType
 import io.github.fpqc.doxa.shared.parseSharedDocumentXmlMetadata
 import io.github.fpqc.doxa.shared.sharedDocumentMetadataArchivePath
 import kotlinx.coroutines.test.runTest
+import org.jsoup.Jsoup
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -12,6 +14,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -46,6 +49,7 @@ class AndroidDocumentImportTest {
                     <office:text>
                       <text:h text:outline-level="1">ODT Heading</text:h>
                       <text:p>Hello from ODT.</text:p>
+                      <text:list><text:list-item><text:p>First item</text:p></text:list-item></text:list>
                     </office:text>
                   </office:body>
                 </office:document-content>
@@ -71,6 +75,8 @@ class AndroidDocumentImportTest {
         val text = book.chapters.single().plainTextContent
         assertTrue(text.contains("ODT Heading"))
         assertTrue(text.contains("Hello from ODT."))
+        val html = File(book.extractionBasePath, book.chapters.single().htmlFilePath).readText()
+        assertEquals("First item", Jsoup.parse(html).select("ul li").text())
     }
 
     @Test
@@ -86,13 +92,15 @@ class AndroidDocumentImportTest {
               <body>
                 <section>
                   <title><p>First Section</p></title>
-                  <p>Hello from FB2.</p>
+                  <p>Hello from <strong>FB2</strong>.</p>
+                  <image l:href="#illustration.png"/>
                 </section>
                 <section>
                   <title><p>Second Section</p></title>
                   <p>Another paragraph.</p>
                 </section>
               </body>
+              <binary id="illustration.png" content-type="image/png">AQID</binary>
             </FictionBook>
         """.trimIndent()
         val book = xml.byteInputStream().use {
@@ -105,6 +113,11 @@ class AndroidDocumentImportTest {
         assertEquals(listOf("First Section", "Second Section"), book.chapters.map { it.title })
         assertTrue(book.chapters.first().plainTextContent.contains("Hello from FB2."))
         assertTrue(book.chapters.last().plainTextContent.contains("Another paragraph."))
+        val first = Jsoup.parse(File(book.extractionBasePath, book.chapters.first().htmlFilePath).readText())
+        assertEquals("FB2", first.select("b").text())
+        val image = first.select("img").single().attr("src")
+        assertEquals(book.images.single().absPath, image)
+        assertArrayEquals(byteArrayOf(1, 2, 3), File(book.extractionBasePath, image).readBytes())
     }
 
     private fun ZipOutputStream.text(path: String, value: String) {
