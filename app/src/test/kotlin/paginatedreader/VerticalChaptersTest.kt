@@ -2,13 +2,16 @@ package io.github.fpqc.doxa.paginatedreader
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -24,6 +27,42 @@ class VerticalChaptersTest {
         mutableStateOf(null),
         mutableStateOf(NativeVerticalScrollIndex(emptyList()))
     )
+
+    @Test fun repeatedLocatorsReuseTheDisplayedIndexButNeverAReplacedPlaceholder() {
+        val displayed = NativeVerticalScrollIndex.fromChapters(placeholders)
+        assertSame(displayed.items, displayed.itemsFor(placeholders))
+
+        val loaded = placeholders.map { it.copy(isLoaded = true) }
+        assertEquals(NativeVerticalFlowItemKind.EMPTY_CHAPTER, displayed.itemsFor(loaded).first().kind)
+        assertEquals(NativeVerticalFlowItemKind.UNLOADED_CHAPTER, displayed.items.first().kind)
+        val replacement = NativeVerticalScrollIndex.fromChapters(loaded)
+        assertSame(replacement.items, replacement.itemsFor(loaded))
+    }
+
+    @Test fun warmupResumesWhenScrollingStopsWithoutAdvancingTheClock() = runTest {
+        val scrolling = mutableStateOf(true)
+        val list = mockk<LazyListState> {
+            every { firstVisibleItemIndex } returns 0
+            every { isScrollInProgress } answers { scrolling.value }
+            every { layoutInfo.visibleItemsInfo } returns emptyList()
+        }
+        val chapters = VerticalChapters(
+            paginator, list, placeholders, mutableStateOf(placeholders),
+            mutableStateOf(NativeVerticalScrollIndex.fromChapters(placeholders))
+        )
+        coEvery { paginator.getFlowBlocksForSpineItem(any()) } returns emptyList()
+        chapters.didInitialScroll = true
+        backgroundScope.launch { chapters.warmUp() }
+        testScheduler.runCurrent()
+        coVerify(exactly = 1) { paginator.getFlowBlocksForSpineItem(0) }
+        coVerify(exactly = 0) { paginator.getFlowBlocksForSpineItem(1) }
+        scrolling.value = false
+        Snapshot.sendApplyNotifications()
+        testScheduler.runCurrent()
+        coVerify(exactly = 1) { paginator.getFlowBlocksForSpineItem(1) }
+        // Idle prefetch still leaves a breather after each neighbour.
+        coVerify(exactly = 0) { paginator.getFlowBlocksForSpineItem(2) }
+    }
 
     @Test fun openingKeepsAnEarlierLocatorLoadAndStartsAtTheRequestedChapter() = runTest {
         coEvery { paginator.getFlowBlocksForSpineItem(any()) } returns emptyList()

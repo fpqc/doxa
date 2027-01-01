@@ -43,8 +43,9 @@ internal fun rememberVerticalChapters(
     val chapters = remember(paginator) { mutableStateOf<List<NativeVerticalFlowChapter>?>(null) }
     // A load can complete before LazyColumn sees the replacement. Compensate
     // against the index used by the last composition, never the next one.
-    val index = rememberUpdatedState(remember(chapters.value) {
-        NativeVerticalScrollIndex(buildNativeVerticalFlowItems(chapters.value.orEmpty()))
+    val snapshot = chapters.value.orEmpty()
+    val index = rememberUpdatedState(remember(paginator, snapshot) {
+        NativeVerticalScrollIndex.fromChapters(snapshot)
     })
     return remember(paginator, listState) {
         VerticalChapters(paginator, listState, placeholders, chapters, index)
@@ -97,10 +98,8 @@ internal class VerticalChapters(
                 )
                 warmupOrder.forEachIndexed { priority, chapterIndex ->
                     if (!currentCoroutineContext().isActive) return@collectLatest
-                    if (priority > 0) {
-                        while (currentCoroutineContext().isActive && listState.isScrollInProgress) {
-                            delay(80L)
-                        }
+                    if (priority > 0 && listState.isScrollInProgress) {
+                        snapshotFlow { listState.isScrollInProgress }.first { !it }
                     }
                     loadChapter(chapterIndex, reason = if (priority == 0) "visible" else "visible_prefetch_$priority")
                     if (priority > 0) delay(48L)

@@ -550,7 +550,7 @@ internal fun NativeVerticalReaderScreen(
                 withFrameNanos { }
             }
             val chapters = flow.chapters ?: return false
-            val currentFlowItems = buildNativeVerticalFlowItems(chapters)
+            val currentFlowItems = flow.scrollIndex.itemsFor(chapters)
             val targetIndex = findNativeVerticalFlowItemIndexForLocator(
                 items = currentFlowItems,
                 chapters = chapters,

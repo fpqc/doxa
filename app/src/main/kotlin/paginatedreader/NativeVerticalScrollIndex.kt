@@ -7,7 +7,23 @@ import kotlin.math.roundToInt
  * layout ticks and newly available page counts can all reuse its weights. The Android flow
  * emits each spine item as one contiguous run, including its leading zero-weight gap.
  */
-internal class NativeVerticalScrollIndex(val items: List<NativeVerticalFlowItem>) {
+internal class NativeVerticalScrollIndex private constructor(
+    val items: List<NativeVerticalFlowItem>,
+    private val source: List<NativeVerticalFlowChapter>?,
+) {
+    constructor(items: List<NativeVerticalFlowItem>) : this(items, null)
+
+    companion object {
+        fun fromChapters(chapters: List<NativeVerticalFlowChapter>) =
+            NativeVerticalScrollIndex(buildNativeVerticalFlowItems(chapters), chapters)
+    }
+
+    // A locator can arrive after a chapter load but before LazyColumn adopts the new index.
+    // Never resolve the new blocks against the previous placeholder positions.
+    fun itemsFor(chapters: List<NativeVerticalFlowChapter>): List<NativeVerticalFlowItem> =
+        if (source === chapters) items else buildNativeVerticalFlowItems(chapters)
+
+
     private val prefix = LongArray(items.size + 1)
     private val chapterStart = IntArray(items.size)
     private val chapterEnd = IntArray(items.size)
