@@ -926,12 +926,7 @@ internal fun EpubReaderHost(
         SpeakerSamplePlayer(context, scope)
     }
 
-    val isAutoScrollModeActiveState = remember { mutableStateOf(false) }
-    var isAutoScrollModeActive by isAutoScrollModeActiveState
-    val isAutoScrollPlayingState = remember { mutableStateOf(false) }
-    var isAutoScrollPlaying by isAutoScrollPlayingState
-    var isAutoScrollTempPaused by remember { mutableStateOf(false) }
-    val autoScrollResumeJob = remember { mutableStateOf<Job?>(null) }
+    val scrollSession = remember(scope, bookId) { EpubAutoScrollSession(scope) }
 
     LaunchedEffect(isNativeVerticalMode) {
         if (!isNativeVerticalMode) nativeVerticalLocation = null
@@ -957,26 +952,11 @@ internal fun EpubReaderHost(
         }
     }
 
-    fun triggerAutoScrollTempPause(durationMs: Long) {
-        if (!isAutoScrollModeActive || !isAutoScrollPlaying) return
-
-        autoScrollResumeJob.value?.cancel()
-
-        isAutoScrollTempPaused = true
-
-        autoScrollResumeJob.value = scope.launch {
-            delay(durationMs)
-            if (isActive && isAutoScrollModeActive && isAutoScrollPlaying) {
-                isAutoScrollTempPaused = false
-            }
-        }
-    }
-
-    LaunchedEffect(isNativeVerticalMode, isAutoScrollModeActive, isAutoScrollPlaying, autoScroll.autoScrollSpeed, isAutoScrollTempPaused) {
+    LaunchedEffect(isNativeVerticalMode, scrollSession, scrollSession.scrolling, autoScroll.autoScrollSpeed) {
         if (!isNativeVerticalMode) return@LaunchedEffect
-        while (isActive && isAutoScrollModeActive && isAutoScrollPlaying && !isAutoScrollTempPaused) {
+        while (isActive && scrollSession.scrolling) {
             if (nativeVerticalLocation?.isAtEnd == true) {
-                isAutoScrollPlaying = false
+                scrollSession.pause()
                 break
             }
             verticalScrollRequests.nativeVerticalScrollDeltaRequestId += 1L
@@ -1371,10 +1351,7 @@ internal fun EpubReaderHost(
     }
 
     fun startTts() {
-        if (isAutoScrollModeActive) {
-            isAutoScrollModeActive = false
-            isAutoScrollPlaying = false
-        }
+        scrollSession.stop()
         speechView = SpeechViewport.Attached
         enterSyncedReading()
         Timber.d("TTS button clicked: Starting TTS")
@@ -1474,10 +1451,7 @@ internal fun EpubReaderHost(
             }
         }
 
-        if (isAutoScrollModeActive) {
-            isAutoScrollModeActive = false
-            isAutoScrollPlaying = false
-        }
+        scrollSession.stop()
     }
 
     fun applySync(event: SyncEvent) {
@@ -1829,10 +1803,7 @@ internal fun EpubReaderHost(
             flush = ::flushInMemoryReadingPosition,
             saveSpeech = { reason -> saveActiveTtsPosition(reason) },
             locateSpeech = { queuePendingTtsLocate(TTS_LOCATE_REASON_LIFECYCLE_RESUME) },
-            cancelAutoScrollResume = {
-                autoScrollResumeJob.value?.cancel()
-                autoScrollResumeJob.value = null
-            }
+            cancelAutoScrollResume = scrollSession::stop
         )
     )
 
@@ -2418,15 +2389,14 @@ internal fun EpubReaderHost(
             paginatedPagerState.isScrollInProgress || paginatedPagerState.currentPage != bookPageToSpread(it)
         } == true
         when (selectMobileEpubReaderBackAction(
-            drawerState.isOpen, isAutoScrollModeActive, searchState.isSearchActive, pageOverviewOpen, away
+            drawerState.isOpen, scrollSession.active, searchState.isSearchActive, pageOverviewOpen, away
         )) {
             MobileEpubReaderBackAction.CLOSE_DRAWER -> scope.launch {
                 Timber.d("Back pressed: Closing drawer")
                 drawerState.close()
             }
             MobileEpubReaderBackAction.STOP_AUTO_SCROLL -> {
-                isAutoScrollModeActive = false
-                isAutoScrollPlaying = false
+                scrollSession.stop()
                 showBars = true
             }
             MobileEpubReaderBackAction.CLOSE_SEARCH -> {
@@ -3334,7 +3304,7 @@ internal fun EpubReaderHost(
                     }
                 }
 
-                if (isMusicianMode && isAutoScrollModeActive) {
+                if (isMusicianMode && scrollSession.active) {
                     EpubReaderMusicianAutoScrollOverlay(
                         scope = scope,
                         motionPolicy = motionPolicy,
@@ -3344,7 +3314,7 @@ internal fun EpubReaderHost(
                             verticalScrollRequests.nativeVerticalScrollDeltaRequest = delta
                         },
                         scrollToBoundary = { end -> requestNativeVerticalProgressScroll(if (end) 100f else 0f) },
-                        triggerAutoScrollTempPause = { triggerAutoScrollTempPause(it) }
+                        triggerAutoScrollTempPause = scrollSession::pauseTemporarily
                     )
                 }
 
@@ -3440,8 +3410,7 @@ internal fun EpubReaderHost(
                                         chapter, position, lastKnownLocator
                                     )
                                     landing.leave(lastKnownLocator)
-                                    isAutoScrollModeActive = false
-                                    isAutoScrollPlaying = false
+                                    scrollSession.stop()
                                     currentRenderMode = RenderMode.VERTICAL_SCROLL
                                     onRenderModeChange(RenderMode.VERTICAL_SCROLL)
                                 }
@@ -3473,17 +3442,14 @@ internal fun EpubReaderHost(
                             isNativeVerticalMode, book, paginatedPagerState.settledPage, ::spreadToBookPage,
                             isTwoPageSpread, ::currentNativeVerticalLocator, lastKnownLocator, currentChapterIndex
                         )
-                        autoScrollResumeJob.value?.cancel()
-                        isAutoScrollModeActive = false
-                        isAutoScrollPlaying = false
+                        scrollSession.stop()
                         showBars = false
                         rsvpPaginator = book
                         rsvpSession.updateSettings { loadRsvpSettings(context) }
                         rsvpSession.open(PaginatorRsvpSpineProvider(book), locator, chapter)
                     },
                     onStartAutoScroll = {
-                        isAutoScrollModeActive = true
-                        isAutoScrollPlaying = true
+                        scrollSession.start()
                         showBars = !isMusicianMode
                     },
                     searchFocusRequester = searchFocusRequester,
@@ -3639,7 +3605,7 @@ internal fun EpubReaderHost(
                         .padding(horizontal = 16.dp)
                 )
 
-                val isAutoScrollControlsVisible = isAutoScrollModeActive
+                val isAutoScrollControlsVisible = scrollSession.active
 
                 AnimatedVisibility(
                     visible = isAutoScrollControlsVisible,
@@ -3659,18 +3625,9 @@ internal fun EpubReaderHost(
                         .padding(horizontal = 16.dp)
                 ) {
                     AutoScrollControls(
-                        isPlaying = isAutoScrollPlaying,
-                        isTempPaused = isAutoScrollTempPaused,
-                        onPlayPauseToggle = {
-                            if (isAutoScrollPlaying) {
-                                isAutoScrollPlaying = false
-                                isAutoScrollTempPaused = false
-                                autoScrollResumeJob.value?.cancel()
-                            } else {
-                                isAutoScrollPlaying = true
-                                isAutoScrollTempPaused = false
-                            }
-                        },
+                        isPlaying = scrollSession.playing,
+                        isTempPaused = scrollSession.temporarilyPaused,
+                        onPlayPauseToggle = scrollSession::toggle,
                         speed = autoScroll.autoScrollSpeed,
                         minSpeed = autoScroll.autoScrollMinSpeed,
                         maxSpeed = autoScroll.autoScrollMaxSpeed,
@@ -3708,8 +3665,7 @@ internal fun EpubReaderHost(
                             }
                         },
                         onClose = {
-                            isAutoScrollModeActive = false
-                            isAutoScrollPlaying = false
+                            scrollSession.stop()
                             showBars = true
                         },
                         isCollapsed = isAutoScrollCollapsed,
@@ -3733,9 +3689,7 @@ internal fun EpubReaderHost(
                         isLocalMode = autoScroll.isAutoScrollLocal,
                         onLocalModeToggle = autoScroll::onToggleAutoScrollMode,
                         onScrollToTop = {
-                            if (isAutoScrollPlaying) {
-                                triggerAutoScrollTempPause(1000L)
-                            }
+                            scrollSession.pauseTemporarily(1000L)
                             scope.launch {
                                 if (isNativeVerticalMode) {
                                     activeSection?.marker?.entry?.let { entry ->
