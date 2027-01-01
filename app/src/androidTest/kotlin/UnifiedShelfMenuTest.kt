@@ -15,7 +15,7 @@ class UnifiedShelfMenuTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private var addedTo: String? = null
 
-    private fun open(type: ShelfType, id: String) {
+    private fun show(type: ShelfType, id: String, selected: Boolean, onOpen: (Shelf) -> Unit = {}) {
         val shelf = Shelf(id, "Test shelf", type, emptyList())
         compose.setContent {
             MaterialTheme {
@@ -23,7 +23,7 @@ class UnifiedShelfMenuTest {
                     styleBooks = emptyList(),
                     modifier = Modifier,
                     shelves = listOf(shelf),
-                    selectedShelfId = id,
+                    selectedShelfId = id.takeIf { selected },
                     selectedBookIds = emptySet(),
                     downloadingBookIds = emptySet(),
                     usePdfFileNameAsDisplayName = false,
@@ -31,7 +31,7 @@ class UnifiedShelfMenuTest {
                     sortOrder = SortOrder.RECENT,
                     useListView = true,
                     onListViewChange = {},
-                    onShelfSelected = {},
+                    onShelfSelected = onOpen,
                     onBreadcrumbNavigate = {},
                     onSortOrderChange = {},
                     onRenameShelf = {},
@@ -42,6 +42,17 @@ class UnifiedShelfMenuTest {
                 )
             }
         }
+    }
+
+    @Test fun shelfRowOpensTheChosenShelf() {
+        var opened: String? = null
+        show(ShelfType.MANUAL, "manual", selected = false) { opened = it.id }
+        compose.onNodeWithText("Test shelf").performClick()
+        compose.runOnIdle { assertEquals("manual", opened) }
+    }
+
+    private fun open(type: ShelfType, id: String) {
+        show(type, id, selected = true)
         compose.onNodeWithTag("UnifiedShelfActions").performClick()
         compose.onNodeWithText(context.getString(R.string.style_apply_shelf)).assertIsDisplayed()
     }

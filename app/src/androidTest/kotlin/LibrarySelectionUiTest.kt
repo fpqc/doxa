@@ -30,6 +30,63 @@ class LibrarySelectionUiTest {
         }
     }
 
+    @Test fun shortcutsReportTheSelectedBookAndPinTheVisibleSet() {
+        val visible = listOf(one, two)
+        val projection = ReaderScreenState(rawLibraryFiles = visible, allRecentFiles = visible)
+        var state by mutableStateOf(ReaderScreenState(contextualActionItems = setOf(one)))
+        var info: String? = null
+        var create = false
+        compose.setContent {
+            MaterialTheme {
+                val selection = state.contextualActionItems.toList()
+                if (selection.isNotEmpty()) LibrarySelectionSheet(
+                    selected = selection, shelves = emptyList(), marks = emptyMap(),
+                    onFinish = { _, _ -> }, onShelf = {},
+                    onSelectAll = { state = replaceBookSelectionWithVisibleBooks(state, projection, visible) },
+                    onPin = { state = togglePinsForSelectedBooks(state, isHome = false) },
+                    onAddToShelf = {}, onTag = {},
+                    onInfo = selection.singleOrNull()?.let { book -> { info = book.bookId } },
+                    onSave = null, onShare = null, onExportAnnotations = null,
+                    inShelf = false, onDelete = {}, onCreateShelf = { create = true },
+                )
+            }
+        }
+        fun shortcut(label: String) {
+            compose.onNodeWithTag("LibraryShortcuts").performScrollToNode(hasText("More"))
+            compose.onNodeWithText("More").performClick()
+            compose.onNodeWithText(label).performScrollTo().performClick()
+        }
+        compose.onNodeWithText("New shelf").performClick()
+        shortcut("Book info")
+        shortcut("Select all")
+        compose.runOnIdle {
+            assertTrue(create)
+            assertEquals(one.bookId, info)
+            assertEquals(visible.toSet(), state.contextualActionItems)
+        }
+        shortcut("Pin / unpin")
+        compose.runOnIdle {
+            assertEquals(setOf(one.bookId, two.bookId), state.pinnedLibraryBookIds)
+            assertTrue(state.contextualActionItems.isEmpty())
+        }
+    }
+
+    @Test fun confirmingLocalDeletionRequiresAcknowledgement() {
+        var confirmed = emptyList<String>()
+        compose.setContent {
+            MaterialTheme {
+                LibraryDeletionWarning(selected, hasCloudCopies = false, dismiss = {}, confirm = {
+                    confirmed = selected.map { it.bookId }
+                })
+            }
+        }
+        val confirm = compose.onNodeWithText("Permanently delete")
+        confirm.assertIsNotEnabled()
+        compose.onNode(isToggleable()).performClick()
+        confirm.assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(listOf(one.bookId, two.bookId), confirmed) }
+    }
+
     @Test fun mixedTargetsAndHorizontalScrollingNeverExposeDelete() {
         show()
         compose.onNodeWithText("New shelf").assertIsDisplayed()
