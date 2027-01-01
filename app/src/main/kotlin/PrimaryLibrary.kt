@@ -796,10 +796,17 @@ internal class PrimaryLibrary(
 
     fun request(items:List<RecentFileItem>,openAfter: PendingReaderOpens.Request? = null,manual:Boolean=false,
                 original: TransferRequestScope = TransferRequestScope(manager)) {
-        if(items.isEmpty()) return
-        val connection = original.binding ?: run { ui.requireSignIn(); return }
+        if (items.isEmpty() || !original.current()) {
+            openAfter?.finishLookup()
+            return
+        }
+        val connection = original.binding ?: run {
+            openAfter?.finishLookup()
+            ui.requireSignIn()
+            return
+        }
         val id = connection.binding.libraryId
-        if (!original.current() || items.any { it.isAvailable } && !allowManagement()) return
+        if (items.any { it.isAvailable } && !allowManagement()) return
         if (openAfter != null) requestedOpen.await(items.single().bookId, openAfter)
         items.forEach(transfers::queue)
         launch(items.first().displayName) {

@@ -128,6 +128,37 @@ class PendingReaderOpensTest {
         assertSame(null, download.forBook("c"))
     }
 
+    @Test fun cancelledOrResetDownloadReleasesOnlyItsOwnRecoveryGate() {
+        val slot = PendingDownloadOpen()
+        for (activeId in listOf("a", null)) {
+            val tap = pending.begin()
+            slot.await("a", tap)
+            slot.clear("other")
+            assertTrue(pending.hasLiveLookup())
+            slot.clear(activeId)
+            assertFalse(pending.hasLiveLookup())
+            assertFalse(slot.consume(tap))
+            assertFalse(pending.startup.isCurrent())
+
+            slot.await("a", pending.begin())
+            val newer = pending.begin(textTab = "other")
+            slot.clear(activeId)
+            assertTrue(newer.isCurrent())
+            assertTrue(pending.hasLiveLookup())
+        }
+    }
+
+    @Test fun completionDuringSelectionDeclinesTheOpenAndReleasesTheRecoveryGate() {
+        val slot = PendingDownloadOpen()
+        val tap = pending.begin()
+        slot.await("a", tap)
+        val item = io.github.fpqc.doxa.data.RecentFileItem("a", null, FileType.PDF, "Title", 1L)
+        reader.value = active.copy(contextualActionItems = setOf(item))
+        assertFalse(slot.consume(tap))
+        assertFalse(pending.hasLiveLookup())
+        assertSame(null, slot.forBook("a"))
+    }
+
     @Test fun searchClaimRejectsReplacedHitsAndReopenedSessions() {
         val hit = SharedGlobalSearchHit("first", 0, ReaderLocator(chapterIndex = 1), "word", score = 1.0)
         val link = SharedLibrarySearchDeepLink("first", "word", hit)
