@@ -75,6 +75,8 @@ interface AndroidFolderMirrorStore {
     suspend fun syncLocalAnnotationsToFolder(bookId: String): Boolean
     suspend fun importAnnotationBundle(bookId: String, jsonString: String, lastModifiedTimestamp: Long? = null)
     suspend fun deleteFilesBySourceFolder(folderUriString: String)
+    /** A delayed scan or filter may retire only the folder copies it observed. */
+    suspend fun retireFolderBooks(folderUriString: String, expected: List<RecentFileItem>): List<String>
     suspend fun getFolderBooksNeedingTextMetadata(
         sourceFolderUri: String? = null,
         limit: Int = Int.MAX_VALUE,

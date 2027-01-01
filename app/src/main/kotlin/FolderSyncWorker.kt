@@ -441,7 +441,9 @@ class FolderSyncWorker(
 
             if (!metadataOnly && syncResult.removedBookIds.isNotEmpty()) {
                 Timber.tag("FolderSync").i("Cleaning up ${syncResult.removedBookIds.size} missing folder books.")
-                recentFilesRepository.deleteFilePermanently(syncResult.removedBookIds.toList())
+                recentFilesRepository.retireFolderBooks(
+                    folderUriString, syncResult.removedBookIds.mapNotNull { existingItemsMap[it] },
+                )
             }
 
             val booksForAnnotationSync = if (metadataOnly) {

@@ -13,6 +13,7 @@ import androidx.work.WorkInfo
 import io.github.fpqc.doxa.data.AndroidBookStore
 import io.github.fpqc.doxa.data.AndroidFolderMirrorStore
 import io.github.fpqc.doxa.data.LocalSyncUtils
+import io.github.fpqc.doxa.search.LibraryContentSearch
 import io.github.fpqc.doxa.shared.MAX_SYNCED_FOLDER_COUNT
 import io.github.fpqc.doxa.shared.SyncedFolderAddDecision
 import io.github.fpqc.doxa.shared.cloudFolderRootId
@@ -61,7 +62,7 @@ internal class LibraryFolders(
     private val state: MutableStateFlow<ReaderScreenState>,
     private val bookStore: AndroidBookStore,
     private val folderMirrorStore: AndroidFolderMirrorStore,
-    private val removals: LibraryRemovals,
+    private val search: LibraryContentSearch,
 ) {
     private val scanFeedback = FolderScanFeedback(state)
 
@@ -140,7 +141,7 @@ internal class LibraryFolders(
 
             val filesToRemove = bookStore.getFilesBySourceFolder(folder.uriString)
             folderMirrorStore.deleteFilesBySourceFolder(folder.uriString)
-            filesToRemove.forEach { removals.cleanupLocal(it.bookId) }
+            filesToRemove.forEach { search.remove(it.bookId) }
             try {
                 appContext.contentResolver.releasePersistableUriPermission(
                     folder.uriString.toUri(),
@@ -304,12 +305,10 @@ internal class LibraryFolders(
 
                 if (filesToRemove.isNotEmpty()) {
                     Timber.d("Removing ${filesToRemove.size} files that no longer match the filter for folder ${folder.name}")
-                    val idsToRemove = filesToRemove.map { it.bookId }
-
-                    idsToRemove.forEach { bookId ->
-                        removals.cleanupLocal(bookId)
-                    }
-                    bookStore.deleteFilePermanently(idsToRemove)
+                    val current = state.value.syncedFolders.firstOrNull { it.uriString == folder.uriString }
+                    if (current?.allowedFileTypes != sanitizedFilters) return@withContext
+                    val retired = folderMirrorStore.retireFolderBooks(folder.uriString, filesToRemove)
+                    retired.forEach { search.remove(it) }
                 }
             }
             triggerFolderSyncWorker(

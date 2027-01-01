@@ -409,7 +409,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     internal val removals = LibraryRemovals(appContext, appGraph, contentSearch, viewModelScope, _internalState)
     internal val folders = LibraryFolders(
-        appContext, prefs, viewModelScope, _internalState, bookStore, folderMirrorStore, removals,
+        appContext, prefs, viewModelScope, _internalState, bookStore, folderMirrorStore, contentSearch,
     )
     private val documents = ReaderDocuments(appContext, prefs, appGraph, intake, viewModelScope, _internalState)
     private val pendingOpens = documents.pending

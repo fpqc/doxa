@@ -40,6 +40,37 @@ class ReadingProgressDaoTest {
     }
 
     @Test
+    fun staleFolderCleanupPreservesReplacementRowsAndPrivateBytes() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val repository = RecentFilesRepository(context, db)
+        val directory = java.io.File(context.filesDir, "books").apply { mkdirs() }
+        val original = java.io.File.createTempFile("owned", ".epub", directory)
+        try {
+            original.writeText("replacement")
+            val root = "content://first"
+            val initial = listOf("same", "other-root", "moved", "changed", "detached").map { name ->
+                book().copy(bookId = "local_$name.epub", uriString = "$root/$name", sourceFolderUri = root)
+            }
+            books.insertOrUpdateFiles(initial)
+            val observed = repository.getFilesBySourceFolder(root)
+            val replacements = listOf(
+                initial[1].copy(sourceFolderUri = "content://second", uriString = "content://second/other-root"),
+                initial[2].copy(uriString = "$root/new-location"),
+                initial[3].copy(fileContentModifiedTimestamp = initial[3].fileContentModifiedTimestamp + 1),
+                initial[4].copy(uriString = Uri.fromFile(original).toString(), sourceFolderUri = null),
+            )
+            books.insertOrUpdateFiles(replacements + initial.first().copy(lastPage = 42))
+            val retired = repository.retireFolderBooks(root, observed)
+            assertNull(books.getFileByBookId(initial.first().bookId))
+            for (row in replacements) assertEquals(row, books.getFileByBookId(row.bookId))
+            assertEquals("replacement", original.readText())
+            assertEquals(listOf(initial.first().bookId), retired)
+        } finally {
+            original.delete()
+        }
+    }
+
+    @Test
     fun `reflow reconciliation remains stable across launches and restores missing files`() = runTest {
         val files = kotlin.io.path.createTempDirectory("reflow-repair").toFile()
         try {

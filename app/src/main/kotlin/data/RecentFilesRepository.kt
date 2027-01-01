@@ -681,6 +681,39 @@ class RecentFilesRepository(
         }
     }
 
+    override suspend fun retireFolderBooks(
+        folderUriString: String,
+        expected: List<RecentFileItem>,
+    ): List<String> = withContext(Dispatchers.IO) {
+        // Folder IDs derive from relative paths. Another folder can own that ID by scan end.
+        val retired = mutableListOf<String>()
+        for (batch in expected.chunked(64)) {
+            val removed = database.withTransaction {
+                val matches = batch.mapNotNull { seen ->
+                    if (seen.sourceFolderUri != folderUriString) return@mapNotNull null
+                    recentFileDao.getFileByBookId(seen.bookId)?.takeIf { current ->
+                        !current.isDeleted && current.sourceFolderUri == folderUriString &&
+                            current.uriString == seen.uriString && current.type == seen.type &&
+                            current.fileSize == seen.fileSize &&
+                            current.fileContentModifiedTimestamp == seen.fileContentModifiedTimestamp
+                    }
+                }
+                if (matches.isNotEmpty()) recentFileDao.deleteFilePermanently(matches.map { it.bookId })
+                matches
+            }
+            // Never unlink source bytes. Exclude replacements published after the row commit
+            // while clearing the ID-keyed sidecars. Bound the time other writers must wait.
+            if (removed.isNotEmpty()) database.withTransaction {
+                for (item in removed) {
+                    if (recentFileDao.getFileByBookId(item.bookId) != null) continue
+                    cleanupLocalBookArtifacts(item, "retired folder row")
+                    retired.add(item.bookId)
+                }
+            }
+        }
+        retired
+    }
+
     override suspend fun deleteFilesBySourceFolder(folderUriString: String) = withContext(Dispatchers.IO) {
         val start = ReaderPerfLog.nowNanos()
         val filesToRemove = recentFileDao.getFilesBySourceFolder(folderUriString)
