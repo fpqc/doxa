@@ -5212,8 +5212,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             try {
                 val item = bookStore.getFileByBookId(bookId) ?: return@launch
                 val cloud = sftp?.client
-                val original = cloud?.original(item)
-                val change = edit ?: original
+                // Cloud edits already capture the original on IO. Only a restore needs it here.
+                val change = edit ?: cloud?.let { withContext(Dispatchers.IO) { it.original(item) } }
                 val cover = edit?.coverImageUri?.let { source ->
                     withContext(Dispatchers.IO) {
                         val bytes = requireNotNull(appContext.contentResolver.openInputStream(source.toUri()))
