@@ -4041,17 +4041,12 @@ private fun PdfViewerDocumentSetup(
     val bubbleZoomDownloadProgress = setup.bubbleZoomDownloadProgress
     val annotationSettingsRepo = setup.annotationSettingsRepo
     val toolSettings = setup.toolSettings
-    val tabStateMap = setup.tabStateMap
     var displayMode by setup.displayMode
     var currentActiveOffset by setup.currentActiveOffset
     var currentActiveScale by setup.currentActiveScale
     var isScrollLocked by setup.isScrollLocked
     var lockedState by setup.lockedState
-    var pdfFirstPageStandaloneInSpread by setup.pdfFirstPageStandaloneInSpread
-    var pdfPageSpreadMode by setup.pdfPageSpreadMode
-    var pendingPaginationSpreadRestorePage by setup.pendingPaginationSpreadRestorePage
     val mount = setup.mount
-    var pendingRestorePage by mount.pendingPage
     var showBars by setup.showBars
     var isTopToolbarEnabled by setup.isTopToolbarEnabled
     var isBottomToolbarEnabled by setup.isBottomToolbarEnabled
@@ -4470,297 +4465,18 @@ private fun PdfViewerDocumentSetup(
         )
         else null
     }
-    var pdfDocument by remember(mount) { mutableStateOf<ReaderDocument?>(null) }
-    var totalPages by remember(mount) { mutableIntStateOf(0) }
     var currentPageScale by remember { mutableFloatStateOf(1f) }
     val textBoxes = remember { mutableStateListOf<PdfTextBox>() }
     var selectedTextBoxId by mount.selectedBox
     val userHighlights = remember { mutableStateListOf<PdfUserHighlight>() }
     val drawingState = remember { PdfDrawingState() }
     val pdfiumCore = remember { PdfiumCoreProvider.coreOrNull }
-    val verticalReaderState = rememberVerticalPdfReaderState()
-    var virtualPages by remember(mount) { mutableStateOf<List<VirtualPage>>(emptyList()) }
     var loadedPageLayoutBookId by remember { mutableStateOf<String?>(null) }
     var pageLayoutMutationVersion by remember(currentBookId) { mutableLongStateOf(0L) }
-    val totalDisplayPages by remember(mount, virtualPages, totalPages) {
-        derivedStateOf { if (virtualPages.isNotEmpty()) virtualPages.size else totalPages }
-    }
-    val resolvedSpread = pdfPageSpreadMode.forReaderWindow()
-    val pdfSpreadSettings = remember(resolvedSpread, pdfFirstPageStandaloneInSpread) {
-        ReaderSettings(
-            pageSpreadMode = resolvedSpread,
-            pdfFirstPageStandaloneInSpread = pdfFirstPageStandaloneInSpread
-        )
-    }
-    val paginationSpreadStarts = remember(
-        totalDisplayPages,
-        pdfSpreadSettings.pageSpreadMode,
-        pdfSpreadSettings.pdfFirstPageStandaloneInSpread
-    ) {
-        PdfSpreadLayout.spreadStartPageIndices(totalDisplayPages, pdfSpreadSettings)
-    }
-    val paginationPagerPageCount by remember(
-        displayMode,
-        totalDisplayPages,
-        paginationSpreadStarts,
-        pdfSpreadSettings.pageSpreadMode
-    ) {
-        derivedStateOf {
-            if (displayMode == DisplayMode.PAGINATION && PdfSpreadLayout.isTwoPageSpreadEnabled(pdfSpreadSettings)) {
-                paginationSpreadStarts.size.coerceAtLeast(1)
-            } else {
-                totalDisplayPages
-            }
-        }
-    }
-    val pagerState = rememberPdfSpreadPager(
-        activeDocumentRenderKey, pdfSpreadSettings, paginationSpreadStarts,
-        paginationPagerPageCount, displayMode == DisplayMode.PAGINATION && initialScrollDone,
+
+    PdfDocumentNavigation(
+        surfaceState, setup, bookId, activeDocumentRenderKey, isBubbleZoomModeActive,
     )
-
-    fun paginationDisplayPageForPagerPage(pagerPage: Int): Int {
-        if (!PdfSpreadLayout.isTwoPageSpreadEnabled(pdfSpreadSettings)) {
-            return pagerPage.coerceIn(0, (totalDisplayPages - 1).coerceAtLeast(0))
-        }
-        return paginationSpreadStarts
-            .getOrElse(pagerPage.coerceIn(0, (paginationSpreadStarts.size - 1).coerceAtLeast(0))) { 0 }
-    }
-
-    fun paginationPagerPageForDisplayPage(displayPage: Int): Int {
-        if (!PdfSpreadLayout.isTwoPageSpreadEnabled(pdfSpreadSettings)) {
-            return displayPage.coerceIn(0, (paginationPagerPageCount - 1).coerceAtLeast(0))
-        }
-        val normalizedPage = PdfSpreadLayout.normalizePageIndex(displayPage, totalDisplayPages, pdfSpreadSettings)
-        val spreadIndex = paginationSpreadStarts.indexOf(normalizedPage)
-        return spreadIndex.coerceAtLeast(0).coerceIn(0, (paginationPagerPageCount - 1).coerceAtLeast(0))
-    }
-
-    suspend fun scrollPaginationToDisplayPage(displayPage: Int) {
-        pagerState.scrollToPage(paginationPagerPageForDisplayPage(displayPage))
-    }
-
-    suspend fun animatePaginationToDisplayPage(displayPage: Int) {
-        pagerState.animateScrollToPage(paginationPagerPageForDisplayPage(displayPage))
-    }
-
-    fun currentPaginationDisplayPage(): Int {
-        val pagerPage = authoritativePdfPaginationPageIndex(
-            currentPageIndex = pagerState.currentPage,
-            settledPageIndex = pagerState.settledPage,
-            isScrollInProgress = pagerState.isScrollInProgress,
-        ) ?: pagerState.currentPage
-        return paginationDisplayPageForPagerPage(pagerPage)
-    }
-
-    val currentPage by remember(
-        displayMode,
-        totalDisplayPages,
-        paginationPagerPageCount,
-        paginationSpreadStarts,
-        pdfSpreadSettings.pageSpreadMode,
-        pdfSpreadSettings.pdfFirstPageStandaloneInSpread
-    ) {
-        derivedStateOf {
-            when (displayMode) {
-                DisplayMode.PAGINATION -> currentPaginationDisplayPage()
-                DisplayMode.VERTICAL_SCROLL -> verticalReaderState.currentPage
-            }
-        }
-    }
-
-    LaunchedEffect(
-        pendingPaginationSpreadRestorePage,
-        pdfSpreadSettings.pageSpreadMode,
-        pdfSpreadSettings.pdfFirstPageStandaloneInSpread,
-        totalDisplayPages,
-        displayMode
-    ) {
-        val targetPage = pendingPaginationSpreadRestorePage ?: return@LaunchedEffect
-        if (displayMode == DisplayMode.PAGINATION && totalDisplayPages > 0) {
-            scrollPaginationToDisplayPage(targetPage)
-        }
-        pendingPaginationSpreadRestorePage = null
-    }
-    var isDocumentReady by mount.ready
-
-    suspend fun renderSpeechBubblePrefetchBitmap(
-        document: ReaderDocument,
-        sourcePageIndex: Int
-    ): Bitmap? = withContext(Dispatchers.IO) {
-        document.openPage(sourcePageIndex)?.use { page ->
-            val pageWidth = page.getPageWidthPoint()
-            val pageHeight = page.getPageHeightPoint()
-            if (pageWidth <= 0 || pageHeight <= 0) {
-                return@withContext null
-            }
-
-            val longEdge = max(pageWidth, pageHeight).toFloat()
-            val targetLongEdge = when (document) {
-                is PdfDocumentWrapper -> 1600f.coerceAtLeast(longEdge)
-                else -> min(longEdge, 1600f)
-            }
-            val renderScale = (targetLongEdge / longEdge).coerceAtLeast(1f)
-            val renderWidth = (pageWidth * renderScale).roundToInt().coerceAtLeast(1)
-            val renderHeight = (pageHeight * renderScale).roundToInt().coerceAtLeast(1)
-            val renderBitmap = createBitmap(renderWidth, renderHeight)
-
-            try {
-                page.renderPageBitmap(
-                    bitmap = renderBitmap,
-                    startX = 0,
-                    startY = 0,
-                    drawSizeX = renderWidth,
-                    drawSizeY = renderHeight,
-                    renderAnnot = true
-                )
-                renderBitmap
-            } catch (t: Throwable) {
-                renderBitmap.recycle()
-                Timber.tag("BubbleZoom").w(t, "Failed to render bubble prefetch bitmap for page $sourcePageIndex")
-                null
-            }
-        }
-    }
-
-    fun buildSpeechBubblePrefetchOrder(): List<Int> {
-        return buildPdfBubblePrefetchOrder(
-            currentPage = currentPage,
-            totalPages = totalDisplayPages
-        )
-    }
-
-    suspend fun detectSpeechBubblesForPage(
-        sourcePageIndex: Int,
-        fallbackBitmap: Bitmap,
-        allowHighQualityFallback: Boolean = true
-    ): List<SpeechBubble> {
-        val document = pdfDocument
-        val prefetchDocument = document?.takeIf {
-            allowHighQualityFallback &&
-                !viewModel.comics.hasCachedSpeechBubbles(bookId, sourcePageIndex)
-        }
-        val detectionBitmap = prefetchDocument
-            ?.let { renderSpeechBubblePrefetchBitmap(it, sourcePageIndex) }
-            ?: fallbackBitmap
-        val ownsBitmap = detectionBitmap !== fallbackBitmap
-
-        return try {
-            val detected = viewModel.comics.detectSpeechBubblesCached(
-                documentId = bookId,
-                pageIndex = sourcePageIndex,
-                bitmap = detectionBitmap,
-                context = context
-            )
-            if (ownsBitmap) {
-                viewModel.comics.detectSpeechBubblesCached(
-                    documentId = bookId,
-                    pageIndex = sourcePageIndex,
-                    bitmap = fallbackBitmap,
-                    context = context
-                )
-            } else {
-                detected
-            }
-        } finally {
-            if (ownsBitmap && !detectionBitmap.isRecycled) {
-                detectionBitmap.recycle()
-            }
-        }
-    }
-
-    LaunchedEffect(
-        isBubbleZoomModeActive,
-        isDocumentReady,
-        pdfDocument,
-        bookId,
-        currentPage,
-        totalDisplayPages,
-        virtualPages
-    ) {
-        val document = pdfDocument ?: return@LaunchedEffect
-        if (!isBubbleZoomModeActive || !isDocumentReady || totalDisplayPages <= 0) {
-            return@LaunchedEffect
-        }
-
-        for (displayPageIndex in buildSpeechBubblePrefetchOrder()) {
-            if (!isActive) break
-
-            val sourcePageIndex = when (val virtualPage = virtualPages.getOrNull(displayPageIndex)) {
-                is VirtualPage.PdfPage -> virtualPage.pdfIndex
-                null -> displayPageIndex
-                else -> continue
-            }
-
-            if (viewModel.comics.hasCachedSpeechBubbles(bookId, sourcePageIndex)) {
-                continue
-            }
-
-            val prefetchBitmap = renderSpeechBubblePrefetchBitmap(document, sourcePageIndex) ?: continue
-            try {
-                detectSpeechBubblesForPage(
-                    sourcePageIndex = sourcePageIndex,
-                    fallbackBitmap = prefetchBitmap,
-                    allowHighQualityFallback = false
-                )
-            } finally {
-                if (!prefetchBitmap.isRecycled) {
-                    prefetchBitmap.recycle()
-                }
-            }
-
-            kotlinx.coroutines.yield()
-        }
-    }
-
-    val jumpHistory = remember(currentBookId) { PdfJumpHistory() }
-
-    fun currentPdfDisplayPage(): Int {
-        val lastDisplayPage = (totalDisplayPages - 1).coerceAtLeast(0)
-        val page = if (displayMode == DisplayMode.PAGINATION) {
-            currentPaginationDisplayPage()
-        } else {
-            verticalReaderState.latestCurrentPage()
-        }
-        return page.coerceIn(0, lastDisplayPage)
-    }
-
-    fun navigateToPdfPage(
-        targetPageIndex: Int,
-        reason: PdfNavigationReason,
-    ) {
-        if (totalDisplayPages <= 0) return
-
-        val targetPage = targetPageIndex.coerceIn(0, totalDisplayPages - 1)
-        if (reason != PdfNavigationReason.JUMP_HISTORY) {
-            jumpHistory.record(currentPdfDisplayPage(), targetPage, totalDisplayPages)
-        }
-
-        coroutineScope.launch {
-            if (displayMode == DisplayMode.PAGINATION) {
-                if (reason.animatesPagination()) {
-                    animatePaginationToDisplayPage(targetPage)
-                } else {
-                    scrollPaginationToDisplayPage(targetPage)
-                }
-            } else {
-                verticalReaderState.scrollToPage(targetPage)
-            }
-        }
-    }
-
-    LaunchedEffect(jumpHistory, totalDisplayPages) {
-        jumpHistory.prune(totalDisplayPages)
-    }
-
-    LaunchedEffect(currentPage, isDocumentReady, totalPages, initialScrollDone) {
-        if (isDocumentReady && totalPages > 0) {
-            if (initialScrollDone) {
-                Timber.tag("PdfPositionDebug").v("UI: Tracking | currentPage: $currentPage | pendingRestorePage updated")
-                pendingRestorePage = currentPage
-                currentBookId?.let { tabStateMap[it] = currentPage }
-            }
-        }
-    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -4897,8 +4613,6 @@ private fun PdfViewerDocumentSetup(
         pdfViewerMutableValue({ selectionStyleSnapshot }, { selectionStyleSnapshot = it })
     surfaceState.annotationSession = pdfViewerMutableValue({ annotationSession }, { annotationSession = it })
     surfaceState.richTextController = richTextController
-    surfaceState.pdfDocument = pdfViewerMutableValue({ pdfDocument }, { pdfDocument = it })
-    surfaceState.totalPages = pdfViewerMutableValue({ totalPages }, { totalPages = it })
     surfaceState.currentPageScale = pdfViewerMutableValue({ currentPageScale }, { currentPageScale = it })
     surfaceState.textBoxes = textBoxes
     val textBoxState = mount.textBoxState
@@ -4910,10 +4624,199 @@ private fun PdfViewerDocumentSetup(
     surfaceState.userHighlights = userHighlights
     surfaceState.drawingState = drawingState
     surfaceState.pdfiumCore = pdfiumCore
-    surfaceState.verticalReaderState = verticalReaderState
-    surfaceState.virtualPages = pdfViewerMutableValue({ virtualPages }, { virtualPages = it })
     surfaceState.loadedPageLayoutBookId = pdfViewerMutableValue({ loadedPageLayoutBookId }, { loadedPageLayoutBookId = it })
     surfaceState.pageLayoutMutationVersion = pdfViewerMutableValue({ pageLayoutMutationVersion }, { pageLayoutMutationVersion = it })
+    surfaceState.lifecycleOwner = lifecycleOwner
+}
+
+@Composable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfDocumentNavigation(
+    surfaceState: PdfViewerSurfaceState,
+    setup: PdfViewerDocumentSetupInputs,
+    bookId: String,
+    activeDocumentRenderKey: String,
+    isBubbleZoomModeActive: Boolean,
+) {
+    val mount = setup.mount
+    val currentBookId by mount.resolvedId
+    val initialScrollDone by mount.restored
+    val displayMode by setup.displayMode
+    val coroutineScope = setup.coroutineScope
+    val tabStateMap = setup.tabStateMap
+    val pdfFirstPageStandaloneInSpread by setup.pdfFirstPageStandaloneInSpread
+    val pdfPageSpreadMode by setup.pdfPageSpreadMode
+    var pendingPaginationSpreadRestorePage by setup.pendingPaginationSpreadRestorePage
+    var pendingRestorePage by mount.pendingPage
+    val document = remember(mount) { mutableStateOf<ReaderDocument?>(null) }
+    var pdfDocument by document
+    var totalPages by remember(mount) { mutableIntStateOf(0) }
+    val verticalReaderState = rememberVerticalPdfReaderState()
+    var virtualPages by remember(mount) { mutableStateOf<List<VirtualPage>>(emptyList()) }
+    val totalDisplayPages by remember(mount, virtualPages, totalPages) {
+        derivedStateOf { if (virtualPages.isNotEmpty()) virtualPages.size else totalPages }
+    }
+    val resolvedSpread = pdfPageSpreadMode.forReaderWindow()
+    val pdfSpreadSettings = remember(resolvedSpread, pdfFirstPageStandaloneInSpread) {
+        ReaderSettings(
+            pageSpreadMode = resolvedSpread,
+            pdfFirstPageStandaloneInSpread = pdfFirstPageStandaloneInSpread
+        )
+    }
+    val paginationSpreadStarts = remember(
+        totalDisplayPages,
+        pdfSpreadSettings.pageSpreadMode,
+        pdfSpreadSettings.pdfFirstPageStandaloneInSpread
+    ) {
+        PdfSpreadLayout.spreadStartPageIndices(totalDisplayPages, pdfSpreadSettings)
+    }
+    val paginationPagerPageCount by remember(
+        mount,
+        displayMode,
+        totalDisplayPages,
+        paginationSpreadStarts,
+        pdfSpreadSettings.pageSpreadMode
+    ) {
+        derivedStateOf {
+            if (displayMode == DisplayMode.PAGINATION && PdfSpreadLayout.isTwoPageSpreadEnabled(pdfSpreadSettings)) {
+                paginationSpreadStarts.size.coerceAtLeast(1)
+            } else {
+                totalDisplayPages
+            }
+        }
+    }
+    val pagerState = rememberPdfSpreadPager(
+        activeDocumentRenderKey, pdfSpreadSettings, paginationSpreadStarts,
+        paginationPagerPageCount, displayMode == DisplayMode.PAGINATION && initialScrollDone,
+    )
+
+    fun paginationDisplayPageForPagerPage(pagerPage: Int): Int {
+        if (!PdfSpreadLayout.isTwoPageSpreadEnabled(pdfSpreadSettings)) {
+            return pagerPage.coerceIn(0, (totalDisplayPages - 1).coerceAtLeast(0))
+        }
+        return paginationSpreadStarts
+            .getOrElse(pagerPage.coerceIn(0, (paginationSpreadStarts.size - 1).coerceAtLeast(0))) { 0 }
+    }
+
+    fun paginationPagerPageForDisplayPage(displayPage: Int): Int {
+        if (!PdfSpreadLayout.isTwoPageSpreadEnabled(pdfSpreadSettings)) {
+            return displayPage.coerceIn(0, (paginationPagerPageCount - 1).coerceAtLeast(0))
+        }
+        val normalizedPage = PdfSpreadLayout.normalizePageIndex(displayPage, totalDisplayPages, pdfSpreadSettings)
+        val spreadIndex = paginationSpreadStarts.indexOf(normalizedPage)
+        return spreadIndex.coerceAtLeast(0).coerceIn(0, (paginationPagerPageCount - 1).coerceAtLeast(0))
+    }
+
+    suspend fun scrollPaginationToDisplayPage(displayPage: Int) {
+        pagerState.scrollToPage(paginationPagerPageForDisplayPage(displayPage))
+    }
+
+    suspend fun animatePaginationToDisplayPage(displayPage: Int) {
+        pagerState.animateScrollToPage(paginationPagerPageForDisplayPage(displayPage))
+    }
+
+    fun currentPaginationDisplayPage(): Int {
+        val pagerPage = authoritativePdfPaginationPageIndex(
+            currentPageIndex = pagerState.currentPage,
+            settledPageIndex = pagerState.settledPage,
+            isScrollInProgress = pagerState.isScrollInProgress,
+        ) ?: pagerState.currentPage
+        return paginationDisplayPageForPagerPage(pagerPage)
+    }
+
+    val currentPage by remember(
+        pagerState,
+        verticalReaderState,
+        mount,
+        displayMode,
+        totalDisplayPages,
+        paginationPagerPageCount,
+        paginationSpreadStarts,
+        pdfSpreadSettings.pageSpreadMode,
+        pdfSpreadSettings.pdfFirstPageStandaloneInSpread
+    ) {
+        derivedStateOf {
+            when (displayMode) {
+                DisplayMode.PAGINATION -> currentPaginationDisplayPage()
+                DisplayMode.VERTICAL_SCROLL -> verticalReaderState.currentPage
+            }
+        }
+    }
+
+    LaunchedEffect(
+        pendingPaginationSpreadRestorePage,
+        pdfSpreadSettings.pageSpreadMode,
+        pdfSpreadSettings.pdfFirstPageStandaloneInSpread,
+        totalDisplayPages,
+        displayMode
+    ) {
+        val targetPage = pendingPaginationSpreadRestorePage ?: return@LaunchedEffect
+        if (displayMode == DisplayMode.PAGINATION && totalDisplayPages > 0) {
+            scrollPaginationToDisplayPage(targetPage)
+        }
+        pendingPaginationSpreadRestorePage = null
+    }
+    var isDocumentReady by mount.ready
+
+    PdfDocumentBubbles(
+        surfaceState, setup.viewModel.comics, setup.context, bookId, document, isBubbleZoomModeActive,
+        isDocumentReady, currentPage, totalDisplayPages, virtualPages,
+    )
+
+    val jumpHistory = remember(mount, currentBookId) { PdfJumpHistory() }
+
+    fun currentPdfDisplayPage(): Int {
+        val lastDisplayPage = (totalDisplayPages - 1).coerceAtLeast(0)
+        val page = if (displayMode == DisplayMode.PAGINATION) {
+            currentPaginationDisplayPage()
+        } else {
+            verticalReaderState.latestCurrentPage()
+        }
+        return page.coerceIn(0, lastDisplayPage)
+    }
+
+    fun navigateToPdfPage(
+        targetPageIndex: Int,
+        reason: PdfNavigationReason,
+    ) {
+        if (totalDisplayPages <= 0) return
+
+        val targetPage = targetPageIndex.coerceIn(0, totalDisplayPages - 1)
+        if (reason != PdfNavigationReason.JUMP_HISTORY) {
+            jumpHistory.record(currentPdfDisplayPage(), targetPage, totalDisplayPages)
+        }
+
+        coroutineScope.launch {
+            if (displayMode == DisplayMode.PAGINATION) {
+                if (reason.animatesPagination()) {
+                    animatePaginationToDisplayPage(targetPage)
+                } else {
+                    scrollPaginationToDisplayPage(targetPage)
+                }
+            } else {
+                verticalReaderState.scrollToPage(targetPage)
+            }
+        }
+    }
+
+    LaunchedEffect(jumpHistory, totalDisplayPages) {
+        jumpHistory.prune(totalDisplayPages)
+    }
+
+    LaunchedEffect(mount, currentBookId, currentPage, isDocumentReady, totalPages, initialScrollDone) {
+        if (isDocumentReady && totalPages > 0) {
+            if (initialScrollDone) {
+                Timber.tag("PdfPositionDebug").v("UI: Tracking | currentPage: $currentPage | pendingRestorePage updated")
+                pendingRestorePage = currentPage
+                currentBookId?.let { tabStateMap[it] = currentPage }
+            }
+        }
+    }
+
+    surfaceState.pdfDocument = pdfViewerMutableValue({ pdfDocument }, { pdfDocument = it })
+    surfaceState.totalPages = pdfViewerMutableValue({ totalPages }, { totalPages = it })
+    surfaceState.verticalReaderState = verticalReaderState
+    surfaceState.virtualPages = pdfViewerMutableValue({ virtualPages }, { virtualPages = it })
     if (surfaceState.totalDisplayPages != totalDisplayPages) {
         Timber.tag(TTS_DIAG_TAG).i(
             "bind.totalDisplayPages value=$totalDisplayPages totalPdfPages=$totalPages " +
@@ -4923,14 +4826,13 @@ private fun PdfViewerDocumentSetup(
     surfaceState.totalDisplayPages = totalDisplayPages
     surfaceState.pdfSpreadSettings = pdfSpreadSettings
     surfaceState.pagerState = pagerState
-    surfaceState.paginationDisplayPageForPagerPage = { value -> paginationDisplayPageForPagerPage(value) }
-    surfaceState.paginationPagerPageForDisplayPage = { value -> paginationPagerPageForDisplayPage(value) }
+    surfaceState.paginationDisplayPageForPagerPage = ::paginationDisplayPageForPagerPage
+    surfaceState.paginationPagerPageForDisplayPage = ::paginationPagerPageForDisplayPage
     surfaceState.scrollPaginationToDisplayPage = PdfViewerSuspendPageAction { displayPage -> scrollPaginationToDisplayPage(displayPage) }
     surfaceState.animatePaginationToDisplayPage = PdfViewerSuspendPageAction { displayPage -> animatePaginationToDisplayPage(displayPage) }
-    surfaceState.currentPaginationDisplayPage = { currentPaginationDisplayPage() }
+    surfaceState.currentPaginationDisplayPage = ::currentPaginationDisplayPage
     surfaceState.currentPage = currentPage
     surfaceState.isDocumentReady = pdfViewerMutableValue({ isDocumentReady }, { isDocumentReady = it })
-    surfaceState.detectSpeechBubblesForPage = PdfViewerSpeechBubbleDetector { sourcePageIndex, fallbackBitmap, allowHighQualityFallback -> detectSpeechBubblesForPage(sourcePageIndex, fallbackBitmap, allowHighQualityFallback) }
     // The stable surface must expose replacement of the owner even when two books
     // have the same page count. Individual history changes are read only by chrome.
     surfaceState.jumpHistory = rememberUpdatedState(jumpHistory)
@@ -4940,7 +4842,117 @@ private fun PdfViewerDocumentSetup(
         }
     }
     surfaceState.navigateToPdfPage = ::navigateToPdfPage
-    surfaceState.lifecycleOwner = lifecycleOwner
+}
+
+@Composable
+private fun PdfDocumentBubbles(
+    surfaceState: PdfViewerSurfaceState,
+    comics: io.github.fpqc.doxa.ComicDetection,
+    context: Context,
+    bookId: String,
+    documentState: State<ReaderDocument?>,
+    isBubbleZoomModeActive: Boolean,
+    isDocumentReady: Boolean,
+    currentPage: Int,
+    totalDisplayPages: Int,
+    virtualPages: List<VirtualPage>,
+) {
+    val pdfDocument by documentState
+    surfaceState.detectSpeechBubblesForPage = PdfViewerSpeechBubbleDetector { sourcePageIndex, fallbackBitmap, allowHighQualityFallback ->
+        val document = pdfDocument
+        if (allowHighQualityFallback && document != null && !comics.hasCachedSpeechBubbles(bookId, sourcePageIndex)) {
+            prefetchSpeechBubbles(document, sourcePageIndex, comics, context, bookId)
+        }
+        // The cache stores normalized bounds. Always request them at the displayed size.
+        comics.detectSpeechBubblesCached(bookId, sourcePageIndex, fallbackBitmap, context)
+    }
+
+    LaunchedEffect(
+        isBubbleZoomModeActive,
+        isDocumentReady,
+        pdfDocument,
+        bookId,
+        currentPage,
+        totalDisplayPages,
+        virtualPages
+    ) {
+        val document = pdfDocument ?: return@LaunchedEffect
+        if (!isBubbleZoomModeActive || !isDocumentReady || totalDisplayPages <= 0) {
+            return@LaunchedEffect
+        }
+
+        for (displayPageIndex in buildPdfBubblePrefetchOrder(currentPage, totalDisplayPages)) {
+            if (!isActive) break
+
+            val sourcePageIndex = when (val virtualPage = virtualPages.getOrNull(displayPageIndex)) {
+                is VirtualPage.PdfPage -> virtualPage.pdfIndex
+                null -> displayPageIndex
+                else -> continue
+            }
+
+            if (comics.hasCachedSpeechBubbles(bookId, sourcePageIndex)) {
+                continue
+            }
+
+            if (!prefetchSpeechBubbles(document, sourcePageIndex, comics, context, bookId)) continue
+            kotlinx.coroutines.yield()
+        }
+    }
+}
+
+private suspend fun prefetchSpeechBubbles(
+    document: ReaderDocument,
+    sourcePageIndex: Int,
+    comics: io.github.fpqc.doxa.ComicDetection,
+    context: Context,
+    bookId: String,
+): Boolean {
+    val bitmap = renderSpeechBubblePrefetchBitmap(document, sourcePageIndex) ?: return false
+    try {
+        comics.detectSpeechBubblesCached(bookId, sourcePageIndex, bitmap, context)
+        return true
+    } finally {
+        if (!bitmap.isRecycled) bitmap.recycle()
+    }
+}
+
+private suspend fun renderSpeechBubblePrefetchBitmap(
+    document: ReaderDocument,
+    sourcePageIndex: Int
+): Bitmap? = withContext(Dispatchers.IO) {
+    document.openPage(sourcePageIndex)?.use { page ->
+        val pageWidth = page.getPageWidthPoint()
+        val pageHeight = page.getPageHeightPoint()
+        if (pageWidth <= 0 || pageHeight <= 0) {
+            return@withContext null
+        }
+
+        val longEdge = max(pageWidth, pageHeight).toFloat()
+        val targetLongEdge = when (document) {
+            is PdfDocumentWrapper -> 1600f.coerceAtLeast(longEdge)
+            else -> min(longEdge, 1600f)
+        }
+        val renderScale = (targetLongEdge / longEdge).coerceAtLeast(1f)
+        val renderWidth = (pageWidth * renderScale).roundToInt().coerceAtLeast(1)
+        val renderHeight = (pageHeight * renderScale).roundToInt().coerceAtLeast(1)
+        val renderBitmap = createBitmap(renderWidth, renderHeight)
+
+        try {
+            page.renderPageBitmap(
+                bitmap = renderBitmap,
+                startX = 0,
+                startY = 0,
+                drawSizeX = renderWidth,
+                drawSizeY = renderHeight,
+                renderAnnot = true
+            )
+            renderBitmap
+        } catch (t: Throwable) {
+            renderBitmap.recycle()
+            Timber.tag("BubbleZoom").w(t, "Failed to render bubble prefetch bitmap for page $sourcePageIndex")
+            null
+        }
+    }
 }
 
 /** Immutable per-composition context shared by each extracted pager page. */
