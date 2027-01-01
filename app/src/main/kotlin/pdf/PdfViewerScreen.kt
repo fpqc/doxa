@@ -2912,307 +2912,104 @@ private fun PdfOpenDocument(
     outline: MutableState<List<TocEntry>>,
     loading: MutableState<Boolean>,
 ) {
-    val context = inputs.context
-    val documentCache = inputs.documentCache
-    val initialPage = inputs.initialPage
-    var isPasswordError by inputs.isPasswordError
-    val isSplitPane = inputs.isSplitPane
-    var pageAspectRatios by inputs.pageAspectRatios
-    var pendingRestorePage by inputs.pendingRestorePage
-    var showPasswordDialog by inputs.showPasswordDialog
-    val tabStateMap = inputs.tabStateMap
-    val ttsController = inputs.ttsController
-    val ttsState = inputs.ttsState
-    val uiState = inputs.uiState
-    val viewModel = inputs.viewModel
-    val paneInitialPage = surfaceState.paneInitialPage
-    val selectedBookIdForPane = surfaceState.selectedBookIdForPane
-    val effectivePdfUri = surfaceState.effectivePdfUri
-    val effectiveFileType = surfaceState.effectiveFileType
-    val effectiveInitialPage = surfaceState.effectiveInitialPage
-    val effectiveInitialBookmarksJson = surfaceState.effectiveInitialBookmarksJson
-    var documentPassword by surfaceState.documentPassword
-    var isPrintBlockedForPasswordProtectedPdf by surfaceState.isPrintBlockedForPasswordProtectedPdf
-    val activeTabBookId = surfaceState.activeTabBookId
-    var documentMetadataTitle by surfaceState.documentMetadataTitle
-    val activeLibraryItem = surfaceState.activeLibraryItem
-    val effectiveReaderBookTitle = surfaceState.effectiveReaderBookTitle
-    var currentBookId by surfaceState.currentBookId
-    val bookId = surfaceState.bookId
-    var initialScrollDone by surfaceState.initialScrollDone
-    var bookmarks by surfaceState.bookmarks
-    var errorMessage by surfaceState.errorMessage
-    val pdfTextRepository = surfaceState.pdfTextRepository
-    var allAnnotations by surfaceState.allAnnotations
-    val undoStack = surfaceState.undoStack
-    val redoStack = surfaceState.redoStack
-    val erasedAnnotationsFromStroke = surfaceState.erasedAnnotationsFromStroke
-    var annotationSession by surfaceState.annotationSession
-    var pdfDocument by surfaceState.pdfDocument
-    var totalPages by surfaceState.totalPages
-    val textBoxes = surfaceState.textBoxes
-    val userHighlights = surfaceState.userHighlights
-    val drawingState = surfaceState.drawingState
-    val pdfiumCore = surfaceState.pdfiumCore
-    var virtualPages by surfaceState.virtualPages
-    var loadedPageLayoutBookId by surfaceState.loadedPageLayoutBookId
-    var isDocumentReady by surfaceState.isDocumentReady
+    val uri = surfaceState.effectivePdfUri
+    val selected = surfaceState.selectedBookIdForPane
+    val type = surfaceState.effectiveFileType
+    val core = surfaceState.pdfiumCore
+    val password by surfaceState.documentPassword
+    val repository = surfaceState.pdfTextRepository
+    val cache = inputs.documentCache
+    var ready by surfaceState.isDocumentReady
+    var error by surfaceState.errorMessage
+    var ratios by inputs.pageAspectRatios
+    var document by surfaceState.pdfDocument
+    var count by surfaceState.totalPages
+    val active by surfaceState.currentBookId
 
-    var flatTableOfContents by outline
-    var isLoadingDocument by loading
-    LaunchedEffect(effectivePdfUri, selectedBookIdForPane, effectiveFileType, pdfiumCore, documentPassword) {
-        // No core means Pdfium's native libraries failed to load on this install (broken or
-        // partial split APK, or a linker namespace that refuses the platform fallback — see
-        // docs/crashlytics-triage.md#90). Opening a document with it would throw out of
-        // composition, so surface the error the failed open would have produced instead.
-        val documentCore = pdfiumCore
-        if (documentCore == null) {
-            Timber.tag("PdfTabSync").w("UI: Pdfium unavailable, cannot open $effectivePdfUri")
-            isLoadingDocument = false
-            isDocumentReady = false
-            errorMessage = context.getString(R.string.error_pdf_engine_unavailable)
+    LaunchedEffect(uri, selected, type, core, password) {
+        ready = false
+        if (core == null) {
+            // Pdfium's native libraries failed to load on this install.
+            loading.value = false
+            error = inputs.context.getString(R.string.error_pdf_engine_unavailable)
             return@LaunchedEffect
         }
-        Timber.tag("PdfTabSync").i("UI: LaunchedEffect triggered by URI change: $effectivePdfUri")
-        Timber.tag(PDF_RENAME_TRACE_TAG).i(
-            "pdfScreen.openEffect.start uri=$effectivePdfUri selectedBookId=$selectedBookIdForPane " +
-                "activeTabBookId=$activeTabBookId currentBookId=$currentBookId " +
-                "activeItemId=${activeLibraryItem?.bookId} customName=${activeLibraryItem?.customName} " +
-                "displayName=${activeLibraryItem?.displayName} title=${activeLibraryItem?.title}"
-        )
-        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-            "ui.open.start uri=$effectivePdfUri scheme=${effectivePdfUri.scheme} " +
-                "selectedBookId=$selectedBookIdForPane previousBookId=$currentBookId " +
-                "documentPasswordSet=${documentPassword != null}"
-        )
-
-        Timber.tag("PdfTabSync").d("UI: Loading State -> activeTabBookId: $activeTabBookId, isLoading: $isLoadingDocument")
-
-        // Bookmarks are restored after the book id resolves below: an unconditional
-        // reset here from a stale snapshot wipes tab state that the DB has not
-        // caught up with yet (#556). See the guarded restore after openBookPlan.
-
-        isLoadingDocument = true
-        isDocumentReady = false
-        errorMessage = null
-        documentMetadataTitle = null
-        isPrintBlockedForPasswordProtectedPdf = false
-        virtualPages = emptyList()
-        loadedPageLayoutBookId = null
-        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-            "ui.open.reset uri=$effectivePdfUri virtualCleared=true loadedLayoutBookId=$loadedPageLayoutBookId"
-        )
-
-        if (showPasswordDialog) isPasswordError = false
-
-        flatTableOfContents = emptyList()
-
-        val fastId = getFastFileId(context, effectivePdfUri)
-        val selectedId = selectedBookIdForPane
-        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-            "ui.open.ids uri=$effectivePdfUri fastId=$fastId selectedId=$selectedId activeTabBookId=$activeTabBookId"
-        )
-        val shouldPreserveCurrentTtsSession =
-            uiState.isOpeningFromTtsNotification ||
-                (
-                    ttsState.playbackSource == "READER" &&
-                        !ttsState.bookId.isNullOrBlank() &&
-                        ttsState.bookId == selectedId
-                    )
-
-        if (!isSplitPane && !shouldPreserveCurrentTtsSession) {
-            ttsController.stop()
-        }
-
-        // The sidecar effect owns annotation state and only reloads it when the
-        // book id changes. Re-opening the SAME book (split panes re-run this
-        // effect, and password unlocks restart it) must not reset the sidecar
-        // session here: the sidecar load would never restart, the session would
-        // stay non-ready, and committed ink strokes would vanish instantly.
-        val openBookPlan = sharedPdfDocumentOpenBookPlan(
-            currentBookId = currentBookId,
-            fastId = fastId,
-            selectedBookId = selectedId,
-        )
-        openBookPlan.migrationTargetBookId?.let { migrationTargetBookId ->
-            Timber.tag("FolderAnnotationSync").i(
-                "Detected ID mismatch. Legacy: $fastId, Selected: $migrationTargetBookId. Initiating migration."
-            )
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                "ui.open.migrateFastToSelected legacyId=$fastId selectedId=$migrationTargetBookId"
-            )
-            viewModel.legacyPdfSidecars.migrate(fastId, migrationTargetBookId)
-        }
-        if (openBookPlan.shouldResetSidecarState) {
-            annotationSession = annotationSession.reduce(SharedPdfAnnotationSessionAction.Reset)
-            allAnnotations = emptyMap()
-            textBoxes.clear()
-            userHighlights.clear()
-            undoStack.clear()
-            redoStack.clear()
-            erasedAnnotationsFromStroke.clear()
-            drawingState.onDrawCancel()
-            currentBookId = openBookPlan.bookId
-        }
-        // Guarded bookmark restore (#556): user-edited books are authoritative
-        // from the per-tab cache; fresh books fill from a non-empty snapshot; an
-        // empty snapshot never wipes non-empty local state.
-        run {
-            val activeBookmarkBookId = currentBookId!!
-            val cachedBookmarks = surfaceState.bookmarkCache[activeBookmarkBookId]
-            val hasLocalBookmarkEdits = activeBookmarkBookId in surfaceState.bookmarkDirtyBookIds
-            val snapshotBookmarks = loadPdfBookmarksFromJson(effectiveInitialBookmarksJson)
-            val restored = if (hasLocalBookmarkEdits && cachedBookmarks != null) {
-                cachedBookmarks
-            } else if (io.github.fpqc.doxa.shared.shouldApplyAnnotationSnapshot(
-                    hasLocalEdits = hasLocalBookmarkEdits,
-                    localCount = cachedBookmarks?.size ?: bookmarks.size,
-                    snapshotJson = effectiveInitialBookmarksJson,
-                    snapshotCount = snapshotBookmarks.size,
-                )
-            ) {
-                snapshotBookmarks
-            } else {
-                cachedBookmarks ?: bookmarks
-            }
-            bookmarks = restored
-            surfaceState.bookmarkCache[activeBookmarkBookId] = restored
-        }
-        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-            "ui.open.activeId uri=$effectivePdfUri currentBookId=$currentBookId"
-        )
-
-        val activeBookIdForLoad = currentBookId!!
-        val rawUriBookId = effectivePdfUri.toString()
-        if (rawUriBookId != activeBookIdForLoad) {
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                "ui.open.migrateRawUri legacyId=$rawUriBookId activeId=$activeBookIdForLoad"
-            )
-            viewModel.legacyPdfSidecars.migrate(rawUriBookId, activeBookIdForLoad)
-        }
-
-        suspend fun finishRatios(item: DocumentCacheItem) {
-            documentCache.finishPageRatios(
-                activeBookIdForLoad, item, pdfTextRepository,
-                isCurrent = { currentBookId == activeBookIdForLoad && pdfDocument === item.doc },
-                display = { pageAspectRatios = it },
-            )
-        }
-
-        val cachedItem = documentCache.get(activeBookIdForLoad)
-        if (cachedItem != null) {
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                "ui.open.cacheHit bookId=$activeBookIdForLoad cachedTotalPages=${cachedItem.totalPages}"
-            )
-            Timber.tag(PDF_RENAME_TRACE_TAG).i(
-                "pdfScreen.openEffect.cacheHit bookId=$activeBookIdForLoad " +
-                    "customName=${activeLibraryItem?.customName} documentMetadataTitle=$documentMetadataTitle " +
-                    "effectiveReaderBookTitle=$effectiveReaderBookTitle"
-            )
-            Timber.tag("PdfTabSync").i("UI: Restoring from cache for $currentBookId")
-            pdfDocument = cachedItem.doc
-            documentMetadataTitle = cachedItem.metadataTitle
-            totalPages = cachedItem.totalPages
-            pageAspectRatios = cachedItem.pageAspectRatios
-            flatTableOfContents = cachedItem.flatTableOfContents
-            isPrintBlockedForPasswordProtectedPdf = cachedItem.isPasswordProtectedPdf
-
-            val mapPage = tabStateMap[currentBookId!!]
-            val uiPage = if (isSplitPane) paneInitialPage else uiState.initialPageInBook
-            val restorePage = if (!isSplitPane && uiState.initialPageInBookIsExplicit) {
-                uiPage ?: mapPage ?: effectiveInitialPage
-            } else {
-                mapPage ?: uiPage ?: effectiveInitialPage
-            }
-            Timber.tag("PdfTabSync").d("UI: Restoring position | tabStateMap=$mapPage, uiState=$uiPage, initialPage=$effectiveInitialPage")
-
-            pendingRestorePage = restorePage
-            initialScrollDone = false
-            isDocumentReady = true
-            isLoadingDocument = false
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                "ui.open.cacheReady bookId=$activeBookIdForLoad totalPdfPages=$totalPages " +
-                    "isReady=$isDocumentReady virtual=${virtualPages.pdfLayoutDebugSummary()}"
-            )
-            finishRatios(cachedItem)
-            return@LaunchedEffect
-        }
-        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i("ui.open.cacheMiss bookId=$activeBookIdForLoad")
-
-        val mapPageInit = tabStateMap[currentBookId!!]
-        val uiPageInit = if (isSplitPane) paneInitialPage else uiState.initialPageInBook
-        val restorePageInit = if (!isSplitPane && uiState.initialPageInBookIsExplicit) {
-            uiPageInit ?: mapPageInit ?: effectiveInitialPage
+        loading.value = true
+        error = null
+        outline.value = emptyList()
+        surfaceState.resetPdfOpen()
+        val book = surfaceState.resolvePdfBook(inputs, uri, selected)
+        val cached = cache.get(book)
+        val item = if (cached != null) {
+            surfaceState.attachPdfDocument(cached, inputs.pageAspectRatios, outline, loading)
+            cached
         } else {
-            mapPageInit ?: uiPageInit ?: effectiveInitialPage
-        }
-        Timber.tag("PdfTabSync").d("UI: Initial position | tabStateMap=$mapPageInit, uiState=$uiPageInit, initialPage=$effectiveInitialPage")
-        pendingRestorePage = restorePageInit
-        initialScrollDone = false
-
-        pdfDocument = null
-        totalPages = 0
-        val password = documentPassword
-
-        try {
-            val item = withContext(Dispatchers.IO) {
-                val doc = DocumentFactory.loadDocument(context, effectivePdfUri, effectiveFileType, password, documentCore)
-                doc.prepareForDisplay(
-                    bookId = activeBookIdForLoad,
-                    repository = pdfTextRepository,
-                    protectedForPrint = {
-                        effectiveFileType == FileType.PDF &&
-                            (password != null || isPdfLikelyEncryptedForPrint(context, effectivePdfUri))
-                    },
-                ) { loaded ->
-                    if (currentBookId != activeBookIdForLoad) return@prepareForDisplay false
-                    if (!documentCache.accept(activeBookIdForLoad, loaded)) return@prepareForDisplay false
-                    pdfDocument = loaded.doc
-                    documentMetadataTitle = loaded.metadataTitle
-                    isPrintBlockedForPasswordProtectedPdf = loaded.isPasswordProtectedPdf
-                    totalPages = loaded.totalPages
-                    flatTableOfContents = loaded.flatTableOfContents
-                    pageAspectRatios = loaded.pageAspectRatios
-                    isDocumentReady = true
-                    isLoadingDocument = false
-                    if (loaded.totalPages > 0) {
-                        showPasswordDialog = false
-                        isPasswordError = false
+            document = null
+            count = 0
+            val attempt = password
+            try {
+                withContext(Dispatchers.IO) {
+                    val doc = DocumentFactory.loadDocument(inputs.context, uri, type, attempt, core)
+                    doc.prepareForDisplay(
+                        bookId = book,
+                        repository = repository,
+                        protectedForPrint = {
+                            type == FileType.PDF && (attempt != null || isPdfLikelyEncryptedForPrint(inputs.context, uri))
+                        },
+                    ) { loaded ->
+                        if (active != book || !cache.accept(book, loaded)) return@prepareForDisplay false
+                        surfaceState.attachPdfDocument(loaded, inputs.pageAspectRatios, outline, loading)
+                        true
                     }
-                    true
-                }
-            } ?: return@LaunchedEffect
-            finishRatios(item)
-        } catch (e: Throwable) {
-            ensureActive()
-            if (e is CancellationException || e.javaClass.name.contains("CancellationException")) throw e
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).e(
-                e,
-                "ui.open.failed uri=$effectivePdfUri currentBookId=$currentBookId totalPdfPages=$totalPages"
-            )
-            Timber.tag("PdfTabSync").e(e, "UI: Error in load effect for $effectivePdfUri")
-            val errorString = e.toString()
-            val causeString = e.cause?.toString() ?: ""
-
-            if (errorString.contains("PasswordException") || causeString.contains("PasswordException")) {
-                Timber.w("PDF is password protected or password incorrect.")
-                withContext(Dispatchers.Main) {
-                    if (documentPassword != null) {
-                        isPasswordError = true
-                    }
-                    // The dialog is rendered only by the focused/active pane below. Keep
-                    // this state pending so a pane that loses focus during loading can
-                    // present the prompt when it becomes the owner again.
-                    showPasswordDialog = true
-                    isLoadingDocument = false
-                }
-            } else {
+                } ?: return@LaunchedEffect
+            } catch (e: Throwable) {
+                ensureActive()
+                if (e is CancellationException || e.javaClass.name.contains("CancellationException")) throw e
                 Timber.e(e, "Error loading fixed-layout document")
-                errorMessage = context.getString(R.string.error_loading_document_format, e.localizedMessage)
-                isLoadingDocument = false
+                surfaceState.reportPdfOpenFailure(e, attempt != null)
+                loading.value = false
+                return@LaunchedEffect
             }
         }
+
+        cache.finishPageRatios(
+            book, item, repository,
+            isCurrent = { active == book && document === item.doc },
+            display = { ratios = it },
+        )
     }
+}
+
+private suspend fun PdfViewerSurfaceState.resolvePdfBook(
+    inputs: PdfViewerScreenContentInputs,
+    uri: Uri,
+    selected: String?,
+): String {
+    val ui = inputs.uiState
+    val speech = inputs.ttsState
+    val fastId = getFastFileId(inputs.context, uri)
+    val preserveSpeech = ui.isOpeningFromTtsNotification ||
+        (speech.playbackSource == "READER" && !speech.bookId.isNullOrBlank() && speech.bookId == selected)
+    if (!inputs.isSplitPane && !preserveSpeech) inputs.ttsController.stop()
+
+    val active by currentBookId
+    val plan = sharedPdfDocumentOpenBookPlan(active, fastId, selected)
+    val legacy = inputs.viewModel.legacyPdfSidecars
+    plan.migrationTargetBookId?.let { legacy.migrate(fastId, it) }
+    bindPdfBook(plan, effectiveInitialBookmarksJson)
+    val book = plan.bookId
+    if (uri.toString() != book) legacy.migrate(uri.toString(), book)
+
+    var target by inputs.pendingRestorePage
+    var scrolled by initialScrollDone
+    target = pdfInitialDisplayPage(
+        tabPage = inputs.tabStateMap[book],
+        requestedPage = if (inputs.isSplitPane) paneInitialPage else ui.initialPageInBook,
+        explicit = !inputs.isSplitPane && ui.initialPageInBookIsExplicit,
+        fallback = effectiveInitialPage,
+    )
+    scrolled = false
+    return book
 }
 
 @Composable
