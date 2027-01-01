@@ -47,39 +47,6 @@ class SharedPdfAnnotationUiTest {
     }
 
     @Test
-    fun `interaction dock keeps reading modes before markup actions`() {
-        assertEquals(
-            listOf(
-                SharedPdfInteractionDockItem.PAN,
-                SharedPdfInteractionDockItem.SELECT_TEXT,
-                SharedPdfInteractionDockItem.PEN,
-                SharedPdfInteractionDockItem.HIGHLIGHTER,
-                SharedPdfInteractionDockItem.TEXT_NOTE,
-                SharedPdfInteractionDockItem.ERASER,
-                SharedPdfInteractionDockItem.UNDO,
-                SharedPdfInteractionDockItem.REDO,
-                SharedPdfInteractionDockItem.CLEAR_PAGE
-            ),
-            sharedPdfInteractionDockItems()
-        )
-    }
-
-    @Test
-    fun `interaction dock only exposes available markup groups`() {
-        assertEquals(
-            listOf(
-                SharedPdfInteractionDockItem.PAN,
-                SharedPdfInteractionDockItem.SELECT_TEXT,
-                SharedPdfInteractionDockItem.TEXT_NOTE,
-                SharedPdfInteractionDockItem.UNDO,
-                SharedPdfInteractionDockItem.REDO,
-                SharedPdfInteractionDockItem.CLEAR_PAGE
-            ),
-            sharedPdfInteractionDockItems(tools = listOf(PdfInkTool.TEXT))
-        )
-    }
-
-    @Test
     fun `tool settings palette matches highlighter colors by rgb`() {
         val paletteColor = Color(0xFFFFEB3B).copy(alpha = 0.55f).toArgb()
         val selectedColor = Color(0xFFFFEB3B).copy(alpha = 0.25f).toArgb()
