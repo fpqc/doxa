@@ -515,15 +515,10 @@ internal fun EpubReaderHost(
         showBars = false
     }
 
-    var readerImages by remember(epubBook) { mutableStateOf<List<EpubReaderImageReference>>(emptyList()) }
-    var readerImagesLoaded by remember(epubBook) { mutableStateOf(false) }
-
-    LaunchedEffect(epubBook, drawerState.isOpen) {
-        if (!drawerState.isOpen || readerImagesLoaded) return@LaunchedEffect
-        readerImages = withContext(Dispatchers.IO) {
-            if (prefs.hideImages) emptyList() else epubBook.readerImageReferencesForDrawer()
-        }
-        readerImagesLoaded = true
+    val drawerImages = remember(epubBook) { EpubDrawerImages(epubBook) }
+    val hideImages = prefs.hideImages
+    LaunchedEffect(drawerImages, drawerState.isOpen, hideImages) {
+        drawerImages.loadIfNeeded(drawerState.isOpen, hideImages)
     }
 
     val currentChapterIndexState = rememberSaveable(epubBook.title) {
@@ -1566,7 +1561,7 @@ internal fun EpubReaderHost(
                 chapters = chapters,
                 tableOfContents = epubBook.tableOfContents,
                 activeFragmentId = readingSection.fragment,
-                readerImages = readerImages,
+                readerImages = drawerImages.visible(hideImages),
                 bookmarks = bookmarkIndex.bookmarks,
                 userHighlights = userHighlights,
                 currentChapterIndex = activeSection?.marker?.start?.sourceIndex ?: currentChapterIndex,

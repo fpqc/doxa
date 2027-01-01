@@ -1,5 +1,12 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.EpubChapter
 import io.github.fpqc.doxa.paginatedreader.AndroidHtmlResourceResolver
@@ -62,15 +69,31 @@ data class EpubReaderImageReference(
     fun mimeType(): String = identity.mimeType()
 }
 
-fun EpubBook.readerImageReferencesForDrawer(): List<EpubReaderImageReference> {
+/** Skipping a scan must leave it pending. A completed scan survives visibility changes. */
+internal class EpubDrawerImages(private val book: EpubBook) {
+    private var images by mutableStateOf<List<EpubReaderImageReference>?>(null)
+
+    fun visible(hidden: Boolean) = if (hidden) emptyList() else images.orEmpty()
+
+    suspend fun loadIfNeeded(open: Boolean, hidden: Boolean) {
+        if (!open || hidden || images != null) return
+        images = withContext(Dispatchers.IO) { book.readerImageReferencesForDrawer() }
+    }
+}
+
+internal suspend fun EpubBook.readerImageReferencesForDrawer(): List<EpubReaderImageReference> {
+    val context = currentCoroutineContext()
     val references = mutableListOf<EpubReaderImageReference>()
     chapters.forEachIndexed { chapterIndex, chapter ->
+        context.ensureActive()
         val html = chapter.readerImageHtml(extractionBasePath).takeIf { it.isNotBlank() }
             ?: return@forEachIndexed
         val sourceOrdinalByKey = mutableMapOf<String, Int>()
+        context.ensureActive()
         val document = Jsoup.parse(html, chapter.absPath)
 
         document.select("img, image").forEach { element ->
+            context.ensureActive()
             val originalSource = element.readerImageSource() ?: return@forEach
             val sourcePath = resolveReaderImageSource(chapter, extractionBasePath, originalSource)
             val sourceKey = sourcePath.readerImageLookupKey()

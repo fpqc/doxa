@@ -2,6 +2,8 @@ package io.github.fpqc.doxa.epubreader
 
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.EpubChapter
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -15,7 +17,22 @@ class EpubReaderImagesTest {
     val temp = TemporaryFolder()
 
     @Test
-    fun `readerImageReferencesForDrawer extracts images in reading order with chunk targets`() {
+    fun drawerCanRevealImagesAfterOpeningHiddenAndHideThemAgain() = runTest {
+        val root = temp.newFolder("visibility")
+        val drawer = EpubDrawerImages(epubBook(root, listOf(chapter(path = "index.xhtml", title = "One"))))
+        drawer.loadIfNeeded(open = false, hidden = false)
+        drawer.loadIfNeeded(open = true, hidden = true)
+        writeFile(root, "index.xhtml", """<img src="cover.png" alt="Cover"/>""")
+        drawer.loadIfNeeded(open = true, hidden = false)
+        val images = drawer.visible(hidden = false)
+        assertEquals("Cover", images.single().displayTitle)
+        assertEquals(emptyList<EpubReaderImageReference>(), drawer.visible(hidden = true))
+        drawer.loadIfNeeded(open = true, hidden = false)
+        assertSame(images, drawer.visible(hidden = false))
+    }
+
+    @Test
+    fun `readerImageReferencesForDrawer extracts images in reading order with chunk targets`() = runTest {
         val root = temp.newFolder("book")
         val imageFile = File(root, "OPS/Images/cover.png").apply {
             parentFile?.mkdirs()
@@ -46,7 +63,7 @@ class EpubReaderImagesTest {
     }
 
     @Test
-    fun `readerImageReference supports data uri download bytes and safe names`() {
+    fun `readerImageReference supports data uri download bytes and safe names`() = runTest {
         val root = temp.newFolder("data-uri")
         val book = epubBook(
             root,
