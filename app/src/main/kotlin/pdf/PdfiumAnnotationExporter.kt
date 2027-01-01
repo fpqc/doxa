@@ -100,6 +100,26 @@ internal object PdfiumAnnotationExporter {
         return ParcelFileDescriptor.AutoCloseOutputStream(descriptor)
     }
 
+    // Release both private copies even if the second allocation or the provider's close fails.
+    private inline fun OutputStream.withExportFiles(directory: File, write: (File, File) -> Unit) {
+        use {
+            if (!directory.mkdirs() && !directory.isDirectory) {
+                throw IOException("Unable to create PDFium export cache directory.")
+            }
+            val source = File.createTempFile("source_", ".pdf", directory)
+            try {
+                val target = File.createTempFile("annotated_", ".pdf", directory)
+                try {
+                    write(source, target)
+                } finally {
+                    target.delete()
+                }
+            } finally {
+                source.delete()
+            }
+        }
+    }
+
     suspend fun exportAnnotatedPdf(
         context: Context,
         sourceUri: Uri,
@@ -113,21 +133,7 @@ internal object PdfiumAnnotationExporter {
     ) {
         withContext(Dispatchers.IO) {
             val exportDir = File(context.cacheDir, "pdfium_annotation_export")
-            if (!exportDir.exists() && !exportDir.mkdirs()) {
-                destStream.close()
-                throw IOException("Unable to create PDFium export cache directory.")
-            }
-            val sourceFile: File
-            val destFile: File
-            try {
-                sourceFile = File.createTempFile("source_", ".pdf", exportDir)
-                destFile = File.createTempFile("annotated_", ".pdf", exportDir)
-            } catch (e: IOException) {
-                destStream.close()
-                throw e
-            }
-
-            try {
+            destStream.withExportFiles(exportDir) { sourceFile, destFile ->
                 context.contentResolver.openInputStream(sourceUri)?.use { input ->
                     FileOutputStream(sourceFile).use { output -> input.copyTo(output) }
                 } ?: throw IOException("Unable to open source PDF for PDFium export.")
@@ -257,10 +263,6 @@ internal object PdfiumAnnotationExporter {
                         "${payload.highlightPageIndices.size} highlight, " +
                         "${payload.rasterPageIndices.size} raster text overlays."
                 )
-            } finally {
-                destStream.close()
-                sourceFile.delete()
-                destFile.delete()
             }
         }
     }
