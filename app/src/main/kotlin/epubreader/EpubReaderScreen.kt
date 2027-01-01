@@ -194,7 +194,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -229,9 +231,6 @@ import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private const val TTS_LOCATE_REASON_INITIAL_RESTORE = "initial_restore"
-private const val TTS_LOCATE_REASON_LIFECYCLE_RESUME = "lifecycle_resume"
-private const val TTS_LOCATE_REASON_OVERLAY = "overlay"
 
 private const val TAG_LINK_NAV = "LINK_NAV"
 private const val TAG_STABLE_PAGE_NAV = "StablePageNav"
@@ -612,16 +611,14 @@ internal fun EpubReaderHost(
     val readerExit = remember(epubBook) { EpubReaderExit() }
 
     var pendingSpeechSource by remember(bookId) { mutableStateOf<Int?>(null) }
-    var pendingTtsLocateRequest by remember { mutableStateOf(false) }
-    var pendingTtsLocateReason by remember { mutableStateOf<String?>(null) }
-    var hasQueuedInitialTtsLocate by remember(epubBook.title) { mutableStateOf(false) }
     var highlightWords by remember(context) { mutableStateOf(loadWordHighlight(context)) }
     androidx.lifecycle.compose.LifecycleResumeEffect(context) {
         highlightWords = loadWordHighlight(context)
         onPauseOrDispose { }
     }
-    var syncSpeechOnTurn by remember(context, bookId) { mutableStateOf(loadReadAloudSync(context)) }
-    var speechView by rememberSaveable(bookId) { mutableStateOf(SpeechViewport.Attached) }
+    val savedViewport = rememberSaveable(bookId) { mutableStateOf(SpeechViewport.Attached) }
+    val speechFollow = remember(context, bookId) { EpubSpeechFollow(loadReadAloudSync(context), savedViewport) }
+    val syncSpeechOnTurn by speechFollow.syncState
 
     var showAiHubSheet by remember(bookId) { mutableStateOf(false) }
     val summary = remember(bookId) { ReaderAiRequest() }
@@ -1051,7 +1048,7 @@ internal fun EpubReaderHost(
     fun buildTtsDiagState(): String {
         val sourceCfiPreview = ttsState.sourceCfi?.take(48)
         return "render=$currentRenderMode currentChapter=$currentChapterIndex activeTtsChapter=${activeSpeechSource()} " +
-            "pendingLocate=$pendingTtsLocateRequest locateReason=$pendingTtsLocateReason view=$speechView " +
+            "locateReason=${speechFollow.pending?.reason} view=${speechFollow.viewport} " +
             "ttsCfi=$sourceCfiPreview"
     }
 
@@ -1059,21 +1056,12 @@ internal fun EpubReaderHost(
         Timber.tag("TTS_CHAPTER_CHANGE_DIAG").d("$message | ${buildTtsDiagState()}")
     }
 
-    fun queuePendingTtsLocate(reason: String) {
-        pendingTtsLocateReason = reason
-        pendingTtsLocateRequest = true
-    }
-
     fun browseAway() {
         sectionJump = null
-        speechView = speechView.browse(syncSpeechOnTurn, isActiveReaderTtsForCurrentBook())
-        if (speechView == SpeechViewport.Detached) {
-            pendingTtsLocateRequest = false
-            pendingTtsLocateReason = null
-        }
+        speechFollow.browse(isActiveReaderTtsForCurrentBook())
     }
 
-    val followsSpeech = speechView.follows(syncSpeechOnTurn)
+    val followsSpeech = speechFollow.follows
     androidx.compose.runtime.LaunchedEffect(bookId, followsSpeech, ttsState.bookId, ttsState.playbackSource) {
         if (isActiveReaderTtsForCurrentBook()) {
             io.github.fpqc.doxa.tts.TaskRemovalResume.detachedBook = if (followsSpeech) null else bookId
@@ -1092,8 +1080,7 @@ internal fun EpubReaderHost(
 
     fun clearPendingTtsRelocationState(reason: String) {
         logTtsChapterDiag("Clearing pending TTS relocation state. reason=$reason")
-        pendingTtsLocateRequest = false
-        pendingTtsLocateReason = null
+        speechFollow.cancel()
         navigation.clearPositionNavigation()
         browseAway()
     }
@@ -1160,12 +1147,20 @@ internal fun EpubReaderHost(
         return true
     }
 
-    suspend fun navigateToActiveTtsPosition(reason: String): Boolean {
+    suspend fun navigateToActiveTtsPosition(request: EpubSpeechFollow.Request): Boolean {
+        val reason = request.reason
         val position = activeSpeechPosition() ?: run {
             logTtsChapterDiag("navigateToActiveTtsPosition aborted: no resolved speech position. reason=$reason")
             return false
         }
-        saveResolvedLocatorPosition(position.locator, position.cfi)
+        currentCoroutineContext().ensureActive()
+        if (!request.current) return false
+        bookPosition.resolve(layoutSession, position.locator, position.cfi) {
+            val offset = locatorConverter.getTextOffset(epubBook, position.locator)
+            currentCoroutineContext().ensureActive()
+            if (!request.current) return false
+            offset
+        }
         logTtsChapterDiag("Navigating to active TTS position. reason=$reason targetChapter=${position.chapter} sourceOffset=${position.offset}")
 
         val mode = currentRenderMode
@@ -1177,11 +1172,9 @@ internal fun EpubReaderHost(
             logTtsChapterDiag("$mode locate aborted: paginator unavailable. reason=$reason")
             return false
         }
-        val page = book.findStablePageForLocator(position.locator)
-            ?: book.findStableSpineStartPage(position.chapter) ?: run {
-                logTtsChapterDiag("$mode locate aborted: page lookup failed. reason=$reason chapter=${position.chapter}")
-                return false
-            }
+        val page = book.resolveJumpPage(position.locator, position.chapter)?.page ?: return false
+        currentCoroutineContext().ensureActive()
+        if (!request.current || mode != currentRenderMode || book !== paginator) return false
         logTtsChapterDiag("$mode locate scrolling to page=$page. reason=$reason")
         navigation.navigatingToPosition {
             when (mode) {
@@ -1310,7 +1303,7 @@ internal fun EpubReaderHost(
 
     fun startTts() {
         scrollSession.stop()
-        speechView = SpeechViewport.Attached
+        speechFollow.attach()
         enterSyncedReading()
         Timber.d("TTS button clicked: Starting TTS")
 
@@ -1361,7 +1354,7 @@ internal fun EpubReaderHost(
         retarget: Boolean = false,
     ) {
         requestSpeechPermission {
-            speechView = SpeechViewport.Attached
+            speechFollow.attach()
             if (retarget && !PlaybackHandoff.canPublish(PlaybackHost.SPEECH)) return@requestSpeechPermission
             val request = if (retarget) ReaderSpeechRequests.next() else requestReaderSpeech()
             if (syncSpeechOnTurn) {
@@ -1571,7 +1564,7 @@ internal fun EpubReaderHost(
     )
 
     TtsHighlightHandler(
-        follow = followsSpeech && (!syncSpeechOnTurn || !showBars) && isActiveReaderTtsForCurrentBook(),
+        follow = speechFollow.followsPages(showBars) && isActiveReaderTtsForCurrentBook(),
         beforeFollow = follow@{ target ->
             val from = paginatedPagerState.currentPage
             val book = paginator as? BookPaginator ?: return@follow true
@@ -1618,7 +1611,7 @@ internal fun EpubReaderHost(
         ttsState.startOffsetInSource,
         ttsState.chapterIndex,
         pendingSpeechSource,
-        speechView
+        speechFollow.viewport
     ) {
         if (!isNativeVerticalMode || !followsSpeech) return@LaunchedEffect
         if (!isActiveReaderTtsForCurrentBook()) return@LaunchedEffect
@@ -1637,8 +1630,9 @@ internal fun EpubReaderHost(
             return@LaunchedEffect
         }
         val locator = baseLocator.copy(charOffset = sourceOffset)
-        val fallbackPage = (paginator as? BookPaginator)?.findStablePageForLocator(locator)
-            ?: (paginator as? BookPaginator)?.findStableSpineStartPage(activeTtsChapterIndex)
+        val fallbackPage = (paginator as? BookPaginator).resolveJumpPage(locator, activeTtsChapterIndex)?.page
+        currentCoroutineContext().ensureActive()
+        if (!speechFollow.follows || currentRenderMode != RenderMode.VERTICAL_SCROLL) return@LaunchedEffect
 
         logTtsChapterDiag(
             "Native vertical following TTS chunk. chapter=$activeTtsChapterIndex " +
@@ -1714,44 +1708,30 @@ internal fun EpubReaderHost(
     }
 
 
-    LaunchedEffect(ttsState.bookTitle, ttsState.chapterIndex, ttsState.sourceCfi, ttsState.playbackSource) {
-        if (!hasQueuedInitialTtsLocate && isActiveReaderTtsForCurrentBook()) {
-            logTtsChapterDiag("Queueing initial TTS locate from active session restoration")
-            queuePendingTtsLocate(TTS_LOCATE_REASON_INITIAL_RESTORE)
-            hasQueuedInitialTtsLocate = true
-        }
+    LaunchedEffect(bookId, ttsState.bookId, ttsState.bookTitle, ttsState.chapterIndex, ttsState.sourceCfi, ttsState.playbackSource) {
+        if (isActiveReaderTtsForCurrentBook()) speechFollow.restore()
     }
 
+    val pendingLocate = speechFollow.pending
     LaunchedEffect(
-        pendingTtsLocateRequest,
-        pendingTtsLocateReason,
+        pendingLocate,
         syncSpeechOnTurn,
         currentRenderMode,
         paginator,
         isPagerInitialized,
+        ttsState.bookId,
         ttsState.bookTitle,
         ttsState.chapterIndex,
         pendingSpeechSource,
         ttsState.sourceCfi,
-        speechView
+        speechFollow.viewport,
     ) {
-        if (!pendingTtsLocateRequest) return@LaunchedEffect
-        if (!followsSpeech ||
-            !isActiveReaderTtsForCurrentBook()) {
-            logTtsChapterDiag("Dropping pending TTS locate because session is no longer active for this book")
-            pendingTtsLocateRequest = false
-            pendingTtsLocateReason = null
+        val request = pendingLocate ?: return@LaunchedEffect
+        if (!request.current || !isActiveReaderTtsForCurrentBook()) {
+            request.finish()
             return@LaunchedEffect
         }
-
-        logTtsChapterDiag("Processing pending TTS locate request")
-        if (navigateToActiveTtsPosition("pending_request")) {
-            logTtsChapterDiag("Pending TTS locate request completed successfully")
-            pendingTtsLocateRequest = false
-            pendingTtsLocateReason = null
-        } else {
-            logTtsChapterDiag("Pending TTS locate request did not navigate yet")
-        }
+        if (navigateToActiveTtsPosition(request)) request.finish()
     }
 
     ReaderPositionEffects(
@@ -1760,7 +1740,7 @@ internal fun EpubReaderHost(
             followsSpeech = followsSpeech && isActiveReaderTtsForCurrentBook(),
             flush = ::flushInMemoryReadingPosition,
             saveSpeech = { reason -> saveActiveTtsPosition(reason) },
-            locateSpeech = { queuePendingTtsLocate(TTS_LOCATE_REASON_LIFECYCLE_RESUME) },
+            locateSpeech = speechFollow::resume,
             cancelAutoScrollResume = scrollSession::stop
         )
     )
@@ -2421,8 +2401,7 @@ internal fun EpubReaderHost(
     val isTtsSessionActive =
         (ttsState.currentText != null || ttsState.isLoading) && ttsState.playbackSource == "READER"
     val changePageSync: (Boolean) -> Unit = { enabled ->
-        speechView = SpeechViewport.Attached
-        syncSpeechOnTurn = enabled
+        speechFollow.sync(enabled)
         saveReadAloudSync(context, enabled)
         Toast.makeText(
             context,
@@ -2435,7 +2414,6 @@ internal fun EpubReaderHost(
         ).show()
         if (enabled) {
             applySync(SyncEvent.Enable(isActiveReaderTtsForCurrentBook() && !ttsState.sessionEndedByStop, ttsState.isPlaying || ttsState.isLoading))
-            queuePendingTtsLocate(TTS_LOCATE_REASON_OVERLAY)
         } else {
             if (syncController.state.phase is SyncPhase.Turning) ReaderSpeechRequests.invalidate()
             applySync(SyncEvent.Disable)
@@ -2797,9 +2775,8 @@ internal fun EpubReaderHost(
                     nativeVerticalLocationState,
                     { locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi) },
                 ) {
-                    speechView = SpeechViewport.Attached
+                    speechFollow.returnToSpeech()
                     showBars = false
-                    queuePendingTtsLocate(TTS_LOCATE_REASON_OVERLAY)
                 }
             }
         }
