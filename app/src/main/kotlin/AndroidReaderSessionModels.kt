@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.updateAndGet
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.epub.CalibreBundleResult
 import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
 import io.github.fpqc.doxa.shared.ImportResult
 import io.github.fpqc.doxa.shared.MobileReaderSessionRestoreAction
 import io.github.fpqc.doxa.shared.MobileReaderSessionRestoreCandidate
@@ -48,7 +50,8 @@ internal fun androidReaderSessionRestoreAction(
 private fun ReaderScreenState.nextReaderOpenId(): Long = readerOpenId + 1
 
 /** Supersede pending work but leave the old page visible until a seamless switch is ready. */
-internal fun ReaderScreenState.reserveReaderOpen(): ReaderScreenState = copy(readerOpenId = nextReaderOpenId())
+internal fun ReaderScreenState.reserveReaderOpen(): ReaderScreenState =
+    copy(readerOpenId = nextReaderOpenId(), librarySearchDeepLink = null)
 
 internal fun ReaderScreenState.canStartReaderRestore(expected: Long): Boolean =
     readerOpenId == expected && selectedBookId == null && selectedPdfUri == null && selectedEpubUri == null
@@ -61,21 +64,17 @@ internal fun MutableStateFlow<ReaderScreenState>.startReaderRestore(
     resume: SourceResume? = null,
 ): Long? = updateAndGet { current ->
     if (!current.canStartReaderRestore(expected)) return null
-    val fixed = item.type in PDF_VIEWER_FILE_TYPES
-    val opening = startReaderSession(current, item.bookId, item.type)
-    val session = if (fixed) markReaderSessionReady(opening, item.bookId) else opening
-    session.copy(
-        selectedPdfUri = if (fixed) uri else null,
-        selectedEpubBook = null,
-        selectedEpubUri = if (fixed) null else uri,
-        initialLocator = if (fixed) null else resume?.locator,
-        initialCfi = if (fixed) null else resume?.cfi,
-        initialBookmarksJson = item.bookmarksJson,
-        initialHighlightsJson = if (fixed) null else item.highlightsJson,
-        initialPageInBook = if (fixed) item.lastPage else null,
-        initialPageInBookIsExplicit = false,
-        isOpeningFromTtsNotification = false,
-    )
+    if (item.type in PDF_VIEWER_FILE_TYPES) {
+        current.openFixedDocument(item, uri, bookmarks = item.bookmarksJson)
+    } else {
+        current.beginDocument(item.bookId, item.type, uri).copy(
+            selectedEpubUri = uri,
+            initialLocator = resume?.locator,
+            initialCfi = resume?.cfi,
+            initialBookmarksJson = item.bookmarksJson,
+            initialHighlightsJson = item.highlightsJson,
+        )
+    }
 }.readerOpenId
 
 internal fun MutableStateFlow<ReaderScreenState>.startReaderRecovery(
@@ -95,16 +94,105 @@ internal fun startReaderSession(
     current: ReaderScreenState,
     bookId: String,
     fileType: FileType,
-): ReaderScreenState = current.withReaderSessionState(
-    ReaderSessionOrchestrator.start(
-        current.readerSession,
-        ReaderOpenCommand(
-            bookId,
-            fileType,
-            current.selectedPdfUri?.toString() ?: current.selectedEpubUri?.toString().orEmpty(),
-        ),
-    ),
-).copy(librarySearchDeepLink = null, readerOpenId = current.nextReaderOpenId())
+    source: Uri? = current.selectedPdfUri ?: current.selectedEpubUri,
+): ReaderScreenState {
+    val session = ReaderSessionOrchestrator.start(
+        current.readerSession, ReaderOpenCommand(bookId, fileType, source?.toString().orEmpty()),
+    )
+    return current.copy(
+        readerSession = session, isLoading = session.isLoading, errorMessage = session.errorMessage,
+        librarySearchDeepLink = null, readerOpenId = current.nextReaderOpenId(),
+    )
+}
+
+/**
+ * Only replace these fields when the visible document changes. A reservation keeps
+ * the outgoing page visible, and extraction recovery resumes the same document.
+ */
+private fun ReaderScreenState.resetDocument(
+    locator: Locator? = null,
+    cfi: String? = null,
+    page: Int? = null,
+    explicit: Boolean = false,
+    fromSpeech: Boolean = false,
+    temporary: Boolean = false,
+    search: SharedLibrarySearchDeepLink? = null,
+): ReaderScreenState = copy(
+    selectedPdfUri = null,
+    fixedDocumentOpenId = 0L,
+    selectedEpubUri = null,
+    selectedEpubBook = null,
+    initialLocator = locator,
+    initialCfi = cfi,
+    initialBookmarksJson = null,
+    initialHighlightsJson = null,
+    initialPageInBook = page,
+    initialPageInBookIsExplicit = explicit,
+    isOpeningFromTtsNotification = fromSpeech,
+    isTemporaryExternalOpen = temporary,
+    librarySearchDeepLink = search,
+)
+
+internal fun ReaderScreenState.closeDocument(): ReaderScreenState =
+    closeReaderSession(this).resetDocument()
+
+internal fun ReaderScreenState.failAndCloseDocument(bookId: String, message: String): ReaderScreenState =
+    if (selectedBookId != bookId) this
+    else markReaderSessionFailed(this, bookId, message, closeReader = true).resetDocument()
+
+internal fun ReaderScreenState.beginDocument(
+    bookId: String,
+    type: FileType,
+    uri: Uri,
+    locator: Locator? = null,
+    cfi: String? = null,
+    page: Int? = null,
+    explicit: Boolean = false,
+    fromSpeech: Boolean = false,
+    temporary: Boolean = false,
+    search: SharedLibrarySearchDeepLink? = null,
+): ReaderScreenState = startReaderSession(this, bookId, type, uri)
+    .resetDocument(locator, cfi, page, explicit, fromSpeech, temporary, search)
+
+internal fun ReaderScreenState.openFixedDocument(
+    item: RecentFileItem,
+    uri: Uri,
+    tabs: AppTabState = tabState,
+    page: Int? = item.lastPage,
+    explicit: Boolean = false,
+    bookmarks: String? = null,
+): ReaderScreenState {
+    val opening = beginDocument(item.bookId, item.type, uri, page = page, explicit = explicit)
+    return markReaderSessionReady(opening, item.bookId).copy(
+        selectedPdfUri = uri, tabState = tabs, initialBookmarksJson = bookmarks,
+        fixedDocumentOpenId = opening.readerOpenId,
+    )
+}
+
+internal fun ReaderScreenState.openReflowDocument(
+    item: RecentFileItem,
+    uri: Uri,
+    book: EpubBook,
+    page: Int?,
+): ReaderScreenState {
+    val opening = beginDocument(item.bookId, item.type, uri, locator = Locator(0, 0, 0), page = page, explicit = true)
+    return markReaderSessionReady(opening, item.bookId).copy(
+        selectedEpubUri = uri,
+        selectedEpubBook = book,
+        initialBookmarksJson = item.bookmarksJson,
+        initialHighlightsJson = item.highlightsJson,
+    )
+}
+
+/** Rollback copies the session but leaves this PDF visible. A same-URI reopen has a new ID. */
+internal fun ReaderScreenState.withFixedSidecars(
+    expected: Long,
+    uri: Uri,
+    full: RecentFileItem,
+): ReaderScreenState {
+    if (expected == 0L || fixedDocumentOpenId != expected || selectedBookId != full.bookId || selectedPdfUri != uri) return this
+    return copy(initialBookmarksJson = full.bookmarksJson, initialHighlightsJson = full.highlightsJson)
+}
 
 internal fun ReaderScreenState.isCurrentOpen(request: Long, bookId: String): Boolean =
     readerOpenId == request && selectedBookId == bookId

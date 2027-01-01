@@ -97,6 +97,8 @@ data class ReaderScreenState(
     val showTagSelectionDialogFor: Set<String> = emptySet(),
     val showAddSelectedToShelfDialogFor: Set<String> = emptySet(),
     val isScreenCaptureProtectionEnabled: Boolean = false,
+    // A seamless switch reserves readerOpenId before replacing the visible PDF.
+    internal val fixedDocumentOpenId: Long = 0L,
 ) {
     val selectedBookId: String? get() = readerSession.bookId
     val selectedFileType: FileType? get() = readerSession.fileType

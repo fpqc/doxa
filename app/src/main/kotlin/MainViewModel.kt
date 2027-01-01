@@ -524,23 +524,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         item: RecentFileItem,
         tabState: AppTabState,
     ) {
-        _internalState.update { state ->
-            markReaderSessionReady(
-                startReaderSession(state, bookId, item.type),
-                bookId,
-            ).copy(
-                tabState = tabState,
-                selectedPdfUri = uri,
-                initialPageInBook = item.lastPage,
-                initialPageInBookIsExplicit = false,
-                isOpeningFromTtsNotification = false,
-                // Summary-projected items never carry bookmarks/highlights;
-                // the backfill below fills them from the full row.
-                initialBookmarksJson = null,
-                initialHighlightsJson = null,
-            )
-        }
-        backfillReaderSidecarSnapshot(bookId, expectedUriString = uri.toString())
+        openSummaryDocument(item, uri, tabState)
 
         viewModelScope.launch {
             addFileToRecent(
@@ -563,37 +547,18 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     suspend fun getRecentFileSnapshot(bookId: String): RecentFileItem? =
         runCatching { bookStore.getFileByBookId(bookId) }.getOrNull()
 
-    /**
-     * Patches reader state with the full row's bookmarks/highlights after an
-     * open that only had a summary-projected item (tab switch, split-pane
-     * activation). The summary deliberately omits the heavy JSON columns, so
-     * those opens set `initialBookmarksJson`/`initialHighlightsJson` to null;
-     * this fetches the full row and patches state, and the reader applies
-     * the late snapshot guarded against user edits (#556). No-op when the
-     * requested book is no longer the selected one (another open raced us).
-     *
-     * The fetched values replace the state unconditionally: this state was just
-     * reset to null for the requested book, so a null column ("this book has no
-     * bookmarks/highlights") must clear any value left over from a previously
-     * selected book rather than be masked by it.
-     */
-    private fun backfillReaderSidecarSnapshot(bookId: String, expectedUriString: String? = null) {
+    /** Summary rows omit both sidecars. The reader still guards against local edits (#556). */
+    private fun openSummaryDocument(item: RecentFileItem, uri: Uri, tabs: AppTabState? = null) {
+        val openingId = _internalState.updateAndGet { state ->
+            state.openFixedDocument(item, uri, tabs = tabs ?: state.tabState)
+        }.fixedDocumentOpenId
+        backfillReaderSidecarSnapshot(openingId, uri, item.bookId)
+    }
+
+    private fun backfillReaderSidecarSnapshot(openingId: Long, uri: Uri, bookId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             val full = runCatching { bookStore.getFileByBookId(bookId) }.getOrNull() ?: return@launch
-            _internalState.update { state ->
-                val stillActive = state.selectedBookId == bookId &&
-                    (expectedUriString == null ||
-                        state.selectedPdfUri?.toString() == expectedUriString ||
-                        state.selectedEpubUri?.toString() == expectedUriString)
-                if (!stillActive) {
-                    state
-                } else {
-                    state.copy(
-                        initialBookmarksJson = full.bookmarksJson,
-                        initialHighlightsJson = full.highlightsJson,
-                    )
-                }
-            }
+            _internalState.update { it.withFixedSidecars(openingId, uri, full) }
         }
     }
 
@@ -621,18 +586,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun closeUnavailablePdfReaderSession() {
-        _internalState.update { current ->
-            closeReaderSession(current).copy(
-                selectedPdfUri = null,
-                selectedEpubUri = null,
-                selectedEpubBook = null,
-                isTemporaryExternalOpen = false,
-                initialLocator = null,
-                initialPageInBook = null,
-                initialPageInBookIsExplicit = false,
-                isOpeningFromTtsNotification = false,
-            )
-        }
+        _internalState.update { it.closeDocument() }
         clearPersistedReaderSession()
     }
 
@@ -685,29 +639,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private fun activatePdfPane(item: RecentFileItem) {
         val uri = item.getUri() ?: return
         persistReaderSession(item.bookId, item.type)
-        _internalState.update { state ->
-            val prepared = state.copy(
-                selectedPdfUri = uri,
-                selectedEpubUri = null,
-                selectedEpubBook = null,
-            )
-            markReaderSessionReady(
-                startReaderSession(prepared, item.bookId, item.type),
-                item.bookId,
-            ).copy(
-                selectedPdfUri = uri,
-                selectedEpubUri = null,
-                selectedEpubBook = null,
-                initialPageInBook = item.lastPage,
-                initialPageInBookIsExplicit = false,
-                // Summary-projected items never carry bookmarks/highlights;
-                // the backfill below fills them from the full row.
-                initialBookmarksJson = null,
-                initialHighlightsJson = null,
-                isOpeningFromTtsNotification = false,
-            )
-        }
-        backfillReaderSidecarSnapshot(item.bookId, expectedUriString = uri.toString())
+        openSummaryDocument(item, uri)
     }
 
     fun openTagSelection(bookIds: Set<String>) {
@@ -1373,14 +1305,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                             if (!state.isCurrentOpen(request, item.bookId)) {
                                 state
                             } else {
-                                markReaderSessionFailed(
-                                    state,
-                                    item.bookId,
-                                    appContext.getString(R.string.error_load_file, error.message),
-                                    closeReader = true,
-                                ).copy(
-                                    selectedEpubUri = null,
-                                    selectedEpubBook = null,
+                                state.failAndCloseDocument(
+                                    item.bookId, appContext.getString(R.string.error_load_file, error.message),
                                 )
                             }
                         }
@@ -1954,19 +1880,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 "book=${cloudFolderSafeId(closingBookId)} source=${cloudFolderSafeUri(closingUri)}",
         )
 
-        _internalState.update { current ->
-            closeReaderSession(current).copy(
-                selectedPdfUri = null,
-                selectedEpubUri = null,
-                selectedEpubBook = null,
-                isTemporaryExternalOpen = false,
-                initialLocator = null,
-                initialPageInBook = null,
-                initialPageInBookIsExplicit = false,
-                isOpeningFromTtsNotification = false,
-                librarySearchDeepLink = null
-            )
-        }
+        _internalState.update { it.closeDocument() }
         if (!isTemporaryExternalSession) {
             clearPersistedReaderSession()
         }
@@ -3148,17 +3062,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 val page = io.github.fpqc.doxa.pdf.displayPageForText(layout, syncPosition, effectiveItem.lastPage)
                 persistReaderSession(bookId, type)
                 request = _internalState.updateAndGet { state ->
-                    markReaderSessionReady(
-                        startReaderSession(state, bookId, type),
-                        bookId,
-                    ).copy(
-                        selectedEpubUri = null,
-                        selectedEpubBook = null,
-                        selectedPdfUri = uri,
-                        initialPageInBook = page,
-                        initialPageInBookIsExplicit = true,
-                        isOpeningFromTtsNotification = false,
-                        initialBookmarksJson = effectiveItem.bookmarksJson,
+                    state.openFixedDocument(
+                        effectiveItem, uri, page = page, explicit = true, bookmarks = effectiveItem.bookmarksJson,
                     )
                 }.readerOpenId
 
@@ -3179,19 +3084,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     if (_internalState.value.readerOpenId != request) return@launch
                     persistReaderSession(bookId, type)
                     request = _internalState.updateAndGet { state ->
-                        markReaderSessionReady(
-                            startReaderSession(state, bookId, type),
-                            bookId,
-                        ).copy(
-                            selectedPdfUri = null,
-                            selectedEpubUri = uri,
-                            selectedEpubBook = epubBook,
-                            initialLocator = Locator(0, 0, 0),
-                            initialPageInBook = syncPosition, initialPageInBookIsExplicit = true,
-                            initialCfi = null,
-                            initialBookmarksJson = effectiveItem.bookmarksJson,
-                            initialHighlightsJson = effectiveItem.highlightsJson,
-                        )
+                        state.openReflowDocument(effectiveItem, uri, epubBook, syncPosition)
                     }.readerOpenId
 
                     delay(50)
@@ -3383,16 +3276,15 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
         viewModelScope.launch {
             val request = _internalState.updateAndGet { state ->
-                startReaderSession(state, bookId, type).copy(
-                    selectedPdfUri = null,
-                    selectedEpubUri = null,
-                    selectedEpubBook = null,
-                    initialLocator = initialLocatorOverride,
-                    initialCfi = initialCfiOverride,
-                    initialPageInBook = initialPageOverride,
-                    initialPageInBookIsExplicit = isInitialPageExplicit,
-                    isOpeningFromTtsNotification = preserveTtsOnOpen,
-                    librarySearchDeepLink = librarySearchDeepLink
+                state.beginDocument(
+                    bookId, type, uri,
+                    locator = initialLocatorOverride,
+                    cfi = initialCfiOverride,
+                    page = initialPageOverride,
+                    explicit = isInitialPageExplicit,
+                    fromSpeech = preserveTtsOnOpen,
+                    temporary = !persistToLibrary,
+                    search = librarySearchDeepLink,
                 )
             }.readerOpenId
 
@@ -3486,18 +3378,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 }
             } else {
                 _internalState.update { state ->
-                    markReaderSessionFailed(
-                        state,
-                        bookId,
-                        appContext.getString(R.string.error_unsupported_file_type),
-                        closeReader = true,
-                    ).copy(
-                        selectedPdfUri = null,
-                        selectedEpubUri = null,
-                        selectedEpubBook = null,
-                        initialPageInBookIsExplicit = false,
-                        isOpeningFromTtsNotification = false
-                    )
+                    state.failAndCloseDocument(bookId, appContext.getString(R.string.error_unsupported_file_type))
                 }
             }
         }
