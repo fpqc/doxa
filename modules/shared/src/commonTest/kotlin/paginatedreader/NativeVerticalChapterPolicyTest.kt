@@ -5,6 +5,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class NativeVerticalChapterPolicyTest {
+    private fun indexFor(
+        items: List<NativeVerticalFlowItem>,
+        chapters: List<NativeVerticalFlowChapter>,
+        target: ReaderNavigationTarget,
+    ) = findNativeVerticalFlowItemIndexForTarget(
+        items, target, findNativeVerticalFlowTextBlockForTarget(chapters, target),
+    )
+
     @Test
     fun decodesBase64AndPercentEncodedSvgDataUris() {
         assertEquals(
@@ -128,7 +136,7 @@ class NativeVerticalChapterPolicyTest {
         val target = ReaderNavigationTarget(3, 12, 86)
 
         assertEquals(paragraph, findNativeVerticalFlowTextBlockForTarget(chapters, target))
-        assertEquals(0, findNativeVerticalFlowItemIndexForTarget(items, chapters, target))
+        assertEquals(0, indexFor(items, chapters, target))
         assertEquals(
             ReaderNavigationTarget(3, 12, 80),
             nativeVerticalNavigationTargetForItem(items.single()),
@@ -142,7 +150,7 @@ class NativeVerticalChapterPolicyTest {
             val second = first.copy(content = AnnotatedString("Second"), blockIndex = 9)
             val chapters = listOf(NativeVerticalFlowChapter(3, "Chapter", listOf(first, second)))
             val items = buildNativeVerticalFlowItems(chapters)
-            assertEquals(1, findNativeVerticalFlowItemIndexForTarget(items, chapters, ReaderNavigationTarget(3, 9, 2)))
+            assertEquals(1, indexFor(items, chapters, ReaderNavigationTarget(3, 9, 2)))
         }
     }
 
@@ -154,7 +162,7 @@ class NativeVerticalChapterPolicyTest {
         val items = buildNativeVerticalFlowItems(chapters)
         for (offset in 2..6) {
             val target = ReaderNavigationTarget(3, 7, offset)
-            assertEquals(if (offset < 3) 0 else 1, findNativeVerticalFlowItemIndexForTarget(items, chapters, target))
+            assertEquals(if (offset < 3) 0 else 1, indexFor(items, chapters, target))
         }
     }
 
@@ -166,6 +174,6 @@ class NativeVerticalChapterPolicyTest {
             NativeVerticalFlowChapter(1, "Chapter", listOf(first, first.copy(blockIndex = 9))),
         )
         val items = buildNativeVerticalFlowItems(chapters)
-        assertEquals(3, findNativeVerticalFlowItemIndexForTarget(items, chapters, ReaderNavigationTarget(1, 8, 0)))
+        assertEquals(3, indexFor(items, chapters, ReaderNavigationTarget(1, 8, 0)))
     }
 }

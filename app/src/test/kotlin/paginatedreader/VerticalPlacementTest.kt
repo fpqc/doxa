@@ -61,6 +61,7 @@ class VerticalPlacementTest {
             VerticalDestination.resolve(items, listOf(chapter.copy(blocks = counted)), Locator(0, 7, 6))
         )
         assertSame(blocks.last(), destination.textBlock)
+        assertEquals(blocks.size, reads)
         val initialReads = reads
         val stable = object : AbstractList<NativeVerticalFlowItem>() {
             override val size get() = items.size
@@ -83,5 +84,15 @@ class VerticalPlacementTest {
         assertNull(destination.textBlock)
         assertEquals("block-0", destination.key)
         assertNull(VerticalDestination.resolve(emptyList(), listOf(chapter), missing))
+    }
+
+    @Test
+    fun chapterFallbackSkipsGapsAndNeverBorrowsAnUnrelatedFragment() {
+        val gap = NativeVerticalFlowItem("gap", 0, -1, null, NativeVerticalFlowItemKind.CHAPTER_GAP, 0)
+        val pastEnd = Locator(0, 99, 0)
+        val destination = checkNotNull(VerticalDestination.resolve(listOf(gap) + items, listOf(chapter), pastEnd))
+        assertEquals("block-0", destination.key)
+        assertNull(destination.textBlock)
+        assertNull(VerticalDestination.resolve(listOf(gap), listOf(chapter), pastEnd))
     }
 }

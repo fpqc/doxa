@@ -39,10 +39,10 @@ internal class VerticalDestination private constructor(
             chapters: List<NativeVerticalFlowChapter>,
             locator: Locator,
         ): VerticalDestination? {
-            val index = findNativeVerticalFlowItemIndexForTarget(items, chapters, locator) ?: return null
             // Resolve the text fragment at request time, never from a search animation frame.
             val block = findNativeVerticalFlowTextBlockForTarget(chapters, locator)
                 ?.takeIf { it.blockIndex == locator.blockIndex }
+            val index = findNativeVerticalFlowItemIndexForTarget(items, locator, block) ?: return null
             return VerticalDestination(locator, items[index].key, block, index)
         }
     }

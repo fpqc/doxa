@@ -147,12 +147,12 @@ fun nativeVerticalFlowBlockMatchesTarget(block: ContentBlock, target: ReaderNavi
     }
 }
 
+/** Reuse the fragment resolved for line placement when choosing the lazy item. */
 fun findNativeVerticalFlowItemIndexForTarget(
     items: List<NativeVerticalFlowItem>,
-    chapters: List<NativeVerticalFlowChapter>,
     target: ReaderNavigationTarget,
+    targetTextBlock: TextContentBlock?,
 ): Int? {
-    val targetTextBlock = findNativeVerticalFlowTextBlockForTarget(chapters, target)
     val exactIndex = if (targetTextBlock != null && targetTextBlock.blockIndex == target.blockIndex) {
         items.indexOfFirst { item ->
             item.chapterIndex == target.chapterIndex && item.block?.let { block ->
