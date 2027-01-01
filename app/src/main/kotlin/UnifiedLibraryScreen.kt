@@ -60,7 +60,6 @@ import io.github.fpqc.doxa.data.AppDatabase
 import io.github.fpqc.doxa.data.AudiobookImporter
 import io.github.fpqc.doxa.audiobook.AudiobookController
 import io.github.fpqc.doxa.audiobook.BookTtsAudiobookController
-import io.github.fpqc.doxa.audiobook.ListenOverlayHost
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
 import io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance
 import io.github.fpqc.doxa.shared.ui.rememberReaderMotionPolicy
@@ -143,27 +142,12 @@ fun UnifiedLibraryScreen(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val bookTtsProgress by remember(context) { AppDatabase.getDatabase(context).bookTtsListeningProgressDao().observeAll() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    val importedPlayback by audiobookController.state.collectAsStateWithLifecycle()
-    val ttsPlayback by viewModel.ttsController.ttsState.readerPlayback()
-    // Publisher narration outlives the player sheet by design (ListenOverlayHost
-    // is process-wide), so the mini player observes it directly: collapsing the
-    // sheet must leave a way back, exactly like the TTS service state above.
-    val listenOverlayHost = remember(context) { ListenOverlayHost.get(context.applicationContext) }
-    val overlayPlayback by listenOverlayHost.playback.collectAsStateWithLifecycle()
-    val overlayBook by listenOverlayHost.book.collectAsStateWithLifecycle()
-    val overlayChapter by listenOverlayHost.chapterIndex.collectAsStateWithLifecycle()
-    val overlayProgress by listenOverlayHost.progress.collectAsStateWithLifecycle()
+    // Read playback only in the mini-player and Listen section. A progress tick
+    // should not recompose the rest of the library.
+    val importedPlayback = audiobookController.state.collectAsStateWithLifecycle()
+    val speechPlayback = viewModel.ttsController.ttsState.readerPlayback()
     LaunchedEffect(audiobookController, importedAudiobooks.isNotEmpty()) {
         if (importedAudiobooks.isNotEmpty()) audiobookController.connectSession()
-    }
-    val activeListeningItemId = when {
-        ttsPlayback.playbackSource == "AUDIOBOOK_TTS" ->
-            ttsPlayback.bookId?.let { "tts-$it" }
-
-        importedPlayback.bookId != null ->
-            importedPlayback.bookId
-
-        else -> null
     }
     var selectedShelfId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTagId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -518,82 +502,16 @@ fun UnifiedLibraryScreen(
                     reduceMotion = rememberReaderMotionPolicy().reduceMotion,
                     bottomBar = {
                         LibraryBottomArea(miniPlayer = {
-                            val activeTtsBook = ttsPlayback.bookId
-                                ?.takeIf { ttsPlayback.playbackSource == "AUDIOBOOK_TTS" }
-                                ?.let { id -> uiState.rawLibraryFiles.firstOrNull { it.bookId == id } }
-                            val activeImported = importedPlayback.bookId
-                                ?.let { id -> importedAudiobooks.firstOrNull { it.audiobook.bookId == id } }
-                            // Narration continues with no TTS service session, so it gets
-                            // the first slot: the other branches are necessarily idle then.
-                            val activeOverlayBook = overlayBook
-                                ?.takeIf { overlayPlayback.hasBook }
-                                ?.let { listenBook ->
-                                    uiState.rawLibraryFiles.firstOrNull { it.bookId == listenBook.bookId }
-                                        ?.toTtsAudiobookUiItem(
-                                            overlayProgress?.takeIf { it.bookId == listenBook.bookId }
-                                                ?: bookTtsProgress.firstOrNull { it.bookId == listenBook.bookId }
-                                        )
-                                        ?.copy(
-                                            chapter = "Narration · Chapter ${(overlayChapter.takeIf { it >= 0 } ?: 0) + 1}",
-                                            narrator = listenBook.mediaOverlay.narrator ?: "Publisher narration",
-                                        )
-                                }
-                            when {
-                                activeOverlayBook != null -> {
-                                    AudiobookMiniPlayer(
-                                        item = activeOverlayBook,
-                                        isPlaying = overlayPlayback.isPlaying,
-                                        progress = activeOverlayBook.progress,
-                                        onTogglePlay = { listenOverlayHost.toggle() },
-                                        onExpand = {
-                                            audiobookPlayerItem = activeOverlayBook
-                                        },
-                                        onStop = { listenOverlayHost.stop() }
-                                    )
-                                }
-                                activeTtsBook != null -> {
-                                    val item = activeTtsBook.toTtsAudiobookUiItem(bookTtsProgress.firstOrNull { it.bookId == activeTtsBook.bookId })
-                                        .copy(chapter = ttsPlayback.chapterTitle ?: "Listening with TTS")
-                                    AudiobookMiniPlayer(
-                                        item = item,
-                                        isPlaying = ttsPlayback.isPlaying,
-                                        progress = item.progress,
-                                        onTogglePlay = {
-                                            if (
-                                                ttsPlayback.isPlaying ||
-                                                ttsPlayback.isLoading
-                                            ) {
-                                                viewModel.ttsController.pause()
-                                            } else {
-                                                viewModel.ttsController.resume()
-                                            }
-                                        },
-                                        onExpand = {
-                                            audiobookPlayerItem = item
-                                        },
-                                        onStop = viewModel.ttsController::stop
-                                    )
-                                }
-                                activeImported != null -> {
-                                    val item = activeImported.toUiItem()
-                                    val liveProgress = if (importedPlayback.durationMs > 0L) {
-                                        importedPlayback.positionMs.toFloat() /
-                                                importedPlayback.durationMs.toFloat()
-                                    } else {
-                                        item.progress
-                                    }
-                                    AudiobookMiniPlayer(
-                                        item = item,
-                                        isPlaying = importedPlayback.isPlaying,
-                                        progress = liveProgress,
-                                        onTogglePlay = audiobookController::togglePlay,
-                                        onExpand = {
-                                            audiobookPlayerItem = item
-                                        },
-                                        onStop = audiobookController::stop
-                                    )
-                                }
-                            }
+                            LibraryMiniPlayer(
+                                books = uiState.rawLibraryFiles,
+                                checkpoints = bookTtsProgress,
+                                audiobooks = importedAudiobooks,
+                                audiobookController = audiobookController,
+                                speechController = viewModel.ttsController,
+                                imported = importedPlayback,
+                                speech = speechPlayback,
+                                onExpand = { audiobookPlayerItem = it },
+                            )
                         }) {
                             if (selectedItems.isEmpty()) {
                                 LibraryBottomNavigation(
@@ -786,46 +704,53 @@ fun UnifiedLibraryScreen(
                                         query = ""
                                     },
                                 )
-                                UnifiedLibrarySection.AUDIOBOOKS -> AudiobooksLibrarySection(
-                                    modifier = Modifier.padding(padding),
-                                    audiobooks = importedAudiobooks,
-                                    libraryBooks = uiState.rawLibraryFiles,
-                                    ttsProgress = bookTtsProgress,
-                                    playback = importedPlayback,
-                                    ttsPlayback = io.github.fpqc.doxa.shared.SharedBookTtsListenState(
-                                        connected = ttsPlayback.playbackSource == "AUDIOBOOK_TTS",
-                                        bookId = ttsPlayback.bookId,
-                                        isPlaying = ttsPlayback.isPlaying,
-                                        isLoading = ttsPlayback.isLoading,
-                                    ),
-                                    activeItemId = activeListeningItemId,
-                                    onListenWithTtsClick = { book ->
-                                        // Card tap only opens the player. Playback starts from
-                                        // a play button (row or sheet), never from opening.
-                                        audiobookPlayerItem = book
-                                            .toTtsAudiobookUiItem(
-                                                bookTtsProgress.firstOrNull { it.bookId == book.bookId }
-                                            )
-                                            .copy(autoStart = false)
-                                    },
-                                    onPlayTtsClick = { book ->
-                                        viewModel.ttsController.connect()
-                                        audiobookPlayerItem = book
-                                            .toTtsAudiobookUiItem(
-                                                bookTtsProgress.firstOrNull { it.bookId == book.bookId }
-                                            )
-                                            .copy(autoStart = true)
-                                    },
-                                    onPlayAudiobookClick = { item ->
-                                        item.playbackRequest?.let { request ->
-                                            audiobookController.connect(request, autoStart = true)
-                                            audiobookPlayerItem = item
+                                UnifiedLibrarySection.AUDIOBOOKS -> {
+                                    val imported = importedPlayback.value
+                                    val speech = speechPlayback.value
+                                    val generated = speech.playbackSource == "AUDIOBOOK_TTS"
+                                    AudiobooksLibrarySection(
+                                        modifier = Modifier.padding(padding),
+                                        audiobooks = importedAudiobooks,
+                                        libraryBooks = uiState.rawLibraryFiles,
+                                        ttsProgress = bookTtsProgress,
+                                        playback = imported,
+                                        ttsPlayback = io.github.fpqc.doxa.shared.SharedBookTtsListenState(
+                                            connected = generated,
+                                            bookId = speech.bookId,
+                                            isPlaying = speech.isPlaying,
+                                            isLoading = speech.isLoading,
+                                        ),
+                                        activeItemId = if (generated) {
+                                            speech.bookId?.let { "tts-$it" }
+                                        } else imported.bookId,
+                                        onListenWithTtsClick = { book ->
+                                            // Card tap only opens the player. Playback starts from
+                                            // a play button (row or sheet), never from opening.
+                                            audiobookPlayerItem = book
+                                                .toTtsAudiobookUiItem(
+                                                    bookTtsProgress.firstOrNull { it.bookId == book.bookId }
+                                                )
+                                                .copy(autoStart = false)
+                                        },
+                                        onPlayTtsClick = { book ->
+                                            viewModel.ttsController.connect()
+                                            audiobookPlayerItem = book
+                                                .toTtsAudiobookUiItem(
+                                                    bookTtsProgress.firstOrNull { it.bookId == book.bookId }
+                                                )
+                                                .copy(autoStart = true)
+                                        },
+                                        onPlayAudiobookClick = { item ->
+                                            item.playbackRequest?.let { request ->
+                                                audiobookController.connect(request, autoStart = true)
+                                                audiobookPlayerItem = item
+                                            }
+                                        },
+                                        onAddAudiobookClick = {
+                                            showAudiobookAddSheet = true
                                         }
-                                    },
-                                    onAddAudiobookClick = {
-                                        showAudiobookAddSheet = true
-                                    }
-                                )
+                                    )
+                                }
                                 UnifiedLibrarySection.SHELVES -> {
                                     if (draft != null && shelfBeingAddedTo != null) {
                                         UnifiedAddBooksSection(
