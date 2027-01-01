@@ -16,6 +16,7 @@ import androidx.core.graphics.createBitmap
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import io.legere.pdfiumandroid.suspend.PdfiumCoreKt
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -98,32 +99,55 @@ object PdfiumCoreProvider {
 
 internal data class DocumentCacheItem(
     val doc: ReaderDocument,
-    val pfd: ParcelFileDescriptor?,
     val totalPages: Int,
     val pageAspectRatios: List<Float>,
     val flatTableOfContents: List<TocEntry>,
-    val isPasswordProtectedPdf: Boolean = false
+    val isPasswordProtectedPdf: Boolean = false,
+    val metadataTitle: String? = null,
 )
 
-internal class DocumentCache(val maxSize: Int = 3) {
-    val cache = object : LruCache<String, DocumentCacheItem>(maxSize) {
+/** A single pane's main-thread cache. Accepted documents close only on replacement or eviction. */
+internal class DocumentCache(
+    maxSize: Int = 3,
+    private val closeDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+    private val cache = object : LruCache<String, DocumentCacheItem>(maxSize) {
         override fun entryRemoved(
             evicted: Boolean,
             key: String,
             oldValue: DocumentCacheItem,
             newValue: DocumentCacheItem?
         ) {
-            if (evicted) {
-                CoroutineScope(Dispatchers.IO).launch {
+            // Geometry refinement replaces an entry while retaining the same document.
+            if (oldValue.doc !== newValue?.doc) {
+                CoroutineScope(closeDispatcher).launch {
                     try { oldValue.doc.close() } catch (e: Exception) { Timber.e(e) }
-                    try { oldValue.pfd?.close() } catch (e: Exception) { Timber.e(e) }
                 }
             }
         }
     }
-    fun put(key: String, item: DocumentCacheItem) { cache.put(key, item) }
-    fun get(key: String): DocumentCacheItem? = cache.get(key)
-    fun evictAll() { cache.evictAll() }
+
+    private var disposed = false
+
+    fun accept(key: String, item: DocumentCacheItem): Boolean {
+        if (disposed) return false
+        cache.put(key, item)
+        return true
+    }
+
+    fun refine(key: String, original: DocumentCacheItem, ratios: List<Float>): Boolean {
+        if (cache.get(key) !== original) return false
+        cache.put(key, original.copy(pageAspectRatios = ratios))
+        return true
+    }
+
+    // Own empty documents until eviction too, but still retry them on the next open.
+    fun get(key: String): DocumentCacheItem? = cache.get(key)?.takeIf { it.totalPages > 0 }
+
+    fun dispose() {
+        disposed = true
+        cache.evictAll()
+    }
 }
 
 class PdfPrintDocumentAdapter(

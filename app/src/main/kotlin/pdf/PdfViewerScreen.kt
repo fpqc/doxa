@@ -36,7 +36,6 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
-import android.os.ParcelFileDescriptor
 import android.print.PrintManager
 import android.util.Base64
 import android.widget.Toast
@@ -380,6 +379,7 @@ import io.github.fpqc.doxa.tts.saveReaderTtsOverlaySize
 import io.github.fpqc.doxa.tts.splitTextIntoChunks
 import io.github.fpqc.doxa.withTtsReplacements
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -999,7 +999,6 @@ private fun PdfViewerScreenContent(
     val richTextRepository = surfaceState.richTextRepository
     val richTextController = surfaceState.richTextController
     var pdfDocument by surfaceState.pdfDocument
-    var pfdState by surfaceState.pfdState
     var totalPages by surfaceState.totalPages
     var currentPageScale by surfaceState.currentPageScale
     val textBoxes = surfaceState.textBoxes
@@ -3213,7 +3212,7 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    LaunchedEffect(effectivePdfUri, pdfiumCore, documentPassword) {
+    LaunchedEffect(effectivePdfUri, surfaceState.paneBookId, effectiveFileType, pdfiumCore, documentPassword) {
         // No core means Pdfium's native libraries failed to load on this install (broken or
         // partial split APK, or a linker namespace that refuses the platform fallback — see
         // docs/crashlytics-triage.md#90). Opening a document with it would throw out of
@@ -3357,7 +3356,7 @@ private fun PdfViewerScreenContent(
             )
             Timber.tag("PdfTabSync").i("UI: Restoring from cache for $currentBookId")
             pdfDocument = cachedItem.doc
-            pfdState = cachedItem.pfd
+            documentMetadataTitle = cachedItem.metadataTitle
             totalPages = cachedItem.totalPages
             pageAspectRatios = cachedItem.pageAspectRatios
             flatTableOfContents = cachedItem.flatTableOfContents
@@ -3396,146 +3395,49 @@ private fun PdfViewerScreenContent(
         initialScrollDone = false
 
         pdfDocument = null
-        pfdState = null
         totalPages = 0
+        val password = documentPassword
 
         try {
             withContext(Dispatchers.IO) {
-                Timber.tag("PdfTabSync").v("UI: Opening document for $effectivePdfUri")
-
-                val selectedDocumentType = effectiveFileType
-                val doc = DocumentFactory.loadDocument(context, effectivePdfUri, selectedDocumentType, documentPassword, documentCore)
-                val loadedPasswordProtectedPdf = selectedDocumentType == FileType.PDF &&
-                    (documentPassword != null || isPdfLikelyEncryptedForPrint(context, effectivePdfUri))
-
-                if (!isActive) {
-                    doc.close()
-                    return@withContext
-                }
-
-                pdfDocument = doc
-                isPrintBlockedForPasswordProtectedPdf = loadedPasswordProtectedPdf
-                documentMetadataTitle = (doc as? PdfDocumentWrapper)?.let { wrapper ->
-                    PdfiumEngineProvider.withPdfium {
-                        wrapper.pdfDocument.getDocumentMeta().title?.takeIf { it.isNotBlank() }
-                    }
-                }
-                Timber.tag(PDF_RENAME_TRACE_TAG).i(
-                    "pdfScreen.openEffect.metadataLoaded bookId=$currentBookId uri=$effectivePdfUri " +
-                        "documentMetadataTitle=$documentMetadataTitle activeCustomName=${activeLibraryItem?.customName} " +
-                        "activeDisplayName=${activeLibraryItem?.displayName} activeTitle=${activeLibraryItem?.title}"
-                )
-                pfdState = null
-                val pagesCount = doc.getPageCount()
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                    "ui.open.documentLoaded bookId=$currentBookId uri=$effectivePdfUri pagesCount=$pagesCount " +
-                        "docType=$selectedDocumentType"
-                )
-
-                if (pagesCount > 0) {
-                    try {
-                        val tableOfContents = doc.getTableOfContents()
-                        val flattened = flattenToc(tableOfContents)
-                        withContext(Dispatchers.Main) { flatTableOfContents = flattened }
-                    } catch (e: Exception) {
-                        Timber.w(e, "Failed to load TOC")
-                    }
-                }
-
-                totalPages = pagesCount
-                Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                    "ui.open.totalPagesSet bookId=$currentBookId totalPdfPages=$totalPages"
-                )
-
-                if (pagesCount > 0) {
-                    val cachedRatios = pdfTextRepository.getPageRatios(currentBookId!!)
-
-                    val ratios = if (cachedRatios != null && cachedRatios.size == pagesCount) {
-                        Timber.i("Loaded ${cachedRatios.size} page ratios from cache.")
-                        cachedRatios
-                    } else {
-                        val computedRatios = ArrayList<Float>(pagesCount)
-                        doc.openPage(0)?.use { page ->
-                            val width = page.getPageWidthPoint()
-                            val height = page.getPageHeightPoint()
-                            val ratio = if (height > 0) width.toFloat() / height.toFloat()
-                            else 1.0f
-                            repeat(pagesCount) { computedRatios.add(ratio) }
-                        }
-
-                        computedRatios
-                    }
-
-                    pageAspectRatios = ratios
+                val doc = DocumentFactory.loadDocument(context, effectivePdfUri, effectiveFileType, password, documentCore)
+                val item = doc.prepareForDisplay(
+                    bookId = activeBookIdForLoad,
+                    repository = pdfTextRepository,
+                    protectedForPrint = {
+                        effectiveFileType == FileType.PDF &&
+                            (password != null || isPdfLikelyEncryptedForPrint(context, effectivePdfUri))
+                    },
+                ) { loaded ->
+                    if (currentBookId != activeBookIdForLoad) return@prepareForDisplay false
+                    if (!documentCache.accept(activeBookIdForLoad, loaded)) return@prepareForDisplay false
+                    pdfDocument = loaded.doc
+                    documentMetadataTitle = loaded.metadataTitle
+                    isPrintBlockedForPasswordProtectedPdf = loaded.isPasswordProtectedPdf
+                    totalPages = loaded.totalPages
+                    flatTableOfContents = loaded.flatTableOfContents
+                    pageAspectRatios = loaded.pageAspectRatios
                     isDocumentReady = true
                     isLoadingDocument = false
-                    Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-                        "ui.open.ready bookId=$currentBookId totalPdfPages=$totalPages " +
-                            "isReady=$isDocumentReady virtual=${virtualPages.pdfLayoutDebugSummary()} " +
-                            "loadedLayoutBookId=$loadedPageLayoutBookId"
-                    )
-
-                    documentCache.put(
-                        currentBookId!!,
-                        DocumentCacheItem(
-                            doc = doc,
-                            pfd = null,
-                            totalPages = pagesCount,
-                            pageAspectRatios = ratios,
-                            flatTableOfContents = flatTableOfContents,
-                            isPasswordProtectedPdf = loadedPasswordProtectedPdf
-                        )
-                    )
-
-                    withContext(Dispatchers.Main) {
+                    if (loaded.totalPages > 0) {
                         showPasswordDialog = false
                         isPasswordError = false
                     }
+                    true
+                } ?: return@withContext
 
-                    launch(Dispatchers.IO) {
-                        val refinedRatios = ArrayList<Float>(pageAspectRatios)
-                        var hasChanges = false
-
-                        for (i in 1 until pagesCount) {
-                            if (!isActive) break
-                            try {
-                                doc.openPage(i)?.use { page ->
-                                    val width = page.getPageWidthPoint()
-                                    val height = page.getPageHeightPoint()
-                                    val ratio = if (height > 0) width.toFloat() / height.toFloat()
-                                    else 1.0f
-
-                                    if (refinedRatios[i] != ratio) {
-                                        refinedRatios[i] = ratio
-                                        hasChanges = true
-                                    }
-                                }
-
-                            } catch (e: Exception) {
-                                Timber.w(e, "Failed to calculate ratio for page $i")
-                            }
-                        }
-
-                        // Publish document geometry once. Incremental replacements alter the
-                        // height of every following page and move content under an active scroll.
-                        if (hasChanges && isActive) {
-                            withContext(Dispatchers.Main) {
-                                pageAspectRatios = ArrayList(refinedRatios)
-                            }
-                            pdfTextRepository.savePageRatios(currentBookId!!, refinedRatios)
-                        }
-                    }
-                } else {
-                    isDocumentReady = true
-                    isLoadingDocument = false
-                    Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).w(
-                        "ui.open.readyZeroPages bookId=$currentBookId totalPdfPages=$totalPages"
-                    )
+                // Publish one geometry correction. Intermediate ratios move every following page.
+                val refined = item.refinePageRatios() ?: return@withContext
+                val accepted = withContext(Dispatchers.Main) {
+                    val current = currentBookId == activeBookIdForLoad && pdfDocument === doc &&
+                        documentCache.refine(activeBookIdForLoad, item, refined)
+                    if (current) pageAspectRatios = refined
+                    current
                 }
-
-                Timber.tag("PdfTabSync").v("UI: Pdfium Document created. Page count: $pagesCount")
+                if (accepted) pdfTextRepository.savePageRatios(activeBookIdForLoad, refined)
             }
         } catch (e: Throwable) {
+            ensureActive()
             if (e is CancellationException || e.javaClass.name.contains("CancellationException")) throw e
             Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).e(
                 e,
@@ -3561,9 +3463,6 @@ private fun PdfViewerScreenContent(
                 Timber.e(e, "Error loading fixed-layout document")
                 errorMessage = context.getString(R.string.error_loading_document_format, e.localizedMessage)
                 isLoadingDocument = false
-            }
-            if (pdfDocument == null) {
-                pfdState = null
             }
         }
     }
@@ -3672,7 +3571,7 @@ private fun PdfViewerScreenContent(
 
     DisposableEffect(Unit) {
         onDispose {
-            Timber.d("DisposableEffect: Screen disposing. Closing PDF document and PFD.")
+            Timber.d("DisposableEffect: Screen disposing. Releasing document cache.")
             if (isSplitPane) {
                 // Header close/replacement removes the composition without
                 // dispatching an Android lifecycle event. Flush this pane's
@@ -3689,25 +3588,9 @@ private fun PdfViewerScreenContent(
                 PdfBitmapPool.clear()
                 PdfThumbnailCache.clear()
             }
-            documentCache.evictAll()
-
-            val docToClose = pdfDocument
-            val pfdToClose = pfdState
+            // Published documents belong to the cache. The opener closes unpublished documents.
             pdfDocument = null
-            pfdState = null
-
-            if (docToClose != null || pfdToClose != null) {
-                CoroutineScope(Dispatchers.IO).launch {
-                    docToClose?.let {
-                        Timber.d("Closing PDF document in onDispose.")
-                        try { it.close() } catch (e: Exception) { Timber.e(e, "Error closing document") }
-                    }
-                    pfdToClose?.let {
-                        Timber.d("Closing ParcelFileDescriptor in onDispose: $it")
-                        try { it.close() } catch (e: Exception) { Timber.e(e, "Error closing ParcelFileDescriptor") }
-                    }
-                }
-            }
+            documentCache.dispose()
         }
     }
 
@@ -5762,7 +5645,6 @@ private fun PdfViewerDocumentSetup(
         else null
     }
     var pdfDocument by remember { mutableStateOf<ReaderDocument?>(null) }
-    var pfdState by remember { mutableStateOf<ParcelFileDescriptor?>(null) }
     var totalPages by remember { mutableIntStateOf(0) }
     var currentPageScale by remember { mutableFloatStateOf(1f) }
     val textBoxes = remember { mutableStateListOf<PdfTextBox>() }
@@ -6207,7 +6089,6 @@ private fun PdfViewerDocumentSetup(
     surfaceState.richTextRepository = richTextRepository
     surfaceState.richTextController = richTextController
     surfaceState.pdfDocument = pdfViewerMutableValue({ pdfDocument }, { pdfDocument = it })
-    surfaceState.pfdState = pdfViewerMutableValue({ pfdState }, { pfdState = it })
     surfaceState.totalPages = pdfViewerMutableValue({ totalPages }, { totalPages = it })
     surfaceState.currentPageScale = pdfViewerMutableValue({ currentPageScale }, { currentPageScale = it })
     surfaceState.textBoxes = textBoxes
@@ -6613,7 +6494,6 @@ private class PdfViewerSurfaceState {
     lateinit var highlightRepository: PdfHighlightRepository
     lateinit var annotationSession: PdfViewerMutableValue<SharedPdfAnnotationSessionState>
     lateinit var richTextRepository: PdfRichTextRepository
-    lateinit var pfdState: PdfViewerMutableValue<ParcelFileDescriptor?>
     /** Null when Pdfium's native libraries cannot be loaded on this install. */
     var pdfiumCore: io.legere.pdfiumandroid.suspend.PdfiumCoreKt? = null
     lateinit var loadedPageLayoutBookId: PdfViewerMutableValue<String?>
