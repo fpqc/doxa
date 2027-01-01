@@ -2081,9 +2081,10 @@ internal fun EpubReaderHost(
 
     val runRecap = { chapterIdx: Int, charLimit: Int ->
         showAiHubSheet = true
-        recap.start(scope, revealOnFirstChunk = true) { emit ->
+        val source = paginator
+        recap.start(scope, chapterIdx, revealOnFirstChunk = true) { emit ->
             executeRecapLogic(
-                epubBook, chapterIdx, charLimit, summaryCacheManager, paginator, context,
+                epubBook, chapterIdx, charLimit, summaryCacheManager, source, context,
                 onProgressUpdate = {},
                 onResultUpdate = { emit(SummarizationResult(summary = it)) },
                 onError = { emit(SummarizationResult(error = it)) },
@@ -3147,7 +3148,7 @@ internal fun EpubReaderHost(
                 RenderMode.PAGINATED -> (paginator as? BookPaginator)?.findChapterIndexForPage(currentSpreadFirstBookPage())
             }
             val source = paginator
-            summary.start(scope, save = { text ->
+            summary.start(scope, index ?: currentChapterIndex, save = { text ->
                 if (index != null) {
                     val title = chapters.getOrNull(index)?.title ?: context.getString(R.string.chapter_number_format, index + 1)
                     withContext(Dispatchers.IO) { summaryCacheManager.saveSummary(epubBook.title, index, title, text) }
@@ -4211,19 +4212,28 @@ internal fun EpubReaderHost(
                     onClose = { navigation.showFormatAdjustmentBars = false },
                 )
 
-                val effectiveCurrentChapterIndex = if (showAiHubSheet && currentRenderMode == RenderMode.PAGINATED) {
-                    currentChapterInPaginatedMode ?: currentChapterIndex
-                } else {
-                    currentChapterIndex
+                val effectiveCurrentChapterIndex = when {
+                    !showAiHubSheet -> currentChapterIndex
+                    currentRenderMode == RenderMode.PAGINATED -> currentChapterInPaginatedMode ?: currentChapterIndex
+                    else -> currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex
                 }
+                // Closing the sheet leaves work running. A different chapter retires both slots.
+                if (showAiHubSheet) {
+                    LaunchedEffect(effectiveCurrentChapterIndex) {
+                        summary.retainChapter(effectiveCurrentChapterIndex)
+                        recap.retainChapter(effectiveCurrentChapterIndex)
+                    }
+                }
+                val visibleSummary = if (showAiHubSheet) summary.forChapter(effectiveCurrentChapterIndex) else null
+                val visibleRecap = if (showAiHubSheet) recap.forChapter(effectiveCurrentChapterIndex) else null
 
                 EpubReaderAiOverlays(
                     bookTitle = epubBook.title,
                     summaryCacheManager = summaryCacheManager,
-                    summarizationResult = summary.result,
-                    isSummarizationLoading = summary.loading,
-                    recapResult = recap.result,
-                    isRecapLoading = recap.loading,
+                    summarizationResult = visibleSummary?.result,
+                    isSummarizationLoading = visibleSummary?.loading == true,
+                    recapResult = visibleRecap?.result,
+                    isRecapLoading = visibleRecap?.loading == true,
                     showAiDefinitionPopup = dictTools.showAiDefinitionPopup,
                     selectedTextForAi = dictTools.selectedTextForAi,
                     aiDefinitionResult = dictTools.aiDefinitionResult,

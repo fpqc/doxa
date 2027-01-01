@@ -109,10 +109,6 @@ fun AiHubBottomSheet(
     val ttsController = rememberTtsController()
     val ttsState by ttsController.ttsState.collectAsState()
 
-    LaunchedEffect(currentChapterIndex) {
-        onClearSummary()
-    }
-
     DisposableEffect(Unit) {
         onDispose {
             if (ttsState.playbackSource == "POPUP" && (ttsState.isPlaying || ttsState.isLoading)) {

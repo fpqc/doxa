@@ -20,21 +20,32 @@ internal class ReaderAiRequest {
     var loading by mutableStateOf(false)
         private set
     private var pending: Job? = null
+    private var chapter by mutableStateOf<Int?>(null)
+
+    // Suppress the previous chapter immediately, before the sheet's entry effect runs.
+    fun forChapter(index: Int): ReaderAiRequest? = takeIf { chapter == index }
+
+    fun retainChapter(index: Int) {
+        if (chapter != index) clear()
+    }
 
     fun clear() {
         pending?.cancel()
         pending = null
+        chapter = null
         result = null
         loading = false
     }
 
     fun start(
         scope: CoroutineScope,
+        chapterIndex: Int,
         revealOnFirstChunk: Boolean = false,
         save: suspend (String) -> Unit = {},
         generate: suspend (emit: (SummarizationResult) -> Unit) -> Unit,
     ) {
         clear()
+        chapter = chapterIndex
         loading = true
         pending = scope.launch {
             val text = StringBuilder()

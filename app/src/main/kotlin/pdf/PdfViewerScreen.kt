@@ -4086,6 +4086,7 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
         }
         val bookTitle = effectiveReaderBookTitle
 
+        LaunchedEffect(currentPageForDisplay) { summarizationResult = null }
         AiHubBottomSheet(
             bookTitle = bookTitle,
             currentChapterIndex = currentPageForDisplay,
