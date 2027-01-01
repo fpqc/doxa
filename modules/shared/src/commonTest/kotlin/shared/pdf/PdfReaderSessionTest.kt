@@ -80,33 +80,24 @@ class PdfReaderSessionTest {
     }
 
     @Test
-    fun `page navigation clamps to document bounds`() {
-        val state = SharedPdfReaderState.initial(pageCount = 3, initialPageIndex = 1)
-            .reduce(SharedPdfReaderAction.NextPage)
-            .reduce(SharedPdfReaderAction.NextPage)
-            .reduce(SharedPdfReaderAction.PreviousPage)
-            .reduce(SharedPdfReaderAction.GoToPage(-20))
-
-        assertEquals(0, state.pageIndex)
+    fun `coercion clamps pages to document bounds`() {
+        val state = SharedPdfReaderState.initial(pageCount = 3)
+        assertEquals(0, state.copy(pageIndex = -20).coerced().pageIndex)
+        assertEquals(2, state.copy(pageIndex = 20).coerced().pageIndex)
     }
 
     @Test
-    fun `first last and display mode actions are shared`() {
-        val vertical = SharedPdfReaderState.initial(pageCount = 4, initialPageIndex = 1)
-            .reduce(SharedPdfReaderAction.LastPage)
-            .reduce(SharedPdfReaderAction.FirstPage)
-            .reduce(SharedPdfReaderAction.DisplayModeToggled)
-        val state = vertical.reduce(SharedPdfReaderAction.DisplayModeChanged(PdfDisplayMode.PAGINATION))
-
-        assertEquals(0, state.pageIndex)
-        assertEquals(PdfDisplayMode.VERTICAL_SCROLL, vertical.displayMode)
-        assertEquals(PdfDisplayMode.PAGINATION, state.displayMode)
+    fun `display mode survives reader state round trip`() {
+        for (mode in PdfDisplayMode.entries) {
+            val state = SharedPdfReaderState(pageCount = 4, displayMode = mode)
+            assertEquals(mode, SharedPdfReaderStateSerializer.decode(SharedPdfReaderStateSerializer.encode(state))?.displayMode)
+        }
     }
 
     @Test
     fun `pdf theme selection persists through shared reader state`() {
         val themed = SharedPdfReaderState.initial(pageCount = 4)
-            .reduce(SharedPdfReaderAction.ThemeChanged("sepia"))
+            .copy(themeId = "sepia")
         val restored = SharedPdfReaderStateSerializer.decode(
             SharedPdfReaderStateSerializer.encode(themed)
         )
@@ -118,7 +109,7 @@ class PdfReaderSessionTest {
     @Test
     fun `local pdf theme keeps persisted state while global uses defaults`() {
         val persisted = SharedPdfReaderState.initial(pageCount = 4)
-            .reduce(SharedPdfReaderAction.ThemeChanged("sepia"))
+            .copy(themeId = "sepia")
         val defaults = io.github.fpqc.doxa.shared.reader.ReaderSettings(themeId = "no_theme")
 
         val local = initialSharedPdfReaderState(
@@ -142,8 +133,7 @@ class PdfReaderSessionTest {
     @Test
     fun `reverse color mode and image policy persist while legacy state defaults to rgb`() {
         val state = SharedPdfReaderState.initial(pageCount = 2)
-            .reduce(SharedPdfReaderAction.ReverseColorModeChanged(PdfReverseColorMode.LUMA_SRGB_LINEAR))
-            .reduce(SharedPdfReaderAction.PreserveImageColorsChanged(true))
+            .copy(reverseColorMode = PdfReverseColorMode.LUMA_SRGB_LINEAR, preserveImageColors = true)
         val restored = SharedPdfReaderStateSerializer.decode(SharedPdfReaderStateSerializer.encode(state))
         val legacy = SharedPdfReaderStateSerializer.decode("""{"pageIndex":0,"pageCount":2}""")
 
@@ -157,8 +147,7 @@ class PdfReaderSessionTest {
     fun `zoom changes use provided zoom spec`() {
         val zoomSpec = PdfZoomSpec(min = 0.5f, max = 4f, default = 1f)
         val state = SharedPdfReaderState.initial(pageCount = 1, zoomSpec = zoomSpec)
-            .reduce(SharedPdfReaderAction.ZoomChanged(10f), zoomSpec)
-            .reduce(SharedPdfReaderAction.ZoomBy(-10f), zoomSpec)
+            .copy(zoom = -10f).coerced(zoomSpec)
 
         assertEquals(0.5f, state.zoom)
     }
@@ -175,7 +164,7 @@ class PdfReaderSessionTest {
     @Test
     fun `scroll lock captures and restores its zoom camera`() {
         val locked = SharedPdfReaderState.initial(pageCount = 8)
-            .reduce(SharedPdfReaderAction.ScrollLockChanged(true, 4.25f, -120f, 340f))
+            .copy(isScrollLocked = true, lockedZoomScale = 4.25f, lockedZoomOffsetX = -120f, lockedZoomOffsetY = 340f).coerced()
         val restored = SharedPdfReaderStateSerializer.decode(SharedPdfReaderStateSerializer.encode(locked))
 
         assertEquals(true, restored?.isScrollLocked)
@@ -187,9 +176,9 @@ class PdfReaderSessionTest {
     @Test
     fun `scroll lock supports five thousand percent and clamps larger restored values`() {
         val atMaximum = SharedPdfReaderState.initial(pageCount = 1)
-            .reduce(SharedPdfReaderAction.ScrollLockChanged(true, 50f, 1f, 2f))
+            .copy(isScrollLocked = true, lockedZoomScale = 50f, lockedZoomOffsetX = 1f, lockedZoomOffsetY = 2f).coerced()
         val aboveMaximum = atMaximum
-            .reduce(SharedPdfReaderAction.ScrollLockChanged(true, 75f, 3f, 4f))
+            .copy(isScrollLocked = true, lockedZoomScale = 75f, lockedZoomOffsetX = 3f, lockedZoomOffsetY = 4f).coerced()
 
         assertEquals(PDF_MAX_ZOOM_SCALE, atMaximum.lockedZoomScale)
         assertEquals(PDF_MAX_ZOOM_SCALE, aboveMaximum.lockedZoomScale)
@@ -198,7 +187,7 @@ class PdfReaderSessionTest {
     @Test
     fun `invalid locked camera values are sanitized`() {
         val state = SharedPdfReaderState.initial(pageCount = 1)
-            .reduce(SharedPdfReaderAction.ScrollLockChanged(true, Float.NaN, Float.POSITIVE_INFINITY, Float.NaN))
+            .copy(isScrollLocked = true, lockedZoomScale = Float.NaN, lockedZoomOffsetX = Float.POSITIVE_INFINITY, lockedZoomOffsetY = Float.NaN).coerced()
 
         assertEquals(1f, state.lockedZoomScale)
         assertEquals(0f, state.lockedZoomOffsetX)
@@ -331,7 +320,7 @@ class PdfReaderSessionTest {
         val customColor = 0xFF010203.toInt()
 
         val state = SharedPdfReaderState.initial(pageCount = 1)
-            .reduce(SharedPdfReaderAction.PenPaletteChanged(listOf(0, customColor, 0xFF040506.toInt())))
+            .copy(penPalette = listOf(0, customColor, 0xFF040506.toInt())).coerced()
 
         assertEquals(SharedPdfAnnotationDefaults.penPalette.size, state.penPalette.size)
         assertEquals(customColor, state.penPalette.first())
@@ -437,22 +426,13 @@ class PdfReaderSessionTest {
     }
 
     @Test
-    fun `bookmark actions toggle and normalize pages`() {
-        val state = SharedPdfReaderState.initial(pageCount = 4)
-            .reduce(
-                SharedPdfReaderAction.BookmarksLoaded(
-                    listOf(
-                        SharedPdfBookmark(pageIndex = 2, label = "Two"),
-                        SharedPdfBookmark(pageIndex = 99, label = "Invalid"),
-                        SharedPdfBookmark(pageIndex = 2, label = "Duplicate")
-                    )
-                )
-            )
-            .reduce(SharedPdfReaderAction.BookmarkToggled(pageIndex = 1, createdAt = 10L))
-            .reduce(SharedPdfReaderAction.BookmarkToggled(pageIndex = 2))
-
-        assertEquals(listOf(1), state.bookmarks.map { it.pageIndex })
-        assertEquals("Page 2", state.bookmarks.single().label)
+    fun `bookmark normalization drops duplicates and out of range pages`() {
+        val first = SharedPdfBookmark(pageIndex = 2, label = "Two")
+        val state = SharedPdfReaderState(
+            pageCount = 4,
+            bookmarks = listOf(first, SharedPdfBookmark(99), first.copy(label = "Duplicate"))
+        )
+        assertEquals(listOf(first), state.coerced().bookmarks)
     }
 
     @Test
@@ -673,19 +653,11 @@ class PdfReaderSessionTest {
     }
 
     @Test
-    fun `annotation selection update and delete are shared`() {
+    fun `coercion drops a missing annotation selection`() {
         val first = annotation("first", pageIndex = 0)
-        val second = annotation("second", pageIndex = 1)
-        val updated = second.copy(text = "changed", colorArgb = 0xFF222222.toInt())
-
-        val state = SharedPdfReaderState.initial(pageCount = 2)
-            .reduce(SharedPdfReaderAction.AnnotationsLoaded(listOf(first, second)))
-            .reduce(SharedPdfReaderAction.AnnotationSelected("second"))
-            .reduce(SharedPdfReaderAction.AnnotationUpdated(updated))
-            .reduce(SharedPdfReaderAction.AnnotationDeleted("second"))
-
-        assertEquals(listOf(first), state.annotations)
-        assertEquals(null, state.selectedAnnotationId)
+        val selected = SharedPdfReaderState(pageCount = 2, annotations = listOf(first), selectedAnnotationId = first.id)
+        assertEquals(first.id, selected.coerced().selectedAnnotationId)
+        assertEquals(null, selected.copy(annotations = emptyList()).coerced().selectedAnnotationId)
     }
 
     @Test

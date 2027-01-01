@@ -109,14 +109,11 @@ class SharedPdfVirtualPagesTest {
     }
 
     @Test
-    fun `go to page clamps against display count`() {
-        val state = SharedPdfReaderState.initial(pageCount = 2).copy(
-            blankPageInsertions = listOf(blank(0)),
-        )
-        assertEquals(1, state.reduce(SharedPdfReaderAction.NextPage).pageIndex)
-        assertEquals(0, state.reduce(SharedPdfReaderAction.FirstPage).pageIndex)
-        assertTrue(state.reduce(SharedPdfReaderAction.NextPage).canGoNext)
-        assertEquals(2, state.copy(pageIndex = 1).reduce(SharedPdfReaderAction.NextPage).pageIndex)
+    fun `navigation limits follow the display count`() {
+        val state = SharedPdfReaderState(pageCount = 2, blankPageInsertions = listOf(blank(0)))
+        assertTrue(state.copy(pageIndex = 1).canGoNext)
+        assertEquals(2, state.copy(pageIndex = 3).coerced().pageIndex)
+        assertEquals(false, state.copy(pageIndex = 2).canGoNext)
     }
 
     @Test
@@ -224,9 +221,6 @@ class SharedPdfVirtualPagesTest {
         val coerced = state.coerced()
         assertEquals(1, coerced.bookmarks.size)
         assertEquals(2, coerced.bookmarks.single().pageIndex)
-        val toggled = state.reduce(SharedPdfReaderAction.BookmarkToggled(pageIndex = 2))
-        assertEquals(0, toggled.bookmarks.size)
-        assertTrue(toggled.bookmarks.none { it.pageIndex == 2 })
     }
 
     @Test
@@ -241,11 +235,7 @@ class SharedPdfVirtualPagesTest {
             matchLength = 5,
             boundsList = emptyList(),
         )
-        val next = state.reduce(
-            SharedPdfReaderAction.GoToSearchResult(resultIndex = 0, results = listOf(result))
-        )
-        assertEquals(2, next.pageIndex)
-        assertEquals(0, next.activeSearchResultIndex)
+        assertEquals(2, sharedPdfDisplayIndexFor(state.virtualPageLayout, result.pageIndex))
     }
 
     @Test

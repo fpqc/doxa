@@ -37,20 +37,16 @@ class AnnotationIdentityTest {
         assertEquals(1, writes)
     }
 
-    @Test fun targetedPdfBookmarks() {
+    @Test fun samePageBookmarksRetainIdentityAndInsertionThroughStorage() {
         val one = SharedPdfBookmark(2, "one", 100, identity)
         val two = one.copy(identity = AnnotationIds.create(101))
-        val decoded = SharedPdfBookmarkSerializer.decode(SharedPdfBookmarkSerializer.encode(listOf(one, two)))
-        val state = SharedPdfReaderState.initial(pageCount = 4).reduce(SharedPdfReaderAction.BookmarksLoaded(decoded))
-        assertEquals(state.bookmarks, state.reduce(SharedPdfReaderAction.BookmarkDeleted(2)).bookmarks)
-        val insert = SharedPdfReaderAction.BookmarkToggled(2, createdAt = 101, insertionId = "blank")
-        val extra = state.reduce(insert)
-        val blank = extra.bookmarks.single { it.insertionId == "blank" }
+        val inserted = SharedPdfBookmark(2, createdAt = 102, identity = AnnotationIds.create(102), insertionId = "blank")
+        val expected = listOf(one, two, inserted)
+        val decoded = SharedPdfBookmarkSerializer.decode(SharedPdfBookmarkSerializer.encode(expected))
+        val state = SharedPdfReaderState(pageCount = 4, bookmarks = decoded).coerced()
+        assertEquals(expected, state.bookmarks)
+        val blank = state.bookmarks.single { it.insertionId == "blank" }
         assertEquals("blank", blank.readerFields().fields.getValue("locator").jsonObject.getValue("insertionId").jsonPrimitive.content)
-        assertEquals(listOf(one,two), extra.reduce(insert).bookmarks)
-        val renamed = state.reduce(SharedPdfReaderAction.BookmarkRenamed(2, "changed", identity.itemId))
-        assertEquals(listOf("changed","one"), renamed.bookmarks.map { it.label })
-        assertEquals(listOf(two), renamed.reduce(SharedPdfReaderAction.BookmarkDeleted(2, identity.itemId)).bookmarks)
     }
 
     @Test fun precisionThreadsAndLegacyInk() {
