@@ -748,20 +748,12 @@ internal fun PaginatedReaderScreen(
             }
         }
 
-        val uiState = PaginatedReaderUiState(
-            // Read a single Compose snapshot. Mirroring each field through a
-            // separate flow rendered the same correction again one frame later.
-            isLoading = paginator.isLoading,
-            totalPageCount = paginator.totalPageCount,
-            generation = paginator.generation
-        )
-
         if (io.github.fpqc.doxa.BuildConfig.DEBUG) {
             RenderComparison.run(paginator, pagerState, paginatedJump,
                 if (isPageTurnAnimationEnabled && overviewAnimationMillis > 0) 400 else 0)
         }
         PaginatedReaderContent(
-            uiState = uiState, spreads = paginator.spreads,
+            uiState = PaginatedReaderUiState(paginator), spreads = paginator.spreads,
             pagerState = pagerState,
             isPageTurnAnimationEnabled = isPageTurnAnimationEnabled && onOverviewPageSelected == null,
             residentTurnAnimation = isPageTurnAnimationEnabled,
@@ -773,7 +765,6 @@ internal fun PaginatedReaderScreen(
             overviewAnimationMillis = overviewAnimationMillis,
             isRightToLeftPagination = isRightToLeftPagination,
             isTwoPageSpread = isTwoPageSpread,
-            totalBookPageCount = uiState.totalPageCount,
             spreadGutterDp = debouncedGutterDp,
             effectiveBg = effectiveBg,
             selectedMark = searchMark,

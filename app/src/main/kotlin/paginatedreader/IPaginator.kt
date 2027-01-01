@@ -23,6 +23,16 @@ import androidx.compose.runtime.Stable
 import io.github.fpqc.doxa.shared.SearchResult
 import kotlinx.coroutines.flow.Flow
 
+// Read all three fields in the caller's Compose snapshot. Independent flows used to
+// present the same pagination correction again one frame later.
+data class PaginatedReaderUiState(
+    val isLoading: Boolean = true,
+    val totalPageCount: Int = 0,
+    val generation: Int = 0
+) {
+    constructor(paginator: IPaginator) : this(paginator.isLoading, paginator.totalPageCount, paginator.generation)
+}
+
 @Stable
 interface IPaginator {
     val totalPageCount: Int
@@ -44,11 +54,6 @@ interface IPaginator {
      */
     suspend fun getChapterTextBlocks(chapterIndex: Int): List<TextContentBlock>?
     fun getPlainTextForChapter(chapterIndex: Int): String?
-    fun navigateToHref(
-        currentChapterAbsPath: String,
-        href: String,
-        onNavigationComplete: (pageIndex: Int) -> Unit
-    )
     fun findPageForSearchResult(
         result: SearchResult,
         onResult: (pageIndex: Int) -> Unit

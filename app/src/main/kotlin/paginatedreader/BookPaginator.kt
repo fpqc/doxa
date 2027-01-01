@@ -1722,19 +1722,6 @@ class BookPaginator(
         return ids
     }
 
-    override fun navigateToHref(
-        currentChapterAbsPath: String,
-        href: String,
-        onNavigationComplete: (pageIndex: Int) -> Unit
-    ) {
-        if (isDisposed()) return
-        paginatorScope.launch(Dispatchers.IO) {
-            if (isDisposed()) return@launch
-            val targetPage = findStablePageForHref(currentChapterAbsPath, href) ?: return@launch
-            withContext(Dispatchers.Main) { onNavigationComplete(targetPage) }
-        }
-    }
-
     suspend fun findStablePageForHref(currentChapterAbsPath: String, href: String): Int? = withContext(Dispatchers.IO) {
         Timber.i("Navigating to href: '$href' from chapter: '$currentChapterAbsPath'")
 
