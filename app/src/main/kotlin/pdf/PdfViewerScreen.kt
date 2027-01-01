@@ -292,9 +292,7 @@ import io.github.fpqc.doxa.saveReaderScreenOrientationMode
 import io.github.fpqc.doxa.saveTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.HighlightStyle
-import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
 import io.github.fpqc.doxa.shared.pdf.PdfSpreadLayout
-import io.github.fpqc.doxa.shared.pdf.isSharedPdfTextBoxTapHit
 import io.github.fpqc.doxa.shared.pdf.SharedPdfRichListType
 import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxDockState
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
@@ -7370,182 +7368,45 @@ private fun PdfPaginationSlot(
     val diagPaneContext = "pane=${surfaceState.paneBookId ?: "solo"} session=${surfaceState.paneSessionId}"
     val boxMaxWidthFloat = paginationPageState.boxMaxWidth.toFloat()
     val boxMaxHeightFloat = paginationPageState.boxMaxHeight.toFloat()
-    val stablePdfDocument = paginationPageState.stablePdfDocument
-    val stylusButtonHovering = paginationPageState.stylusButtonHovering
-    val richTextController = surfaceState.richTextController
-    val selectedTool = surfaceState.selectedTool.value
     val density = surfaceState.density.value
-    val searchState = surfaceState.searchState
-    val activeTheme = surfaceState.activeTheme.value
-    val pdfSpreadSettings = surfaceState.pdfSpreadSettings
-    val totalDisplayPages = surfaceState.totalDisplayPages
-    val pagerState = surfaceState.pagerState
-    val coroutineScope = surfaceState.coroutineScope
-    var isEditMode by surfaceState.isEditMode
-    val startTtsWithPermissionCheck = surfaceState.startTtsWithPermissionCheck
-    val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
-    val isHighlighterSnapEnabled = surfaceState.isHighlighterSnapEnabled
-    var pdfDocument by surfaceState.pdfDocument
-    var totalPages by surfaceState.totalPages
+    val isEditMode by surfaceState.isEditMode
     var currentPageScale by surfaceState.currentPageScale
-    var isScrollLocked by surfaceState.isScrollLocked
-    val textBoxes = surfaceState.textBoxes
+    val isScrollLocked by surfaceState.isScrollLocked
     var paginationDraggingBoxId by surfaceState.paginationDraggingBoxId
-    val isDrawingActive = surfaceState.isDrawingActive
     var currentActiveScale by surfaceState.currentActiveScale
     var currentActiveOffset by surfaceState.currentActiveOffset
-    val visibleUserHighlightsByPage = surfaceState.visibleUserHighlightsByPage
     val visibleTextBoxesByPage = surfaceState.textBoxSurfaceState.data.value.byPage
-    val onDictionaryLookupStable = surfaceState.onDictionaryLookupStable
-    val onTranslateTextStable = surfaceState.onTranslateTextStable
-    val onSearchTextStable = surfaceState.onSearchTextStable
-    val onInternalLinkNav = surfaceState.onInternalLinkNav
-    val onToggleBookmark = surfaceState.onToggleBookmark
-    val drawingState = surfaceState.drawingState
-    var selectedTextBoxId by surfaceState.selectedTextBoxId
-    val displayPageRatios = surfaceState.displayPageRatios
-    val onHighlightAdd = surfaceState.onHighlightAdd
-    val onHighlightUpdate = surfaceState.onHighlightUpdate
-    val onHighlightDelete = surfaceState.onHighlightDelete
-    val onNoteRequested = surfaceState.onNoteRequested
-    var bookmarks by surfaceState.bookmarks
-    var searchHighlightTarget by surfaceState.searchHighlightTarget
+    val selectedTextBoxId by surfaceState.selectedTextBoxId
+    val bookmarks by surfaceState.bookmarks
+    val searchHighlightTarget by surfaceState.searchHighlightTarget
     val allAnnotationsProvider = surfaceState.allAnnotationsProvider
-    val currentStrokeWidth = surfaceState.currentStrokeWidth
-    val currentEraserStrokeWidth = surfaceState.currentEraserStrokeWidth
-    var virtualPages by surfaceState.virtualPages
-    var globalTextureTransparency by surfaceState.globalTextureTransparency
-    var excludeImages by surfaceState.excludeImages
-    var reverseColorMode by surfaceState.reverseColorMode
-    var customHighlightColors by surfaceState.customHighlightColors
-    var ttsDisplayPageIndex by surfaceState.ttsDisplayPageIndex
-    var ttsHighlightData by surfaceState.ttsHighlightData
-    var searchHighlightMode by surfaceState.searchHighlightMode
-    var showAllTextHighlights by surfaceState.showAllTextHighlights
-    var showPageNumberOverlay by surfaceState.showPageNumberOverlay
-    var lockedState by surfaceState.lockedState
-    var isStylusOnlyMode by surfaceState.isStylusOnlyMode
-    var isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
-    var clickedLinkUrl by surfaceState.clickedLinkUrl
-    var highlightColorPickerInitialSlot by surfaceState.highlightColorPickerInitialSlot
-    var showHighlightColorPicker by surfaceState.showHighlightColorPicker
-    val onSingleTapStable = surfaceState.onSingleTapStable
-    val animatePaginationToDisplayPage = surfaceState.animatePaginationToDisplayPage
-    val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
-    val detectSpeechBubblesForPage = surfaceState.detectSpeechBubblesForPage
-    val spreadPageWidth = with(density) {
-        if (useSharedSpreadZoom) sheet.width.toDp() else boxMaxWidthFloat.toDp()
-    }
-                // Fold the drawn page, not the slot: each display page uses its own
-                // aspect ratio, so mixed page sizes turn with their own fitted rect.
-                // A resting single page needs the full viewport for pan, zoom and hit testing.
-                // Only fit its sheet while curling. Spreads have a separate row camera.
-                val turnSheetSize = if (realisticPageTurnActive && (useSharedSpreadZoom || turnPageOffset != 0f)) {
-                    pdfPaginationTurnSheetSize(
-                        availableWidth = spreadPageWidth,
-                        availableHeight = with(density) { boxMaxHeightFloat.toDp() },
-                        aspectRatio = displayPageRatios[pageIndex],
-                    )
-                } else {
-                    null
-                }
-    val isPageBookmarked by remember(bookmarks, pageIndex) {
-        derivedStateOf {
-            bookmarks.any { it.pageIndex == pageIndex }
-        }
-    }
-    val pageAnnotationsProvider =
-        remember(pageIndex, allAnnotationsProvider) {
-            {
-                allAnnotationsProvider()[pageIndex]
-                    ?: emptyList()
-            }
-        }
-    val virtualPage =
-        if (virtualPages.isNotEmpty()) virtualPages.getOrNull(
-            pageIndex
-        )
-        else VirtualPage.PdfPage(pageIndex)
-
-    // Page rich text is retired: taps in TEXT mode (no box selected) create a
-    // text box at the tap. Mirrors the vertical reader's tap lambda.
-    // Box-area taps select the box instead (Android benchmark ResizableTextBox:
-    // the whole padded content frame is the select target). The legacy bounds
-    // check missed the half-handle frame band and finger slop around a box,
-    // so taps there fell through to create-at-tap and stacked a new box on
-    // top of the tapped one.
-    val onRichTextTapForBoxes = { tappedIndex: Int, xBitmap: Float, yBitmap: Float, bitmapW: Float, bitmapH: Float ->
-        if (!isEditMode || selectedTool != InkType.TEXT || selectedTextBoxId != null || bitmapW <= 0f || bitmapH <= 0f) {
-            false
-        } else {
-            val hitBox = visibleTextBoxesByPage[tappedIndex].orEmpty().firstOrNull { box ->
-                val rb = box.relativeBounds
-                PdfPageBounds(rb.left, rb.top, rb.right, rb.bottom).isSharedPdfTextBoxTapHit(
-                    x = xBitmap / bitmapW,
-                    y = yBitmap / bitmapH,
-                    pageWidthPx = bitmapW,
-                    pageHeightPx = bitmapH,
-                )
-            }
-            if (hitBox != null) {
-                selectedTextBoxId = hitBox.id
-                richTextController?.clearSelection()
-                true
-            } else {
-                val marginX = bitmapW * 0.1f
-                val marginY = bitmapH * 0.08f
-                val editorX = xBitmap - marginX
-                val editorY = yBitmap - marginY
-                if (editorX < 0f || editorY < 0f ||
-                    editorX > bitmapW - marginX * 2f ||
-                    editorY > bitmapH - marginY * 2f
-                ) {
-                    false
-                } else {
-                    onTextBoxCreateAt(
-                        tappedIndex,
-                        (xBitmap / bitmapW).coerceIn(0f, 1f),
-                        (yBitmap / bitmapH).coerceIn(0f, 1f)
-                    )
-                    true
-                }
-            }
-        }
-    }
-
-    // Resolve the camera in the page's tile snapshotFlow, not at composition time.
-    val spreadCameraProvider: (() -> PdfSpreadCameraContext?)? =
-        if (useSharedSpreadZoom) {
-            {
-                PdfSpreadCameraContext(
-                    scale = currentActiveScale,
-                    offset = currentActiveOffset,
-                    rowWidth = boxMaxWidthFloat,
-                    rowHeight = boxMaxHeightFloat,
-                    pageLeftInRow = sheet.left,
-                    pageTopInRow = 0f,
-                )
-            }
-        } else null
-
-    val turn: (Int) -> Unit = { direction ->
-        coroutineScope.launch {
-            val current = currentPaginationDisplayPage()
-            val targetPage = if (direction > 0) {
-                PdfSpreadLayout.nextPageIndex(current, totalDisplayPages, pdfSpreadSettings)
-            } else {
-                PdfSpreadLayout.previousPageIndex(current, totalDisplayPages, pdfSpreadSettings)
-            }
-            animatePaginationToDisplayPage(targetPage)
-        }
-    }
+    val virtualPages by surfaceState.virtualPages
+    val globalTextureTransparency by surfaceState.globalTextureTransparency
+    val excludeImages by surfaceState.excludeImages
+    val reverseColorMode by surfaceState.reverseColorMode
+    val ttsDisplayPageIndex by surfaceState.ttsDisplayPageIndex
+    val ttsHighlightData by surfaceState.ttsHighlightData
+    val searchHighlightMode by surfaceState.searchHighlightMode
+    val showAllTextHighlights by surfaceState.showAllTextHighlights
+    val showPageNumberOverlay by surfaceState.showPageNumberOverlay
+    val lockedState by surfaceState.lockedState
+    val isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
+    val ink = surfaceState.paginationInk(paginationPageState.stylusButtonHovering)
+    val actions = surfaceState.paginationActions()
+    val boxes = surfaceState.paginationBoxes()
+    val spreadCameraProvider = if (useSharedSpreadZoom) {
+        surfaceState.spreadCamera(sheet.left, boxMaxWidthFloat, boxMaxHeightFloat)
+    } else null
+    val turn: (Int) -> Unit = { direction -> surfaceState.turnSpread(direction) }
+    val virtualPage = if (virtualPages.isEmpty()) VirtualPage.PdfPage(pageIndex) else virtualPages.getOrNull(pageIndex)
+    val isPageBookmarked = remember(bookmarks, pageIndex) { bookmarks.any { it.pageIndex == pageIndex } }
     PdfPageComposable(
-        pdfDocument = stablePdfDocument,
-        documentKey = activeDocumentRenderKey,
+        pdfDocument = paginationPageState.stablePdfDocument,
+        documentKey = surfaceState.activeDocumentRenderKey,
         pageIndex = pageIndex,
         virtualPage = virtualPage,
-        totalPages = totalDisplayPages,
-        activeTheme = activeTheme,
+        totalPages = surfaceState.totalDisplayPages,
+        activeTheme = surfaceState.activeTheme.value,
         activeTextureAlpha = 1f - globalTextureTransparency,
         excludeImages = excludeImages,
         reverseColorMode = reverseColorMode,
@@ -7554,13 +7415,8 @@ private fun PdfPaginationSlot(
         zoomResetViewport = with(density) {
             paginationPageState.boxMaxWidth.toDp() to paginationPageState.boxMaxHeight.toDp()
         },
-        customHighlightColors = customHighlightColors,
         externalScale = if (useSharedSpreadZoom) currentActiveScale else 1f,
         spreadCameraProvider = spreadCameraProvider,
-        onPaletteClick = {
-            highlightColorPickerInitialSlot = PdfHighlightColor.YELLOW
-            showHighlightColorPicker = true
-        },
         onScaleChanged = { newScale ->
             if (isActivePagerPage && !useSharedSpreadZoom) {
                 if (abs(newScale - currentPageScale) > 0.01f) {
@@ -7573,15 +7429,12 @@ private fun PdfPaginationSlot(
             }
         },
         ttsHighlightData = if (ttsDisplayPageIndex == pageIndex) ttsHighlightData else null,
-        searchQuery = searchState.searchQuery,
+        searchQuery = surfaceState.searchState.searchQuery,
         searchHighlightMode = searchHighlightMode,
         searchResultToHighlight = if (isActivePagerPage) searchHighlightTarget else null,
-        modifier = turnSheetModifier.then(
-            when {
-                turnSheetSize != null -> Modifier.size(turnSheetSize)
-                useSharedSpreadZoom -> Modifier.width(spreadPageWidth).fillMaxHeight()
-                else -> Modifier.fillMaxSize()
-            }
+        modifier = turnSheetModifier.fitPaginationSheet(
+            density, sheet.width, boxMaxWidthFloat, boxMaxHeightFloat, useSharedSpreadZoom,
+            realisticPageTurnActive, turnPageOffset, surfaceState.displayPageRatios, pageIndex,
         ),
         showAllTextHighlights = showAllTextHighlights,
         onHighlightLoading = { /* no-op for paginated mode */ },
@@ -7590,15 +7443,15 @@ private fun PdfPaginationSlot(
             val pageLeft = spreadCameraProvider?.invoke()?.pageLeftInRow ?: 0f
             onPaginationPreSingleTap(local, pageLeft)
         },
-        onSingleTap = { _ -> onSingleTapStable() },
-        onRichTextTap = onRichTextTapForBoxes,
-        onWordSelectedForAiDefinition = onDictionaryLookupStable,
-        onTranslateText = onTranslateTextStable,
-        onSearchText = onSearchTextStable,
-        onLinkClicked = { url -> clickedLinkUrl = url },
-        onInternalLinkClicked = onInternalLinkNav,
+        onSingleTap = { _ -> surfaceState.onSingleTapStable() },
+        onRichTextTap = { index, x, y, width, height ->
+            handlePdfSheetTextTap(
+                index, x, y, width, height, isEditMode, surfaceState.selectedTool.value, selectedTextBoxId,
+                visibleTextBoxesByPage, boxes.onTextBoxSelect, onTextBoxCreateAt,
+            )
+        },
         isBookmarked = isPageBookmarked,
-        onBookmarkClick = { onToggleBookmark(pageIndex) },
+        onBookmarkClick = { surfaceState.onToggleBookmark(pageIndex) },
         isZoomEnabled = !useSharedSpreadZoom,
         showPageNumberOverlay = showPageNumberOverlay,
         visualScaleProvider = if (useSharedSpreadZoom) {
@@ -7608,20 +7461,11 @@ private fun PdfPaginationSlot(
         },
         selectionDismissal = surfaceState.selectionDismissal,
         zoomResets = if (useSharedSpreadZoom) null else surfaceState.zoomResets,
-        pageAnnotations = pageAnnotationsProvider,
-        drawingState = drawingState,
+        pageAnnotations = { allAnnotationsProvider()[pageIndex].orEmpty() },
         onDrawStart = { point, eraser -> surfaceState.beginInk(pageIndex, point, eraser) },
         onDraw = { point, eraser -> surfaceState.moveInk(pageIndex, point, eraser) },
-        selectedTool = selectedTool,
         onDrawEnd = surfaceState::finishInk,
-        userHighlights = visibleUserHighlightsByPage[pageIndex].orEmpty(),
-        onHighlightAdd = onHighlightAdd,
-        onHighlightUpdate = onHighlightUpdate,
-        onHighlightDelete = onHighlightDelete,
-        onNoteRequested = onNoteRequested,
-        onTts = { pageIdx, charIdx -> startTtsWithPermissionCheck(pageIdx, charIdx) },
-        activeToolThickness = currentStrokeWidth,
-        eraserToolThickness = currentEraserStrokeWidth,
+        userHighlights = surfaceState.visibleUserHighlightsByPage[pageIndex].orEmpty(),
         lockedState = if (useSharedSpreadZoom) null else lockedState,
         onZoomAndPanChanged = { newScale, newOffset ->
             if (isActivePagerPage && !useSharedSpreadZoom) {
@@ -7636,42 +7480,37 @@ private fun PdfPaginationSlot(
             }
         },
         onDetectBubbles = { sourcePageIndex, bitmap ->
-            detectSpeechBubblesForPage(sourcePageIndex, bitmap)
+            surfaceState.detectSpeechBubblesForPage(sourcePageIndex, bitmap)
         },
         onTwoFingerSwipe = turn,
-        richTextController = richTextController,
-        isStylusOnlyMode = isStylusOnlyMode,
-        stylusButtonHovering = stylusButtonHovering,
+        richTextController = surfaceState.richTextController,
         isAutoScrollPlaying = surfaceState.autoScroll.playing,
-        isHighlighterSnapEnabled = isHighlighterSnapEnabled,
-        isEditMode = isDrawingActive,
         textBoxes = visibleTextBoxesByPage[pageIndex].orEmpty(),
-        selectedTextBoxId = selectedTextBoxId,
-        onTextBoxChange = { updatedBox ->
-            val idx = textBoxes.indexOfFirst { it.id == updatedBox.id }
-            val previousLength = textBoxes.getOrNull(idx)?.text?.length
-            Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
-                "event=viewer_value_change path=pagination id=${updatedBox.id} " +
-                    "page=${updatedBox.pageIndex} oldLength=${previousLength ?: -1} " +
-                    "newLength=${updatedBox.text.length} matched=${idx != -1} " +
-                    "selected=${updatedBox.id == selectedTextBoxId} textBoxEditMode=$isDrawingActive"
-            )
-            if (idx != -1) textBoxes[idx] = updatedBox.copy(identity = textBoxes[idx].identity.afterEdit())
-        },
-        onTextBoxSelect = { id ->
-            Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
-                "event=viewer_select path=pagination id=$id " +
-                    "selectedBefore=${selectedTextBoxId ?: "none"} textBoxEditMode=$isDrawingActive"
-            )
-            Timber.tag(TEXT_BOX_TRACE_TAG).d(
-                "select path=pagination id=$id selectedBefore=${selectedTextBoxId ?: "none"}"
-            )
-            selectedTextBoxId = id
-            pdfRichLayoutDiag("exit.path=textBoxSelect path=pagination id=$id")
-            richTextController?.clearSelection()
-        },
-        textBoxState = surfaceState.textBoxSurfaceState,
-        onTextBoxMenuAction = surfaceState.onTextBoxMenuAction,
+        isEditMode = ink.isEditMode,
+        drawingState = ink.drawingState,
+        selectedTool = ink.selectedTool,
+        activeToolThickness = ink.activeToolThickness,
+        eraserToolThickness = ink.eraserToolThickness,
+        isStylusOnlyMode = ink.isStylusOnlyMode,
+        stylusButtonHovering = ink.stylusButtonHovering,
+        isHighlighterSnapEnabled = ink.isHighlighterSnapEnabled,
+        onWordSelectedForAiDefinition = actions.onWordSelectedForAiDefinition,
+        onTranslateText = actions.onTranslateText,
+        onSearchText = actions.onSearchText,
+        onLinkClicked = actions.onLinkClicked,
+        onInternalLinkClicked = actions.onInternalLinkClicked,
+        onHighlightAdd = actions.onHighlightAdd,
+        onHighlightUpdate = actions.onHighlightUpdate,
+        onHighlightDelete = actions.onHighlightDelete,
+        onNoteRequested = actions.onNoteRequested,
+        onTts = actions.onTts,
+        customHighlightColors = actions.customHighlightColors,
+        onPaletteClick = actions.onPaletteClick,
+        selectedTextBoxId = boxes.selectedTextBoxId,
+        onTextBoxChange = boxes.onTextBoxChange,
+        onTextBoxSelect = boxes.onTextBoxSelect,
+        onTextBoxMenuAction = boxes.onTextBoxMenuAction,
+        textBoxState = boxes.textBoxState,
         draggingBoxId = paginationDraggingBoxId,
         onTextBoxDragStart = { box, _, _ -> drag.start(box, sheet) },
         onTextBoxDrag = drag::move,
@@ -7681,7 +7520,63 @@ private fun PdfPaginationSlot(
         isBubbleZoomModeActive = isBubbleZoomModeActive,
         isVisible = isVisiblePage,
         isActivePage = isActivePagerPage,
-        isScrolling = pagerState.isScrollInProgress
+        isScrolling = surfaceState.pagerState.isScrollInProgress
+    )
+}
+
+private fun PdfViewerSurfaceState.paginationInk(stylusButtonHovering: Boolean): PdfPageInk {
+    val stylusOnly by isStylusOnlyMode
+    return PdfPageInk(
+        isDrawingActive, drawingState, selectedTool.value, currentStrokeWidth, currentEraserStrokeWidth,
+        stylusOnly, stylusButtonHovering, isHighlighterSnapEnabled,
+    )
+}
+
+private fun PdfViewerSurfaceState.paginationActions(): PdfPageActions {
+    val colors by customHighlightColors
+    var url by clickedLinkUrl
+    var initialSlot by highlightColorPickerInitialSlot
+    var showPicker by showHighlightColorPicker
+    return PdfPageActions(
+        onDictionaryLookupStable, onTranslateTextStable, onSearchTextStable,
+        { url = it }, onInternalLinkNav, onHighlightAdd, onHighlightUpdate, onHighlightDelete,
+        onNoteRequested, { page, char -> startTtsWithPermissionCheck(page, char) }, colors,
+        onPaletteClick = {
+            initialSlot = PdfHighlightColor.YELLOW
+            showPicker = true
+        },
+    )
+}
+
+private fun PdfViewerSurfaceState.paginationBoxes(): PdfPageBoxes {
+    var selected by selectedTextBoxId
+    return PdfPageBoxes(
+        selectedTextBoxId = selected,
+        onTextBoxChange = { updatedBox ->
+            val idx = textBoxes.indexOfFirst { it.id == updatedBox.id }
+            val previousLength = textBoxes.getOrNull(idx)?.text?.length
+            Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
+                "event=viewer_value_change path=pagination id=${updatedBox.id} " +
+                    "page=${updatedBox.pageIndex} oldLength=${previousLength ?: -1} " +
+                    "newLength=${updatedBox.text.length} matched=${idx != -1} " +
+                    "selected=${updatedBox.id == selected} textBoxEditMode=$isDrawingActive"
+            )
+            if (idx != -1) textBoxes[idx] = updatedBox.copy(identity = textBoxes[idx].identity.afterEdit())
+        },
+        onTextBoxSelect = { id ->
+            Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
+                "event=viewer_select path=pagination id=$id " +
+                    "selectedBefore=${selected ?: "none"} textBoxEditMode=$isDrawingActive"
+            )
+            Timber.tag(TEXT_BOX_TRACE_TAG).d(
+                "select path=pagination id=$id selectedBefore=${selected ?: "none"}"
+            )
+            selected = id
+            pdfRichLayoutDiag("exit.path=textBoxSelect path=pagination id=$id")
+            richTextController?.clearSelection()
+        },
+        textBoxState = textBoxSurfaceState,
+        onTextBoxMenuAction = onTextBoxMenuAction,
     )
 }
 
