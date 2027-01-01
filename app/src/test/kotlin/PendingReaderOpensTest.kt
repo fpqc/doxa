@@ -91,6 +91,43 @@ class PendingReaderOpensTest {
         assertFalse(newer.canOpenDownload())
     }
 
+    @Test fun sameIdRetapReplacesQueuedDeliveryAndCancellationInvalidatesInFlightClaim() {
+        val download = PendingDownloadOpen()
+        val first = pending.begin()
+        download.await("a", first)
+        val inFlight = download.forBook("a")!!
+        val latest = pending.begin()
+        download.await("a", latest)
+        assertFalse(download.consume(inFlight))
+        assertSame(null, download.forBook("b"))
+        assertTrue(download.consume(latest))
+        assertFalse(download.consume(latest))
+
+        download.await("b", pending.begin())
+        val cancelled = download.forBook("b")!!
+        download.clear("a")
+        assertSame(cancelled, download.forBook("b"))
+        download.clear("b")
+        assertFalse(download.consume(cancelled))
+        assertSame(null, download.forBook("b"))
+    }
+
+    @Test fun staleDownloadAdmissionCannotReplaceANewerBook() {
+        val download = PendingDownloadOpen()
+        val old = pending.begin()
+        val latest = pending.begin()
+        download.await("b", latest)
+        download.await("a", old)
+        assertSame(null, download.forBook("a"))
+        assertSame(latest, download.forBook("b"))
+        pending.close()
+        assertFalse(download.consume(latest))
+        assertSame(null, download.forBook("b"))
+        download.await("c", pending.begin())
+        download.clear()
+        assertSame(null, download.forBook("c"))
+    }
+
     @Test fun searchClaimRejectsReplacedHitsAndReopenedSessions() {
         val hit = SharedGlobalSearchHit("first", 0, ReaderLocator(chapterIndex = 1), "word", score = 1.0)
         val link = SharedLibrarySearchDeepLink("first", "word", hit)

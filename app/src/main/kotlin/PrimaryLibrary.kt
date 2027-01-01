@@ -129,7 +129,7 @@ internal class PrimaryLibrary(
     val prefs=context.getSharedPreferences("primary_v4",Context.MODE_PRIVATE)
     private val lock=Mutex()
 
-    private val requestedOpen = java.util.concurrent.ConcurrentHashMap<String, PendingReaderOpens.Request>()
+    private val requestedOpen = PendingDownloadOpen()
     private val transfers get() = ui.transfers
     private var task:Job?=null
     var status by mutableStateOf<TransferStatus?>(null)
@@ -543,7 +543,10 @@ internal class PrimaryLibrary(
         } finally { file.delete() }
     }
 
-    fun cancel() { task?.cancel() }
+    fun cancel() {
+        transfers.active?.let(requestedOpen::clear)
+        task?.cancel()
+    }
 
     fun retryTransfer(id: String) {
         if (working) return
@@ -783,9 +786,9 @@ internal class PrimaryLibrary(
         }
     }
     private suspend fun openDownloaded(row: RecentFileItem, previous: RecentFileItem? = null) {
-        val lookup = requestedOpen[row.bookId] ?: return
+        val lookup = requestedOpen.forBook(row.bookId) ?: return
         withContext(Dispatchers.Main) {
-            if (requestedOpen.remove(row.bookId, lookup) && lookup.canOpenDownload()) {
+            if (requestedOpen.consume(lookup)) {
                 open(previous?.copy(uriString = row.uriString, isAvailable = true) ?: row)
             }
         }
@@ -797,7 +800,7 @@ internal class PrimaryLibrary(
         val connection = original.binding ?: run { ui.requireSignIn(); return }
         val id = connection.binding.libraryId
         if (!original.current() || items.any { it.isAvailable } && !allowManagement()) return
-        if (openAfter != null) requestedOpen[items.single().bookId] = openAfter
+        if (openAfter != null) requestedOpen.await(items.single().bookId, openAfter)
         items.forEach(transfers::queue)
         launch(items.first().displayName) {
             require(library==id)

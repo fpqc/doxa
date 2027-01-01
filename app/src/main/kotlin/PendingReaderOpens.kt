@@ -2,6 +2,7 @@ package io.github.fpqc.doxa
 
 import androidx.annotation.MainThread
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -112,5 +113,29 @@ internal fun MutableStateFlow<ReaderScreenState>.claimSearchLink(
         val current = value
         if (current.readerOpenId != readerOpenId || current.librarySearchDeepLink !== expected) return false
         if (compareAndSet(current, current.copy(librarySearchDeepLink = null))) return true
+    }
+}
+
+/** A verified download reaches Main after IO. A newer tap can replace even the same ID in between. */
+internal class PendingDownloadOpen {
+    private class Tap(val id: String, val request: PendingReaderOpens.Request)
+    private val target = AtomicReference<Tap?>()
+
+    @MainThread
+    fun await(id: String, request: PendingReaderOpens.Request) {
+        if (request.isCurrent()) target.set(Tap(id, request))
+    }
+
+    fun forBook(id: String): PendingReaderOpens.Request? = target.get()?.takeIf { it.id == id }?.request
+
+    @MainThread
+    fun consume(request: PendingReaderOpens.Request): Boolean {
+        val tap = target.get() ?: return false
+        return tap.request === request && target.compareAndSet(tap, null) && request.canOpenDownload()
+    }
+
+    fun clear(id: String? = null) {
+        if (id == null) target.set(null)
+        else target.get()?.takeIf { it.id == id }?.let { target.compareAndSet(it, null) }
     }
 }
