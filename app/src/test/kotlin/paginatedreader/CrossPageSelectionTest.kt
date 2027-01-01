@@ -26,12 +26,12 @@ class CrossPageSelectionTest {
         state.onTurn(4, 5, 9)
         assertNull(state.requestFor(11))
         val request = requireNotNull(state.requestFor(10))
-        assertTrue(state.consume(request))
-        assertFalse(state.consume(request))
+        assertTrue(state.consume(request, selection))
+        assertFalse(state.consume(request, selection))
         val incoming = ParagraphBlock(
             content = AnnotatedString("abcdefghijkl, rest"), blockIndex = 0, cfi = "b", startCharOffsetInSource = 70
         )
-        val extended = request.extend(selection, incoming, crossPagePrefixEnd(incoming.content.text), Rect.Zero)
+        val extended = request.extend(incoming, crossPagePrefixEnd(incoming.content.text), Rect.Zero)
         assertEquals("words h abcdefghijkl", extended.text)
         assertEquals(9, extended.startPageIndex)
         assertEquals(10, extended.endPageIndex)
@@ -77,8 +77,27 @@ class CrossPageSelectionTest {
         assertNull(state.requestFor(10))
         state.observeEdge(9, selection, edge, true)
         state.onTurn(9, 10, 9)
-        assertFalse(state.consume(old))
-        assertTrue(state.consume(requireNotNull(state.requestFor(10))))
+        assertFalse(state.consume(old, selection))
+        assertTrue(state.consume(requireNotNull(state.requestFor(10)), selection))
+    }
+
+    @Test
+    fun dismissalOrReplacementDuringLayoutWaitExpiresTheRequest() {
+        for (current in listOf(null, selection.copy(), selection.copy(startOffset = 1))) {
+            state.observeEdge(9, selection, edge, true)
+            state.onTurn(9, 10, 9)
+            val waiting = requireNotNull(state.requestFor(10))
+            assertFalse(state.consume(waiting, current))
+            assertNull(state.requestFor(10))
+        }
+    }
+
+    @Test
+    fun movingBackFromTheEdgeDisarmsTheTurn() {
+        state.observeEdge(9, selection, edge, true)
+        state.observeEdge(9, selection.copy(endOffset = 9), edge, true)
+        state.onTurn(9, 10, 9)
+        assertNull(state.requestFor(10))
     }
 
     @Test

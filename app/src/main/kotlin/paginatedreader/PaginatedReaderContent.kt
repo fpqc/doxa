@@ -365,13 +365,13 @@ internal fun PaginatedReaderContent(
     var pagerWindowBounds by remember { mutableStateOf(Rect.Zero) }
     val hapticFeedback = LocalHapticFeedback.current
     val handleDrags = remember { SelectionHandleDrags() }
-    val crossPage = remember { CrossPageSelection() }
+    val crossPage = remember(pagerState, uiState.generation, isTwoPageSpread) { CrossPageSelection() }
 
     // Keep the current page count and spread mode in the long-running turn tracker.
     val latestTotalBookPages = rememberUpdatedState(totalBookPageCount)
     val latestTwoPageSpread = rememberUpdatedState(isTwoPageSpread)
     val spreadTap = remember { SpreadTapPosition() }
-    LaunchedEffect(pagerState, spreads) {
+    LaunchedEffect(pagerState, spreads, crossPage) {
         var previousSpread = pagerState.currentPage
         snapshotFlow { pagerState.currentPage }.collect { newSpread ->
             // Keep attached neighbours for dragging and selection. Drop layouts
@@ -478,7 +478,7 @@ internal fun PaginatedReaderContent(
         }
 
         val lastTextBlock = remember(pageTextBlocks) { pageTextBlocks.lastOrNull { it.cfi != null } }
-        LaunchedEffect(bookPageIndex, activeSelection, lastTextBlock, handleDrags.dragging) {
+        LaunchedEffect(crossPage, bookPageIndex, activeSelection, lastTextBlock, handleDrags.dragging) {
             crossPage.observeEdge(bookPageIndex, activeSelection, lastTextBlock, handleDrags.dragging)
         }
 
@@ -486,7 +486,7 @@ internal fun PaginatedReaderContent(
         LaunchedEffect(request, pageContent) {
             if (request == null || pageContent == null) return@LaunchedEffect
             val firstTextBlock = pageTextBlocks.firstOrNull { it.cfi != null } ?: run {
-                crossPage.consume(request)
+                crossPage.consume(request, activeSelection)
                 return@LaunchedEffect
             }
 
@@ -498,7 +498,7 @@ internal fun PaginatedReaderContent(
                 delay(50)
             }
 
-            if (!crossPage.consume(request) || layoutInfo == null || !layoutInfo.second.isAttached) {
+            if (!crossPage.consume(request, activeSelection) || layoutInfo == null || !layoutInfo.second.isAttached) {
                 return@LaunchedEffect
             }
             val endIndex = crossPagePrefixEnd(firstTextBlock.content.text)
@@ -513,7 +513,7 @@ internal fun PaginatedReaderContent(
                     layoutInfo.second.localToWindow(localRect.bottomRight)
 
                 activeSelection = request.extend(
-                    activeSelection, firstTextBlock, endIndex, Rect(windowTopLeft, windowBottomRight)
+                    firstTextBlock, endIndex, Rect(windowTopLeft, windowBottomRight)
                 )
             } catch (e: Exception) {
                 Timber.e(e, "CrossPageSelection: Failed to create selection")
