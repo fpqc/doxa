@@ -38,6 +38,28 @@ class ManualPageTurnsTest {
         assertEquals(3, browsed)
     }
 
+    @Test fun spreadChangeBeforeReleaseResumesOnceAndTheNextDragCanRetarget() = runTest {
+        var page = 3
+        fun turns() = ManualPageTurns(this, null, sync, ::send, {}, { true }, { page }) {}
+        sync.dispatch(SyncEvent.Enable(true, true))
+        val old = turns()
+        val drag = old.begin()
+        page = 8
+        val replacement = turns()
+        old.dispose(replacement)
+        assertEquals(listOf(SyncAction.Silence, SyncAction.Resume), actions)
+        val next = replacement.begin()
+        old.finish(drag)
+        runCurrent()
+        assertTrue(sync.state.phase is SyncPhase.Turning)
+        page = 10
+        replacement.finish(next)
+        runCurrent()
+        assertEquals(listOf(SyncAction.Silence, SyncAction.Resume, SyncAction.Silence), actions.dropLast(1))
+        assertEquals(SpeechPosition.Page(10), (actions.last() as SyncAction.Load).position)
+        replacement.dispose()
+    }
+
     @Test fun newLayoutAbandonsOldDestinationAndLateRelease() = runTest {
         val idle = CompletableDeferred<Unit>()
         var page = 2

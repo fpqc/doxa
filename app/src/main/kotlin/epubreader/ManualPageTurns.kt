@@ -39,6 +39,7 @@ internal class ManualPageTurns(
         browse()
         if (pages == null && !canSync()) return null
         settling?.cancel()
+        settling = null
         from = page()
         active = if (pages != null) pages.beginTurn() else {
             send(SyncEvent.BeginTurn(SpeechPosition.Page(from)))
@@ -48,13 +49,18 @@ internal class ManualPageTurns(
     }
 
     fun finish(id: Long?) {
-        if (id == null || id != active) return
+        if (id == null || id != active || settling != null) return
         settling = scope.launch {
             awaitIdle()
             if (id != active) return@launch
-            active = null
-            if (pages != null) pages.settleTurn(id, from, page())
-            else if (canSync()) send(SyncEvent.Settle(id, SpeechPosition.Page(page())))
+            if (pages != null) {
+                // The word lookup can outlive pager idle. Keep this turn's token so a
+                // spread change cancels it even when the paginator itself survives.
+                pages.settleTurn(id, from, page())
+            } else {
+                active = null
+                if (canSync()) send(SyncEvent.Settle(id, SpeechPosition.Page(page())))
+            }
         }
     }
 

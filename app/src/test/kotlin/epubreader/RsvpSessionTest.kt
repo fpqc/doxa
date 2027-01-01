@@ -159,6 +159,50 @@ class RsvpSessionTest {
         reader.dispose()
     }
 
+    @Test fun spreadChangeAfterIdleRetiresAnUnresolvedWordOnTheSamePaginator() = runTest {
+        val reader = session()
+        reader.open(FakeProvider("one two six ten"), null, 0)
+        runCurrent()
+        val gate = CompletableDeferred<Unit>()
+        var lookups = 0
+        val pages = RsvpPages(reader, 3, this, { 0 }, { target ->
+            lookups++
+            if (target == 2) withContext(NonCancellable) { gate.await() }
+            Locator(0, 4, 20 + target * 4)
+        })
+        var page = 0
+        fun turns() = ManualPageTurns(
+            this, pages, ReadAloudSyncController(), { error("unexpected speech command") },
+            browse = {}, canSync = { false }, page = { page }, awaitIdle = {},
+        )
+        try {
+            val old = turns()
+            val drag = old.begin()
+            page = 2
+            old.finish(drag)
+            runCurrent()
+            assertEquals(1, lookups)
+            old.finish(drag)
+            runCurrent()
+            assertEquals(1, lookups)
+            val replacement = turns()
+            old.dispose(replacement)
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals("one", reader.currentWord?.text)
+            val next = replacement.begin()
+            page = 1
+            replacement.finish(next)
+            runCurrent()
+            assertEquals("two", reader.currentWord?.text)
+            replacement.dispose()
+        } finally {
+            gate.complete(Unit)
+            pages.dispose()
+            reader.dispose()
+        }
+    }
+
     @Test fun manualTurnsHoldPlaybackAndSeekOnlyTheLastSettledPage() = runTest {
         val reader = session()
         val pages = RsvpPages(reader, 3, this, { 0 }, { Locator(0, 4, 20 + it * 4) })
