@@ -1079,7 +1079,6 @@ internal fun PdfPageComposable(
                         onTextBoxDragEnd = onTextBoxDragEnd,
                         onDragPageTurn = onDragPageTurn,
                         draggingBoxId = draggingBoxId,
-                        customHighlightColors = customHighlightColors,
                         onPaletteClick = onPaletteClick,
                         isBubbleZoomModeActive = isBubbleZoomModeActive,
                         isActivePage = isActivePage,

@@ -5,6 +5,7 @@
 package io.github.fpqc.doxa.pdf
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.BoxScope
 import android.graphics.BitmapShader
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
@@ -1092,7 +1093,6 @@ internal fun PdfPageRenderer(
     onTextBoxDragEnd: () -> Unit,
     onDragPageTurn: (Int) -> Unit,
     draggingBoxId: String? = null,
-    customHighlightColors: Map<PdfHighlightColor, Color> = emptyMap(),
     onPaletteClick: (() -> Unit)? = null,
     onHighlightAdd: (Int, Pair<Int, Int>, String, PdfHighlightColor, HighlightStyle) -> Unit,
     onHighlightUpdate: (String, PdfHighlightColor, HighlightStyle?) -> Unit,
@@ -1214,191 +1214,15 @@ internal fun PdfPageRenderer(
                 customHighlightColors = selectionData.customHighlightColors.item
             )
 
-            // Layer 3: Annotations & Text
-            if (staticData.targetWidth > 0 && staticData.targetHeight > 0) {
-                Box(modifier = Modifier.fillMaxSize().graphicsLayer()) {
-                    PdfAnnotationLayer(
-                        actualBitmapWidthPx = staticData.targetWidth,
-                        actualBitmapHeightPx = staticData.targetHeight,
-                        annotationsProvider = annotationsProvider,
-                        drawingState = drawingState,
-                        centeringOffsetX = staticData.centeringOffsetX,
-                        centeringOffsetY = staticData.centeringOffsetY,
-                        pageIndex = selectionData.pageIndex
-                    )
-                }
-
-                if (richTextController != null) {
-                    val isEditable = isEditMode && selectedTool == InkType.TEXT
-                    val hasLayoutOnPage = richTextController.pageLayouts.any {
-                        it.pageIndex == selectionData.pageIndex
-                    }
-                    val hasContent = hasLayoutOnPage || richTextController.hasRenderableText
-                    pdfRichLayoutDiag(
-                        "gate page=${selectionData.pageIndex} editable=$isEditable " +
-                            "hasLayoutOnPage=$hasLayoutOnPage hasRenderable=${richTextController.hasRenderableText} " +
-                            "compose=${isEditable || hasContent} " +
-                            "layouts=${richTextController.pageLayouts.size}"
-                    )
-
-                    if (isEditable || hasContent) {
-                        SharedPdfRichTextLayer(
-                            pageIndex = selectionData.pageIndex,
-                            controller = richTextController.sharedDelegate,
-                            pageWidth = staticData.targetWidth.toFloat(),
-                            pageHeight = staticData.targetHeight.toFloat(),
-                            centeringOffsetX = staticData.centeringOffsetX,
-                            centeringOffsetY = staticData.centeringOffsetY,
-                        )
-                    }
-                }
-
-                if (textBoxes.isNotEmpty()) {
-                    androidx.compose.runtime.SideEffect {
-                        Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer parent graphicsLayer applied | scale=$scale | offset=$offset | Centering: X=${staticData.centeringOffsetX}, Y=${staticData.centeringOffsetY}")
-                    }
-                }
-
-                textBoxes.forEach { box ->
-                    val isDraggingThisBox = (box.id == draggingBoxId)
-                    val boxAlpha = if (isDraggingThisBox) 0f else 1f
-
-                    key(box.id) {
-                        ResizableTextBox(
-                            box = box,
-                            isSelected = (box.id == selectedTextBoxId),
-                            isEditMode = isEditMode,
-                            isDarkMode = staticData.isDarkMode,
-                            scale = uiScale,
-                            pageWidthPx = staticData.targetWidth.toFloat(),
-                            pageHeightPx = staticData.targetHeight.toFloat(),
-                            handlePosition = HandlePosition.AUTO,
-                            onBoundsChanged = { newBounds ->
-                                Timber.tag("PdfTextBoxDebug").v("PdfPageRenderer onBoundsChanged [ID: ${box.id}] bounds=$newBounds draggingBoxId=$draggingBoxId")
-                                if (draggingBoxId != box.id) {
-                                    onTextBoxChange(box.copy(relativeBounds = newBounds))
-                                } else {
-                                    Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onBoundsChanged IGNORED because box[ID: ${box.id}] is being dragged globally")
-                                }
-                            },
-                            onTextChanged = { newText, newParagraphs ->
-                                Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
-                                    "event=renderer_value_change id=${box.id} page=${box.pageIndex} " +
-                                        "oldLength=${box.text.length} newLength=${newText.length} " +
-                                        "selected=${box.id == selectedTextBoxId} editMode=$isEditMode " +
-                                        "dragging=${draggingBoxId == box.id}"
-                                )
-                                Timber.tag(TEXT_BOX_TRACE_TAG).d(
-                                    "renderer_value id=${box.id} oldLen=${box.text.length} " +
-                                        "newLen=${newText.length} newText=${pdfTextBoxTraceText(newText)} " +
-                                        "paras=${pdfTextBoxTraceParagraphs(newParagraphs)} " +
-                                        "pendingSel=${
-                                            if (box.id == selectedTextBoxId) textBoxState.pendingFor(box.id) else null
-                                        }"
-                                )
-                                onTextBoxChange(box.copy(text = newText, paragraphs = newParagraphs))
-                            },
-                            onSelect = {
-                                Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onSelect propagated[ID: ${box.id}]")
-                                Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
-                                    "event=renderer_select id=${box.id} page=${box.pageIndex} " +
-                                        "selectedBefore=${box.id == selectedTextBoxId} editMode=$isEditMode"
-                                )
-                                onTextBoxSelect(box.id)
-                            },
-                            onTextBoxMenuAction = onTextBoxMenuAction,
-                            onDragStart = { touchOffset ->
-                                Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onDragStart[ID: ${box.id}] isVerticalScroll=$isVerticalScroll | offset=$touchOffset")
-                                if (isVerticalScroll) {
-                                    val topLeft = Offset(
-                                        box.relativeBounds.left * staticData.targetWidth,
-                                        box.relativeBounds.top * staticData.targetHeight
-                                    )
-                                    onTextBoxDragStart(box, topLeft, touchOffset)
-                                } else {
-                                    onTextBoxDragStart(box, Offset.Zero, touchOffset)
-                                }
-                            },
-                            onDrag = { delta, currentBounds ->
-                                Timber.tag("PdfTextBoxDebug").v("PdfPageRenderer onDrag [ID: ${box.id}] delta=$delta currentBounds=$currentBounds scale=$scale")
-                                if (isVerticalScroll) {
-                                    onTextBoxDrag(delta)
-                                } else {
-                                    val scaledDelta = delta * scale
-                                    onTextBoxDrag(scaledDelta)
-
-                                    val width = staticData.targetWidth
-                                    val edgeThreshold = 60f
-                                    if (width > 0) {
-                                        if (currentBounds.left < edgeThreshold && delta.x < 0) {
-                                            onDragPageTurn(-1)
-                                        } else if (currentBounds.right > width - edgeThreshold && delta.x > 0) {
-                                            onDragPageTurn(1)
-                                        }
-                                    }
-                                }
-                            },
-                            onDragEnd = {
-                                Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onDragEnd[ID: ${box.id}]")
-                                onTextBoxDragEnd()
-                            },
-                            onSelectionChanged = { selection ->
-                                if (box.id == selectedTextBoxId) {
-                                    textBoxState.reportSelection(box.id, selection)
-                                }
-                            },
-                            onSelectionApplied = textBoxState::acknowledge,
-                            pendingSelection = if (box.id == selectedTextBoxId) textBoxState.pendingFor(box.id) else null,
-                            onDragCancel = {
-                                Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onDragCancel [ID: ${box.id}]")
-                                onTextBoxDragEnd()
-                            },
-                            modifier = Modifier
-                                .zIndex(10f)
-                                .offset {
-                                    IntOffset(
-                                        staticData.centeringOffsetX.roundToInt(),
-                                        staticData.centeringOffsetY.roundToInt()
-                                    )
-                                }
-                                .alpha(boxAlpha)
-                        )
-                    }
-                }
-            }
-
-            // Layer 4: Page Number Indicator
-            if (showPageNumberOverlay && totalPages > 0) {
-                val pageNumColor = if (staticData.isDarkMode) {
-                    Color.White
-                } else {
-                    Color.Black
-                }
-
-                Box(modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            x = staticData.centeringOffsetX.toInt(),
-                            y = staticData.centeringOffsetY.toInt()
-                        )
-                    }
-                    .size(width = with(density) {
-                        staticData.targetWidth.toDp()
-                    }, height = with(density) {
-                        staticData.targetHeight.toDp()
-                    })) {
-                    Text(
-                        text = "${selectionData.pageIndex + 1}/$totalPages",
-                        color = pageNumColor.copy(alpha = 0.5f),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 12.sp, fontWeight = FontWeight.Bold
-                        ),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 12.dp, bottom = 12.dp)
-                    )
-                }
-            }
+            PdfPageInkAndText(
+                staticData, selectionData, annotationsProvider, drawingState, scale, uiScale, offset,
+                isVerticalScroll, isEditMode, selectedTool, richTextController, textBoxes,
+                selectedTextBoxId, onTextBoxChange, onTextBoxSelect, onTextBoxMenuAction, textBoxState,
+                onTextBoxDragStart, onTextBoxDrag, onTextBoxDragEnd, onDragPageTurn, draggingBoxId,
+            )
+            PdfPageIndicator(
+                staticData, selectionData, totalPages, density, showPageNumberOverlay,
+            )
         }
 
         // Capture size for coordinate conversions
@@ -1408,256 +1232,20 @@ internal fun PdfPageRenderer(
             }
         }
 
-        if (isEditMode && (selectedTool == InkType.ERASER || isStylusEraserOverride) && eraserPosition != null) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val eraserStrokeWidth = resolveEraserStrokeWidth(
-                    isStylusEraserOverride,
-                    activeToolThickness,
-                    eraserToolThickness
-                )
-                val radiusPx = if (eraserStrokeWidth > 0f && staticData.targetWidth > 0) {
-                    eraserStrokeWidth * staticData.targetWidth * scale
-                } else {
-                    8.dp.toPx()
-                }
-
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.3f),
-                    radius = radiusPx,
-                    center = eraserPosition
-                )
-
-                drawCircle(
-                    color = Color.Black,
-                    radius = radiusPx,
-                    center = eraserPosition,
-                    style = Stroke(width = 1.dp.toPx())
-                )
-            }
-        }
-
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val handleColor = Color.Blue
-            val tiltAngleDegrees = 30f
-
-            startHandlePos?.let { contentPos ->
-                val position = contentToScreenCoordinates(contentPos)
-                translate(left = position.x - teardropWidthPx / 2, top = position.y) {
-                    rotate(degrees = tiltAngleDegrees, pivot = Offset(teardropWidthPx / 2f, 0f)) {
-                        drawPath(
-                            path = pdfTeardropPath(Size(teardropWidthPx, teardropHeightPx)),
-                            color = handleColor
-                        )
-                    }
-                }
-            }
-            endHandlePos?.let { contentPos ->
-                val position = contentToScreenCoordinates(contentPos)
-                translate(left = position.x - teardropWidthPx / 2, top = position.y) {
-                    rotate(degrees = -tiltAngleDegrees, pivot = Offset(teardropWidthPx / 2f, 0f)) {
-                        drawPath(
-                            path = pdfTeardropPath(Size(teardropWidthPx, teardropHeightPx)),
-                            color = handleColor
-                        )
-                    }
-                }
-            }
-        }
-
-        if (showMagnifier && activeDraggingHandle != null && staticData.bitmap.item != null) {
-            val handleContentPos = when (activeDraggingHandle) {
-                Handle.START -> startHandlePos
-                Handle.END -> endHandlePos
-            }
-
-            handleContentPos?.let { contentPos ->
-                val pos = contentToScreenCoordinates(contentPos)
-
-                val magnifierWidth = 120.dp
-                val magnifierHeight = 60.dp
-                val magnifierOffsetAboveHandle = 24.dp
-                val effectiveScale = staticData.effectiveScale
-
-                val effectiveZoomFactor = if (isVerticalScroll && effectiveScale > 1f) {
-                    effectiveScale * 1.25f
-                } else {
-                    magnifierZoomFactor
-                }
-
-                val popupPositionProvider = remember(pos, layoutCoordinates, density) {
-                    object : androidx.compose.ui.window.PopupPositionProvider {
-                        override fun calculatePosition(
-                            anchorBounds: androidx.compose.ui.unit.IntRect,
-                            windowSize: androidx.compose.ui.unit.IntSize,
-                            layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                            popupContentSize: androidx.compose.ui.unit.IntSize
-                        ): androidx.compose.ui.unit.IntOffset {
-                            val coords = layoutCoordinates ?: return androidx.compose.ui.unit.IntOffset.Zero
-
-                            val windowPos = coords.localToWindow(pos)
-                            val offsetPx = with(density) { magnifierOffsetAboveHandle.toPx() }
-
-                            val x = (windowPos.x - popupContentSize.width / 2).toInt()
-                            val y = (windowPos.y - popupContentSize.height - offsetPx).toInt()
-
-                            return androidx.compose.ui.unit.IntOffset(x, y)
-                        }
-                    }
-                }
-
-                androidx.compose.ui.window.Popup(
-                    popupPositionProvider = popupPositionProvider,
-                    properties = androidx.compose.ui.window.PopupProperties(
-                        focusable = false,
-                        dismissOnClickOutside = false,
-                        dismissOnBackPress = false,
-                        usePlatformDefaultWidth = false
-                    )
-                ) {
-                    MagnifierComposable(
-                        sourceBitmap = (popupBitmap ?: requireNotNull(staticData.bitmap.item)).asImageBitmap(),
-                        tiles = if (staticData.shouldDrawHighResTiles) {
-                            // RGB samples raw tiles. Other modes use the same transform
-                            // and protected image regions as the visible page.
-                            if (staticData.reverseColorMode == PdfReverseColorMode.RGB) {
-                                staticData.tiles.item
-                            } else {
-                                renderedMainTiles
-                            }
-                        } else emptyList(),
-                        currentScale = effectiveScale,
-                        magnifierCenterOnBitmap = magnifierCenterTarget,
-                        contentWidthPx = staticData.targetWidth,
-                        contentHeightPx = staticData.targetHeight,
-                        magnifierWidth = magnifierWidth,
-                        magnifierHeight = magnifierHeight,
-                        zoomFactor = effectiveZoomFactor,
-                        selectionRectsInContentCoords = selectionData.mergedSelectionRects.item,
-                        highlightColor = Color(0x6633B5E5),
-                        colorFilter = if (popupNeedsBakedRgb || staticData.reverseColorMode != PdfReverseColorMode.RGB) {
-                            null
-                        } else {
-                            staticData.colorFilter.item
-                        },
-                        modifier = Modifier
-                    )
-                }
-            }
-        }
-
-        var menuSuppressedForCurrentSelection by remember(menuState) { mutableStateOf(false) }
-        var wasScrollingForCurrentSelection by remember(menuState) { mutableStateOf(isScrolling) }
-        LaunchedEffect(isScrolling, menuState) {
-            // A menu can be created before the long-press gesture has fully left the
-            // scrolling state. Only later motion of an established menu should suppress it.
-            if (isScrolling && !wasScrollingForCurrentSelection && menuState != null) {
-                menuSuppressedForCurrentSelection = true
-            }
-            wasScrollingForCurrentSelection = isScrolling
-        }
-
-        if (menuState != null) {
-            BackHandler(enabled = true, onBack = onMenuDismiss)
-        }
-
-        if (
-            menuState != null &&
-            shouldShowPdfSelectionMenu(
-                hasMenu = true,
-                isPageMoving = isScrolling,
-                suppressedForCurrentSelection = menuSuppressedForCurrentSelection,
-            ) &&
-            draggingBoxId == null &&
-            activeDraggingHandle == null
-        ) {
-            if (menuState.anchorRect.width() > 0 || menuState.anchorRect.height() > 0) {
-                val popupPositionProvider = remember(menuState.anchorRect, density, offset, scale, layoutCoordinates) {
-                    object : PopupPositionProvider {
-                        override fun calculatePosition(
-                            anchorBounds: IntRect,
-                            windowSize: IntSize,
-                            layoutDirection: LayoutDirection,
-                            popupContentSize: IntSize
-                        ): IntOffset {
-                            val coords = layoutCoordinates ?: return IntOffset.Zero
-
-                            val topLeftLocal = contentToScreenCoordinates(Offset(
-                                menuState.anchorRect.left.toFloat(),
-                                menuState.anchorRect.top.toFloat()))
-                            val bottomRightLocal = contentToScreenCoordinates(Offset(
-                                menuState.anchorRect.right.toFloat(),
-                                menuState.anchorRect.bottom.toFloat()))
-
-                            val topLeftWindow = coords.localToWindow(topLeftLocal)
-                            val bottomRightWindow = coords.localToWindow(bottomRightLocal)
-
-                            val gapPx = with(density) { 16.dp.toPx() }
-                            val placement = sharedSelectionMenuPlacement(
-                                viewport = SharedSelectionMenuViewport(windowSize.width, windowSize.height),
-                                popup = SharedSelectionMenuSize(popupContentSize.width, popupContentSize.height),
-                                selection = SharedSelectionMenuRect(
-                                    left = topLeftWindow.x,
-                                    top = topLeftWindow.y,
-                                    right = bottomRightWindow.x,
-                                    bottom = bottomRightWindow.y
-                                ),
-                                marginPx = gapPx,
-                                gapPx = gapPx
-                            )
-                            return IntOffset(placement.x, placement.y)
-                        }
-                    }
-                }
-
-                PdfSelectionMenuPopup(
-                    menuState = menuState,
-                    popupPositionProvider = popupPositionProvider,
-                    onDismiss = onMenuDismiss,
-                    onCopy = onCopy,
-                    onAiDefine = onAiDefine,
-                    onTranslate = onTranslate,
-                    onSearch = onSearch,
-                    onSelectAll = onSelectAll,
-                    onColorSelected = { color, style ->
-                        if (menuState.isExistingHighlight && menuState.highlightId != null) {
-                            onHighlightUpdate(menuState.highlightId, color, style)
-                        } else {
-                            onHighlightAdd(
-                                selectionData.pageIndex, menuState.charRange, menuState.selectedText,
-                                color,
-                                style
-                            )
-                        }
-                        onMenuDismiss()
-                    },
-                    onDelete = {
-                        if (menuState.isExistingHighlight && menuState.highlightId != null) {
-                            onHighlightDelete(menuState.highlightId)
-                        }
-                        onMenuDismiss()
-                    },
-                    onTts = {
-                        onTts(selectionData.pageIndex, menuState.charRange.first)
-                        onMenuDismiss()
-                    },
-                    onNote = { style ->
-                        if (menuState.isExistingHighlight && menuState.highlightId != null) {
-                            onNote(menuState.highlightId)
-                        } else {
-                            onNote(null)
-                            onHighlightAdd(
-                                selectionData.pageIndex, menuState.charRange, menuState.selectedText,
-                                PdfHighlightColor.YELLOW,
-                                style
-                            )
-                        }
-                        onMenuDismiss()
-                    },
-                    customHighlightColors = selectionData.customHighlightColors.item,
-                    onPaletteClick = onPaletteClick
-                )
-            }
-        }
+        PdfPageInputFeedback(
+            staticData, selectionData, scale, startHandlePos, endHandlePos, teardropWidthPx,
+            teardropHeightPx, activeDraggingHandle, showMagnifier, magnifierCenterTarget,
+            magnifierZoomFactor, layoutCoordinates, contentToScreenCoordinates, density,
+            isVerticalScroll, isEditMode, selectedTool, eraserPosition, isStylusEraserOverride,
+            activeToolThickness, eraserToolThickness, renderedMainTiles, popupBitmap,
+            popupNeedsBakedRgb,
+        )
+        PdfPageSelectionPopup(
+            selectionData, scale, offset, activeDraggingHandle, menuState, onMenuDismiss, onCopy,
+            onAiDefine, onTranslate, onSearch, onSelectAll, layoutCoordinates,
+            contentToScreenCoordinates, density, isScrolling, draggingBoxId,
+            onPaletteClick, onHighlightAdd, onHighlightUpdate, onHighlightDelete, onTts, onNote,
+        )
 
         BookmarkButton(
             isBookmarked = isBookmarked,
@@ -1667,150 +1255,695 @@ internal fun PdfPageRenderer(
                 .padding(top = centeringPaddingTop, end = centeringPaddingEnd)
         )
 
-        if (isBubbleZoomModeActive && isActivePage) {
-            if (isDetectingBubbles) {
-                androidx.compose.material3.CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            } else if (detectedBubbles.isNotEmpty()) {
-                Canvas(modifier = Modifier.fillMaxSize().zIndex(20f)) {
-                    // Draw shadow-like hints for unexpanded bubbles
-                    detectedBubbles.forEachIndexed { index, bubble ->
-                        val hintAlpha = if (index == animatingBubbleIndex) 0.35f * (1f - bubbleExpansionProgress) else 0.35f
-                        if (hintAlpha > 0f) {
-                            val left = bubble.bounds.left + staticData.centeringOffsetX
-                            val top = bubble.bounds.top + staticData.centeringOffsetY
-                            val width = bubble.bounds.width()
-                            val height = bubble.bounds.height()
+        PdfPageBubbleZoom(
+            staticData, scale, isBubbleZoomModeActive, isActivePage, isDetectingBubbles,
+            detectedBubbles, animatingBubbleIndex, bubbleExpansionProgress, expandedBubbleRender,
+            popupBitmap, popupExpandedBubbleBitmap,
+        )
+    }
+}
 
-                            if (bubble.maskBitmap != null) {
-                                drawImage(
-                                    image = bubble.maskBitmap.asImageBitmap(),
-                                    dstOffset = IntOffset(left.toInt(), top.toInt()),
-                                    dstSize = IntSize(width.toInt(), height.toInt()),
-                                    colorFilter = ColorFilter.tint(Color.Black.copy(alpha = hintAlpha)),
-                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High
-                                )
-                            } else {
-                                drawRoundRect(
-                                    color = Color.Black.copy(alpha = hintAlpha),
-                                    topLeft = Offset(left, top),
-                                    size = Size(width, height),
-                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f)
-                                )
+@Composable
+private fun PdfPageInkAndText(
+    staticData: PageStaticData,
+    selectionData: PageSelectionData,
+    annotationsProvider: () -> List<PdfAnnotation>,
+    drawingState: PdfDrawingState?,
+    scale: Float,
+    uiScale: Float,
+    offset: Offset,
+    isVerticalScroll: Boolean,
+    isEditMode: Boolean,
+    selectedTool: InkType,
+    richTextController: RichTextController?,
+    textBoxes: List<PdfTextBox>,
+    selectedTextBoxId: String?,
+    onTextBoxChange: (PdfTextBox) -> Unit,
+    onTextBoxSelect: (String) -> Unit,
+    onTextBoxMenuAction: (PdfTextBoxMenuAction) -> Unit,
+    textBoxState: PdfViewerTextBoxSurfaceState,
+    onTextBoxDragStart: (PdfTextBox, Offset, Offset) -> Unit,
+    onTextBoxDrag: (Offset) -> Unit,
+    onTextBoxDragEnd: () -> Unit,
+    onDragPageTurn: (Int) -> Unit,
+    draggingBoxId: String?,
+) {
+    if (staticData.targetWidth > 0 && staticData.targetHeight > 0) {
+        Box(modifier = Modifier.fillMaxSize().graphicsLayer()) {
+            PdfAnnotationLayer(
+                actualBitmapWidthPx = staticData.targetWidth,
+                actualBitmapHeightPx = staticData.targetHeight,
+                annotationsProvider = annotationsProvider,
+                drawingState = drawingState,
+                centeringOffsetX = staticData.centeringOffsetX,
+                centeringOffsetY = staticData.centeringOffsetY,
+                pageIndex = selectionData.pageIndex
+            )
+        }
+
+        if (richTextController != null) {
+            val isEditable = isEditMode && selectedTool == InkType.TEXT
+            val hasLayoutOnPage = richTextController.pageLayouts.any {
+                it.pageIndex == selectionData.pageIndex
+            }
+            val hasContent = hasLayoutOnPage || richTextController.hasRenderableText
+            pdfRichLayoutDiag(
+                "gate page=${selectionData.pageIndex} editable=$isEditable " +
+                    "hasLayoutOnPage=$hasLayoutOnPage hasRenderable=${richTextController.hasRenderableText} " +
+                    "compose=${isEditable || hasContent} " +
+                    "layouts=${richTextController.pageLayouts.size}"
+            )
+
+            if (isEditable || hasContent) {
+                SharedPdfRichTextLayer(
+                    pageIndex = selectionData.pageIndex,
+                    controller = richTextController.sharedDelegate,
+                    pageWidth = staticData.targetWidth.toFloat(),
+                    pageHeight = staticData.targetHeight.toFloat(),
+                    centeringOffsetX = staticData.centeringOffsetX,
+                    centeringOffsetY = staticData.centeringOffsetY,
+                )
+            }
+        }
+
+        if (textBoxes.isNotEmpty()) {
+            androidx.compose.runtime.SideEffect {
+                Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer parent graphicsLayer applied | scale=$scale | offset=$offset | Centering: X=${staticData.centeringOffsetX}, Y=${staticData.centeringOffsetY}")
+            }
+        }
+
+        textBoxes.forEach { box ->
+            val isDraggingThisBox = (box.id == draggingBoxId)
+            val boxAlpha = if (isDraggingThisBox) 0f else 1f
+
+            key(box.id) {
+                ResizableTextBox(
+                    box = box,
+                    isSelected = (box.id == selectedTextBoxId),
+                    isEditMode = isEditMode,
+                    isDarkMode = staticData.isDarkMode,
+                    scale = uiScale,
+                    pageWidthPx = staticData.targetWidth.toFloat(),
+                    pageHeightPx = staticData.targetHeight.toFloat(),
+                    handlePosition = HandlePosition.AUTO,
+                    onBoundsChanged = { newBounds ->
+                        Timber.tag("PdfTextBoxDebug").v("PdfPageRenderer onBoundsChanged [ID: ${box.id}] bounds=$newBounds draggingBoxId=$draggingBoxId")
+                        if (draggingBoxId != box.id) {
+                            onTextBoxChange(box.copy(relativeBounds = newBounds))
+                        } else {
+                            Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onBoundsChanged IGNORED because box[ID: ${box.id}] is being dragged globally")
+                        }
+                    },
+                    onTextChanged = { newText, newParagraphs ->
+                        Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
+                            "event=renderer_value_change id=${box.id} page=${box.pageIndex} " +
+                                "oldLength=${box.text.length} newLength=${newText.length} " +
+                                "selected=${box.id == selectedTextBoxId} editMode=$isEditMode " +
+                                "dragging=${draggingBoxId == box.id}"
+                        )
+                        Timber.tag(TEXT_BOX_TRACE_TAG).d(
+                            "renderer_value id=${box.id} oldLen=${box.text.length} " +
+                                "newLen=${newText.length} newText=${pdfTextBoxTraceText(newText)} " +
+                                "paras=${pdfTextBoxTraceParagraphs(newParagraphs)} " +
+                                "pendingSel=${
+                                    if (box.id == selectedTextBoxId) textBoxState.pendingFor(box.id) else null
+                                }"
+                        )
+                        onTextBoxChange(box.copy(text = newText, paragraphs = newParagraphs))
+                    },
+                    onSelect = {
+                        Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onSelect propagated[ID: ${box.id}]")
+                        Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
+                            "event=renderer_select id=${box.id} page=${box.pageIndex} " +
+                                "selectedBefore=${box.id == selectedTextBoxId} editMode=$isEditMode"
+                        )
+                        onTextBoxSelect(box.id)
+                    },
+                    onTextBoxMenuAction = onTextBoxMenuAction,
+                    onDragStart = { touchOffset ->
+                        Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onDragStart[ID: ${box.id}] isVerticalScroll=$isVerticalScroll | offset=$touchOffset")
+                        if (isVerticalScroll) {
+                            val topLeft = Offset(
+                                box.relativeBounds.left * staticData.targetWidth,
+                                box.relativeBounds.top * staticData.targetHeight
+                            )
+                            onTextBoxDragStart(box, topLeft, touchOffset)
+                        } else {
+                            onTextBoxDragStart(box, Offset.Zero, touchOffset)
+                        }
+                    },
+                    onDrag = { delta, currentBounds ->
+                        Timber.tag("PdfTextBoxDebug").v("PdfPageRenderer onDrag [ID: ${box.id}] delta=$delta currentBounds=$currentBounds scale=$scale")
+                        if (isVerticalScroll) {
+                            onTextBoxDrag(delta)
+                        } else {
+                            val scaledDelta = delta * scale
+                            onTextBoxDrag(scaledDelta)
+
+                            val width = staticData.targetWidth
+                            val edgeThreshold = 60f
+                            if (width > 0) {
+                                if (currentBounds.left < edgeThreshold && delta.x < 0) {
+                                    onDragPageTurn(-1)
+                                } else if (currentBounds.right > width - edgeThreshold && delta.x > 0) {
+                                    onDragPageTurn(1)
+                                }
                             }
                         }
-                    }
+                    },
+                    onDragEnd = {
+                        Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onDragEnd[ID: ${box.id}]")
+                        onTextBoxDragEnd()
+                    },
+                    onSelectionChanged = { selection ->
+                        if (box.id == selectedTextBoxId) {
+                            textBoxState.reportSelection(box.id, selection)
+                        }
+                    },
+                    onSelectionApplied = textBoxState::acknowledge,
+                    pendingSelection = if (box.id == selectedTextBoxId) textBoxState.pendingFor(box.id) else null,
+                    onDragCancel = {
+                        Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onDragCancel [ID: ${box.id}]")
+                        onTextBoxDragEnd()
+                    },
+                    modifier = Modifier
+                        .zIndex(10f)
+                        .offset {
+                            IntOffset(
+                                staticData.centeringOffsetX.roundToInt(),
+                                staticData.centeringOffsetY.roundToInt()
+                            )
+                        }
+                        .alpha(boxAlpha)
+                )
+            }
+        }
+    }
+}
 
-                    if (animatingBubbleIndex in detectedBubbles.indices && staticData.bitmap.item != null && bubbleExpansionProgress > 0f) {
-                        val baseBitmap = popupBitmap ?: requireNotNull(staticData.bitmap.item)
-                        if (
-                            !baseBitmap.isCanvasSafeBitmap(
-                                maxBytes = PDF_MAX_DRAW_BITMAP_BYTES,
-                                maxDimension = PDF_MAX_DRAW_BITMAP_DIMENSION_PX
-                            )
-                        ) {
-                            return@Canvas
+@Composable
+private fun BoxScope.PdfPageIndicator(
+    staticData: PageStaticData,
+    selectionData: PageSelectionData,
+    totalPages: Int,
+    density: Density,
+    showPageNumberOverlay: Boolean,
+) {
+    if (showPageNumberOverlay && totalPages > 0) {
+        val pageNumColor = if (staticData.isDarkMode) {
+            Color.White
+        } else {
+            Color.Black
+        }
+
+        Box(modifier = Modifier
+            .offset {
+                IntOffset(
+                    x = staticData.centeringOffsetX.toInt(),
+                    y = staticData.centeringOffsetY.toInt()
+                )
+            }
+            .size(width = with(density) {
+                staticData.targetWidth.toDp()
+            }, height = with(density) {
+                staticData.targetHeight.toDp()
+            })) {
+            Text(
+                text = "${selectionData.pageIndex + 1}/$totalPages",
+                color = pageNumColor.copy(alpha = 0.5f),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 12.sp, fontWeight = FontWeight.Bold
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 12.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun PdfPageInputFeedback(
+    staticData: PageStaticData,
+    selectionData: PageSelectionData,
+    scale: Float,
+    startHandlePos: Offset?,
+    endHandlePos: Offset?,
+    teardropWidthPx: Float,
+    teardropHeightPx: Float,
+    activeDraggingHandle: Handle?,
+    showMagnifier: Boolean,
+    magnifierCenterTarget: Offset,
+    magnifierZoomFactor: Float,
+    layoutCoordinates: LayoutCoordinates?,
+    contentToScreenCoordinates: (Offset) -> Offset,
+    density: Density,
+    isVerticalScroll: Boolean,
+    isEditMode: Boolean,
+    selectedTool: InkType,
+    eraserPosition: Offset?,
+    isStylusEraserOverride: Boolean,
+    activeToolThickness: Float,
+    eraserToolThickness: Float,
+    renderedMainTiles: List<PdfTile>,
+    popupBitmap: Bitmap?,
+    popupNeedsBakedRgb: Boolean,
+) {
+    if (isEditMode && (selectedTool == InkType.ERASER || isStylusEraserOverride) && eraserPosition != null) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val eraserStrokeWidth = resolveEraserStrokeWidth(
+                isStylusEraserOverride,
+                activeToolThickness,
+                eraserToolThickness
+            )
+            val radiusPx = if (eraserStrokeWidth > 0f && staticData.targetWidth > 0) {
+                eraserStrokeWidth * staticData.targetWidth * scale
+            } else {
+                8.dp.toPx()
+            }
+
+            drawCircle(
+                color = Color.White.copy(alpha = 0.3f),
+                radius = radiusPx,
+                center = eraserPosition
+            )
+
+            drawCircle(
+                color = Color.Black,
+                radius = radiusPx,
+                center = eraserPosition,
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
+    }
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val handleColor = Color.Blue
+        val tiltAngleDegrees = 30f
+
+        startHandlePos?.let { contentPos ->
+            val position = contentToScreenCoordinates(contentPos)
+            translate(left = position.x - teardropWidthPx / 2, top = position.y) {
+                rotate(degrees = tiltAngleDegrees, pivot = Offset(teardropWidthPx / 2f, 0f)) {
+                    drawPath(
+                        path = pdfTeardropPath(Size(teardropWidthPx, teardropHeightPx)),
+                        color = handleColor
+                    )
+                }
+            }
+        }
+        endHandlePos?.let { contentPos ->
+            val position = contentToScreenCoordinates(contentPos)
+            translate(left = position.x - teardropWidthPx / 2, top = position.y) {
+                rotate(degrees = -tiltAngleDegrees, pivot = Offset(teardropWidthPx / 2f, 0f)) {
+                    drawPath(
+                        path = pdfTeardropPath(Size(teardropWidthPx, teardropHeightPx)),
+                        color = handleColor
+                    )
+                }
+            }
+        }
+    }
+
+    if (showMagnifier && activeDraggingHandle != null && staticData.bitmap.item != null) {
+        val handleContentPos = when (activeDraggingHandle) {
+            Handle.START -> startHandlePos
+            Handle.END -> endHandlePos
+        }
+
+        handleContentPos?.let { contentPos ->
+            val pos = contentToScreenCoordinates(contentPos)
+
+            val magnifierWidth = 120.dp
+            val magnifierHeight = 60.dp
+            val magnifierOffsetAboveHandle = 24.dp
+            val effectiveScale = staticData.effectiveScale
+
+            val effectiveZoomFactor = if (isVerticalScroll && effectiveScale > 1f) {
+                effectiveScale * 1.25f
+            } else {
+                magnifierZoomFactor
+            }
+
+            val popupPositionProvider = remember(pos, layoutCoordinates, density) {
+                object : androidx.compose.ui.window.PopupPositionProvider {
+                    override fun calculatePosition(
+                        anchorBounds: androidx.compose.ui.unit.IntRect,
+                        windowSize: androidx.compose.ui.unit.IntSize,
+                        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                        popupContentSize: androidx.compose.ui.unit.IntSize
+                    ): androidx.compose.ui.unit.IntOffset {
+                        val coords = layoutCoordinates ?: return androidx.compose.ui.unit.IntOffset.Zero
+
+                        val windowPos = coords.localToWindow(pos)
+                        val offsetPx = with(density) { magnifierOffsetAboveHandle.toPx() }
+
+                        val x = (windowPos.x - popupContentSize.width / 2).toInt()
+                        val y = (windowPos.y - popupContentSize.height - offsetPx).toInt()
+
+                        return androidx.compose.ui.unit.IntOffset(x, y)
+                    }
+                }
+            }
+
+            androidx.compose.ui.window.Popup(
+                popupPositionProvider = popupPositionProvider,
+                properties = androidx.compose.ui.window.PopupProperties(
+                    focusable = false,
+                    dismissOnClickOutside = false,
+                    dismissOnBackPress = false,
+                    usePlatformDefaultWidth = false
+                )
+            ) {
+                MagnifierComposable(
+                    sourceBitmap = (popupBitmap ?: requireNotNull(staticData.bitmap.item)).asImageBitmap(),
+                    tiles = if (staticData.shouldDrawHighResTiles) {
+                        // RGB samples raw tiles. Other modes use the same transform
+                        // and protected image regions as the visible page.
+                        if (staticData.reverseColorMode == PdfReverseColorMode.RGB) {
+                            staticData.tiles.item
+                        } else {
+                            renderedMainTiles
                         }
-                        val safeExpandedBubbleRender = expandedBubbleRender?.takeIf {
-                            it.bitmap.isCanvasSafeBitmap(
-                                maxBytes = PDF_MAX_DRAW_BITMAP_BYTES,
-                                maxDimension = PDF_MAX_DRAW_BITMAP_DIMENSION_PX
-                            )
-                        }
-                        val expandedBitmap = safeExpandedBubbleRender?.let {
-                            popupExpandedBubbleBitmap ?: it.bitmap
-                        }
-                        val bubble = detectedBubbles[animatingBubbleIndex]
+                    } else emptyList(),
+                    currentScale = effectiveScale,
+                    magnifierCenterOnBitmap = magnifierCenterTarget,
+                    contentWidthPx = staticData.targetWidth,
+                    contentHeightPx = staticData.targetHeight,
+                    magnifierWidth = magnifierWidth,
+                    magnifierHeight = magnifierHeight,
+                    zoomFactor = effectiveZoomFactor,
+                    selectionRectsInContentCoords = selectionData.mergedSelectionRects.item,
+                    highlightColor = Color(0x6633B5E5),
+                    colorFilter = if (popupNeedsBakedRgb || staticData.reverseColorMode != PdfReverseColorMode.RGB) {
+                        null
+                    } else {
+                        staticData.colorFilter.item
+                    },
+                    modifier = Modifier
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PdfPageSelectionPopup(
+    selectionData: PageSelectionData,
+    scale: Float,
+    offset: Offset,
+    activeDraggingHandle: Handle?,
+    menuState: CustomPdfMenuState?,
+    onMenuDismiss: () -> Unit,
+    onCopy: (String) -> Unit,
+    onAiDefine: (String) -> Unit,
+    onTranslate: (String) -> Unit,
+    onSearch: (String) -> Unit,
+    onSelectAll: () -> Unit,
+    layoutCoordinates: LayoutCoordinates?,
+    contentToScreenCoordinates: (Offset) -> Offset,
+    density: Density,
+    isScrolling: Boolean,
+    draggingBoxId: String?,
+    onPaletteClick: (() -> Unit)?,
+    onHighlightAdd: (Int, Pair<Int, Int>, String, PdfHighlightColor, HighlightStyle) -> Unit,
+    onHighlightUpdate: (String, PdfHighlightColor, HighlightStyle?) -> Unit,
+    onHighlightDelete: (String) -> Unit,
+    onTts: (Int, Int) -> Unit,
+    onNote: (String?) -> Unit,
+) {
+    var menuSuppressedForCurrentSelection by remember(menuState) { mutableStateOf(false) }
+    var wasScrollingForCurrentSelection by remember(menuState) { mutableStateOf(isScrolling) }
+    LaunchedEffect(isScrolling, menuState) {
+        // A menu can be created before the long-press gesture has fully left the
+        // scrolling state. Only later motion of an established menu should suppress it.
+        if (isScrolling && !wasScrollingForCurrentSelection && menuState != null) {
+            menuSuppressedForCurrentSelection = true
+        }
+        wasScrollingForCurrentSelection = isScrolling
+    }
+
+    if (menuState != null) {
+        BackHandler(enabled = true, onBack = onMenuDismiss)
+    }
+
+    if (
+        menuState != null &&
+        shouldShowPdfSelectionMenu(
+            hasMenu = true,
+            isPageMoving = isScrolling,
+            suppressedForCurrentSelection = menuSuppressedForCurrentSelection,
+        ) &&
+        draggingBoxId == null &&
+        activeDraggingHandle == null
+    ) {
+        if (menuState.anchorRect.width() > 0 || menuState.anchorRect.height() > 0) {
+            val popupPositionProvider = remember(menuState.anchorRect, density, offset, scale, layoutCoordinates) {
+                object : PopupPositionProvider {
+                    override fun calculatePosition(
+                        anchorBounds: IntRect,
+                        windowSize: IntSize,
+                        layoutDirection: LayoutDirection,
+                        popupContentSize: IntSize
+                    ): IntOffset {
+                        val coords = layoutCoordinates ?: return IntOffset.Zero
+
+                        val topLeftLocal = contentToScreenCoordinates(Offset(
+                            menuState.anchorRect.left.toFloat(),
+                            menuState.anchorRect.top.toFloat()))
+                        val bottomRightLocal = contentToScreenCoordinates(Offset(
+                            menuState.anchorRect.right.toFloat(),
+                            menuState.anchorRect.bottom.toFloat()))
+
+                        val topLeftWindow = coords.localToWindow(topLeftLocal)
+                        val bottomRightWindow = coords.localToWindow(bottomRightLocal)
+
+                        val gapPx = with(density) { 16.dp.toPx() }
+                        val placement = sharedSelectionMenuPlacement(
+                            viewport = SharedSelectionMenuViewport(windowSize.width, windowSize.height),
+                            popup = SharedSelectionMenuSize(popupContentSize.width, popupContentSize.height),
+                            selection = SharedSelectionMenuRect(
+                                left = topLeftWindow.x,
+                                top = topLeftWindow.y,
+                                right = bottomRightWindow.x,
+                                bottom = bottomRightWindow.y
+                            ),
+                            marginPx = gapPx,
+                            gapPx = gapPx
+                        )
+                        return IntOffset(placement.x, placement.y)
+                    }
+                }
+            }
+
+            PdfSelectionMenuPopup(
+                menuState = menuState,
+                popupPositionProvider = popupPositionProvider,
+                onDismiss = onMenuDismiss,
+                onCopy = onCopy,
+                onAiDefine = onAiDefine,
+                onTranslate = onTranslate,
+                onSearch = onSearch,
+                onSelectAll = onSelectAll,
+                onColorSelected = { color, style ->
+                    if (menuState.isExistingHighlight && menuState.highlightId != null) {
+                        onHighlightUpdate(menuState.highlightId, color, style)
+                    } else {
+                        onHighlightAdd(
+                            selectionData.pageIndex, menuState.charRange, menuState.selectedText,
+                            color,
+                            style
+                        )
+                    }
+                    onMenuDismiss()
+                },
+                onDelete = {
+                    if (menuState.isExistingHighlight && menuState.highlightId != null) {
+                        onHighlightDelete(menuState.highlightId)
+                    }
+                    onMenuDismiss()
+                },
+                onTts = {
+                    onTts(selectionData.pageIndex, menuState.charRange.first)
+                    onMenuDismiss()
+                },
+                onNote = { style ->
+                    if (menuState.isExistingHighlight && menuState.highlightId != null) {
+                        onNote(menuState.highlightId)
+                    } else {
+                        onNote(null)
+                        onHighlightAdd(
+                            selectionData.pageIndex, menuState.charRange, menuState.selectedText,
+                            PdfHighlightColor.YELLOW,
+                            style
+                        )
+                    }
+                    onMenuDismiss()
+                },
+                customHighlightColors = selectionData.customHighlightColors.item,
+                onPaletteClick = onPaletteClick
+            )
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.PdfPageBubbleZoom(
+    staticData: PageStaticData,
+    scale: Float,
+    isBubbleZoomModeActive: Boolean,
+    isActivePage: Boolean,
+    isDetectingBubbles: Boolean,
+    detectedBubbles: List<SpeechBubble>,
+    animatingBubbleIndex: Int,
+    bubbleExpansionProgress: Float,
+    expandedBubbleRender: ExpandedBubbleRender?,
+    popupBitmap: Bitmap?,
+    popupExpandedBubbleBitmap: Bitmap?,
+) {
+    if (isBubbleZoomModeActive && isActivePage) {
+        if (isDetectingBubbles) {
+            androidx.compose.material3.CircularProgressIndicator(
+                modifier = Modifier.align(Alignment.Center)
+            )
+        } else if (detectedBubbles.isNotEmpty()) {
+            Canvas(modifier = Modifier.fillMaxSize().zIndex(20f)) {
+                // Draw shadow-like hints for unexpanded bubbles
+                detectedBubbles.forEachIndexed { index, bubble ->
+                    val hintAlpha = if (index == animatingBubbleIndex) 0.35f * (1f - bubbleExpansionProgress) else 0.35f
+                    if (hintAlpha > 0f) {
                         val left = bubble.bounds.left + staticData.centeringOffsetX
                         val top = bubble.bounds.top + staticData.centeringOffsetY
-                        val logicalWidth = bubble.bounds.width()
-                        val logicalHeight = bubble.bounds.height()
-                        val pivotX = left + logicalWidth / 2f
-                        val pivotY = top + logicalHeight / 2f
-                        val targetZoomFactor = safeExpandedBubbleRender?.zoomFactor ?: computeDynamicBubbleZoomFactor(
-                            bubbleBounds = bubble.bounds,
-                            viewportWidth = staticData.canvasWidth,
-                            viewportHeight = staticData.canvasHeight
+                        val width = bubble.bounds.width()
+                        val height = bubble.bounds.height()
+
+                        if (bubble.maskBitmap != null) {
+                            drawImage(
+                                image = bubble.maskBitmap.asImageBitmap(),
+                                dstOffset = IntOffset(left.toInt(), top.toInt()),
+                                dstSize = IntSize(width.toInt(), height.toInt()),
+                                colorFilter = ColorFilter.tint(Color.Black.copy(alpha = hintAlpha)),
+                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High
+                            )
+                        } else {
+                            drawRoundRect(
+                                color = Color.Black.copy(alpha = hintAlpha),
+                                topLeft = Offset(left, top),
+                                size = Size(width, height),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f)
+                            )
+                        }
+                    }
+                }
+
+                if (animatingBubbleIndex in detectedBubbles.indices && staticData.bitmap.item != null && bubbleExpansionProgress > 0f) {
+                    val baseBitmap = popupBitmap ?: requireNotNull(staticData.bitmap.item)
+                    if (
+                        !baseBitmap.isCanvasSafeBitmap(
+                            maxBytes = PDF_MAX_DRAW_BITMAP_BYTES,
+                            maxDimension = PDF_MAX_DRAW_BITMAP_DIMENSION_PX
                         )
-                        val zoomFactor = androidx.compose.ui.util.lerp(1f, targetZoomFactor, bubbleExpansionProgress)
+                    ) {
+                        return@Canvas
+                    }
+                    val safeExpandedBubbleRender = expandedBubbleRender?.takeIf {
+                        it.bitmap.isCanvasSafeBitmap(
+                            maxBytes = PDF_MAX_DRAW_BITMAP_BYTES,
+                            maxDimension = PDF_MAX_DRAW_BITMAP_DIMENSION_PX
+                        )
+                    }
+                    val expandedBitmap = safeExpandedBubbleRender?.let {
+                        popupExpandedBubbleBitmap ?: it.bitmap
+                    }
+                    val bubble = detectedBubbles[animatingBubbleIndex]
+                    val left = bubble.bounds.left + staticData.centeringOffsetX
+                    val top = bubble.bounds.top + staticData.centeringOffsetY
+                    val logicalWidth = bubble.bounds.width()
+                    val logicalHeight = bubble.bounds.height()
+                    val pivotX = left + logicalWidth / 2f
+                    val pivotY = top + logicalHeight / 2f
+                    val targetZoomFactor = safeExpandedBubbleRender?.zoomFactor ?: computeDynamicBubbleZoomFactor(
+                        bubbleBounds = bubble.bounds,
+                        viewportWidth = staticData.canvasWidth,
+                        viewportHeight = staticData.canvasHeight
+                    )
+                    val zoomFactor = androidx.compose.ui.util.lerp(1f, targetZoomFactor, bubbleExpansionProgress)
 
-                        withTransform({
-                            scale(zoomFactor, zoomFactor, Offset(pivotX, pivotY))
-                        }) {
-                            val dstOffset = IntOffset(left.toInt(), top.toInt())
-                            val dstSize = IntSize(logicalWidth.toInt(), logicalHeight.toInt())
+                    withTransform({
+                        scale(zoomFactor, zoomFactor, Offset(pivotX, pivotY))
+                    }) {
+                        val dstOffset = IntOffset(left.toInt(), top.toInt())
+                        val dstSize = IntSize(logicalWidth.toInt(), logicalHeight.toInt())
 
-                            val renderScaleX = baseBitmap.width.toFloat() / staticData.targetWidth.toFloat()
-                            val renderScaleY = baseBitmap.height.toFloat() / staticData.targetHeight.toFloat()
+                        val renderScaleX = baseBitmap.width.toFloat() / staticData.targetWidth.toFloat()
+                        val renderScaleY = baseBitmap.height.toFloat() / staticData.targetHeight.toFloat()
 
-                            val srcOffset = IntOffset(
-                                (bubble.bounds.left * renderScaleX).toInt(),
-                                (bubble.bounds.top * renderScaleY).toInt()
+                        val srcOffset = IntOffset(
+                            (bubble.bounds.left * renderScaleX).toInt(),
+                            (bubble.bounds.top * renderScaleY).toInt()
+                        )
+                        val srcSize = IntSize(
+                            (logicalWidth * renderScaleX).toInt(),
+                            (logicalHeight * renderScaleY).toInt()
+                        )
+
+                        if (bubble.maskBitmap != null) {
+                            drawImage(
+                                image = bubble.maskBitmap.asImageBitmap(),
+                                dstOffset = IntOffset(left.toInt() + 12, top.toInt() + 12),
+                                dstSize = dstSize,
+                                colorFilter = ColorFilter.tint(Color.Black.copy(alpha = 0.5f * bubbleExpansionProgress)),
+                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High
                             )
-                            val srcSize = IntSize(
-                                (logicalWidth * renderScaleX).toInt(),
-                                (logicalHeight * renderScaleY).toInt()
+                        } else {
+                            drawRoundRect(
+                                color = Color.Black.copy(alpha = 0.5f * bubbleExpansionProgress),
+                                topLeft = Offset(left + 12f, top + 12f),
+                                size = Size(logicalWidth, logicalHeight),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f)
                             )
+                        }
 
-                            if (bubble.maskBitmap != null) {
-                                drawImage(
-                                    image = bubble.maskBitmap.asImageBitmap(),
-                                    dstOffset = IntOffset(left.toInt() + 12, top.toInt() + 12),
-                                    dstSize = dstSize,
-                                    colorFilter = ColorFilter.tint(Color.Black.copy(alpha = 0.5f * bubbleExpansionProgress)),
-                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High
-                                )
-                            } else {
-                                drawRoundRect(
-                                    color = Color.Black.copy(alpha = 0.5f * bubbleExpansionProgress),
-                                    topLeft = Offset(left + 12f, top + 12f),
-                                    size = Size(logicalWidth, logicalHeight),
-                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f)
-                                )
-                            }
-
-                            if (bubble.maskBitmap != null) {
-                                val rect = androidx.compose.ui.geometry.Rect(
-                                    dstOffset.x.toFloat(),
-                                    dstOffset.y.toFloat(),
-                                    dstOffset.x.toFloat() + dstSize.width,
-                                    dstOffset.y.toFloat() + dstSize.height
-                                )
-                                drawContext.canvas.saveLayer(rect, androidx.compose.ui.graphics.Paint())
+                        if (bubble.maskBitmap != null) {
+                            val rect = androidx.compose.ui.geometry.Rect(
+                                dstOffset.x.toFloat(),
+                                dstOffset.y.toFloat(),
+                                dstOffset.x.toFloat() + dstSize.width,
+                                dstOffset.y.toFloat() + dstSize.height
+                            )
+                            drawContext.canvas.saveLayer(rect, androidx.compose.ui.graphics.Paint())
+                            drawImage(
+                                image = (expandedBitmap ?: baseBitmap).asImageBitmap(),
+                                srcOffset = if (expandedBitmap != null) IntOffset.Zero else srcOffset,
+                                srcSize = expandedBitmap?.let { IntSize(it.width, it.height) } ?: srcSize,
+                                dstOffset = dstOffset,
+                                dstSize = dstSize,
+                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High
+                            )
+                            drawImage(
+                                image = bubble.maskBitmap.asImageBitmap(),
+                                dstOffset = dstOffset,
+                                dstSize = dstSize,
+                                blendMode = BlendMode.DstIn,
+                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High
+                            )
+                            drawContext.canvas.restore()
+                        } else {
+                            clipRect(left, top, left + logicalWidth, top + logicalHeight) {
                                 drawImage(
                                     image = (expandedBitmap ?: baseBitmap).asImageBitmap(),
                                     srcOffset = if (expandedBitmap != null) IntOffset.Zero else srcOffset,
                                     srcSize = expandedBitmap?.let { IntSize(it.width, it.height) } ?: srcSize,
                                     dstOffset = dstOffset,
-                                    dstSize = dstSize,
-                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High
-                                )
-                                drawImage(
-                                    image = bubble.maskBitmap.asImageBitmap(),
-                                    dstOffset = dstOffset,
-                                    dstSize = dstSize,
-                                    blendMode = BlendMode.DstIn,
-                                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High
-                                )
-                                drawContext.canvas.restore()
-                            } else {
-                                clipRect(left, top, left + logicalWidth, top + logicalHeight) {
-                                    drawImage(
-                                        image = (expandedBitmap ?: baseBitmap).asImageBitmap(),
-                                        srcOffset = if (expandedBitmap != null) IntOffset.Zero else srcOffset,
-                                        srcSize = expandedBitmap?.let { IntSize(it.width, it.height) } ?: srcSize,
-                                        dstOffset = dstOffset,
-                                        dstSize = dstSize
-                                    )
-                                }
-                                drawRect(
-                                    color = Color.White.copy(alpha = 0.5f * bubbleExpansionProgress),
-                                    topLeft = Offset(left, top),
-                                    size = Size(logicalWidth, logicalHeight),
-                                    style = Stroke(width = 4f)
+                                    dstSize = dstSize
                                 )
                             }
+                            drawRect(
+                                color = Color.White.copy(alpha = 0.5f * bubbleExpansionProgress),
+                                topLeft = Offset(left, top),
+                                size = Size(logicalWidth, logicalHeight),
+                                style = Stroke(width = 4f)
+                            )
                         }
                     }
                 }
