@@ -42,6 +42,37 @@ class PdfPageInputStateTest {
     }
 
     @Test
+    fun laterDragOwnsSameRangeAndClearingCancelsOutstandingUpdates() {
+        val words = selectedPage()
+        val range = checkNotNull(words.selectionCharRange.value)
+        val first = words.beginDrag(Handle.END)
+        val second = words.beginDrag(Handle.START)
+        val stale = PdfDragSelectionUpdate(Handle.END, 5 to 10, listOf(Rect(20, 8, 38, 24)))
+        words.applyDrag(first, range, stale)
+        words.finishDrag(first, PdfDragMenu(range, "stale"))
+        assertEquals(range, words.selectionCharRange.value)
+        assertEquals(Handle.START, words.activeDraggingHandle)
+        assertNull(words.customMenuState)
+        words.clear()
+        words.applyDrag(second, range, stale)
+        words.finishDrag(second, PdfDragMenu(range, "obsolete"))
+        assertNull(words.selectionCharRange.value)
+        assertNull(words.activeDraggingHandle)
+        assertNull(words.customMenuState)
+    }
+
+    @Test
+    fun cancelledDragLeavesSelectionAvailableWithoutAMagnifierOrMenu() {
+        val words = selectedPage()
+        val request = words.beginDrag(Handle.END)
+        words.finishDrag(request, null)
+        words.finishDrag(request, PdfDragMenu(checkNotNull(words.selectionCharRange.value), "late"))
+        assertEquals(4 to 8, words.selectionCharRange.value)
+        assertNull(words.activeDraggingHandle)
+        assertNull(words.customMenuState)
+    }
+
+    @Test
     fun invalidOrAbortedPressLeavesNoLiveHandle() {
         for (result in listOf(
             null,

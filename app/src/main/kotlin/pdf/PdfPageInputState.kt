@@ -46,6 +46,7 @@ internal class PdfPageCamera(initialCamera: Pair<Float, Offset>) {
 internal class PdfPageWordSelection {
     val selectionCharRange = mutableStateOf<Pair<Int, Int>?>(null)
     var activeDraggingHandle by mutableStateOf<Handle?>(null)
+        private set
     var selectedWordScreenRects by mutableStateOf<List<Rect>>(emptyList())
         private set
     val startHandleContentPosition = mutableStateOf<Offset?>(null)
@@ -54,8 +55,30 @@ internal class PdfPageWordSelection {
 
     private var revision = 0L
 
+    fun beginDrag(handle: Handle): Long {
+        revision++
+        customMenuState = null
+        activeDraggingHandle = handle
+        return revision
+    }
+
+    fun applyDrag(request: Long, previous: Pair<Int, Int>, update: PdfDragSelectionUpdate) {
+        if (request != revision || selectionCharRange.value !== previous) return
+        activeDraggingHandle = update.activeHandle
+        selectionCharRange.value = update.range
+        setGeometry(update.screenRects)
+    }
+
+    fun finishDrag(request: Long, menu: PdfDragMenu?) {
+        if (request != revision) return
+        revision++
+        activeDraggingHandle = null
+        menu?.let { (range, text) -> showMenu(range, text) }
+    }
+
     fun clear() {
         revision++
+        activeDraggingHandle = null
         customMenuState = null
         selectionCharRange.value = null
         setGeometry(emptyList())
@@ -122,8 +145,6 @@ internal class PdfPageMotion(slotCoordinates: MutableState<LayoutCoordinates?>) 
     var isPageTileRenderIdleCooldownActive by mutableStateOf(false)
     var paginationPanFlingJob by mutableStateOf<Job?>(null)
     var eraserPosition by mutableStateOf<Offset?>(null)
-    var showMagnifier by mutableStateOf(false)
-    var magnifierBitmapCenterTarget by mutableStateOf(Offset.Zero)
 }
 
 @Stable

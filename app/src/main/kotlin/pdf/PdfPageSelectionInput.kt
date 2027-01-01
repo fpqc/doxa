@@ -12,18 +12,13 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.pointerInput
 import io.github.fpqc.doxa.R
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import timber.log.Timber
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -96,145 +91,28 @@ internal fun Modifier.pdfSelectionInput(
                 else -> null
             }
             if (pressedHandle != null) {
-                words.activeDraggingHandle = pressedHandle
+                val request = words.beginDrag(pressedHandle)
                 down.consume()
-                words.customMenuState = null
-                words.magnifierTarget(pressedHandle)?.let { motion.magnifierBitmapCenterTarget = it }
-                motion.showMagnifier = true
-
-                val dragEventChannel = Channel<Offset>(Channel.CONFLATED)
-
-                val dragWorker = coroutineScope.launch(Dispatchers.IO) {
-                    var pageForDrag: ReaderPage? = null
-                    var textPageForDrag: ReaderTextPage? = null
-                    var pageCharCountForDrag = 0
-
-                    PdfiumEngineProvider.beginForegroundInteraction()
-                    try {
-                        if (isPdfPage) {
-                            PdfiumEngineProvider.withPdfium {
-                                pageForDrag = pdfDocumentItem.openPage(pdfPageIndex)
-                                textPageForDrag = pageForDrag?.openTextPage()
-                                pageCharCountForDrag =
-                                    textPageForDrag?.textPageCountChars() ?: 0
-                            }
-                        }
-
-                        for (dragPosition in dragEventChannel) {
-                            if (words.activeDraggingHandle != null) {
-                                val pDrag = pageForDrag
-                                val tDrag = textPageForDrag
-                                val dragHandle = words.activeDraggingHandle
-                                val currentRange = words.selectionCharRange.value
-                                if (pDrag != null && tDrag != null &&
-                                    dragHandle != null && currentRange != null
-                                ) {
-                                    val touchInContentCoords =
-                                        screenToContentCoordinates(dragPosition)
-                                    val update = PdfiumEngineProvider.withPdfium {
-                                        resolvePdfiumDragSelectionUpdate(
-                                            page = pDrag,
-                                            textPage = tDrag,
-                                            touchInContent = touchInContentCoords,
-                                            pageCharCount = pageCharCountForDrag,
-                                            currentRange = currentRange,
-                                            activeHandle = dragHandle,
-                                            bitmapWidth = raster.actualBitmapWidthPx,
-                                            bitmapHeight = raster.actualBitmapHeightPx,
-                                            rotation = raster.currentPageRotation
-                                        )
-                                    }
-                                    if (update != null) {
-                                        withContext(Dispatchers.Main) {
-                                            if (words.selectionCharRange.value !== currentRange) return@withContext
-                                            words.activeDraggingHandle = update.activeHandle
-                                            words.selectionCharRange.value = update.range
-                                            words.setGeometry(update.screenRects)
-                                            words.magnifierTarget(update.activeHandle)?.let {
-                                                motion.magnifierBitmapCenterTarget = it
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } catch (e: Exception) {
-                        if (e is CancellationException) throw e
-                        Timber.e(e, "Error during handle drag worker")
-                    } finally {
-                        PdfiumEngineProvider.endForegroundInteraction()
-                        withContext(NonCancellable) {
-                            withContext(Dispatchers.IO) {
-                                try {
-                                    textPageForDrag?.close()
-                                } catch (_: Exception) {
-                                }
-                                try {
-                                    pageForDrag?.close()
-                                } catch (_: Exception) {
-                                }
-                            }
-                        }
+                val positions = Channel<Offset>(Channel.CONFLATED)
+                val worker = coroutineScope.launch {
+                    if (isPdfPage) {
+                        words.followDrag(request, positions, raster, pdfDocumentItem, pdfPageIndex)
+                    } else {
+                        words.finishDrag(request, null)
                     }
                 }
 
+                var released = false
                 try {
-                    drag(down.id) { change ->
-                        dragEventChannel.trySend(change.position)
+                    released = drag(down.id) { change ->
+                        positions.trySend(screenToContentCoordinates(change.position))
                         change.consume()
                     }
                 } finally {
-                    dragEventChannel.close()
-                }
-                dragWorker.invokeOnCompletion {
-                    coroutineScope.launch {
-                        if (words.selectionCharRange.value != null && words.selectedWordScreenRects.isNotEmpty()) {
-                            val currentRange = words.selectionCharRange.value!!
-                            var pageForMenu: ReaderPage? = null
-                            var textPageForMenu: ReaderTextPage? = null
-                            try {
-                                val text = withContext(Dispatchers.IO) {
-                                    PdfiumEngineProvider.withPdfiumForegroundInteraction {
-                                        PdfiumEngineProvider.withPdfium {
-                                            pageForMenu = pdfDocumentItem.openPage(pdfPageIndex)
-                                            textPageForMenu = pageForMenu?.openTextPage()
-                                            textPageForMenu?.textPageGetText(
-                                                currentRange.first,
-                                                currentRange.second - currentRange.first
-                                            )
-                                        }
-                                    }
-                                }
-                                words.showMenu(currentRange, text)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                Timber.e(
-                                    e, "Error fetching text for menu after drag"
-                                )
-                                words.showMenu(currentRange, null)
-                            } finally {
-                                withContext(NonCancellable) {
-                                    withContext(Dispatchers.IO) {
-                                        try {
-                                            textPageForMenu?.close()
-                                        } catch (_: Exception) {
-                                        }
-                                        try {
-                                            pageForMenu?.close()
-                                        } catch (_: Exception) {
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            words.customMenuState = null
-                        }
-                        words.activeDraggingHandle = null
-                        motion.showMagnifier = false
-                        Timber.d(
-                            "PointerInput: Drag on handle completed/cancelled. Menu state: ${words.customMenuState}"
-                        )
+                    positions.close()
+                    if (!released) {
+                        worker.cancel()
+                        words.finishDrag(request, null)
                     }
                 }
             } else {
@@ -253,104 +131,23 @@ internal fun Modifier.pdfSelectionInput(
                         "PointerInput: Long press detected at screen position ${down.position}"
                     )
                     val request = words.beginLongPress()
-                    motion.showMagnifier = false
-
-                    coroutineScope.launch {
-                        var tempPage: ReaderPage? = null
-                        var tempTextPage: ReaderTextPage? = null
-                        try {
-                            if (!isPdfPage) return@launch
-
-                            val touchInContentCoords = screenToContentCoordinates(down.position)
-                            Timber.d("Long press: initial touch in content coords: $touchInContentCoords")
-
-                            if (touchInContentCoords.x < 0 || touchInContentCoords.x > raster.actualBitmapWidthPx || touchInContentCoords.y < 0 || touchInContentCoords.y > raster.actualBitmapHeightPx) {
-                                Timber.d("Long press: Touch point outside bitmap bounds.")
-                                return@launch
-                            }
-
-                            val pdfiumSelection = withContext(Dispatchers.IO) {
-                                PdfiumEngineProvider.withPdfiumForegroundInteraction {
-                                    PdfiumEngineProvider.withPdfium {
-                                        val openedPage = pdfDocumentItem.openPage(pdfPageIndex)
-                                        tempPage = openedPage
-                                        val openedTextPage = openedPage?.openTextPage()
-                                        tempTextPage = openedTextPage
-                                        if (openedPage == null || openedTextPage == null) {
-                                            return@withPdfium null
-                                        }
-
-                                        val pdfCoords = openedPage.mapDeviceCoordsToPage(
-                                            startX = 0,
-                                            startY = 0,
-                                            sizeX = raster.actualBitmapWidthPx,
-                                            sizeY = raster.actualBitmapHeightPx,
-                                            rotate = raster.currentPageRotation,
-                                            deviceX = touchInContentCoords.x.toInt(),
-                                            deviceY = touchInContentCoords.y.toInt()
-                                        )
-                                        val charTolerance = 5.0
-                                        val charIndex = openedTextPage.textPageGetCharIndexAtPos(
-                                            x = pdfCoords.x.toDouble(),
-                                            y = pdfCoords.y.toDouble(),
-                                            xTolerance = charTolerance,
-                                            yTolerance = charTolerance
-                                        )
-                                        if (charIndex == -1) return@withPdfium null
-
-                                        val pageCharCount = openedTextPage.textPageCountChars()
-                                        val wordBoundaries = findWordBoundaries(
-                                            openedTextPage, charIndex, pageCharCount
-                                        ) ?: return@withPdfium null
-                                        val screenRects = computePdfSelectionScreenRects(
-                                            page = openedPage,
-                                            textPage = openedTextPage,
-                                            charRange = wordBoundaries,
-                                            bitmapWidth = raster.actualBitmapWidthPx,
-                                            bitmapHeight = raster.actualBitmapHeightPx,
-                                            rotation = raster.currentPageRotation
-                                        )
-                                        val selectedText = if (screenRects.isNotEmpty()) {
-                                            openedTextPage.textPageGetText(
-                                                wordBoundaries.first,
-                                                wordBoundaries.second - wordBoundaries.first
-                                            )
-                                        } else {
-                                            null
-                                        }
-                                        PdfLongPressSelection(
-                                            range = wordBoundaries,
-                                            screenRects = screenRects,
-                                            text = selectedText
-                                        )
-                                    }
-                                }
-                            }
-
-                            words.finishLongPress(request, pdfiumSelection)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Timber.e(
-                                e,
-                                "Error during long press text selection on page $pageIndex"
-                            )
-                            raster.pageErrorMessage = context.getString(
-                                R.string.error_selection,
-                                e.readablePdfErrorDetail()
-                            )
-                        } finally {
-                            withContext(NonCancellable) {
-                                withContext(Dispatchers.IO) {
-                                    try {
-                                        tempTextPage?.close()
-                                    } catch (_: Exception) {
-                                    }
-                                    try {
-                                        tempPage?.close()
-                                    } catch (_: Exception) {
-                                    }
-                                }
+                    if (isPdfPage) {
+                        val touch = screenToContentCoordinates(down.position)
+                        coroutineScope.launch {
+                            try {
+                                val selection = raster.lookupWord(pdfDocumentItem, pdfPageIndex, touch)
+                                words.finishLongPress(request, selection)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Timber.e(
+                                    e,
+                                    "Error during long press text selection on page $pageIndex"
+                                )
+                                raster.pageErrorMessage = context.getString(
+                                    R.string.error_selection,
+                                    e.readablePdfErrorDetail()
+                                )
                             }
                         }
                     }
