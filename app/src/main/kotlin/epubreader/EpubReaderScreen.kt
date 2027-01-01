@@ -312,9 +312,6 @@ internal fun EpubReaderHost(
     val highlightPalette = remember(context) { EpubHighlightPalette(context) }
 
     val ai = rememberEpubAi(bookId, epubBook, context, dictTools, scope)
-    val onDictionaryLookup = ai.lookups::dictionary
-    val onTranslateLookup = ai.lookups::translate
-    val onSearchLookup = ai.lookups::search
 
     val replacements = remember(context, bookId) { EpubReplacementRules(context, bookId) }
     val viewport = rememberEpubViewport(
@@ -683,14 +680,11 @@ internal fun EpubReaderHost(
             OverviewChrome(abovePaper, belowPaper, captionCenter, paperInset,
                 Modifier.background(effectiveBg).then(activeTextureModifier), overviewCaption)
         }
-        renderState.EpubReaderRenderSurfaces(
+        EpubReaderRenderSurfaces(
             texture = texture,
             bookId = bookId,
-            chapters = chapters,
             containerFocusRequester = containerFocusRequester,
-            effectiveBg = effectiveBg,
-            effectiveText = effectiveText,
-            focusManager = focusManager,
+            paper = paper,
             format = displayedStyle.text,
             pageInfoBarHeight = pageInfoBarHeight,
             prefs = prefs,
@@ -700,15 +694,13 @@ internal fun EpubReaderHost(
             searchSession = search,
             onBrowse = ::manualBrowse,
             speechBook = speechBook,
-            overlaySource = narration?.projection?.chapterIndex,
+            narration = narration,
             userHighlights = userHighlights,
             epubBook = epubBook,
-            isDarkTheme = paper.dark,
             currentChapterInPaginatedMode = { currentChapterInPaginatedMode },
             ttsState = ttsState, liveSpeech = liveSpeech,
             highlightWords = highlightWords && speechSurface.ownsPlayback &&
                 narration?.active != true && !ttsState.sessionFinished && !ttsState.sessionEndedByStop,
-            mediaOverlayFragment = narration?.projection?.fragment,
             viewport = viewport,
             recordEpubJump = jumps::recordEpubJump,
             overviewChrome = overviewChrome,
@@ -734,9 +726,7 @@ internal fun EpubReaderHost(
                 { cfi, offset, chapter -> startTtsFromSelectionPaginated(cfi, offset, chapter, wholeChunk = true) }
             } else null,
             startTtsFromSelectionPaginated = { cfi, offset, chapter -> startTtsFromSelectionPaginated(cfi, offset, chapter) },
-            onSearchLookup = onSearchLookup,
-            onTranslateLookup = onTranslateLookup,
-            onDictionaryLookup = onDictionaryLookup,
+            lookups = ai.lookups,
         )
     }
 
@@ -1035,9 +1025,9 @@ internal fun EpubReaderHost(
                     onOpenPaletteManager = highlightPalette::open,
                     onColorChange = annotations::recolor,
                     onStyleChange = annotations::restyle,
-                    onDictionaryLookup = onDictionaryLookup,
-                    onTranslateLookup = onTranslateLookup,
-                    onSearchLookup = onSearchLookup
+                    onDictionaryLookup = ai.lookups::dictionary,
+                    onTranslateLookup = ai.lookups::translate,
+                    onSearchLookup = ai.lookups::search
                 )
 
                 navigationLayers(insets.controls)

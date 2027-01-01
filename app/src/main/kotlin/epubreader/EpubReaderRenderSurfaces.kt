@@ -13,7 +13,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.epub.EpubBook
-import io.github.fpqc.doxa.epub.EpubChapter
 import io.github.fpqc.doxa.paginatedreader.ChapterHighlightIndexes
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
@@ -57,8 +56,7 @@ internal class EpubSurfaceContent(
     val texture: PageTexture?,
     val bookId: String,
     val containerFocusRequester: FocusRequester,
-    val effectiveBg: Color,
-    val effectiveText: Color,
+    paper: EpubPaper,
     val focusManager: FocusManager,
     val format: FormatSettings,
     val pageInfoBarHeight: Dp,
@@ -68,7 +66,6 @@ internal class EpubSurfaceContent(
     val searchSession: EpubSearchSession,
     val overlaySource: Int?,
     val epubBook: EpubBook,
-    val isDarkTheme: Boolean,
     val ttsState: TtsPlaybackManager.TtsState,
     val mediaOverlayFragment: SharedPlaybackFragment?,
     val viewport: EpubViewport,
@@ -82,17 +79,18 @@ internal class EpubSurfaceContent(
     val highlights: EpubSurfaceHighlights,
     val chapterHighlightIndexes: ChapterHighlightIndexes,
     val activePlaybackFragment: SharedPlaybackFragment?,
-)
+) {
+    val effectiveBg = paper.background
+    val effectiveText = paper.ink
+    val isDarkTheme = paper.dark
+}
 
 @Composable
-internal fun EpubRenderState.EpubReaderRenderSurfaces(
+internal fun EpubReaderRenderSurfaces(
     texture: PageTexture?,
     bookId: String,
-    chapters: List<EpubChapter>,
     containerFocusRequester: FocusRequester,
-    effectiveBg: Color,
-    effectiveText: Color,
-    focusManager: FocusManager,
+    paper: EpubPaper,
     format: FormatSettings,
     pageInfoBarHeight: Dp,
     prefs: EpubReaderReadingPrefsState,
@@ -102,22 +100,13 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     searchSession: EpubSearchSession,
     onBrowse: () -> Unit,
     speechBook: ReaderSpeechBook?,
-    overlaySource: Int?,
+    narration: EpubNarration?,
     userHighlights: SnapshotStateList<UserHighlight>,
     epubBook: EpubBook,
-    isDarkTheme: Boolean,
     currentChapterInPaginatedMode: () -> Int?,
     ttsState: TtsPlaybackManager.TtsState,
     liveSpeech: androidx.compose.runtime.State<TtsPlaybackManager.TtsState>,
-    /**
-     * The fragment media overlay narration is currently speaking, when a narrated book is playing.
-     *
-     * Folded into the same parameter the surfaces already paint read-aloud with instead of adding
-     * a second one: arbitration stops one engine when the other starts, so there is never more than
-     * one live position, and the band inherits read-aloud's paint-only, never-tappable semantics.
-     */
-    highlightWords: Boolean = false,
-    mediaOverlayFragment: SharedPlaybackFragment? = null,
+    highlightWords: Boolean,
     viewport: EpubViewport,
     recordEpubJump: (SharedReaderLocator?, SharedReaderLocator?) -> Unit,
     overviewChrome: OverviewChrome,
@@ -129,10 +118,8 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     turnReaderPage: suspend (Int) -> Unit,
     onSyncToChunk: ((String, Int, Int) -> Unit)?,
     startTtsFromSelectionPaginated: (String, Int, Int?) -> Unit,
-    onSearchLookup: (String) -> Unit,
-    onTranslateLookup: (String) -> Unit,
-    onDictionaryLookup: (String) -> Unit,
-) {
+    lookups: EpubReaderLookups,
+) = with(viewport.state) {
     val assets = androidx.compose.ui.platform.LocalContext.current.assets
     val activeFont = remember(format.font, format.customPath, assets) {
         getComposeFontFamily(format.font, format.customPath, assets)
@@ -151,6 +138,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     // The one live playback band, shared by every surface below. A media overlay wins when it has
     // one, because it is the engine that is actually playing — read-aloud was stopped when it
     // started and its last chunk is history, not a position.
+    val overlay = narration?.projection
     val speechBand = SharedPlaybackFragment.ofLength(
         blockCfi = ttsState.sourceCfi,
         startAbs = ttsState.startOffsetInSource,
@@ -159,7 +147,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
 
     // The paginated renderer observes words during draw. Only the vertical
     // surface needs an updated fragment here, never the whole reader host.
-    val activePlaybackFragment = mediaOverlayFragment ?: if (
+    val activePlaybackFragment = overlay?.fragment ?: if (
         highlightWords && speechBand != null && currentRenderModeState.value == RenderMode.VERTICAL_SCROLL
     ) {
         val word = liveSpeech.value
@@ -170,27 +158,25 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
         texture = texture,
         bookId = bookId,
         containerFocusRequester = containerFocusRequester,
-        effectiveBg = effectiveBg,
-        effectiveText = effectiveText,
-        focusManager = focusManager,
+        paper = paper,
+        focusManager = LocalFocusManager.current,
         format = format,
         pageInfoBarHeight = pageInfoBarHeight,
         prefs = prefs,
         motionPolicy = motionPolicy,
         navigation = navigation,
         searchSession = searchSession,
-        overlaySource = overlaySource,
+        overlaySource = overlay?.chapterIndex,
         epubBook = epubBook,
-        isDarkTheme = isDarkTheme,
         ttsState = ttsState,
-        mediaOverlayFragment = mediaOverlayFragment,
+        mediaOverlayFragment = overlay?.fragment,
         viewport = viewport,
         recordEpubJump = recordEpubJump,
         onSyncToChunk = onSyncToChunk,
         startTtsFromSelectionPaginated = startTtsFromSelectionPaginated,
-        onSearchLookup = onSearchLookup,
-        onTranslateLookup = onTranslateLookup,
-        onDictionaryLookup = onDictionaryLookup,
+        onSearchLookup = remember(lookups) { lookups::search },
+        onTranslateLookup = remember(lookups) { lookups::translate },
+        onDictionaryLookup = remember(lookups) { lookups::dictionary },
         activeFont = activeFont,
         highlights = highlights,
         chapterHighlightIndexes = chapterHighlightIndexes,
@@ -199,7 +185,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     when (currentRenderModeState.value) {
         RenderMode.VERTICAL_SCROLL -> EpubVerticalSurface(
             content,
-            chapters, viewport.verticalScrollRequests, onBrowse, speechBook,
+            epubBook.chapters, viewport.verticalScrollRequests, onBrowse, speechBook,
             verticalPreview,
         )
         RenderMode.PAGINATED -> EpubPaginatedSurface(
