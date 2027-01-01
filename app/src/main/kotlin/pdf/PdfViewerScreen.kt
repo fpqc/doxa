@@ -9112,6 +9112,7 @@ private fun PdfPaginationSlot(
         onTextBoxDragStart = { box, _, _ -> drag.start(box, sheet) },
         onTextBoxDrag = drag::move,
         onTextBoxDragEnd = drag::finish,
+        onTextBoxDragCancel = { paginationDraggingBoxId = null },
         onDragPageTurn = turn,
         isBubbleZoomModeActive = isBubbleZoomModeActive,
         isVisible = isVisiblePage,
