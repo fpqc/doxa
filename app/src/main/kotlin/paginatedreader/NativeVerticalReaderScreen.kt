@@ -56,8 +56,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -243,8 +241,6 @@ internal fun NativeVerticalReaderScreen(
     onScrollProgressRequestConsumed: () -> Unit = {},
     onScrollDeltaConsumed: () -> Unit = {},
     onPaginatorReady: (IPaginator) -> Unit,
-    onVisiblePageChanged: (pageIndex: Int, chapterIndex: Int?, locator: Locator?) -> Unit = { _, _, _ -> },
-    onProgressChanged: (pageIndex: Int, totalPages: Int, progressPercent: Float) -> Unit = { _, _, _ -> },
     onLocationChanged: (NativeVerticalLocation) -> Unit = {},
     onTap: (Offset?) -> Unit,
     onWordSelectedForAiDefinition: (String) -> Unit,
@@ -988,107 +984,12 @@ internal fun NativeVerticalReaderScreen(
             onScrollDeltaConsumed()
         }
 
-        var lastReportedVisiblePage by remember { mutableIntStateOf(-1) }
-        var lastReportedTotalPageCount by remember { mutableIntStateOf(0) }
-        var lastReportedAtEnd by remember { mutableStateOf(false) }
-        var lastReportedProgressPercent by remember { mutableFloatStateOf(-1f) }
-        var lastReportedLocator by remember { mutableStateOf<Locator?>(null) }
-        var lastReportedChapterPageInfo by remember { mutableStateOf<NativeVerticalChapterPageInfo?>(null) }
-        var lastReportedVisibleTextRanges by remember { mutableStateOf<List<NativeVerticalVisibleTextRange>>(emptyList()) }
-
-        LaunchedEffect(paginator, totalPageCount, rootWindowBounds, blockLayoutMap, flowChapters, flowItems) {
-            snapshotFlow {
-                val layoutInfo = listState.layoutInfo
-                val visibleItems = layoutInfo.visibleItemsInfo
-                val firstVisibleItemSize = visibleItems
-                    .firstOrNull { it.index == listState.firstVisibleItemIndex }
-                    ?.size
-                    ?: 0
-                val lastVisibleItem = visibleItems.lastOrNull()
-                // The last screen can still grow as short chapter placeholders load.
-                // Don't stop auto-scroll or report 100% until that viewport has settled.
-                val isAtEnd = flowItems.isNotEmpty() && layoutInfo.totalItemsCount == flowItems.size &&
-                    lastVisibleItem?.index == flowItems.lastIndex &&
-                    lastVisibleItem.offset + lastVisibleItem.size <= layoutInfo.viewportEndOffset &&
-                    visibleItems.all { isSettledVerticalItem(flowItems.getOrNull(it.index), it.key) }
-                NativeVerticalViewportSample(
-                    firstVisiblePageIndex = listState.firstVisibleItemIndex,
-                    firstVisiblePageScrollOffset = listState.firstVisibleItemScrollOffset,
-                    firstVisibleItemSize = firstVisibleItemSize,
-                    isAtStart = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0,
-                    isAtEnd = isAtEnd,
-                    totalPageCount = totalPageCount.takeIf { it > 0 } ?: (flowChapters?.size ?: 0),
-                    layoutTick = blockLayoutMap.tick,
-                    initialScrollComplete = didInitialScroll
-                )
-            }
-                .collectLatest { sample ->
-                    if (!sample.initialScrollComplete) return@collectLatest
-                    val total = sample.totalPageCount
-                    if (total <= 0) return@collectLatest
-                    blockLayoutMap.pruneDetached()
-                    val locator = resolveNativeVerticalFlowVisibleLocator(
-                        rootWindowBounds = rootWindowBounds,
-                        blockLayoutMap = blockLayoutMap
-                    ) ?: flowItems.getOrNull(sample.firstVisiblePageIndex)
-                        ?.let { locatorForNativeVerticalFlowItem(it) }
-                    val visibleTextRanges = resolveNativeVerticalVisibleTextRanges(
-                        rootWindowBounds = rootWindowBounds,
-                        blockLayoutMap = blockLayoutMap
-                    )
-                    val progressPercent = when {
-                        sample.isAtEnd -> 100f
-                        sample.isAtStart -> 0f
-                        else -> scrollIndex.progressPercent(sample) ?: estimateNativeVerticalProgressPercent(
-                            book = book,
-                            locator = locator
-                        ) ?: 0f
-                    }
-                    val compatPage = nativeVerticalCompatPageForProgress(progressPercent, total)
-                    paginator.onUserScrolledTo(compatPage)
-                    val visibleChapterIndex = locator?.chapterIndex
-                        ?: flowItems.getOrNull(sample.firstVisiblePageIndex)?.chapterIndex
-                    val chapterPageInfo = visibleChapterIndex?.let { chapterIndex ->
-                        scrollIndex.chapterPageInfo(sample, paginator.chapterPageCounts[chapterIndex])
-                    }
-
-                    if (
-                        compatPage != lastReportedVisiblePage ||
-                        total != lastReportedTotalPageCount ||
-                        sample.isAtEnd != lastReportedAtEnd ||
-                        abs(progressPercent - lastReportedProgressPercent) >= 0.05f ||
-                        locator != lastReportedLocator ||
-                        chapterPageInfo != lastReportedChapterPageInfo ||
-                        visibleTextRanges != lastReportedVisibleTextRanges
-                    ) {
-                        lastReportedVisiblePage = compatPage
-                        lastReportedTotalPageCount = total
-                        lastReportedAtEnd = sample.isAtEnd
-                        lastReportedProgressPercent = progressPercent
-                        lastReportedLocator = locator
-                        lastReportedChapterPageInfo = chapterPageInfo
-                        lastReportedVisibleTextRanges = visibleTextRanges
-                        onLocationChanged(
-                            NativeVerticalLocation(
-                                locator = locator,
-                                chapterIndex = locator?.chapterIndex,
-                                progressPercent = progressPercent,
-                                compatPageIndex = compatPage,
-                                compatTotalPages = total,
-                                firstVisibleItemIndex = sample.firstVisiblePageIndex,
-                                firstVisibleItemScrollOffset = sample.firstVisiblePageScrollOffset,
-                                firstVisibleItemSize = sample.firstVisibleItemSize,
-                                isAtStart = sample.isAtStart,
-                                isAtEnd = sample.isAtEnd,
-                                visibleTextRanges = visibleTextRanges,
-                                chapterPageInfo = chapterPageInfo
-                            )
-                        )
-                        onProgressChanged(compatPage, total, progressPercent)
-                        onVisiblePageChanged(compatPage, locator?.chapterIndex, locator)
-                    }
-                }
-        }
+        TrackVerticalProgress(
+            book, paginator, listState, blockLayoutMap, scrollIndex, rootWindowBounds,
+            totalPageCount.takeIf { it > 0 } ?: (flowChapters?.size ?: 0),
+            initialScrollComplete = { didInitialScroll },
+            onLocationChanged = onLocationChanged
+        )
 
         val searchHighlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
         val ttsHighlightColor = if (rsvp != null) SharedPlaybackFragment.wordColor

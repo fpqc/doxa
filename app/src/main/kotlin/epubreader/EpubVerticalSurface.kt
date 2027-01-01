@@ -18,7 +18,7 @@ import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.epub.EpubChapter
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalReaderScreen
-import io.github.fpqc.doxa.paginatedreader.locatorForPersistence
+import io.github.fpqc.doxa.paginatedreader.viewportAnchor
 
 @Composable
 internal fun EpubRenderState.EpubVerticalSurface(
@@ -120,24 +120,14 @@ internal fun EpubRenderState.EpubVerticalSurface(
                 onPaginatorReady = { newPaginator ->
                     layoutSession.attach(newPaginator, lastKnownLocator, paged = false)
                 },
-                onVisiblePageChanged = { pageIndex, chapterIndex, locator ->
-                    nativeVerticalCurrentPage = pageIndex
-                    if (chapterIndex != null) {
-                        currentChapterIndex = chapterIndex
-                    }
-                    if (locator != null) {
-                        lastKnownLocator = locator
-                    }
-                },
-                onProgressChanged = { pageIndex, totalPages, progressPercent ->
-                    nativeVerticalCurrentPage = pageIndex
-                    nativeVerticalTotalPages = totalPages
-                    nativeVerticalProgress = progressPercent.coerceIn(0f, 100f)
-                },
                 onLocationChanged = { location ->
                     verticalScrollRequests.observeNativeViewport(location)
                     nativeVerticalLocation = location
-                    location.locatorForPersistence()?.let { lastKnownLocator = it }
+                    nativeVerticalCurrentPage = location.compatPageIndex
+                    nativeVerticalTotalPages = location.compatTotalPages
+                    nativeVerticalProgress = location.progressPercent.coerceIn(0f, 100f)
+                    location.chapterIndex?.let { currentChapterIndex = it }
+                    location.viewportAnchor()?.let { lastKnownLocator = it }
                 },
                 onTap = {
                     focusManager.clearFocus()

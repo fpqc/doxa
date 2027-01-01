@@ -77,7 +77,7 @@ class EpubReaderPositionDurabilityTest {
         val source = readVerticalSurfaceSource()
         val callback = source.substringAfter("onLocationChanged = { location ->").substringBefore("onTap =")
         assertTrue(callback.contains("verticalScrollRequests.observeNativeViewport(location)"))
-        assertTrue(callback.contains("location.locatorForPersistence()?.let { lastKnownLocator = it }"))
+        assertTrue(callback.contains("location.viewportAnchor()?.let { lastKnownLocator = it }"))
     }
 
     private fun readEpubReaderScreenSource(): String =
