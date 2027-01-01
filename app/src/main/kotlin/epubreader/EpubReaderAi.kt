@@ -36,7 +36,10 @@ import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.contentFilePath
 import io.github.fpqc.doxa.fetchRecap
 import io.github.fpqc.doxa.paginatedreader.IPaginator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
@@ -54,29 +57,81 @@ suspend fun summarizeBookContent(
     onError: (String) -> Unit,
     onFinish: () -> Unit
 ) {
+    requestChapterSummary(content, context, onUpdate, onError)
+    onFinish()
+}
+
+private suspend fun requestChapterSummary(
+    content: String,
+    context: Context,
+    onUpdate: (String) -> Unit,
+    onError: (String) -> Unit,
+): Boolean {
+    val request = currentCoroutineContext()
+    request.ensureActive()
     if (content.isBlank()) {
         onError(context.getString(R.string.ai_error_book_content_empty))
-        onFinish()
-        return
+        return false
     }
     Timber.d("Starting summarization for content of length: ${content.length}")
 
     if (BuildConfig.IS_OFFLINE) {
         onError(context.getString(R.string.ai_error_offline_oss))
-        onFinish()
-        return
+        return false
     }
-    callByokTextAi(
+    return callByokTextAi(
         context = context,
         feature = AiFeature.SUMMARIZE,
         systemInstruction = SUMMARIZE_SYSTEM_INSTRUCTION,
         userPrompt = content,
         temperature = 0.2,
         maxTokens = 8192,
-        onUpdate = onUpdate,
-        onError = onError
+        onUpdate = { request.ensureActive(); onUpdate(it) },
+        onError = { request.ensureActive(); onError(it) },
     )
-    onFinish()
+}
+
+/** Collect each previous chapter once. A provider may emit text and then return a failure. */
+internal suspend fun recapHistory(
+    chapterIndex: Int,
+    cached: (Int) -> String?,
+    chapterText: (Int) -> String,
+    summarize: suspend (Int, String, (String) -> Unit) -> Boolean,
+    save: (Int, String) -> Unit,
+    hasSummary: (Int) -> Boolean,
+    onProgressUpdate: (String) -> Unit,
+): List<String> {
+    val history = mutableListOf<String>()
+    for (i in 0 until chapterIndex) {
+        val request = currentCoroutineContext()
+        request.ensureActive()
+        onProgressUpdate("Analyzing Chapter ${i + 1}...")
+        val existing = withContext(Dispatchers.IO) { cached(i) }
+        if (!existing.isNullOrBlank()) {
+            history.add(existing)
+        } else {
+            val text = withContext(Dispatchers.IO) { chapterText(i) }
+            if (text.length > 100) {
+                val buffer = StringBuilder()
+                val success = summarize(i, text) { chunk ->
+                    request.ensureActive()
+                    buffer.append(chunk)
+                }
+                request.ensureActive()
+                if (success && buffer.isNotBlank()) {
+                    val summary = buffer.toString()
+                    withContext(Dispatchers.IO) {
+                        ensureActive()
+                        save(i, summary)
+                    }
+                    history.add(summary)
+                }
+            }
+        }
+        // Keep the existing backoff for chapters without a saved result.
+        if (history.isNotEmpty() && !withContext(Dispatchers.IO) { hasSummary(i) }) delay(500)
+    }
+    return history
 }
 
 /**
@@ -97,79 +152,41 @@ suspend fun executeRecapLogic(
 ) {
     Timber.d("executeRecapLogic called. ChapterIndex: $chapterIndex, CharLimit: $characterLimit")
 
-    val pastSummaries = mutableListOf<String>()
     val chapters = epubBook.chapters
-
-    // 1. Fetch Past Summaries
-    for (i in 0 until chapterIndex) {
-        onProgressUpdate("Analyzing Chapter ${i + 1}...")
-
-        val cached = summaryCacheManager.getSummary(epubBook.title, i)
-        if (cached != null) {
-            pastSummaries.add(cached)
-        } else {
-            val textToSummarize = paginator?.getPlainTextForChapter(i) ?: withContext(Dispatchers.IO) {
-                try {
-                    val chapter = chapters[i]
-                    val doc = Jsoup.parse(File(epubBook.extractionBasePath, chapter.contentFilePath()), "UTF-8")
-                    doc.body().text()
-                } catch (_: Exception) { "" }
-            }
-
-            if (textToSummarize.length > 100) {
-                val sb = StringBuilder()
-                val latch = kotlinx.coroutines.CompletableDeferred<Boolean>()
-
-                summarizeBookContent(
-                    content = textToSummarize,
-                    context = context,
-                    onUpdate = { sb.append(it) },
-                    onError = {
-                        Timber.e("Failed to summarize Ch $i for recap: $it")
-                        latch.complete(false)
-                    },
-                    onFinish = {
-                        latch.complete(true)
-                        val summary = sb.toString()
-                        if (summary.isNotBlank()) {
-                            val chapterTitle = chapters.getOrNull(i)?.title ?: "Chapter ${i + 1}"
-                            summaryCacheManager.saveSummary(epubBook.title, i, chapterTitle, summary)
-                            pastSummaries.add(summary)
-                        }
-                    }
-                )
-
-                val success = latch.await()
-                if (success && sb.isNotEmpty()) {
-                    val summary = sb.toString()
-
-                    val chapterTitle = chapters.getOrNull(i)?.title ?: "Chapter ${i + 1}"
-
-                    summaryCacheManager.saveSummary(
-                        bookTitle = epubBook.title,
-                        chapterIndex = i,
-                        chapterTitle = chapterTitle,
-                        summary = summary
-                    )
-                    pastSummaries.add(summary)
-                }
-            }
-        }
-        // Small delay to prevent rate limits
-        if (pastSummaries.isNotEmpty() && !summaryCacheManager.hasSummary(epubBook.title, i)) {
-            delay(500)
+    if (chapterIndex !in chapters.indices) {
+        onError(context.getString(R.string.error_could_not_determine_chapter))
+        onFinish()
+        return
+    }
+    fun chapterText(index: Int): String {
+        paginator?.getPlainTextForChapter(index)?.let { return it }
+        return try {
+            val file = File(epubBook.extractionBasePath, chapters[index].contentFilePath())
+            Jsoup.parse(file, "UTF-8").body().text()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            ""
         }
     }
 
-    // 2. Get Current Context
+    val pastSummaries = recapHistory(
+        chapterIndex = chapterIndex,
+        cached = { summaryCacheManager.getSummary(epubBook.title, it) },
+        chapterText = ::chapterText,
+        summarize = { i, text, append ->
+            requestChapterSummary(text, context, append) { error ->
+                Timber.e("Failed to summarize Ch $i for recap: $error")
+            }
+        },
+        save = { i, summary ->
+            summaryCacheManager.saveSummary(epubBook.title, i, chapters[i].title, summary)
+        },
+        hasSummary = { summaryCacheManager.hasSummary(epubBook.title, it) },
+        onProgressUpdate = onProgressUpdate,
+    )
     onProgressUpdate("Reading current position...")
-
-    val currentChapterText = paginator?.getPlainTextForChapter(chapterIndex)
-        ?: withContext(Dispatchers.IO) {
-            try {
-                Jsoup.parse(File("${epubBook.extractionBasePath}/${chapters[chapterIndex].htmlFilePath}"), "UTF-8").body().text()
-            } catch (_: Exception) { "" }
-        }
+    val currentChapterText = withContext(Dispatchers.IO) { chapterText(chapterIndex) }
 
     val endIndex = characterLimit.coerceIn(0, currentChapterText.length)
     val textSoFar = currentChapterText.substring(0, endIndex)
@@ -181,13 +198,15 @@ suspend fun executeRecapLogic(
         textSoFar
     }
 
+    val request = currentCoroutineContext()
+    request.ensureActive()
     onProgressUpdate("Generating Recap...")
     fetchRecap(
         pastSummaries = pastSummaries,
         currentText = finalContextText,
         context = context,
-        onUpdate = { chunk -> onResultUpdate(chunk) },
-        onError = { error -> onError(error) },
+        onUpdate = { chunk -> request.ensureActive(); onResultUpdate(chunk) },
+        onError = { error -> request.ensureActive(); onError(error) },
         onFinish = { onFinish() }
     )
 }
