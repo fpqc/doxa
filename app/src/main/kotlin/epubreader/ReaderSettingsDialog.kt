@@ -9,7 +9,6 @@ import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.loadBookReplacementPreferences
 import io.github.fpqc.doxa.saveBookReplacementPreferences
-import io.github.fpqc.doxa.saveEpubRightToLeftPagination
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.SharedSettingsDestination as Destination
 
@@ -86,7 +85,7 @@ internal fun ReaderSettingsPage(
         Destination.SPEED_READ -> RsvpSettingsPage()
         Destination.READER_MODE -> if (modeLocked) LaunchedEffect(Unit) { close() } else ReadingModePicker(
             readerModeLabel(paged, prefs.rightToLeftPagination), setMode,
-            { prefs.rightToLeftPagination = it; saveEpubRightToLeftPagination(context, it) }, close,
+            prefs::changeRightToLeft, close,
         )
         Destination.READER_SCREEN -> {
             var brightness by remember { mutableStateOf(loadReaderBrightnessSettings(context)) }
@@ -102,8 +101,8 @@ internal fun ReaderSettingsPage(
             }
         }
         Destination.GESTURES -> ReaderGestures(paged, prefs.tapToNavigateEnabled, prefs.volumeScrollEnabled,
-            { prefs.tapToNavigateEnabled = it; saveTapToNavigateSetting(context, it) },
-            { prefs.volumeScrollEnabled = it; saveVolumeScrollSetting(context, it) }, close)
+            prefs::changeTapToNavigate,
+            prefs::changeVolumeScroll, close)
         Destination.VISUAL_OPTIONS, Destination.PERCEPTION_LINES -> {
             EpubDisplaySheets(prefs, true, page = destination)
         }

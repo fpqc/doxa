@@ -1,20 +1,12 @@
 package io.github.fpqc.doxa.epubreader
 
 import io.github.fpqc.doxa.shared.ReaderTool
-import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLocalTtsState
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubToolbarTools
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Pins the Android side of the shared EPUB bars.
- *
- * The bar swap's one real risk is the seam, not the widget: Android's reader persists tool *names*
- * and a flat session boolean, while the shared bars read ids and a three-state engine. These are the
- * only conversions that can be checked without a device, so they are checked here — the rendering
- * itself is the phase-end instrumentation pass.
- */
+/** Preserve saved toolbar layouts when importing the old tool names. */
 class EpubReaderBarAdapterTest {
 
     @Test
@@ -70,12 +62,6 @@ class EpubReaderBarAdapterTest {
 
         assertTrue(preferences.hiddenToolIds.isEmpty())
         assertTrue(preferences.bottomToolIds.isEmpty())
-    }
-
-    @Test
-    fun `a running tts session projects to the shared speaking state`() {
-        assertEquals(SharedMobileEpubLocalTtsState.SPEAKING, epubChromeReadAloudState(isTtsActive = true))
-        assertEquals(SharedMobileEpubLocalTtsState.IDLE, epubChromeReadAloudState(isTtsActive = false))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.epubreader
 
+import android.content.ContextWrapper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -9,7 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -24,17 +25,16 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import io.github.fpqc.doxa.RenderMode
+import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import io.github.fpqc.doxa.shared.ReaderSearchState as SearchState
-import io.github.fpqc.doxa.shared.ReaderTool
-import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
-import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
-import io.github.fpqc.doxa.shared.ui.SharedMobileEpubBottomBar
-import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLocalTtsState
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubTopBar
 import io.github.fpqc.doxa.shared.ui.SharedReaderEpubBottomBarHeight
 import io.github.fpqc.doxa.shared.ui.SharedReaderEpubTopBarHeight
 import com.google.common.truth.Truth.assertThat
+import java.util.UUID
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +56,18 @@ class EpubChromeSystemBarInsetsTest {
     val composeTestRule = createComposeRule()
 
     private val inset = 24.dp
+    private val target = InstrumentationRegistry.getInstrumentation().targetContext
+    private val prefix = "epub-chrome-${UUID.randomUUID()}-"
+    private val files = mutableSetOf<String>()
+    private val context = object : ContextWrapper(target) {
+        override fun getSharedPreferences(name: String, mode: Int) =
+            super.getSharedPreferences((prefix + name).also { files.add(it) }, mode)
+    }
+
+    @After
+    fun discardTestPreferences() {
+        for (file in files) target.deleteSharedPreferences(file)
+    }
 
     @Test
     fun topBarSurfacePaintsTheStatusBarStripItself() {
@@ -65,42 +77,10 @@ class EpubChromeSystemBarInsetsTest {
                     Box(Modifier.fillMaxSize()) {
                         SharedMobileEpubTopBar(
                             title = "Book",
-                            isBookmarked = false,
-                            topTools = emptyList(),
-                            showMore = false,
-                            onShowMoreChange = {},
+                            barActions = {},
+                            onOpenShade = {},
                             onBack = {},
-                            onTheme = {},
-                            onFormat = {},
-                            onSearch = {},
-                            onBookmark = {},
-                            onVisualOptions = {},
-                            onBrightness = {},
-                            onOpenToc = {},
-                            onOpenSlider = {},
                             onFileInfo = {},
-                            onCustomizeTools = {},
-                            onScreenOrientation = {},
-                            onTtsSettings = {},
-                            onTtsReplacements = {},
-                            onBookReplacements = {},
-                            onOpenDictionarySettings = {},
-                            readingMode = ReaderReadingMode.VERTICAL,
-                            rightToLeftPagination = false,
-                            tapToNavigateEnabled = false,
-                            pageTurnAnimationEnabled = false,
-                            onReadingModeChange = {},
-                            onRightToLeftPaginationChange = {},
-                            onTapToNavigateChange = {},
-                            onPageTurnAnimationChange = {},
-                            toolbarPreferences = ReaderToolbarPreferences(),
-                            localTtsState = SharedMobileEpubLocalTtsState.IDLE,
-                            onLocalTtsToggle = {},
-                            onLocalTtsStop = {},
-                            keepScreenOn = false,
-                            onKeepScreenOnChange = {},
-                            autoScroll = false,
-                            onAutoScrollChange = {},
                             topInset = inset,
                             modifier = Modifier.align(Alignment.TopCenter),
                         )
@@ -122,13 +102,13 @@ class EpubChromeSystemBarInsetsTest {
 
     @Test
     fun androidTopBarAdapterLiftsOutOfTheInsetChromeLayer() {
-        var openedInfo = false
-        var spread = ReaderPageSpreadMode.AUTO
-        var openedSpreadSettings = false
+        val prefs = EpubReaderReadingPrefsState(context)
+        val dictTools = EpubReaderDictionaryToolsState(context)
+        val sheets = EpubReaderSheets()
         val hostInset = 20.dp
         composeTestRule.setContent {
             MaterialTheme {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                CompositionLocalProvider(LocalContext provides context, LocalLayoutDirection provides LayoutDirection.Ltr) {
                     val scope = rememberCoroutineScope()
                     Box(Modifier.fillMaxSize()) {
                         // Mimics EpubReaderHost: the chrome layer is inset by the status bar so its
@@ -148,44 +128,23 @@ class EpubChromeSystemBarInsetsTest {
                                 currentRenderMode = RenderMode.PAGINATED,
                                 isBookmarked = false,
                                 isTtsActive = false,
-                                tapToNavigateEnabled = false,
-                                volumeScrollEnabled = false,
-                                isPageTurnAnimationEnabled = false,
-                                isRightToLeftPagination = false,
+                                prefs = prefs,
+                                dictTools = dictTools,
+                                sheets = sheets,
                                 onNavigateBack = {},
                                 onOpenAppSettings = {},
                                 isKeepScreenOn = false,
                                 onToggleKeepScreenOn = {},
-                                onCloseSearch = {},
                                 onChangeRenderMode = {},
                                 onToggleBookmark = {},
-                                onToggleTapToNavigate = {},
-                                onToggleVolumeScroll = {},
-                                onTogglePageTurnAnimation = {},
-                                onSetRightToLeftPagination = {},
                                 onStartAutoScroll = {},
-                                onOpenTtsSettings = {},
-                                onOpenBookReplacements = {},
-                                onOpenDictionarySettings = {},
-                                onOpenBrightness = {},
-                                onOpenVisualOptions = {},
-                                orientation = io.github.fpqc.doxa.ReaderScreenOrientationMode.FOLLOW_SYSTEM,
-                                onOrientationChange = {},
-                                onOpenScreenOrientation = {},
-                                changeSpread = { spread = it },
-                                openSpreadSettings = { openedSpreadSettings = true },
-                                onOpenPerceptionLines = {},
-                                perceptionLinesVisible = false,
                                 onOpenDrawer = {},
                                 onToggleFormat = {},
                                 onToggleSearch = {},
                                 onOpenAiHub = {},
                                 onToggleTts = {},
-                                onOpenFileInfo = { openedInfo = true },
-                                searchFocusRequester = remember { FocusRequester() },
                                 controls = ControlLayout.recommended(),
-                                toolbarPreferences = io.github.fpqc.doxa.shared.ReaderToolbarPreferences(),
-                                onCustomizeTools = {},
+                                bookSearch = {},
                                 topInset = inset,
                                 hostTopInset = hostInset,
                                 modifier = Modifier.align(Alignment.TopCenter),
@@ -199,8 +158,12 @@ class EpubChromeSystemBarInsetsTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Book").performClick()
-        composeTestRule.runOnIdle { assertThat(openedInfo).isTrue() }
-        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        composeTestRule.runOnIdle {
+            val request = sheets.request(EpubSheet.FileInfo)
+            assertThat(request).isNotNull()
+            request?.dismiss()
+            assertThat(prefs.pageSpreadMode).isEqualTo(ReaderPageSpreadMode.AUTO)
+        }
         val pageSpread = composeTestRule.onNodeWithContentDescription(
             context.getString(io.github.fpqc.doxa.R.string.visual_options_epub_page_spread))
         val more = composeTestRule.onNodeWithTag("EpubMore")
@@ -208,10 +171,14 @@ class EpubChromeSystemBarInsetsTest {
         pageSpread.performScrollTo().performClick()
         composeTestRule.onNodeWithText(context.getString(io.github.fpqc.doxa.R.string.visual_options_epub_spread_single))
             .performScrollTo().performClick()
-        composeTestRule.runOnIdle { assertThat(spread).isEqualTo(ReaderPageSpreadMode.SINGLE) }
+        composeTestRule.runOnIdle {
+            assertThat(prefs.pageSpreadMode).isEqualTo(ReaderPageSpreadMode.SINGLE)
+            assertThat(loadPageSpreadMode(context)).isEqualTo(ReaderPageSpreadMode.SINGLE)
+            assertThat(prefs.showSpreadSettings).isFalse()
+        }
         more.performClick()
         pageSpread.performScrollTo().performTouchInput { longClick() }
-        composeTestRule.runOnIdle { assertThat(openedSpreadSettings).isTrue() }
+        composeTestRule.runOnIdle { assertThat(prefs.showSpreadSettings).isTrue() }
         val bounds = composeTestRule
             .onNodeWithTag("EpubTopBar")
             .getUnclippedBoundsInRoot()
@@ -223,24 +190,20 @@ class EpubChromeSystemBarInsetsTest {
 
     @Test
     fun bottomBarSurfacePaintsTheNavigationBarStripItself() {
+        val space = BarSpace(top = 3, bottom = 2)
+        val layout = ControlLayout.recommended()
+            .move(ReaderTool.TOC.control, Place.BOTTOM, 0, space)
+            .move(ReaderTool.SEARCH.control, Place.BOTTOM, 1, space)
+        val panel = settingsPanel(layout, aiAvailable = false) { context.getString(it) }
         composeTestRule.setContent {
             MaterialTheme {
                 Box(Modifier.fillMaxSize().testTag(HOST_TAG)) {
-                    SharedMobileEpubBottomBar(
-                        tools = listOf(ReaderTool.TOC, ReaderTool.SEARCH),
-                        isBookmarked = false,
-                        onToc = {},
-                        onFormat = {},
-                        onSearch = {},
-                        onTheme = {},
-                        onBookmark = {},
-                        onVisualOptions = {},
-                        onOpenSlider = {},
-                        onDictionary = {},
-                        localTtsState = SharedMobileEpubLocalTtsState.IDLE,
-                        onLocalTtsToggle = {},
+                    EpubReaderBottomBar(
+                        isVisible = true,
+                        panel = panel,
                         bottomInset = inset,
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                        modifier = Modifier.align(Alignment.BottomCenter).testTag("EpubBottomBar"),
+                        readerMotionPolicy = ReaderMotionPolicy(reduceMotion = true),
                     )
                 }
             }

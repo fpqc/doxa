@@ -69,7 +69,6 @@ internal class ReaderControls(context: Context) {
     private val imported = if (hasLegacyControls(context)) {
         epubReaderToolbarPreferences(loadHiddenTools(context), loadToolOrder(context), loadBottomTools(context))
     } else null
-    val legacy = imported ?: io.github.fpqc.doxa.shared.ReaderToolbarPreferences()
     var layout by mutableStateOf(store.loadReaderLayout(imported))
         private set
 

@@ -131,7 +131,6 @@ import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
 import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
 import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
 import io.github.fpqc.doxa.saveReaderBrightnessSettings
-import io.github.fpqc.doxa.saveEpubRightToLeftPagination
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -1510,6 +1509,9 @@ internal fun EpubReaderHost(
                 // Animated Top Bar
                 val controlPanel = EpubReaderTopBar(
                     controls = controlLayout,
+                    prefs = prefs,
+                    dictTools = dictTools,
+                    sheets = sheets,
                     isVisible = topBarVisible,
                     searchState = searchState,
                     bookTitle = epubBook.title,
@@ -1524,12 +1526,6 @@ internal fun EpubReaderHost(
                             unavailable = { showBanner(context.getString(R.string.media_overlay_chapter_unavailable)) },
                         )
                     },
-                    tapToNavigateEnabled = prefs.tapToNavigateEnabled,
-                    volumeScrollEnabled = prefs.volumeScrollEnabled,
-                    isPageTurnAnimationEnabled = prefs.isPageTurnAnimationEnabled,
-                    isRightToLeftPagination = prefs.rightToLeftPagination,
-                    toolbarPreferences = readerControlsState.legacy,
-                    onCustomizeTools = { dictTools.showCustomizeToolsSheet = true },
                     onNavigateBack = { triggerSaveAndExit() },
                     onOpenAppSettings = onOpenAppSettings,
                     isKeepScreenOn = isKeepScreenOn,
@@ -1537,25 +1533,11 @@ internal fun EpubReaderHost(
                         isKeepScreenOn = enabled
                         saveKeepScreenOn(context, enabled)
                     },
-                    onCloseSearch = searchActions::collapse,
                     bookSearch = {
                         EpubSearchField(search, searchFocusRequester, searchActions::collapse, searchActions.takeIf { inlineMatches })
                     },
                     onChangeRenderMode = { layoutSession.requestedMode = it },
                     onToggleBookmark = onBookmarkClick,
-                    onToggleTapToNavigate = { enabled ->
-                        prefs.tapToNavigateEnabled = enabled
-                        saveTapToNavigateSetting(context, enabled)
-                    },
-                    onTogglePageTurnAnimation = prefs::changeTurnAnimation,
-                    onSetRightToLeftPagination = { enabled ->
-                        prefs.rightToLeftPagination = enabled
-                        saveEpubRightToLeftPagination(context, enabled)
-                    },
-                    onToggleVolumeScroll = { enabled ->
-                        prefs.volumeScrollEnabled = enabled
-                        saveVolumeScrollSetting(context, enabled)
-                    },
                     onStartRsvp = {
                         if (!isTtsSessionActive && narration?.active != true && rsvpBook != null &&
                             rsvpSession.startAt(context, rsvpBook, viewport, isNativeVerticalMode, isTwoPageSpread,
@@ -1569,7 +1551,6 @@ internal fun EpubReaderHost(
                         scrollSession.start()
                         showBars = !isMusicianMode
                     },
-                    searchFocusRequester = searchFocusRequester,
                     // This layer is inset by `effectiveTopPadding`; the bar lifts itself back to
                     // the screen edge (see `hostTopInset`) and paints the status-bar strip inside
                     // its own Surface, the way the PDF reader does. The ignoring-visibility inset
@@ -1577,21 +1558,8 @@ internal fun EpubReaderHost(
                     topInset = stableChromeTopPadding,
                     hostTopInset = effectiveTopPadding,
                     modifier = Modifier.align(Alignment.TopCenter),
-                    onOpenTtsSettings = { sheets.open(EpubSheet.SpeechFromTools) },
-                    onOpenBookReplacements = { sheets.open(EpubSheet.Replacements) },
-                    onOpenDictionarySettings = { dictTools.showDictionarySettingsSheet = true },
-                    onOpenBrightness = { sheets.open(EpubSheet.Brightness) },
                     brightness = readerBrightnessSettings,
                     onBrightnessChange = updateReaderBrightness,
-                    onOpenVisualOptions = { prefs.showVisualOptionsSheet = true },
-                    orientation = prefs.screenOrientationMode,
-                    onOrientationChange = prefs::changeScreenOrientationMode,
-                    spread = prefs.pageSpreadMode,
-                    changeSpread = prefs::changePageSpreadMode,
-                    openSpreadSettings = { prefs.showSpreadSettings = true },
-                    onOpenScreenOrientation = { prefs.showScreenOrientationSheet = true },
-                    onOpenPerceptionLines = { prefs.showPerceptionLinesSheet = true },
-                    perceptionLinesVisible = prefs.perceptionLines.enabled,
                     onOpenAiHub = ai::open,
                     onOpenDrawer = openChapters,
                     onToggleFormat = {
@@ -1602,7 +1570,6 @@ internal fun EpubReaderHost(
                     },
                     onToggleSearch = searchActions::open,
                     onToggleTts = onToggleReadAloud,
-                    onOpenFileInfo = { sheets.open(EpubSheet.FileInfo) },
                     onToggleReflow = if (onToggleReflow != null) {
                         {
                             val head = if (isNativeVerticalMode) viewport.currentNativeVerticalLocator() else lastKnownLocator
@@ -1613,7 +1580,6 @@ internal fun EpubReaderHost(
                         }
                     } else null,
                     onDeleteReflow = onDeleteReflow,
-                    onExportAnnotations = { sheets.open(EpubSheet.Export) },
                     readerMotionPolicy = motionPolicy,
                     tabStrip = textTabStrip,
                 )

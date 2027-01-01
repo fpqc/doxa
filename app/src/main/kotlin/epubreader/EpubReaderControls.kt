@@ -47,16 +47,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -94,7 +90,6 @@ import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import io.github.fpqc.doxa.shared.SharedReaderTtsAvailability
 import io.github.fpqc.doxa.shared.ReaderSearchState as SearchState
-import io.github.fpqc.doxa.SearchTopBar
 import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
 import io.github.fpqc.doxa.androidSharedStringResolver
 import androidx.compose.runtime.CompositionLocalProvider
@@ -102,7 +97,6 @@ import androidx.compose.runtime.mutableStateOf
 import io.github.fpqc.doxa.shared.ReaderHiddenToolsDefaultsVersion
 import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
 import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
-import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLocalTtsState
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubToolbarTools
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubTopBar
 import io.github.fpqc.doxa.shared.ui.SharedReaderIcons
@@ -231,19 +225,13 @@ internal fun epubReaderToolbarPreferences(
     hiddenToolsDefaultsVersion = ReaderHiddenToolsDefaultsVersion,
 ).sanitized()
 
-/**
- * Android's chrome read-aloud entry is a boolean session flag plus one toggle callback; the shared
- * bar renders a three-state engine. Android has no *paused* chrome state (pause/resume lives in the
- * TTS overlay), so the projection is IDLE/SPEAKING only - which is exactly what makes the shared
- * button draw Android's stop-X and primary tint for the same reason Android's own bar did.
- */
-internal fun epubChromeReadAloudState(isTtsActive: Boolean): SharedMobileEpubLocalTtsState =
-    if (isTtsActive) SharedMobileEpubLocalTtsState.SPEAKING else SharedMobileEpubLocalTtsState.IDLE
-
 // The active bar and bottom row share one action catalogue for this composition.
 @Composable
 internal fun EpubReaderTopBar(
     controls: ControlLayout,
+    prefs: EpubReaderReadingPrefsState,
+    dictTools: EpubReaderDictionaryToolsState,
+    sheets: EpubReaderSheets,
     isVisible: Boolean,
     searchState: SearchState,
     bookTitle: String,
@@ -259,37 +247,15 @@ internal fun EpubReaderTopBar(
      */
     hasMediaOverlayNarration: Boolean = false,
     isMediaOverlayActive: Boolean = false,
-    tapToNavigateEnabled: Boolean,
-    volumeScrollEnabled: Boolean,
-    isPageTurnAnimationEnabled: Boolean,
-    isRightToLeftPagination: Boolean,
     onNavigateBack: () -> Unit,
     onOpenAppSettings: () -> Unit,
     isKeepScreenOn: Boolean,
     onToggleKeepScreenOn: (Boolean) -> Unit,
-    onCloseSearch: () -> Unit,
     onChangeRenderMode: (RenderMode) -> Unit,
     onToggleBookmark: () -> Unit,
-    onToggleTapToNavigate: (Boolean) -> Unit,
-    onToggleVolumeScroll: (Boolean) -> Unit,
-    onTogglePageTurnAnimation: (Boolean) -> Unit,
-    onSetRightToLeftPagination: (Boolean) -> Unit,
     onStartAutoScroll: () -> Unit,
-    onOpenTtsSettings: () -> Unit,
-    onOpenBookReplacements: () -> Unit,
-    onOpenDictionarySettings: () -> Unit,
-    onOpenBrightness: () -> Unit,
     brightness: io.github.fpqc.doxa.ReaderBrightnessSettings = io.github.fpqc.doxa.ReaderBrightnessSettings(),
     onBrightnessChange: (io.github.fpqc.doxa.ReaderBrightnessSettings) -> Unit = {},
-    onOpenVisualOptions: () -> Unit,
-    onOpenScreenOrientation: () -> Unit,
-    spread: ReaderPageSpreadMode = ReaderPageSpreadMode.AUTO,
-    changeSpread: (ReaderPageSpreadMode) -> Unit = {},
-    openSpreadSettings: () -> Unit = {},
-    orientation: ReaderScreenOrientationMode,
-    onOrientationChange: (ReaderScreenOrientationMode) -> Unit,
-    onOpenPerceptionLines: () -> Unit,
-    perceptionLinesVisible: Boolean,
     onOpenDrawer: () -> Unit,
     onToggleFormat: () -> Unit,
     onToggleSearch: () -> Unit,
@@ -298,10 +264,6 @@ internal fun EpubReaderTopBar(
     /** Read-aloud availability, so the shared control can say why it is unavailable. */
     readAloudAvailability: SharedReaderTtsAvailability = SharedReaderTtsAvailability.AVAILABLE,
     onToggleMediaOverlay: () -> Unit = {},
-    onOpenFileInfo: () -> Unit,
-    searchFocusRequester: androidx.compose.ui.focus.FocusRequester,
-    toolbarPreferences: ReaderToolbarPreferences,
-    onCustomizeTools: () -> Unit,
     /**
      * Chrome-stable status-bar height the bar paints inside its own surface. The reader computes
      * it (and keeps it stable while transient bars show/hide); the shared bar must not apply it as
@@ -318,18 +280,20 @@ internal fun EpubReaderTopBar(
     modifier: Modifier = Modifier,
     onToggleReflow: (() -> Unit)? = null,
     onDeleteReflow: (() -> Unit)? = null,
-    onExportAnnotations: (() -> Unit)? = null,
     readerMotionPolicy: ReaderMotionPolicy = ReaderMotionPolicy(),
     /** The reflow reader's tab strip, painted as a second band of this same chrome. */
     tabStrip: (@Composable () -> Unit)? = null,
-    bookSearch: (@Composable () -> Unit)? = null,
+    bookSearch: @Composable () -> Unit,
     onStartRsvp: () -> Unit = {},
 ): ControlPanel {
     val context = LocalContext.current
     val aiAvailable = areReaderAiFeaturesEnabled(context)
     var showShade by remember { mutableStateOf(false) }
     val paged = currentRenderMode == RenderMode.PAGINATED
-    val mode = readerModeLabel(paged, isRightToLeftPagination)
+    val orientation = prefs.screenOrientationMode
+    val spread = prefs.pageSpreadMode
+    val perceptionLinesVisible = prefs.perceptionLines.enabled
+    val mode = readerModeLabel(paged, prefs.rightToLeftPagination)
     var picker by remember { mutableStateOf<Control?>(null) }
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val actions = buildList {
@@ -351,18 +315,18 @@ internal fun EpubReaderTopBar(
         addTool(ReaderTool.READING_MODE, value = mode, enabled = !isTtsActive) {
             picker = ReaderTool.READING_MODE.control
         }
-        addTool(ReaderTool.BRIGHTNESS, click = onOpenBrightness)
+        addTool(ReaderTool.BRIGHTNESS, click = { sheets.open(EpubSheet.Brightness) })
         addTool(ReaderTool.SCREEN_ORIENTATION, orientation.controlIcon, value = when (orientation) {
             ReaderScreenOrientationMode.FOLLOW_SYSTEM -> R.string.app_theme_mode_system
             ReaderScreenOrientationMode.PORTRAIT -> R.string.reader_locked_portrait
             ReaderScreenOrientationMode.LANDSCAPE -> R.string.reader_locked_landscape
         }, checked = orientation.isLocked,
-            hold = onOpenScreenOrientation, holdLabel = R.string.menu_screen_orientation) {
-            onOrientationChange(orientation.toggled(landscape))
+            hold = { prefs.showScreenOrientationSheet = true }, holdLabel = R.string.menu_screen_orientation) {
+            prefs.changeScreenOrientationMode(orientation.toggled(landscape))
         }
         add(ReaderAction(spreadControl, context.getString(R.string.visual_options_epub_page_spread),
             spreadControl.editorIcon(), context.getString(spread.choiceLabel),
-            hold = openSpreadSettings, holdLabel = R.string.visual_options_epub_page_spread) {
+            hold = { prefs.showSpreadSettings = true }, holdLabel = R.string.visual_options_epub_page_spread) {
             picker = spreadControl
         })
         add(ReaderAction(gesturesControl, context.getString(R.string.reader_gestures), gesturesControl.editorIcon()) {
@@ -377,31 +341,31 @@ internal fun EpubReaderTopBar(
             click = onStartAutoScroll)
         add(ReaderAction(rsvpControl, context.getString(R.string.menu_rsvp_speed_read),
             rsvpControl.editorIcon(), enabled = !isTtsActive && !isMediaOverlayActive, click = onStartRsvp))
-        addTool(ReaderTool.VISUAL_OPTIONS, click = onOpenVisualOptions)
-        addTool(ReaderTool.BOOK_REPLACEMENTS, click = onOpenBookReplacements)
-        addTool(ReaderTool.FILE_INFO, click = onOpenFileInfo)
+        addTool(ReaderTool.VISUAL_OPTIONS, click = { prefs.showVisualOptionsSheet = true })
+        addTool(ReaderTool.BOOK_REPLACEMENTS, click = { sheets.open(EpubSheet.Replacements) })
+        addTool(ReaderTool.FILE_INFO, click = { sheets.open(EpubSheet.FileInfo) })
         addTool(ReaderTool.SEARCH, click = onToggleSearch)
         addTool(ReaderTool.FORMAT, click = onToggleFormat)
         addTool(ReaderTool.TTS_CONTROLS, if (isTtsActive) Icons.Default.Stop else ReaderTool.TTS_CONTROLS.control.editorIcon(),
             label = if (isTtsActive) R.string.menu_stop_reading else ReaderTool.TTS_CONTROLS.titleRes,
             enabled = isTtsActive || readAloudAvailability == SharedReaderTtsAvailability.AVAILABLE,
-            active = isTtsActive, hold = onOpenTtsSettings, click = onToggleTts)
+            active = isTtsActive, hold = { sheets.open(EpubSheet.SpeechFromTools) }, click = onToggleTts)
         addTool(ReaderTool.PERCEPTION_LINES,
             value = if (perceptionLinesVisible) R.string.qs_on else R.string.qs_off,
-            active = perceptionLinesVisible, click = onOpenPerceptionLines)
+            active = perceptionLinesVisible, click = { prefs.showPerceptionLinesSheet = true })
         addTool(ReaderTool.TOC, click = onOpenDrawer)
-        addTool(ReaderTool.DICTIONARY, click = onOpenDictionarySettings)
+        addTool(ReaderTool.DICTIONARY, click = { dictTools.showDictionarySettingsSheet = true })
         if (aiAvailable) addTool(ReaderTool.AI_FEATURES, click = onOpenAiHub)
     }
     val entries = modeAwareActions(actions, paged, isTtsActive, onChangeRenderMode)
     when (picker) {
         spreadControl -> ControlPicker(R.string.visual_options_epub_page_spread, spread.choiceLabel,
             spreadChoices.map { it.choiceLabel }, { picker = null }) { label ->
-            changeSpread(spreadChoices.first { it.choiceLabel == label })
+            prefs.changePageSpreadMode(spreadChoices.first { it.choiceLabel == label })
         }
-        gesturesControl -> ReaderGestures(paged, tapToNavigateEnabled, volumeScrollEnabled,
-            onToggleTapToNavigate, onToggleVolumeScroll) { picker = null }
-        ReaderTool.READING_MODE.control -> ReadingModePicker(mode, onChangeRenderMode, onSetRightToLeftPagination) { picker = null }
+        gesturesControl -> ReaderGestures(paged, prefs.tapToNavigateEnabled, prefs.volumeScrollEnabled,
+            prefs::changeTapToNavigate, prefs::changeVolumeScroll) { picker = null }
+        ReaderTool.READING_MODE.control -> ReadingModePicker(mode, onChangeRenderMode, prefs::changeRightToLeft) { picker = null }
     }
     val layout = controls.available(entries.keys)
     val panel = ControlPanel(layout.fit(rememberBarSpace(hasMediaOverlayNarration)), entries)
@@ -415,9 +379,9 @@ internal fun EpubReaderTopBar(
             }
         }
         QuickShade(panel, extras, topInset + SharedReaderEpubTopBarHeight,
-            readerMotionPolicy.durationMillis(210), { showShade = false }, onCustomizeTools, onOpenAppSettings,
+            readerMotionPolicy.durationMillis(210), { showShade = false }, { dictTools.showCustomizeToolsSheet = true }, onOpenAppSettings,
             brightnessTile = {
-                ShadeBrightness(brightness, onBrightnessChange) { showShade = false; onOpenBrightness() }
+                ShadeBrightness(brightness, onBrightnessChange) { showShade = false; sheets.open(EpubSheet.Brightness) }
             })
     }
     EpubTopBarVisibility(
@@ -429,101 +393,17 @@ internal fun EpubReaderTopBar(
         ) {
             SharedMobileEpubTopBar(
                 title = bookTitle,
-                isBookmarked = isBookmarked,
-                topTools = emptyList(),
                 barActions = { BarActions(panel.at(Place.TOP)) },
                 titleFileInfoLabel = context.getString(ReaderTool.FILE_INFO.titleRes),
                 topInset = topInset,
-                showMore = false,
-                onShowMoreChange = { if (it) showShade = true },
+                onOpenShade = { showShade = true },
                 onBack = onNavigateBack,
-                onTheme = onToggleFormat,
-                onFormat = onToggleFormat,
-                onSearch = onToggleSearch,
-                onBookmark = onToggleBookmark,
-                onVisualOptions = onOpenVisualOptions,
-                onBrightness = onOpenBrightness,
-                onOpenToc = onOpenDrawer,
-                onOpenSlider = onOpenDrawer,
-                onFileInfo = onOpenFileInfo,
-                onCustomizeTools = onCustomizeTools,
-                onScreenOrientation = onOpenScreenOrientation,
-                onPerceptionLines = onOpenPerceptionLines,
-                perceptionLinesVisible = perceptionLinesVisible,
-                onTtsSettings = onOpenTtsSettings,
-                onTtsReplacements = onOpenBookReplacements,
-                onBookReplacements = onOpenBookReplacements,
-                onOpenDictionarySettings = onOpenDictionarySettings,
-                onOpenAiHub = onOpenAiHub,
-                aiAvailable = aiAvailable,
-                onExportAnnotations = onExportAnnotations,
-                onToggleReflow = onToggleReflow,
-                onDeleteReflow = onDeleteReflow,
-                onToggleVolumeScroll = onToggleVolumeScroll,
-                volumeScrollEnabled = volumeScrollEnabled,
-                // Android's hidden-tools rows keep their own localized titles and sheet routing.
-                hiddenToolItem = { tool, dismiss ->
-                    if (tool != ReaderTool.SLIDER) HiddenEpubToolMenuItem(
-                        tool = tool,
-                        showMoreMenu = dismiss,
-                        onOpenDictionarySettings = onOpenDictionarySettings,
-                        onOpenThemeSettings = onToggleFormat,
-                        onOpenBrightness = onOpenBrightness,
-                        onOpenDrawer = onOpenDrawer,
-                        onToggleFormat = onToggleFormat,
-                        onToggleSearch = onToggleSearch,
-                        onOpenAiHub = onOpenAiHub,
-                        onToggleTts = onToggleTts,
-                        onOpenScreenOrientation = onOpenScreenOrientation,
-                        onOpenPerceptionLines = onOpenPerceptionLines,
-                    )
-                },
-                readingMode = if (currentRenderMode == RenderMode.PAGINATED) {
-                    io.github.fpqc.doxa.shared.reader.ReaderReadingMode.PAGINATED
-                } else {
-                    io.github.fpqc.doxa.shared.reader.ReaderReadingMode.VERTICAL
-                },
-                rightToLeftPagination = isRightToLeftPagination,
-                tapToNavigateEnabled = tapToNavigateEnabled,
-                pageTurnAnimationEnabled = isPageTurnAnimationEnabled,
-                onReadingModeChange = { mode ->
-                    onChangeRenderMode(
-                        if (mode == io.github.fpqc.doxa.shared.reader.ReaderReadingMode.PAGINATED) {
-                            RenderMode.PAGINATED
-                        } else {
-                            RenderMode.VERTICAL_SCROLL
-                        }
-                    )
-                },
-                onRightToLeftPaginationChange = onSetRightToLeftPagination,
-                onTapToNavigateChange = onToggleTapToNavigate,
-                onPageTurnAnimationChange = onTogglePageTurnAnimation,
-                toolbarPreferences = toolbarPreferences,
-                localTtsState = epubChromeReadAloudState(isTtsActive),
-                onLocalTtsToggle = onToggleTts,
-                onLocalTtsStop = onToggleTts,
-                // The reader's chrome entry is the local engine's; cloud TTS is reached through the
-                // overflow sheet (the shared bar's cloud path is the iOS reader's).
-                cloudTtsAvailable = false,
-                readAloudAvailability = readAloudAvailability,
-                keepScreenOn = isKeepScreenOn,
-                onKeepScreenOnChange = onToggleKeepScreenOn,
-                // Android starts auto-scroll through the overflow row's callback; it has no separate
-                // "currently scrolling" chrome state to render.
-                autoScroll = false,
-                onAutoScrollChange = { onStartAutoScroll() },
+                onFileInfo = { sheets.open(EpubSheet.FileInfo) },
                 hasMediaOverlayNarration = hasMediaOverlayNarration,
                 isMediaOverlayActive = isMediaOverlayActive,
                 onToggleMediaOverlay = onToggleMediaOverlay,
-                isSliderActive = true,
                 isSearchActive = searchState.isSearchActive,
-                searchContent = {
-                    if (bookSearch != null) bookSearch() else SearchTopBar(
-                        searchState = searchState,
-                        focusRequester = searchFocusRequester,
-                        onCloseSearch = onCloseSearch
-                    )
-                },
+                searchContent = { bookSearch() },
                 tabStrip = tabStrip,
             )
         }
@@ -842,63 +722,6 @@ fun AutoScrollControls(
         onLocalModeChange = onLocalModeToggle,
         onClose = onClose,
         modifier = modifier
-    )
-}
-
-@Composable
-private fun ToolPreviewIcon(tool: ReaderTool) {
-    val title = stringResource(tool.titleRes)
-    when (tool) {
-        ReaderTool.DICTIONARY -> Icon(painterResource(id = R.drawable.apps), contentDescription = title, modifier = Modifier.size(20.dp))
-        ReaderTool.THEME -> Icon(painterResource(id = R.drawable.palette), contentDescription = title, modifier = Modifier.size(20.dp))
-        ReaderTool.BRIGHTNESS -> Icon(painterResource(id = R.drawable.contrast), contentDescription = title, modifier = Modifier.size(20.dp))
-        ReaderTool.TOC -> Icon(SharedReaderIcons.Chapters, contentDescription = title, modifier = Modifier.size(20.dp))
-        ReaderTool.FORMAT -> Icon(SharedReaderIcons.MatchCase, contentDescription = title, modifier = Modifier.size(20.dp))
-        ReaderTool.SEARCH -> Icon(Icons.Default.Search, contentDescription = title, modifier = Modifier.size(20.dp))
-        ReaderTool.AI_FEATURES -> Icon(painterResource(id = R.drawable.ai), contentDescription = title, modifier = Modifier.size(20.dp))
-        ReaderTool.TTS_CONTROLS -> Icon(painterResource(id = R.drawable.text_to_speech), contentDescription = title, modifier = Modifier.size(20.dp))
-        ReaderTool.BOOK_REPLACEMENTS -> Icon(painterResource(id = R.drawable.text_fields), contentDescription = title, modifier = Modifier.size(20.dp))
-        ReaderTool.FILE_INFO -> Icon(Icons.Default.Info, contentDescription = title, modifier = Modifier.size(20.dp))
-        ReaderTool.SCREEN_ORIENTATION -> Icon(Icons.Default.ScreenRotation, contentDescription = title, modifier = Modifier.size(20.dp))
-        ReaderTool.PERCEPTION_LINES -> Icon(SharedReaderIcons.PerceptionLines, contentDescription = title, modifier = Modifier.size(20.dp))
-        else -> Icon(Icons.Default.MoreVert, contentDescription = title, modifier = Modifier.size(20.dp))
-    }
-}
-
-@Composable
-private fun HiddenEpubToolMenuItem(
-    tool: ReaderTool,
-    showMoreMenu: () -> Unit,
-    onOpenDictionarySettings: () -> Unit,
-    onOpenThemeSettings: () -> Unit,
-    onOpenBrightness: () -> Unit,
-    onOpenDrawer: () -> Unit,
-    onToggleFormat: () -> Unit,
-    onToggleSearch: () -> Unit,
-    onOpenAiHub: () -> Unit,
-    onToggleTts: () -> Unit,
-    onOpenScreenOrientation: () -> Unit,
-    onOpenPerceptionLines: () -> Unit,
-) {
-    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-        text = { Text(stringResource(tool.titleRes)) },
-        onClick = {
-            showMoreMenu()
-            when (tool) {
-                ReaderTool.DICTIONARY -> onOpenDictionarySettings()
-                ReaderTool.THEME -> onOpenThemeSettings()
-                ReaderTool.BRIGHTNESS -> onOpenBrightness()
-                ReaderTool.TOC -> onOpenDrawer()
-                ReaderTool.FORMAT -> onToggleFormat()
-                ReaderTool.SEARCH -> onToggleSearch()
-                ReaderTool.AI_FEATURES -> onOpenAiHub()
-                ReaderTool.TTS_CONTROLS -> onToggleTts()
-                ReaderTool.SCREEN_ORIENTATION -> onOpenScreenOrientation()
-                ReaderTool.PERCEPTION_LINES -> onOpenPerceptionLines()
-                else -> Unit
-            }
-        },
-        leadingIcon = { ToolPreviewIcon(tool) }
     )
 }
 

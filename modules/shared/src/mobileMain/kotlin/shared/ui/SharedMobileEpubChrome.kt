@@ -58,7 +58,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,7 +80,6 @@ import io.github.fpqc.doxa.shared.ReaderBookReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderWordReplacementEngine
 import io.github.fpqc.doxa.shared.ReaderWordReplacementRule
 import io.github.fpqc.doxa.shared.currentTimestamp
-import io.github.fpqc.doxa.shared.reader.ReaderReadingMode
 
 /** Stable identifiers for the EPUB reader chrome (automation + accessibility). */
 internal object SharedMobileEpubAxTags {
@@ -163,292 +161,34 @@ internal fun SharedMobileEpubError(
     }
 }
 
-/**
- * The EPUB reader's top chrome - Android's benchmark bar, and now the only implementation.
- *
- * The host owns visibility (wrap it in [SharedReaderBarVisibility]), its sheets and its own
- * search UI ([searchContent]); everything inside - the back/title row, the tool buttons with
- * Android's tooltip and accessibility labels, the narration entry and the overflow menu - lives
- * here, so an item can only be added, gated or restyled once. Android's reader hosts it through the
- * thin adapter `EpubReaderControls.EpubReaderTopBar`, which maps its flat preferences onto
- * [ReaderToolbarPreferences] and installs `androidSharedStringResolver`; the shared hosts
- * (iOS/desktop) pass their sheet callbacks and resolve through their generated catalogs.
- *
- * Every label is a `readerString` lookup whose fallback is Android's own English text, so a host
- * that installs no [LocalSharedStringResolver] renders exactly the app's strings.
- */
+/** The host supplies the tool row, shade and search field. The tab strip overlays the
+ * reader with the rest of the chrome and never changes the pagination reserve. */
 @Composable
 fun SharedMobileEpubTopBar(
     title: String,
-    isBookmarked: Boolean,
-    topTools: List<ReaderTool>,
-    showMore: Boolean,
-    onShowMoreChange: (Boolean) -> Unit,
+    barActions: @Composable () -> Unit,
+    titleFileInfoLabel: String? = null,
+    topInset: Dp = 0.dp,
+    onOpenShade: () -> Unit,
     onBack: () -> Unit,
-    onTheme: () -> Unit,
-    onFormat: () -> Unit,
-    onSearch: () -> Unit,
-    onBookmark: () -> Unit,
-    onVisualOptions: () -> Unit,
-    onBrightness: () -> Unit,
-    onOpenToc: () -> Unit,
-    onOpenSlider: () -> Unit,
     onFileInfo: () -> Unit,
-    onCustomizeTools: () -> Unit,
-    onScreenOrientation: () -> Unit,
-    onPerceptionLines: () -> Unit = {},
-    perceptionLinesVisible: Boolean = false,
-    onTtsSettings: () -> Unit,
-    onTtsReplacements: () -> Unit,
-    onBookReplacements: () -> Unit,
-    onOpenDictionarySettings: () -> Unit,
-    onOpenAiHub: () -> Unit = {},
-    aiAvailable: Boolean = false,
-    onExportAnnotations: (() -> Unit)? = null,
-    /**
-     * The reflow pair, present only for a reading opened from a PDF's extracted text view. They also
-     * gate the two reflow sections, so a reader that cannot reflow never sees those rows.
-     */
-    onToggleReflow: (() -> Unit)? = null,
-    onDeleteReflow: (() -> Unit)? = null,
-    /**
-     * Volume-key paging. Null where the platform cannot read the hardware keys at all (iOS), which is
-     * also what drops the volume section - the same capability gate as [onToggleReflow].
-     */
-    onToggleVolumeScroll: ((Boolean) -> Unit)? = null,
-    volumeScrollEnabled: Boolean = false,
-    /** One row of the hidden-tools list; it is handed the callback that closes the menu. */
-    hiddenToolItem: (@Composable (ReaderTool, () -> Unit) -> Unit)? = null,
-    readingMode: ReaderReadingMode,
-    rightToLeftPagination: Boolean,
-    useNativeVerticalRenderer: Boolean = true,
-    tapToNavigateEnabled: Boolean,
-    pageTurnAnimationEnabled: Boolean,
-    onReadingModeChange: (ReaderReadingMode) -> Unit,
-    onUseNativeVerticalRendererChange: ((Boolean) -> Unit)? = null,
-    onRightToLeftPaginationChange: (Boolean) -> Unit,
-    onTapToNavigateChange: (Boolean) -> Unit,
-    onPageTurnAnimationChange: (Boolean) -> Unit,
-    toolbarPreferences: ReaderToolbarPreferences,
-    localTtsState: SharedMobileEpubLocalTtsState,
-    onLocalTtsToggle: () -> Unit,
-    onLocalTtsStop: () -> Unit,
-    cloudTtsState: ReaderCloudTtsState = ReaderCloudTtsState(),
-    cloudTtsAvailable: Boolean = false,
-    onCloudTtsToggle: () -> Unit = {},
-    onCloudTtsStop: () -> Unit = {},
-    /**
-     * Whether read-aloud may start at all.
-     *
-     * [SharedReaderTtsAvailability.BLOCKED_BY_LISTEN] keeps the control visible but muted: a
-     * listen session owns the audio, so starting speech would mean two voices. The press does
-     * nothing and its label says why - the listen bar's stop button is the way to free it, and a
-     * confirmation dialog on top of an answer the reader already made was one tap too many.
-     */
-    readAloudAvailability: SharedReaderTtsAvailability = SharedReaderTtsAvailability.AVAILABLE,
-    keepScreenOn: Boolean,
-    onKeepScreenOnChange: (Boolean) -> Unit,
-    autoScroll: Boolean,
-    onAutoScrollChange: (Boolean) -> Unit,
-    /**
-     * Whether this book narrates itself, and whether it is narrating right now.
-     *
-     * Android benchmark (`EpubReaderControls.kt:406`): the icon renders hardcoded, after the tool
-     * loop and before the overflow button, rather than as a customizable [ReaderTool] - a book
-     * either has a publisher's narration or it does not, so there is nothing for a reader to
-     * arrange. Defaults keep a caller that predates the feature compiling.
-     */
     hasMediaOverlayNarration: Boolean = false,
     isMediaOverlayActive: Boolean = false,
     onToggleMediaOverlay: () -> Unit = {},
-    /**
-     * The reader's tab strip, rendered as a second band of the same chrome.
-     *
-     * It sits inside the bar's surface group rather than in the page layout on purpose: the reflow
-     * reader's pagination reserve must stay chrome-independent, so the strip paints over the page
-     * exactly like the toolbars do. Hosts pass null while tabs are off or the set is empty.
-     */
-    tabStrip: (@Composable () -> Unit)? = null,
-    barActions: (@Composable () -> Unit)? = null,
-    titleFileInfoLabel: String? = null,
-    /** Android benchmark: the slider tool turns primary while the page slider is up. */
-    isSliderActive: Boolean = false,
-    /**
-     * Android benchmark (`SearchState` + `SearchTopBar`): while search is active the encounter's
-     * back/title/tools row is replaced wholesale by [searchContent], which the host composes.
-     */
     isSearchActive: Boolean = false,
     searchContent: (@Composable RowScope.() -> Unit)? = null,
-    /**
-     * How much system-bar space the bar must paint above its 55.dp tool row.
-     *
-     * The inset is *content* of the surface, not padding outside it: the bar has to cover the
-     * status-bar strip with its own colour, otherwise the reader background shows through above
-     * the chrome. Android passes its chrome-stable status-bar height; the shared host passes
-     * `safeDrawing`'s top inset.
-     */
-    topInset: Dp = 0.dp,
-    modifier: Modifier = Modifier
+    tabStrip: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
-    // The overflow sections dismiss themselves through this shared state, so the host's `showMore`
-    // flag stays the source of truth for the popup and the two are mirrored instead of duplicated.
-    val menuState = rememberSharedReaderOverflowMenuState()
-    LaunchedEffect(showMore) {
-        // Android parity: opening the menu collapses whatever nested section was left expanded, so a
-        // reopen never resumes mid-list.
-        if (showMore) menuState.open() else menuState.menuExpanded.value = false
-    }
-    LaunchedEffect(menuState.menuExpanded.value) {
-        if (showMore && !menuState.menuExpanded.value) onShowMoreChange(false)
-    }
-    // Android benchmark (`EpubReaderControls`): every chrome button carries the same
-    // text + description tooltip pair the app shipped before the bar was shared, and announces the
-    // accessibility label the button used then. `Modifier.semantics { }` is not a composable scope,
-    // so the labels are resolved here and reused inside the semantics blocks.
     val backText = readerString("tooltip_back", "Back")
     val backDescription = readerString("tooltip_back_desc", "Exit the reader and return to the home screen")
     val backContentDescription = readerString("action_back", "Back")
-    val themeText = readerString("tooltip_theme", "Theme")
-    val themeDescription = readerString("tooltip_theme_desc", "Theme Settings")
-    // Android benchmark: the theme button's *description* is its accessibility label.
-    val themeContentDescription = readerString("tooltip_theme_desc", "Theme Settings")
-    val tocText = readerString("tooltip_toc", "Table of Contents")
-    val tocDescription = readerString("tooltip_toc_desc", "Browse chapters and navigate to any section")
-    val tocContentDescription = readerString("content_desc_chapters_menu", "Chapters Menu")
-    val formatText = readerString("tooltip_format", "Text Format")
-    val formatDescription = readerString(
-        "tooltip_format_desc",
-        "Adjust font, size, line height, alignment, and custom fonts"
-    )
-    val formatContentDescription = readerString("content_desc_text_formatting", "Text Formatting")
-    val searchText = readerString("tooltip_search", "Search")
-    val searchDescription = readerString("tooltip_search_desc", "Find any word or phrase in this book")
-    val sliderText = readerString("tooltip_slider", "Page Slider")
-    val sliderDescription = readerString(
-        "tooltip_slider_desc",
-        "Drag to jump quickly to any page in the document"
-    )
-    val sliderContentDescription = readerString("content_desc_navigate_slider", "Navigate with slider")
-    val ttsBusy = localTtsState != SharedMobileEpubLocalTtsState.IDLE ||
-        cloudTtsState.isLoading || cloudTtsState.isPlaying || cloudTtsState.isPaused
-    val onReadAloudToggle = if (cloudTtsAvailable) onCloudTtsToggle else onLocalTtsToggle
-    val onReadAloudStop = if (cloudTtsAvailable) onCloudTtsStop else onLocalTtsStop
-    // Android benchmark (EpubReaderControls.kt:359-369): chrome TTS tap stops
-    // the active session and shows a stop-X; pause/resume lives in the overlay.
-    val readAloud = sharedReadAloudChromeState(
-        localTtsState = localTtsState,
-        cloudTtsState = cloudTtsState,
-        cloudTtsAvailable = cloudTtsAvailable,
-        availability = readAloudAvailability,
-    )
-    val brightnessText = readerString("reader_brightness_title", "Brightness")
-    val brightnessDescription = readerString("reader_brightness_system_desc", "Follows the device brightness setting.")
-    val orientationText = readerString("menu_screen_orientation", "Screen Orientation")
-    val orientationDescription = readerString(
-        "visual_options_screen_orientation_desc",
-        "Choose whether the reader follows the system orientation or prefers portrait or landscape when Android allows it."
-    )
-    val dictionaryText = readerString("tooltip_dictionary", "Dictionary")
-    val dictionaryDescription = readerString("tooltip_dictionary_desc", "Choose your preferred app for word lookups")
-    val dictionaryContentDescription = readerString("content_desc_dictionary_settings", "Dictionary Settings")
-    val aiText = readerString("tooltip_ai", "AI Features")
-    val aiDescription = readerString("tooltip_ai_desc", "Summarize the current chapter or page using AI")
-    val aiContentDescription = readerString("ai_features_title", "AI Features")
     val moreText = readerString("tooltip_more_options", "More Options")
     val moreDescription = readerString(
         "tooltip_more_options_desc",
         "Access reading mode, bookmarks, and advanced settings"
     )
     val moreContentDescription = readerString("content_desc_more_options", "More Options")
-    val dismissMenu: () -> Unit = {
-        menuState.hiddenToolsExpanded.value = false
-        onShowMoreChange(false)
-    }
-    val defaultHiddenToolItem: @Composable (ReaderTool, () -> Unit) -> Unit = { tool, dismiss ->
-        SharedReaderToolSheetRowItem(
-            text = { Text(tool.title) },
-            leadingIcon = { SharedEpubToolbarDragIcon(tool) },
-            onClick = {
-                when (tool) {
-                    ReaderTool.THEME -> onTheme()
-                    ReaderTool.TOC -> onOpenToc()
-                    ReaderTool.FORMAT -> onFormat()
-                    ReaderTool.SEARCH -> onSearch()
-                    ReaderTool.SLIDER -> onOpenSlider()
-                    ReaderTool.TTS_CONTROLS -> when {
-                        readAloud.blocked -> Unit
-                        readAloud.active -> onReadAloudStop()
-                        else -> onLocalTtsToggle()
-                    }
-                    ReaderTool.BRIGHTNESS -> onBrightness()
-                    ReaderTool.SCREEN_ORIENTATION -> onScreenOrientation()
-                    ReaderTool.PERCEPTION_LINES -> onPerceptionLines()
-                    ReaderTool.DICTIONARY -> onOpenDictionarySettings()
-                    ReaderTool.AI_FEATURES -> onOpenAiHub()
-                    else -> Unit
-                }
-                dismiss()
-            }
-        )
-    }
-    val sanitizedToolbarPreferences = toolbarPreferences.sanitized()
-    // Android benchmark: only bar tools can be hidden into the menu; an overflow-category tool that
-    // is hidden simply drops out of its own section.
-    val hiddenToolbarTools = sharedEpubHiddenToolbarTools(
-        toolOrder = sanitizedToolbarPreferences.toolOrder,
-        hiddenToolNamesOrIds = sanitizedToolbarPreferences.hiddenToolIds,
-    ).filter { tool -> tool != ReaderTool.AI_FEATURES || aiAvailable }
-    val overflowSections = sharedEpubOverflowMenuSections(
-        hiddenToolNamesOrIds = sanitizedToolbarPreferences.hiddenToolIds,
-        hasHiddenToolbarTools = hiddenToolbarTools.isNotEmpty(),
-        hasToggleReflow = onToggleReflow != null,
-        hasDeleteReflow = onDeleteReflow != null,
-        hasExportAnnotations = onExportAnnotations != null,
-        supportsVolumeScroll = onToggleVolumeScroll != null,
-    )
-    val overflowState = SharedReaderEpubOverflowState(
-        isBookmarked = isBookmarked,
-        isTtsActive = ttsBusy,
-        readingMode = readingMode,
-        useNativeVerticalRenderer = useNativeVerticalRenderer,
-        rightToLeftPagination = rightToLeftPagination,
-        tapToNavigateEnabled = tapToNavigateEnabled,
-        volumeScrollEnabled = volumeScrollEnabled,
-        pageTurnAnimationEnabled = pageTurnAnimationEnabled,
-        keepScreenOn = keepScreenOn,
-        hiddenToolNamesOrIds = sanitizedToolbarPreferences.hiddenToolIds,
-        toolOrder = sanitizedToolbarPreferences.toolOrder,
-    )
-    val overflowLabels = sharedReaderEpubOverflowLabels()
-    val overflowCallbacks = SharedReaderEpubOverflowCallbacks(
-        onCustomizeTools = onCustomizeTools,
-        onReadingModeChange = onReadingModeChange,
-        onUseNativeVerticalRendererChange = onUseNativeVerticalRendererChange,
-        onRightToLeftPaginationChange = onRightToLeftPaginationChange,
-        onToggleBookmark = onBookmark,
-        onToggleTapToNavigate = onTapToNavigateChange,
-        onToggleVolumeScroll = onToggleVolumeScroll,
-        onTogglePageTurnAnimation = onPageTurnAnimationChange,
-        onToggleKeepScreenOn = onKeepScreenOnChange,
-        onOpenVisualOptions = onVisualOptions,
-        onAutoScrollChange = onAutoScrollChange,
-        onOpenBookReplacements = onBookReplacements,
-        onOpenTtsSettings = onTtsSettings,
-        onOpenTtsReplacements = onTtsReplacements,
-        onExportAnnotations = onExportAnnotations,
-        onOpenFileInfo = onFileInfo,
-        onToggleReflow = onToggleReflow,
-        onDeleteReflow = onDeleteReflow,
-        // The overflow contract hands a row only its tool, because the renderer cannot know how a
-        // host's menu closes. Both hosts' rows here need to close it, so the bar adapts them back to
-        // that shape with its own dismissal (which is also what keeps Android's localized
-        // HiddenEpubToolMenuItem working unchanged).
-        hiddenToolItem = if (hiddenToolItem != null) {
-            { tool: ReaderTool -> hiddenToolItem(tool, dismissMenu) }
-        } else {
-            { tool: ReaderTool -> defaultHiddenToolItem(tool, dismissMenu) }
-        },
-    )
     Column(modifier = modifier) {
         SharedReaderToolbarSurface(
             height = SharedReaderEpubTopBarHeight + topInset,
@@ -474,156 +214,9 @@ fun SharedMobileEpubTopBar(
                     Spacer(Modifier.width(8.dp))
                     ReaderBookTitle(title, titleFileInfoLabel, onFileInfo,
                         Modifier.weight(1f).testTag(SharedMobileEpubAxTags.TITLE))
-                    if (barActions != null) barActions() else topTools.forEach { tool ->
-                        // onSurface explicitly (slider/TTS active -> primary). Explicit tint
-                        // keeps custom SharedReaderIcons visible on iOS even if
-                        // LocalContentColor propagation differs; Menu/Search already worked
-                        // because they are Material vectors, custom ones did not.
-                        val inactiveTint = MaterialTheme.colorScheme.onSurface
-                        when (tool) {
-                            ReaderTool.THEME -> SharedTooltipIconButton(
-                                text = themeText,
-                                description = themeDescription,
-                                onClick = onTheme,
-                                modifier = Modifier.testTag("EpubTopTheme")
-                                    .semantics { contentDescription = themeContentDescription }
-                            ) {
-                                Icon(SharedReaderIcons.Palette, contentDescription = null, tint = inactiveTint)
-                            }
-                            ReaderTool.TOC -> SharedTooltipIconButton(
-                                text = tocText,
-                                description = tocDescription,
-                                onClick = onOpenToc,
-                                modifier = Modifier.testTag("EpubTopToc")
-                                    .semantics { contentDescription = tocContentDescription }
-                            ) {
-                                Icon(SharedReaderIcons.Chapters, contentDescription = null, tint = inactiveTint)
-                            }
-                            ReaderTool.FORMAT -> SharedTooltipIconButton(
-                                text = formatText,
-                                description = formatDescription,
-                                onClick = onFormat,
-                                modifier = Modifier.testTag("EpubTopFormat")
-                                    .semantics { contentDescription = formatContentDescription }
-                            ) {
-                                Icon(SharedReaderIcons.MatchCase, contentDescription = null, tint = inactiveTint)
-                            }
-                            ReaderTool.SEARCH -> SharedTooltipIconButton(
-                                text = searchText,
-                                description = searchDescription,
-                                onClick = onSearch,
-                                modifier = Modifier.testTag("EpubTopSearch")
-                                    .semantics { contentDescription = searchText }
-                            ) {
-                                Icon(Icons.Default.Search, contentDescription = null, tint = inactiveTint)
-                            }
-                            ReaderTool.SLIDER -> SharedTooltipIconButton(
-                                text = sliderText,
-                                description = sliderDescription,
-                                onClick = onOpenSlider,
-                                active = isSliderActive,
-                                modifier = Modifier.testTag("EpubTopSlider")
-                                    .semantics { contentDescription = sliderContentDescription }
-                            ) {
-                                Icon(
-                                    SharedReaderIcons.Slider,
-                                    contentDescription = null,
-                                    tint = if (isSliderActive) MaterialTheme.colorScheme.primary else inactiveTint
-                                )
-                            }
-                            ReaderTool.TTS_CONTROLS -> SharedTooltipIconButton(
-                                text = readAloud.text,
-                                description = readAloud.description,
-                                onClick = {
-                                    when {
-                                        readAloud.blocked -> Unit
-                                        readAloud.active -> onReadAloudStop()
-                                        else -> onReadAloudToggle()
-                                    }
-                                },
-                                active = readAloud.active,
-                                modifier = Modifier.testTag("EpubTopTts")
-                                    .semantics { contentDescription = readAloud.contentDescription }
-                            ) {
-                                Icon(
-                                    readAloud.icon,
-                                    contentDescription = null,
-                                    tint = readAloud.tint(inactiveTint)
-                                )
-                            }
-                            ReaderTool.BRIGHTNESS -> SharedTooltipIconButton(
-                                text = brightnessText,
-                                description = brightnessDescription,
-                                onClick = onBrightness,
-                                modifier = Modifier.testTag("EpubTopBrightness")
-                                    .semantics { contentDescription = brightnessText }
-                            ) {
-                                Icon(SharedReaderIcons.Contrast, contentDescription = null, tint = inactiveTint)
-                            }
-                            ReaderTool.SCREEN_ORIENTATION -> SharedTooltipIconButton(
-                                text = orientationText,
-                                description = orientationDescription,
-                                onClick = onScreenOrientation,
-                                modifier = Modifier.testTag("EpubTopOrientation")
-                                    .semantics { contentDescription = orientationText }
-                            ) {
-                                Icon(Icons.Default.ScreenRotation, contentDescription = null, tint = inactiveTint)
-                            }
-                            ReaderTool.PERCEPTION_LINES -> {
-                                val linesText = readerString("menu_perception_lines", "Perception Lines")
-                                val linesDescription = readerString(
-                                    "menu_perception_lines_desc",
-                                    "Two guide rails that rest the eye between fixes"
-                                )
-                                SharedTooltipIconButton(
-                                    text = linesText,
-                                    description = linesDescription,
-                                    onClick = onPerceptionLines,
-                                    active = perceptionLinesVisible,
-                                    modifier = Modifier.testTag("EpubTopPerceptionLines")
-                                        .semantics { contentDescription = linesText }
-                                ) {
-                                    // Tinted like the slider tool: a reader who turned the rails on
-                                    // needs to see at a glance that they are on.
-                                    Icon(
-                                        SharedReaderIcons.PerceptionLines,
-                                        contentDescription = null,
-                                        tint = if (perceptionLinesVisible) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            inactiveTint
-                                        }
-                                    )
-                                }
-                            }
-                            ReaderTool.DICTIONARY -> SharedTooltipIconButton(
-                                text = dictionaryText,
-                                description = dictionaryDescription,
-                                onClick = onOpenDictionarySettings,
-                                modifier = Modifier.testTag("EpubTopDictionary")
-                                    .semantics { contentDescription = dictionaryContentDescription }
-                            ) {
-                                Icon(SharedReaderIcons.ExternalApps, contentDescription = null, tint = inactiveTint)
-                            }
-                            ReaderTool.AI_FEATURES -> if (aiAvailable) {
-                                SharedTooltipIconButton(
-                                    text = aiText,
-                                    description = aiDescription,
-                                    onClick = onOpenAiHub,
-                                    modifier = Modifier.testTag("EpubTopAi")
-                                        .semantics { contentDescription = aiContentDescription }
-                                ) {
-                                    Icon(SharedReaderIcons.Ai, contentDescription = null, tint = inactiveTint)
-                                }
-                            }
-                            else -> Unit
-                        }
-                    }
+                    barActions()
                     if (hasMediaOverlayNarration) {
-                        // The icon's description is the *action*, following the read-aloud button
-                        // above: a screen reader has to say what pressing this does, and one name
-                        // for both states leaves the button reading identically whether narration is
-                        // running or not. The tooltip keeps the feature name as its label.
+                        // Announce the current action while keeping the tooltip label stable.
                         val narrationActionDescription = readerString(
                             if (isMediaOverlayActive) "content_desc_media_overlay_stop" else "content_desc_media_overlay_start",
                             if (isMediaOverlayActive) "Stop narration" else "Start narration"
@@ -649,35 +242,14 @@ fun SharedMobileEpubTopBar(
                             )
                         }
                     }
-                    Box {
-                        SharedTooltipIconButton(
-                            text = moreText,
-                            description = moreDescription,
-                            onClick = { onShowMoreChange(true) },
-                            modifier = Modifier.testTag(SharedMobileEpubAxTags.MORE)
-                                .semantics { contentDescription = moreContentDescription }
-                        ) {
-                            Icon(Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
-                        }
-                        // Tools open as a sheet rather than a dropdown anchored under a 56dp bar: see
-                        // `SharedReaderOverflowSheet` for why. Every row below is still rendered by the
-                        // shared section renderer, so the menu's structure, gating and order can only
-                        // change in one place (see SharedReaderEpubOverflowSections.kt).
-                        SharedReaderOverflowSheet(
-                            visible = showMore,
-                            onDismiss = { onShowMoreChange(false) },
-                            title = moreText,
-                        ) {
-                            SharedReaderOverflowSectionList(overflowSections) { section ->
-                                SharedReaderEpubOverflowSection(
-                                    section = section,
-                                    menuState = menuState,
-                                    state = overflowState,
-                                    labels = overflowLabels,
-                                    callbacks = overflowCallbacks,
-                                )
-                            }
-                        }
+                    SharedTooltipIconButton(
+                        text = moreText,
+                        description = moreDescription,
+                        onClick = onOpenShade,
+                        modifier = Modifier.testTag(SharedMobileEpubAxTags.MORE)
+                            .semantics { contentDescription = moreContentDescription }
+                    ) {
+                        Icon(Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }

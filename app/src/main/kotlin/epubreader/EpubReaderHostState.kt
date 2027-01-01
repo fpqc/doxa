@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.isByokCloudTtsAvailable
 import io.github.fpqc.doxa.loadEpubRightToLeftPagination
+import io.github.fpqc.doxa.saveEpubRightToLeftPagination
 import io.github.fpqc.doxa.ReaderScreenOrientationMode
 import io.github.fpqc.doxa.saveReaderScreenOrientationMode
 import io.github.fpqc.doxa.loadReaderScreenOrientationMode
@@ -54,6 +55,7 @@ internal class EpubReaderReadingPrefsState(private val context: Context) {
     var screenOrientationMode by mutableStateOf(loadReaderScreenOrientationMode(context))
         private set
     var rightToLeftPagination by mutableStateOf(loadEpubRightToLeftPagination(context))
+        private set
     var showSpreadSettings by mutableStateOf(false)
     var showScreenOrientationSheet by mutableStateOf(false)
     var hideImages by mutableStateOf(loadHideImages(context))
@@ -62,7 +64,9 @@ internal class EpubReaderReadingPrefsState(private val context: Context) {
         private set
     var showVisualOptionsSheet by mutableStateOf(false)
     var volumeScrollEnabled by mutableStateOf(loadVolumeScrollSetting(context))
+        private set
     var tapToNavigateEnabled by mutableStateOf(loadTapToNavigateSetting(context))
+        private set
     var isPageTurnAnimationEnabled by mutableStateOf(loadPageTurnAnimationSetting(context))
     var currentTtsMode by mutableStateOf(
         loadTtsMode(context).let {
@@ -79,6 +83,21 @@ internal class EpubReaderReadingPrefsState(private val context: Context) {
         if (sanitized == perceptionLines) return
         perceptionLines = sanitized
         savePerceptionLinesSettings(context, sanitized)
+    }
+
+    fun changeRightToLeft(enabled: Boolean) {
+        rightToLeftPagination = enabled
+        saveEpubRightToLeftPagination(context, enabled)
+    }
+
+    fun changeTapToNavigate(enabled: Boolean) {
+        tapToNavigateEnabled = enabled
+        saveTapToNavigateSetting(context, enabled)
+    }
+
+    fun changeVolumeScroll(enabled: Boolean) {
+        volumeScrollEnabled = enabled
+        saveVolumeScrollSetting(context, enabled)
     }
 
     fun changeTurnAnimation(enabled: Boolean) {
