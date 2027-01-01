@@ -35,20 +35,29 @@ internal fun Locator?.narrationOffset(chapter: Int) =
 internal class NarrationFollow(initialChapter: Int) {
     private var visible = initialChapter
     private var navigation = 0L
+    private var seeking = false
     var projection by mutableStateOf<SharedMediaOverlayProjection?>(null)
         private set
 
-    fun readerMoved(chapter: Int): Boolean {
-        if (chapter == visible) return false
+    suspend fun readerMoved(chapter: Int, seek: suspend () -> Unit) {
+        if (chapter == visible) return
         visible = chapter
-        navigation++
-        return true
+        projection = null
+        val request = ++navigation
+        seeking = true
+        try {
+            seek()
+        } finally {
+            if (request == navigation) seeking = false
+        }
     }
 
     suspend fun clip(
         resolve: suspend () -> SharedMediaOverlayProjection?,
         show: (Int) -> Unit,
     ) {
+        // The outgoing chapter can continue playing while the new one resolves its anchors.
+        if (seeking) return
         val request = navigation
         val resolved = resolve()
         currentCoroutineContext().ensureActive()

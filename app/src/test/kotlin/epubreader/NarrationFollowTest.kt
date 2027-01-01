@@ -21,13 +21,15 @@ class NarrationFollowTest {
     @Test fun advancingNarrationShowsChapterOnceWithoutSeekingBackToItsStart() = runTest {
         val follow = NarrationFollow(2)
         val shown = mutableListOf<Int>()
-        assertFalse(follow.readerMoved(2))
+        follow.readerMoved(2) { error("Initial chapter") }
         follow.clip({ clip(3) }) { shown += it }
-        assertFalse(follow.readerMoved(3))
+        follow.readerMoved(3) { error("Echo") }
         follow.clip({ clip(3) }) { shown += it }
         assertEquals(listOf(3), shown)
-        assertTrue(follow.readerMoved(7))
-        assertFalse(follow.readerMoved(7))
+        var seeks = 0
+        follow.readerMoved(7) { seeks++ }
+        follow.readerMoved(7) { seeks++ }
+        assertEquals(1, seeks)
         follow.clip({ clip(7) }) { error("Already at the selected chapter") }
         assertEquals(clip(7), follow.projection)
         follow.clip({ null }) { error("Stopped") }
@@ -40,11 +42,28 @@ class NarrationFollowTest {
         val pending = launch(start = CoroutineStart.UNDISPATCHED) {
             follow.clip({ gate.await(); clip(3) }) { error("Stale navigation") }
         }
-        assertTrue(follow.readerMoved(6))
-        assertTrue(follow.readerMoved(2))
+        follow.readerMoved(6) {}
+        follow.readerMoved(2) {}
         gate.complete(Unit)
         pending.join()
         assertNull(follow.projection)
+    }
+
+    @Test fun advancingOldAudioCannotPullTheReaderBackWhileTheNextChapterLoads() = runTest {
+        val follow = NarrationFollow(2)
+        follow.clip({ clip(2) }) { error("Already visible") }
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        val earlier = launch(start = CoroutineStart.UNDISPATCHED) { follow.readerMoved(3) { first.await() } }
+        val latest = launch(start = CoroutineStart.UNDISPATCHED) { follow.readerMoved(5) { second.await() } }
+        first.complete(Unit)
+        earlier.join()
+        follow.clip({ error("Still seeking") }) { error("Stale chapter") }
+        assertNull(follow.projection)
+        second.complete(Unit)
+        latest.join()
+        follow.clip({ clip(5) }) { error("Already visible") }
+        assertEquals(clip(5), follow.projection)
     }
 
     @Test fun cancelledLookupCannotReplaceTheNextClip() = runTest {
