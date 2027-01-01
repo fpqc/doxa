@@ -591,7 +591,8 @@ internal fun EpubReaderHost(
     val paper = rememberEpubPaper(displayedStyle, styles.theme.custom)
     val effectiveBg = paper.background
     val effectiveText = paper.ink
-    val activeTextureModifier = paper.textureModifier()
+    val texture = paper.rememberTexture()
+    val activeTextureModifier = texture?.modifier ?: Modifier
 
     val currentChapterInPaginatedMode by remember(isTwoPageSpread, currentRenderModeState, paginatorState, paginatedPagerState) {
         derivedStateOf {
@@ -996,8 +997,7 @@ internal fun EpubReaderHost(
                 Modifier.background(effectiveBg).then(activeTextureModifier), overviewCaption)
         }
         renderState.EpubReaderRenderSurfaces(
-            activeTextureAlpha = paper.textureAlpha,
-            activeTextureId = paper.textureId,
+            texture = texture,
             bookId = bookId,
             chapters = chapters,
             containerFocusRequester = containerFocusRequester,

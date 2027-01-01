@@ -80,13 +80,10 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -146,7 +143,6 @@ import coil3.compose.AsyncImage
 import coil3.imageLoader
 import coil3.request.ImageRequest.Builder
 import io.github.fpqc.doxa.R
-import io.github.fpqc.doxa.loadReaderTextureBitmap
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.plainTextCharacterCount
 import io.github.fpqc.doxa.epubreader.HighlightColor
@@ -277,24 +273,10 @@ internal fun NativeVerticalReaderScreen(
      * chapter. Suspends because the chapter may still need parsing.
      */
     chapterHighlightIndexes: ChapterHighlightIndexes,
-    activeTextureId: String? = null,
-    activeTextureAlpha: Float = 0.55f
+    textureModifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val textureBitmap = remember(activeTextureId) {
-        loadReaderTextureBitmap(context, activeTextureId)
-    }
-    val textureModifier = if (textureBitmap != null) {
-        Modifier.drawBehind {
-            val brush = ShaderBrush(
-                ImageShader(textureBitmap, TileMode.Repeated, TileMode.Repeated)
-            )
-            drawRect(brush = brush, blendMode = BlendMode.SrcOver, alpha = activeTextureAlpha.coerceIn(0f, 1f))
-        }
-    } else {
-        Modifier
-    }
     val bookReplacementSignature = remember(bookReplacementPreferences, bookReplacementFileId) {
         bookReplacementPreferences.signatureForFile(bookReplacementFileId)
     }

@@ -109,8 +109,7 @@ internal fun EpubRenderState.EpubPaginatedSurface(
                 remember(liveSpeech) { playbackWordReader(liveSpeech) }
             } else null,
             speechChapter = if (mediaOverlayFragment == null) ttsState.chapterIndex else overlaySource,
-            activeTextureId = activeTextureId,
-            activeTextureAlpha = activeTextureAlpha,
+            texture = texture,
             initialChapterIndexInBook = { lastKnownLocator?.chapterIndex },
             fallbackLocatorForReconfiguration = {
                 navigation.paginatedReconfigurationAnchor ?: lastKnownLocator

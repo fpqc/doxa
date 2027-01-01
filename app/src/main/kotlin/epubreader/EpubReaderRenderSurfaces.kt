@@ -55,8 +55,7 @@ internal class EpubRenderState(
 /** Values shared by both renderers for this composition. Keep scroll machinery,
  * pager experiments, turn hints and overview capture in their own branch. */
 internal class EpubSurfaceContent(
-    val activeTextureAlpha: Float,
-    val activeTextureId: String?,
+    val texture: PageTexture?,
     val bookId: String,
     val containerFocusRequester: FocusRequester,
     val effectiveBg: Color,
@@ -89,8 +88,7 @@ internal class EpubSurfaceContent(
 
 @Composable
 internal fun EpubRenderState.EpubReaderRenderSurfaces(
-    activeTextureAlpha: Float,
-    activeTextureId: String?,
+    texture: PageTexture?,
     bookId: String,
     chapters: List<EpubChapter>,
     containerFocusRequester: FocusRequester,
@@ -170,8 +168,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     } else speechBand
 
     val content = EpubSurfaceContent(
-        activeTextureAlpha = activeTextureAlpha,
-        activeTextureId = activeTextureId,
+        texture = texture,
         bookId = bookId,
         containerFocusRequester = containerFocusRequester,
         effectiveBg = effectiveBg,

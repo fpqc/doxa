@@ -49,15 +49,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageShader
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -97,7 +92,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.core.net.toUri
-import io.github.fpqc.doxa.loadReaderTextureBitmap
+import io.github.fpqc.doxa.epubreader.PageTexture
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.plainTextCharacterCount
 import io.github.fpqc.doxa.epubreader.ReaderTextAlign
@@ -212,8 +207,7 @@ internal fun PaginatedReaderScreen(
     chapterHighlightIndexes: ChapterHighlightIndexes,
     activeHighlightPalette: List<Int>,
     onOpenPaletteManager: () -> Unit,
-    activeTextureId: String? = null,
-    activeTextureAlpha: Float = 0.55f
+    texture: PageTexture? = null
 ) {
     LaunchedEffect(userHighlights) {
         Timber.d("PaginatedReaderScreen: Received ${userHighlights.size} highlights.")
@@ -223,19 +217,6 @@ internal fun PaginatedReaderScreen(
     }
 
     val context = LocalContext.current
-    val textureBitmap = remember(activeTextureId) {
-        loadReaderTextureBitmap(context, activeTextureId)
-    }
-
-    val textureModifier = if (textureBitmap != null) {
-        Modifier.drawBehind {
-            val brush = ShaderBrush(
-                ImageShader(textureBitmap, TileMode.Repeated, TileMode.Repeated)
-            )
-            drawRect(brush = brush, blendMode = BlendMode.SrcOver, alpha = activeTextureAlpha.coerceIn(0f, 1f))
-        }
-    } else Modifier
-
     var localExplicitNavigationAnchor by remember { mutableStateOf<Locator?>(null) }
     var localExplicitNavigationEpoch by remember { mutableLongStateOf(0L) }
     val latestExternalNavigationAnchor by rememberUpdatedState(explicitNavigationAnchor)
@@ -924,9 +905,9 @@ internal fun PaginatedReaderScreen(
             activeHighlightPalette = activeHighlightPalette,
             onOpenPaletteManager = onOpenPaletteManager,
             effectiveText = effectiveText,
-            pageTextureModifier = if (isPageTurnAnimationEnabled && onOverviewPageSelected == null) Modifier else textureModifier,
-            pageTextureBitmap = textureBitmap,
-            pageTextureAlpha = activeTextureAlpha.coerceIn(0f, 1f)
+            pageTextureModifier = if (isPageTurnAnimationEnabled && onOverviewPageSelected == null) Modifier else texture?.modifier ?: Modifier,
+            pageTextureBitmap = texture?.bitmap,
+            pageTextureAlpha = texture?.alpha ?: 0f
         )
 
         androidx.compose.animation.AnimatedVisibility(

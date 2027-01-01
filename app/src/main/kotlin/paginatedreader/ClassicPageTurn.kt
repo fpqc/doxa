@@ -132,6 +132,9 @@ internal fun Modifier.realisticBookPage(
         )
     }
 
+    val textureBrush = remember(textureBitmap) {
+        textureBitmap?.let { ShaderBrush(ImageShader(it, TileMode.Repeated, TileMode.Repeated)) }
+    }
     val frontPath = remember { Path() }
     val backPath = remember { Path() }
     val reflectedScreenPath = remember { Path() }
@@ -163,9 +166,9 @@ internal fun Modifier.realisticBookPage(
             val pageOffset = offset()
             fun drawPaperBackground() {
                 drawRect(color = paperColor)
-                if (textureBitmap != null && textureAlpha > 0f) {
+                if (textureBrush != null && textureAlpha > 0f) {
                     drawRect(
-                        brush = ShaderBrush(ImageShader(textureBitmap, TileMode.Repeated, TileMode.Repeated)),
+                        brush = textureBrush,
                         blendMode = BlendMode.SrcOver,
                         alpha = textureAlpha
                     )
@@ -302,10 +305,10 @@ internal fun Modifier.realisticBookPage(
                     clipRect(0f, 0f, w, h) {
                         clipPath(frontPath) {
                             drawPath(reflectedScreenPath, color = paperColor)
-                            if (textureBitmap != null && textureAlpha > 0f) {
+                            if (textureBrush != null && textureAlpha > 0f) {
                                 clipPath(reflectedScreenPath) {
                                     drawRect(
-                                        brush = ShaderBrush(ImageShader(textureBitmap, TileMode.Repeated, TileMode.Repeated)),
+                                        brush = textureBrush,
                                         blendMode = BlendMode.SrcOver,
                                         alpha = textureAlpha
                                     )

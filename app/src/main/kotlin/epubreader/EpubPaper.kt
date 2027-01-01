@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
@@ -30,18 +31,19 @@ internal class EpubPaper(
     val textureAlpha: Float,
 ) {
     @Composable
-    fun textureModifier(): Modifier {
+    fun rememberTexture(): PageTexture? {
         val context = LocalContext.current
-        val brush = remember(textureId) {
-            loadReaderTextureBitmap(context, textureId)?.let {
-                ShaderBrush(ImageShader(it, TileMode.Repeated, TileMode.Repeated))
-            }
-        } ?: return Modifier
-        return remember(brush, textureAlpha) {
-            val alpha = textureAlpha.coerceIn(0f, 1f)
-            Modifier.drawBehind { drawRect(brush, alpha = alpha) }
+        val bitmap = remember(textureId) { loadReaderTextureBitmap(context, textureId) } ?: return null
+        val brush = remember(bitmap) { ShaderBrush(ImageShader(bitmap, TileMode.Repeated, TileMode.Repeated)) }
+        return remember(bitmap, textureAlpha) {
+            PageTexture(bitmap, textureAlpha.coerceIn(0f, 1f), brush)
         }
     }
+}
+
+/** One decoded image per book composition, shared by controls, pages and curls. */
+internal class PageTexture(val bitmap: ImageBitmap, val alpha: Float, brush: ShaderBrush) {
+    val modifier = Modifier.drawBehind { drawRect(brush, alpha = alpha) }
 }
 
 @Composable
