@@ -1221,10 +1221,7 @@ internal fun sharedNativeHighlightRangeInBlock(
         readerCfiPathStrictlyBetween(blockPath, start.path, end.path)
     if (!startMatches && !endMatches && !isIntermediate) return null
 
-    // Android benchmark (`cfiOffsetToBlockLocal`): an offset that fits neither
-    // interpretation belongs to a different block, so reject the whole mapping rather
-    // than clamping a raw offset onto this block's tail -- that used to paint ghost
-    // highlights. Shared previously returned the raw offset here and then coerced it.
+    // Clamping an offset from another block onto this block's tail paints a ghost highlight.
     var localStart = if (startMatches) {
         sharedNativeScopedOffsetToLocalOrNull(start.offset, textStartOffset, textLength) ?: return null
     } else {

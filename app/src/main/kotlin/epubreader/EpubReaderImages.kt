@@ -192,15 +192,6 @@ private fun String.readerImageLookupKey(): String {
         .lowercase()
 }
 
-private fun readerDataUriMimeType(source: String): String? {
-    if (!source.startsWith("data:", ignoreCase = true)) return null
-    return source
-        .drop(5)
-        .substringBefore(';')
-        .substringBefore(',')
-        .takeIf { it.startsWith("image/", ignoreCase = true) }
-}
-
 private fun String.readerDataUriBytes(): ByteArray? {
     val commaIndex = indexOf(',')
     if (!startsWith("data:", ignoreCase = true) || commaIndex == -1) return null

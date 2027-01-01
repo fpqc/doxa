@@ -1672,73 +1672,6 @@ internal fun NativeVerticalReaderScreen(
     }
 }
 
-@Composable
-internal fun NativeVerticalPage(
-    page: Page,
-    pageIndex: Int,
-    textStyle: TextStyle,
-    imageSizeMultiplier: Float,
-    hideImages: Boolean = false,
-    searchMark: EpubSearchMark?,
-    searchHighlightColor: Color,
-    ttsHighlightInfo: SharedPlaybackFragment?,
-    ttsHighlightColor: Color,
-    textMeasurer: TextMeasurer,
-    onLinkClickCallback: (String) -> Unit,
-    onGeneralTapCallback: (Offset) -> Unit,
-    pageHighlights: PaginatedPageHighlights,
-    activeSelection: PaginatedSelection?,
-    onSelectionChange: (PaginatedSelection?) -> Unit,
-    onHighlightClick: (UserHighlight, Rect) -> Unit,
-    isDarkTheme: Boolean,
-    themeBackgroundColor: Color,
-    themeTextColor: Color,
-    blockLayoutMap: MutableMap<String, Triple<TextLayoutResult, LayoutCoordinates, TextContentBlock>>,
-    density: Density,
-    imageLoader: ImageLoader,
-    horizontalPadding: Dp,
-    effectiveBg: Color,
-    onTap: (Offset?) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(effectiveBg)
-            .padding(horizontal = horizontalPadding)
-            .pointerInput(pageIndex) {
-                detectTapGestures(onTap = { offset -> onTap(offset) })
-            }
-    ) {
-        page.content.forEach { block ->
-            NativeVerticalContentBlock(
-                block = block,
-                pageIndex = pageIndex,
-                textStyle = textStyle,
-                imageSizeMultiplier = imageSizeMultiplier,
-                hideImages = hideImages,
-                searchMark = searchMark,
-                searchHighlightColor = searchHighlightColor,
-                ttsHighlightInfo = ttsHighlightInfo,
-                ttsHighlightColor = ttsHighlightColor,
-                textMeasurer = textMeasurer,
-                onLinkClickCallback = onLinkClickCallback,
-                onGeneralTapCallback = onGeneralTapCallback,
-                pageHighlights = pageHighlights,
-                activeSelection = activeSelection,
-                onSelectionChange = onSelectionChange,
-                onHighlightClick = onHighlightClick,
-                isDarkTheme = isDarkTheme,
-                themeBackgroundColor = themeBackgroundColor,
-                themeTextColor = themeTextColor,
-                blockLayoutMap = blockLayoutMap,
-                density = density,
-                imageLoader = imageLoader,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NativeVerticalContentBlock(
@@ -2034,58 +1967,6 @@ internal fun parseEmphasisAnnotation(annotation: String, defaultColor: Color): T
     Timber.d("Parsed annotation to object: $emphasis")
     return emphasis
 }
-
-
-internal fun androidHighlightSourceCfi(highlight: UserHighlight): String {
-    return highlight.locator.cfi?.takeIf { it.isNotBlank() } ?: highlight.cfi
-}
-
-internal fun androidCfiPathsEquivalent(first: String, second: String): Boolean {
-    val firstPath = CfiUtils.getPath(first)
-    val secondPath = CfiUtils.getPath(second)
-    if (firstPath == secondPath || firstPath.startsWith("$secondPath/") || secondPath.startsWith("$firstPath/")) {
-        return true
-    }
-    val firstParts = firstPath.split('/').filter { it.isNotEmpty() }
-    val secondParts = secondPath.split('/').filter { it.isNotEmpty() }
-    if (firstParts == secondParts) return true
-    return firstParts.size == secondParts.size &&
-        firstParts.isNotEmpty() &&
-        firstParts.drop(1) == secondParts.drop(1)
-}
-
-internal fun androidHighlightHasMultipartCfiRange(highlight: UserHighlight): Boolean {
-    val parts = androidHighlightSourceCfi(highlight)
-        .split('|')
-        .filter { it.startsWith("/") }
-    if (parts.size < 2) return false
-    val first = parts.first()
-    return parts.drop(1).any { !androidCfiPathsEquivalent(first, it) }
-}
-
-internal fun androidHighlightCfiTouchesBlock(highlight: UserHighlight, blockCfi: String?): Boolean {
-    val blockPath = blockCfi?.takeIf { it.startsWith("/") } ?: return false
-    return androidHighlightSourceCfi(highlight)
-        .split('|')
-        .filter { it.startsWith("/") }
-        .any { androidCfiPathsEquivalent(it, blockPath) }
-}
-
-internal fun cfiOffsetToBlockLocal(
-    offset: Int,
-    blockStartAbs: Int,
-    blockEndAbs: Int,
-    textLength: Int
-): Int? {
-    return when {
-        offset in 0..textLength -> offset
-        offset in blockStartAbs..blockEndAbs -> offset - blockStartAbs
-        // Fits neither interpretation: the offset belongs to a different block.
-        // Returning the raw offset here used to clamp onto this block's tail and paint ghosts.
-        else -> null
-    }
-}
-
 
 internal fun List<ContentBlock>.extractTextBlocks(): List<TextContentBlock> {
     val result = mutableListOf<TextContentBlock>()

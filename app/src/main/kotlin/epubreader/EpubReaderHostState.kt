@@ -16,7 +16,6 @@ import io.github.fpqc.doxa.loadReaderScreenOrientationMode
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
 import io.github.fpqc.doxa.tts.loadTtsMode
-import kotlinx.coroutines.Job
 
 /**
  * Typed holder for dictionary/AI lookup and toolbar-customization preferences.
@@ -130,7 +129,6 @@ internal fun rememberEpubReaderReadingPrefsState(
  * `remember { mutableStateOf }` states live here, so reset semantics are unchanged.
  */
 internal class EpubReaderNavigationState {
-    var volumeScrollFocusDebounceJob by mutableStateOf<Job?>(null)
 
     var pendingNoteForNewHighlight by mutableStateOf(false)
     private var noteHighlightId by mutableStateOf<String?>(null)
