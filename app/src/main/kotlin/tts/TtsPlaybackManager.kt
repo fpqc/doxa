@@ -57,7 +57,6 @@ import io.github.fpqc.doxa.paginatedreader.TtsChunk
 import io.github.fpqc.doxa.shared.TTS_PLAYBACK_SOURCE_AUDIOBOOK
 import io.github.fpqc.doxa.tts.GeneratedSpeechPlan.Result as SpeechResult
 import io.github.fpqc.doxa.tts.GeneratedSpeechPlan.Use as SpeechUse
-import kotlinx.coroutines.delay
 
 internal fun localSpeechErrorMessage(code: Int): Int = when (code) {
     TextToSpeech.ERROR_NETWORK, TextToSpeech.ERROR_NETWORK_TIMEOUT -> R.string.tts_engine_network_error
@@ -163,7 +162,6 @@ class TtsPlaybackManager(
     private val lifetime = TtsPlaybackLifetime()
     private val scope = lifetime.scope
     private val presentation = TtsSessionPresentation(appContext)
-    private var wordTrackingJob: Job? = null
     private var preparationJob: Job? = null
     private val chunkNavLogSequence = AtomicInteger(0)
     private val deferredTransitionPrefetchGeneration = AtomicInteger(
@@ -228,6 +226,7 @@ class TtsPlaybackManager(
     val ttsState = _ttsState.asStateFlow()
 
     private val program = SpeechProgram(_ttsState, initialTtsMode)
+    private val words = GeneratedSpeechWords(scope, player, _ttsState)
     private val playlist = GeneratedSpeechPlaylist(player, generated, program::current) { index, file ->
         program.chunks.getOrNull(index)?.let { mediaItem(index, it, file) }
     }
@@ -661,7 +660,7 @@ class TtsPlaybackManager(
         logChunkNavMain("skip-request", "direction=$direction fromChunk=$currentIndex targetChunk=$target resume=$resume")
         if (skip.pending != null) {
             player.pause()
-            wordTrackingJob?.cancel()
+            words.stop()
             publishCloudTarget(target, loading = true)
             val generation = program.generation()
             skip.pending.invokeOnCompletion { cause ->
@@ -687,7 +686,7 @@ class TtsPlaybackManager(
 
         val generation = startSkipGeneration()
         player.pause()
-        wordTrackingJob?.cancel()
+        words.stop()
         publishCloudTarget(target, loading = !skip.reusable)
         if (skip.reusable && playlist.seek(target, generation)) {
             prefetchNextChunkAudio(target, generation)
@@ -756,7 +755,7 @@ class TtsPlaybackManager(
         val currentChunk = program.chunks.getOrNull(currentIdx) ?: return
 
         preparationJob?.cancel()
-        wordTrackingJob?.cancel()
+        words.stop()
         player.stop()
         player.clearMediaItems()
         cancelPrefetchWork()
@@ -819,7 +818,7 @@ class TtsPlaybackManager(
         val generation = program.advance()
         if (!local) {
             preparationJob?.cancel()
-            wordTrackingJob?.cancel()
+            words.stop()
             cancelPrefetchWork()
             player.pause()
             player.stop()
@@ -937,7 +936,7 @@ class TtsPlaybackManager(
         if (continueSession) {
             Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i("Continuation start. Cancelling prefetch/tracking but keeping player session alive until replacement media is ready.")
             preparationJob?.cancel()
-            wordTrackingJob?.cancel()
+            words.stop()
             cancelPrefetchWork()
             synthesis.retire()
         }
@@ -1143,7 +1142,7 @@ class TtsPlaybackManager(
         program.dispatch = null
         onPlaybackSessionStopped()
         preparationJob?.cancel()
-        wordTrackingJob?.cancel()
+        words.stop()
         device.stop(userInitiated)
         ReaderSpeechRequests.interruptedBook = null
         if (clearState) {
@@ -1206,6 +1205,9 @@ class TtsPlaybackManager(
 
         _ttsState.update { it.atUnit(program.chunks.getOrNull(currentChunkIndex)).copy(
             currentText = newText,
+            currentWordSourceCfi = null,
+            currentWordStartOffset = -1,
+            currentWordEndOffset = -1,
             totalChapters = program.publication.totalChapters,
             currentChunkIndex = currentChunkIndex,
             totalChunks = program.chunks.size,
@@ -1215,12 +1217,7 @@ class TtsPlaybackManager(
             startOffsetInSource = startOffset
         ) }
 
-        wordTrackingJob?.cancel()
-        if (player.isPlaying) {
-            wordTrackingJob = scope.launch {
-                trackWordByWord()
-            }
-        }
+        words.follow(if (player.isPlaying) mediaItem else null)
         transition.previous?.let(generated::remove)
         if (!canStartTransitionPrefetch()) {
             logChunkNavMain(
@@ -1257,7 +1254,7 @@ class TtsPlaybackManager(
         preparingPlay = shouldResumePlayback
         val generation = program.advance()
         preparationJob?.cancel()
-        wordTrackingJob?.cancel()
+        words.stop()
         cancelPrefetchWork()
 
         publishCloudTarget(chunkIndex, loading = true)
@@ -1294,12 +1291,9 @@ class TtsPlaybackManager(
             if (nextState.isLoading) {
                 nextState = nextState.copy(isLoading = false)
             }
-            wordTrackingJob?.cancel()
-            wordTrackingJob = scope.launch {
-                trackWordByWord()
-            }
+            words.follow(player.currentMediaItem)
         } else {
-            wordTrackingJob?.cancel()
+            words.stop()
             nextState = nextState.copy(
                 currentWordSourceCfi = null,
                 currentWordStartOffset = -1,
@@ -1414,35 +1408,6 @@ class TtsPlaybackManager(
             } else if (wasLoading) {
                 _ttsState.update { it.copy(isLoading = false) }
             }
-        }
-    }
-
-    private suspend fun trackWordByWord() {
-        while (true) {
-            val currentMediaItem = withContext(Dispatchers.Main) { player.currentMediaItem } ?: break
-            val playbackPosition = withContext(Dispatchers.Main) { player.currentPosition }
-
-            val extras = currentMediaItem.mediaMetadata.extras ?: break
-            val sourceCfi = extras.getString("sourceCfi") ?: break
-
-            val timestamps = extras.getDoubleArray(KEY_WORD_TIMESTAMPS)
-            val offsets = extras.getIntArray(KEY_WORD_OFFSETS)
-
-            if (timestamps != null && offsets != null) {
-                val currentWordIndex = timestamps.indexOfLast { (it * 1000).toLong() <= playbackPosition }
-                if (currentWordIndex != -1) {
-                    val currentWordOffset = offsets[currentWordIndex]
-                    if (_ttsState.value.currentWordStartOffset != currentWordOffset || _ttsState.value.currentWordSourceCfi != sourceCfi) {
-                        _ttsState.update { it.copy(
-                            currentWordSourceCfi = sourceCfi,
-                            currentWordStartOffset = currentWordOffset,
-                            currentWordEndOffset = -1
-                        ) }
-                    }
-                }
-            }
-
-            delay(50)
         }
     }
 
