@@ -598,12 +598,7 @@ dependencies {
     androidTestImplementation(platform(composeBom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
     androidTestImplementation("androidx.test:rules:1.7.0")
-    androidTestImplementation(libs.androidx.espresso.web)
     androidTestImplementation(libs.truth)
-    androidTestImplementation(libs.androidx.navigation.testing)
-    androidTestImplementation(libs.mockk.android) {
-        exclude(group = "org.junit.jupiter")
-    }
     androidTestImplementation(libs.kotlinx.coroutines.test)
 
     debugImplementation(libs.androidx.ui.test.manifest)
