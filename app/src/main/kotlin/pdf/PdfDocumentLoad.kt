@@ -85,3 +85,31 @@ internal suspend fun DocumentCacheItem.refinePageRatios(): List<Float>? {
     }
     return changed
 }
+
+/**
+ * Run from the pane's main-thread open effect on both initial load and tab restore.
+ * Leaving mid-scan keeps the estimate retryable. Even an unchanged pass finishes the entry.
+ */
+internal suspend fun DocumentCache.finishPageRatios(
+    bookId: String,
+    item: DocumentCacheItem,
+    repository: PdfTextRepository,
+    io: CoroutineDispatcher = Dispatchers.IO,
+    isCurrent: () -> Boolean,
+    display: (List<Float>) -> Unit,
+) {
+    if (item.ratiosChecked) return
+    val changed = withContext(io) { item.refinePageRatios() }
+    if (!isCurrent() || !refine(bookId, item, changed ?: item.pageAspectRatios)) return
+    if (changed != null) {
+        // Intermediate replacements move every following page under an active scroll.
+        display(changed)
+        try {
+            repository.savePageRatios(bookId, changed)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Failed to cache PDF page ratios")
+        }
+    }
+}

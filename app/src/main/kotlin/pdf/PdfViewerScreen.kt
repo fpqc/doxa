@@ -3264,6 +3264,14 @@ private fun PdfViewerScreenContent(
             viewModel.checkAndMigrateLegacyBookId(rawUriBookId, activeBookIdForLoad)
         }
 
+        suspend fun finishRatios(item: DocumentCacheItem) {
+            documentCache.finishPageRatios(
+                activeBookIdForLoad, item, pdfTextRepository,
+                isCurrent = { currentBookId == activeBookIdForLoad && pdfDocument === item.doc },
+                display = { pageAspectRatios = it },
+            )
+        }
+
         val cachedItem = documentCache.get(activeBookIdForLoad)
         if (cachedItem != null) {
             Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
@@ -3299,6 +3307,7 @@ private fun PdfViewerScreenContent(
                 "ui.open.cacheReady bookId=$activeBookIdForLoad totalPdfPages=$totalPages " +
                     "isReady=$isDocumentReady virtual=${virtualPages.pdfLayoutDebugSummary()}"
             )
+            finishRatios(cachedItem)
             return@LaunchedEffect
         }
         Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i("ui.open.cacheMiss bookId=$activeBookIdForLoad")
@@ -3319,9 +3328,9 @@ private fun PdfViewerScreenContent(
         val password = documentPassword
 
         try {
-            withContext(Dispatchers.IO) {
+            val item = withContext(Dispatchers.IO) {
                 val doc = DocumentFactory.loadDocument(context, effectivePdfUri, effectiveFileType, password, documentCore)
-                val item = doc.prepareForDisplay(
+                doc.prepareForDisplay(
                     bookId = activeBookIdForLoad,
                     repository = pdfTextRepository,
                     protectedForPrint = {
@@ -3344,18 +3353,9 @@ private fun PdfViewerScreenContent(
                         isPasswordError = false
                     }
                     true
-                } ?: return@withContext
-
-                // Publish one geometry correction. Intermediate ratios move every following page.
-                val refined = item.refinePageRatios() ?: return@withContext
-                val accepted = withContext(Dispatchers.Main) {
-                    val current = currentBookId == activeBookIdForLoad && pdfDocument === doc &&
-                        documentCache.refine(activeBookIdForLoad, item, refined)
-                    if (current) pageAspectRatios = refined
-                    current
                 }
-                if (accepted) pdfTextRepository.savePageRatios(activeBookIdForLoad, refined)
-            }
+            } ?: return@LaunchedEffect
+            finishRatios(item)
         } catch (e: Throwable) {
             ensureActive()
             if (e is CancellationException || e.javaClass.name.contains("CancellationException")) throw e

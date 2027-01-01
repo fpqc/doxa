@@ -104,6 +104,7 @@ internal data class DocumentCacheItem(
     val flatTableOfContents: List<TocEntry>,
     val isPasswordProtectedPdf: Boolean = false,
     val metadataTitle: String? = null,
+    val ratiosChecked: Boolean = totalPages <= 1,
 )
 
 /** A single pane's main-thread cache. Accepted documents close only on replacement or eviction. */
@@ -137,7 +138,7 @@ internal class DocumentCache(
 
     fun refine(key: String, original: DocumentCacheItem, ratios: List<Float>): Boolean {
         if (cache.get(key) !== original) return false
-        cache.put(key, original.copy(pageAspectRatios = ratios))
+        cache.put(key, original.copy(pageAspectRatios = ratios, ratiosChecked = true))
         return true
     }
 

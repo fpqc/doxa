@@ -3,6 +3,7 @@ package io.github.fpqc.doxa.pdf
 import io.github.fpqc.doxa.pdf.data.PdfTextRepository
 import io.legere.pdfiumandroid.api.Bookmark
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -114,6 +115,61 @@ class PdfDocumentLoadTest {
 
     private fun item(doc: Document) =
         DocumentCacheItem(doc, 2, listOf(1f, 1f), listOf(TocEntry("Title", 0, 0)), true, "Metadata")
+
+    @Test
+    fun restoringATabRetriesAnInterruptedScanAndNeverRescansTheCompletedEntry() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cache = DocumentCache(closeDispatcher = dispatcher)
+        val doc = Document()
+        val page = mockk<ReaderPage>(relaxed = true)
+        val started = CompletableDeferred<Unit>()
+        var reads = 0
+        coEvery { page.getPageWidthPoint() } coAnswers {
+            if (++reads == 1) {
+                started.complete(Unit)
+                awaitCancellation()
+            }
+            200
+        }
+        coEvery { page.getPageHeightPoint() } returns 100
+        coEvery { repository.savePageRatios("a", listOf(1f, 2f)) } returns Unit
+        doc.pages[1] = page
+        val estimate = item(doc)
+        assertTrue(cache.accept("a", estimate))
+        val updates = mutableListOf<List<Float>>()
+        suspend fun resumeTab() {
+            val current = requireNotNull(cache.get("a"))
+            cache.finishPageRatios("a", current, repository, dispatcher, { true }) { updates.add(it) }
+        }
+        val opening = launch { resumeTab() }
+        started.await()
+        opening.cancelAndJoin()
+        assertSame(estimate, cache.get("a"))
+        assertTrue(updates.isEmpty())
+        resumeTab()
+        resumeTab()
+        assertEquals(2, reads)
+        assertEquals(listOf(listOf(1f, 2f)), updates)
+        coVerify(exactly = 1) { repository.savePageRatios("a", listOf(1f, 2f)) }
+        cache.dispose()
+    }
+
+    @Test
+    fun unchangedGeometryCompletesWithoutWritingTheRepositoryOrInvalidatingThePane() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cache = DocumentCache(closeDispatcher = dispatcher)
+        val doc = Document()
+        val page = mockk<ReaderPage>(relaxed = true)
+        coEvery { page.getPageWidthPoint() } returns 100
+        coEvery { page.getPageHeightPoint() } returns 100
+        doc.pages[1] = page
+        val estimate = item(doc)
+        assertTrue(cache.accept("a", estimate))
+        cache.finishPageRatios("a", estimate, repository, dispatcher, { true }) { error("No change") }
+        assertTrue(requireNotNull(cache.get("a")).ratiosChecked)
+        coVerify(exactly = 0) { repository.savePageRatios(any(), any()) }
+        cache.dispose()
+    }
 
     @Test
     fun disposingOnePaneNeverReleasesAnotherPanesHandleForTheSameBook() = runTest {
