@@ -78,8 +78,6 @@ import io.github.fpqc.doxa.shared.SharedImportPlanner
 import io.github.fpqc.doxa.shared.MobileStartupBehavior
 import io.github.fpqc.doxa.shared.MobileImportOutcome
 import io.github.fpqc.doxa.shared.record
-import io.github.fpqc.doxa.shared.MobileExternalFileCloseAction
-import io.github.fpqc.doxa.shared.mobileExternalFileCloseAction
 import io.github.fpqc.doxa.shared.MAX_OPEN_TABS_PER_KIND
 import io.github.fpqc.doxa.shared.ReaderTabKind
 import io.github.fpqc.doxa.shared.isDerivedReflowBookId
@@ -94,7 +92,6 @@ import io.github.fpqc.doxa.shared.reduce
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -105,7 +102,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -157,10 +153,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val libraryMutationController by lazy {
         appGraph.libraryMutationController()
     }
-    private val _temporaryExternalOpenFinished = Channel<Unit>(Channel.BUFFERED)
-    val temporaryExternalOpenFinished = _temporaryExternalOpenFinished.receiveAsFlow()
-    private var externalOpenedBookId: String? = null
-    private var temporaryExternalSessionBookId: String? = null
     private val readerWrites = ReaderStateWrites(viewModelScope)
     private val readerMetadata = ReaderMetadataFlushes(
         viewModelScope, { sftp?.client?.dirty(it) }, ::flushFolderMetadata
@@ -255,7 +247,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 libraryBookIds = prefs.getStringSet(KEY_PINNED_LIBRARY, emptySet()) ?: emptySet(),
             ),
             tabState = prefs.readTabState(appContext.resources.configuration.smallestScreenWidthDp),
-            externalFileBehavior = prefs.getString(KEY_EXTERNAL_FILE_BEHAVIOR, "ASK") ?: "ASK",
+            externalFileBehavior = prefs.externalFileBehavior(),
             startupBehavior = MobileStartupBehavior.fromPersisted(
                 prefs.getString(KEY_STARTUP_BEHAVIOR, null),
             ),
@@ -278,27 +270,22 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             return@withContext null
         }
 
+        // Startup may already be retiring an earlier external import of these bytes.
+        // Resolve the current row after cleanup, even if another removal won the race.
+        externalDocuments.beforeReimport(hash)
         val existingItem = bookStore.getFileByBookId(hash)
         if (existingItem != null) {
-            val pendingRemoval = pendingExternalFileRemovals()
-                .firstOrNull { it.bookId == hash }
-            if (pendingRemoval != null) {
-                deletePendingExternalFileRemoval(
-                    pendingRemoval.copy(uriString = pendingRemoval.uriString ?: existingItem.uriString)
+            val restored = bookImporter.restoreOriginal(existingItem, externalUri, type, bookStore)
+            if (restored != null) {
+                val uri = requireNotNull(restored.uriString)
+                return@withContext AndroidPreparedImport(
+                    internalUri = uri.toUri(),
+                    result = io.github.fpqc.doxa.shared.ImportResult(uri, hash, restored.type),
+                    restoredBook = restored
                 )
-            } else {
-                val restored = bookImporter.restoreOriginal(existingItem, externalUri, type, bookStore)
-                if (restored != null) {
-                    val uri = requireNotNull(restored.uriString)
-                    return@withContext AndroidPreparedImport(
-                        internalUri = uri.toUri(),
-                        result = io.github.fpqc.doxa.shared.ImportResult(uri, hash, restored.type),
-                        restoredBook = restored
-                    )
-                }
-                Timber.i("Book with ID: $hash already exists. Skipping import.")
-                return@withContext null
             }
+            Timber.i("Book with ID: $hash already exists. Skipping import.")
+            return@withContext null
         }
 
         val fileName = displayName ?: ""
@@ -505,6 +492,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     )
     private val documents = ReaderDocuments(appContext, prefs, appGraph, intake, viewModelScope, _internalState)
     private val pendingOpens = documents.pending
+    private val externalDocuments = ExternalDocuments(
+        viewModelScope, prefs, _internalState, bookStore, contentSearch, documents,
+    )
+    val temporaryExternalOpenFinished = externalDocuments.finished
     private val listenNotification = ListenNotificationTarget(_internalState)
     private val pdfWorkspace = PdfWorkspace(_internalState, prefs)
 
@@ -893,7 +884,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         // Cache sweep does a full-table scan + cacheDir walk; pending-removal
         // cleanup touches Room + files. Both wait for first paint.
         launchPostLibraryReady { sweepOrphanedCache() }
-        cleanupPendingExternalFileRemovals()
+        externalDocuments.recover()
         // Last-book auto-restore does a full book parse (EPUB) and navigates
         // to the reader. Still honored, but after the library is ready so
         // Home paints first. If the splash times out first, Home may be
@@ -902,93 +893,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     }
 
-    private fun pendingExternalFileRemovals(): List<PendingExternalFileRemoval> {
-        return prefs.getStringSet(KEY_PENDING_EXTERNAL_FILE_REMOVALS, emptySet())
-            .orEmpty()
-            .mapNotNull(::decodePendingExternalFileRemoval)
-            .distinctBy { it.bookId }
-    }
-
-    private fun markPendingExternalFileRemoval(bookId: String, uriString: String?) {
-        if (bookId.isBlank()) return
-        val removalsByBookId = pendingExternalFileRemovals()
-            .associateBy { it.bookId }
-            .toMutableMap()
-        removalsByBookId[bookId] = PendingExternalFileRemoval(bookId, uriString)
-        writePendingExternalFileRemovals(removalsByBookId.values)
-    }
-
-    private fun clearPendingExternalFileRemovals(bookIds: Set<String>) {
-        if (bookIds.isEmpty()) return
-        val remaining = pendingExternalFileRemovals().filterNot { it.bookId in bookIds }
-        writePendingExternalFileRemovals(remaining)
-    }
-
-    private fun writePendingExternalFileRemovals(removals: Collection<PendingExternalFileRemoval>) {
-        val encoded = removals
-            .filter { it.bookId.isNotBlank() }
-            .mapTo(mutableSetOf(), ::encodePendingExternalFileRemoval)
-        prefs.edit(commit = true) {
-            if (encoded.isEmpty()) {
-                remove(KEY_PENDING_EXTERNAL_FILE_REMOVALS)
-            } else {
-                putStringSet(KEY_PENDING_EXTERNAL_FILE_REMOVALS, encoded)
-            }
-        }
-    }
-
-    private fun cleanupPendingExternalFileRemovals() {
-        val removals = pendingExternalFileRemovals()
-        if (removals.isEmpty()) return
-
-        val pendingBookIds = removals.mapTo(mutableSetOf()) { it.bookId }
-        documents.forgetRemoved(pendingBookIds)
-
-        viewModelScope.launch {
-            removals.forEach { removal ->
-                deletePendingExternalFileRemoval(removal)
-            }
-        }
-    }
-
-    private fun deletePendingExternalFileRemoval(bookId: String, uriString: String?) {
-        markPendingExternalFileRemoval(bookId, uriString)
-        viewModelScope.launch {
-            deletePendingExternalFileRemoval(PendingExternalFileRemoval(bookId, uriString))
-        }
-    }
-
-    private suspend fun deletePendingExternalFileRemoval(removal: PendingExternalFileRemoval) {
-        var shouldRetry = false
-        runCatching {
-            cleanupBookDataLocally(removal.bookId)
-        }.onFailure { error ->
-            Timber.w(error, "Failed to clear local caches for pending external file ${removal.bookId}")
-        }
-
-        runCatching {
-            bookStore.deleteFilePermanently(listOf(removal.bookId))
-        }.onFailure { error ->
-            shouldRetry = true
-            Timber.w(error, "Failed to remove pending external file ${removal.bookId} from library")
-        }
-
-        removal.uriString?.let { uriString ->
-            runCatching {
-                bookImporter.deleteBookByUriString(uriString)
-            }.onFailure { error ->
-                shouldRetry = true
-                Timber.w(error, "Failed to delete pending external file copy for ${removal.bookId}")
-            }
-        }
-
-        if (!shouldRetry) {
-            clearPendingExternalFileRemovals(setOf(removal.bookId))
-        }
-    }
-
     private fun restoreReaderSessionIfNeeded() {
-        documents.restore(::pendingExternalFileRemovals)
+        documents.restore(externalDocuments::pending)
     }
 
     fun recoverSelectedEpubContent() = documents.recoverSelectedEpubContent()
@@ -1112,29 +1018,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             } finally {
                 _internalState.update { it.copy(isLoading = false) }
             }
-        }
-    }
-
-    internal fun trackExternalOpenForClose(
-        bookId: String,
-        importedCopyUriString: String?,
-        isTemporaryExternalIntent: Boolean
-    ) {
-        if (isTemporaryExternalIntent) {
-            temporaryExternalSessionBookId = bookId
-            if (importedCopyUriString != null) {
-                externalOpenedBookId = bookId
-                markPendingExternalFileRemoval(bookId, importedCopyUriString)
-            }
-            return
-        }
-
-        externalOpenedBookId = bookId
-        if (
-            importedCopyUriString != null &&
-            prefs.getString(KEY_EXTERNAL_FILE_BEHAVIOR, EXTERNAL_FILE_BEHAVIOR_ASK) == "DELETE"
-        ) {
-            markPendingExternalFileRemoval(bookId, importedCopyUriString)
         }
     }
 
@@ -1444,52 +1327,13 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         val closingBookId = _internalState.value.selectedBookId
         val closingUri = _internalState.value.run { selectedPdfUri ?: selectedEpubUri }
         val uriString = closingUri?.toString()
-        val isTemporaryExternalSession = closingBookId != null && closingBookId == temporaryExternalSessionBookId
         cloudFolderLogD(
             "event=reader_close_start operation=${cloudFolderOperationId("reader-close", closingBookId.orEmpty(), uriString.orEmpty())} " +
                 "correlation=${cloudFolderSyncCorrelationId("reader-close", closingBookId.orEmpty(), uriString.orEmpty())} " +
                 "book=${cloudFolderSafeId(closingBookId)} source=${cloudFolderSafeUri(closingUri)}",
         )
 
-        documents.close(temporary = isTemporaryExternalSession)
-
-        var removesExternalFileOnClose = false
-        if (closingBookId != null && (closingBookId == externalOpenedBookId || isTemporaryExternalSession)) {
-            val behavior = if (isTemporaryExternalSession) {
-                EXTERNAL_FILE_BEHAVIOR_TEMPORARY
-            } else {
-                prefs.getString(KEY_EXTERNAL_FILE_BEHAVIOR, EXTERNAL_FILE_BEHAVIOR_ASK) ?: EXTERNAL_FILE_BEHAVIOR_ASK
-            }
-            when (mobileExternalFileCloseAction(behavior, isTemporaryExternalSession)) {
-                MobileExternalFileCloseAction.PROMPT -> {
-                    _internalState.update { it.copy(showExternalFileSavePromptFor = closingBookId) }
-                }
-                MobileExternalFileCloseAction.DELETE -> {
-                    removesExternalFileOnClose = true
-                    if (behavior == EXTERNAL_FILE_BEHAVIOR_TEMPORARY) {
-                        val shouldDeleteImportedCopy = closingBookId == externalOpenedBookId
-                        if (shouldDeleteImportedCopy) {
-                            viewModelScope.launch {
-                                deletePendingExternalFileRemoval(PendingExternalFileRemoval(closingBookId, uriString))
-                                _temporaryExternalOpenFinished.send(Unit)
-                            }
-                        } else {
-                            viewModelScope.launch {
-                                _temporaryExternalOpenFinished.send(Unit)
-                            }
-                        }
-                    } else {
-                        deletePendingExternalFileRemoval(closingBookId, uriString)
-                    }
-                }
-                MobileExternalFileCloseAction.KEEP -> {
-                    clearPendingExternalFileRemovals(setOf(closingBookId))
-                }
-            }
-            externalOpenedBookId = null
-            temporaryExternalSessionBookId = null
-        }
-
+        val removesExternalFileOnClose = externalDocuments.close(closingBookId, uriString)
         if (uriString != null && !removesExternalFileOnClose) {
             viewModelScope.launch {
                 // Reader callbacks save position/bookmarks asynchronously.
@@ -1865,11 +1709,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     withContext(Dispatchers.Main.immediate) {
                         if (!request.finishImport()) return@withContext
                         if (isExternalIntent) {
-                            trackExternalOpenForClose(
-                                bookId = result.bookId,
-                                importedCopyUriString = result.internalUri.toString(),
-                                isTemporaryExternalIntent = false,
-                            )
+                            externalDocuments.imported(result.bookId, result.internalUri.toString())
                         }
                         openBook(ReaderOpenTarget(
                             result.internalUri, bookId = result.bookId, type = result.type,
@@ -1916,12 +1756,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     return@withContext
                 }
                 if (!request.finishImport()) return@withContext
-                val bookId = "temporary-${UUID.randomUUID()}"
-                trackExternalOpenForClose(
-                    bookId = bookId,
-                    importedCopyUriString = null,
-                    isTemporaryExternalIntent = true,
-                )
+                val bookId = externalDocuments.temporary()
                 openBook(ReaderOpenTarget(
                     uri = externalUri,
                     bookId = bookId,
@@ -2363,22 +2198,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun handleExternalFilePrompt(bookId: String, keep: Boolean, dontAskAgain: Boolean) {
-        if (dontAskAgain) {
-            val newBehavior = if (keep) "KEEP" else "DELETE"
-            setExternalFileBehavior(newBehavior)
-        }
-        if (keep) {
-            clearPendingExternalFileRemovals(setOf(bookId))
-        } else {
-            deletePendingExternalFileRemoval(bookId, null)
-        }
-        _internalState.update { it.copy(showExternalFileSavePromptFor = null) }
-    }
-    fun setExternalFileBehavior(behavior: String) {
-        prefs.edit { putString(KEY_EXTERNAL_FILE_BEHAVIOR, behavior) }
-        _internalState.update { it.copy(externalFileBehavior = behavior) }
-    }
+    fun handleExternalFilePrompt(bookId: String, keep: Boolean, dontAskAgain: Boolean) =
+        externalDocuments.answer(bookId, keep, dontAskAgain)
+
+    fun setExternalFileBehavior(behavior: String) = externalDocuments.setBehavior(behavior)
 
     fun setStartupBehavior(behavior: MobileStartupBehavior) {
         prefs.edit { putString(KEY_STARTUP_BEHAVIOR, behavior.persistedValue) }
@@ -2642,11 +2465,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         internal const val KEY_LAST_FOLDER_SCAN_TIME = "last_folder_scan_time"
         internal const val KEY_PINNED_HOME = "pinned_home_books"
         internal const val KEY_PINNED_LIBRARY = "pinned_library_books"
-        private const val KEY_EXTERNAL_FILE_BEHAVIOR = "external_file_behavior"
         private const val KEY_STARTUP_BEHAVIOR = "startup_behavior"
-        private const val EXTERNAL_FILE_BEHAVIOR_ASK = "ASK"
-        private const val EXTERNAL_FILE_BEHAVIOR_TEMPORARY = "TEMPORARY"
-        private const val KEY_PENDING_EXTERNAL_FILE_REMOVALS = "pending_external_file_removals"
         private const val KEY_USE_STRICT_FILE_FILTER = "use_strict_file_filter"
         private const val KEY_USE_PDF_FILE_NAME_AS_DISPLAY_NAME = "use_pdf_file_name_as_display_name"
         private const val KEY_SCREEN_CAPTURE_PROTECTION = "screen_capture_protection_enabled"

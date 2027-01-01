@@ -590,20 +590,22 @@ class MainViewModelTest {
         every { mockPrefs.getString("last_open_book_id", null) } returns "external-book"
         every { mockPrefs.getString("last_open_file_type", null) } returns FileType.EPUB.name
 
+        coEvery {
+            anyConstructed<RecentFilesRepository>().retireExternalCopy("external-book", pendingUri)
+        } returns true
         val restored = TestMainViewModel(mockApplication)
         try {
             advanceUntilIdle()
             coVerify(timeout = 1_000) {
-                anyConstructed<RecentFilesRepository>().deleteFilePermanently(listOf("external-book"))
+                anyConstructed<RecentFilesRepository>().retireExternalCopy("external-book", pendingUri)
             }
-
-            coVerify {
+            coVerify(exactly = 0) {
+                anyConstructed<RecentFilesRepository>().deleteFilePermanently(listOf("external-book"))
                 anyConstructed<BookImporter>().deleteBookByUriString(pendingUri)
             }
-            assertEquals(listOf("external-book"), restored.locallyCleanedBookIds)
             verify(atLeast = 1) { mockEditor.remove("last_open_book_id") }
             verify(atLeast = 1) { mockEditor.remove("last_open_file_type") }
-            verify { mockEditor.remove("pending_external_file_removals") }
+            verify(timeout = 1_500) { mockEditor.remove("pending_external_file_removals") }
         } finally {
             restored.clearForTest()
         }
@@ -788,6 +790,7 @@ class MainViewModelTest {
 
         assertEquals(null, viewModel.uiState.value.showExternalFileSavePromptFor)
         coVerify(exactly = 0) { anyConstructed<RecentFilesRepository>().deleteFilePermanently(listOf(selected.selectedBookId!!)) }
+        coVerify(exactly = 0) { anyConstructed<RecentFilesRepository>().retireExternalCopy(any(), any()) }
         coVerify(exactly = 0) { anyConstructed<BookImporter>().deleteBookByUriString("content://external/temp.pdf") }
         assertEquals(Unit, finishEvent.await())
     }

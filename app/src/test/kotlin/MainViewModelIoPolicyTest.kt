@@ -10,7 +10,7 @@ class MainViewModelIoPolicyTest {
     fun `saveOriginalPdf copies bytes on IO dispatcher`() {
         val source = readMainViewModelSource()
         val functionBody = source.substringAfter("fun saveOriginalPdf(sourceUri: Uri, destUri: Uri)")
-            .substringBefore("internal fun trackExternalOpenForClose")
+            .substringBefore("internal val annotationExports")
 
         assertTrue(functionBody.contains("withContext(Dispatchers.IO)"))
         val io = functionBody.substringAfter("withContext(Dispatchers.IO)")
