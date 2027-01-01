@@ -1,5 +1,7 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,6 +23,10 @@ internal class EpubReturnVisit {
 
     fun marker(history: ReaderJumpHistory, pageCount: Int): ReaderLocator? =
         if (active == history) history.sliderReturn(false, pageCount) else null
+
+    fun markerState(history: ReaderJumpHistory, count: () -> Int) = derivedStateOf(structuralEqualityPolicy()) {
+        marker(history, count())
+    }
 
     fun preview(target: ReaderLocator): EpubOverviewReturn? = images[target]
 

@@ -1,5 +1,11 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.structuralEqualityPolicy
+
+// The first page enables a control. Refining a positive estimate does not change readiness.
+internal fun hasPages(count: () -> Int) = derivedStateOf(structuralEqualityPolicy()) { count() > 0 }
+
 internal const val TAG_EPUB_PAGINATED_OPEN_DIAG = "EpubPaginatedOpenDiag"
 
 internal enum class PageWait { RESTORING, COUNTING, NONE }

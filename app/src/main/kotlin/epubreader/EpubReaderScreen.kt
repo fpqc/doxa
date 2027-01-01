@@ -571,7 +571,8 @@ internal fun EpubReaderHost(
     val bookmarkIndex = remember(annotations, paginator) {
         EpubBookmarkIndex(annotations, (paginator as? BookPaginator)?.bookmarkStarts, viewport.spreads())
     }
-    LaunchedEffect(bookmarkIndex, bookmarkIndex.bookmarks, viewport.totalBookPageCount() > 0) {
+    val bookmarkPagesReady by remember(paginatorState) { hasPages { (paginator as? BookPaginator)?.totalPageCount ?: 0 } }
+    LaunchedEffect(bookmarkIndex, bookmarkIndex.bookmarks, bookmarkPagesReady) {
         val book = paginator as? BookPaginator ?: return@LaunchedEffect
         if (book.totalPageCount > 0) {
             bookmarkIndex.resolve(
@@ -616,10 +617,10 @@ internal fun EpubReaderHost(
         (paginator as? BookPaginator)?.preparingPageCounts == true
     ) else PageWait.NONE
     val footerReady = pageWaitState.showFooter((paginator as? BookPaginator)?.hasFinalPageCounts == true)
-    val isEpubSliderReady = when {
-        isNativeVerticalMode -> nativeVerticalTotalPages > 0
-        else -> pageWaitState == PageWait.NONE && paginatedPagerState.pageCount > 0
+    val sliderHasPages by remember(isNativeVerticalMode, nativeVerticalTotalPagesState, paginatedPagerState) {
+        hasPages { if (isNativeVerticalMode) nativeVerticalTotalPages else paginatedPagerState.pageCount }
     }
+    val isEpubSliderReady = sliderHasPages && pageWaitState == PageWait.NONE
     // The modal formatting drawer covers the overview without changing its geometry.
     val pageOverviewOpen = currentRenderMode == RenderMode.PAGINATED && showBars
     val visit = rememberEpubOverviewVisit(
@@ -1038,7 +1039,6 @@ internal fun EpubReaderHost(
         pagerState = paginatedPagerState,
         ttsChapterIndex = activeSpeechSource(),
         isTwoPageSpread = isTwoPageSpread,
-        totalBookPageCount = viewport.totalBookPageCount(),
     )
 
     val narration = rememberEpubNarration(
@@ -1114,8 +1114,11 @@ internal fun EpubReaderHost(
 
     val bookmarkLimit = overviewBookmarkLimit(configuration.smallestScreenWidthDp)
     val epubJumpHistory = jumpTrail.history
-    val historyReturn = visit.historyVisit.marker(epubJumpHistory,
-        if (isNativeVerticalMode) nativeVerticalTotalPages else viewport.totalBookPageCount())
+    val historyReturn by remember(visit.historyVisit, epubJumpHistory, isNativeVerticalMode, layoutSession, nativeVerticalTotalPagesState) {
+        visit.historyVisit.markerState(epubJumpHistory) {
+            if (isNativeVerticalMode) nativeVerticalTotalPages else (paginator as? BookPaginator)?.totalPageCount ?: 0
+        }
+    }
     // Wait for the jump itself before expiring on the next full-size turn (including playback).
     LaunchedEffect(historyReturn, epubJumpHistory, pageOverviewOpen, isNativeVerticalMode, visit.historyVisit) {
         if (historyReturn == null || pageOverviewOpen || isNativeVerticalMode) return@LaunchedEffect

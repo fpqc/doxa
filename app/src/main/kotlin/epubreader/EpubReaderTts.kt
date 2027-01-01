@@ -32,7 +32,6 @@ import androidx.core.content.edit
 import androidx.media3.common.util.UnstableApi
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
-import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
 import io.github.fpqc.doxa.paginatedreader.IPaginator
 import io.github.fpqc.doxa.tts.TtsController
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
@@ -118,7 +117,6 @@ fun TtsHighlightHandler(
     pagerState: PagerState,
     ttsChapterIndex: Int?,
     isTwoPageSpread: Boolean = false,
-    totalBookPageCount: Int = 0,
 ) {
     LaunchedEffect(follow, ttsState.sourceCfi, ttsState.startOffsetInSource, paginator, ttsChapterIndex, ttsState.chapterIndex) {
         if (!follow || currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
@@ -130,17 +128,19 @@ fun TtsHighlightHandler(
         if (!speechMatchesChapter(ttsState.chapterIndex, chapterIdx)) return@LaunchedEffect
         val pag = paginator ?: return@LaunchedEffect
 
-        val targetPage = pag.findPageForCfiAndOffset(chapterIdx, cfi, offset)
+        val targetPagerPage = pag.speechTargetSpread(chapterIdx, cfi, offset, isTwoPageSpread)
 
-        if (targetPage != null) {
-            // In split view the pager speaks spreads: follow only when the
-            // target book page is outside the visible spread.
-            val targetPagerPage = (pag as? BookPaginator)?.spreads
-                ?.bookPageToSpread(targetPage, totalBookPageCount, isTwoPageSpread) ?: targetPage
+        if (targetPagerPage != null) {
             val isVisible = pagerState.currentPage == targetPagerPage
             if (!isVisible && !manualSpeechTurnActive() && beforeFollow(targetPagerPage)) {
                 pagerState.scrollToPage(targetPagerPage)
             }
         }
     }
+}
+
+// Count estimates can change between composition and lookup. Resolve both against the live book.
+internal fun IPaginator.speechTargetSpread(chapter: Int, cfi: String, offset: Int, paired: Boolean): Int? {
+    val page = findPageForCfiAndOffset(chapter, cfi, offset) ?: return null
+    return if (this is BookPaginator) spreads.bookPageToSpread(page, totalPageCount, paired) else page
 }
