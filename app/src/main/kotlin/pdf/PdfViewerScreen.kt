@@ -950,27 +950,7 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    val currentAnnotations by rememberUpdatedState(allAnnotations)
-    val currentTextBoxes by rememberUpdatedState(textBoxesSnapshot)
-    val currentHighlights by rememberUpdatedState(userHighlightsSnapshot)
-    val currentAnnotationSession by rememberUpdatedState(annotationSession)
-    val currentBookmarks by rememberUpdatedState(bookmarks)
-    val currentTotalPages by rememberUpdatedState(totalDisplayPages)
-    val currentDisplayMode by rememberUpdatedState(displayMode)
-    val currentSpreadSettings by rememberUpdatedState(pdfSpreadSettings)
-    val currentPageState by rememberUpdatedState(currentPage)
-    val currentPendingPage by rememberUpdatedState(pendingRestorePage)
-    val currentIsDocumentReady by rememberUpdatedState(isDocumentReady)
-    val currentInitialScrollDone by rememberUpdatedState(initialScrollDone)
-    val currentPdfUri by rememberUpdatedState(effectivePdfUri)
     val currentVisibleAllAnnotations by rememberUpdatedState(visibleAllAnnotations)
-    val currentRichTextController by rememberUpdatedState(richTextController)
-    // The persistence instance (and with it, its mutex and last-saved hashes)
-    // must survive the lifetime of a document: re-creating it on each
-    // recomposition reset the hashes and let concurrent saves interleave.
-    // Keep the callbacks out of the remember keys and delegate to the latest.
-    val currentOnBookmarksChanged by rememberUpdatedState(onBookmarksChanged)
-    val currentOnSavePosition by rememberUpdatedState(onSavePosition)
 
     val diagPaneContext = "pane=${surfaceState.paneBookId ?: "solo"} session=${surfaceState.paneSessionId} " +
         "focused=$isPaneFocused ownsGlobals=$ownsPaneGlobals"
@@ -988,94 +968,54 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    val readerPersistence = remember(
-        currentBookId,
-        annotationRepository,
-        textBoxRepository,
-        highlightRepository,
-    ) {
-        PdfReaderPersistence(
-            annotationRepository = annotationRepository,
-            textBoxRepository = textBoxRepository,
-            highlightRepository = highlightRepository,
-            onBookmarksChanged = { json -> currentOnBookmarksChanged(json) },
-            onSavePosition = { id, uri, page, total, progress -> currentOnSavePosition(id, uri, page, total, progress) },
-            onSidecarsCommitted = viewModel::onPdfSidecarsCommitted
+    // A late write may finish after a tab switch. Give each document its own latest snapshot,
+    // persistence mutex and callbacks, even when both documents use the same file URI.
+    val saveBookId = currentBookId
+    val saves = key(saveBookId, effectivePdfUri) {
+        val latest = rememberUpdatedState(
+            PdfReaderSaveSnapshot(
+                bookId = saveBookId,
+                annotationSession = annotationSession,
+                isDocumentReady = isDocumentReady,
+                initialRestorationComplete = initialScrollDone,
+                pdfUri = effectivePdfUri,
+                annotations = allAnnotations,
+                textBoxes = textBoxesSnapshot,
+                highlights = userHighlightsSnapshot,
+                bookmarks = bookmarks,
+                totalPages = totalDisplayPages,
+                currentPage = currentPage,
+                pendingRestorePage = pendingRestorePage,
+                displayMode = displayMode,
+                spreadSettings = pdfSpreadSettings,
+            )
         )
-    }
-
-    val saveAllData = remember(currentBookId, readerPersistence) {
-        { force: Boolean ->
-            val bookIdSnapshot = currentBookId
-            val annotationSessionSnapshot = currentAnnotationSession
-            // saveAllData is remembered for the life of a document. Read these changing
-            // values through rememberUpdatedState so a pause never saves the initial
-            // restoration target after the reader has moved on.
-            val isDocumentReadySnapshot = currentIsDocumentReady
-            val initialScrollDoneSnapshot = currentInitialScrollDone
-            val pdfUriSnapshot = currentPdfUri
-            val annotsSnapshot = currentAnnotations
-            val boxesSnapshot = currentTextBoxes
-            val highlightsSnapshot = currentHighlights
-            val bookmarksSnapshot = currentBookmarks
-            val totalPagesSnapshot = currentTotalPages
-            val modeSnapshot = currentDisplayMode
-            val spreadSnapshot = currentSpreadSettings
-            val currentPageSnapshot = currentPageState
-            val pendingPageSnapshot = currentPendingPage
-            viewModel.viewModelScope.launch {
-                readerPersistence.save(
-                    snapshot = PdfReaderSaveSnapshot(
-                        bookId = bookIdSnapshot,
-                        annotationSession = annotationSessionSnapshot,
-                        isDocumentReady = isDocumentReadySnapshot,
-                        initialRestorationComplete = initialScrollDoneSnapshot,
-                        pdfUri = pdfUriSnapshot,
-                        annotations = annotsSnapshot,
-                        textBoxes = boxesSnapshot,
-                        highlights = highlightsSnapshot,
-                        bookmarks = bookmarksSnapshot,
-                        totalPages = totalPagesSnapshot,
-                        currentPage = currentPageSnapshot,
-                        pendingRestorePage = pendingPageSnapshot,
-                        displayMode = modeSnapshot,
-                        spreadSettings = spreadSnapshot,
-                    ),
-                    force = force
-                )
-            }
+        val savePosition by rememberUpdatedState(onSavePosition)
+        val persistence = remember(annotationRepository, textBoxRepository, highlightRepository) {
+            PdfReaderPersistence(
+                annotationRepository = annotationRepository,
+                textBoxRepository = textBoxRepository,
+                highlightRepository = highlightRepository,
+                onBookmarksChanged = { json ->
+                    if (saveBookId != null) viewModel.saveBookmarks(saveBookId, json, effectivePdfUri)
+                },
+                onSavePosition = { id, uri, page, total, progress -> savePosition(id, uri, page, total, progress) },
+                onSidecarsCommitted = viewModel::onPdfSidecarsCommitted,
+            )
+        }
+        remember(persistence, richTextController) {
+            PdfDocumentSaves(viewModel.viewModelScope, latest, persistence, richTextController)
         }
     }
-
-    val persistInkAnnotationsNow = remember(currentBookId, readerPersistence) {
-        { annotationsSnapshot: Map<Int, List<PdfAnnotation>>, deletedAnnotations: Collection<PdfAnnotation>, reason: String ->
-            val bookIdSnapshot = currentBookId
-            val annotationSessionSnapshot = currentAnnotationSession
-            viewModel.viewModelScope.launch {
-                readerPersistence.persistInk(
-                    bookId = bookIdSnapshot,
-                    annotationSession = annotationSessionSnapshot,
-                    annotations = annotationsSnapshot,
-                    deletedAnnotations = deletedAnnotations,
-                    reason = reason
-                )
-            }
-        }
-    }
+    val latestSaves by rememberUpdatedState(saves)
+    val readerPersistence = saves.persistence
+    val saveAllData = saves::save
+    val persistInkAnnotationsNow = saves::persistInk
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
-                val shouldSave = initialScrollDone || (currentPageState != 0)
-
-                if (shouldSave) {
-                    viewModel.viewModelScope.launch {
-                        currentRichTextController?.let {
-                            withContext(NonCancellable) { it.saveImmediate() }
-                        }
-                        saveAllData(true).join()
-                    }
-                } else {
+                if (latestSaves.flushIfSettled() == null) {
                     Timber.tag("PdfPositionDebug").w("Lifecycle $event triggered: skipping save (initial settling).")
                 }
             }
@@ -1087,6 +1027,7 @@ private fun PdfViewerScreenContent(
     }
 
     LaunchedEffect(
+        saves,
         allAnnotations,
         textBoxesSnapshot,
         userHighlightsSnapshot,
@@ -3254,12 +3195,7 @@ private fun PdfViewerScreenContent(
                 // Header close/replacement removes the composition without
                 // dispatching an Android lifecycle event. Flush this pane's
                 // latest session before releasing its renderer resources.
-                viewModel.viewModelScope.launch {
-                    currentRichTextController?.let {
-                        withContext(NonCancellable) { it.saveImmediate() }
-                    }
-                    saveAllData(true).join()
-                }
+                latestSaves.flush()
             }
             if (!isSplitPane) {
                 ttsController.stop()
