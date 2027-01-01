@@ -298,7 +298,7 @@ class SuspendingAndroidBlockMeasurementProvider(
                 // marker area reserved, so their line breaks must be chosen with the same
                 // narrowed width or fragments re-wrap taller than budgeted.
                 val textConstraints = if (child is ListItemBlock) {
-                    val markerWidthPx = with(density) { 32.dp.toPx() }.toInt()
+                    val markerWidthPx = with(density) { NATIVE_LIST_MARKER_AREA_WIDTH_DP.dp.roundToPx() }
                     contentConstraints.copy(
                         maxWidth = (contentConstraints.maxWidth - markerWidthPx).coerceAtLeast(0)
                     )
@@ -778,7 +778,7 @@ internal suspend fun measureBlockHeight(
             height + centeredTextSafetyPaddingPx(quoteStyle, density, includeCenteredTextSafetyPadding)
         }
         is ListItemBlock -> {
-            val markerWidthPx = with(density) { 32.dp.toPx() }.toInt()
+            val markerWidthPx = with(density) { NATIVE_LIST_MARKER_AREA_WIDTH_DP.dp.roundToPx() }
             val textConstraints = adjustedConstraints.copy(
                 maxWidth = (adjustedConstraints.maxWidth - markerWidthPx).coerceAtLeast(0)
             )
