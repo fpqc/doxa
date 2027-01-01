@@ -719,6 +719,7 @@ class MainViewModelTest {
                 runCurrent()
                 assertEquals(it + 1, attempts)
             }
+            verify(exactly = 0) { resolver.query(uri, null, null, null, null) }
         } finally {
             reader.clearForTest()
         }

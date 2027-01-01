@@ -3377,33 +3377,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             applyTabState(admission.open(tabKind, bookId) ?: return showTabLimit())
         }
 
-        if (uri.scheme != "opds-pse") {
-            try {
-                if (uri.scheme == "file") {
-                    uri.path?.let {
-                        val file = File(it)
-                        val size = file.length()
-                        val name = file.name
-                        Timber.tag("FileOpenPerf").d("[$bookId] File details | name=$name | size=${size} bytes | sizeMB=${size / (1024.0 * 1024)}")
-                    }
-                } else {
-                    val cursor = appContext.contentResolver.query(uri, null, null, null, null)
-                    cursor?.use {
-                        if (it.moveToFirst()) {
-                            val sizeIndex = it.getColumnIndex(OpenableColumns.SIZE)
-                            val nameIndex = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                            val size = if (sizeIndex != -1) it.getLong(sizeIndex) else -1L
-                            val name = if (nameIndex != -1) it.getString(nameIndex) else "unknown"
-                            Timber.tag("FileOpenPerf")
-                                .d("[$bookId] File details | name=$name | size=${size} bytes | sizeMB=${size / (1024.0 * 1024)}")
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                Timber.tag("FileOpenPerf").e(e, "[$bookId] Failed to get file details")
-            }
-        }
-
         viewModelScope.launch {
             val request = _internalState.updateAndGet { state ->
                 startReaderSession(state, bookId, type).copy(
