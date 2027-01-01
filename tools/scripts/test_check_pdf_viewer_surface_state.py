@@ -52,6 +52,17 @@ class PdfSurfaceTest(unittest.TestCase):
                 viewer.with_name("PdfViewerOverlays.kt").write_text(overlay, encoding="utf-8")
             return subprocess.run([sys.executable, str(copy)], text=True, capture_output=True)
 
+    def test_forwarding_preserves_the_input_delegate_kind(self):
+        content = """private class PdfViewerScreenContentInputs(
+    val snapshot: PdfViewerMutableValue<List<PdfAnnotation>?>,
+)
+"""
+        source = SOURCE.replace("pdfViewerMutableValue({ snapshot }, { snapshot = it })", "inputs.snapshot")
+        forwarded = self.check_source(content + source)
+        self.assertEqual(0, forwarded.returncode, forwarded.stderr)
+        unwrapped = self.check_source(content.replace("PdfViewerMutableValue", "List") + source)
+        self.assertNotEqual(0, unwrapped.returncode)
+
     def test_state_handles_and_wrapped_selection(self):
         result = self.check_source(SOURCE)
         self.assertEqual(0, result.returncode, result.stderr)

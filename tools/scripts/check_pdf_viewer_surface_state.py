@@ -73,6 +73,8 @@ def declared_kind(type_name: str) -> str:
 
 def assignment_kind(rhs: str, field_kind: str) -> str:
     rhs = rhs.strip()
+    if rhs.startswith("inputs.") and rhs[7:] in MUTABLE_INPUTS:
+        return "mutable"
     if rhs.startswith("pdfViewerMutableValue("):
         return "mutable"
     if any(rhs.startswith(wrapper) for wrapper in WRAPPER_TYPES):
@@ -97,7 +99,10 @@ def fail(messages: list[str]) -> None:
 if not SOURCE.is_file():
     fail([f"source file not found: {SOURCE}"])
 
-lines = SOURCE.read_text(encoding="utf-8").splitlines()
+source = SOURCE.read_text(encoding="utf-8")
+lines = source.splitlines()
+content_inputs = source.partition("class PdfViewerScreenContentInputs(")[2].split("\n)", 1)[0]
+MUTABLE_INPUTS = set(re.findall(r"val (\w+): PdfViewerMutableValue<", content_inputs))
 try:
     class_start = next(
         index

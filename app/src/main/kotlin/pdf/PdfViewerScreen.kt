@@ -352,7 +352,6 @@ import io.github.fpqc.doxa.shared.ui.SharedPdfAndroidAnnotationDock
 import io.github.fpqc.doxa.shared.pdf.SharedPdfInkToolMapping
 import io.github.fpqc.doxa.shouldRenderReaderSlider
 import io.github.fpqc.doxa.tts.ReaderTtsOverlaySize
-import io.github.fpqc.doxa.tts.SpeakerSamplePlayer
 import io.github.fpqc.doxa.tts.TtsController
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
 import io.github.fpqc.doxa.tts.loadReaderTtsOverlaySize
@@ -765,89 +764,24 @@ private fun PdfViewerScreenContent(
     surfaceState: PdfViewerSurfaceState,
     inputs: PdfViewerScreenContentInputs,
 ) {
-    val activeTheme = inputs.activeTheme
-    val annotationSettingsRepo = inputs.annotationSettingsRepo
-    var backgroundIndexingProgress by inputs.backgroundIndexingProgress
-    val bottomTools = inputs.bottomTools
-    val bubbleZoomDownloadProgress = inputs.bubbleZoomDownloadProgress
     val context = inputs.context
-    val coroutineScope = inputs.coroutineScope
-    var currentActiveOffset by inputs.currentActiveOffset
     var currentActiveScale by inputs.currentActiveScale
-    var currentThemeId by inputs.currentThemeId
-    val customFonts = inputs.customFonts
-    var customThemes by inputs.customThemes
     var displayMode by inputs.displayMode
     val documentCache = inputs.documentCache
-    val drawerState = inputs.drawerState
-    var excludeImages by inputs.excludeImages
-    var reverseColorMode by inputs.reverseColorMode
-    val focusManager = inputs.focusManager
-    val focusRequester = inputs.focusRequester
-    var globalTextureTransparency by inputs.globalTextureTransparency
-    val hiddenTools = inputs.hiddenTools
-    val initialBookmarksJson = inputs.initialBookmarksJson
-    var isBackgroundIndexing by inputs.isBackgroundIndexing
-    val isOss = inputs.isOss
     val isPaneFocused = inputs.isPaneFocused
-    var isPasswordError by inputs.isPasswordError
-    val isPdfDarkMode = inputs.isPdfDarkMode
-    var isScrollLocked by inputs.isScrollLocked
     val isSplitPane = inputs.isSplitPane
     val keyboardController = inputs.keyboardController
-    var lockedState by inputs.lockedState
-    val onBookmarksChanged = inputs.onBookmarksChanged
-    val onNavigateBack = inputs.onNavigateBack
-    val onOpenSplit = inputs.onOpenSplit
-    val onSavePosition = inputs.onSavePosition
-    val onUpdateBottomTools = inputs.onUpdateBottomTools
-    val onUpdateHiddenTools = inputs.onUpdateHiddenTools
-    val onUpdateToolOrder = inputs.onUpdateToolOrder
     val ownsPaneGlobals = inputs.ownsPaneGlobals
     var pageAspectRatios by inputs.pageAspectRatios
-    var pdfFirstPageStandaloneInSpread by inputs.pdfFirstPageStandaloneInSpread
-    var pdfPageSpreadMode by inputs.pdfPageSpreadMode
-    val pdfUri = inputs.pdfUri
-    var pendingRestorePage by inputs.pendingRestorePage
-    var rightToLeftPagination by inputs.rightToLeftPagination
-    var screenOrientationMode by inputs.screenOrientationMode
-    var searchHighlightMode by inputs.searchHighlightMode
     var showBars by inputs.showBars
-    var showCustomizeToolsSheet by inputs.showCustomizeToolsSheet
-    var showPageNumberOverlay by inputs.showPageNumberOverlay
-    var showPasswordDialog by inputs.showPasswordDialog
-    var showScreenOrientationSheet by inputs.showScreenOrientationSheet
-    var showThemePanel by inputs.showThemePanel
-    var showTopTabStrip by inputs.showTopTabStrip
-    var isTopToolbarEnabled by inputs.isTopToolbarEnabled
     var isBottomToolbarEnabled by inputs.isBottomToolbarEnabled
-    var showVerticalPageGap by inputs.showVerticalPageGap
-    var showVisualOptionsSheet by inputs.showVisualOptionsSheet
-    var systemUiMode by inputs.systemUiMode
-    val tabStateMap = inputs.tabStateMap
-    var tapToNavigateEnabled by inputs.tapToNavigateEnabled
-    var pageTurnAnimationEnabled by inputs.pageTurnAnimationEnabled
-    val toolOrder = inputs.toolOrder
-    val toolSettings = inputs.toolSettings
     val ttsController = inputs.ttsController
-    val uiState = inputs.uiState
     val viewModel = inputs.viewModel
-
     val selectedBookIdForPane = surfaceState.selectedBookIdForPane
     val effectivePdfUri = surfaceState.effectivePdfUri
     var currentBookId by surfaceState.currentBookId
     val bookId = surfaceState.bookId
-    var initialScrollDone by surfaceState.initialScrollDone
-    var isMusicianMode by surfaceState.isMusicianMode
-    var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
-    var showTtsReplacementsSheet by surfaceState.showTtsReplacementsSheet
-    var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
-    var useOnlineDictionary by surfaceState.useOnlineDictionary
-    var selectedDictPackage by surfaceState.selectedDictPackage
-    var selectedTranslatePackage by surfaceState.selectedTranslatePackage
-    var selectedSearchPackage by surfaceState.selectedSearchPackage
     var paginationDraggingBoxId by surfaceState.paginationDraggingBoxId
-    var bookmarks by surfaceState.bookmarks
     var isEditMode by surfaceState.isEditMode
     // Keep all chrome visibility derived from the state this composable observes. The setup
     // sibling also computes this value for system UI effects, but its plain bridge snapshot can
@@ -855,31 +789,22 @@ private fun PdfViewerScreenContent(
     val showStandardBars = showBars && !isEditMode
     val showBottomBar = showStandardBars && isBottomToolbarEnabled
     val searchState = surfaceState.searchState
-    val annotationRepository = surfaceState.annotationRepository
-    val textBoxRepository = surfaceState.textBoxRepository
-    val highlightRepository = surfaceState.highlightRepository
     var allAnnotations by surfaceState.allAnnotations
     var annotationSession by surfaceState.annotationSession
     val richTextController = surfaceState.richTextController
     var pdfDocument by surfaceState.pdfDocument
-    var totalPages by surfaceState.totalPages
-    var currentPageScale by surfaceState.currentPageScale
     val textBoxes = surfaceState.textBoxes
-    var selectedTextBoxId by surfaceState.selectedTextBoxId
     val userHighlights = surfaceState.userHighlights
     var virtualPages by surfaceState.virtualPages
     var pageLayoutMutationVersion by surfaceState.pageLayoutMutationVersion
     val totalDisplayPages = surfaceState.totalDisplayPages
-    val pdfSpreadSettings = surfaceState.pdfSpreadSettings
     val pagerState = surfaceState.pagerState
     val paginationPagerPageForDisplayPage = surfaceState.paginationPagerPageForDisplayPage
     val animatePaginationToDisplayPage = surfaceState.animatePaginationToDisplayPage
     val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
     val currentPage = surfaceState.currentPage
-    var isDocumentReady by surfaceState.isDocumentReady
-    val navigateToPdfPage = surfaceState.navigateToPdfPage
-    val lifecycleOwner = surfaceState.lifecycleOwner
 
+    bindPaneInputs(surfaceState, inputs)
     val sidecarsReadyForCurrentBook = annotationSession.canUseFor(currentBookId)
     val textBoxesSnapshot by remember { derivedStateOf { textBoxes.toList() } }
     val userHighlightsSnapshot by remember { derivedStateOf { userHighlights.toList() } }
@@ -919,6 +844,199 @@ private fun PdfViewerScreenContent(
             }
         }
     }
+
+    val saves = rememberPdfPaneSaves(surfaceState, inputs, textBoxesSnapshot, userHighlightsSnapshot, sidecarsReadyForCurrentBook)
+    val allAnnotationsProvider = remember { { currentVisibleAllAnnotations } }
+    val outline = remember { mutableStateOf<List<TocEntry>>(emptyList()) }
+    var flatTableOfContents by outline
+    var showAllTextHighlights by remember { mutableStateOf(false) }
+    val loading = remember(effectivePdfUri, selectedBookIdForPane) { mutableStateOf(true) }
+    var isLoadingDocument by loading
+
+    val displayPageRatios = remember { PdfDisplayRatios({ pageAspectRatios }, { virtualPages }) }
+
+    LaunchedEffect(richTextController) {
+        richTextController?.load()
+    }
+    LaunchedEffect(richTextController, keyboardController) {
+        richTextController?.setKeyboardController(keyboardController)
+    }
+    LaunchedEffect(richTextController?.cursorPageIndex, isEditMode) {
+        val controller = richTextController ?: return@LaunchedEffect
+        val targetPage = controller.cursorPageIndex
+
+        if (isEditMode && targetPage >= 0 && targetPage < totalDisplayPages) {
+
+            if (displayMode == DisplayMode.PAGINATION) {
+                if (currentPaginationDisplayPage() != targetPage) {
+                    Timber.tag("CursorNav").d("Cursor moved to Page $targetPage. Auto-paging.")
+                    animatePaginationToDisplayPage(targetPage)
+                }
+            }
+        }
+    }
+
+    Timber.d("Derived currentPage recomposed. New value: $currentPage (Mode: $displayMode)")
+
+    PdfHighlightActions(surfaceState, inputs)
+
+    PdfPageEdits(surfaceState, inputs, saves, currentBookId)
+
+    PdfTextBoxActions(surfaceState, inputs, displayPageRatios)
+
+    PdfVirtualPageMaintenance(surfaceState, inputs)
+
+    PdfRestoreDisplayPosition(surfaceState, inputs)
+
+    PdfRestorePageLayout(surfaceState, inputs)
+
+    PdfBookmarks(surfaceState, inputs, outline)
+
+    val reflowInfo by viewModel.reflowWorkInfo.collectAsStateWithLifecycle(initialValue = null)
+
+    val isReflowingThisBook by remember(reflowInfo, bookId) {
+        derivedStateOf {
+            reflowInfo?.tags?.contains("book_$bookId") == true &&
+                    (reflowInfo?.state == WorkInfo.State.RUNNING || reflowInfo?.state == WorkInfo.State.ENQUEUED)
+        }
+    }
+
+    val reflowProgressValue by remember(reflowInfo, isReflowingThisBook) {
+        derivedStateOf {
+            if (isReflowingThisBook) {
+                reflowInfo?.progress?.getFloat(ReflowWorker.KEY_PROGRESS, 0f) ?: 0f
+            } else 0f
+        }
+    }
+
+    PdfLoadAnnotations(surfaceState, saves.persistence)
+
+    PdfRepairHighlightBounds(surfaceState, userHighlightsSnapshot, sidecarsReadyForCurrentBook)
+
+    PdfExportActions(surfaceState, inputs, sidecarsReadyForCurrentBook, visibleAllAnnotations, visibleTextBoxes, visibleUserHighlights)
+    var isPageSliderVisible by rememberReaderSliderVisibility(context)
+    val pageScrub = surfaceState.pageScrub
+    DisposableEffect(bookId, pdfDocument, displayMode, pagerState, totalDisplayPages, pageLayoutMutationVersion) {
+        onDispose { pageScrub.cancel() }
+    }
+    val pdfSliderChromeVisible = shouldRenderReaderSlider(
+        isToggledOn = isPageSliderVisible,
+        isBottomChromeVisible = showBottomBar,
+        isSearchActive = searchState.isSearchActive
+    )
+
+    LaunchedEffect(bookId, pdfDocument, displayMode, pagerState, totalDisplayPages, pageLayoutMutationVersion, isPageSliderVisible) {
+        if (isPageSliderVisible) {
+            pageScrub.sync(readerSliderBookmarkPosition(currentPage).currentPage)
+        }
+    }
+
+    val speechAdvance = key(saves) {
+        rememberPdfSpeechContinuation(surfaceState, inputs, surfaceState::displayPageToPdfPage, surfaceState::pdfPageToDisplayPage)
+    }
+    LaunchedEffect(isPageSliderVisible, pdfSliderChromeVisible, currentPage) {
+        if (isPageSliderVisible && !pdfSliderChromeVisible) {
+            pageScrub.sync(readerSliderBookmarkPosition(currentPage).currentPage)
+        }
+    }
+
+    PdfOpenDocument(surfaceState, inputs, outline, loading)
+
+    PdfSpeechPageChanges(surfaceState, inputs, speechAdvance)
+    PdfPageZoomEffects(surfaceState, inputs, diagPaneContext)
+    val latestSaves by rememberUpdatedState(saves)
+    DisposableEffect(Unit) {
+        onDispose {
+            Timber.d("DisposableEffect: Screen disposing. Releasing document cache.")
+            if (isSplitPane) {
+                // Header close/replacement removes the composition without
+                // dispatching an Android lifecycle event. Flush this pane's
+                // latest session before releasing its renderer resources.
+                latestSaves.flush()
+            }
+            if (!isSplitPane) {
+                ttsController.stop()
+                PdfBitmapPool.clear()
+                PdfThumbnailCache.clear()
+            }
+            // Published documents belong to the cache. The opener closes unpublished documents.
+            pdfDocument = null
+            documentCache.dispose()
+        }
+    }
+
+    PdfSearchIndexing(surfaceState, inputs)
+
+    PdfSearchResults(surfaceState, inputs, surfaceState::pdfPageToDisplayPage)
+
+    val paginationDraggingOriginPage = remember(paginationDraggingBoxId, textBoxes) {
+        if (paginationDraggingBoxId == null) null
+        else textBoxes.find { it.id == paginationDraggingBoxId }?.pageIndex
+    }
+
+    val dynamicBeyondViewportPageCount = remember(
+        paginationDraggingOriginPage,
+        currentPaginationDisplayPage()
+    ) {
+        if (paginationDraggingOriginPage != null) {
+            val originPagerPage = paginationPagerPageForDisplayPage(paginationDraggingOriginPage)
+            val distance = abs(pagerState.currentPage - originPagerPage)
+            (distance + 1).coerceAtLeast(1)
+        } else {
+            1
+        }
+    }
+
+    surfaceState.isPageSliderVisible = pdfViewerMutableValue({ isPageSliderVisible }, { isPageSliderVisible = it })
+    surfaceState.isLoadingDocument = pdfViewerMutableValue({ isLoadingDocument }, { isLoadingDocument = it })
+    surfaceState.showAllTextHighlights = pdfViewerMutableValue({ showAllTextHighlights }, { showAllTextHighlights = it })
+    surfaceState.pdfSliderChromeVisible = pdfSliderChromeVisible
+    surfaceState.dynamicBeyondViewportPageCount = dynamicBeyondViewportPageCount
+    surfaceState.visibleUserHighlightsByPage = visibleUserHighlightsByPage
+    surfaceState.displayPageRatios = displayPageRatios
+    surfaceState.allAnnotationsProvider = allAnnotationsProvider
+    surfaceState.textBoxSurfaceState.data.value = PdfViewerTextBoxSurfaceData(
+        all = visibleTextBoxes,
+        byPage = visibleTextBoxesByPage,
+    )
+    surfaceState.visibleUserHighlights = visibleUserHighlights
+    surfaceState.isReflowingThisBook = isReflowingThisBook
+    surfaceState.reflowProgressValue = reflowProgressValue
+    surfaceState.flatTableOfContents = pdfViewerMutableValue({ flatTableOfContents }, { flatTableOfContents = it })
+
+    PdfPaneActions(surfaceState, inputs)
+    PdfViewerScreenOverlays(surfaceState)
+}
+
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun rememberPdfPaneSaves(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+    textBoxesSnapshot: List<PdfTextBox>,
+    userHighlightsSnapshot: List<PdfUserHighlight>,
+    sidecarsReadyForCurrentBook: Boolean,
+): PdfDocumentSaves {
+    var displayMode by inputs.displayMode
+    val onSavePosition = inputs.onSavePosition
+    var pendingRestorePage by inputs.pendingRestorePage
+    val viewModel = inputs.viewModel
+    val effectivePdfUri = surfaceState.effectivePdfUri
+    var currentBookId by surfaceState.currentBookId
+    var initialScrollDone by surfaceState.initialScrollDone
+    var bookmarks by surfaceState.bookmarks
+    val annotationRepository = surfaceState.annotationRepository
+    val textBoxRepository = surfaceState.textBoxRepository
+    val highlightRepository = surfaceState.highlightRepository
+    var allAnnotations by surfaceState.allAnnotations
+    var annotationSession by surfaceState.annotationSession
+    val richTextController = surfaceState.richTextController
+    val totalDisplayPages = surfaceState.totalDisplayPages
+    val pdfSpreadSettings = surfaceState.pdfSpreadSettings
+    val currentPage = surfaceState.currentPage
+    var isDocumentReady by surfaceState.isDocumentReady
+    val lifecycleOwner = surfaceState.lifecycleOwner
 
     // A late write may finish after a tab switch. Give each document its own latest snapshot,
     // persistence mutex and callbacks, even when both documents use the same file URI.
@@ -961,10 +1079,7 @@ private fun PdfViewerScreenContent(
         }
     }
     val latestSaves by rememberUpdatedState(saves)
-    val readerPersistence = saves.persistence
     val saveAllData = saves::save
-    val persistInkAnnotationsNow = saves::persistInk
-
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
@@ -999,102 +1114,66 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    val allAnnotationsProvider = remember { { currentVisibleAllAnnotations } }
+    surfaceState.documentSaves = saves
+    surfaceState.saveAllData = saveAllData
+    surfaceState.persistInkAnnotationsNow = saves::persistInk
+    return saves
+}
 
-    LaunchedEffect(Unit) {
-        Timber.d("PdfViewerScreen init: initialBookmarksJson is '$initialBookmarksJson'")
-        Timber.d("PdfViewerScreen init: Loaded ${bookmarks.size} bookmarks initially.")
-    }
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+@OptIn(UnstableApi::class, ExperimentalMaterial3Api::class)
+private fun PdfPaneActions(
+    surfaceState: PdfViewerSurfaceState,
+    inputs: PdfViewerScreenContentInputs,
+) {
+    val context = inputs.context
+    val coroutineScope = inputs.coroutineScope
+    val drawerState = inputs.drawerState
+    val isSplitPane = inputs.isSplitPane
+    val onNavigateBack = inputs.onNavigateBack
+    val ownsPaneGlobals = inputs.ownsPaneGlobals
+    var showBars by inputs.showBars
+    var showCustomizeToolsSheet by inputs.showCustomizeToolsSheet
+    var showPasswordDialog by inputs.showPasswordDialog
+    var showThemePanel by inputs.showThemePanel
+    var showVisualOptionsSheet by inputs.showVisualOptionsSheet
+    val ttsController = inputs.ttsController
+    val viewModel = inputs.viewModel
+    val effectivePdfUri = surfaceState.effectivePdfUri
+    var currentBookId by surfaceState.currentBookId
+    var initialScrollDone by surfaceState.initialScrollDone
+    var isMusicianMode by surfaceState.isMusicianMode
+    var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
+    var showTtsReplacementsSheet by surfaceState.showTtsReplacementsSheet
+    var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
+    var useOnlineDictionary by surfaceState.useOnlineDictionary
+    var selectedDictPackage by surfaceState.selectedDictPackage
+    var selectedTranslatePackage by surfaceState.selectedTranslatePackage
+    var selectedSearchPackage by surfaceState.selectedSearchPackage
+    var isEditMode by surfaceState.isEditMode
+    val searchState = surfaceState.searchState
+    val richTextController = surfaceState.richTextController
+    var currentPageScale by surfaceState.currentPageScale
+    val textBoxes = surfaceState.textBoxes
+    val navigateToPdfPage = surfaceState.navigateToPdfPage
 
-    val outline = remember { mutableStateOf<List<TocEntry>>(emptyList()) }
-    var flatTableOfContents by outline
     val definition = surfaceState.definition
     DisposableEffect(definition, effectivePdfUri, currentBookId) {
         onDispose { definition.dismiss() }
     }
-
-    var showAllTextHighlights by remember { mutableStateOf(false) }
     var isHighlightingLoading by remember { mutableStateOf(false) }
+    var showAiHubSheet by remember { mutableStateOf(false) }
+    var clickedLinkUrl by remember { mutableStateOf<String?>(null) }
+    val uriHandler = LocalUriHandler.current
+    @Suppress("DEPRECATION") val clipboardManager = LocalClipboardManager.current
+    var showPermissionRationaleDialog by surfaceState.showPermissionRationaleDialog
+    val isLoadingDocument by surfaceState.isLoadingDocument
+    val saveAllData = surfaceState.saveAllData
 
-    val loading = remember(effectivePdfUri, selectedBookIdForPane) { mutableStateOf(true) }
-    var isLoadingDocument by loading
-
-    val displayPageRatios = remember { PdfDisplayRatios({ pageAspectRatios }, { virtualPages }) }
-
-    fun displayPageToPdfPage(displayPageIndex: Int): Int? {
-        // Read the live surface value instead of a composition-time snapshot: this
-        // closure is captured by long-lived callbacks (remember-ed TTS starters,
-        // permission launchers) created before the document finishes loading.
-        val displayPageCount = surfaceState.totalDisplayPages
-        if (displayPageIndex !in 0 until displayPageCount) {
-            Timber.tag(TTS_DIAG_TAG).w(
-                "map.reject index=$displayPageIndex totalDisplayPages=$displayPageCount " +
-                    "totalPdfPages=$totalPages virtual=${virtualPages.pdfLayoutDebugSummary()}"
-            )
-            return null
-        }
-        if (virtualPages.isEmpty()) return displayPageIndex.takeIf { it in 0 until totalPages }
-
-        return when (val virtualPage = virtualPages.getOrNull(displayPageIndex)) {
-            is VirtualPage.PdfPage -> virtualPage.pdfIndex.takeIf { it in 0 until totalPages }
-            is VirtualPage.BlankPage -> {
-                Timber.tag(TTS_DIAG_TAG).w(
-                    "map.blankPage index=$displayPageIndex totalDisplayPages=$displayPageCount " +
-                        "virtual=${virtualPages.pdfLayoutDebugSummary()}"
-                )
-                null
-            }
-            null -> {
-                Timber.tag(TTS_DIAG_TAG).w(
-                    "map.missingEntry index=$displayPageIndex totalDisplayPages=$displayPageCount " +
-                        "virtual=${virtualPages.pdfLayoutDebugSummary()}"
-                )
-                null
-            }
-        }
-    }
-
-    fun pdfPageToDisplayPage(pdfPageIndex: Int): Int? {
-        val displayPageCount = surfaceState.totalDisplayPages
-        if (pdfPageIndex !in 0 until totalPages) return null
-        if (virtualPages.isEmpty()) return pdfPageIndex.takeIf { it in 0 until displayPageCount }
-
-        return virtualPages.indexOfFirst {
-            it is VirtualPage.PdfPage && it.pdfIndex == pdfPageIndex
-        }.takeIf { it >= 0 }
-    }
-
-    LaunchedEffect(richTextController) {
-        richTextController?.load()
-    }
-    LaunchedEffect(richTextController, keyboardController) {
-        richTextController?.setKeyboardController(keyboardController)
-    }
-    LaunchedEffect(richTextController?.cursorPageIndex, isEditMode) {
-        val controller = richTextController ?: return@LaunchedEffect
-        val targetPage = controller.cursorPageIndex
-
-        if (isEditMode && targetPage >= 0 && targetPage < totalDisplayPages) {
-
-            if (displayMode == DisplayMode.PAGINATION) {
-                if (currentPaginationDisplayPage() != targetPage) {
-                    Timber.tag("CursorNav").d("Cursor moved to Page $targetPage. Auto-paging.")
-                    animatePaginationToDisplayPage(targetPage)
-                }
-            }
-        }
-    }
-
-    Timber.d("Derived currentPage recomposed. New value: $currentPage (Mode: $displayMode)")
-
-    PdfHighlightActions(surfaceState, inputs)
-
-    PdfPageEdits(surfaceState, inputs, saves, saveBookId)
-
-    PdfTextBoxActions(surfaceState, inputs, displayPageRatios)
-
-    val onSingleTapStable = remember {
+    val onSingleTapStable = remember(ownsPaneGlobals) {
         tap@{
+            var selectedTextBoxId by surfaceState.selectedTextBoxId
             if (surfaceState.selectionDismissal.dismiss()) return@tap
             if (surfaceState.autoScroll.active) {
                 surfaceState.autoScroll.toggle()
@@ -1120,67 +1199,6 @@ private fun PdfViewerScreenContent(
             }
         }
     }
-
-    PdfVirtualPageMaintenance(surfaceState, inputs)
-
-    PdfRestoreDisplayPosition(surfaceState, inputs)
-
-    PdfRestorePageLayout(surfaceState, inputs)
-
-    PdfBookmarks(surfaceState, inputs, outline)
-
-    val reflowInfo by viewModel.reflowWorkInfo.collectAsStateWithLifecycle(initialValue = null)
-
-    val isReflowingThisBook by remember(reflowInfo, bookId) {
-        derivedStateOf {
-            reflowInfo?.tags?.contains("book_$bookId") == true &&
-                    (reflowInfo?.state == WorkInfo.State.RUNNING || reflowInfo?.state == WorkInfo.State.ENQUEUED)
-        }
-    }
-
-    val reflowProgressValue by remember(reflowInfo, isReflowingThisBook) {
-        derivedStateOf {
-            if (isReflowingThisBook) {
-                reflowInfo?.progress?.getFloat(ReflowWorker.KEY_PROGRESS, 0f) ?: 0f
-            } else 0f
-        }
-    }
-
-    PdfLoadAnnotations(surfaceState, readerPersistence)
-
-    PdfRepairHighlightBounds(surfaceState, userHighlightsSnapshot, sidecarsReadyForCurrentBook)
-
-    PdfExportActions(surfaceState, inputs, sidecarsReadyForCurrentBook, visibleAllAnnotations, visibleTextBoxes, visibleUserHighlights)
-
-    var showAiHubSheet by remember { mutableStateOf(false) }
-
-    var isPageSliderVisible by rememberReaderSliderVisibility(context)
-    val pageScrub = surfaceState.pageScrub
-    DisposableEffect(bookId, pdfDocument, displayMode, pagerState, totalDisplayPages, pageLayoutMutationVersion) {
-        onDispose { pageScrub.cancel() }
-    }
-    val pdfSliderChromeVisible = shouldRenderReaderSlider(
-        isToggledOn = isPageSliderVisible,
-        isBottomChromeVisible = showBottomBar,
-        isSearchActive = searchState.isSearchActive
-    )
-
-    LaunchedEffect(bookId, pdfDocument, displayMode, pagerState, totalDisplayPages, pageLayoutMutationVersion, isPageSliderVisible) {
-        if (isPageSliderVisible) {
-            pageScrub.sync(readerSliderBookmarkPosition(currentPage).currentPage)
-        }
-    }
-
-    val speakerPlayer = remember(context, coroutineScope) {
-        SpeakerSamplePlayer(
-            context = context,
-            scope = coroutineScope,
-        )
-    }
-
-    var clickedLinkUrl by remember { mutableStateOf<String?>(null) }
-    val uriHandler = LocalUriHandler.current
-    @Suppress("DEPRECATION") val clipboardManager = LocalClipboardManager.current
 
     val saveStateAndExit = {
         if (ownsPaneGlobals) {
@@ -1268,83 +1286,9 @@ private fun PdfViewerScreenContent(
 
     val onLinkClickedStable = remember { { url: String -> clickedLinkUrl = url } }
 
-    val onInternalLinkNavStable: (Int) -> Unit = { targetPage ->
-        pdfPageToDisplayPage(targetPage)?.let { targetDisplayPage ->
-            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.INTERNAL_LINK)
-        }
-    }
-
-    val speechAdvance = key(saves) {
-        rememberPdfSpeechContinuation(surfaceState, inputs, ::displayPageToPdfPage, ::pdfPageToDisplayPage)
-    }
-    var showPermissionRationaleDialog by surfaceState.showPermissionRationaleDialog
-    DisposableEffect(Unit) {
-        onDispose {
-            Timber.d("Disposing sample MediaPlayer.")
-            speakerPlayer.release()
-            if (!isSplitPane) {
-                PdfBitmapPool.clear()
-                PdfThumbnailCache.clear()
-            }
-        }
-    }
-
-    LaunchedEffect(isPageSliderVisible, pdfSliderChromeVisible, currentPage) {
-        if (isPageSliderVisible && !pdfSliderChromeVisible) {
-            pageScrub.sync(readerSliderBookmarkPosition(currentPage).currentPage)
-        }
-    }
-
-    PdfOpenDocument(surfaceState, inputs, outline, loading)
-
-    PdfSpeechPageChanges(surfaceState, inputs, speechAdvance)
-    PdfPageZoomEffects(surfaceState, inputs, diagPaneContext)
-
-    DisposableEffect(Unit) {
-        onDispose {
-            Timber.d("DisposableEffect: Screen disposing. Releasing document cache.")
-            if (isSplitPane) {
-                // Header close/replacement removes the composition without
-                // dispatching an Android lifecycle event. Flush this pane's
-                // latest session before releasing its renderer resources.
-                latestSaves.flush()
-            }
-            if (!isSplitPane) {
-                ttsController.stop()
-                PdfBitmapPool.clear()
-                PdfThumbnailCache.clear()
-            }
-            // Published documents belong to the cache. The opener closes unpublished documents.
-            pdfDocument = null
-            documentCache.dispose()
-        }
-    }
-
-    PdfSearchIndexing(surfaceState, inputs)
-
-    PdfSearchResults(surfaceState, inputs, ::pdfPageToDisplayPage)
-
     val onInternalLinkNav: (Int) -> Unit = { targetPage ->
-        pdfPageToDisplayPage(targetPage)?.let { targetDisplayPage ->
+        surfaceState.pdfPageToDisplayPage(targetPage)?.let { targetDisplayPage ->
             navigateToPdfPage(targetDisplayPage, PdfNavigationReason.INTERNAL_LINK)
-        }
-    }
-
-    val paginationDraggingOriginPage = remember(paginationDraggingBoxId, textBoxes) {
-        if (paginationDraggingBoxId == null) null
-        else textBoxes.find { it.id == paginationDraggingBoxId }?.pageIndex
-    }
-
-    val dynamicBeyondViewportPageCount = remember(
-        paginationDraggingOriginPage,
-        currentPaginationDisplayPage()
-    ) {
-        if (paginationDraggingOriginPage != null) {
-            val originPagerPage = paginationPagerPageForDisplayPage(paginationDraggingOriginPage)
-            val distance = abs(pagerState.currentPage - originPagerPage)
-            (distance + 1).coerceAtLeast(1)
-        } else {
-            1
         }
     }
 
@@ -1401,125 +1345,132 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    // Keep the typed surface writes in bounded groups. A single Compose lambda
-    // over all local state produces a verifier-sensitive generated constructor;
-    // these groups keep each capture set small while preserving the pane-local
-    // state accessors used by the extracted chrome and document composables.
-    bindPdfViewerSurfaceChunk {
-        surfaceState.isPageSliderVisible = pdfViewerMutableValue({ isPageSliderVisible }, { isPageSliderVisible = it })
-        surfaceState.pendingRestorePage = pdfViewerMutableValue({ pendingRestorePage }, { pendingRestorePage = it })
-        surfaceState.isLoadingDocument = pdfViewerMutableValue({ isLoadingDocument }, { isLoadingDocument = it })
-        surfaceState.displayMode = pdfViewerMutableValue({ displayMode }, { displayMode = it })
-        surfaceState.tapToNavigateEnabled = pdfViewerMutableValue({ tapToNavigateEnabled }, { tapToNavigateEnabled = it })
-        surfaceState.pageTurnAnimationEnabled = pdfViewerMutableValue({ pageTurnAnimationEnabled }, { pageTurnAnimationEnabled = it })
-        surfaceState.isScrollLocked = pdfViewerMutableValue({ isScrollLocked }, { isScrollLocked = it })
-        surfaceState.rightToLeftPagination = pdfViewerMutableValue({ rightToLeftPagination }, { rightToLeftPagination = it })
-        surfaceState.currentActiveScale = pdfViewerMutableValue({ currentActiveScale }, { currentActiveScale = it })
-        surfaceState.currentActiveOffset = pdfViewerMutableValue({ currentActiveOffset }, { currentActiveOffset = it })
-        surfaceState.showVerticalPageGap = pdfViewerMutableValue({ showVerticalPageGap }, { showVerticalPageGap = it })
-        surfaceState.globalTextureTransparency = pdfViewerMutableValue({ globalTextureTransparency }, { globalTextureTransparency = it })
-        surfaceState.excludeImages = pdfViewerMutableValue({ excludeImages }, { excludeImages = it })
-        surfaceState.reverseColorMode = pdfViewerMutableValue({ reverseColorMode }, { reverseColorMode = it })
+    surfaceState.clickedLinkUrl = pdfViewerMutableValue({ clickedLinkUrl }, { clickedLinkUrl = it })
+    surfaceState.showAiHubSheet = pdfViewerMutableValue({ showAiHubSheet }, { showAiHubSheet = it })
+    surfaceState.isHighlightingLoading = pdfViewerMutableValue({ isHighlightingLoading }, { isHighlightingLoading = it })
+    surfaceState.saveStateAndExit = saveStateAndExit
+    surfaceState.onDictionaryLookupStable = onDictionaryLookupStable
+    surfaceState.onTranslateTextStable = onTranslateTextStable
+    surfaceState.onSearchTextStable = onSearchTextStable
+    surfaceState.onInternalLinkNav = onInternalLinkNav
+    surfaceState.onZoomChangeStable = onZoomChangeStable
+    surfaceState.onHighlightLoadingStable = onHighlightLoadingStable
+    surfaceState.onLinkClickedStable = onLinkClickedStable
+    surfaceState.onSingleTapStable = onSingleTapStable
+    surfaceState.clipboardManager = clipboardManager
+    surfaceState.uriHandler = uriHandler
+}
 
-    }
-
-    bindPdfViewerSurfaceChunk {
-        surfaceState.searchHighlightMode = pdfViewerMutableValue({ searchHighlightMode }, { searchHighlightMode = it })
-        surfaceState.showAllTextHighlights = pdfViewerMutableValue({ showAllTextHighlights }, { showAllTextHighlights = it })
-        surfaceState.showPageNumberOverlay = pdfViewerMutableValue({ showPageNumberOverlay }, { showPageNumberOverlay = it })
-        surfaceState.lockedState = pdfViewerMutableValue({ lockedState }, { lockedState = it })
-        surfaceState.clickedLinkUrl = pdfViewerMutableValue({ clickedLinkUrl }, { clickedLinkUrl = it })
-        surfaceState.systemUiMode = pdfViewerMutableValue({ systemUiMode }, { systemUiMode = it })
-        surfaceState.showThemePanel = pdfViewerMutableValue({ showThemePanel }, { showThemePanel = it })
-        surfaceState.showVisualOptionsSheet = pdfViewerMutableValue({ showVisualOptionsSheet }, { showVisualOptionsSheet = it })
-        surfaceState.showScreenOrientationSheet = pdfViewerMutableValue({ showScreenOrientationSheet }, { showScreenOrientationSheet = it })
-        surfaceState.showAiHubSheet = pdfViewerMutableValue({ showAiHubSheet }, { showAiHubSheet = it })
-
-    }
-
-    bindPdfViewerSurfaceChunk {
-        surfaceState.showCustomizeToolsSheet = pdfViewerMutableValue({ showCustomizeToolsSheet }, { showCustomizeToolsSheet = it })
-        surfaceState.showBars = pdfViewerMutableValue({ showBars }, { showBars = it })
-        surfaceState.isHighlightingLoading = pdfViewerMutableValue({ isHighlightingLoading }, { isHighlightingLoading = it })
-        surfaceState.isBackgroundIndexing = pdfViewerMutableValue({ isBackgroundIndexing }, { isBackgroundIndexing = it })
-        surfaceState.backgroundIndexingProgress = pdfViewerMutableValue({ backgroundIndexingProgress }, { backgroundIndexingProgress = it })
-    }
-
-    bindPdfViewerSurfaceChunk {
-        surfaceState.activeTheme.value = activeTheme
-        surfaceState.pdfSliderChromeVisible = pdfSliderChromeVisible
-        surfaceState.ownsPaneGlobals = ownsPaneGlobals
-        surfaceState.drawerState = drawerState
-        surfaceState.ttsController = ttsController
-        surfaceState.context = context
-        surfaceState.coroutineScope = coroutineScope
-        surfaceState.keyboardController = keyboardController
-        surfaceState.isSplitPane = isSplitPane
-        surfaceState.onOpenSplit = onOpenSplit
-        surfaceState.focusRequester = focusRequester
-        surfaceState.focusManager = focusManager
-        surfaceState.hiddenTools = hiddenTools
-        surfaceState.toolOrder = toolOrder
-        surfaceState.bottomTools = bottomTools
-        surfaceState.saveStateAndExit = saveStateAndExit
-        surfaceState.viewModel = viewModel
-        surfaceState.saveAllData = saveAllData
-        surfaceState.documentSaves = saves
-        surfaceState.uiState = uiState
-        surfaceState.onNavigateBack = onNavigateBack
-        surfaceState.dynamicBeyondViewportPageCount = dynamicBeyondViewportPageCount
-        surfaceState.visibleUserHighlightsByPage = visibleUserHighlightsByPage
-        surfaceState.onDictionaryLookupStable = onDictionaryLookupStable
-        surfaceState.onTranslateTextStable = onTranslateTextStable
-    }
-
-    bindPdfViewerSurfaceChunk {
-        surfaceState.onSearchTextStable = onSearchTextStable
-        surfaceState.onInternalLinkNav = onInternalLinkNav
-        surfaceState.persistInkAnnotationsNow = persistInkAnnotationsNow
-        surfaceState.displayPageRatios = displayPageRatios
-        surfaceState.allAnnotationsProvider = allAnnotationsProvider
-        surfaceState.isPdfDarkMode = isPdfDarkMode
-        surfaceState.onZoomChangeStable = onZoomChangeStable
-        surfaceState.onHighlightLoadingStable = onHighlightLoadingStable
-        surfaceState.onLinkClickedStable = onLinkClickedStable
-        surfaceState.onInternalLinkNavStable = onInternalLinkNavStable
-        surfaceState.textBoxSurfaceState.data.value = PdfViewerTextBoxSurfaceData(
-            all = visibleTextBoxes,
-            byPage = visibleTextBoxesByPage,
+internal fun PdfViewerSurfaceState.displayPageToPdfPage(displayPageIndex: Int): Int? {
+    val totalPages by this.totalPages
+    val virtualPages by this.virtualPages
+    // Read the live surface value instead of a composition-time snapshot: this
+    // closure is captured by long-lived callbacks (remember-ed TTS starters,
+    // permission launchers) created before the document finishes loading.
+    val displayPageCount = this.totalDisplayPages
+    if (displayPageIndex !in 0 until displayPageCount) {
+        Timber.tag(TTS_DIAG_TAG).w(
+            "map.reject index=$displayPageIndex totalDisplayPages=$displayPageCount " +
+                "totalPdfPages=$totalPages virtual=${virtualPages.pdfLayoutDebugSummary()}"
         )
-        surfaceState.visibleUserHighlights = visibleUserHighlights
-        surfaceState.bubbleZoomDownloadProgress = bubbleZoomDownloadProgress
-        surfaceState.isReflowingThisBook = isReflowingThisBook
-        surfaceState.isOss = isOss
-        surfaceState.tabStateMap = tabStateMap
-        surfaceState.reflowProgressValue = reflowProgressValue
-        surfaceState.annotationSettingsRepo = annotationSettingsRepo
-        surfaceState.toolSettings = toolSettings
-        surfaceState.customFonts = customFonts
-        surfaceState.onSingleTapStable = onSingleTapStable
+        return null
     }
+    if (virtualPages.isEmpty()) return displayPageIndex.takeIf { it in 0 until totalPages }
 
-    bindPdfViewerSurfaceChunk {
-        surfaceState.currentThemeId = pdfViewerMutableValue({ currentThemeId }, { currentThemeId = it })
-        surfaceState.customThemes = pdfViewerMutableValue({ customThemes }, { customThemes = it })
-        surfaceState.flatTableOfContents = pdfViewerMutableValue({ flatTableOfContents }, { flatTableOfContents = it })
-        surfaceState.isPasswordError = pdfViewerMutableValue({ isPasswordError }, { isPasswordError = it })
-        surfaceState.onUpdateBottomTools = onUpdateBottomTools
-        surfaceState.onUpdateHiddenTools = onUpdateHiddenTools
-        surfaceState.onUpdateToolOrder = onUpdateToolOrder
-        surfaceState.pdfFirstPageStandaloneInSpread = pdfViewerMutableValue({ pdfFirstPageStandaloneInSpread }, { pdfFirstPageStandaloneInSpread = it })
-        surfaceState.pdfPageSpreadMode = pdfViewerMutableValue({ pdfPageSpreadMode }, { pdfPageSpreadMode = it })
-        surfaceState.clipboardManager = clipboardManager
-        surfaceState.screenOrientationMode = pdfViewerMutableValue({ screenOrientationMode }, { screenOrientationMode = it })
-        surfaceState.showPasswordDialog = pdfViewerMutableValue({ showPasswordDialog }, { showPasswordDialog = it })
-        surfaceState.showTopTabStrip = pdfViewerMutableValue({ showTopTabStrip }, { showTopTabStrip = it })
-        surfaceState.isTopToolbarEnabled = pdfViewerMutableValue({ isTopToolbarEnabled }, { isTopToolbarEnabled = it })
-        surfaceState.isBottomToolbarEnabled = pdfViewerMutableValue({ isBottomToolbarEnabled }, { isBottomToolbarEnabled = it })
-        surfaceState.uriHandler = uriHandler
+    return when (val virtualPage = virtualPages.getOrNull(displayPageIndex)) {
+        is VirtualPage.PdfPage -> virtualPage.pdfIndex.takeIf { it in 0 until totalPages }
+        is VirtualPage.BlankPage -> {
+            Timber.tag(TTS_DIAG_TAG).w(
+                "map.blankPage index=$displayPageIndex totalDisplayPages=$displayPageCount " +
+                    "virtual=${virtualPages.pdfLayoutDebugSummary()}"
+            )
+            null
+        }
+        null -> {
+            Timber.tag(TTS_DIAG_TAG).w(
+                "map.missingEntry index=$displayPageIndex totalDisplayPages=$displayPageCount " +
+                    "virtual=${virtualPages.pdfLayoutDebugSummary()}"
+            )
+            null
+        }
     }
+}
 
-    PdfViewerScreenOverlays(surfaceState)
+internal fun PdfViewerSurfaceState.pdfPageToDisplayPage(pdfPageIndex: Int): Int? {
+    val totalPages by this.totalPages
+    val virtualPages by this.virtualPages
+    val displayPageCount = this.totalDisplayPages
+    if (pdfPageIndex !in 0 until totalPages) return null
+    if (virtualPages.isEmpty()) return pdfPageIndex.takeIf { it in 0 until displayPageCount }
+
+    return virtualPages.indexOfFirst {
+        it is VirtualPage.PdfPage && it.pdfIndex == pdfPageIndex
+    }.takeIf { it in 0 until displayPageCount }
+}
+
+// Forward the original delegates. Wrapping them again would allocate another
+// getter/setter pair per option on every composition.
+private fun bindPaneInputs(surfaceState: PdfViewerSurfaceState, inputs: PdfViewerScreenContentInputs) {
+    surfaceState.pendingRestorePage = inputs.pendingRestorePage
+    surfaceState.displayMode = inputs.displayMode
+    surfaceState.tapToNavigateEnabled = inputs.tapToNavigateEnabled
+    surfaceState.pageTurnAnimationEnabled = inputs.pageTurnAnimationEnabled
+    surfaceState.isScrollLocked = inputs.isScrollLocked
+    surfaceState.rightToLeftPagination = inputs.rightToLeftPagination
+    surfaceState.currentActiveScale = inputs.currentActiveScale
+    surfaceState.currentActiveOffset = inputs.currentActiveOffset
+    surfaceState.showVerticalPageGap = inputs.showVerticalPageGap
+    surfaceState.globalTextureTransparency = inputs.globalTextureTransparency
+    surfaceState.excludeImages = inputs.excludeImages
+    surfaceState.reverseColorMode = inputs.reverseColorMode
+    surfaceState.searchHighlightMode = inputs.searchHighlightMode
+    surfaceState.showPageNumberOverlay = inputs.showPageNumberOverlay
+    surfaceState.lockedState = inputs.lockedState
+    surfaceState.systemUiMode = inputs.systemUiMode
+    surfaceState.showThemePanel = inputs.showThemePanel
+    surfaceState.showVisualOptionsSheet = inputs.showVisualOptionsSheet
+    surfaceState.showScreenOrientationSheet = inputs.showScreenOrientationSheet
+    surfaceState.showCustomizeToolsSheet = inputs.showCustomizeToolsSheet
+    surfaceState.showBars = inputs.showBars
+    surfaceState.isBackgroundIndexing = inputs.isBackgroundIndexing
+    surfaceState.backgroundIndexingProgress = inputs.backgroundIndexingProgress
+    surfaceState.activeTheme.value = inputs.activeTheme
+    surfaceState.ownsPaneGlobals = inputs.ownsPaneGlobals
+    surfaceState.drawerState = inputs.drawerState
+    surfaceState.ttsController = inputs.ttsController
+    surfaceState.context = inputs.context
+    surfaceState.coroutineScope = inputs.coroutineScope
+    surfaceState.keyboardController = inputs.keyboardController
+    surfaceState.isSplitPane = inputs.isSplitPane
+    surfaceState.onOpenSplit = inputs.onOpenSplit
+    surfaceState.focusRequester = inputs.focusRequester
+    surfaceState.focusManager = inputs.focusManager
+    surfaceState.hiddenTools = inputs.hiddenTools
+    surfaceState.toolOrder = inputs.toolOrder
+    surfaceState.bottomTools = inputs.bottomTools
+    surfaceState.viewModel = inputs.viewModel
+    surfaceState.uiState = inputs.uiState
+    surfaceState.onNavigateBack = inputs.onNavigateBack
+    surfaceState.isPdfDarkMode = inputs.isPdfDarkMode
+    surfaceState.bubbleZoomDownloadProgress = inputs.bubbleZoomDownloadProgress
+    surfaceState.isOss = inputs.isOss
+    surfaceState.tabStateMap = inputs.tabStateMap
+    surfaceState.annotationSettingsRepo = inputs.annotationSettingsRepo
+    surfaceState.toolSettings = inputs.toolSettings
+    surfaceState.customFonts = inputs.customFonts
+    surfaceState.currentThemeId = inputs.currentThemeId
+    surfaceState.customThemes = inputs.customThemes
+    surfaceState.isPasswordError = inputs.isPasswordError
+    surfaceState.onUpdateBottomTools = inputs.onUpdateBottomTools
+    surfaceState.onUpdateHiddenTools = inputs.onUpdateHiddenTools
+    surfaceState.onUpdateToolOrder = inputs.onUpdateToolOrder
+    surfaceState.pdfFirstPageStandaloneInSpread = inputs.pdfFirstPageStandaloneInSpread
+    surfaceState.pdfPageSpreadMode = inputs.pdfPageSpreadMode
+    surfaceState.screenOrientationMode = inputs.screenOrientationMode
+    surfaceState.showPasswordDialog = inputs.showPasswordDialog
+    surfaceState.showTopTabStrip = inputs.showTopTabStrip
+    surfaceState.isTopToolbarEnabled = inputs.isTopToolbarEnabled
+    surfaceState.isBottomToolbarEnabled = inputs.isBottomToolbarEnabled
 }
 
 @Composable
@@ -5093,7 +5044,6 @@ internal class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var onZoomChangeStable: (Float) -> Unit
     lateinit var onHighlightLoadingStable: (Boolean) -> Unit
     lateinit var onLinkClickedStable: (String) -> Unit
-    lateinit var onInternalLinkNavStable: (Int) -> Unit
     lateinit var onBookmarkClickStable: (Int) -> Unit
     lateinit var visibleUserHighlights: List<PdfUserHighlight>
     lateinit var scrollProfile: PdfScrollProfile
@@ -5250,11 +5200,6 @@ private fun <T> pdfViewerMutableValue(
     setter: (T) -> Unit,
 ): PdfViewerMutableValue<T> = PdfViewerMutableValue(getter, setter)
 
-// Deliberately non-inline: the bounded calls above compile to small capture
-// methods instead of inlining every bridge write into PdfViewerScreenContent.
-private fun bindPdfViewerSurfaceChunk(block: () -> Unit) {
-    block()
-}
 
 internal class PdfViewerBanner(
     private val block: (String, Boolean, Boolean) -> Unit,
@@ -5863,7 +5808,6 @@ private fun PdfVerticalViewport(
     val showVerticalPageGap by surfaceState.showVerticalPageGap
     val textBoxSurfaceData = surfaceState.textBoxSurfaceState.data.value
     val drawingState = surfaceState.drawingState
-    val persistInkAnnotationsNow = surfaceState.persistInkAnnotationsNow
     var selectedTextBoxId by surfaceState.selectedTextBoxId
     val textDockLocationValue by surfaceState.textDock.location
     val isTextDockDraggingValue by surfaceState.textDock.dragging
@@ -5886,8 +5830,6 @@ private fun PdfVerticalViewport(
     val lockedState by surfaceState.lockedState
     val isStylusOnlyMode by surfaceState.isStylusOnlyMode
     val isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
-    val undoStack = surfaceState.undoStack
-    val redoStack = surfaceState.redoStack
     var showHighlightColorPicker by surfaceState.showHighlightColorPicker
     val detectSpeechBubblesForPage = surfaceState.detectSpeechBubblesForPage
     // In Always Show mode vertical content starts below the
@@ -5990,7 +5932,7 @@ private fun PdfVerticalViewport(
             activeToolThickness = currentStrokeWidth,
             eraserToolThickness = currentEraserStrokeWidth,
             onLinkClicked = surfaceState.onLinkClickedStable,
-            onInternalLinkClicked = surfaceState.onInternalLinkNavStable,
+            onInternalLinkClicked = surfaceState.onInternalLinkNav,
             bookmarks = bookmarksHolder,
             onBookmarkClick = surfaceState.onBookmarkClickStable,
             allAnnotations = surfaceState.allAnnotationsProvider,
@@ -8818,7 +8760,6 @@ private fun PdfPaginationSlot(
     val coroutineScope = surfaceState.coroutineScope
     var isEditMode by surfaceState.isEditMode
     val startTtsWithPermissionCheck = surfaceState.startTtsWithPermissionCheck
-    val onBookmarkClick = surfaceState.onBookmarkClick
     val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
     val isHighlighterSnapEnabled = surfaceState.isHighlighterSnapEnabled
     var pdfDocument by surfaceState.pdfDocument
