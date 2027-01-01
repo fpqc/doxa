@@ -3,6 +3,10 @@ package io.github.fpqc.doxa.pdf
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
@@ -38,9 +42,19 @@ internal class PdfDockMotion(initial: DockLocation, initialOffset: Offset) {
     val preview: State<DockLocation?> = contact
     val glide = translation.asState()
 
+    private var settled = initialOffset
+
+    fun cancelDrag() {
+        if (!active.value) return
+        position.value = settled
+        active.value = false
+        contact.value = null
+    }
+
     fun begin(start: Offset) {
-        motion?.cancel()
-        motion = null
+        // Let a hidden glide finish. Canceling the drag can then restore it without
+        // freezing a nonzero translation halfway through its animation.
+        if (!active.value) settled = position.value
         active.value = true
         contact.value = null
         position.value = start
@@ -112,11 +126,11 @@ internal class PdfDockDrop(
         }
         DockLocation.FLOATING -> Offset(
             resolveSharedPdfBarDropX(
-                proposedX = from.x.coerceIn(0f, width - 100f), ownTopPx = from.y,
+                proposedX = from.x.coerceIn(0f, (width - 100f).coerceAtLeast(0f)), ownTopPx = from.y,
                 ownWidthPx = size.width.toFloat(), ownHeightPx = size.height.toFloat(),
                 rootWidthPx = width, gapPx = gap, sideWheel = if (otherIsWheel) other else null,
             ),
-            from.y.coerceIn(0f, height - barHeight),
+            from.y.coerceIn(0f, (height - barHeight).coerceAtLeast(0f)),
         )
     }
 
@@ -140,5 +154,23 @@ internal class PdfDockDrop(
         if (cleared == y) return false
         wheel.settle(scope, side, Offset(wheelX(side), cleared))
         return true
+    }
+}
+
+internal suspend fun PointerInputScope.detectDockDrag(
+    dock: PdfDockMotion,
+    start: (Offset) -> Unit,
+    drag: (PointerInputChange, Offset) -> Unit,
+    end: () -> Unit,
+) {
+    try {
+        if (dock.location.value == DockLocation.FLOATING) {
+            detectDragGestures(onDragStart = start, onDrag = drag, onDragEnd = end, onDragCancel = dock::cancelDrag)
+        } else {
+            detectDragGesturesAfterLongPress(onDragStart = start, onDrag = drag, onDragEnd = end, onDragCancel = dock::cancelDrag)
+        }
+    } finally {
+        // Resizing or unmounting a pane can cancel pointer input between callbacks.
+        dock.cancelDrag()
     }
 }

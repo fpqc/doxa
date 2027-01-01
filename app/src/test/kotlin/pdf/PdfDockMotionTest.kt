@@ -12,6 +12,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PdfDockMotionTest {
+    @Test fun canceledGestureRestoresTheSettledSlotAndOffset() {
+        val origin = Offset(300f, 320f)
+        val dock = PdfDockMotion(DockLocation.FLOATING, origin)
+        dock.begin(Offset(300f, 250f))
+        dock.dragBy(Offset(0f, -240f), 700f, 800f, IntSize(240, 60))
+        dock.cancelDrag()
+        assertEquals(origin, dock.offset.value)
+        assertEquals(DockLocation.FLOATING, dock.location.value)
+        assertEquals(false, dock.dragging.value)
+        assertEquals(null, dock.preview.value)
+    }
+
+    @Test fun resizeBelowBarSizeDoesNotInvertDropBounds() {
+        val drop = PdfDockDrop(80f, 40f, 64f, 0f, 80f, 160f, 0f, 40f, 8f)
+        assertEquals(Offset.Zero, drop.place(
+            DockLocation.FLOATING, Offset(5f, 7f), IntSize(120, 64), null, false,
+        ))
+    }
+
     @Test fun redirectStartsAtTheVisiblePositionAndOnlyTheLastTargetWins() = runTest {
         val clock = BroadcastFrameClock()
         val scope = CoroutineScope(coroutineContext + clock)
