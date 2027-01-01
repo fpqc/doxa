@@ -137,17 +137,7 @@ fun UnifiedLibraryScreen(
     val downloadedBookIds = remember(catalog) { catalog?.downloadedIds().orEmpty() }
     var storage by rememberSaveable { mutableStateOf<LibraryTransfer?>(null) }
     if (sftp != null) SftpDialogs(sftp)
-    val importedAudiobooks by remember(context) { AppDatabase.getDatabase(context).audiobookDao().observeAll() }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
-    val bookTtsProgress by remember(context) { AppDatabase.getDatabase(context).bookTtsListeningProgressDao().observeAll() }
-        .collectAsStateWithLifecycle(initialValue = emptyList())
-    // Read playback only in the mini-player and Listen section. A progress tick
-    // should not recompose the rest of the library.
-    val importedPlayback = audiobookController.state.collectAsStateWithLifecycle()
-    val speechPlayback = viewModel.ttsController.ttsState.readerPlayback()
-    LaunchedEffect(audiobookController, importedAudiobooks.isNotEmpty()) {
-        if (importedAudiobooks.isNotEmpty()) audiobookController.connectSession()
-    }
+    val listening = rememberLibraryListening(viewModel, audiobookController)
     var selectedShelfId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTagId by rememberSaveable { mutableStateOf<String?>(null) }
     val section = UnifiedLibrarySection.fromPersisted(uiState.unifiedLibrarySection)
@@ -177,12 +167,6 @@ fun UnifiedLibraryScreen(
     var selectedBookForInfo by remember { mutableStateOf<RecentFileItem?>(null) }
     var showAnnotationExportFormatDialogFor by remember { mutableStateOf<RecentFileItem?>(null) }
     var showAudiobookAddSheet by rememberSaveable { mutableStateOf(false) }
-    var audiobookPlayerItem by remember { mutableStateOf<AudiobookUiItem?>(null) }
-    // Shelf CRUD moved here from the retired Library screen: rename, delete, add books,
-    // and remove-from-shelf are driven off the ViewModel's shelf dialogs so both the
-    // section and its dialogs share one source of truth.
-    var shelfIdPendingRename by remember { mutableStateOf<String?>(null) }
-    var shelfIdPendingDelete by remember { mutableStateOf<String?>(null) }
     var showCloseAllTabsDialog by remember { mutableStateOf(false) }
     // The top-bar tab switcher replaces the Home tabs row and covers both readers, which that
     // row never did. Keyed on the two projected lists so closing or switching a tab re-reads them.
@@ -337,16 +321,7 @@ fun UnifiedLibraryScreen(
                     reduceMotion = rememberReaderMotionPolicy().reduceMotion,
                     bottomBar = {
                         LibraryBottomArea(miniPlayer = {
-                            LibraryMiniPlayer(
-                                books = uiState.rawLibraryFiles,
-                                checkpoints = bookTtsProgress,
-                                audiobooks = importedAudiobooks,
-                                audiobookController = audiobookController,
-                                speechController = viewModel.ttsController,
-                                imported = importedPlayback,
-                                speech = speechPlayback,
-                                onExpand = { audiobookPlayerItem = it },
-                            )
+                            listening.MiniPlayer(uiState)
                         }) {
                             if (selectedItems.isEmpty()) {
                                 LibraryBottomNavigation(
@@ -487,106 +462,13 @@ fun UnifiedLibraryScreen(
                                         query = ""
                                     },
                                 )
-                                UnifiedLibrarySection.AUDIOBOOKS -> {
-                                    val imported = importedPlayback.value
-                                    val speech = speechPlayback.value
-                                    val generated = speech.playbackSource == "AUDIOBOOK_TTS"
-                                    AudiobooksLibrarySection(
-                                        modifier = Modifier.padding(padding),
-                                        audiobooks = importedAudiobooks,
-                                        libraryBooks = uiState.rawLibraryFiles,
-                                        ttsProgress = bookTtsProgress,
-                                        playback = imported,
-                                        ttsPlayback = io.github.fpqc.doxa.shared.SharedBookTtsListenState(
-                                            connected = generated,
-                                            bookId = speech.bookId,
-                                            isPlaying = speech.isPlaying,
-                                            isLoading = speech.isLoading,
-                                        ),
-                                        activeItemId = if (generated) {
-                                            speech.bookId?.let { "tts-$it" }
-                                        } else imported.bookId,
-                                        onListenWithTtsClick = { book ->
-                                            // Card tap only opens the player. Playback starts from
-                                            // a play button (row or sheet), never from opening.
-                                            audiobookPlayerItem = book
-                                                .toTtsAudiobookUiItem(
-                                                    bookTtsProgress.firstOrNull { it.bookId == book.bookId }
-                                                )
-                                                .copy(autoStart = false)
-                                        },
-                                        onPlayTtsClick = { book ->
-                                            viewModel.ttsController.connect()
-                                            audiobookPlayerItem = book
-                                                .toTtsAudiobookUiItem(
-                                                    bookTtsProgress.firstOrNull { it.bookId == book.bookId }
-                                                )
-                                                .copy(autoStart = true)
-                                        },
-                                        onPlayAudiobookClick = { item ->
-                                            item.playbackRequest?.let { request ->
-                                                audiobookController.connect(request, autoStart = true)
-                                                audiobookPlayerItem = item
-                                            }
-                                        },
-                                        onAddAudiobookClick = {
-                                            showAudiobookAddSheet = true
-                                        }
-                                    )
+                                UnifiedLibrarySection.AUDIOBOOKS -> listening.Section(uiState, padding) {
+                                    showAudiobookAddSheet = true
                                 }
-                                UnifiedLibrarySection.SHELVES -> {
-                                    if (draft != null && shelfBeingAddedTo != null) {
-                                        UnifiedAddBooksSection(
-                                            modifier = Modifier.padding(padding),
-                                            shelf = shelfBeingAddedTo,
-                                            availableBooks = remember(
-                                                uiState.rawLibraryFiles,
-                                                uiState.shelves,
-                                                shelfBeingAddedTo.id,
-                                                uiState.addBooksSource,
-                                            ) {
-                                                androidBooksAvailableForShelfAddition(
-                                                    allLibraryBooks = uiState.rawLibraryFiles,
-                                                    shelves = uiState.shelves,
-                                                    shelfId = shelfBeingAddedTo.id,
-                                                    source = uiState.addBooksSource,
-                                                )
-                                            },
-                                            selectedBookIds = draft.ids,
-                                            addBooksSource = uiState.addBooksSource,
-                                            sortOrder = uiState.sortOrder,
-                                            downloadingBookIds = uiState.downloadingBookIds,
-                                            usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                                            onSortOrderChange = viewModel::setSortOrder,
-                                            onSourceChange = { viewModel.shelves.setAddBooksSource(draft, it) },
-                                            onBookClick = { viewModel.shelves.toggleBookSelectionForAdding(draft, it.bookId) },
-                                            onAddSelectedBooks = { viewModel.shelves.addBooksToShelf(draft) },
-                                            onBack = navigateBack
-                                        )
-                                    } else {
-                                        UnifiedShelvesSection(
-                                            styleBooks = uiState.rawLibraryFiles.ifEmpty { uiState.allRecentFiles },
-                                            modifier = Modifier.padding(padding),
-                                            shelves = uiState.shelves,
-                                            selectedShelfId = selectedShelfId,
-                                            selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
-                                            downloadingBookIds = uiState.downloadingBookIds,
-                                            usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
-                                            widthSizeClass = widthSizeClass,
-                                            sortOrder = uiState.sortOrder,
-                                            useListView = uiState.unifiedShelfListView,
-                                            onListViewChange = viewModel::setUnifiedShelfListView,
-                                            onShelfSelected = { selectedShelfId = it.id },
-                                            onBreadcrumbNavigate = { shelfId -> selectedShelfId = shelfId },
-                                            onSortOrderChange = viewModel::setSortOrder,
-                                            onRenameShelf = { shelfId -> shelfIdPendingRename = shelfId },
-                                            onDeleteShelf = { shelfId -> shelfIdPendingDelete = shelfId },
-                                            onAddBooks = viewModel.shelves::startAdding,
-                                            onBookClick = viewModel::onRecentFileClicked,
-                                            onBookLongClick = viewModel::onRecentItemLongPress,
-                                            )
-                                    }
-                                }
+                                UnifiedLibrarySection.SHELVES -> LibraryShelfPanel(
+                                    viewModel, uiState, padding, widthSizeClass, draft, shelfBeingAddedTo,
+                                    selectedShelfId, { selectedShelfId = it }, navigateBack,
+                                )
                                 UnifiedLibrarySection.TAGS -> UnifiedTagsSection(
                                     modifier = Modifier.padding(padding),
                                     tags = uiState.allTags,
@@ -662,10 +544,10 @@ fun UnifiedLibraryScreen(
             }
         )
     }
-    audiobookPlayerItem?.let { item ->
+    listening.item?.let { item ->
         AudiobookPlayerSheet(
             item = item,
-            onDismiss = { audiobookPlayerItem = null },
+            onDismiss = { listening.item = null },
             controller = audiobookController,
             listenTtsController = listenTtsController,
         )
@@ -685,30 +567,6 @@ fun UnifiedLibraryScreen(
     }
     if (showAboutDialog) {
         AboutDialog(onDismiss = { showAboutDialog = false })
-    }
-    shelfIdPendingRename?.let { shelfId ->
-        val shelf = uiState.shelves.find { it.id == shelfId }
-        if (shelf != null) {
-            ShelfRenameDialog(
-                initialName = shelf.name,
-                onConfirm = { newName ->
-                    viewModel.shelves.renameShelf(shelfId, newName)
-                    shelfIdPendingRename = null
-                },
-                onDismiss = { shelfIdPendingRename = null }
-            )
-        }
-    }
-    shelfIdPendingDelete?.let { shelfId ->
-        ShelfDeleteDialog(
-            shelfName = uiState.shelves.find { it.id == shelfId }?.name ?: "",
-            onConfirm = {
-                viewModel.shelves.deleteShelf(shelfId)
-                shelfIdPendingDelete = null
-                if (selectedShelfId == shelfId) selectedShelfId = null
-            },
-            onDismiss = { shelfIdPendingDelete = null }
-        )
     }
     if (showCloseAllTabsDialog) {
         LibraryCloseAllTabsDialog(
@@ -1158,5 +1016,195 @@ private fun LibrarySelectionBar(
             },
             onDismiss = { showRemoveSelectedFromShelfConfirmation = false }
         )
+    }
+}
+
+@Composable
+private fun LibraryShelfPanel(
+    viewModel: MainViewModel,
+    uiState: ReaderScreenState,
+    padding: androidx.compose.foundation.layout.PaddingValues,
+    widthSizeClass: WindowWidthSizeClass,
+    draft: LibraryShelves.AddDraft?,
+    shelfBeingAddedTo: Shelf?,
+    selectedShelfId: String?,
+    openShelf: (String?) -> Unit,
+    navigateBack: () -> Unit,
+) {
+    var shelfIdPendingRename by remember { mutableStateOf<String?>(null) }
+    var shelfIdPendingDelete by remember { mutableStateOf<String?>(null) }
+    if (draft != null && shelfBeingAddedTo != null) {
+        UnifiedAddBooksSection(
+            modifier = Modifier.padding(padding),
+            shelf = shelfBeingAddedTo,
+            availableBooks = remember(
+                uiState.rawLibraryFiles,
+                uiState.shelves,
+                shelfBeingAddedTo.id,
+                uiState.addBooksSource,
+            ) {
+                androidBooksAvailableForShelfAddition(
+                    allLibraryBooks = uiState.rawLibraryFiles,
+                    shelves = uiState.shelves,
+                    shelfId = shelfBeingAddedTo.id,
+                    source = uiState.addBooksSource,
+                )
+            },
+            selectedBookIds = draft.ids,
+            addBooksSource = uiState.addBooksSource,
+            sortOrder = uiState.sortOrder,
+            downloadingBookIds = uiState.downloadingBookIds,
+            usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
+            onSortOrderChange = viewModel::setSortOrder,
+            onSourceChange = { viewModel.shelves.setAddBooksSource(draft, it) },
+            onBookClick = { viewModel.shelves.toggleBookSelectionForAdding(draft, it.bookId) },
+            onAddSelectedBooks = { viewModel.shelves.addBooksToShelf(draft) },
+            onBack = navigateBack
+        )
+    } else {
+        UnifiedShelvesSection(
+            styleBooks = uiState.rawLibraryFiles.ifEmpty { uiState.allRecentFiles },
+            modifier = Modifier.padding(padding),
+            shelves = uiState.shelves,
+            selectedShelfId = selectedShelfId,
+            selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
+            downloadingBookIds = uiState.downloadingBookIds,
+            usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
+            widthSizeClass = widthSizeClass,
+            sortOrder = uiState.sortOrder,
+            useListView = uiState.unifiedShelfListView,
+            onListViewChange = viewModel::setUnifiedShelfListView,
+            onShelfSelected = { openShelf(it.id) },
+            onBreadcrumbNavigate = openShelf,
+            onSortOrderChange = viewModel::setSortOrder,
+            onRenameShelf = { shelfId -> shelfIdPendingRename = shelfId },
+            onDeleteShelf = { shelfId -> shelfIdPendingDelete = shelfId },
+            onAddBooks = viewModel.shelves::startAdding,
+            onBookClick = viewModel::onRecentFileClicked,
+            onBookLongClick = viewModel::onRecentItemLongPress,
+            )
+    }
+    shelfIdPendingRename?.let { shelfId ->
+        val shelf = uiState.shelves.find { it.id == shelfId }
+        if (shelf != null) {
+            ShelfRenameDialog(
+                initialName = shelf.name,
+                onConfirm = { newName ->
+                    viewModel.shelves.renameShelf(shelfId, newName)
+                    shelfIdPendingRename = null
+                },
+                onDismiss = { shelfIdPendingRename = null }
+            )
+        }
+    }
+    shelfIdPendingDelete?.let { shelfId ->
+        ShelfDeleteDialog(
+            shelfName = uiState.shelves.find { it.id == shelfId }?.name ?: "",
+            onConfirm = {
+                viewModel.shelves.deleteShelf(shelfId)
+                shelfIdPendingDelete = null
+                if (selectedShelfId == shelfId) openShelf(null)
+            },
+            onDismiss = { shelfIdPendingDelete = null }
+        )
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+private class LibraryListening(
+    private val viewModel: MainViewModel,
+    private val audiobookController: AudiobookController,
+    private val importedAudiobooks: List<io.github.fpqc.doxa.data.AudiobookWithParts>,
+    private val bookTtsProgress: List<io.github.fpqc.doxa.audiobook.BookTtsListeningProgressEntity>,
+    private val importedPlayback: androidx.compose.runtime.State<io.github.fpqc.doxa.audiobook.AudiobookPlaybackState>,
+    private val speechPlayback: androidx.compose.runtime.State<io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState>,
+    private val player: androidx.compose.runtime.MutableState<AudiobookUiItem?>,
+) {
+    var item by player
+
+
+    @Composable
+    fun Section(uiState: ReaderScreenState, padding: androidx.compose.foundation.layout.PaddingValues, add: () -> Unit) {
+        val imported = importedPlayback.value
+        val speech = speechPlayback.value
+        val generated = speech.playbackSource == "AUDIOBOOK_TTS"
+        AudiobooksLibrarySection(
+            modifier = Modifier.padding(padding),
+            audiobooks = importedAudiobooks,
+            libraryBooks = uiState.rawLibraryFiles,
+            ttsProgress = bookTtsProgress,
+            playback = imported,
+            ttsPlayback = io.github.fpqc.doxa.shared.SharedBookTtsListenState(
+                connected = generated,
+                bookId = speech.bookId,
+                isPlaying = speech.isPlaying,
+                isLoading = speech.isLoading,
+            ),
+            activeItemId = if (generated) {
+                speech.bookId?.let { "tts-$it" }
+            } else imported.bookId,
+            onListenWithTtsClick = { book ->
+                // Card tap only opens the player. Playback starts from
+                // a play button (row or sheet), never from opening.
+                item = book
+                    .toTtsAudiobookUiItem(
+                        bookTtsProgress.firstOrNull { it.bookId == book.bookId }
+                    )
+                    .copy(autoStart = false)
+            },
+            onPlayTtsClick = { book ->
+                viewModel.ttsController.connect()
+                item = book
+                    .toTtsAudiobookUiItem(
+                        bookTtsProgress.firstOrNull { it.bookId == book.bookId }
+                    )
+                    .copy(autoStart = true)
+            },
+            onPlayAudiobookClick = { item ->
+                item.playbackRequest?.let { request ->
+                    audiobookController.connect(request, autoStart = true)
+                    this.item = item
+                }
+            },
+            onAddAudiobookClick = {
+                add()
+            }
+        )
+    }
+
+    @Composable
+    fun MiniPlayer(uiState: ReaderScreenState) {
+        LibraryMiniPlayer(
+            books = uiState.rawLibraryFiles,
+            checkpoints = bookTtsProgress,
+            audiobooks = importedAudiobooks,
+            audiobookController = audiobookController,
+            speechController = viewModel.ttsController,
+            imported = importedPlayback,
+            speech = speechPlayback,
+            onExpand = { item = it },
+        )
+    }
+}
+
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun rememberLibraryListening(viewModel: MainViewModel, audiobookController: AudiobookController): LibraryListening {
+    val context = LocalContext.current
+    val importedAudiobooks by remember(context) { AppDatabase.getDatabase(context).audiobookDao().observeAll() }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val bookTtsProgress by remember(context) { AppDatabase.getDatabase(context).bookTtsListeningProgressDao().observeAll() }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    // Read playback only in the mini-player and Listen section. A progress tick
+    // should not recompose the rest of the library.
+    val importedPlayback = audiobookController.state.collectAsStateWithLifecycle()
+    val speechPlayback = viewModel.ttsController.ttsState.readerPlayback()
+    LaunchedEffect(audiobookController, importedAudiobooks.isNotEmpty()) {
+        if (importedAudiobooks.isNotEmpty()) audiobookController.connectSession()
+    }
+    val player = remember { mutableStateOf<AudiobookUiItem?>(null) }
+    return remember(viewModel, audiobookController, importedAudiobooks, bookTtsProgress, importedPlayback, speechPlayback) {
+        LibraryListening(viewModel, audiobookController, importedAudiobooks, bookTtsProgress, importedPlayback, speechPlayback, player)
     }
 }
