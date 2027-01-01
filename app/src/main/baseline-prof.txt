@@ -12674,10 +12674,6 @@ SPLio/github/fpqc/doxa/shared/SharedLibraryStateProjector;->project(Lio/github/f
 SPLio/github/fpqc/doxa/shared/SharedListenMediaOverlayInfo;-><clinit>()V
 SPLio/github/fpqc/doxa/shared/SharedListenMediaOverlayInfo;-><init>(ZLjava/lang/String;Ljava/util/Set;)V
 SPLio/github/fpqc/doxa/shared/SharedListenMediaOverlayInfo;-><init>(ZLjava/lang/String;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-SPLio/github/fpqc/doxa/shared/SharedListeningHandoff;->$values()[Lio/github/fpqc/doxa/shared/SharedListeningHandoff;
-SPLio/github/fpqc/doxa/shared/SharedListeningHandoff;-><clinit>()V
-SPLio/github/fpqc/doxa/shared/SharedListeningHandoff;-><init>(Ljava/lang/String;I)V
-SPLio/github/fpqc/doxa/shared/SharedListeningHandoff;->values()[Lio/github/fpqc/doxa/shared/SharedListeningHandoff;
 SPLio/github/fpqc/doxa/shared/SharedReaderTtsMiniBarModelsKt;->sharedReaderTtsMiniBarBottomPaddingDp(Z)I
 SPLio/github/fpqc/doxa/shared/SharedReaderTtsMiniBarModelsKt;->shouldShowSharedReaderTtsMiniBar(Lio/github/fpqc/doxa/shared/SharedReaderTtsMiniBarState;Z)Z
 SPLio/github/fpqc/doxa/shared/SharedReaderTtsMiniBarState;-><clinit>()V
@@ -13126,8 +13122,6 @@ Lio/github/fpqc/doxa/shared/SharedLibraryStateProjector;
 Lio/github/fpqc/doxa/shared/SharedListenAudioSource;
 Lio/github/fpqc/doxa/shared/SharedListenMediaOverlayInfo;
 Lio/github/fpqc/doxa/shared/SharedListenOverlayTranscriptKt;
-Lio/github/fpqc/doxa/shared/SharedListeningHandoff;
-Lio/github/fpqc/doxa/shared/SharedListeningTarget;
 Lio/github/fpqc/doxa/shared/SharedMobileLibraryMutationsKt;
 Lio/github/fpqc/doxa/shared/SharedOverlayClipChunkSpan;
 Lio/github/fpqc/doxa/shared/SharedReaderScreenState;
@@ -13172,7 +13166,6 @@ Lio/github/fpqc/doxa/shared/UserHighlight;
 [Lio/github/fpqc/doxa/shared/ReaderPlatform;
 [Lio/github/fpqc/doxa/shared/RenderMode;
 [Lio/github/fpqc/doxa/shared/SharedAppLanguageOption;
-[Lio/github/fpqc/doxa/shared/SharedListeningHandoff;
 [Lio/github/fpqc/doxa/shared/ShelfType;
 [Lio/github/fpqc/doxa/shared/SortOrder;
 [Lio/github/fpqc/doxa/shared/Tag;

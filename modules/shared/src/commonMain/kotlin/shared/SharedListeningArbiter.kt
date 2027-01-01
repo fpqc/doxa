@@ -17,9 +17,7 @@ import io.github.fpqc.doxa.shared.sharedListeningYield
  * Callers state intent — "the reader's read-aloud is now active" — and never say which engine to
  * stop.
  *
- * Android benchmark: `sharedListeningHandoff`, which encodes the same single-active-listening-
- * source policy for audiobook versus TTS. Android needs no TTS-versus-TTS rule because both
- * surfaces drive one engine there; iOS has two engines, which is why this file exists.
+ * Android shares a speech engine across both surfaces and arbitrates on explicit playback.
  *
  * Deliberately platform-free and takes only lambdas, so the wiring — which is where all three
  * bugs lived — is host-testable. Tests record the calls and assert no surface ever stops itself.
@@ -82,11 +80,6 @@ class SharedListeningArbiter(
 
     /**
      * Audiobook Listen is about to start a session.
-     *
-     * Stops the audiobook and both reader engines. Android stops only the audiobook here
-     * (`sharedListeningHandoff(GENERATED_BOOK_TTS)`) because Listen and the reader are one engine
-     * there and the start replaces the previous session for free. iOS has two engines, so the
-     * previous ones have to be cleared explicitly.
      *
      * A plain stop is correct *here* and wrong everywhere else, and the difference is ordering:
      * this runs before Listen claims anything, so the engines being stopped belong to the

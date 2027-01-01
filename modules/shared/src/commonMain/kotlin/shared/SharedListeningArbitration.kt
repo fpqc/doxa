@@ -3,7 +3,7 @@ package io.github.fpqc.doxa.shared
 /**
  * The surfaces in this app that can produce audio, and how they yield to each other.
  *
- * Android enforces a single-active-listening-source policy ([sharedListeningHandoff]): a narrated
+ * Android enforces a single-active-listening-source policy: a narrated
  * audiobook and generated TTS compete, so whichever starts stops the other. It has nothing to say
  * about TTS versus TTS, because on Android both surfaces drive the *same* engine — a start
  * replaces the session and nothing needs stopping.

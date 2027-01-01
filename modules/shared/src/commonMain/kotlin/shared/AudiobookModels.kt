@@ -176,16 +176,6 @@ data class SharedAudiobookPlaybackRequest(
     val chapters: List<SharedAudiobookChapter> = emptyList(),
 )
 
-enum class SharedListeningTarget { IMPORTED_AUDIOBOOK, GENERATED_BOOK_TTS }
-
-enum class SharedListeningHandoff { STOP_TTS, STOP_AUDIOBOOK }
-
-/** Preserves Android's single-active-listening-source policy. */
-fun sharedListeningHandoff(target: SharedListeningTarget): SharedListeningHandoff = when (target) {
-    SharedListeningTarget.IMPORTED_AUDIOBOOK -> SharedListeningHandoff.STOP_TTS
-    SharedListeningTarget.GENERATED_BOOK_TTS -> SharedListeningHandoff.STOP_AUDIOBOOK
-}
-
 val SharedAudiobook.progressFraction: Float
     get() {
         val total = effectiveDurationMs
