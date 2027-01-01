@@ -688,7 +688,16 @@ class TtsService : MediaSessionService() {
     private var foregroundIdleJob: Job? = null
     private var foregroundBookTitle: String? = null
     private var foregroundChapterTitle: String? = null
-    private var bookSleepTimerJob: Job? = null
+    private val bookSleepTimer = BookSleepTimer(
+        scope,
+        isPlaying = { ::player.isInitialized && player.isPlaying },
+        onExpire = { minutes ->
+            Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
+                "Book TTS sleep timer expired after $minutes minute(s)."
+            )
+            if (::bookTtsCoordinator.isInitialized) bookTtsCoordinator.stopForSleepTimer() else stopSelf()
+        },
+    )
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // A media-notification dismissal arrives here (Media3's notification delete intent is a
@@ -752,46 +761,11 @@ class TtsService : MediaSessionService() {
                 return START_STICKY
             }
             ACTION_BOOK_TTS_SLEEP_TIMER -> {
-                bookSleepTimerJob?.cancel()
-                bookSleepTimerJob = null
-
-                val minutes = intent.getIntExtra(
-                    EXTRA_BOOK_TTS_SLEEP_MINUTES,
-                    0
-                )
-
-                if (minutes > 0) {
-                    bookSleepTimerJob = scope.launch {
-                        var remainingSeconds = minutes * 60
-                        while (remainingSeconds > 0) {
-                            delay(1_000.milliseconds)
-                            remainingSeconds = io.github.fpqc.doxa.shared.advanceSharedSleepTimer(
-                                remainingSeconds,
-                                ::player.isInitialized && player.isPlaying,
-                            )
-                        }
-
-                        bookSleepTimerJob = null
-
-                        Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
-                            "Book TTS sleep timer expired after $minutes minute(s)."
-                        )
-
-                        if (::bookTtsCoordinator.isInitialized) {
-                            bookTtsCoordinator.stopForSleepTimer()
-                        } else {
-                            stopSelf()
-                        }
-                    }
-                }
-
+                bookSleepTimer.setMinutes(intent.getIntExtra(EXTRA_BOOK_TTS_SLEEP_MINUTES, 0))
                 return START_STICKY
             }
-
             ACTION_BOOK_TTS_CANCEL_SLEEP_TIMER -> {
-                bookSleepTimerJob?.cancel()
-                bookSleepTimerJob = null
-
+                bookSleepTimer.cancel()
                 Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
                     "Book TTS sleep timer cancelled."
                 )
@@ -955,7 +929,7 @@ class TtsService : MediaSessionService() {
 
     private fun scheduleForegroundIdleStop(startId: Int) {
         foregroundIdleJob?.cancel()
-        bookSleepTimerJob?.cancel()
+        bookSleepTimer.cancel()
         foregroundIdleJob = scope.launch {
             delay(TTS_FOREGROUND_IDLE_GRACE_MS.milliseconds)
             val playbackInactive = !::player.isInitialized ||
@@ -1353,8 +1327,7 @@ class TtsService : MediaSessionService() {
             onExplicitStopRequested = {
                 // Manual stop and sleep-timer stop both terminate the complete session.
                 // Natural chapter handoffs never invoke this callback.
-                bookSleepTimerJob?.cancel()
-                bookSleepTimerJob = null
+                bookSleepTimer.cancel()
                 stopSelf()
             }
         )
@@ -1432,8 +1405,7 @@ class TtsService : MediaSessionService() {
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).w("TtsService onDestroy.")
         logMediaTransport("tts-service-destroyed", "sessionAlive=${mediaSession != null}")
         foregroundIdleJob?.cancel()
-        bookSleepTimerJob?.cancel()
-        bookSleepTimerJob = null
+        bookSleepTimer.cancel()
 
         if (::bookTtsCoordinator.isInitialized) {
             bookTtsCoordinator.release()
