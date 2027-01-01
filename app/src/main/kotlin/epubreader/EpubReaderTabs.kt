@@ -16,6 +16,7 @@ import io.github.fpqc.doxa.shared.ui.SharedReaderTab
 import io.github.fpqc.doxa.shared.ui.SharedReaderTabStrip
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import io.github.fpqc.doxa.cardTitle
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.shared.ReaderTabKind
@@ -81,8 +82,33 @@ internal fun EpubNewTabSheet(
 internal fun ReaderScreenState.visibleTextTabs(): List<RecentFileItem> =
     if (isTabsEnabled && selectedBookId?.isDerivedReflowBookId() != true) textOpenTabs else emptyList()
 
+/** Covers the gap before the view model takes ownership of a destination lookup. */
+internal class PendingTabChange(private val scope: CoroutineScope) {
+    private var pending: Job? = null
+    private var destination: String? = null
+
+    fun select(target: String, action: suspend () -> Unit) {
+        pending?.cancel()
+        destination = target
+        pending = scope.launch { action() }
+    }
+
+    fun close(current: String?, target: String, capture: suspend (String) -> Unit, close: (String) -> Unit) {
+        if (target != current) {
+            if (destination == target) pending?.cancel()
+            close(target)
+            return
+        }
+        select(target) {
+            capture("tab_close")
+            currentCoroutineContext().ensureActive()
+            close(target)
+        }
+    }
+}
+
 internal class EpubReaderTabs(
-    private val scope: CoroutineScope,
+    private val change: PendingTabChange,
     private val state: ReaderScreenState,
     private val viewModel: MainViewModel,
     private val annotations: AnnotationSession,
@@ -92,10 +118,12 @@ internal class EpubReaderTabs(
     val visible = state.visibleTextTabs()
 
     fun select(target: String, dismissPicker: (suspend () -> Unit)? = null) {
-        scope.launch {
+        change.select(target) {
             switchReaderTab(state.selectedBookId, target, ::capture, viewModel::switchTab, dismissPicker)
         }
     }
+
+    fun close(target: String) = change.close(state.selectedBookId, target, ::capture, viewModel::closeTab)
 
     private suspend fun capture(reason: String) {
         annotations.capture()
@@ -112,7 +140,7 @@ internal class EpubReaderTabs(
             },
             activeBookId = state.activeTextTabBookId,
             onSelect = { select(it) },
-            onClose = viewModel::closeTab,
+            onClose = ::close,
             onNewTab = { sheets.open(EpubSheet.NewTab) },
             onSurface = true,
             newTabContentDescription = stringResource(R.string.content_desc_new_tab),

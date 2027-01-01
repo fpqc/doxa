@@ -60,4 +60,27 @@ class EpubReaderTabsTest {
         assertEquals("Title c", candidates.first().title)
         assertEquals("Writer", candidates.first().subtitle)
     }
+
+    @Test fun latestChoiceWinsWhileOldCaptureIsSuspended() = runTest {
+        val pending = PendingTabChange(this)
+        val gate = CompletableDeferred<Unit>()
+        val events = mutableListOf<String>()
+        pending.select("b") { switchReaderTab("a", "b", { gate.await() }, { events += it }) }
+        testScheduler.runCurrent()
+        pending.select("c") { switchReaderTab("a", "c", {}, { events += it }) }
+        testScheduler.runCurrent()
+        gate.complete(Unit)
+        testScheduler.runCurrent()
+        assertEquals(listOf("c"), events)
+    }
+
+    @Test fun closingDestinationCancelsNavigationAndOnlyActiveCloseCaptures() = runTest {
+        val pending = PendingTabChange(this)
+        val events = mutableListOf<String>()
+        pending.select("b") { events += "opened" }
+        pending.close("a", "b", { error("inactive") }, { events += it })
+        pending.close("a", "a", { events += it }, { events += it })
+        testScheduler.runCurrent()
+        assertEquals(listOf("b", "tab_close", "a"), events)
+    }
 }

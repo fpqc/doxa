@@ -540,7 +540,8 @@ internal fun EpubReaderHost(
     }
 
     val pages = EpubPageTracking(viewport, bookPosition, navigation, epubBook, locatorConverter)
-    val tabs = EpubReaderTabs(scope, uiState, viewModel, annotations, pages, sheets)
+    val pendingTab = remember(bookId, scope) { PendingTabChange(scope) }
+    val tabs = EpubReaderTabs(pendingTab, uiState, viewModel, annotations, pages, sheets)
 
     val syncController = speechSession.sync
     val speechSurface = EpubSpeechSurface(
@@ -879,7 +880,7 @@ internal fun EpubReaderHost(
                     tabs.select(tabBookId)
                     scope.launch { drawerState.close() }
                 },
-                onTextTabClosed = { tabBookId -> viewModel.closeTab(tabBookId) },
+                onTextTabClosed = tabs::close,
                 onDownloadImage = saveDrawerImage,
             )
         }
