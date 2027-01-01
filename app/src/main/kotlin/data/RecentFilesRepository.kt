@@ -926,6 +926,30 @@ class RecentFilesRepository(
         }
     }
 
+    override suspend fun retireExternalCopy(bookId: String, uriString: String): Boolean = withContext(Dispatchers.IO) {
+        // A hash identifies content. Only the exact private URI identifies the imported copy.
+        val copy = AndroidBackupRestoreCoordinator.privateOriginal(context.filesDir, uriString)
+            ?: return@withContext false
+        if (copy.toUri().toString() != uriString || (copy.exists() && !copy.isFile)) return@withContext false
+        val removed = database.withTransaction {
+            val current = recentFileDao.getFileByBookId(bookId) ?: return@withTransaction null
+            if (current.uriString != uriString || current.sourceFolderUri != null) return@withTransaction null
+            recentFileDao.deleteFilePermanently(listOf(bookId))
+            current
+        }
+
+        // Crash replay can arrive after the first transaction. Never unlink before it commits.
+        // A replacement by ID or a second row using this URI owns its own lifetime.
+        database.withTransaction {
+            if (recentFileDao.getFileByBookId(bookId) != null || recentFileDao.getBookIdByUri(uriString) != null) {
+                return@withTransaction false
+            }
+            if (removed != null) cleanupLocalBookArtifacts(removed, "external copy")
+            if (copy.exists() && !copy.delete()) throw java.io.IOException("Could not remove external book copy")
+            true
+        }
+    }
+
     override suspend fun retireCloudRow(expected: RecentFileItem): Boolean = withContext(Dispatchers.IO) {
         if (expected.isAvailable || expected.isDeleted || expected.sourceFolderUri != null) return@withContext false
         // A backup restore may have left the old private URI on an unavailable row. Never unlink

@@ -428,6 +428,56 @@ class ReadingProgressDaoTest {
         assertNull(progress.getByBookId("book-1"))
     }
 
+    @Test
+    fun externalCleanupRejectsEqualContentAtAnotherLocationAndKeepsProgress() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val repository = RecentFilesRepository(context, db)
+        val dir = context.filesDir.resolve("books").apply { mkdirs() }
+        val copy = kotlin.io.path.createTempFile(dir.toPath(), "external-", ".epub").toFile()
+        val original = kotlin.io.path.createTempFile(dir.toPath(), "original-", ".epub").toFile()
+        try {
+            copy.writeText("same bytes")
+            original.writeText("same bytes")
+            val row = book().copy(uriString = Uri.fromFile(original).toString())
+            books.insertOrUpdateFile(row)
+            val position = progressEntity(2, "/4/2", 52f, 3_000L)
+            progress.upsert(position)
+            check(!repository.retireExternalCopy(row.bookId, Uri.fromFile(copy).toString()))
+            assertEquals(row, books.getFileByBookId(row.bookId))
+            assertEquals(position, progress.getByBookId(row.bookId))
+            assertEquals("same bytes", original.readText())
+            assertEquals("same bytes", copy.readText())
+            check(!repository.retireExternalCopy("other", row.uriString!!))
+            assertEquals("same bytes", original.readText())
+            check(!repository.retireExternalCopy(row.bookId, "content://provider/books/original.epub"))
+        } finally {
+            copy.delete()
+            original.delete()
+        }
+    }
+
+    @Test
+    fun externalCleanupOnlyRetiresTheRecordedPrivateCopyAndCanReplayAfterCrash() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val repository = RecentFilesRepository(context, db)
+        val dir = context.filesDir.resolve("books").apply { mkdirs() }
+        val copy = kotlin.io.path.createTempFile(dir.toPath(), "external-", ".epub").toFile()
+        val uri = Uri.fromFile(copy).toString()
+        val item = book().copy(uriString = uri)
+        try {
+            books.insertOrUpdateFile(item.copy(sourceFolderUri = "folder"))
+            check(!repository.retireExternalCopy(item.bookId, uri))
+            check(copy.exists())
+            books.insertOrUpdateFile(item)
+            check(repository.retireExternalCopy(item.bookId, uri))
+            assertNull(books.getFileByBookId(item.bookId))
+            check(!copy.exists())
+            check(repository.retireExternalCopy(item.bookId, uri))
+        } finally {
+            copy.delete()
+        }
+    }
+
     private fun progressEntity(
         chapter: Int,
         cfi: String,

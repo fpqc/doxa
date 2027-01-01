@@ -63,6 +63,8 @@ interface AndroidBookStore {
     suspend fun markAsDeleted(bookIds: List<String>)
     /** Retire only the observed, unavailable local row after its cloud generation was removed. */
     suspend fun retireCloudRow(expected: RecentFileItem): Boolean
+    /** True for a removed or already absent copy. False if the journal no longer identifies it. */
+    suspend fun retireExternalCopy(bookId: String, uriString: String): Boolean
     suspend fun deleteFilePermanently(bookIds: List<String>)
 }
 
