@@ -1661,7 +1661,7 @@ internal fun TextWithEmphasis(
      */
     noteBadgeEndOffsets: Map<String, Int> = emptyMap(),
     activeSelection: PaginatedSelection?,
-    @Suppress("unused") onSelectionChange: (PaginatedSelection?) -> Unit,
+    onSelectionChange: (PaginatedSelection?) -> Unit,
     onHighlightClick: (UserHighlight, Rect) -> Unit,
     isDarkTheme: Boolean,
     themeBackgroundColor: Color,
@@ -1680,28 +1680,12 @@ internal fun TextWithEmphasis(
     val textLayoutResult = if (plainPreview) null else latestTextLayoutResult.value
     var lastCutoffLogSignature by remember { mutableStateOf<String?>(null) }
     var lastWrapLogSignature by remember { mutableStateOf<String?>(null) }
-    val viewConfiguration = LocalViewConfiguration.current
-    var layoutCoordinates by remember(isPreview) { mutableStateOf<LayoutCoordinates?>(null) }
-    val scope = rememberCoroutineScope()
-    var pressedHighlightCfi by remember { mutableStateOf<String?>(null) }
-    val density = LocalDensity.current
+    val coordinates = remember(isPreview) { mutableStateOf<LayoutCoordinates?>(null) }
+    var layoutCoordinates by coordinates
     val highlightById = remember(userHighlights) {
         userHighlights.associateBy { it.id }
     }
-    // What the cached paint below actually depends on.
-    //
-    // Ranges are ids and offsets, which a recolour does not change, so keying the cache on them alone
-    // meant a recolour left every key equal: Compose skipped the block and the highlight kept its old
-    // colour on screen even though the model had the new one. The colour and style are resolved
-    // *inside* the cache, so they have to appear in its identity. Only the highlights this block
-    // paints are folded in, so editing an unrelated highlight does not invalidate every block.
-    val highlightPaintKey = remember(highlightRanges, highlightById) {
-        paginatedHighlightPaintKey(highlightRanges, highlightById)
-    }
     val seekOnTap = !isPreview && io.github.fpqc.doxa.epubreader.LocalRsvpPages.current != null
-    val latestOnSelectionChange = rememberUpdatedState(onSelectionChange)
-    val latestOnLinkClick = rememberUpdatedState(onLinkClick)
-    val latestOnGeneralTap = rememberUpdatedState(onGeneralTap)
     val displayText = remember(text, isDarkTheme, themeBackgroundColor, themeTextColor, style.color) {
         text.withReaderLinkDisplayStyle(
             isDarkTheme = isDarkTheme,
@@ -1714,7 +1698,6 @@ internal fun TextWithEmphasis(
     // A second text input restores colors through native character-level paint
     // spans, which can color an attached mark without recoloring its base.
     val shapingDisplayText = remember(displayText) { displayText.withoutForegroundColorSpans() }
-    val hasLinks = remember(displayText) { displayText.hasReaderLinks() }
     val inkStyle = remember(displayText, style) { displayText.readerInkStyle(style) }
     val paintOnlyColorOverlayText = remember(displayText, inkStyle.color) {
         displayText.paintOnlyColorOverlayText(baseColor = inkStyle.color, normalizedText = shapingDisplayText)
@@ -1726,15 +1709,119 @@ internal fun TextWithEmphasis(
         return
     }
 
-    data class EmphasisMarkInfo(val center: Offset, val radius: Float, val color: Color)
-    data class HighlightDrawInfo(val path: Path, val color: Color, val style: HighlightStyle, val range: IntRange)
-    data class UnderlineDrawInfo(val path: Path?, val effect: PathEffect?, val minX: Float, val maxX: Float, val y: Float, val decoStyle: String, val decoColor: Color)
+    val drawing = paragraphDrawing(
+        block, pageIndex, textLayoutResult, text, style, themeTextColor, activeSelection,
+        highlightRanges, noteBadgeEndOffsets, highlightById, speechPaint, latestTextLayoutResult,
+    )
+    val gestures = paragraphGestures(
+        latestTextLayoutResult, coordinates, block, pageIndex, displayText,
+        highlightRanges, highlightById, seekOnTap, onSelectionChange, onLinkClick, onGeneralTap, onHighlightClick,
+    )
 
-    // --- CACHING DECORATIONS FOR PERFORMANCE ---
+    fun logCutoffIfNeeded(
+        layout: TextLayoutResult?,
+        coordinates: LayoutCoordinates?,
+        pageContentBounds: AndroidEpubPageContentBounds? = if (cutoffDiagnosticsEnabled) pageContentBoundsProvider?.invoke() else null
+    ) {
+        if (!cutoffDiagnosticsEnabled) return
+        if (layout == null || coordinates == null || !coordinates.isAttached) return
+        lastCutoffLogSignature = logAndroidEpubTextCutoffIfNeeded(
+            pageIndex = pageIndex,
+            block = block,
+            layout = layout,
+            coordinates = coordinates,
+            pageContentBounds = pageContentBounds,
+            diagnosticsContext = cutoffDiagnosticsContext,
+            previousSignature = lastCutoffLogSignature
+        )
+        lastWrapLogSignature = logAndroidEpubTextWrapIfNeeded(
+            pageIndex = pageIndex,
+            block = block,
+            layout = layout,
+            coordinates = coordinates,
+            pageContentBounds = pageContentBounds,
+            diagnosticsContext = cutoffDiagnosticsContext,
+            previousSignature = lastWrapLogSignature
+        )
+    }
+
+    if (cutoffDiagnosticsEnabled) {
+        val bounds = pageContentBoundsProvider?.invoke()
+        LaunchedEffect(textLayoutResult, layoutCoordinates, bounds) {
+            logCutoffIfNeeded(textLayoutResult, layoutCoordinates, bounds)
+        }
+    }
+
+    // The overview owns input. Reattach the registration callback on exit so
+    // selection and links get the current coordinates even without a remeasure.
+    val registration = if (isPreview && !cutoffDiagnosticsEnabled) Modifier else Modifier.onGloballyPositioned {
+        layoutCoordinates = it
+        val layout = latestTextLayoutResult.value
+        logCutoffIfNeeded(layout, it)
+        if (layout != null && block.cfi != null) onRegisterLayout?.invoke(layout, it)
+    }
+    Box(modifier = modifier) {
+        Text(text = shapingDisplayText, style = inkStyle, modifier = Modifier
+        .fillMaxWidth()
+        .then(registration)
+        .then(drawing)
+        .then(gestures), onTextLayout = {
+        latestTextLayoutResult.value = it
+        if (READER_LINK_DIAGNOSTICS_ENABLED && displayText.getStringAnnotations("URL", 0, displayText.length).isNotEmpty()) {
+            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
+                "layout_text source=TextWithEmphasis page=$pageIndex block=${block.blockIndex} " +
+                    "size=${it.size.width}x${it.size.height} lines=${it.lineCount} " +
+                    displayText.readerAnnotatedLinkDiagSummary()
+            )
+        }
+        if (!isPreview && layoutCoordinates?.isAttached == true && block.cfi != null) {
+            onRegisterLayout?.invoke(it, layoutCoordinates!!)
+        }
+        logCutoffIfNeeded(it, layoutCoordinates)
+        })
+        if (paintOnlyColorOverlayText.isNotEmpty()) {
+            Text(
+                text = paintOnlyColorOverlayText,
+                modifier = Modifier
+                    .matchParentSize()
+                    .clearAndSetSemantics {},
+                style = style.copy(color = Color.Transparent)
+            )
+        }
+    }
+}
+
+private data class EmphasisMarkInfo(val center: Offset, val radius: Float, val color: Color)
+private data class HighlightDrawInfo(val path: Path, val color: Color, val style: HighlightStyle, val range: IntRange)
+private data class UnderlineDrawInfo(val path: Path?, val effect: PathEffect?, val minX: Float, val maxX: Float, val y: Float, val decoStyle: String, val decoColor: Color)
+
+@Composable
+private fun paragraphDrawing(
+    block: TextContentBlock, pageIndex: Int,
+    textLayoutResult: TextLayoutResult?, text: AnnotatedString,
+    style: TextStyle, themeTextColor: Color,
+    activeSelection: PaginatedSelection?,
+    highlightRanges: Map<String, List<IntRange>>,
+    noteBadgeEndOffsets: Map<String, Int>,
+    highlightById: Map<String, UserHighlight>,
+    speechPaint: ParagraphSpeechPaint?,
+    latestTextLayoutResult: State<TextLayoutResult?>,
+): Modifier {
+    val density = LocalDensity.current
+    // What the cached paint below actually depends on.
+    //
+    // Ranges are ids and offsets, which a recolour does not change, so keying the cache on them alone
+    // meant a recolour left every key equal: Compose skipped the block and the highlight kept its old
+    // colour on screen even though the model had the new one. The colour and style are resolved
+    // *inside* the cache, so they have to appear in its identity. Only the highlights this block
+    // paints are folded in, so editing an unrelated highlight does not invalidate every block.
+    val highlightPaintKey = remember(highlightRanges, highlightById) {
+        paginatedHighlightPaintKey(highlightRanges, highlightById)
+    }
     // Ranges are resolved by the caller against the whole chapter and arrive ready to paint. Resolving
     // them here instead, per block, is what let a sentence repeated across a chapter paint on every
     // block holding a copy of it.
-    val cachedHighlights = remember(block, highlightRanges, textLayoutResult, pressedHighlightCfi, highlightPaintKey) {
+    val cachedHighlights = remember(block, highlightRanges, textLayoutResult, highlightPaintKey) {
         val startTime = System.currentTimeMillis()
         val paths = mutableListOf<HighlightDrawInfo>()
         val layout = textLayoutResult
@@ -1754,29 +1841,6 @@ internal fun TextWithEmphasis(
                     } catch (e: Exception) {
                         Timber.tag("DecorationsDiag").e(e, "Highlight path out of bounds")
                     }
-                }
-            }
-            // Pressed state is drawn over the finished fills, not merged into them: it is a transient
-            // overlay on the highlight under the finger, and folding it into a group would recolour the
-            // neighbours it happens to overlap.
-            val pressed = highlightRanges
-                .mapNotNull { (highlightId, ranges) ->
-                    val highlight = highlightById[highlightId]
-                    if (highlight != null && highlight.cfi == pressedHighlightCfi) highlight to ranges else null
-                }
-                .map { (highlight, ranges) -> PaintableHighlight(highlight, ranges) }
-            for (range in SharedNativeHighlightPaintPlan.build(pressed).groups.flatMap { it.ranges }) {
-                try {
-                    paths.add(
-                        HighlightDrawInfo(
-                            path = layout.getPathForRange(range.first, range.last + 1),
-                            color = Color.Black.copy(alpha = 0.1f),
-                            style = HighlightStyle.BACKGROUND,
-                            range = range
-                        )
-                    )
-                } catch (e: Exception) {
-                    Timber.tag("DecorationsDiag").e(e, "Highlight path out of bounds")
                 }
             }
             highlightRanges.forEach { (highlightId, ranges) ->
@@ -1877,7 +1941,125 @@ internal fun TextWithEmphasis(
         marks
     }
 
-    val cachedUnderlines = remember(textLayoutResult, text, style.color, density) {
+    val cachedUnderlines = rememberUnderlines(block, textLayoutResult, text, style)
+    val rubyDraws = rememberHorizontalRubyDraws(
+        layoutResult = textLayoutResult,
+        rubies = block.rubies,
+        baseColor = style.color.takeIf { it.isSpecified } ?: themeTextColor,
+        baseFontFamily = style.fontFamily,
+        baseFontSize = textLayoutResult?.layoutInput?.style?.fontSize?.takeIf { it.isSpecified }
+            ?: style.fontSize
+    )
+
+    val noteBadgeDrawer = Modifier.drawWithContent {
+        drawContent()
+        noteBadgeDraws.forEach { bounds -> drawHighlightNoteBadge(bounds) }
+    }
+
+    val customDrawer = Modifier.drawBehind {
+        val drawStartTime = System.currentTimeMillis()
+
+        textLayoutResult?.let { layoutResult ->
+            if (activeSelection != null) {
+                val currentBlockAbs = getTextBlockCharOffset(block)
+                val isSelectedOnPage = isBlockSelectedOnPage(block, pageIndex, activeSelection)
+                val isStart =
+                    pageIndex == activeSelection.startPageIndex &&
+                        block.blockIndex == activeSelection.startBlockIndex &&
+                        currentBlockAbs == activeSelection.startBlockCharOffset
+                val isEnd =
+                    pageIndex == activeSelection.endPageIndex &&
+                        block.blockIndex == activeSelection.endBlockIndex &&
+                        currentBlockAbs == activeSelection.endBlockCharOffset
+
+                if (isSelectedOnPage) {
+                    val sOffset = if (isStart) activeSelection.startOffset else 0
+                    val eOffset = if (isEnd) activeSelection.endOffset else layoutResult.layoutInput.text.length
+
+                    if (sOffset < eOffset) {
+                        try {
+                            val path = layoutResult.getPathForRange(sOffset, eOffset)
+                            drawPath(path, Color(0xFF1976D2).copy(alpha = 0.3f))
+                        } catch (e: Exception) {
+                            Timber.tag("DecorationsDiag").e(e, "Highlight path out of bounds")
+                        }
+                    }
+                }
+            }
+
+            val layout = textLayoutResult
+            cachedHighlights.forEach { highlight ->
+                when (highlight.style) {
+                    HighlightStyle.BACKGROUND -> drawPath(highlight.path, highlight.color, blendMode = BlendMode.SrcOver)
+                    HighlightStyle.UNDERLINE,
+                    HighlightStyle.WAVY_UNDERLINE,
+                    HighlightStyle.STRIKETHROUGH -> {
+                        drawPaginatedHighlightLineStyle(layout, highlight.range, highlight.color, highlight.style)
+                    }
+                }
+            }
+
+            cachedEmphasisMarks.forEach { mark ->
+                drawCircle(mark.color, mark.radius, mark.center, style = Stroke(1f))
+            }
+
+            drawRubyDraws(rubyDraws)
+
+            cachedUnderlines.forEach { line ->
+                when (line.decoStyle) {
+                    "wavy" -> {
+                        line.path?.let { p ->
+                            drawPath(p, color = line.decoColor, style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        }
+                    }
+                    "dashed", "dotted" -> {
+                        drawLine(
+                            color = line.decoColor,
+                            start = Offset(line.minX, line.y),
+                            end = Offset(line.maxX, line.y),
+                            strokeWidth = if (line.decoStyle == "dotted") 2.dp.toPx() else 1.dp.toPx(),
+                            cap = if (line.decoStyle == "dotted") StrokeCap.Round else StrokeCap.Butt,
+                            pathEffect = line.effect
+                        )
+                    }
+                    else -> { // Solid or Double
+                        drawLine(
+                            color = line.decoColor,
+                            start = Offset(line.minX, line.y),
+                            end = Offset(line.maxX, line.y),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                        if (line.decoStyle == "double") {
+                            drawLine(
+                                color = line.decoColor,
+                                start = Offset(line.minX, line.y + 2.dp.toPx()),
+                                end = Offset(line.maxX, line.y + 2.dp.toPx()),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val drawDuration = System.currentTimeMillis() - drawStartTime
+        if (drawDuration > 5) {
+            Timber.tag("DecorationsDiag").w("Modifier.drawBehind took ${drawDuration}ms for block ${block.blockIndex}")
+        }
+    }
+    return customDrawer
+        .then(if (speechPaint == null) Modifier else Modifier.drawBehind {
+            latestTextLayoutResult.value?.let { drawParagraphSpeech(it, speechPaint) }
+        })
+        .then(noteBadgeDrawer)
+}
+
+@Composable
+private fun rememberUnderlines(
+    block: TextContentBlock, textLayoutResult: TextLayoutResult?,
+    text: AnnotatedString, style: TextStyle,
+): List<UnderlineDrawInfo> {
+    val density = LocalDensity.current
+    return remember(textLayoutResult, text, style.color, density) {
         val startTime = System.currentTimeMillis()
         val lines = mutableListOf<UnderlineDrawInfo>()
         val layout = textLayoutResult
@@ -2004,111 +2186,26 @@ internal fun TextWithEmphasis(
         lines
     }
 
-    val rubyDraws = rememberHorizontalRubyDraws(
-        layoutResult = textLayoutResult,
-        rubies = block.rubies,
-        baseColor = style.color.takeIf { it.isSpecified } ?: themeTextColor,
-        baseFontFamily = style.fontFamily,
-        baseFontSize = textLayoutResult?.layoutInput?.style?.fontSize?.takeIf { it.isSpecified }
-            ?: style.fontSize
-    )
+}
 
-    val noteBadgeDrawer = Modifier.drawWithContent {
-        drawContent()
-        noteBadgeDraws.forEach { bounds -> drawHighlightNoteBadge(bounds) }
-    }
-
-    val customDrawer = Modifier.drawBehind {
-        val drawStartTime = System.currentTimeMillis()
-
-        textLayoutResult?.let { layoutResult ->
-            if (activeSelection != null) {
-                val currentBlockAbs = getTextBlockCharOffset(block)
-                val isSelectedOnPage = isBlockSelectedOnPage(block, pageIndex, activeSelection)
-                val isStart =
-                    pageIndex == activeSelection.startPageIndex &&
-                        block.blockIndex == activeSelection.startBlockIndex &&
-                        currentBlockAbs == activeSelection.startBlockCharOffset
-                val isEnd =
-                    pageIndex == activeSelection.endPageIndex &&
-                        block.blockIndex == activeSelection.endBlockIndex &&
-                        currentBlockAbs == activeSelection.endBlockCharOffset
-
-                if (isSelectedOnPage) {
-                    val sOffset = if (isStart) activeSelection.startOffset else 0
-                    val eOffset = if (isEnd) activeSelection.endOffset else layoutResult.layoutInput.text.length
-
-                    if (sOffset < eOffset) {
-                        try {
-                            val path = layoutResult.getPathForRange(sOffset, eOffset)
-                            drawPath(path, Color(0xFF1976D2).copy(alpha = 0.3f))
-                        } catch (e: Exception) {
-                            Timber.tag("DecorationsDiag").e(e, "Highlight path out of bounds")
-                        }
-                    }
-                }
-            }
-
-            val layout = textLayoutResult
-            cachedHighlights.forEach { highlight ->
-                when (highlight.style) {
-                    HighlightStyle.BACKGROUND -> drawPath(highlight.path, highlight.color, blendMode = BlendMode.SrcOver)
-                    HighlightStyle.UNDERLINE,
-                    HighlightStyle.WAVY_UNDERLINE,
-                    HighlightStyle.STRIKETHROUGH -> if (layout != null) {
-                        drawPaginatedHighlightLineStyle(layout, highlight.range, highlight.color, highlight.style)
-                    }
-                }
-            }
-
-            cachedEmphasisMarks.forEach { mark ->
-                drawCircle(mark.color, mark.radius, mark.center, style = Stroke(1f))
-            }
-
-            drawRubyDraws(rubyDraws)
-
-            cachedUnderlines.forEach { line ->
-                when (line.decoStyle) {
-                    "wavy" -> {
-                        line.path?.let { p ->
-                            drawPath(p, color = line.decoColor, style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                        }
-                    }
-                    "dashed", "dotted" -> {
-                        drawLine(
-                            color = line.decoColor,
-                            start = Offset(line.minX, line.y),
-                            end = Offset(line.maxX, line.y),
-                            strokeWidth = if (line.decoStyle == "dotted") 2.dp.toPx() else 1.dp.toPx(),
-                            cap = if (line.decoStyle == "dotted") StrokeCap.Round else StrokeCap.Butt,
-                            pathEffect = line.effect
-                        )
-                    }
-                    else -> { // Solid or Double
-                        drawLine(
-                            color = line.decoColor,
-                            start = Offset(line.minX, line.y),
-                            end = Offset(line.maxX, line.y),
-                            strokeWidth = 1.dp.toPx()
-                        )
-                        if (line.decoStyle == "double") {
-                            drawLine(
-                                color = line.decoColor,
-                                start = Offset(line.minX, line.y + 2.dp.toPx()),
-                                end = Offset(line.maxX, line.y + 2.dp.toPx()),
-                                strokeWidth = 1.dp.toPx()
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        val drawDuration = System.currentTimeMillis() - drawStartTime
-        if (drawDuration > 5) {
-            Timber.tag("DecorationsDiag").w("Modifier.drawBehind took ${drawDuration}ms for block ${block.blockIndex}")
-        }
-    }
-
+@Composable
+private fun paragraphGestures(
+    latestTextLayoutResult: State<TextLayoutResult?>,
+    coordinates: State<LayoutCoordinates?>,
+    block: TextContentBlock, pageIndex: Int, displayText: AnnotatedString,
+    highlightRanges: Map<String, List<IntRange>>, highlightById: Map<String, UserHighlight>,
+    seekOnTap: Boolean,
+    onSelectionChange: (PaginatedSelection?) -> Unit,
+    onLinkClick: (String) -> Unit, onGeneralTap: (Offset) -> Unit,
+    onHighlightClick: (UserHighlight, Rect) -> Unit,
+): Modifier {
+    val layoutCoordinates by coordinates
+    val latestHighlightClick by rememberUpdatedState(onHighlightClick)
+    val viewConfiguration = LocalViewConfiguration.current
+    val latestOnSelectionChange = rememberUpdatedState(onSelectionChange)
+    val latestOnLinkClick = rememberUpdatedState(onLinkClick)
+    val latestOnGeneralTap = rememberUpdatedState(onGeneralTap)
+    val hasLinks = remember(displayText) { displayText.hasReaderLinks() }
     /**
      * The topmost highlight under [offset], or null.
  *
@@ -2148,58 +2245,8 @@ internal fun TextWithEmphasis(
         return hit.highlight to layout.getPathForRange(hit.range.first, hit.range.last + 1).getBounds()
     }
 
-    fun logCutoffIfNeeded(
-        layout: TextLayoutResult?,
-        coordinates: LayoutCoordinates?,
-        pageContentBounds: AndroidEpubPageContentBounds? = if (cutoffDiagnosticsEnabled) pageContentBoundsProvider?.invoke() else null
-    ) {
-        if (!cutoffDiagnosticsEnabled) return
-        if (layout == null || coordinates == null || !coordinates.isAttached) return
-        lastCutoffLogSignature = logAndroidEpubTextCutoffIfNeeded(
-            pageIndex = pageIndex,
-            block = block,
-            layout = layout,
-            coordinates = coordinates,
-            pageContentBounds = pageContentBounds,
-            diagnosticsContext = cutoffDiagnosticsContext,
-            previousSignature = lastCutoffLogSignature
-        )
-        lastWrapLogSignature = logAndroidEpubTextWrapIfNeeded(
-            pageIndex = pageIndex,
-            block = block,
-            layout = layout,
-            coordinates = coordinates,
-            pageContentBounds = pageContentBounds,
-            diagnosticsContext = cutoffDiagnosticsContext,
-            previousSignature = lastWrapLogSignature
-        )
-    }
-
-    if (cutoffDiagnosticsEnabled) {
-        val bounds = pageContentBoundsProvider?.invoke()
-        LaunchedEffect(textLayoutResult, layoutCoordinates, bounds) {
-            logCutoffIfNeeded(textLayoutResult, layoutCoordinates, bounds)
-        }
-    }
-
-    // The overview owns input. Reattach the registration callback on exit so
-    // selection and links get the current coordinates even without a remeasure.
-    val registration = if (isPreview && !cutoffDiagnosticsEnabled) Modifier else Modifier.onGloballyPositioned {
-        layoutCoordinates = it
-        val layout = latestTextLayoutResult.value
-        logCutoffIfNeeded(layout, it)
-        if (layout != null && block.cfi != null) onRegisterLayout?.invoke(layout, it)
-    }
-    Box(modifier = modifier) {
-        Text(text = shapingDisplayText, style = inkStyle, modifier = Modifier
-        .fillMaxWidth()
-        .then(registration)
-        .then(customDrawer)
-        .then(if (speechPaint == null) Modifier else Modifier.drawBehind {
-            latestTextLayoutResult.value?.let { drawParagraphSpeech(it, speechPaint) }
-        })
-        .then(noteBadgeDrawer)
-        .then(if (!hasLinks || seekOnTap) Modifier else Modifier.pointerInput(displayText, viewConfiguration.touchSlop) {
+    return Modifier
+        .then(if (!hasLinks || seekOnTap) Modifier else Modifier.pointerInput(block, displayText, viewConfiguration.touchSlop) {
             awaitEachGesture {
                 awaitReaderLinkTap(
                     source = "TextWithEmphasis:block=${block.blockIndex}",
@@ -2213,7 +2260,7 @@ internal fun TextWithEmphasis(
                 )
             }
         })
-        .pointerInput(userHighlights, highlightRanges, displayText, seekOnTap) {
+        .pointerInput(block, pageIndex, highlightById, highlightRanges, displayText, seekOnTap) {
             val pressWord: (Offset) -> Unit = { offset ->
                 latestTextLayoutResult.value?.let { layout ->
                     val charOffset = layout.getOffsetForPosition(offset)
@@ -2222,7 +2269,7 @@ internal fun TextWithEmphasis(
                     var start = wordBoundary.start
                     var end = wordBoundary.end
 
-                    val textStr = text.text
+                    val textStr = displayText.text
                     while (start < end && start < textStr.length && !textStr[start].isLetterOrDigit()) start++
                     while (end > start && end <= textStr.length && !textStr[end - 1].isLetterOrDigit()) end--
 
@@ -2293,7 +2340,7 @@ internal fun TextWithEmphasis(
                                     Rect(topLeft, bottomRight)
                                 } else null
                             } ?: localRect
-                            onHighlightClick(highlight, globalRect)
+                            latestHighlightClick(highlight, globalRect)
                             return@detectTapGestures
                         }
 
@@ -2311,31 +2358,9 @@ internal fun TextWithEmphasis(
                     }
                 }
             )
-        }, onTextLayout = {
-        latestTextLayoutResult.value = it
-        if (READER_LINK_DIAGNOSTICS_ENABLED && displayText.getStringAnnotations("URL", 0, displayText.length).isNotEmpty()) {
-            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                "layout_text source=TextWithEmphasis page=$pageIndex block=${block.blockIndex} " +
-                    "size=${it.size.width}x${it.size.height} lines=${it.lineCount} " +
-                    displayText.readerAnnotatedLinkDiagSummary()
-            )
         }
-        if (!isPreview && layoutCoordinates?.isAttached == true && block.cfi != null) {
-            onRegisterLayout?.invoke(it, layoutCoordinates!!)
-        }
-        logCutoffIfNeeded(it, layoutCoordinates)
-        })
-        if (paintOnlyColorOverlayText.isNotEmpty()) {
-            Text(
-                text = paintOnlyColorOverlayText,
-                modifier = Modifier
-                    .matchParentSize()
-                    .clearAndSetSemantics {},
-                style = style.copy(color = Color.Transparent)
-            )
-        }
-    }
 }
+
 
 @SuppressLint("BinaryOperationInTimber")
 internal fun checkLayoutMismatch(
