@@ -17,6 +17,35 @@ class SharedPdfRichParagraphsTest {
     private fun plain(text: String): AnnotatedString = AnnotatedString(text)
 
     @Test
+    fun mergingThroughHalfABulletKeepsTheFollowingBody() {
+        val bullet = SharedPdfRichParagraph(listType = SharedPdfRichListType.BULLET)
+        val old = sharedPdfTextBoxAnnotatedString("one\n• two", listOf(SharedPdfRichParagraph(), bullet), SpanStyle())
+        val result = applyRichParagraphKeystroke(old, "one two", TextRange(3))
+        assertEquals("onetwo", result.text)
+        assertEquals(TextRange(3), result.selection)
+        assertEquals(SharedPdfRichListType.NONE, result.paragraphs.single().listType)
+    }
+
+    @Test
+    fun deletingOnlyTheBulletKeepsLiteralNumbersInTheBody() {
+        val bullet = SharedPdfRichParagraph(listType = SharedPdfRichListType.BULLET)
+        val old = sharedPdfTextBoxAnnotatedString("• 1984. A novel", listOf(bullet), SpanStyle())
+        val result = applyRichParagraphKeystroke(old, "1984. A novel", TextRange.Zero)
+        assertEquals("1984. A novel", result.text)
+        assertEquals(SharedPdfRichListType.NONE, result.paragraphs.single().listType)
+    }
+
+    @Test
+    fun deletingPartOfAMarkerRemovesOnlyItsRemnant() {
+        val number = SharedPdfRichParagraph(listType = SharedPdfRichListType.NUMBERED)
+        val old = sharedPdfTextBoxAnnotatedString("1. first", listOf(number), SpanStyle())
+        val result = applyRichParagraphKeystroke(old, "1.first", TextRange(2))
+        assertEquals("first", result.text)
+        assertEquals(TextRange.Zero, result.selection)
+        assertEquals(SharedPdfRichListType.NONE, result.paragraphs.single().listType)
+    }
+
+    @Test
     fun sameLengthImeCorrectionKeepsTheComposition() = runTest {
         val controller = SharedPdfRichTextController(
             scope = this,

@@ -154,9 +154,10 @@ private class RichParagraphEdit(
         for (removed in index + count downTo index + 1) {
             if (attrs.removeAt(removed).listType == SharedPdfRichListType.NONE) continue
             val start = oldStart(removed)
-            val at = start + change.diff
-            if (start >= change.changeEndOld && at > contentOffset && text[at - 1] != '\n') {
-                removeMarker(at)
+            val markerEnd = start + richMarkerLengthAt(old.text, start)
+            val firstKept = maxOf(start, change.changeEndOld)
+            if (firstKept < markerEnd) {
+                replaceMarker(firstKept + change.diff, markerEnd - firstKept, "")
             }
         }
     }
@@ -167,7 +168,12 @@ private class RichParagraphEdit(
         val length = richMarkerLengthAt(old.text, start)
         if (length > 0 && start < change.changeEndOld && start + length > change.changeStart) {
             attrs[index] = attrs[index].copy(listType = SharedPdfRichListType.NONE)
-            removeMarker(change.changeStart)
+            // Remove only surviving pieces of the OLD marker. The prose
+            // following it may itself begin with digits and a period.
+            val suffix = start + length - change.changeEndOld
+            if (suffix > 0) replaceMarker(change.changeEndOld + change.diff, suffix, "")
+            val prefix = change.changeStart - start
+            if (prefix > 0) replaceMarker(start, prefix, "")
         }
     }
 
