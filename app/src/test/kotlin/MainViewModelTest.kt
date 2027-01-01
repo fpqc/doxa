@@ -719,6 +719,43 @@ class MainViewModelTest {
     }
 
     @Test
+    fun closingAdmittedLibraryTabWhileReadingItsRowCannotPublishOrOpenTheSibling() = runTest(testDispatcher) {
+        val first = recentFile("first")
+        val second = recentFile("second")
+        val pending = kotlinx.coroutines.CompletableDeferred<RecentFileItem?>()
+        recentFilesFlow.value = listOf(first, second)
+        viewModel.setTabsEnabled(true)
+        viewModel.uiState.first { it.rawLibraryFiles.size == 2 && it.isTabsEnabled }
+        mockkStatic(Uri::class)
+        try {
+            for (row in listOf(first, second)) {
+                val path = requireNotNull(row.uriString)
+                val uri = mockUri(path)
+                every { Uri.parse(path) } returns uri
+                coEvery { anyConstructed<RecentFilesRepository>().getFileForReading(row.bookId) } coAnswers {
+                    pending.await()
+                }
+                viewModel.onRecentFileClicked(row)
+                runCurrent()
+            }
+            viewModel.uiState.first { it.selectedBookId == second.bookId && it.textOpenTabIds.size == 2 }
+            coVerify(exactly = 1) { anyConstructed<RecentFilesRepository>().getFileForReading(second.bookId) }
+            viewModel.closeTabFromLibrary(second.bookId)
+            val closed = viewModel.uiState.first { it.textOpenTabIds == listOf(first.bookId) && !it.isLoading }
+            assertEquals(first.bookId, closed.activeTextTabBookId)
+            assertNull(closed.selectedBookId)
+            assertNull(closed.selectedEpubUri)
+            pending.complete(null)
+            runCurrent()
+            verify(exactly = 0) { mockEditor.putString("last_open_book_id", any()) }
+            coVerify(exactly = 1) { anyConstructed<RecentFilesRepository>().getFileForReading(first.bookId) }
+        } finally {
+            pending.cancel()
+            unmockkStatic(Uri::class)
+        }
+    }
+
+    @Test
     fun unavailableFolderTapNeverDeletesTheCurrentLibraryRow() = runTest(testDispatcher) {
         // Even an unsuperseded tap can outlive a grant or a same-ID reimport.
         pauseFolderLookup(search = false) {}

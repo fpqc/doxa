@@ -589,7 +589,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         val closed = admission.close(kind, bookId)
         val kindTabs = closed.group(kind)
 
-        if (kindTabs.openBookIds.isEmpty()) {
+        // The library can close a tab after its lookup handed off to the parser.
+        // Removing it must also invalidate the admitted open without opening its sibling.
+        if (kindTabs.openBookIds.isEmpty() || (!openReplacement && currentState.selectedBookId == bookId)) {
             applyTabState(closed)
             if (readerKind == kind) clearSelectedFile()
             return
