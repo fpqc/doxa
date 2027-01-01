@@ -4101,6 +4101,21 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    // A library tap can suspend before openBook owns a reader session. Do not invalidate
+    // the page still loading underneath until a replacement really can open.
+    private class LibraryLookup(val readerOpenId: Long)
+    private var latestLibraryLookup: LibraryLookup? = null
+
+    private fun beginLibraryLookup() =
+        LibraryLookup(_internalState.value.readerOpenId).also { latestLibraryLookup = it }
+
+    private fun LibraryLookup.isCurrent() =
+        latestLibraryLookup === this && readerOpenId == _internalState.value.readerOpenId
+
+    private fun showMissingLocation() {
+        _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found)) }
+    }
+
     fun onRecentFileClicked(item: RecentFileItem) {
         ReaderPerfLog.d("FileOpen click bookId=${item.bookId} name=${item.displayName}")
         if (item.type in PDF_VIEWER_FILE_TYPES && !item.isOpdsStream()) {
@@ -4111,56 +4126,34 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     "usePdfFileName=${_internalState.value.usePdfFileNameAsDisplayName}"
             )
         }
-        val currentSelection = _internalState.value.contextualActionItems
-        if (currentSelection.isEmpty() && sftp?.downloadOnOpen(item) == true) return
-        if (currentSelection.isEmpty()) sftp?.client?.opened(item.bookId)
-        if (currentSelection.isNotEmpty()) {
-            Timber.d("Toggling selection for: ${item.displayName}")
+        if (_internalState.value.contextualActionItems.isNotEmpty()) {
             _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.BookSelectionToggled(item.bookId)) }
-            Timber.d("New selection size: ${_internalState.value.contextualActionItems.size}")
-        } else {
-            if (item.sourceFolderUri != null && item.uriString != null) {
-                viewModelScope.launch {
-                    val location = withContext(Dispatchers.IO) {
-                        resolveFolderBookLocation(item)
-                    }
-
-                    if (location.uri == null && location.canConfirmMissing) {
-                        Timber.tag("FolderSync")
-                            .i("LazyCleanup: File ${item.displayName} missing. Removing.")
-                        bookStore.deleteFilePermanently(listOf(item.bookId))
-                        showBanner(appContext.getString(R.string.banner_file_deleted_from_folder))
-                        return@launch
-                    }
-                    if (location.uri == null) {
-                        Timber.tag(CLOUD_FOLDER_SYNC_LOG_TAG)
-                            .w("event=book_open_blocked reason=unverified_folder_uri")
-                        _internalState.update {
-                            it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found))
-                        }
-                        return@launch
-                    }
-
-                    Timber.d("Recent file clicked (opening): ${item.displayName}")
-                    if (item.isAvailable) {
-                        openBook(location.uri, item.bookId, item.type, item.displayName)
-                    } else {
-                        _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found)) }
-                    }
+            return
+        }
+        val lookup = beginLibraryLookup()
+        if (sftp?.downloadOnOpen(item) == true) return
+        sftp?.client?.opened(item.bookId)
+        if (item.sourceFolderUri == null || item.uriString == null) {
+            val uri = if (item.isAvailable) item.getUri() else null
+            if (uri == null) return showMissingLocation()
+            openBook(uri, item.bookId, item.type, item.displayName)
+            return
+        }
+        viewModelScope.launch {
+            val location = withContext(Dispatchers.IO) { resolveFolderBookLocation(item) }
+            if (!lookup.isCurrent()) return@launch
+            when {
+                location.uri == null && location.canConfirmMissing -> {
+                    Timber.tag("FolderSync").i("LazyCleanup: File ${item.displayName} missing. Removing.")
+                    bookStore.deleteFilePermanently(listOf(item.bookId))
+                    if (lookup.isCurrent()) showBanner(appContext.getString(R.string.banner_file_deleted_from_folder))
                 }
-                return
-            }
-
-            Timber.d("Recent file clicked (opening): ${item.displayName}")
-            if (item.isAvailable) {
-                item.getUri()?.let { uri ->
-                    openBook(uri, item.bookId, item.type, item.displayName)
-                } ?: run {
-                    _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found)) }
-                    return
+                location.uri == null -> {
+                    Timber.tag(CLOUD_FOLDER_SYNC_LOG_TAG).w("event=book_open_blocked reason=unverified_folder_uri")
+                    showMissingLocation()
                 }
-            } else {
-                _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found)) }
+                !item.isAvailable -> showMissingLocation()
+                else -> openBook(location.uri, item.bookId, item.type, item.displayName)
             }
         }
     }
@@ -4176,44 +4169,29 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.BookSelectionToggled(item.bookId)) }
             return
         }
+        val lookup = beginLibraryLookup()
         viewModelScope.launch {
-            if (item.sourceFolderUri != null && item.uriString != null) {
-                val location = withContext(Dispatchers.IO) {
-                    resolveFolderBookLocation(item)
-                }
-                if (location.uri == null) {
-                    _internalState.update {
-                        it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found))
-                    }
-                    return@launch
-                }
-                if (item.isAvailable) {
-                    openLibrarySearchHitAtUri(location.uri, item, hit, query)
-                } else {
-                    _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found)) }
-                }
-                return@launch
+            if (!lookup.isCurrent()) return@launch
+            val uri = when {
+                !item.isAvailable -> null
+                item.sourceFolderUri != null && item.uriString != null ->
+                    withContext(Dispatchers.IO) { resolveFolderBookLocation(item).uri }
+                else -> item.getUri()
             }
-            if (item.isAvailable) {
-                item.getUri()?.let { uri ->
-                    openLibrarySearchHitAtUri(uri, item, hit, query)
-                } ?: run {
-                    _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found)) }
-                    return@launch
-                }
-            } else {
-                _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found)) }
-            }
+            if (!lookup.isCurrent()) return@launch
+            if (uri == null) return@launch showMissingLocation()
+            val recent = withContext(Dispatchers.IO) { bookStore.getFileForReading(item.bookId) }
+            if (lookup.isCurrent()) openLibrarySearchHitAtUri(uri, item, hit, query, recent)
         }
     }
 
-    private suspend fun openLibrarySearchHitAtUri(
+    private fun openLibrarySearchHitAtUri(
         uri: Uri,
         item: RecentFileItem,
         hit: SharedGlobalSearchHit,
         query: String,
+        recent: RecentFileItem?,
     ) {
-        val recent = withContext(Dispatchers.IO) { bookStore.getFileForReading(item.bookId) }
         if (item.type in PDF_VIEWER_FILE_TYPES) {
             // PPTX indexes slides on the chapter axis; PDF pages follow slide order.
             val targetPage = libraryHitPdfTargetPage(hit, recent?.lastPage)

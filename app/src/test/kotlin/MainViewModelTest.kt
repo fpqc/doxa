@@ -41,6 +41,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModelTest {
@@ -612,6 +614,53 @@ class MainViewModelTest {
             it.errorMessage != null && it.pendingAudiobookTtsPlayerTarget == null
         }
         assertEquals("res-${R.string.error_recent_item_not_found}", state.errorMessage)
+    }
+
+    @Test
+    fun `a superseded folder lookup cannot delete the old row or post its banner`() =
+        runTest(testDispatcher) {
+            pauseFolderLookup(search = false) {
+                // A failed second tap supersedes the first without starting a reader.
+                viewModel.onRecentFileClicked(recentFile("new").copy(isAvailable = false))
+            }
+            coVerify(exactly = 0) { anyConstructed<RecentFilesRepository>().deleteFilePermanently(listOf("old")) }
+            verify(exactly = 0) { mockApplication.getString(R.string.banner_file_deleted_from_folder) }
+        }
+
+    @Test
+    fun `closing while resolving a search hit suppresses the stale location error`() =
+        runTest(testDispatcher) {
+            pauseFolderLookup(search = true) { viewModel.clearSelectedFile() }
+            verify(exactly = 0) { mockApplication.getString(R.string.error_file_location_not_found) }
+        }
+
+    private suspend fun TestScope.pauseFolderLookup(search: Boolean, interrupt: () -> Unit) {
+        advanceUntilIdle()
+        val source = "content://folder"
+        val item = recentFile("old").copy(sourceFolderUri = source)
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        mockkStatic(Uri::class)
+        try {
+            every { Uri.parse(source) } answers {
+                started.countDown()
+                check(release.await(10, TimeUnit.SECONDS))
+                throw IllegalArgumentException("Unavailable location")
+            }
+            val scope = viewModel.viewModelScope.coroutineContext.job
+            val before = scope.children.toSet()
+            if (search) viewModel.openLibrarySearchHit(item, mockk(), "query")
+            else viewModel.onRecentFileClicked(item)
+            val pending = scope.children.filterNot { it in before }.toList()
+            runCurrent()
+            assertTrue(started.await(10, TimeUnit.SECONDS))
+            interrupt()
+            release.countDown()
+            pending.forEach { it.join() }
+        } finally {
+            release.countDown()
+            unmockkStatic(Uri::class)
+        }
     }
 
     @Test
