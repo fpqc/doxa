@@ -13831,9 +13831,6 @@ SPLio/github/fpqc/doxa/MainViewModel$6$invokeSuspend$$inlined$map$1;->collect(Lk
 SPLio/github/fpqc/doxa/MainViewModel$6;-><init>(Lio/github/fpqc/doxa/MainViewModel;Lkotlin/coroutines/Continuation;)V
 SPLio/github/fpqc/doxa/MainViewModel$6;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 SPLio/github/fpqc/doxa/MainViewModel$6;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel$7$1;-><init>(Lkotlin/jvm/internal/Ref$LongRef;Lio/github/fpqc/doxa/MainViewModel;Lkotlin/Lazy;)V
-SPLio/github/fpqc/doxa/MainViewModel$7$1;->emit(Lio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel$7$1;->emit(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLio/github/fpqc/doxa/MainViewModel$7;-><init>(Lio/github/fpqc/doxa/MainViewModel;Lkotlin/Lazy;Lkotlin/coroutines/Continuation;)V
 SPLio/github/fpqc/doxa/MainViewModel$7;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 SPLio/github/fpqc/doxa/MainViewModel$7;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
@@ -13927,7 +13924,6 @@ SPLio/github/fpqc/doxa/MainViewModel;->searchLibraryContent(Ljava/lang/String;)V
 SPLio/github/fpqc/doxa/MainViewModel;->searchLibraryContent$lambda$0(ILjava/lang/String;)Ljava/lang/String;
 SPLio/github/fpqc/doxa/MainViewModel;->sweepOrphanedCache()V
 SPLio/github/fpqc/doxa/MainViewModel;->tagFlow$lambda$0(Ljava/util/List;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel;->ttsController_delegate$lambda$0(Lio/github/fpqc/doxa/MainViewModel;)Lio/github/fpqc/doxa/tts/TtsController;
 SPLio/github/fpqc/doxa/MyApplication$onCreate$1;-><clinit>()V
 SPLio/github/fpqc/doxa/MyApplication$onCreate$1;-><init>()V
 SPLio/github/fpqc/doxa/MyApplication;-><clinit>()V
@@ -14279,7 +14275,6 @@ SPLio/github/fpqc/doxa/UnifiedLibraryScreenKt;->UnifiedLibraryScreen_f_5mvMg$lam
 SPLio/github/fpqc/doxa/UnifiedLibraryScreenKt;->UnifiedLibraryScreen_f_5mvMg$lambda$71(Landroidx/compose/runtime/MutableState;)Lio/github/fpqc/doxa/AudiobookUiItem;
 SPLio/github/fpqc/doxa/UnifiedLibraryScreenKt;->UnifiedLibraryScreen_f_5mvMg$lambda$74(Landroidx/compose/runtime/MutableState;)Ljava/lang/String;
 SPLio/github/fpqc/doxa/UnifiedLibraryScreenKt;->UnifiedLibraryScreen_f_5mvMg$lambda$77(Landroidx/compose/runtime/MutableState;)Ljava/lang/String;
-SPLio/github/fpqc/doxa/UnifiedLibraryScreenKt;->UnifiedLibraryScreen_f_5mvMg$lambda$8(Landroidx/compose/runtime/State;)Lio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;
 SPLio/github/fpqc/doxa/UnifiedLibraryScreenKt;->UnifiedLibraryScreen_f_5mvMg$lambda$80(Landroidx/compose/runtime/MutableState;)Z
 SPLio/github/fpqc/doxa/UnifiedLibraryScreenKt;->UnifiedLibraryScreen_f_5mvMg$lambda$86(Landroidx/compose/runtime/MutableState;)Z
 SPLio/github/fpqc/doxa/UnifiedLibraryScreenKt;->UnifiedLibraryScreen_f_5mvMg$lambda$92(Landroidx/compose/runtime/MutableState;Lio/github/fpqc/doxa/shared/CloudFolderSyncSelection;)V
@@ -14789,7 +14784,6 @@ Lio/github/fpqc/doxa/MainViewModel$6$invokeSuspend$$inlined$map$1$2$1;
 Lio/github/fpqc/doxa/MainViewModel$6$invokeSuspend$$inlined$map$1$2;
 Lio/github/fpqc/doxa/MainViewModel$6$invokeSuspend$$inlined$map$1;
 Lio/github/fpqc/doxa/MainViewModel$6;
-Lio/github/fpqc/doxa/MainViewModel$7$1;
 Lio/github/fpqc/doxa/MainViewModel$7;
 Lio/github/fpqc/doxa/MainViewModel$8;
 Lio/github/fpqc/doxa/MainViewModel$CacheSweepTargets$Companion;
@@ -29153,10 +29147,6 @@ SPLio/github/fpqc/doxa/tts/TtsController;-><init>(Landroid/content/Context;)V
 SPLio/github/fpqc/doxa/tts/TtsController;->getTtsState()Lkotlinx/coroutines/flow/StateFlow;
 SPLio/github/fpqc/doxa/tts/TtsNotificationIntentKt;->toMobileTtsHandoffRequest(Landroid/content/Intent;)Lio/github/fpqc/doxa/shared/MobileHandoffRequest;
 SPLio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;-><clinit>()V
-SPLio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;-><init>(ZZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;IILjava/lang/Integer;Ljava/lang/String;Ljava/lang/String;IIZLjava/lang/String;IZJLjava/lang/String;Ljava/lang/String;ILjava/util/List;J)V
-SPLio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;-><init>(ZZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;IILjava/lang/Integer;Ljava/lang/String;Ljava/lang/String;IIZLjava/lang/String;IZJLjava/lang/String;Ljava/lang/String;ILjava/util/List;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
-SPLio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;->copy(ZZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;IILjava/lang/Integer;Ljava/lang/String;Ljava/lang/String;IIZLjava/lang/String;IZJLjava/lang/String;Ljava/lang/String;ILjava/util/List;J)Lio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;
-SPLio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;->copy$default(Lio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;ZZLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;IILjava/lang/Integer;Ljava/lang/String;Ljava/lang/String;IIZLjava/lang/String;IZJLjava/lang/String;Ljava/lang/String;ILjava/util/List;JILjava/lang/Object;)Lio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;
 SPLio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;->equals(Ljava/lang/Object;)Z
 SPLio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;->getBookId()Ljava/lang/String;
 SPLio/github/fpqc/doxa/tts/TtsPlaybackManager$TtsState;->getBookTitle()Ljava/lang/String;
@@ -29181,7 +29171,6 @@ Lio/github/fpqc/doxa/tts/TtsController$$ExternalSyntheticLambda0;
 Lio/github/fpqc/doxa/tts/TtsController$$ExternalSyntheticLambda1;
 Lio/github/fpqc/doxa/tts/TtsController$$ExternalSyntheticLambda2;
 Lio/github/fpqc/doxa/tts/TtsController$startPolling$1;
-Lio/github/fpqc/doxa/tts/TtsController$updateStateFromController$1$1;
 Lio/github/fpqc/doxa/tts/TtsController;
 Lio/github/fpqc/doxa/tts/TtsControllerKt;
 Lio/github/fpqc/doxa/tts/TtsNotificationIntentKt;
