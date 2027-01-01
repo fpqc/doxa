@@ -31,7 +31,8 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 internal fun pdfSummarySource(display: Int, layout: List<VirtualPage>): Int? =
-    if (layout.isEmpty()) display else (layout.getOrNull(display) as? VirtualPage.PdfPage)?.pdfIndex
+    if (layout.isEmpty()) display.takeIf { it >= 0 }
+    else (layout.getOrNull(display) as? VirtualPage.PdfPage)?.pdfIndex?.takeIf { it >= 0 }
 
 /** Owned by a single open document. A layout edit can replace the source under a stationary cursor. */
 internal class PdfPageSummary {
@@ -86,12 +87,15 @@ internal fun PdfSummaryOverlay(
     if (!visible) return
 
     val context = LocalContext.current
-    val cache = remember(context) { SummaryCacheManager(context) }
+    // The sheet also reads the cache directly, before a generation request exists.
+    val cache = remember(context, bookId, document, source != null) {
+        if (document != null && source != null) SummaryCacheManager.forPdf(context, bookId) else null
+    }
     val title = context.getString(R.string.pdf_page_short, displayPage + 1)
-    key(summary, bookTitle) {
+    key(summary, bookTitle, cache) {
         AiHubBottomSheet(
             bookTitle = bookTitle,
-            currentChapterIndex = displayPage,
+            currentChapterIndex = source ?: -1,
             chapterTitle = title,
             summaryCacheManager = cache,
             summarizationResult = current?.result,
@@ -99,13 +103,14 @@ internal fun PdfSummaryOverlay(
             onClearSummary = summary::clear,
             onGenerateSummary = { force ->
                 summary.start(scope, displayPage, source, save = { text ->
-                    withContext(Dispatchers.IO) {
+                    if (cache != null && source != null) withContext(Dispatchers.IO) {
                         ensureActive()
-                        cache.saveSummary(bookTitle, displayPage, title, text)
+                        val originalTitle = context.getString(R.string.pdf_page_short, source + 1)
+                        cache.saveSummary(bookTitle, source, originalTitle, text)
                     }
                 }) { emit ->
-                    val cached = if (force) null else withContext(Dispatchers.IO) {
-                        cache.getSummary(bookTitle, displayPage)
+                    val cached = if (force || cache == null || source == null) null else withContext(Dispatchers.IO) {
+                        cache.getSummary(bookTitle, source)
                     }
                     if (cached != null) emit(SummarizationResult(summary = cached, isCacheHit = true))
                     else generatePdfSummary(context, document, source, emit)

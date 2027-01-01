@@ -104,7 +104,23 @@ data class CachedSummaryItem(
     val file: File
 )
 
-class SummaryCacheManager(context: Context) {
+class SummaryCacheManager private constructor(context: Context, private val pdfHash: String?) {
+    constructor(context: Context) : this(context, null)
+
+    companion object {
+        private val contentHash = Regex("[a-f0-9]{64}")
+        // CloudReading binds a generated row to a profile key, original bytes and UUIDv7 generation.
+        private val cloudRow = Regex(
+            "(?:cloud-[a-f0-9]{64}-)?([a-f0-9]{64})-[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}"
+        )
+
+        /** A legacy name/length or URI cannot identify immutable content. Generate without caching. */
+        internal fun forPdf(context: Context, bookId: String): SummaryCacheManager? {
+            val hash = bookId.takeIf(contentHash::matches) ?: cloudRow.matchEntire(bookId)?.groupValues?.get(1)
+            return hash?.let { SummaryCacheManager(context, it) }
+        }
+    }
+
     private val appContext = context.applicationContext
     private val cacheDir = File(appContext.cacheDir, "chapter_summaries")
 
@@ -114,10 +130,14 @@ class SummaryCacheManager(context: Context) {
         }
     }
 
-    private fun getFileName(bookTitle: String, chapterIndex: Int): String {
+    // A title-based legacy file has no source-page identity. Never adopt or delete it for a PDF.
+    private fun prefix(bookTitle: String): String {
+        if (pdfHash != null) return "pdf_v1_" + pdfHash + "_"
         val safeTitle = bookTitle.replace(Regex("[^a-zA-Z0-9.-]"), "_")
-        return "summary_${safeTitle}_$chapterIndex.txt"
+        return "summary_" + safeTitle + "_"
     }
+
+    private fun getFileName(bookTitle: String, chapterIndex: Int) = prefix(bookTitle) + chapterIndex + ".txt"
 
     fun saveSummary(bookTitle: String, chapterIndex: Int, chapterTitle: String, summary: String) {
         try {
@@ -133,7 +153,10 @@ class SummaryCacheManager(context: Context) {
     fun getSummary(bookTitle: String, chapterIndex: Int): String? {
         return try {
             val file = File(cacheDir, getFileName(bookTitle, chapterIndex))
-            if (file.exists()) file.readText() else null
+            if (!file.exists()) return null
+            val content = file.readText()
+            // The sheet already shows the current display number. The cache list labels the original page.
+            if (pdfHash == null) content else content.substringAfter('\n', "").takeIf { it.isNotBlank() }
         } catch (_: Exception) {
             null
         }
@@ -145,8 +168,7 @@ class SummaryCacheManager(context: Context) {
     }
 
     fun getAllSummaries(bookTitle: String): List<CachedSummaryItem> {
-        val safeTitle = bookTitle.replace(Regex("[^a-zA-Z0-9.-]"), "_")
-        val prefix = "summary_${safeTitle}_"
+        val prefix = prefix(bookTitle)
         val files = cacheDir.listFiles()?.filter { it.name.startsWith(prefix) && it.name.endsWith(".txt") } ?: emptyList()
 
         return files.mapNotNull { file ->

@@ -3975,14 +3975,14 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
         )
     }
 
-    // Keep the long-lived reader state above separate from transient overlays.
-    // Besides isolating recomposition concerns, this prevents this screen's JVM
-    // method from exceeding the platform's 64 KB bytecode limit.
+    // A ready renderer can precede the layout that maps display pages to the original PDF.
+    val layoutBook by surfaceState.loadedPageLayoutBookId
+    val documentReady by surfaceState.isDocumentReady
     PdfSummaryOverlay(
         visible = showAiHubSheet,
         bookId = bookId,
         bookTitle = effectiveReaderBookTitle,
-        document = pdfDocument,
+        document = pdfDocument.takeIf { documentReady && layoutBook == bookId },
         displayPage = currentPage,
         layout = virtualPages,
         isMainTtsActive = isTtsSessionActive,
