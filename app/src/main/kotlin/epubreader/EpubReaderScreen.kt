@@ -45,14 +45,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle
 import io.github.fpqc.doxa.shared.ui.PageTurnStyle
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -107,7 +104,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import io.github.fpqc.doxa.epub.SourcePoint
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.alpha
@@ -148,8 +144,6 @@ import io.github.fpqc.doxa.ReaderScreenOrientationEffect
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.shared.FileType
 import io.github.fpqc.doxa.TtsSettingsSheet
-import io.github.fpqc.doxa.shared.ui.animatedPadding
-import io.github.fpqc.doxa.shared.ui.rememberAnimatedDpState
 import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
 import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
 import io.github.fpqc.doxa.data.CustomFontEntity
@@ -179,9 +173,6 @@ import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
 import io.github.fpqc.doxa.tts.SpeakerSamplePlayer
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
-import io.github.fpqc.doxa.tts.loadReaderTtsOverlaySize
-import io.github.fpqc.doxa.tts.readerTtsOverlayAlignmentBias
-import io.github.fpqc.doxa.tts.saveReaderTtsOverlaySize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -209,13 +200,10 @@ import io.github.fpqc.doxa.shared.ui.SharedReaderEpubBottomBarHeight
 import io.github.fpqc.doxa.shared.ui.SharedReaderEpubTopBarHeight
 import io.github.fpqc.doxa.shared.ui.SharedReaderTabStripHeight
 import io.github.fpqc.doxa.paginatedreader.OverviewChrome
-import io.github.fpqc.doxa.shared.ui.sharedMobileEpubMediaOverlayBottomPadding
-import io.github.fpqc.doxa.shared.ui.sharedEpubOverlayPadding
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubPageInfoBarContentHeight
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubPageInfoCornerClearance
 import io.github.fpqc.doxa.shared.SharedNowListeningBarState
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLoading
-import io.github.fpqc.doxa.shared.ui.SharedMobileNowListeningBarHost
 import io.github.fpqc.doxa.shared.reader.MobileEpubReaderBackAction
 import io.github.fpqc.doxa.shared.reader.selectMobileEpubReaderBackAction
 import timber.log.Timber
@@ -507,7 +495,6 @@ internal fun EpubReaderHost(
     DisposableEffect(annotations) { onDispose { annotations.capture() } }
 
 
-    var ttsOverlaySize by remember(context) { mutableStateOf(loadReaderTtsOverlaySize(context)) }
 
     val autoScroll = rememberEpubReaderAutoScrollSpeedState(context, bookId)
 
@@ -624,7 +611,8 @@ internal fun EpubReaderHost(
 
     val ttsController = viewModel.ttsController
     val liveSpeech = ttsController.ttsState.readerPlayback()
-    val ttsState by remember(liveSpeech, isNativeVerticalMode) { readerSpeechState(liveSpeech, isNativeVerticalMode) }
+    val speechState = remember(liveSpeech, isNativeVerticalMode) { readerSpeechState(liveSpeech, isNativeVerticalMode) }
+    val ttsState by speechState
 
     val totalBookLengthChars = bookProgress.total
 
@@ -1109,22 +1097,6 @@ internal fun EpubReaderHost(
             userHighlights[index] = current.copy(style = newStyle)
         }
     }
-
-    val listenSession = listenUi.session
-    // The read-aloud gate is the whole rule: a live listen session owns the audio, so starting
-    // speech would put two voices over the same book. The dialog keeps that escapable from here.
-    LaunchedEffect(listenSession != null) {
-        if (listenSession != null) {
-            listenUi.revealBar = true
-            kotlinx.coroutines.delay(4_000)
-            listenUi.revealBar = false
-        }
-    }
-
-    // A live listen session owns the audio, so read-aloud simply does not start here: asking the
-    // reader to confirm stopping it was one tap too many, and the listen bar's stop button is the
-    // visible way out. The chrome renders this same state as unavailable, so the press is never a
-    // surprise.
 
     val syncController = remember(bookId) { ReadAloudSyncController() }
     val syncLifecycle = LocalLifecycleOwner.current.lifecycle
@@ -2979,82 +2951,14 @@ internal fun EpubReaderHost(
                     )
                 }
 
-                val pageInfoReserve = if (showBars && floatingPageInfo && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) {
-                    pageInfoBarHeight
-                } else 0.dp
-                val ttsOverlayPadding = rememberAnimatedDpState(
-                    targetValue = sharedEpubOverlayPadding(
-                        bottomChromePadding, showBars,
-                        sliderReserve = if (showBars && epubSliderChromeVisible) SharedEpubSliderRowHeight + markerInset else 0.dp,
-                        pageInfoReserve = pageInfoReserve,
-                    ),
-                    durationMillis = motionPolicy.durationMillis(200),
-                )
-                val mediaOverlayBottomPadding = rememberAnimatedDpState(
-                    targetValue = sharedMobileEpubMediaOverlayBottomPadding(bottomChromePadding, pageInfoReserve, chromeVisible = showBars),
-                    durationMillis = motionPolicy.durationMillis(200),
-                )
-
-                val ttsAlignmentBias by animateFloatAsState(
-                    targetValue = readerTtsOverlayAlignmentBias(ttsOverlaySize),
-                    animationSpec = tween(motionPolicy.durationMillis(200)),
-                    label = "TtsAlignAnimation"
-                )
-
-                AnimatedVisibility(
-                    visible = isTtsSessionActive && showBars,
-                    enter = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.EnterTransition.None
-                    } else {
-                        slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200))
-                    },
-                    exit = if (motionPolicy.reduceMotion) {
-                        androidx.compose.animation.ExitTransition.None
-                    } else {
-                        slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200))
-                    },
-                    modifier = Modifier
-                        .align(BiasAlignment(ttsAlignmentBias, 1f))
-                        .animatedPadding(bottom = ttsOverlayPadding)
-                        .padding(horizontal = 16.dp)
-                ) {
-                    TtsOverlayControls(
-                        ttsController = ttsController,
-                        ttsState = ttsState,
-                        currentTtsMode = prefs.currentTtsMode,
-                        overlaySize = ttsOverlaySize,
-                        onOverlaySizeChange = { newSize ->
-                            ttsOverlaySize = newSize
-                            saveReaderTtsOverlaySize(context, newSize)
-                        },
-                        syncEnabled = syncSpeechOnTurn,
-                        onSyncChange = changePageSync,
-                        onTogglePlayback = {
-                            if (ttsState.isPlaying) {
-                                if (syncSpeechOnTurn) applySync(SyncEvent.Pause)
-                                ttsController.pause()
-                            } else if (syncSpeechOnTurn) {
-                                applySync(SyncEvent.Play)
-                            } else {
-                                ttsController.resume()
-                            }
-                        },
-                        onOpenTtsSettings = { showTtsSettingsSheet = true },
-                        onClose = {
-                            ttsController.stop()
-                        },
-                        readerMotionPolicy = motionPolicy
-                    )
-                }
-
-                speechReturn()
-
-                EpubNarrationBar(
-                    narration, epubBook.mediaOverlays.narrator,
-                    showBars, motionPolicy.reduceMotion,
-                    Modifier.align(BiasAlignment(1f, 1f))
-                        .animatedPadding(bottom = mediaOverlayBottomPadding)
-                        .padding(horizontal = 16.dp)
+                EpubSpeechControls(
+                    ttsController, speechState, speechFollow, isTtsSessionActive,
+                    prefs, motionPolicy, showBars, bottomChromePadding,
+                    floatingPageInfo, pageInfoBarHeight, epubSliderChromeVisible, markerInset,
+                    narration, epubBook.mediaOverlays.narrator, speechReturn,
+                    onSyncChange = changePageSync,
+                    applySync = ::applySync,
+                    openSettings = { showTtsSettingsSheet = true },
                 )
 
                 EpubAutoScrollOverlay(
@@ -3090,25 +2994,7 @@ internal fun EpubReaderHost(
                     },
                 )
 
-                // The listen transport, stacked above the toolbar. Its stop button is the way
-                // out of the read-aloud block without leaving the book.
-                SharedMobileNowListeningBarHost(
-                    visible = showBars || listenUi.revealBar,
-                    state = listenSession,
-                    onTogglePlayback = { listenUi.togglePlayback() },
-                    onSkipBack = { listenUi.skipBack() },
-                    onSkipForward = { listenUi.skipForward() },
-                    onSkipChunkBack = { listenUi.skipChunkBack() },
-                    onSkipChunkForward = { listenUi.skipChunkForward() },
-                    onStop = { listenUi.stop() },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(
-                            start = 12.dp,
-                            end = 12.dp,
-                            bottom = (if (showBars) bottomChromePadding else bottomPadding) + 12.dp,
-                        ),
-                )
+                EpubListenControls(listenUi, showBars, bottomChromePadding, bottomPadding)
 
                 // Animated Bottom Bar
                 EpubReaderBottomBar(
