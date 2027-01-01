@@ -40,7 +40,8 @@ import org.jsoup.safety.Cleaner
 import timber.log.Timber
 import io.github.fpqc.doxa.epub.source.SourceDocumentWriter
 import io.github.fpqc.doxa.epub.source.PlainTextSource
-import io.github.fpqc.doxa.epub.source.forEachBoundedLine
+import io.github.fpqc.doxa.epub.source.readSourceHtml
+import io.github.fpqc.doxa.epub.source.importedHeadCss
 import io.github.fpqc.doxa.epub.source.publishHtmlSource
 import io.github.fpqc.doxa.epub.source.sourceHtml
 import java.io.BufferedReader
@@ -58,41 +59,21 @@ class SingleFileImporter(private val context: Context) {
         private const val MAX_OFFICE_ARCHIVE_BYTES = 64L * 1024L * 1024L
         private const val MAX_DOCX_XML_BYTES = 48L * 1024L * 1024L
         /**
-         * Chapters split past this size, always between tags — never inside
-         * one (see [findHtmlChunkEnd]). Sized so ordinary documents import as
-         * a single chapter while pathological ones still chunk into bounded
-         * pieces.
-         */
-        private const val MAX_HTML_CHAPTER_CHARS = 8_000_000
-
-        /**
          * Marks an office extraction dir whose chapters come from [SharedDocumentOutline].
          * Bump when the outline changes the chapter layout, so a cached import from the older
          * layout is rebuilt instead of serving its stale chapter list and TOC.
          */
         private const val OFFICE_CHAPTER_LAYOUT_MARKER = ".office_outline_v2"
-        private const val MAX_HTML_BUFFERED_LINE_CHARS = 128_000
-        /**
-         * How far a chapter may grow past [MAX_HTML_CHAPTER_CHARS] to keep a tag
-         * whole. Giant `<img src="data:…">` tags (a 1 MB photo is ~1.4 MB of
-         * base64) must never split across chapters: the first half parses as a
-         * broken tag the sanitizer drops (image lost) and the second half
-         * renders as pages of base64 soup. Past this budget a split is forced
-         * anyway to bound memory on hostile input (e.g. an unclosed `<`).
-         */
-        private const val MAX_CHAPTER_TAG_OVERFLOW_CHARS = 8_000_000
-        private const val MAX_HTML_HEAD_SCAN_CHARS = 256_000
         private const val MAX_HTML_INLINE_CSS_CHARS = 256_000
         private const val MAX_SINGLE_FILE_PLAIN_TEXT_CHARS = 256_000
         private const val MAX_SINGLE_FILE_METADATA_BYTES = 2L * 1024L * 1024L
         private const val TRACE_SAMPLE_LINE_CHARS = 512
-        private const val BOOK_METADATA_FILE = "book_metadata_html_v2_g${io.github.fpqc.doxa.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
+        private const val BOOK_METADATA_FILE = "book_metadata_html_v3_g${io.github.fpqc.doxa.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
         // Version the Markdown cache: v4 keeps inline `$...$` equations inside
         // the paragraph flow (svg nested in the classed span) instead of
         // splitting them onto their own lines.
         private const val MARKDOWN_METADATA_FILE = "book_metadata_markdown_v4_g${io.github.fpqc.doxa.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
         private const val TXT_PREFORMATTED_METADATA_FILE = "book_metadata_txt_preformatted_v3_g${io.github.fpqc.doxa.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
-        private const val PAGE_BREAK_MARKER = "<page-break></page-break>"
         private const val HTML_IMPORT_DEBUG_TAG = "HtmlImportDebug"
 
         /** Common tag for every Markdown import + math rendering diagnostic. */
@@ -903,265 +884,26 @@ class SingleFileImporter(private val context: Context) {
         Timber.tag("FileOpenPerf").d("[HTML] parseHtml START | file=$originalBookNameHint")
         Timber.d("Importing HTML (Streaming): $originalBookNameHint")
 
-        var title = originalBookNameHint.substringBeforeLast(".")
-        var author = "Unknown"
-        val cssBuilder = java.lang.StringBuilder()
+        val defaultTitle = originalBookNameHint.substringBeforeLast(".")
         val chapters = mutableListOf<EpubChapter>()
-
         val document = if (officeOutline != null) {
-            officeOutline.chapters.forEachIndexed { index, chapter ->
-                val officePage = index + 1
-                chapters.add(
-                    writeHtmlChapter(
-                        extractionDir = extractionDir,
-                        bookId = bookId,
-                        pageNum = officePage,
-                        title = title,
-                        cssStyle = cssBuilder.toString(),
-                        bodyContent = chapter.html.ifBlank { "<p>(Empty File)</p>" },
-                        chapterTitleOverride = chapter.title,
-                        dropLeadingBookTitle = officePage == 1,
-                    )
-                )
-            }
-            officeOutline.sourceHtml(extractionDir)
-        } else openLenientDecodedReader(inputStream).use { reader ->
-            var inScript = false
-            var skippedScriptLines = 0
-            var scriptStartLines = 0
-            var productEzoicScriptLines = 0
-            var inStyle = false
-            var inBody = false
-            // True while the chapter stream is inside an unclosed `<…>` tag
-            // (giant data-URI images span many lines). Lets appendBodySegment
-            // keep tags whole instead of splitting chapters mid-attribute.
-            var htmlTagOpen = false
-            // True once the chapter being built contains an `<img` tag.
-            var chapterHasImgTag = false
-            var pageNum = 1
-            val headBuilder = java.lang.StringBuilder()
-            val currentChapterBuilder = java.lang.StringBuilder()
-            var titleFound = false
-            var authorFound = false
-
-            fun appendCss(style: String) {
-                if (style.isBlank() || cssBuilder.length >= MAX_HTML_INLINE_CSS_CHARS) return
-                val remaining = MAX_HTML_INLINE_CSS_CHARS - cssBuilder.length
-                cssBuilder.append(style, 0, minOf(style.length, remaining)).append('\n')
-            }
-
-            fun appendHeadSample(sample: String) {
-                if (headBuilder.length >= MAX_HTML_HEAD_SCAN_CHARS) return
-                val remaining = MAX_HTML_HEAD_SCAN_CHARS - headBuilder.length
-                headBuilder.append(sample, 0, minOf(sample.length, remaining)).append('\n')
-            }
-
-            fun flushChapter() {
-                if (currentChapterBuilder.isBlank()) {
-                    currentChapterBuilder.clear()
-                    return
-                }
-                chapters.add(
-                    writeHtmlChapter(
-                        extractionDir,
-                        bookId,
-                        pageNum++,
-                        title,
-                        cssBuilder.toString(),
-                        currentChapterBuilder.toString()
-                    )
-                )
-                currentChapterBuilder.clear()
-                chapterHasImgTag = false
-            }
-
-            /**
-             * Flushes unless the stream is inside an unclosed tag that still fits
-             * the overflow budget — splitting there would break the tag (see
-             * [MAX_CHAPTER_TAG_OVERFLOW_CHARS]).
-             */
-            fun shouldFlushChapter(): Boolean {
-                if (currentChapterBuilder.length < MAX_HTML_CHAPTER_CHARS) {
-                    return false
-                }
-                if (!htmlTagOpen) {
-                    return true
-                }
-                if (currentChapterBuilder.length - MAX_HTML_CHAPTER_CHARS <= MAX_CHAPTER_TAG_OVERFLOW_CHARS) {
-                    return false
-                }
-                Timber.tag(HTML_IMPORT_DEBUG_TAG).w(
-                    "html_chunk_force_split bookId=$bookId chapter=${chapters.size + 1} " +
-                        "chapterChars=${currentChapterBuilder.length} — unclosed tag exceeded overflow budget; " +
-                        "content past the split may render as text"
-                )
-                Timber.tag(DOCX_IMAGE_DEBUG_TAG).w(
-                    "html_chunk_force_split bookId=$bookId chapter=${chapters.size + 1} " +
-                        "chapterChars=${currentChapterBuilder.length} hasImgTag=$chapterHasImgTag"
-                )
-                return true
-            }
-
-            fun appendBodySegment(segment: String, startIndex: Int = 0, endIndex: Int = segment.length, addNewline: Boolean = true) {
-                var start = startIndex
-                while (start < endIndex) {
-                    val remainingCapacity = (MAX_HTML_CHAPTER_CHARS - currentChapterBuilder.length).coerceAtLeast(1)
-                    val requestedEnd = minOf(endIndex, start + remainingCapacity)
-                    val chunkEnd = findHtmlChunkEnd(segment, start, requestedEnd, endIndex, htmlTagOpen)
-                    if (chunkEnd > requestedEnd) {
-                        // Extended past the chapter budget to keep a tag whole.
-                        // Sample only — the chunk may hold megabytes of base64.
-                        val sample = segment.substring(start, minOf(start + 64, chunkEnd)).replace("\n", "")
-                        Timber.tag(HTML_IMPORT_DEBUG_TAG).d(
-                            "html_chunk_tag_overflow bookId=$bookId chapter=${chapters.size + 1} " +
-                                "continuesTag=$htmlTagOpen chunkChars=${chunkEnd - start} sample=$sample"
-                        )
-                        if (!htmlTagOpen && sample.contains("<img", ignoreCase = true) ||
-                            htmlTagOpen && chapterHasImgTag
-                        ) {
-                            Timber.tag(DOCX_IMAGE_DEBUG_TAG).d(
-                                "html_chunk_tag_overflow bookId=$bookId chapter=${chapters.size + 1} " +
-                                    "chunkChars=${chunkEnd - start} chapterChars=${currentChapterBuilder.length}"
-                            )
-                        }
-                    }
-                    currentChapterBuilder.append(segment, start, chunkEnd)
-                    if (!chapterHasImgTag) {
-                        // The tag may start later in the segment; chunks tile
-                        // the range, so a later chunk still catches it.
-                        val imgAt = segment.indexOf("<img", startIndex = start, ignoreCase = true)
-                        if (imgAt in start until chunkEnd) {
-                            chapterHasImgTag = true
-                        }
-                    }
-                    htmlTagOpen = scanHtmlTagState(segment, start, chunkEnd, htmlTagOpen)
-                    start = chunkEnd
-                    if (shouldFlushChapter()) {
-                        flushChapter()
-                    }
-                }
-                if (addNewline) {
-                    currentChapterBuilder.append('\n')
-                    if (shouldFlushChapter()) {
-                        flushChapter()
-                    }
-                }
-            }
-
-            fun appendBodyLine(line: String) {
-                var start = 0
-                var markerIndex = line.indexOf(PAGE_BREAK_MARKER, start, ignoreCase = true)
-                while (markerIndex >= 0) {
-                    appendBodySegment(line, start, markerIndex)
-                    flushChapter()
-                    start = markerIndex + PAGE_BREAK_MARKER.length
-                    markerIndex = line.indexOf(PAGE_BREAK_MARKER, start, ignoreCase = true)
-                }
-                appendBodySegment(line, start, line.length)
-            }
-
-            val decoded = reader.forEachBoundedLine(extractionDir, MAX_HTML_BUFFERED_LINE_CHARS) { line ->
-                val trimmed = line.trim()
-
-                if (inScript) {
-                    skippedScriptLines++
-                    if (trimmed.contains("productEzoicAds", ignoreCase = true)) productEzoicScriptLines++
-                    if (trimmed.contains("</script", ignoreCase = true)) {
-                        inScript = false
-                        Timber.tag(HTML_IMPORT_DEBUG_TAG).d("html_stream_script_end bookId=$bookId skippedScriptLines=$skippedScriptLines")
-                    }
-                    return@forEachBoundedLine
-                }
-                if (trimmed.startsWith("<script", ignoreCase = true)) {
-                    skippedScriptLines++
-                    scriptStartLines++
-                    val lineHasProductEzoic = trimmed.contains("productEzoicAds", ignoreCase = true)
-                    if (lineHasProductEzoic) productEzoicScriptLines++
-                    Timber.tag(HTML_IMPORT_DEBUG_TAG).w("html_stream_script_start bookId=$bookId productEzoic=$lineHasProductEzoic sample=${trimmed.take(180)}")
-                    if (!trimmed.contains("</script", ignoreCase = true)) {
-                        inScript = true
-                    }
-                    return@forEachBoundedLine
-                }
-
-                if (!inBody) {
-                    appendHeadSample(line)
-                    if (!titleFound) {
-                        (extractHtmlTitle(line) ?: extractHtmlTitle(headBuilder.toString()))?.let {
-                            title = it
-                            titleFound = true
-                        }
-                    }
-                    if (!authorFound) {
-                        (extractHtmlAuthor(line) ?: extractHtmlAuthor(headBuilder.toString()))?.let {
-                            author = it
-                            authorFound = true
-                        }
-                    }
-
-                    if (trimmed.startsWith("<style", ignoreCase = true)) {
-                        inStyle = true
-                        val styleContent = line.substringAfter(">").substringBefore("</style>")
-                        appendCss(styleContent)
-                        if (trimmed.contains("</style>")) {
-                            inStyle = false
-                        }
-                        return@forEachBoundedLine
-                    }
-                    if (inStyle) {
-                        if (trimmed.contains("</style>")) {
-                            appendCss(line.substringBefore("</style>"))
-                            inStyle = false
-                        } else {
-                            appendCss(line)
-                        }
-                        return@forEachBoundedLine
-                    }
-
-                    if (trimmed.equals("<body>", ignoreCase = true)) {
-                        inBody = true
-                        return@forEachBoundedLine
-                    }
-                    if (trimmed.startsWith("<body ", ignoreCase = true)) {
-                        inBody = true
-                        val afterBody = line.substringAfter(">", "")
-                        if (afterBody.isNotBlank()) appendBodyLine(afterBody)
-                        return@forEachBoundedLine
-                    }
-                    val embeddedBodyIndex = line.indexOf("<body", ignoreCase = true)
-                    if (embeddedBodyIndex >= 0) {
-                        val bodyContentIndex = line.indexOf('>', startIndex = embeddedBodyIndex)
-                        if (bodyContentIndex >= 0) {
-                            inBody = true
-                            val afterBody = line.substring(bodyContentIndex + 1)
-                            if (afterBody.isNotBlank()) appendBodyLine(afterBody)
-                            return@forEachBoundedLine
-                        }
-                    }
-
-                    if (trimmed.startsWith("<p") || trimmed.startsWith("<div") ||
-                        trimmed.startsWithHtmlHeadingTag() || trimmed.startsWith("<section") ||
-                        trimmed.contains("<page-break>") ||
-                        (trimmed.isNotBlank() && !trimmed.startsWith("<") && !trimmed.startsWith("<!"))) {
-                        inBody = true
-                        appendBodyLine(line)
-                    }
-                } else {
-                    if (trimmed.equals("</body>", ignoreCase = true) || trimmed.equals("</html>", ignoreCase = true)) {
-                        return@forEachBoundedLine
-                    }
-
-                    appendBodyLine(line)
-                }
-            }
-
-            Timber.tag(HTML_IMPORT_DEBUG_TAG).d("html_stream_complete bookId=$bookId chaptersBeforeFinalFlush=${chapters.size} skippedScriptLines=$skippedScriptLines scriptStartLines=$scriptStartLines productEzoicScriptLines=$productEzoicScriptLines cssChars=${cssBuilder.length}")
-            flushChapter()
-            decoded
+            writeOfficeChapters(officeOutline, extractionDir, bookId, defaultTitle, chapters)
+        } else {
+            openLenientDecodedReader(inputStream).use { it.readSourceHtml() }
         }
-
+        val title = document.title().takeIf { officeOutline == null && it.isNotBlank() } ?: defaultTitle
+        val author = if (officeOutline == null) document.importedHtmlAuthor() ?: "Unknown" else "Unknown"
+        if (officeOutline == null) {
+            val css = document.importedHeadCss(MAX_HTML_INLINE_CSS_CHARS)
+            document.writeImportedChapters { fragment ->
+                chapters += writeHtmlChapter(
+                    extractionDir, bookId, chapters.size + 1, title, css, fragment,
+                    dropLeadingBookTitle = chapters.isEmpty(),
+                )
+            }
+        }
         if (chapters.isEmpty()) {
-            chapters.add(writeHtmlChapter(extractionDir, bookId, 1, title, cssBuilder.toString(), "<p>(Empty File)</p>"))
+            chapters += writeHtmlChapter(extractionDir, bookId, 1, title, "", "<p>(Empty File)</p>")
         }
 
         Timber.tag("FileOpenPerf").d("[HTML] parseHtml COMPLETE | chapters=${chapters.size} | elapsed=${System.currentTimeMillis() - parseStart}ms")
@@ -1187,11 +929,29 @@ class SingleFileImporter(private val context: Context) {
         return@withContext book
     }
 
-    private fun String.startsWithHtmlHeadingTag(): Boolean {
-        return length >= 3 &&
-            this[0] == '<' &&
-            this[1].lowercaseChar() == 'h' &&
-            this[2] in '1'..'6'
+    private fun writeOfficeChapters(
+        officeOutline: SharedDocumentOutline.Result,
+        extractionDir: File,
+        bookId: String,
+        title: String,
+        chapters: MutableList<EpubChapter>,
+    ): Document {
+        officeOutline.chapters.forEachIndexed { index, chapter ->
+            val officePage = index + 1
+            chapters.add(
+                writeHtmlChapter(
+                    extractionDir = extractionDir,
+                    bookId = bookId,
+                    pageNum = officePage,
+                    title = title,
+                    cssStyle = "",
+                    bodyContent = chapter.html.ifBlank { "<p>(Empty File)</p>" },
+                    chapterTitleOverride = chapter.title,
+                    dropLeadingBookTitle = officePage == 1,
+                )
+            )
+        }
+        return officeOutline.sourceHtml(extractionDir)
     }
 
     /** Trims directly on the builder so the resulting String is a single bounded copy. */
@@ -1231,36 +991,6 @@ class SingleFileImporter(private val context: Context) {
         } else {
             originalBookNameHint
         }
-    }
-
-    private fun extractHtmlTitle(line: String): String? {
-        val match = Regex(
-            pattern = "<\\s*title\\b[^>]*>(.*?)<\\s*/\\s*title\\s*>",
-            options = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
-        ).find(line) ?: return null
-
-        return Jsoup.parse(match.groupValues[1]).text().takeIf { it.isNotBlank() }
-    }
-
-    private fun extractHtmlAuthor(line: String): String? {
-        val metaTag = Regex(
-            pattern = "<\\s*meta\\b[^>]*>",
-            options = setOf(RegexOption.IGNORE_CASE)
-        ).find(line)?.value ?: return null
-
-        val name = Regex(
-            pattern = "\\b(?:name|property)\\s*=\\s*['\"]([^'\"]+)['\"]",
-            options = setOf(RegexOption.IGNORE_CASE)
-        ).find(metaTag)?.groupValues?.get(1) ?: return null
-
-        if (!name.equals("author", ignoreCase = true) && !name.equals("article:author", ignoreCase = true)) {
-            return null
-        }
-
-        return Regex(
-            pattern = "\\bcontent\\s*=\\s*['\"]([^'\"]+)['\"]",
-            options = setOf(RegexOption.IGNORE_CASE)
-        ).find(metaTag)?.groupValues?.get(1)?.takeIf { it.isNotBlank() }
     }
 
     internal fun sanitizeHtmlFragment(html: String, leadingTitleToDrop: String? = null): String =
@@ -1590,38 +1320,11 @@ class SingleFileImporter(private val context: Context) {
             ?: if (pageNum > 1 || bodyContent.contains("<page-break")) "Page $pageNum" else title
         val fileName = "page_$pageNum.html"
         val file = File(extractionDir, fileName)
-        val inputScriptTags = Regex("<script\\b", RegexOption.IGNORE_CASE).findAll(bodyContent).count()
-        val inputHasProductEzoic = bodyContent.contains("productEzoicAds", ignoreCase = true)
-        Timber.tag(HTML_IMPORT_DEBUG_TAG).d(
-            "html_write_chapter_before_sanitize bookId=$bookId page=$pageNum inputChars=${bodyContent.length} " +
-                "scriptTags=$inputScriptTags productEzoic=$inputHasProductEzoic file=${file.absolutePath}"
-        )
         val sanitizedBodyContent = sanitizeHtmlFragment(
             bodyContent,
             leadingTitleToDrop = title.takeIf { dropLeadingBookTitle },
         )
-        if (bodyContent.contains("<img")) {
-            // Lengths only — the src payload may be megabytes of base64.
-            val srcLens = Regex("src=\"[^\"]*\"").findAll(bodyContent)
-                .map { it.value.length }
-                .toList()
-            val lastImgOpen = bodyContent.lastIndexOf("<img")
-            Timber.tag(DOCX_IMAGE_DEBUG_TAG).d(
-                "html_write_chapter_images bookId=$bookId page=$pageNum " +
-                    "imgTags=${bodyContent.split("<img", ignoreCase = true).size - 1} " +
-                    "srcLens=${srcLens.take(20)}${if (srcLens.size > 20) " +${srcLens.size - 20} more" else ""} " +
-                    "truncatedImg=${lastImgOpen > bodyContent.lastIndexOf('>')} " +
-                    "bodyChars=${bodyContent.length} outputChars=${sanitizedBodyContent.length}"
-            )
-        }
-        val outputScriptTags = Regex("<script\\b", RegexOption.IGNORE_CASE).findAll(sanitizedBodyContent).count()
-        val outputHasProductEzoic = sanitizedBodyContent.contains("productEzoicAds", ignoreCase = true)
-        Timber.tag(HTML_IMPORT_DEBUG_TAG).d(
-            "html_write_chapter_after_sanitize bookId=$bookId page=$pageNum outputChars=${sanitizedBodyContent.length} " +
-                "scriptTags=$outputScriptTags productEzoic=$outputHasProductEzoic"
-        )
-        val escapedTitle = title.replace("\"", "&quot;")
-
+        val escapedTitle = org.jsoup.nodes.Entities.escape(title)
         file.bufferedWriter().use { writer ->
             writer.write("<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\">\n<head>\n<title>")
             writer.write(escapedTitle)

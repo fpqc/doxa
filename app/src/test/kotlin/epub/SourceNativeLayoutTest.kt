@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import io.github.fpqc.doxa.epubreader.BookSpeech
 import io.github.fpqc.doxa.epubreader.SpeechRead
-import io.github.fpqc.doxa.epub.source.forEachBoundedLine
+import io.github.fpqc.doxa.epub.source.readSourceHtml
 import io.github.fpqc.doxa.epub.source.publishHtmlSource
 import io.github.fpqc.doxa.paginatedreader.*
 import io.github.fpqc.doxa.paginatedreader.data.BookProcessingInput
@@ -148,7 +148,7 @@ class SourceNativeLayoutTest {
                     val logical = indexSource(0, "en", indexed.logical.text, budget, workers)
                     assertEquals(indexed.logical.sentences, logical.sentences)
                     val dir = temp.newFolder()
-                    val doc = html.reader().buffered().use { it.forEachBoundedLine(dir, budget) {} }
+                    val doc = html.reader().buffered(budget).use { it.readSourceHtml() }
                     val saved = doc.publishHtmlSource(dir, "Book", null, importer::sanitizeDocument, 256000)
                     val stored = File(dir, saved.files.single().path).readText()
                     val parsed = androidHtmlToSemanticBlocks(stored, ua.rules, style, file.path, directory.path,

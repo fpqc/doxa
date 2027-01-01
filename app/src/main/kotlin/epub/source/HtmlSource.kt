@@ -11,8 +11,7 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.Writer
 
-/** Capture decoded characters before the legacy splitter inserts line breaks.
- * Only sanitized markup may be published to the source index. */
+/** Join Office fragments without constructing one large string. */
 private fun capture(directory: File, write: (Writer) -> Unit): Document {
     val input = File.createTempFile("decoded-", ".partial", directory)
     try {
@@ -33,14 +32,7 @@ internal fun Document.publishHtmlSource(
     directory: File, title: String, outline: SharedDocumentOutline.Result?,
     sanitize: (Document, String?) -> Element, cssLimit: Int
 ): SourceSpine {
-    val css = buildString {
-        for (style in head().getElementsByTag("style")) {
-            if (length >= cssLimit) break
-            val raw = style.data()
-            append(raw, 0, minOf(raw.length, cssLimit - length))
-            append('\n')
-        }
-    }
+    val css = importedHeadCss(cssLimit)
     val breaks = body().getElementsByTag("page-break").toList()
     for (marker in breaks) {
         marker.nextElementSibling()?.addClass("doxa-import-break")
@@ -58,39 +50,14 @@ internal fun Document.publishHtmlSource(
     return spine.copy(navigation = outline.toEpubTocEntries().map { it.copy(absolutePath = path) })
 }
 
-internal fun BufferedReader.forEachBoundedLine(
-    directory: File, maxLineChars: Int, onLine: (String) -> Unit
-): Document = capture(directory) { output ->
-    val buffer = CharArray(16_384)
-    val currentLine = StringBuilder()
-    while (true) {
-        val read = read(buffer)
-        if (read == -1) break
-        output.write(buffer, 0, read)
-
-        var start = 0
-        var index = 0
-        while (index < read) {
-            val char = buffer[index]
-            val reachesLimit = currentLine.length + (index - start + 1) >= maxLineChars
-            if (char == '\n' || reachesLimit) {
-                val count = index - start + if (char == '\n') 0 else 1
-                if (count > 0) {
-                    currentLine.append(buffer, start, count)
-                }
-                onLine(currentLine.toString().trimEnd('\r'))
-                currentLine.clear()
-                start = index + 1
-            }
-            index++
-        }
-
-        if (start < read) {
-            currentLine.append(buffer, start, read - start)
-        }
-    }
-
-    if (currentLine.isNotEmpty()) {
-        onLine(currentLine.toString().trimEnd('\r'))
+internal fun Document.importedHeadCss(cssLimit: Int): String = buildString {
+    for (style in head().getElementsByTag("style")) {
+        if (length >= cssLimit) break
+        val raw = style.data()
+        append(raw, 0, minOf(raw.length, cssLimit - length))
+        append('\n')
     }
 }
+
+internal fun BufferedReader.readSourceHtml(): Document =
+    Parser.htmlParser().parseInput(this, HTML_IMPORT_BASE_URI)
