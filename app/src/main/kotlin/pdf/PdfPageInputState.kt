@@ -2,6 +2,10 @@ package io.github.fpqc.doxa.pdf
 
 import android.graphics.Rect
 import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -15,6 +19,9 @@ import kotlinx.coroutines.Job
 
 @Stable
 internal class PdfPageRaster(targetPageId: String) {
+    @Composable
+    fun rememberInputScope() = key(this) { rememberCoroutineScope() }
+
     var highlightedTextScreenRects by mutableStateOf<List<Rect>>(emptyList())
     var bitmapState by mutableStateOf(PdfThumbnailCache.get(targetPageId))
     var currentRenderedPageId by mutableStateOf<String?>(null)
@@ -65,9 +72,9 @@ internal class PdfPageBubbles {
 }
 
 @Stable
-internal class PdfPageMotion {
+internal class PdfPageMotion(slotCoordinates: MutableState<LayoutCoordinates?>) {
     var isStylusEraserOverride by mutableStateOf(false)
-    var layoutCoordinates by mutableStateOf<LayoutCoordinates?>(null)
+    var layoutCoordinates by slotCoordinates
     var isTransforming by mutableStateOf(false)
     var isPaginationPageGestureActive by mutableStateOf(false)
     var isPageTileRenderIdleCooldownActive by mutableStateOf(false)

@@ -4,7 +4,7 @@ import android.graphics.RectF
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.graphics.drawscope.rotate
+import kotlinx.coroutines.CancellationException
 import io.github.fpqc.doxa.pdf.data.VirtualPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,7 +24,9 @@ internal fun PdfPageSpeechEffect(
     pdfPageIndex: Int,
     raster: PdfPageRaster
 ) {
+    val zoomed = camera.scale > 1f
     LaunchedEffect(
+        zoomed,
         raster,
         pdfDocumentItem,
         pageIndex,
@@ -36,7 +38,7 @@ internal fun PdfPageSpeechEffect(
         isVerticalScroll,
         virtualPage
     ) {
-        if (camera.scale > 1f) {
+        if (zoomed) {
             if (raster.highlightedTextScreenRects.isNotEmpty()) raster.highlightedTextScreenRects =
                 emptyList()
             return@LaunchedEffect
@@ -107,6 +109,8 @@ internal fun PdfPageSpeechEffect(
                 }
                 onTtsHighlightCenterCalculated(unionRect.centerY())
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.e(e, "Highlighting: Error calculating highlights for page $pageIndex: $e")
             raster.highlightedTextScreenRects = emptyList()

@@ -21,7 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -252,26 +252,29 @@ internal fun PdfPageComposable(
     val targetPageId = remember(documentKey, virtualPage, pageIndex) {
         pdfRenderPageId(documentKey, pageIndex, virtualPage)
     }
-    val raster = remember(targetPageId) { PdfPageRaster(targetPageId) }
+    val raster = remember(targetPageId, pdfDocumentItem) { PdfPageRaster(targetPageId) }
     val density = LocalDensity.current
     val context = LocalContext.current
     val viewConfiguration = LocalViewConfiguration.current
-    val coroutineScope = rememberCoroutineScope()
-    // Slot motion survives page changes. Bitmap, camera and selection state belong to one page.
-    val motion = remember { PdfPageMotion() }
+    // Retire taps, flings and animation callbacks with the source page. Tile recycling
+    // stays in the slot lifetime so a pending pool return survives a replacement.
+    val coroutineScope = raster.rememberInputScope()
+    val tileCleanupScope = rememberCoroutineScope()
+    val slotCoordinates = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    val motion = remember(raster) { PdfPageMotion(slotCoordinates) }
 
     // True while an ink stroke is being drawn. High-res tile rendering freezes
     // for the duration: zoomed pages render up to PDF_MAX_VISIBLE_TILE_COUNT
     // tiles per page through one serialized pdfium mutex, and that churn made
     // strokes lag (worst in 2-page spread mode where both pages tile).
-    val stroke = remember(targetPageId) { PdfPageStroke() }
+    val stroke = remember(raster) { PdfPageStroke() }
     val initialCamera = initialPdfPageCamera(
         isZoomEnabled = isZoomEnabled,
         isVerticalScroll = isVerticalScroll,
         isScrollLocked = isScrollLocked,
         lockedState = lockedState
     )
-    val camera = remember(targetPageId) { PdfPageCamera(initialCamera) }
+    val camera = remember(raster) { PdfPageCamera(initialCamera) }
     val shouldPauseHighResTileRendering =
         isScrolling ||
             motion.isTransforming ||
@@ -304,7 +307,7 @@ internal fun PdfPageComposable(
     val isPdfPage = virtualPage == null || virtualPage is VirtualPage.PdfPage
     val pdfPageIndex = (virtualPage as? VirtualPage.PdfPage)?.pdfIndex ?: pageIndex
 
-    LaunchedEffect(isVerticalScroll, pageMotionActive) {
+    LaunchedEffect(motion, isVerticalScroll, pageMotionActive) {
         if (isVerticalScroll) {
             if (motion.isPageTileRenderIdleCooldownActive) {
                 motion.isPageTileRenderIdleCooldownActive = false
@@ -318,11 +321,6 @@ internal fun PdfPageComposable(
             delay(PDF_TILE_RENDER_IDLE_COOLDOWN_MS)
             motion.isPageTileRenderIdleCooldownActive = false
         }
-    }
-
-    SideEffect {
-        Timber.tag("PdfDrawPerf")
-            .v("PAGE RECOMPOSE: Page $pageIndex (EffectiveScale: $effectiveScale)")
     }
 
     val teardropWidthDp = 24.dp
@@ -350,7 +348,7 @@ internal fun PdfPageComposable(
         }
     }
 
-    val words = remember(targetPageId) { PdfPageWordSelection() }
+    val words = remember(raster) { PdfPageWordSelection() }
 
     val needsTilingNow = shouldRenderPdfHighResTiles(
         effectiveScale = effectiveScale,
@@ -470,7 +468,7 @@ internal fun PdfPageComposable(
         )
     }
 
-    val bubbles = remember(targetPageId) { PdfPageBubbles() }
+    val bubbles = remember(raster) { PdfPageBubbles() }
     val bubbleTapSlopPx = with(density) { 18.dp.toPx() }
 
     bubbles.BubbleEffects(
@@ -491,7 +489,7 @@ internal fun PdfPageComposable(
         onDetectBubbles = onDetectBubbles,
     )
 
-    DisposableEffect(targetPageId) {
+    DisposableEffect(raster) {
         onDispose {
             val currentBitmap = raster.bitmapState
             val cachedBitmap = PdfThumbnailCache.get(targetPageId)
@@ -506,7 +504,7 @@ internal fun PdfPageComposable(
 
     val hasSelection = words.customMenuState != null || words.selectionCharRange.value != null
     if (hasSelection) {
-        DisposableEffect(selectionDismissal, targetPageId) {
+        DisposableEffect(selectionDismissal, words) {
             val clear = words::clear
             selectionDismissal.register(clear)
             onDispose { selectionDismissal.unregister(clear) }
@@ -515,7 +513,7 @@ internal fun PdfPageComposable(
 
     val ttsHighlightColor = Color(0xFFFFECB3).copy(alpha = 0.4f)
 
-    val marks = remember(targetPageId) { PdfPageMarks() }
+    val marks = remember(raster) { PdfPageMarks() }
     val allTextPageHighlightRects = marks.allTextPageHighlightRects
 
     val allTextPageHighlightColor = if (isDarkMode) {
@@ -581,29 +579,12 @@ internal fun PdfPageComposable(
         targetHeight = raster.actualBitmapHeightPx.takeIf { it > 0 } ?: placeholderBitmap?.height ?: 0,
     )
 
-    LaunchedEffect(raster, isVisible, pageIndex) {
+    LaunchedEffect(raster, isVisible, isVerticalScroll) {
         if (!isVisible && !isVerticalScroll) {
             if (raster.bitmapState != null) {
                 Timber.d("Page $pageIndex hidden. Releasing bitmap to save memory.")
-                val old = raster.bitmapState
                 raster.bitmapState = null
-                @Suppress("ControlFlowWithEmptyBody") if (old != null && old !== PdfThumbnailCache.get(targetPageId)) { }
             }
-        }
-    }
-
-    SideEffect {
-        if (effectiveScale > 1f) {
-            Timber.tag("PdfZoomDiagnostics").v(
-                """
-            Page $pageIndex Stats:
-            - Internal Scale: ${camera.scale} | Effective Scale: $effectiveScale
-            - Offset: ${camera.offset}
-            - Bitmap Dims: ${raster.actualBitmapWidthPx}x${raster.actualBitmapHeightPx}
-            - Canvas Dims: ${canvasWidthPx.floatValue}x${canvasHeightPx.floatValue}
-            - Centering: X=$centeringOffsetX, Y=$centeringOffsetY
-            """.trimIndent()
-            )
         }
     }
 
@@ -627,7 +608,7 @@ internal fun PdfPageComposable(
         isScrolling = isScrolling,
         isAutoScrollPlaying = isAutoScrollPlaying,
         shouldPauseHighResTileRendering = shouldPauseHighResTileRendering,
-        coroutineScope = coroutineScope,
+        coroutineScope = tileCleanupScope,
     )
 
     marks.SearchEffect(
@@ -777,13 +758,6 @@ internal fun PdfPageComposable(
             ),
         contentAlignment = Alignment.Center
     ) {
-        SideEffect {
-            if (effectiveScale > 1f) {
-                Timber.tag("PdfZoomDiagnostics").d(
-                    "BoxWithConstraints Page $pageIndex: MaxW=$maxWidth, MaxH=$maxHeight"
-                )
-            }
-        }
         PdfPageCameraEffects(
             pageIndex = pageIndex,
             onScaleChanged = onScaleChanged,

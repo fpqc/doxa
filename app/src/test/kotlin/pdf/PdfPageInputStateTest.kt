@@ -1,6 +1,19 @@
 package io.github.fpqc.doxa.pdf
 
 import android.graphics.Rect
+import androidx.compose.runtime.AbstractApplier
+import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Composition
+import androidx.compose.runtime.Recomposer
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -75,6 +88,87 @@ class PdfPageInputStateTest {
             }
         } finally {
             Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun replacementCancelsPendingInputButBitmapResizeDoesNot() = runTest {
+        val page = mutableStateOf(PdfPageRaster("a:PDF_0"))
+        lateinit var scope: CoroutineScope
+        lateinit var last: kotlinx.coroutines.Job
+        mount({
+            scope = page.value.rememberInputScope()
+        }) { frame ->
+            val original = scope.launch { awaitCancellation() }
+            page.value.actualBitmapWidthPx = 800
+            frame()
+            assertTrue(original.isActive)
+
+            page.value = PdfPageRaster("b:PDF_0")
+            frame()
+            assertTrue(original.isCancelled)
+            last = scope.launch { awaitCancellation() }
+            assertTrue(last.isActive)
+        }
+        assertTrue(last.isCancelled)
+    }
+
+    @Test
+    fun pausedSpeechReevaluatesOnlyOnCrossingZoomThreshold() = runTest {
+        val document = object : ReaderDocument {
+            override suspend fun getPageCount() = 1
+            override suspend fun getTableOfContents() = emptyList<Nothing>()
+            override suspend fun openPage(pageIndex: Int): ReaderPage = throw AssertionError("No speech")
+            override fun close() = Unit
+        }
+        val page = PdfPageRaster("a:PDF_0")
+        val camera = PdfPageCamera(1f to Offset.Zero)
+        val sentinel = listOf(Rect(2, 7, 9, 12))
+        mount({
+            PdfPageSpeechEffect(0, null, null, null, false, null, document, camera, true, 0, page)
+        }) { frame ->
+            // Seed stale geometry so a restarted no-speech effect is observable without native I/O.
+            page.highlightedTextScreenRects = sentinel
+            camera.scale = 1.01f
+            frame()
+            assertTrue(page.highlightedTextScreenRects.isEmpty())
+            page.highlightedTextScreenRects = sentinel
+            camera.scale = 2f
+            frame()
+            assertEquals(sentinel, page.highlightedTextScreenRects)
+            camera.scale = 1f
+            frame()
+            assertTrue(page.highlightedTextScreenRects.isEmpty())
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun TestScope.mount(content: @Composable () -> Unit, check: (() -> Unit) -> Unit) {
+        val clock = BroadcastFrameClock()
+        val recomposer = Recomposer(coroutineContext + clock)
+        val composition = Composition(object : AbstractApplier<Unit>(Unit) {
+            override fun insertTopDown(index: Int, instance: Unit) {}
+            override fun insertBottomUp(index: Int, instance: Unit) {}
+            override fun move(from: Int, to: Int, count: Int) {}
+            override fun remove(index: Int, count: Int) {}
+            override fun onClear() {}
+        }, recomposer)
+        val running = launch(clock) { recomposer.runRecomposeAndApplyChanges() }
+        try {
+            composition.setContent(content)
+            runCurrent()
+            var time = 0L
+            check {
+                Snapshot.sendApplyNotifications()
+                runCurrent()
+                time += 16_000_000
+                clock.sendFrame(time)
+                runCurrent()
+            }
+        } finally {
+            composition.dispose()
+            recomposer.cancel()
+            running.cancelAndJoin()
         }
     }
 }
