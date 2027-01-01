@@ -22,7 +22,8 @@
 
 package io.github.fpqc.doxa.pdf
 
-import android.annotation.SuppressLint
+import androidx.compose.runtime.structuralEqualityPolicy
+import kotlinx.coroutines.CoroutineScope
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -99,7 +100,6 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -293,9 +293,6 @@ private data class DividerLayout(val yPx: Int, val widthPx: Int, val heightPx: I
 /** Page-sized transparent overlay for ink selection (drawn in doc px). */
 internal data class PdfSelectionOverlayLayout(val widthPx: Int, val heightPx: Int, val yPx: Int)
 
-@Suppress("UnusedVariable")
-@SuppressLint("UnusedBoxWithConstraintsScope", "BinaryOperationInTimber")
-@OptIn(FlowPreview::class)
 @Composable
 internal fun PdfVerticalReader(
     modifier: Modifier = Modifier,
@@ -418,7 +415,7 @@ internal fun PdfVerticalReader(
             state.scrollToBottomHandler = null
         }
     }
-    val ink = remember { PdfVerticalInk() }
+    val ink = remember(documentKey) { PdfVerticalInk() }
     // A lasso abandoned by leaving annotation mode (back nav, toolbar
     // toggle) must not linger into the next session.
     LaunchedEffect(isEditMode) {
@@ -508,7 +505,7 @@ internal fun PdfVerticalReader(
             }
         }
         val selectionDismissal = remember { PdfSelectionDismissal() }
-        val drag = remember { PdfVerticalBoxDrag() }
+        val drag = remember(documentKey) { PdfVerticalBoxDrag() }
         val imeBottom = imeInsets.getBottom(density)
         val oneHandZoomDistancePx = with(density) {
             PDF_ONE_HAND_ZOOM_DRAG_DISTANCE_FOR_DOUBLE_DP.dp.toPx()
@@ -564,649 +561,177 @@ internal fun PdfVerticalReader(
                     globalDrawingModifier, tapZoom,
                 )
             ) {
-                val cachedVisiblePages = remember { mutableStateOf<List<PdfPageLayout>>(emptyList()) }
-                val visiblePages by remember(layoutInfo, screenHeight, textBoxes, drag.draggingBoxId) {
-                    derivedStateOf {
-                        val zoom = cameraZoom
-                        val panY = cameraPanY
-
-                        val viewportTop = -panY / zoom
-                        val viewportBottom = (-panY + screenHeight) / zoom
-
-                        // Prefetch window. Reads live fling velocity, which lives outside Compose state
-                        // precisely so this recomputation does not invalidate on every fling frame: the
-                        // window only needs to be right when it actually changes.
-                        val window = pdfVerticalScrollPrefetchWindow(
-                            viewportHeightPx = screenHeight,
-                            flingVelocityYPxPerSec = flingVelocity.y,
-                        )
-                        val searchTop = viewportTop - window.behindPx
-                        val searchBottom = viewportBottom + window.aheadPx
-
-                        val baseVisiblePages = pdfVisibleVerticalPages(
-                            layoutInfo = layoutInfo,
-                            searchTop = searchTop,
-                            searchBottom = searchBottom,
-                        )
-
-                        val draggedBox = textBoxes.find { it.id == drag.draggingBoxId }
-                        val originPage = if (draggedBox != null) {
-                            layoutInfo.find { it.index == draggedBox.pageIndex }
-                        } else null
-
-                        val finalPages =
-                            if (originPage != null && baseVisiblePages.none { it.index == originPage.index }) {
-                                (baseVisiblePages + originPage).sortedBy { it.index }
-                            } else {
-                                baseVisiblePages
+                val visiblePages = rememberVisiblePages(
+                    state, textBoxes, layoutInfo, fullPagePositions, drag,
+                )
+                VerticalPagesLayout {
+                    visiblePages.forEach { page ->
+                        key(documentKey, page.index) {
+                            val isBookmarked by remember(bookmarkSet, page.index) {
+                                derivedStateOf {
+                                    bookmarkSet.any { it.pageIndex == page.index }
+                                }
                             }
 
-                        val cached = cachedVisiblePages.value
-                        val layoutMatches = cached.size == finalPages.size && cached.indices.all {
-                            val cachedPage = cached[it]
-                            val newPage = finalPages[it]
-                            cachedPage.index == newPage.index &&
-                                cachedPage.yPx == newPage.yPx &&
-                                cachedPage.heightPx == newPage.heightPx &&
-                                cachedPage.widthPx == newPage.widthPx
-                        }
+                            val visibleScreenRectLambda = rememberPageViewport(page)
 
-                        if (!layoutMatches) {
-                            cachedVisiblePages.value = finalPages
-                            frameStats.visiblePages(
-                                PdfVerticalPerfLog.nowNanos(),
-                                finalPages.size,
-                            )
-                            PdfVerticalPerfLog.d(
-                                "visible-pages count=${finalPages.size} ahead=${PdfVerticalPerfLog.f(window.aheadPx)} " +
-                                    "behind=${PdfVerticalPerfLog.f(window.behindPx)} " +
-                                    "draggingBox=${draggedBox != null} zoom=${PdfVerticalPerfLog.f(zoom)} " +
-                                    "panY=${PdfVerticalPerfLog.f(panY)} flingV=${PdfVerticalPerfLog.f(flingVelocity.y)}"
-                            )
-                            finalPages
-                        } else {
-                            cached
-                        }
-                    }
-                }
+                            val pageTtsData =
+                                if (ttsReadingPage == page.index) ttsHighlightData else null
 
-                // Single owner of the authoritative current page.
-                //
-                // This used to run twice per camera change: once inside commitRenderedCamera and once
-                // here. commitRenderedCamera is on the fling frame path, so the duplicate meant an
-                // O(pageCount) walk plus a state write per frame for a value that only matters once the
-                // camera settles. It now runs only here, and the walk itself is a bounded scan from a
-                // binary search rather than a pass over every page.
-                LaunchedEffect(visiblePages, fullPagePositions, screenHeight, isResizing) {
-                    snapshotFlow {
-                        Pair(cameraPanY, cameraZoom)
-                    }.collectLatest { (panY, zoom) ->
-                        if (!isResizing && visiblePages.isNotEmpty()) {
-                            val safeZoom = zoom.takeIf { it.isFinite() && it > 0f } ?: 1f
-                            val range = pdfViewportPages(visiblePages, -panY / safeZoom, (screenHeight - panY) / safeZoom)
-                            state.firstVisiblePage = range.first
-                            state.lastVisiblePage = range.last
-                            val mostVisibleIndex = mostVisiblePdfVerticalPageIndex(
-                                pages = fullPagePositions,
-                                panY = panY,
-                                zoom = safeZoom,
-                                screenHeight = screenHeight,
+                            val searchResultForPage =
+                                if (searchResultToHighlight?.locationInSource == page.index) {
+                                    searchResultToHighlight
+                                } else {
+                                    null
+                                }
+
+                            val onDrawStartLambda = remember(page.index, onDrawStart) {
+                                { point: PdfPoint, isEraserOverride: Boolean ->
+                                    onDrawStart(page.index, point, isEraserOverride)
+                                }
+                            }
+
+                            val currentOnDraw by rememberUpdatedState(onDraw)
+                            val onDrawLambda = remember(page.index) {
+                                { point: PdfPoint, isEraserOverride: Boolean ->
+                                    currentOnDraw(page.index, point, isEraserOverride)
+                                }
+                            }
+
+                            val onSingleTapLambda = remember(onPageClick) {
+                                { _: Offset? ->
+                                    if (!selectionDismissal.dismiss()) onPageClick()
+                                    Unit
+                                }
+                            }
+
+                            val onRichTextTapLambda = rememberPdfTextTap(
+                                isEditMode, selectedTool, textBoxes, selectedTextBoxId, onTextBoxSelect,
+                                onTextBoxCreateAt,
                             )
-                            if (mostVisibleIndex != null && mostVisibleIndex != state.currentPage) {
-                                PdfVerticalPerfLog.d(
-                                    "current-page-change from=${state.currentPage} to=$mostVisibleIndex " +
-                                        "panY=${PdfVerticalPerfLog.f(panY)} zoom=${PdfVerticalPerfLog.f(zoom)}"
+                            val onTtsHighlightCenter: (Float) -> Unit = { center ->
+                                if (page.index == ttsReadingPage) centerHighlight(scope, page, center)
+                            }
+                            val onSearchHighlightCenter: (Float) -> Unit = { center ->
+                                if (searchResultForPage != null) centerHighlight(scope, page, center)
+                            }
+
+                            val pageAnnotationsProvider = remember(page.index, allAnnotations) {
+                                { allAnnotations()[page.index] ?: emptyList() }
+                            }
+                            val virtualPage =
+                                if (virtualPages.isNotEmpty()) virtualPages.getOrNull(page.index)
+                                else VirtualPage.PdfPage(page.index)
+
+                            Box(modifier = Modifier
+                                .layoutId(page)
+                            ) {
+                                PdfPageComposable(
+                                    pdfDocument = pdfDocument,
+                                    documentKey = documentKey,
+                                    pageIndex = page.index,
+                                    virtualPage = virtualPage,
+                                    totalPages = totalPages,
+                                    activeTheme = activeTheme,
+                                    activeTextureAlpha = activeTextureAlpha,
+                                    excludeImages = excludeImages,
+                                    reverseColorMode = effectiveReverseColorMode,
+                                    externalScale = highResScale,
+                                    onScaleChanged = {},
+                                    showAllTextHighlights = showAllTextHighlights,
+                                    onHighlightLoading = onHighlightLoading,
+                                    searchQuery = searchQuery,
+                                    searchHighlightMode = searchHighlightMode,
+                                    searchResultToHighlight = searchResultForPage,
+                                    onSingleTap = onSingleTapLambda,
+                                    onRichTextTap = onRichTextTapLambda,
+                                    onWordSelectedForAiDefinition = onWordSelectedForAiDefinition,
+                                    onTranslateText = onTranslateText,
+                                    onSearchText = onSearchText,
+                                    ttsHighlightData = pageTtsData,
+                                    onLinkClicked = onLinkClicked,
+                                    onInternalLinkClicked = onInternalLinkClicked,
+                                    isBookmarked = isBookmarked,
+                                    onBookmarkClick = { onBookmarkClick(page.index) },
+                                    isZoomEnabled = false,
+                                    isScrolling = isDragging ||
+                                        isFlinging ||
+                                        isScrollPreparing ||
+                                        isTileRenderIdleCooldownActive,
+                                    isVerticalScroll = true,
+                                    showPageNumberOverlay = showPageNumberOverlay,
+                                    isScrollLocked = isScrollLocked,
+                                    visualScaleProvider = currentScaleProvider,
+                                    doubleTapReaderCoordinates = { readerRootCoordinates.value },
+                                    onDoubleTap = tapZoom.onDoubleTapToZoom,
+                                    onDoubleTapDragZoomStart = tapZoom.onDoubleTapDragZoomStart,
+                                    onDoubleTapDragZoom = tapZoom.onDoubleTapDragZoom,
+                                    onDoubleTapDragZoomEnd = tapZoom.onDoubleTapDragZoomEnd,
+                                    selectionDismissal = selectionDismissal,
+                                    onTtsHighlightCenterCalculated = onTtsHighlightCenter,
+                                    onSearchHighlightCenterCalculated = onSearchHighlightCenter,
+                                    isEditMode = isEditMode,
+                                    pageAnnotations = pageAnnotationsProvider,
+                                    drawingState = drawingState,
+                                    onDrawStart = onDrawStartLambda,
+                                    onDraw = onDrawLambda,
+                                    onDrawEnd = onDrawEnd,
+                                    visibleScreenRect = visibleScreenRectLambda,
+                                    selectedTool = selectedTool,
+                                    richTextController = richTextController,
+                                    isStylusOnlyMode = isStylusOnlyMode,
+                                    stylusButtonHovering = stylusButtonHovering,
+                                    isAutoScrollPlaying = isAutoScrollPlaying,
+                                    textBoxes = effectiveTextBoxesByPage[page.index].orEmpty(),
+                                    selectedTextBoxId = selectedTextBoxId,
+                                    onTextBoxChange = onTextBoxChange,
+                                    onTextBoxSelect = onTextBoxSelect,
+                                    onTextBoxMenuAction = onTextBoxMenuAction,
+                                    textBoxState = textBoxState,
+                                    userHighlights = effectiveUserHighlightsByPage[page.index].orEmpty(),
+                                    onHighlightAdd = onHighlightAdd,
+                                    onHighlightUpdate = onHighlightUpdate,
+                                    onHighlightDelete = onHighlightDelete,
+                                    onNoteRequested = onNoteRequested,
+                                    onTts = onTts,
+                                    activeToolThickness = activeToolThickness,
+                                    eraserToolThickness = eraserToolThickness,
+                                    customHighlightColors = customHighlightColors,
+                                    onPaletteClick = onPaletteClick,
+                                    onTextBoxDragStart = { box, localTopLeft, touchOffset ->
+                                        beginBoxDrag(drag, page, box, localTopLeft, touchOffset)
+                                    },
+                                    onTextBoxDrag = { delta -> drag.draggingBoxOffset += delta * cameraZoom },
+                                    onTextBoxDragEnd = {
+                                        scope.launch { finishBoxDrag(drag, layoutInfo, density, onTextBoxMoved) }
+                                    },
+                                    draggingBoxId = drag.draggingBoxId,
+                                    isBubbleZoomModeActive = isBubbleZoomModeActive,
+                                    onDetectBubbles = onDetectBubbles
                                 )
                             }
-                            mostVisibleIndex?.let(state::updateAuthoritativeCurrentPage)
-                        }
-                    }
-                }
 
-                Layout(
-                    content = {
-                        visiblePages.forEach { page ->
-                            key(documentKey, page.index) {
-                                val isBookmarked by remember(bookmarkSet, page.index) {
-                                    derivedStateOf {
-                                        bookmarkSet.any { it.pageIndex == page.index }
-                                    }
-                                }
-
-                                val visibleScreenRectLambda = remember(page, screenWidth, screenHeight) {
-                                    {
-                                        val zoom = cameraZoom
-                                        val panX = cameraPanX
-                                        val panY = cameraPanY
-
-                                        val viewportLeft = -panX / zoom
-                                        val viewportTop = -panY / zoom
-                                        val viewportRight = (-panX + screenWidth) / zoom
-                                        val viewportBottom = (-panY + screenHeight) / zoom
-
-                                        val pageLeft = 0f
-                                        val pageRight = page.width
-                                        val pageTop = page.y
-                                        val pageBottom = page.y + page.height
-
-                                        val visibleLeft = max(viewportLeft, pageLeft)
-                                        val visibleTop = max(viewportTop, pageTop)
-                                        val visibleRight = min(viewportRight, pageRight)
-                                        val visibleBottom = min(viewportBottom, pageBottom)
-
-                                        if (visibleLeft < visibleRight && visibleTop < visibleBottom) {
-                                            val localLeft = (visibleLeft - pageLeft).toInt()
-                                            val localTop = (visibleTop - pageTop).toInt()
-                                            val localRight = (visibleRight - pageLeft).toInt()
-                                            val localBottom = (visibleBottom - pageTop).toInt()
-
-                                            val result = androidx.compose.ui.unit.IntRect(
-                                                left = localLeft,
-                                                top = localTop,
-                                                right = localRight,
-                                                bottom = localBottom
+                            if (page.index < totalPages - 1 && dividerHeightPxInt > 0) {
+                                val dividerYPx = page.yPx + page.heightPx
+                                Box(
+                                    modifier = Modifier
+                                        .layoutId(
+                                            DividerLayout(
+                                                yPx = dividerYPx,
+                                                widthPx = page.widthPx,
+                                                heightPx = dividerHeightPxInt
                                             )
-                                            result
-                                        } else {
-                                            null
-                                        }
-                                    }
-                                }
-
-                                val pageTtsData =
-                                    if (ttsReadingPage == page.index) ttsHighlightData else null
-
-                                val searchResultForPage =
-                                    if (searchResultToHighlight?.locationInSource == page.index) {
-                                        searchResultToHighlight
-                                    } else {
-                                        null
-                                    }
-
-                                val onDrawStartLambda = remember(page.index, onDrawStart) {
-                                    { point: PdfPoint, isEraserOverride: Boolean ->
-                                        onDrawStart(page.index, point, isEraserOverride)
-                                    }
-                                }
-
-                                val currentOnDraw by rememberUpdatedState(onDraw)
-                                val onDrawLambda = remember(page.index) {
-                                    { point: PdfPoint, isEraserOverride: Boolean ->
-                                        currentOnDraw(page.index, point, isEraserOverride)
-                                    }
-                                }
-
-                                val onSingleTapLambda = remember(onPageClick) {
-                                    { _: Offset? ->
-                                        if (!selectionDismissal.dismiss()) onPageClick()
-                                        Unit
-                                    }
-                                }
-
-                                // TEXT tool tap (no box selected): page rich text is
-                                // retired, so a tap inside the editor rect creates
-                                // a text box at the tap. bitmap space maps 1:1 to
-                                // relative page coords; only the 10%/8% margins
-                                // come off. A tap on a text box (full padded frame
-                                // plus finger slop, shared isSharedPdfTextBoxTapHit)
-                                // selects that box instead — the old raw-bounds skip
-                                // let frame-band taps fall through and create a new
-                                // box stacked on the tapped one. Out-of-editor taps
-                                // fall through to the normal single-tap behavior.
-                                val onRichTextTapLambda = remember(
-                                    isEditMode,
-                                    selectedTool,
-                                    selectedTextBoxId,
-                                    onTextBoxCreateAt,
-                                    onTextBoxSelect,
-                                    textBoxes
-                                ) {
-                                    { tappedIndex: Int, xBitmap: Float, yBitmap: Float, bitmapW: Float, bitmapH: Float ->
-                                        if (!isEditMode || selectedTool != InkType.TEXT ||
-                                            selectedTextBoxId != null ||
-                                            bitmapW <= 0f || bitmapH <= 0f
-                                        ) {
-                                            false
-                                        } else {
-                                            val hitBox = textBoxes.firstOrNull { box ->
-                                                box.pageIndex == tappedIndex &&
-                                                    PdfPageBounds(
-                                                        box.relativeBounds.left,
-                                                        box.relativeBounds.top,
-                                                        box.relativeBounds.right,
-                                                        box.relativeBounds.bottom,
-                                                    ).isSharedPdfTextBoxTapHit(
-                                                        x = xBitmap / bitmapW,
-                                                        y = yBitmap / bitmapH,
-                                                        pageWidthPx = bitmapW,
-                                                        pageHeightPx = bitmapH,
-                                                    )
-                                            }
-                                            if (hitBox != null) {
-                                                pdfRichCursorTrace("tap page=$tappedIndex selectBox=${hitBox.id}")
-                                                onTextBoxSelect(hitBox.id)
-                                                true
-                                            } else {
-                                                val marginX = bitmapW * 0.1f
-                                                val marginY = bitmapH * 0.08f
-                                                val editorX = xBitmap - marginX
-                                                val editorY = yBitmap - marginY
-                                                if (editorX < 0f || editorY < 0f ||
-                                                    editorX > bitmapW - marginX * 2f ||
-                                                    editorY > bitmapH - marginY * 2f
-                                                ) {
-                                                    pdfRichCursorTrace("tap page=$tappedIndex outsideEditor skip")
-                                                    false
-                                                } else {
-                                                    pdfRichCursorTrace(
-                                                        "tap page=$tappedIndex bitmap=(${xBitmap.roundToInt()},${yBitmap.roundToInt()}) " +
-                                                            "editor=(${editorX.roundToInt()},${editorY.roundToInt()})"
-                                                    )
-                                                    onTextBoxCreateAt(
-                                                        tappedIndex,
-                                                        (xBitmap / bitmapW).coerceIn(0f, 1f),
-                                                        (yBitmap / bitmapH).coerceIn(0f, 1f)
-                                                    )
-                                                    true
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                val onTranslateTextLambda = remember(onTranslateText) {
-                                    { text: String -> onTranslateText(text) }
-                                }
-
-                                val onSearchTextLambda = remember(onSearchText) {
-                                    { text: String -> onSearchText(text) }
-                                }
-
-                                val onTtsHighlightCenter: (Float) -> Unit =
-                                    remember(page.index, ttsReadingPage, fullPagePositions) {
-                                        { highlightCenterY ->
-                                            if (page.index == ttsReadingPage && !isInteracting) {
-                                                val currentZ = cameraZoom
-                                                val absoluteHighlightY = page.y + highlightCenterY
-                                                val targetPanY =
-                                                    (screenHeight / 2) - (absoluteHighlightY * currentZ)
-                                                val zoomedDocHeight = totalDocHeight * currentZ
-                                                val minPanY =
-                                                    (screenHeight - footerHeightPx - zoomedDocHeight).coerceAtMost(
-                                                        headerHeightPx
-                                                    )
-
-                                                val clampedPanY = targetPanY.coerceIn(
-                                                    minPanY, headerHeightPx
-                                                )
-
-                                                scope.launch {
-                                                    panYAnimatable.animateTo(
-                                                        clampedPanY, animationSpec = tween(500)
-                                                    )
-                                                    commitRenderedCamera(cameraZoom, cameraPanX, clampedPanY)
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                val onSearchHighlightCenter: (Float) -> Unit =
-                                    remember(page.index, searchResultToHighlight, fullPagePositions) {
-                                        { highlightCenterY ->
-                                            if (searchResultToHighlight?.locationInSource == page.index && !isInteracting) {
-                                                val currentZ = cameraZoom
-                                                val absoluteHighlightY = page.y + highlightCenterY
-
-                                                val targetPanY =
-                                                    (screenHeight / 2) - (absoluteHighlightY * currentZ)
-
-                                                val zoomedDocHeight = totalDocHeight * currentZ
-                                                val minPanY =
-                                                    (screenHeight - footerHeightPx - zoomedDocHeight).coerceAtMost(
-                                                        headerHeightPx
-                                                    )
-
-                                                val clampedPanY = targetPanY.coerceIn(
-                                                    minPanY, headerHeightPx
-                                                )
-
-                                                scope.launch {
-                                                    panYAnimatable.animateTo(
-                                                        clampedPanY, animationSpec = tween(500)
-                                                    )
-                                                    commitRenderedCamera(cameraZoom, cameraPanX, clampedPanY)
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                val pageAnnotationsProvider = remember(page.index, allAnnotations) {
-                                    { allAnnotations()[page.index] ?: emptyList() }
-                                }
-                                val virtualPage =
-                                    if (virtualPages.isNotEmpty()) virtualPages.getOrNull(page.index)
-                                    else VirtualPage.PdfPage(page.index)
-
-                                Box(modifier = Modifier
-                                    .layoutId(page)
-                                ) {
-                                    PdfPageComposable(
-                                        pdfDocument = pdfDocument,
-                                        documentKey = documentKey,
-                                        pageIndex = page.index,
-                                        virtualPage = virtualPage,
-                                        totalPages = totalPages,
-                                        activeTheme = activeTheme,
-                                        activeTextureAlpha = activeTextureAlpha,
-                                        excludeImages = excludeImages,
-                                        reverseColorMode = effectiveReverseColorMode,
-                                        externalScale = highResScale,
-                                        onScaleChanged = {},
-                                        showAllTextHighlights = showAllTextHighlights,
-                                        onHighlightLoading = onHighlightLoading,
-                                        searchQuery = searchQuery,
-                                        searchHighlightMode = searchHighlightMode,
-                                        searchResultToHighlight = searchResultForPage,
-                                        onSingleTap = onSingleTapLambda,
-                                        onRichTextTap = onRichTextTapLambda,
-                                        onWordSelectedForAiDefinition = onWordSelectedForAiDefinition,
-                                        onTranslateText = onTranslateTextLambda,
-                                        onSearchText = onSearchTextLambda,
-                                        ttsHighlightData = pageTtsData,
-                                        onLinkClicked = onLinkClicked,
-                                        onInternalLinkClicked = onInternalLinkClicked,
-                                        isBookmarked = isBookmarked,
-                                        onBookmarkClick = { onBookmarkClick(page.index) },
-                                        isZoomEnabled = false,
-                                        isScrolling = isDragging ||
-                                            isFlinging ||
-                                            isScrollPreparing ||
-                                            isTileRenderIdleCooldownActive,
-                                        isVerticalScroll = true,
-                                        showPageNumberOverlay = showPageNumberOverlay,
-                                        isScrollLocked = isScrollLocked,
-                                        visualScaleProvider = currentScaleProvider,
-                                        doubleTapReaderCoordinates = { readerRootCoordinates.value },
-                                        onDoubleTap = tapZoom.onDoubleTapToZoom,
-                                        onDoubleTapDragZoomStart = tapZoom.onDoubleTapDragZoomStart,
-                                        onDoubleTapDragZoom = tapZoom.onDoubleTapDragZoom,
-                                        onDoubleTapDragZoomEnd = tapZoom.onDoubleTapDragZoomEnd,
-                                        selectionDismissal = selectionDismissal,
-                                        onTtsHighlightCenterCalculated = onTtsHighlightCenter,
-                                        onSearchHighlightCenterCalculated = onSearchHighlightCenter,
-                                        isEditMode = isEditMode,
-                                        pageAnnotations = pageAnnotationsProvider,
-                                        drawingState = drawingState,
-                                        onDrawStart = onDrawStartLambda,
-                                        onDraw = onDrawLambda,
-                                        onDrawEnd = onDrawEnd,
-                                        visibleScreenRect = visibleScreenRectLambda,
-                                        selectedTool = selectedTool,
-                                        richTextController = richTextController,
-                                        isStylusOnlyMode = isStylusOnlyMode,
-                                        stylusButtonHovering = stylusButtonHovering,
-                                        isAutoScrollPlaying = isAutoScrollPlaying,
-                                        textBoxes = effectiveTextBoxesByPage[page.index].orEmpty(),
-                                        selectedTextBoxId = selectedTextBoxId,
-                                        onTextBoxChange = onTextBoxChange,
-                                        onTextBoxSelect = onTextBoxSelect,
-                                        onTextBoxMenuAction = onTextBoxMenuAction,
-                                        textBoxState = textBoxState,
-                                        userHighlights = effectiveUserHighlightsByPage[page.index].orEmpty(),
-                                        onHighlightAdd = onHighlightAdd,
-                                        onHighlightUpdate = onHighlightUpdate,
-                                        onHighlightDelete = onHighlightDelete,
-                                        onNoteRequested = onNoteRequested,
-                                        onTts = onTts,
-                                        activeToolThickness = activeToolThickness,
-                                        eraserToolThickness = eraserToolThickness,
-                                        customHighlightColors = customHighlightColors,
-                                        onPaletteClick = onPaletteClick,
-                                        onTextBoxDragStart = { box, localTopLeft, touchOffset ->
-                                            val currentZoom = cameraZoom
-                                            val panX = cameraPanX
-                                            val panY = cameraPanY
-                                            val pageScreenY = page.y * currentZoom + panY
-
-                                            val boxScreenX = panX + (localTopLeft.x * currentZoom)
-                                            val boxScreenY = pageScreenY + (localTopLeft.y * currentZoom)
-
-                                            drag.draggingBoxSize = Size(
-                                                box.relativeBounds.width * page.width,
-                                                box.relativeBounds.height * page.height
-                                            )
-                                            drag.draggingBoxPageHeight = page.height
-
-                                            drag.draggingBoxOffset = Offset(boxScreenX, boxScreenY)
-                                            drag.draggingBoxTouchDelta = touchOffset * currentZoom
-                                            drag.draggingBoxId = box.id
-                                        },
-                                        onTextBoxDrag = { dragDelta ->
-                                            val currentZoom = cameraZoom
-                                            val scaledDelta = dragDelta * currentZoom
-                                            Timber.tag("PdfTextBoxDebug").v("VerticalReader onTextBoxDrag dragDelta=$dragDelta zoom=$currentZoom scaledDelta=$scaledDelta")
-                                            drag.draggingBoxOffset += scaledDelta
-                                        },
-                                        onTextBoxDragEnd = {
-                                            scope.launch {
-                                                val boxCenterY =
-                                                    drag.draggingBoxOffset.y + drag.draggingBoxSize.height / 2f
-                                                val currentZoom = cameraZoom
-                                                val panY = cameraPanY
-                                                val docY = (boxCenterY - panY) / currentZoom
-
-                                                val targetPage = layoutInfo.minByOrNull {
-                                                    val pageCenter = it.y + (it.height / 2f)
-                                                    abs(docY - pageCenter)
-                                                }
-
-                                                if (targetPage != null && drag.draggingBoxId != null) {
-                                                    val panX = cameraPanX
-                                                    val pageScreenY = targetPage.y * currentZoom + panY
-
-                                                    val paddingPx = with(density) { 12.dp.toPx() }
-                                                    val padRelW =
-                                                        if (targetPage.width > 0) paddingPx / (targetPage.width * currentZoom) else 0f
-                                                    val padRelH =
-                                                        if (targetPage.height > 0) paddingPx / (targetPage.height * currentZoom) else 0f
-
-                                                    val finalBoxX = drag.draggingBoxOffset.x - panX
-                                                    val finalBoxY = drag.draggingBoxOffset.y - pageScreenY
-
-                                                    val rawRelX =
-                                                        (finalBoxX / currentZoom) / targetPage.width
-                                                    val rawRelY =
-                                                        (finalBoxY / currentZoom) / targetPage.height
-                                                    val relW =
-                                                        drag.draggingBoxSize.width / targetPage.width
-                                                    val relH =
-                                                        drag.draggingBoxSize.height / targetPage.height
-
-                                                    val clampedW = relW.coerceAtMost(1f)
-                                                    val clampedH = relH.coerceAtMost(1f)
-
-                                                    val maxRelX =
-                                                        (1f - clampedW - padRelW).coerceAtLeast(padRelW)
-                                                    val maxRelY =
-                                                        (1f - clampedH - padRelH).coerceAtLeast(padRelH)
-
-                                                    val finalRelX = rawRelX.coerceIn(padRelW, maxRelX)
-                                                    val finalRelY = rawRelY.coerceIn(padRelH, maxRelY)
-
-                                                    val targetScreenX =
-                                                        panX + (finalRelX * targetPage.width * currentZoom)
-                                                    val targetScreenY =
-                                                        pageScreenY + (finalRelY * targetPage.height * currentZoom)
-                                                    val targetOffset = Offset(targetScreenX, targetScreenY)
-
-                                                    val startOffset = drag.draggingBoxOffset
-                                                    Animatable(0f).animateTo(1f) {
-                                                        drag.draggingBoxOffset =
-                                                            lerp(startOffset, targetOffset, value)
-                                                    }
-
-                                                    val newBounds = Rect(
-                                                        finalRelX,
-                                                        finalRelY,
-                                                        finalRelX + clampedW,
-                                                        finalRelY + clampedH
-                                                    )
-                                                    onTextBoxMoved(
-                                                        drag.draggingBoxId!!,
-                                                        targetPage.index,
-                                                        newBounds
-                                                    )
-                                                }
-                                                drag.draggingBoxId = null
-                                            }
-                                        },
-                                        draggingBoxId = drag.draggingBoxId,
-                                        isBubbleZoomModeActive = isBubbleZoomModeActive,
-                                        onDetectBubbles = onDetectBubbles
-                                    )
-                                }
-
-                                if (page.index < totalPages - 1 && dividerHeightPxInt > 0) {
-                                    val dividerYPx = page.yPx + page.heightPx
-                                    Box(
-                                        modifier = Modifier
-                                            .layoutId(
-                                                DividerLayout(
-                                                    yPx = dividerYPx,
-                                                    widthPx = page.widthPx,
-                                                    heightPx = dividerHeightPxInt
-                                                )
-                                            )
-                                            .background(
-                                                MaterialTheme.colorScheme.surfaceVariant
-                                            ))
-                                }
-                            }
-                            // Ink selection overlay: page-sized transparent layer inside
-                            // the zoom/pan transform so doc px == local px. Sized to a
-                            // single page (never the full document: an 800-page doc is
-                            // ~1.2M px tall and cannot be represented in Constraints).
-                            // Hidden whenever annotation mode is off (back nav, toolbar
-                            // toggle, minimized dock) so stale selection state can
-                            // never leave orphan UI on screen.
-                            if (isEditMode && selectedTool == InkType.SELECT) {
-                                val selectionPageIndex = inkSelection.pageIndex
-                                val lassoPageIndex = ink.selectLassoDocPoints?.firstOrNull()?.let { docPoint ->
-                                    layoutInfo.firstOrNull { page ->
-                                        docPoint.y >= page.y && docPoint.y <= (page.y + page.height)
-                                    }?.index
-                                }
-                                val overlayPageIndex = selectionPageIndex ?: lassoPageIndex
-                                val overlayPage =
-                                    layoutInfo.firstOrNull { it.index == overlayPageIndex }
-                                if (overlayPage != null && overlayPage.widthPx > 0 && overlayPage.heightPx > 0) {
-                                    key(documentKey, "ink_selection_overlay", overlayPage.index) {
-                                        Box(
-                                            modifier = Modifier.layoutId(
-                                                PdfSelectionOverlayLayout(
-                                                    widthPx = overlayPage.widthPx,
-                                                    heightPx = overlayPage.heightPx,
-                                                    yPx = overlayPage.yPx,
-                                                )
-                                            )
-                                        ) {
-                                            val overlaySelected =
-                                                if (selectionPageIndex == null) {
-                                                    emptyList()
-                                                } else {
-                                                    (allAnnotations()[selectionPageIndex] ?: emptyList())
-                                                        .filter { it.id in inkSelection.selectedIds }
-                                                }
-                                            PdfInkSelectionCanvas(
-                                                selectedAnnotations = overlaySelected,
-                                                selectionPage = PdfSelectionPageLayout(
-                                                    index = overlayPage.index,
-                                                    topDoc = overlayPage.y,
-                                                    widthDoc = overlayPage.width,
-                                                    heightDoc = overlayPage.height,
-                                                ),
-                                                pageWidthDoc = overlayPage.widthPx,
-                                                pageHeightDoc = overlayPage.heightPx,
-                                                lassoDocPoints = ink.selectLassoDocPoints ?: emptyList(),
-                                                cameraZoom = cameraZoom,
-                                                activeRotationDegrees = activeSelectionRotationDegrees,
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        // The camera lives here rather than on each page: one transform for the whole
-                        // document means a scroll is a single matrix update instead of N page recomposes.
-                        // `graphicsLayer` reads the camera in its block, so these are deferred reads that
-                        // invalidate only the layer, not this Layout's composition.
-                        .graphicsLayer {
-                            val z = cameraZoom
-
-                            scaleX = z
-                            scaleY = z
-                            translationX = cameraPanX
-                            translationY = cameraPanY
-                            transformOrigin = TransformOrigin(0f, 0f)
-                        }
-                        // No onGloballyPositioned here: the empty callback still cost a position read on
-                        // every measure pass, and this node's size never drives behaviour.
-                ) { measurables, constraints ->
-                    // Measure/place only. The measure policy used to open with two System.nanoTime()
-                    // calls and an eagerly-built log string on every pass, and then read camera state
-                    // from inside the policy - which makes the whole page set remeasure whenever the
-                    // camera moves. The camera reads are gone and the log line is now built only on the
-                    // slow branch.
-                    val layoutStartNanos = System.nanoTime()
-                    val measureResult = layout(constraints.maxWidth, constraints.maxHeight) {
-                        measurables.forEach { measurable ->
-                            when (val id = measurable.layoutId) {
-                                is PdfPageLayout -> {
-                                    val placeable = measurable.measure(
-                                        Constraints.fixed(
-                                            id.widthPx, id.heightPx
                                         )
-                                    )
-                                    placeable.place(0, id.yPx)
-                                }
-
-                                is DividerLayout -> {
-                                    val placeable = measurable.measure(
-                                        Constraints.fixed(
-                                            id.widthPx, id.heightPx
-                                        )
-                                    )
-                                    placeable.place(0, id.yPx)
-                                }
-
-                                is PdfSelectionOverlayLayout -> {
-                                    // Single-page sized: always representable, unlike a
-                                    // full-document layer on very long documents.
-                                    val placeable = measurable.measure(
-                                        Constraints.fixed(
-                                            id.widthPx.coerceAtLeast(1),
-                                            id.heightPx.coerceAtLeast(1)
-                                        )
-                                    )
-                                    placeable.place(0, id.yPx)
-                                }
+                                        .background(
+                                            MaterialTheme.colorScheme.surfaceVariant
+                                        ))
                             }
                         }
                     }
-                    // Reads no Compose state: reading the camera here would re-invalidate this
-                    // Layout on every frame. Only the slow branch pays for a log line.
-                    val layoutTimeMs = (System.nanoTime() - layoutStartNanos) / 1_000_000f
-                    if (layoutTimeMs > PDF_SLOW_LAYOUT_THRESHOLD_MS) {
-                        val itemCount = measurables.size
-                        PdfVerticalPerfLog.d(
-                            "compose-layout-slow duration=${PdfVerticalPerfLog.f(layoutTimeMs)}ms items=$itemCount"
-                        )
-                    }
-                    measureResult
+                    VerticalInkSelection(
+                        documentKey, isEditMode, allAnnotations, selectedTool, inkSelection,
+                        activeSelectionRotationDegrees, layoutInfo, ink,
+                    )
                 }
             }
 
@@ -1439,4 +964,487 @@ private fun PdfVerticalCamera.globalDrawingModifier(
             }
         }
     }
+}
+
+@Composable
+private fun PdfVerticalCamera.rememberVisiblePages(
+    state: VerticalPdfReaderState,
+    textBoxes: List<PdfTextBox>,
+    layoutInfo: List<PdfPageLayout>,
+    fullPagePositions: List<PdfVerticalPagePosition>,
+    drag: PdfVerticalBoxDrag,
+): List<PdfPageLayout> {
+    val visiblePages by remember(this, layoutInfo, screenHeight, textBoxes, drag) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val zoom = cameraZoom
+            val panY = cameraPanY
+
+            val viewportTop = -panY / zoom
+            val viewportBottom = (-panY + screenHeight) / zoom
+
+            // Prefetch window. Reads live fling velocity, which lives outside Compose state
+            // precisely so this recomputation does not invalidate on every fling frame: the
+            // window only needs to be right when it actually changes.
+            val window = pdfVerticalScrollPrefetchWindow(
+                viewportHeightPx = screenHeight,
+                flingVelocityYPxPerSec = flingVelocity.y,
+            )
+            val searchTop = viewportTop - window.behindPx
+            val searchBottom = viewportBottom + window.aheadPx
+
+            val baseVisiblePages = pdfVisibleVerticalPages(
+                layoutInfo = layoutInfo,
+                searchTop = searchTop,
+                searchBottom = searchBottom,
+            )
+
+            val draggedBox = drag.draggingBoxId?.let { id -> textBoxes.find { it.id == id } }
+            val originPage = if (draggedBox != null) {
+                layoutInfo.find { it.index == draggedBox.pageIndex }
+            } else null
+
+            val finalPages =
+                if (originPage != null && baseVisiblePages.none { it.index == originPage.index }) {
+                    (baseVisiblePages + originPage).sortedBy { it.index }
+                } else {
+                    baseVisiblePages
+                }
+
+            finalPages
+        }
+    }
+
+    LaunchedEffect(visiblePages) {
+        frameStats.visiblePages(PdfVerticalPerfLog.nowNanos(), visiblePages.size)
+        PdfVerticalPerfLog.d("visible-pages count=${visiblePages.size}")
+    }
+    // Single owner of the authoritative current page.
+    //
+    // This used to run twice per camera change: once inside commitRenderedCamera and once
+    // here. commitRenderedCamera is on the fling frame path, so the duplicate meant an
+    // O(pageCount) walk plus a state write per frame for a value that only matters once the
+    // camera settles. It now runs only here, and the walk itself is a bounded scan from a
+    // binary search rather than a pass over every page.
+    LaunchedEffect(this, state, visiblePages, fullPagePositions, screenHeight, isResizing) {
+        snapshotFlow {
+            Pair(cameraPanY, cameraZoom)
+        }.collectLatest { (panY, zoom) ->
+            if (!isResizing && visiblePages.isNotEmpty()) {
+                val safeZoom = zoom.takeIf { it.isFinite() && it > 0f } ?: 1f
+                val range = pdfViewportPages(visiblePages, -panY / safeZoom, (screenHeight - panY) / safeZoom)
+                state.firstVisiblePage = range.first
+                state.lastVisiblePage = range.last
+                val mostVisibleIndex = mostVisiblePdfVerticalPageIndex(
+                    pages = fullPagePositions,
+                    panY = panY,
+                    zoom = safeZoom,
+                    screenHeight = screenHeight,
+                )
+                if (mostVisibleIndex != null && mostVisibleIndex != state.currentPage) {
+                    PdfVerticalPerfLog.d(
+                        "current-page-change from=${state.currentPage} to=$mostVisibleIndex " +
+                            "panY=${PdfVerticalPerfLog.f(panY)} zoom=${PdfVerticalPerfLog.f(zoom)}"
+                    )
+                }
+                mostVisibleIndex?.let(state::updateAuthoritativeCurrentPage)
+            }
+        }
+    }
+    return visiblePages
+}
+
+@Composable
+private fun PdfVerticalCamera.VerticalInkSelection(
+    documentKey: String,
+    isEditMode: Boolean,
+    allAnnotations: () -> Map<Int, List<PdfAnnotation>>,
+    selectedTool: InkType,
+    inkSelection: PdfInkSelection,
+    activeSelectionRotationDegrees: Float?,
+    layoutInfo: List<PdfPageLayout>,
+    ink: PdfVerticalInk,
+) {
+    // Ink selection overlay: page-sized transparent layer inside
+    // the zoom/pan transform so doc px == local px. Sized to a
+    // single page (never the full document: an 800-page doc is
+    // ~1.2M px tall and cannot be represented in Constraints).
+    // Hidden whenever annotation mode is off (back nav, toolbar
+    // toggle, minimized dock) so stale selection state can
+    // never leave orphan UI on screen.
+    if (isEditMode && selectedTool == InkType.SELECT) {
+        val selectionPageIndex = inkSelection.pageIndex
+        val lassoPageIndex = ink.selectLassoDocPoints?.firstOrNull()?.let { docPoint ->
+            layoutInfo.firstOrNull { page ->
+                docPoint.y >= page.y && docPoint.y <= (page.y + page.height)
+            }?.index
+        }
+        val overlayPageIndex = selectionPageIndex ?: lassoPageIndex
+        val overlayPage =
+            layoutInfo.firstOrNull { it.index == overlayPageIndex }
+        if (overlayPage != null && overlayPage.widthPx > 0 && overlayPage.heightPx > 0) {
+            key(documentKey, "ink_selection_overlay", overlayPage.index) {
+                Box(
+                    modifier = Modifier.layoutId(
+                        PdfSelectionOverlayLayout(
+                            widthPx = overlayPage.widthPx,
+                            heightPx = overlayPage.heightPx,
+                            yPx = overlayPage.yPx,
+                        )
+                    )
+                ) {
+                    val overlaySelected =
+                        if (selectionPageIndex == null) {
+                            emptyList()
+                        } else {
+                            (allAnnotations()[selectionPageIndex] ?: emptyList())
+                                .filter { it.id in inkSelection.selectedIds }
+                        }
+                    PdfInkSelectionCanvas(
+                        selectedAnnotations = overlaySelected,
+                        selectionPage = PdfSelectionPageLayout(
+                            index = overlayPage.index,
+                            topDoc = overlayPage.y,
+                            widthDoc = overlayPage.width,
+                            heightDoc = overlayPage.height,
+                        ),
+                        pageWidthDoc = overlayPage.widthPx,
+                        pageHeightDoc = overlayPage.heightPx,
+                        lassoDocPoints = ink.selectLassoDocPoints ?: emptyList(),
+                        cameraZoom = cameraZoom,
+                        activeRotationDegrees = activeSelectionRotationDegrees,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PdfVerticalCamera.VerticalPagesLayout(content: @Composable () -> Unit) {
+    Layout(
+        content = content,
+        modifier = Modifier
+            .fillMaxSize()
+            // The camera lives here rather than on each page: one transform for the whole
+            // document means a scroll is a single matrix update instead of N page recomposes.
+            // `graphicsLayer` reads the camera in its block, so these are deferred reads that
+            // invalidate only the layer, not this Layout's composition.
+            .graphicsLayer {
+                val z = cameraZoom
+
+                scaleX = z
+                scaleY = z
+                translationX = cameraPanX
+                translationY = cameraPanY
+                transformOrigin = TransformOrigin(0f, 0f)
+            }
+            // No onGloballyPositioned here: the empty callback still cost a position read on
+            // every measure pass, and this node's size never drives behaviour.
+    ) { measurables, constraints ->
+        // Measure/place only. The measure policy used to open with two System.nanoTime()
+        // calls and an eagerly-built log string on every pass, and then read camera state
+        // from inside the policy - which makes the whole page set remeasure whenever the
+        // camera moves. The camera reads are gone and the log line is now built only on the
+        // slow branch.
+        val layoutStartNanos = System.nanoTime()
+        val measureResult = layout(constraints.maxWidth, constraints.maxHeight) {
+            measurables.forEach { measurable ->
+                when (val id = measurable.layoutId) {
+                    is PdfPageLayout -> {
+                        val placeable = measurable.measure(
+                            Constraints.fixed(
+                                id.widthPx, id.heightPx
+                            )
+                        )
+                        placeable.place(0, id.yPx)
+                    }
+
+                    is DividerLayout -> {
+                        val placeable = measurable.measure(
+                            Constraints.fixed(
+                                id.widthPx, id.heightPx
+                            )
+                        )
+                        placeable.place(0, id.yPx)
+                    }
+
+                    is PdfSelectionOverlayLayout -> {
+                        // Single-page sized: always representable, unlike a
+                        // full-document layer on very long documents.
+                        val placeable = measurable.measure(
+                            Constraints.fixed(
+                                id.widthPx.coerceAtLeast(1),
+                                id.heightPx.coerceAtLeast(1)
+                            )
+                        )
+                        placeable.place(0, id.yPx)
+                    }
+                }
+            }
+        }
+        // Reads no Compose state: reading the camera here would re-invalidate this
+        // Layout on every frame. Only the slow branch pays for a log line.
+        val layoutTimeMs = (System.nanoTime() - layoutStartNanos) / 1_000_000f
+        if (layoutTimeMs > PDF_SLOW_LAYOUT_THRESHOLD_MS) {
+            val itemCount = measurables.size
+            PdfVerticalPerfLog.d(
+                "compose-layout-slow duration=${PdfVerticalPerfLog.f(layoutTimeMs)}ms items=$itemCount"
+            )
+        }
+        measureResult
+    }
+}
+
+@Composable
+private fun PdfVerticalCamera.rememberPageViewport(
+    page: PdfPageLayout,
+): () -> androidx.compose.ui.unit.IntRect? {
+    return remember(this, page, screenWidth, screenHeight) {
+        {
+            val zoom = cameraZoom
+            val panX = cameraPanX
+            val panY = cameraPanY
+
+            val viewportLeft = -panX / zoom
+            val viewportTop = -panY / zoom
+            val viewportRight = (-panX + screenWidth) / zoom
+            val viewportBottom = (-panY + screenHeight) / zoom
+
+            val pageLeft = 0f
+            val pageRight = page.width
+            val pageTop = page.y
+            val pageBottom = page.y + page.height
+
+            val visibleLeft = max(viewportLeft, pageLeft)
+            val visibleTop = max(viewportTop, pageTop)
+            val visibleRight = min(viewportRight, pageRight)
+            val visibleBottom = min(viewportBottom, pageBottom)
+
+            if (visibleLeft < visibleRight && visibleTop < visibleBottom) {
+                val localLeft = (visibleLeft - pageLeft).toInt()
+                val localTop = (visibleTop - pageTop).toInt()
+                val localRight = (visibleRight - pageLeft).toInt()
+                val localBottom = (visibleBottom - pageTop).toInt()
+
+                val result = androidx.compose.ui.unit.IntRect(
+                    left = localLeft,
+                    top = localTop,
+                    right = localRight,
+                    bottom = localBottom
+                )
+                result
+            } else {
+                null
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberPdfTextTap(
+    isEditMode: Boolean,
+    selectedTool: InkType,
+    textBoxes: List<PdfTextBox>,
+    selectedTextBoxId: String?,
+    onTextBoxSelect: (String) -> Unit,
+    onTextBoxCreateAt: (pageIndex: Int, xRel: Float, yRel: Float) -> Unit,
+): (Int, Float, Float, Float, Float) -> Boolean {
+    // TEXT tool tap (no box selected): page rich text is
+    // retired, so a tap inside the editor rect creates
+    // a text box at the tap. bitmap space maps 1:1 to
+    // relative page coords; only the 10%/8% margins
+    // come off. A tap on a text box (full padded frame
+    // plus finger slop, shared isSharedPdfTextBoxTapHit)
+    // selects that box instead — the old raw-bounds skip
+    // let frame-band taps fall through and create a new
+    // box stacked on the tapped one. Out-of-editor taps
+    // fall through to the normal single-tap behavior.
+    return remember(
+        isEditMode,
+        selectedTool,
+        selectedTextBoxId,
+        onTextBoxCreateAt,
+        onTextBoxSelect,
+        textBoxes
+    ) {
+        { tappedIndex: Int, xBitmap: Float, yBitmap: Float, bitmapW: Float, bitmapH: Float ->
+            if (!isEditMode || selectedTool != InkType.TEXT ||
+                selectedTextBoxId != null ||
+                bitmapW <= 0f || bitmapH <= 0f
+            ) {
+                false
+            } else {
+                val hitBox = textBoxes.firstOrNull { box ->
+                    box.pageIndex == tappedIndex &&
+                        PdfPageBounds(
+                            box.relativeBounds.left,
+                            box.relativeBounds.top,
+                            box.relativeBounds.right,
+                            box.relativeBounds.bottom,
+                        ).isSharedPdfTextBoxTapHit(
+                            x = xBitmap / bitmapW,
+                            y = yBitmap / bitmapH,
+                            pageWidthPx = bitmapW,
+                            pageHeightPx = bitmapH,
+                        )
+                }
+                if (hitBox != null) {
+                    pdfRichCursorTrace("tap page=$tappedIndex selectBox=${hitBox.id}")
+                    onTextBoxSelect(hitBox.id)
+                    true
+                } else {
+                    val marginX = bitmapW * 0.1f
+                    val marginY = bitmapH * 0.08f
+                    val editorX = xBitmap - marginX
+                    val editorY = yBitmap - marginY
+                    if (editorX < 0f || editorY < 0f ||
+                        editorX > bitmapW - marginX * 2f ||
+                        editorY > bitmapH - marginY * 2f
+                    ) {
+                        pdfRichCursorTrace("tap page=$tappedIndex outsideEditor skip")
+                        false
+                    } else {
+                        pdfRichCursorTrace(
+                            "tap page=$tappedIndex bitmap=(${xBitmap.roundToInt()},${yBitmap.roundToInt()}) " +
+                                "editor=(${editorX.roundToInt()},${editorY.roundToInt()})"
+                        )
+                        onTextBoxCreateAt(
+                            tappedIndex,
+                            (xBitmap / bitmapW).coerceIn(0f, 1f),
+                            (yBitmap / bitmapH).coerceIn(0f, 1f)
+                        )
+                        true
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun PdfVerticalCamera.centerHighlight(scope: CoroutineScope, page: PdfPageLayout, highlightCenterY: Float) {
+    if (isInteracting) return
+    val currentZ = cameraZoom
+    val absoluteHighlightY = page.y + highlightCenterY
+    val targetPanY =
+        (screenHeight / 2) - (absoluteHighlightY * currentZ)
+    val zoomedDocHeight = totalDocHeight * currentZ
+    val minPanY =
+        (screenHeight - footerHeightPx - zoomedDocHeight).coerceAtMost(
+            headerHeightPx
+        )
+
+    val clampedPanY = targetPanY.coerceIn(
+        minPanY, headerHeightPx
+    )
+
+    scope.launch {
+        panYAnimatable.animateTo(
+            clampedPanY, animationSpec = tween(500)
+        )
+        commitRenderedCamera(cameraZoom, cameraPanX, clampedPanY)
+    }
+}
+
+private fun PdfVerticalCamera.beginBoxDrag(
+    drag: PdfVerticalBoxDrag,
+    page: PdfPageLayout,
+    box: PdfTextBox,
+    localTopLeft: Offset,
+    touchOffset: Offset,
+) {
+    val currentZoom = cameraZoom
+    val panX = cameraPanX
+    val panY = cameraPanY
+    val pageScreenY = page.y * currentZoom + panY
+
+    val boxScreenX = panX + (localTopLeft.x * currentZoom)
+    val boxScreenY = pageScreenY + (localTopLeft.y * currentZoom)
+
+    drag.draggingBoxSize = Size(
+        box.relativeBounds.width * page.width,
+        box.relativeBounds.height * page.height
+    )
+    drag.draggingBoxPageHeight = page.height
+
+    drag.draggingBoxOffset = Offset(boxScreenX, boxScreenY)
+    drag.draggingBoxTouchDelta = touchOffset * currentZoom
+    drag.draggingBoxId = box.id
+}
+
+private suspend fun PdfVerticalCamera.finishBoxDrag(
+    drag: PdfVerticalBoxDrag,
+    layoutInfo: List<PdfPageLayout>,
+    density: Density,
+    onTextBoxMoved: (String, Int, Rect) -> Unit,
+) {
+    val boxCenterY =
+        drag.draggingBoxOffset.y + drag.draggingBoxSize.height / 2f
+    val currentZoom = cameraZoom
+    val panY = cameraPanY
+    val docY = (boxCenterY - panY) / currentZoom
+
+    val targetPage = layoutInfo.minByOrNull {
+        val pageCenter = it.y + (it.height / 2f)
+        abs(docY - pageCenter)
+    }
+
+    if (targetPage != null && drag.draggingBoxId != null) {
+        val panX = cameraPanX
+        val pageScreenY = targetPage.y * currentZoom + panY
+
+        val paddingPx = with(density) { 12.dp.toPx() }
+        val padRelW =
+            if (targetPage.width > 0) paddingPx / (targetPage.width * currentZoom) else 0f
+        val padRelH =
+            if (targetPage.height > 0) paddingPx / (targetPage.height * currentZoom) else 0f
+
+        val finalBoxX = drag.draggingBoxOffset.x - panX
+        val finalBoxY = drag.draggingBoxOffset.y - pageScreenY
+
+        val rawRelX =
+            (finalBoxX / currentZoom) / targetPage.width
+        val rawRelY =
+            (finalBoxY / currentZoom) / targetPage.height
+        val relW =
+            drag.draggingBoxSize.width / targetPage.width
+        val relH =
+            drag.draggingBoxSize.height / targetPage.height
+
+        val clampedW = relW.coerceAtMost(1f)
+        val clampedH = relH.coerceAtMost(1f)
+
+        val maxRelX =
+            (1f - clampedW - padRelW).coerceAtLeast(padRelW)
+        val maxRelY =
+            (1f - clampedH - padRelH).coerceAtLeast(padRelH)
+
+        val finalRelX = rawRelX.coerceIn(padRelW, maxRelX)
+        val finalRelY = rawRelY.coerceIn(padRelH, maxRelY)
+
+        val targetScreenX =
+            panX + (finalRelX * targetPage.width * currentZoom)
+        val targetScreenY =
+            pageScreenY + (finalRelY * targetPage.height * currentZoom)
+        val targetOffset = Offset(targetScreenX, targetScreenY)
+
+        val startOffset = drag.draggingBoxOffset
+        Animatable(0f).animateTo(1f) {
+            drag.draggingBoxOffset =
+                lerp(startOffset, targetOffset, value)
+        }
+
+        val newBounds = Rect(
+            finalRelX,
+            finalRelY,
+            finalRelX + clampedW,
+            finalRelY + clampedH
+        )
+        onTextBoxMoved(
+            drag.draggingBoxId!!,
+            targetPage.index,
+            newBounds
+        )
+    }
+    drag.draggingBoxId = null
 }
