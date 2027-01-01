@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.sp
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.COMIC_ARCHIVE_FILE_TYPES
 import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.shared.PdfOverflowMenuSection
+import io.github.fpqc.doxa.shared.pdfOverflowMenuSections
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.shared.ReaderSearchState as SearchState
 import io.github.fpqc.doxa.SearchTopBar
@@ -57,22 +59,6 @@ import kotlin.collections.isNotEmpty
 /** Page inset the strip reserves. Shares the reader tab-strip token so both platforms and
  *  both readers reserve the same height. */
 internal val PdfTabStripHeight = io.github.fpqc.doxa.shared.ui.SharedReaderTabStripHeight
-
-internal typealias PdfOverflowMenuSection = io.github.fpqc.doxa.shared.PdfOverflowMenuSection
-
-internal fun pdfOverflowMenuSections(
-    hiddenTools: Set<String>,
-    hasHiddenToolbarTools: Boolean,
-    effectiveFileType: FileType,
-    hasFileInfo: Boolean = true,
-    canPrintDocument: Boolean = true
-): List<PdfOverflowMenuSection> = io.github.fpqc.doxa.shared.pdfOverflowMenuSections(
-    hiddenTools = hiddenTools,
-    hasHiddenToolbarTools = hasHiddenToolbarTools,
-    effectiveFileType = effectiveFileType,
-    hasFileInfo = hasFileInfo,
-    canPrintDocument = canPrintDocument,
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

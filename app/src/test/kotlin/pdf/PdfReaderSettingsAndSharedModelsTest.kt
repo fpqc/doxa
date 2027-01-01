@@ -3,6 +3,8 @@ package io.github.fpqc.doxa.pdf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import io.github.fpqc.doxa.FileType
+import io.github.fpqc.doxa.shared.PdfOverflowMenuSection
+import io.github.fpqc.doxa.shared.pdfOverflowMenuSections
 import io.github.fpqc.doxa.pdf.data.AnnotationSettingsRepository
 import io.github.fpqc.doxa.pdf.data.AnnotationToolSettings
 import io.github.fpqc.doxa.pdf.data.TextStyleConfig
