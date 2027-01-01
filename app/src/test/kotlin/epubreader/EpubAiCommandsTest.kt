@@ -2,16 +2,11 @@ package io.github.fpqc.doxa.epubreader
 
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
-import io.github.fpqc.doxa.shared.AiDefinitionResult
 import io.mockk.every
 import io.mockk.mockk
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EpubAiCommandsTest {
@@ -36,26 +31,5 @@ class EpubAiCommandsTest {
         assertNull(missing.chapter)
         assertEquals(3, missing.display)
         assertNull(missing.recapLimit())
-    }
-
-    @Test fun dismissAndRepeatedLookupRejectLateTokensAndErrors() = runTest {
-        val request = EpubDefinition()
-        val old = CompletableDeferred<(AiDefinitionResult) -> Unit>()
-        request.start(this, "same") { old.complete(it); CompletableDeferred<Unit>().await() }
-        val stale = old.await()
-        request.start(this, "same") { emit ->
-            stale(AiDefinitionResult(error = "late"))
-            emit(AiDefinitionResult(definition = "new "))
-            emit(AiDefinitionResult(definition = "answer"))
-        }
-        assertTrue(request.loading)
-        testScheduler.advanceUntilIdle()
-        assertEquals("new answer", request.result?.definition)
-        assertFalse(request.loading)
-        request.dismiss()
-        stale(AiDefinitionResult(definition = "late"))
-        testScheduler.advanceUntilIdle()
-        assertNull(request.word)
-        assertNull(request.result)
     }
 }

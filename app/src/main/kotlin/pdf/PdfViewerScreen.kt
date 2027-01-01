@@ -216,7 +216,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.work.WorkInfo
 import io.github.fpqc.doxa.AiDefinitionPopup
-import io.github.fpqc.doxa.shared.AiDefinitionResult
+import io.github.fpqc.doxa.ReaderDefinition
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.COMIC_ARCHIVE_FILE_TYPES
 import io.github.fpqc.doxa.FileType
@@ -257,7 +257,6 @@ import io.github.fpqc.doxa.epubreader.loadPageTurnAnimationSetting
 import io.github.fpqc.doxa.epubreader.loadTapToNavigateSetting
 import io.github.fpqc.doxa.epubreader.savePageTurnAnimationSetting
 import io.github.fpqc.doxa.epubreader.saveTapToNavigateSetting
-import io.github.fpqc.doxa.fetchAiDefinition
 import io.github.fpqc.doxa.isByokCloudTtsAvailable
 import io.github.fpqc.doxa.loadCustomThemes
 import io.github.fpqc.doxa.loadGlobalTextureTransparency
@@ -1114,10 +1113,10 @@ private fun PdfViewerScreenContent(
     }
 
     var flatTableOfContents by remember { mutableStateOf<List<TocEntry>>(emptyList()) }
-    var showAiDefinitionPopup by remember { mutableStateOf(false) }
-    var selectedTextForAi by remember { mutableStateOf<String?>(null) }
-    var aiDefinitionResult by remember { mutableStateOf<AiDefinitionResult?>(null) }
-    var isAiDefinitionLoading by remember { mutableStateOf(false) }
+    val definition = surfaceState.definition
+    DisposableEffect(definition, effectivePdfUri, currentBookId) {
+        onDispose { definition.dismiss() }
+    }
 
     var isAutoPagingForTts by remember { mutableStateOf(false) }
     var showAllTextHighlights by remember { mutableStateOf(false) }
@@ -2558,30 +2557,11 @@ private fun PdfViewerScreenContent(
         { isLoading: Boolean -> isHighlightingLoading = isLoading }
     }
 
-    val onDictionaryLookupStable = remember(useOnlineDictionary, selectedDictPackage, ownsPaneGlobals) {
+    val onDictionaryLookupStable = remember(useOnlineDictionary, selectedDictPackage, ownsPaneGlobals, effectivePdfUri) {
         { text: String ->
-            if (ownsPaneGlobals) {
-                val effectiveUseOnline = areReaderAiFeaturesEnabled(context) && useOnlineDictionary
-
-                if (effectiveUseOnline) {
-                    selectedTextForAi = text
-                    showAiDefinitionPopup = true
-                    coroutineScope.launch {
-                        isAiDefinitionLoading = true
-                        aiDefinitionResult = null
-                        fetchAiDefinition(
-                            text = text,
-                            onUpdate = { chunk ->
-                                val currentDefinition = aiDefinitionResult?.definition ?: ""
-                                aiDefinitionResult = AiDefinitionResult(definition = currentDefinition + chunk)
-                            },
-                            onError = { error ->
-                                aiDefinitionResult = AiDefinitionResult(error = error)
-                            },
-                            onFinish = { isAiDefinitionLoading = false },
-                            context = context
-                        )
-                    }
+            if (ownsPaneGlobals && surfaceState.ownsPaneGlobals && effectivePdfUri == surfaceState.effectivePdfUri) {
+                if (areReaderAiFeaturesEnabled(context) && useOnlineDictionary) {
+                    definition.lookup(coroutineScope, context, text)
                 } else {
                     if (!selectedDictPackage.isNullOrEmpty()) {
                         ExternalDictionaryHelper.launchDictionary(context, selectedDictPackage!!, text)
@@ -3520,7 +3500,7 @@ private fun PdfViewerScreenContent(
                 aiHubVisible = showAiHubSheet,
                 permissionRationaleVisible = showPermissionRationaleDialog,
                 summarizationUpsellVisible = false,
-                aiDefinitionVisible = showAiDefinitionPopup,
+                aiDefinitionVisible = definition.word != null,
                 dictionaryUpsellVisible = false,
                 toolCustomizationVisible = showCustomizeToolsSheet,
                 searchActive = searchState.isSearchActive,
@@ -3546,7 +3526,7 @@ private fun PdfViewerScreenContent(
             MobilePdfReaderBackAction.CLOSE_AI_HUB -> showAiHubSheet = false
             MobilePdfReaderBackAction.CLOSE_PERMISSION_RATIONALE -> showPermissionRationaleDialog = false
             MobilePdfReaderBackAction.CLOSE_SUMMARIZATION_UPSELL -> Unit
-            MobilePdfReaderBackAction.CLOSE_AI_DEFINITION -> showAiDefinitionPopup = false
+            MobilePdfReaderBackAction.CLOSE_AI_DEFINITION -> definition.dismiss()
             MobilePdfReaderBackAction.CLOSE_DICTIONARY_UPSELL -> Unit
             MobilePdfReaderBackAction.CLOSE_TOOL_CUSTOMIZATION -> showCustomizeToolsSheet = false
             MobilePdfReaderBackAction.CLOSE_SEARCH -> {
@@ -3690,11 +3670,9 @@ private fun PdfViewerScreenContent(
     }
 
     bindPdfViewerSurfaceChunk {
-        surfaceState.aiDefinitionResult = pdfViewerMutableValue({ aiDefinitionResult }, { aiDefinitionResult = it })
         surfaceState.currentThemeId = pdfViewerMutableValue({ currentThemeId }, { currentThemeId = it })
         surfaceState.customThemes = pdfViewerMutableValue({ customThemes }, { customThemes = it })
         surfaceState.flatTableOfContents = pdfViewerMutableValue({ flatTableOfContents }, { flatTableOfContents = it })
-        surfaceState.isAiDefinitionLoading = pdfViewerMutableValue({ isAiDefinitionLoading }, { isAiDefinitionLoading = it })
         surfaceState.isPasswordError = pdfViewerMutableValue({ isPasswordError }, { isPasswordError = it })
         surfaceState.isShareLoading = pdfViewerMutableValue({ isShareLoading }, { isShareLoading = it })
         surfaceState.launchAnnotatedSaveCopy = launchAnnotatedSaveCopy
@@ -3709,10 +3687,8 @@ private fun PdfViewerScreenContent(
         surfaceState.startTtsForOverlay = { startTts() }
         surfaceState.clipboardManager = clipboardManager
         surfaceState.screenOrientationMode = pdfViewerMutableValue({ screenOrientationMode }, { screenOrientationMode = it })
-        surfaceState.selectedTextForAi = pdfViewerMutableValue({ selectedTextForAi }, { selectedTextForAi = it })
         surfaceState.shareAnnotatedPdf = shareAnnotatedPdf
         surfaceState.shareOriginalPdf = shareOriginalPdf
-        surfaceState.showAiDefinitionPopup = pdfViewerMutableValue({ showAiDefinitionPopup }, { showAiDefinitionPopup = it })
         surfaceState.showPasswordDialog = pdfViewerMutableValue({ showPasswordDialog }, { showPasswordDialog = it })
         surfaceState.showTopTabStrip = pdfViewerMutableValue({ showTopTabStrip }, { showTopTabStrip = it })
         surfaceState.isTopToolbarEnabled = pdfViewerMutableValue({ isTopToolbarEnabled }, { isTopToolbarEnabled = it })
@@ -3791,7 +3767,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     var pendingSaveMode by surfaceState.pendingSaveMode
     val tabStateMap = surfaceState.tabStateMap
     var currentTtsMode by surfaceState.currentTtsMode
-    var aiDefinitionResult by surfaceState.aiDefinitionResult
     val canShowPdfTabs = surfaceState.canShowPdfTabs
     var currentThemeId by surfaceState.currentThemeId
     var customThemes by surfaceState.customThemes
@@ -3819,7 +3794,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     val effectiveReaderBookTitle = surfaceState.effectiveReaderBookTitle
     var flatTableOfContents by surfaceState.flatTableOfContents
     var highlightToNoteId by surfaceState.highlightToNoteId
-    var isAiDefinitionLoading by surfaceState.isAiDefinitionLoading
     var isPasswordError by surfaceState.isPasswordError
     var isShareLoading by surfaceState.isShareLoading
     val launchAnnotatedSaveCopy = surfaceState.launchAnnotatedSaveCopy
@@ -3839,12 +3813,10 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     val selectedBookIdForPane = surfaceState.selectedBookIdForPane
     var selectedDictPackage by surfaceState.selectedDictPackage
     var selectedSearchPackage by surfaceState.selectedSearchPackage
-    var selectedTextForAi by surfaceState.selectedTextForAi
     var selectedTranslatePackage by surfaceState.selectedTranslatePackage
     val shareAnnotatedPdf = surfaceState.shareAnnotatedPdf
     val shareOriginalPdf = surfaceState.shareOriginalPdf
     val sheetState = surfaceState.sheetState
-    var showAiDefinitionPopup by surfaceState.showAiDefinitionPopup
     var showPasswordDialog by surfaceState.showPasswordDialog
     var showTopTabStrip by surfaceState.showTopTabStrip
     var isTopToolbarEnabled by surfaceState.isTopToolbarEnabled
@@ -4151,25 +4123,20 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
         ) { PenPlayground(onClose = { showPenPlayground = false }) }
     }
 
-    if (showAiDefinitionPopup) {
+    val definition = surfaceState.definition
+    definition.word?.let { text ->
         AiDefinitionPopup(
-            word = selectedTextForAi,
-            result = aiDefinitionResult,
-            isLoading = isAiDefinitionLoading,
-            onDismiss = {
-                showAiDefinitionPopup = false
-                selectedTextForAi = null
-                aiDefinitionResult = null
-            },
+            word = text,
+            result = definition.result,
+            isLoading = definition.loading,
+            onDismiss = definition::dismiss,
             isMainTtsActive = isTtsSessionActive,
             onOpenExternalDictionary = {
-                selectedTextForAi?.let { text ->
-                    if (!selectedDictPackage.isNullOrEmpty()) {
-                        ExternalDictionaryHelper.launchDictionary(context, selectedDictPackage!!, text)
-                    } else {
-                        Toast.makeText(context, context.getString(R.string.toast_select_offline_dict_first), Toast.LENGTH_SHORT).show()
-                        showDictionarySettingsSheet = true
-                    }
+                if (!selectedDictPackage.isNullOrEmpty()) {
+                    ExternalDictionaryHelper.launchDictionary(context, selectedDictPackage!!, text)
+                } else {
+                    Toast.makeText(context, context.getString(R.string.toast_select_offline_dict_first), Toast.LENGTH_SHORT).show()
+                    showDictionarySettingsSheet = true
                 }
             },
         )
@@ -5589,6 +5556,7 @@ private data class PdfViewerPaginationPageState(
 @Stable
 private class PdfViewerSurfaceState(scope: CoroutineScope) {
     val autoScroll = ReaderAutoScrollSession(scope)
+    val definition = ReaderDefinition()
     val pageScrub = PdfPageScrub()
     var richTextController: RichTextController? = null
     val selectedTool: androidx.compose.runtime.MutableState<InkType> = mutableStateOf(InkType.PEN)
@@ -5838,7 +5806,6 @@ private class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var navigateToPdfPage: (Int, PdfNavigationReason) -> Unit
     lateinit var navigateToPdfSearchResult: (SearchResult) -> Unit
     lateinit var showBanner: PdfViewerBanner
-    lateinit var aiDefinitionResult: PdfViewerMutableValue<AiDefinitionResult?>
     var canShowPdfTabs: Boolean = false
     lateinit var currentThemeId: PdfViewerMutableValue<String>
     lateinit var customThemes: PdfViewerMutableValue<List<ReaderTheme>>
@@ -5846,7 +5813,6 @@ private class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var effectiveReaderBookTitle: String
     lateinit var flatTableOfContents: PdfViewerMutableValue<List<TocEntry>>
     lateinit var highlightToNoteId: PdfViewerMutableValue<String?>
-    lateinit var isAiDefinitionLoading: PdfViewerMutableValue<Boolean>
     lateinit var isPasswordError: PdfViewerMutableValue<Boolean>
     lateinit var isShareLoading: PdfViewerMutableValue<Boolean>
     lateinit var launchAnnotatedSaveCopy: () -> Unit
@@ -5884,12 +5850,10 @@ private class PdfViewerSurfaceState(scope: CoroutineScope) {
     var selectedBookIdForPane: String? = null
     lateinit var selectedDictPackage: PdfViewerMutableValue<String?>
     lateinit var selectedSearchPackage: PdfViewerMutableValue<String?>
-    lateinit var selectedTextForAi: PdfViewerMutableValue<String?>
     lateinit var selectedTranslatePackage: PdfViewerMutableValue<String?>
     lateinit var shareAnnotatedPdf: () -> Unit
     lateinit var shareOriginalPdf: () -> Unit
     lateinit var sheetState: androidx.compose.material3.SheetState
-    lateinit var showAiDefinitionPopup: PdfViewerMutableValue<Boolean>
     lateinit var showPasswordDialog: PdfViewerMutableValue<Boolean>
     lateinit var showTopTabStrip: PdfViewerMutableValue<Boolean>
     lateinit var isTopToolbarEnabled: PdfViewerMutableValue<Boolean>

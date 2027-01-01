@@ -21,68 +21,17 @@ package io.github.fpqc.doxa.epubreader
 
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.ReaderDefinition
 import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
-import io.github.fpqc.doxa.fetchAiDefinition
-import io.github.fpqc.doxa.shared.AiDefinitionResult
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.launch
-
-/** A dismissed definition may still receive network callbacks. Only its own
- * collector can see those chunks, even when looking up the same word twice. */
-internal class EpubDefinition {
-    var word by mutableStateOf<String?>(null)
-        private set
-    var loading by mutableStateOf(false)
-        private set
-    var result by mutableStateOf<AiDefinitionResult?>(null)
-        private set
-    private var pending: Job? = null
-
-    fun dismiss() {
-        pending?.cancel()
-        pending = null
-        word = null
-        result = null
-        loading = false
-    }
-
-    fun start(scope: CoroutineScope, text: String, fetch: suspend ((AiDefinitionResult) -> Unit) -> Unit) {
-        dismiss()
-        word = text
-        loading = true
-        pending = scope.launch {
-            val answer = StringBuilder()
-            channelFlow<AiDefinitionResult> { fetch { trySend(it) } }
-                .buffer(Channel.UNLIMITED).collect { part ->
-                    currentCoroutineContext().ensureActive()
-                    if (result?.error != null) return@collect
-                    result = if (part.error != null) part else {
-                        answer.append(part.definition.orEmpty())
-                        AiDefinitionResult(definition = answer.toString())
-                    }
-                }
-            currentCoroutineContext().ensureActive()
-            loading = false
-        }
-    }
-}
 
 internal class EpubReaderLookups(
     private val context: Context,
     private val tools: EpubReaderDictionaryToolsState,
     private val scope: CoroutineScope,
 ) {
-    val definition = EpubDefinition()
+    val definition = ReaderDefinition()
 
     private inline fun external(
         pkg: String?, text: String, missing: () -> String, launch: (Context, String, String) -> Unit,
@@ -97,15 +46,7 @@ internal class EpubReaderLookups(
             offline(word)
             return
         }
-        definition.start(scope, word) { emit ->
-            fetchAiDefinition(
-                text = word,
-                context = context,
-                onUpdate = { emit(AiDefinitionResult(definition = it)) },
-                onError = { emit(AiDefinitionResult(error = it)) },
-                onFinish = {},
-            )
-        }
+        definition.lookup(scope, context, word)
     }
 
     fun offline(word: String, fromPopup: Boolean = false) = external(
