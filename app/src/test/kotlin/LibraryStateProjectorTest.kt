@@ -240,6 +240,58 @@ class LibraryStateProjectorTest {
     }
 
     @Test
+    fun `store rows supersede stale lists while selection tabs and highlights survive`() {
+        val stale = listOf(recentFile("old"))
+        val current = recentFile("current", title = "New title", customName = "Local name")
+            .copy(highlightsJson = "[]")
+        val state = ReaderScreenState(
+            rawLibraryFiles = stale,
+            allRecentFiles = stale,
+            recentFiles = stale,
+            openTabs = stale,
+            textOpenTabs = stale,
+            tabState = AppTabState.ofFixedLayout(openBookIds = listOf("current", "old"), activeBookId = "current"),
+            contextualActionItems = setOf(recentFile("current"), stale.single()),
+        )
+        val input = LibraryProjectionInput(
+            state, listOf(current, recentFile("current_reflow")), emptyList(), emptyList(), emptyList(), emptyList(),
+        )
+        val result = LibraryStateProjector().project(input)
+
+        assertEquals(listOf("current"), result.rawLibraryFiles.ids())
+        assertEquals(listOf("current"), result.allRecentFiles.ids())
+        assertEquals(listOf("current"), result.recentFiles.ids())
+        assertEquals(listOf("current"), result.openTabs.ids())
+        assertTrue(result.textOpenTabs.isEmpty())
+        assertEquals("New title", result.contextualActionItems.single().title)
+        assertEquals("Local name", result.rawLibraryFiles.single().customName)
+        assertEquals("[]", result.rawLibraryFiles.single().highlightsJson)
+    }
+
+    @Test
+    fun `preparation builds one cached set of book rows and no shadow lists`() {
+        val books = List(16) { recentFile("mapping-$it") }
+        val state = ReaderScreenState(
+            recentFiles = books, allRecentFiles = books, rawLibraryFiles = books, openTabs = books, textOpenTabs = books,
+        )
+        val input = LibraryProjectionInput(
+            state, books + recentFile("mapping-0_reflow"), emptyList(), emptyList(), emptyList(), emptyList(),
+        )
+        val adapter = AndroidLibraryProjectionAdapter
+        adapter.clearCaches()
+        val start = adapter.projectionBookItemCache.missCount
+        repeat(2) {
+            val shared = adapter.prepare(input, EmptyFolderPathResolver).sharedInput
+            assertEquals(books.ids(), shared.booksFromStore.map { it.id })
+            assertEquals(books.size, adapter.projectionBookItemCache.missCount - start)
+            with(shared.state) {
+                assertTrue(rawBooks.isEmpty() && recentBooks.isEmpty() && libraryBooks.isEmpty())
+                assertTrue(openTabs.isEmpty() && textOpenTabs.isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun `project applies search filters and sort only to library results`() {
         val tag = tag("work", "Work")
         val match = recentFile(

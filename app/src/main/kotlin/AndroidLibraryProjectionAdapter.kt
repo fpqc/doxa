@@ -17,17 +17,12 @@ internal object AndroidLibraryProjectionAdapter {
         folderPathResolver: FolderPathResolver
     ): AndroidLibraryProjectionContext {
         val taggedBooks = input.recentFilesFromDb.withResolvedTags(input.dbTags, input.tagRefs)
-        val androidBooksById = taggedBooks
-            .filterNot { it.bookId.endsWith("_reflow") }
-            .associateBy { it.bookId }
+        val books = taggedBooks.filterNot { it.bookId.endsWith("_reflow") }
+        val androidBooksById = books.associateBy { it.bookId }
         val projectionState = input.state.withAndroidFolderFallbacks(androidBooksById.values)
         val sharedInput = SharedLibraryProjectionInput(
-            state = projectionState.toSharedLibraryFeatureState(
-                rawBooks = taggedBooks,
-            ),
-            booksFromStore = taggedBooks
-                .filterNot { it.bookId.endsWith("_reflow") }
-                .let(projectionBookItemCache::map),
+            state = projectionState.toSharedLibraryFeatureState(),
+            booksFromStore = projectionBookItemCache.map(books),
             shelfRecords = input.dbShelves.map { it.toSharedShelfRecord() },
             shelfRefs = input.shelfRefs.map { it.toSharedBookShelfRef() },
             tags = input.dbTags.map { it.toSharedTag() },

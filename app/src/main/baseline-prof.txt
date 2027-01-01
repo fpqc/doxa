@@ -13349,8 +13349,7 @@ SPLio/github/fpqc/doxa/AndroidLibraryModelMappersKt$$ExternalSyntheticLambda2;->
 SPLio/github/fpqc/doxa/AndroidLibraryModelMappersKt$$ExternalSyntheticLambda2;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
 SPLio/github/fpqc/doxa/AndroidLibraryModelMappersKt;->applyToAndroidLibraryState(Lio/github/fpqc/doxa/shared/LibraryFeatureState;Lio/github/fpqc/doxa/ReaderScreenState;Ljava/util/Map;Ljava/util/Map;)Lio/github/fpqc/doxa/ReaderScreenState;
 SPLio/github/fpqc/doxa/AndroidLibraryModelMappersKt;->toAndroidShelf(Lio/github/fpqc/doxa/shared/Shelf;Lkotlin/jvm/functions/Function1;)Lio/github/fpqc/doxa/Shelf;
-SPLio/github/fpqc/doxa/AndroidLibraryModelMappersKt;->toSharedLibraryFeatureState(Lio/github/fpqc/doxa/ReaderScreenState;Ljava/util/List;Z)Lio/github/fpqc/doxa/shared/LibraryFeatureState;
-SPLio/github/fpqc/doxa/AndroidLibraryModelMappersKt;->toSharedLibraryFeatureState$default(Lio/github/fpqc/doxa/ReaderScreenState;Ljava/util/List;ZILjava/lang/Object;)Lio/github/fpqc/doxa/shared/LibraryFeatureState;
+SPLio/github/fpqc/doxa/AndroidLibraryModelMappersKt;->toSharedLibraryFeatureState(Lio/github/fpqc/doxa/ReaderScreenState;)Lio/github/fpqc/doxa/shared/LibraryFeatureState;
 SPLio/github/fpqc/doxa/AndroidLibraryModelMappersKt;->withResolvedTags(Ljava/util/List;Ljava/util/List;Ljava/util/List;)Ljava/util/List;
 SPLio/github/fpqc/doxa/AndroidLibraryModelMappersKt;->withResolvedTags$lambda$1(Lio/github/fpqc/doxa/data/TagEntity;)Ljava/lang/String;
 SPLio/github/fpqc/doxa/AndroidLibraryMutationStore$migrateLegacyShelves$2;-><init>(Lio/github/fpqc/doxa/AndroidLibraryMutationStore;Lkotlin/coroutines/Continuation;)V

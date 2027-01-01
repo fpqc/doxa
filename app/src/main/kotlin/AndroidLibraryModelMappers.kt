@@ -12,14 +12,9 @@ import io.github.fpqc.doxa.shared.Shelf as SharedShelf
 import io.github.fpqc.doxa.shared.compareByNatural
 import java.util.LinkedHashMap
 
-internal fun ReaderScreenState.toSharedLibraryFeatureState(
-    rawBooks: List<RecentFileItem> = rawLibraryFiles,
-    includeReaderAnnotations: Boolean = true,
-): LibraryFeatureState {
-    fun RecentFileItem.toFeatureBook() = toSharedBookItem(
-        displayName = customName ?: displayName,
-        includeReaderAnnotations = includeReaderAnnotations,
-    )
+// Pass only controls into the shared projector. It derives all five book lists
+// from booksFromStore, so rebuilding snapshots here would also reparse highlights.
+internal fun ReaderScreenState.toSharedLibraryFeatureState(): LibraryFeatureState {
     return LibraryFeatureState(
         sortOrder = sortOrder,
         searchQuery = searchQuery,
@@ -34,11 +29,6 @@ internal fun ReaderScreenState.toSharedLibraryFeatureState(
         selectedBookIdsForAdding = booksSelectedForAdding,
         selectedBookIds = contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
         selectedShelfIds = contextualActionShelfIds,
-        recentBooks = recentFiles.map { it.toFeatureBook() },
-        libraryBooks = allRecentFiles.map { it.toFeatureBook() },
-        rawBooks = rawBooks.map { it.toFeatureBook() },
-        openTabs = openTabs.map { it.toFeatureBook() },
-        textOpenTabs = textOpenTabs.map { it.toFeatureBook() },
     )
 }
 
