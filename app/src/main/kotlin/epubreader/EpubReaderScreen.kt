@@ -28,7 +28,6 @@ import io.github.fpqc.doxa.readerPlayback
 import io.github.fpqc.doxa.requestReaderSpeech
 import io.github.fpqc.doxa.PlaybackHandoff
 import io.github.fpqc.doxa.PlaybackHost
-import io.github.fpqc.doxa.shared.AnnotationIds
 import io.github.fpqc.doxa.paginatedreader.data.CapturedPosition
 import io.github.fpqc.doxa.SourceResume
 import io.github.fpqc.doxa.tts.ReaderSpeechRequests
@@ -172,15 +171,10 @@ import io.github.fpqc.doxa.readerSliderChromeColors
 import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
 import io.github.fpqc.doxa.paginatedreader.EpubSpreadBlinkTag
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
-import io.github.fpqc.doxa.paginatedreader.HeaderBlock
 import io.github.fpqc.doxa.paginatedreader.IPaginator
-import io.github.fpqc.doxa.paginatedreader.ListItemBlock
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.LocatorConverter
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
-import io.github.fpqc.doxa.paginatedreader.ParagraphBlock
-import io.github.fpqc.doxa.paginatedreader.QuoteBlock
-import io.github.fpqc.doxa.paginatedreader.TextContentBlock
 import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
 import io.github.fpqc.doxa.paginatedreader.locatorForPersistence
 import io.github.fpqc.doxa.paginatedreader.nativeVerticalChapterPageInfo
@@ -2003,6 +1997,18 @@ internal fun EpubReaderHost(
         return bookmarks.firstOrNull { bookmarkPageMap[it.locationKey] in pages }
     }
 
+    fun bookmarkPage(book: BookPaginator, chapter: Int, page: Int): EpubBookmarkPage {
+        val blocks = book.getPageContent(page)?.content.orEmpty()
+        return EpubBookmarkPage(
+            chapter = chapter,
+            title = epubBook.chapters.getOrNull(chapter)?.title ?: context.getString(R.string.unknown_chapter),
+            page = page,
+            firstPage = book.chapterStartPageIndices[chapter],
+            pageCount = book.chapterPageCounts[chapter],
+            blocks = blocks,
+        )
+    }
+
     fun toggleSpreadBookmark(spread: Int) {
         val existing = bookmarkOnSpread(spread)
         if (existing != null) {
@@ -2013,30 +2019,7 @@ internal fun EpubReaderHost(
         val page = spreadToBookPage(spread)
         val bookPaginator = paginator as? BookPaginator ?: return
         val chapter = bookPaginator.findChapterIndexForPage(page) ?: return
-        val blocks = bookPaginator.getPageContent(page)?.content ?: return
-        val block = blocks.firstOrNull { it is TextContentBlock && it.cfi != null }
-            ?: blocks.firstOrNull { it.cfi != null } ?: return
-        val offset = when (block) {
-            is ParagraphBlock -> block.startCharOffsetInSource
-            is HeaderBlock -> block.startCharOffsetInSource
-            is QuoteBlock -> block.startCharOffsetInSource
-            is ListItemBlock -> block.startCharOffsetInSource
-            else -> 0
-        }
-        val baseCfi = block.cfi ?: return
-        val cfi = if (offset > 0) "$baseCfi:$offset" else baseCfi
-        val bookmarkStamp = AnnotationIds.create()
-        val bookmark = Bookmark(
-            identity = bookmarkStamp,
-            cfi = cfi,
-            chapterTitle = epubBook.chapters.getOrNull(chapter)?.title ?: context.getString(R.string.unknown_chapter),
-            snippet = (block as? TextContentBlock)?.content?.text.orEmpty().take(150),
-            pageInChapter = bookPaginator.chapterStartPageIndices[chapter]?.let { page - it + 1 },
-            totalPagesInChapter = bookPaginator.chapterPageCounts[chapter],
-            chapterIndex = chapter,
-            locator = Locator(chapter, block.blockIndex, offset).toEpubJumpLocator(cfiOverride = cfi),
-            createdAtMillis = bookmarkStamp.createdAtMillis,
-        )
+        val bookmark = bookmarkPage(bookPaginator, chapter, page).paginated() ?: return
         bookmark.pageInChapter?.let { bookmarkChapterPages += bookmark.locationKey to (it - 1) }
         updateBookmarks(bookmarks + bookmark)
     }
@@ -3233,44 +3216,12 @@ internal fun EpubReaderHost(
                                 val locator = currentNativeVerticalLocator()
                                 if (locator != null && bookPaginator != null) {
                                     scope.launch {
-                                        val finalCfi = locatorConverter.getCfiFromLocator(
-                                            epubBook,
-                                            locator
-                                        ) ?: "android-locator:${locator.chapterIndex}:${locator.blockIndex}:${locator.charOffset}"
-                                        val pageContent = bookPaginator.getPageContent(nativeVerticalCurrentPage)
-                                        val targetBlockForBookmark =
-                                            pageContent?.content?.firstOrNull {
-                                                it is TextContentBlock && it.blockIndex == locator.blockIndex && it.cfi != null
-                                            }
-                                                ?: pageContent?.content?.firstOrNull { it.blockIndex == locator.blockIndex && it.cfi != null }
-                                                ?: pageContent?.content?.firstOrNull { it is TextContentBlock && it.cfi != null }
-                                                ?: pageContent?.content?.firstOrNull { it.cfi != null }
-                                        val chapterTitle =
-                                            epubBook.chapters.getOrNull(locator.chapterIndex)?.title
-                                                ?: context.getString(R.string.unknown_chapter)
-                                        val snippet =
-                                            (targetBlockForBookmark as? TextContentBlock)?.content?.text?.take(150)
-                                                ?: chapterTitle
-                                        val chapterStartPage = bookPaginator.chapterStartPageIndices[locator.chapterIndex]
-                                        val totalPages = bookPaginator.chapterPageCounts[locator.chapterIndex]
-                                        val pageInChapter = chapterStartPage?.let {
-                                            nativeVerticalCurrentPage - it + 1
-                                        }
-                                        val newBookmarkStamp = AnnotationIds.create()
-                                        val newBookmark = Bookmark(
-                                            identity = newBookmarkStamp,
-                                            createdAtMillis = newBookmarkStamp.createdAtMillis,
-                                            cfi = finalCfi,
-                                            locator = locator.toEpubJumpLocator(cfiOverride = finalCfi),
-                                            chapterTitle = chapterTitle,
-                                            label = null,
-                                            snippet = snippet,
-                                            pageInChapter = pageInChapter,
-                                            totalPagesInChapter = totalPages,
-                                            chapterIndex = locator.chapterIndex
-                                        )
+                                        val cfi = locatorConverter.getCfiFromLocator(epubBook, locator)
+                                        val newBookmark = bookmarkPage(
+                                            bookPaginator, locator.chapterIndex, nativeVerticalCurrentPage
+                                        ).vertical(locator, cfi)
                                         updateBookmarks(bookmarks + newBookmark)
-                                        pageInChapter?.let { bookmarkChapterPages += newBookmark.locationKey to (it - 1) }
+                                        newBookmark.pageInChapter?.let { bookmarkChapterPages += newBookmark.locationKey to (it - 1) }
                                         bookmarkLocatorMap = bookmarkLocatorMap + (newBookmark.locationKey to locator)
                                         Timber.d("Native vertical click: Adding bookmark: $newBookmark")
                                     }
