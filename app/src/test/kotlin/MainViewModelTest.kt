@@ -720,15 +720,16 @@ class MainViewModelTest {
 
     @Test
     fun closingAdmittedLibraryTabWhileReadingItsRowCannotPublishOrOpenTheSibling() = runTest(testDispatcher) {
+        val speaking = recentFile("speaking")
         val first = recentFile("first")
         val second = recentFile("second")
         val pending = kotlinx.coroutines.CompletableDeferred<RecentFileItem?>()
-        recentFilesFlow.value = listOf(first, second)
+        recentFilesFlow.value = listOf(speaking, first, second)
         viewModel.setTabsEnabled(true)
-        viewModel.uiState.first { it.rawLibraryFiles.size == 2 && it.isTabsEnabled }
+        viewModel.uiState.first { it.rawLibraryFiles.size == 3 && it.isTabsEnabled }
         mockkStatic(Uri::class)
         try {
-            for (row in listOf(first, second)) {
+            for (row in listOf(speaking, first, second)) {
                 val path = requireNotNull(row.uriString)
                 val uri = mockUri(path)
                 every { Uri.parse(path) } returns uri
@@ -738,8 +739,18 @@ class MainViewModelTest {
                 viewModel.onRecentFileClicked(row)
                 runCurrent()
             }
-            viewModel.uiState.first { it.selectedBookId == second.bookId && it.textOpenTabIds.size == 2 }
+            viewModel.uiState.first { it.selectedBookId == second.bookId && it.textOpenTabIds.size == 3 }
             coVerify(exactly = 1) { anyConstructed<RecentFilesRepository>().getFileForReading(second.bookId) }
+            ttsStateFlow.value = TtsPlaybackManager.TtsState(
+                isPlaying = true, currentText = "Speech", bookId = speaking.bookId,
+            )
+            assertTrue(viewModel.ttsController.ttsState.value.isPlaying)
+            viewModel.closeTabFromLibrary(speaking.bookId)
+            val reading = viewModel.uiState.first { it.textOpenTabIds == listOf(first.bookId, second.bookId) }
+            assertEquals(second.bookId, reading.activeTextTabBookId)
+            assertEquals(second.bookId, reading.selectedBookId)
+            assertTrue(reading.isLoading)
+
             viewModel.closeTabFromLibrary(second.bookId)
             val closed = viewModel.uiState.first { it.textOpenTabIds == listOf(first.bookId) && !it.isLoading }
             assertEquals(first.bookId, closed.activeTextTabBookId)
@@ -747,6 +758,8 @@ class MainViewModelTest {
             assertNull(closed.selectedEpubUri)
             pending.complete(null)
             runCurrent()
+            verify(exactly = 0) { anyConstructed<TtsController>().pause() }
+            verify(exactly = 0) { anyConstructed<TtsController>().stop(any()) }
             verify(exactly = 0) { mockEditor.putString("last_open_book_id", any()) }
             coVerify(exactly = 1) { anyConstructed<RecentFilesRepository>().getFileForReading(first.bookId) }
         } finally {
