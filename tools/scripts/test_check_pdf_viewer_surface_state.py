@@ -1,0 +1,74 @@
+"""Regression fixtures for the source-only PDF surface check."""
+
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+SOURCE = """\
+private class PdfViewerSurfaceState {
+    val activeTheme = mutableStateOf(defaultTheme)
+    val selectedTool: androidx.compose.runtime.MutableState<Tool> = mutableStateOf(pen)
+    var density: MutableState<Density> = mutableStateOf(d)
+    var isPdfTabStripVisible: MutableState<Boolean> = mutableStateOf(false)
+    var dockHeightPx: MutableState<Float> = mutableStateOf(0f)
+    var statusBarHeightDp: MutableState<Dp> = mutableStateOf(0.dp)
+    var navBarHeight: MutableState<Int> = mutableStateOf(0)
+    lateinit var verticalHeaderHeight: State<Dp>
+    lateinit var verticalFooterHeight: State<Dp>
+    lateinit var selectionStyleSnapshot: PdfViewerMutableValue<List<PdfAnnotation>?>
+}
+private class PdfViewerMutableValue<T>
+surfaceState.activeTheme.value = theme
+surfaceState.selectedTool.value = tool
+surfaceState.density.value = density
+surfaceState.isPdfTabStripVisible.value = tabs
+surfaceState.dockHeightPx.value = dockHeight
+surfaceState.statusBarHeightDp.value = status
+surfaceState.navBarHeight.value = nav
+surfaceState.verticalHeaderHeight = header
+surfaceState.verticalFooterHeight = footer
+surfaceState.selectionStyleSnapshot =
+    pdfViewerMutableValue({ snapshot }, { snapshot = it })
+if (surfaceState.navBarHeight.value == 0) return
+"""
+
+
+class PdfSurfaceTest(unittest.TestCase):
+    def check_source(self, source):
+        with tempfile.TemporaryDirectory() as folder:
+            script = Path(__file__).with_name("check_pdf_viewer_surface_state.py")
+            copy = Path(folder) / "tools/scripts" / script.name
+            copy.parent.mkdir(parents=True)
+            shutil.copyfile(script, copy)
+            viewer = Path(folder) / "app/src/main/kotlin/pdf/PdfViewerScreen.kt"
+            viewer.parent.mkdir(parents=True)
+            viewer.write_text(source, encoding="utf-8")
+            return subprocess.run([sys.executable, str(copy)], text=True, capture_output=True)
+
+    def test_state_handles_and_wrapped_selection(self):
+        result = self.check_source(SOURCE)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("surface assignments: 10", result.stdout)
+
+    def test_invalid_bindings(self):
+        for old, new, error in (
+            ("mutableStateOf(defaultTheme)", "defaultTheme", "expected state bridge fields: activeTheme"),
+            ("selectedTool.value =", "selectedTool =", "write selectedTool.value"),
+            ("navBarHeight.value = nav", "navBarHeight.value == nav", "without an assignment: navBarHeight"),
+            ("verticalHeaderHeight: State", "verticalHeaderHeight: MutableState", "expected readonly bridge fields"),
+            ("verticalFooterHeight =", "verticalFooterHeight.value =", "cannot write .value"),
+            ("pdfViewerMutableValue(", "plainValue(", "declared as mutable but assigned"),
+            ("dockHeightPx.value =", "missing.value =", "assignments target undeclared fields: missing"),
+        ):
+            with self.subTest(old=old):
+                result = self.check_source(SOURCE.replace(old, new))
+                self.assertEqual(1, result.returncode)
+                self.assertIn(error, result.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

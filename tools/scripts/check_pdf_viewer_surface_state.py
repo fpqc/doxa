@@ -50,23 +50,20 @@ WRAPPER_TYPES = (
     "PdfViewerSuspendPageAction",
 )
 
-REACTIVE_LAYOUT_FIELDS = (
-    "density",
-    "isPdfTabStripVisible",
-    "dockHeightPx",
-    "statusBarHeightDp",
-    "navBarHeight",
-    "verticalHeaderHeight",
-    "verticalFooterHeight",
-    "topOverlayInset",
-    "bottomScrollLimitPx",
-    "topScrollLimitPx",
+# The bridge owns the mutable slots. Setup owns the animated vertical insets
+# and hands the viewport read-only state so only the viewport observes frames.
+MUTABLE_SLOTS = (
+    "density", "isPdfTabStripVisible", "dockHeightPx", "statusBarHeightDp",
+    "navBarHeight", "activeTheme", "selectedTool",
 )
+VIEWPORT_STATES = ("verticalHeaderHeight", "verticalFooterHeight")
 
 
 def declared_kind(type_name: str) -> str:
-    if "MutableState<" in type_name:
+    if re.match(r"(?:androidx\.compose\.runtime\.)?MutableState<", type_name):
         return "state"
+    if re.match(r"(?:androidx\.compose\.runtime\.)?State<", type_name):
+        return "readonly"
     if "PdfViewerMutableValue<" in type_name:
         return "mutable"
     if any(wrapper in type_name for wrapper in WRAPPER_TYPES):
@@ -80,19 +77,15 @@ def assignment_kind(rhs: str, field_kind: str) -> str:
         return "mutable"
     if any(rhs.startswith(wrapper) for wrapper in WRAPPER_TYPES):
         return "wrapper"
-    if field_kind == "state":
-        return "state"
+    if field_kind in ("state", "readonly"):
+        return field_kind
     # A function-typed surface field is deliberately plain even when its
     # assignment is written as a lambda. The declared type is authoritative.
     return field_kind if rhs.startswith("{") else "plain"
 
 
 def cast_kind(cast: str) -> str:
-    if "PdfViewerMutableValue" in cast:
-        return "mutable"
-    if any(wrapper in cast for wrapper in WRAPPER_TYPES):
-        return "wrapper"
-    return "plain"
+    return declared_kind(cast.strip())
 
 
 def fail(messages: list[str]) -> None:
@@ -126,14 +119,16 @@ if "Any?" in state_source:
 
 fields: dict[str, Field] = {}
 field_pattern = re.compile(
-    r"^\s*(?P<lateinit>lateinit\s+)?var\s+"
-    r"(?P<name>\w+)\s*:\s*(?P<type>[^=]+?)(?:\s*=.*)?$"
+    r"^\s*(?P<lateinit>lateinit\s+)?(?:var|val)\s+"
+    r"(?P<name>\w+)\s*(?::\s*(?P<type>[^=]+?)(?:\s*=.*)?|\s*=\s*(?P<init>.+))$"
 )
 for line_number, line in enumerate(state_lines, class_start + 2):
     match = field_pattern.match(line)
     if not match:
         continue
-    type_name = match.group("type").strip()
+    type_name = (match.group("type") or "").strip()
+    if not type_name and re.match(r"(?:androidx\.compose\.runtime\.)?mutableStateOf[<(]", match.group("init")):
+        type_name = "MutableState<*>"
     fields[match.group("name")] = Field(
         line=line_number,
         type_name=type_name,
@@ -141,22 +136,14 @@ for line_number, line in enumerate(state_lines, class_start + 2):
         requires_assignment=bool(match.group("lateinit")),
     )
 
-reactive_layout_failures = [
-    name
-    for name in REACTIVE_LAYOUT_FIELDS
-    if name not in fields or fields[name].kind != "state"
-]
-if reactive_layout_failures:
-    fail(
-        [
-            "layout metrics must remain Compose MutableState in the extracted bridge: "
-            + ", ".join(reactive_layout_failures)
-        ]
-    )
+for expected, names in (("state", MUTABLE_SLOTS), ("readonly", VIEWPORT_STATES)):
+    missing = [name for name in names if name not in fields or fields[name].kind != expected]
+    if missing:
+        fail([f"expected {expected} bridge fields: " + ", ".join(missing)])
 
 assignments: dict[str, list[Assignment]] = defaultdict(list)
 assignment_pattern = re.compile(
-    r"\bsurfaceState\.(?P<name>\w+)(?P<slot>\.value)?\s*=\s*(?P<rhs>.*)$"
+    r"\bsurfaceState\.(?P<name>\w+)(?P<slot>\.value)?\s*=(?!=)\s*(?P<rhs>.*)$"
 )
 for line_number, line in enumerate(lines, 1):
     match = assignment_pattern.search(line)
@@ -164,17 +151,19 @@ for line_number, line in enumerate(lines, 1):
         continue
     property_name = match.group("name")
     field = fields.get(property_name)
-    # Unknown fields are reported below instead of guessed as plain values.
-    # Compose MutableState fields are assigned through `.value`; the state
-    # container itself remains stable and its declared state category is the
-    # runtime contract being audited.
-    kind = (
-        field.kind
-        if match.group("slot") == ".value" and field is not None
-        else assignment_kind(match.group("rhs"), field.kind if field else "plain")
-    )
+    rhs = match.group("rhs").strip()
+    if not rhs and line_number < len(lines):
+        rhs = lines[line_number].strip()
+    if match.group("slot"):
+        if field and field.kind != "state":
+            fail([f"line {line_number}: cannot write .value of {property_name} ({field.kind})"])
+        kind = "state"
+    else:
+        if property_name in MUTABLE_SLOTS:
+            fail([f"line {line_number}: write {property_name}.value without replacing the state"])
+        kind = assignment_kind(rhs, field.kind if field else "plain")
     assignments[property_name].append(
-        Assignment(line=line_number, kind=kind, rhs=match.group("rhs").strip())
+        Assignment(line=line_number, kind=kind, rhs=rhs)
     )
 
 uses: dict[str, list[Use]] = defaultdict(list)
@@ -207,11 +196,11 @@ if unknown_assignments:
 missing_assignments = sorted(
     name
     for name, field in fields.items()
-    if field.requires_assignment and name not in assignments
+    if (field.requires_assignment or name in MUTABLE_SLOTS) and name not in assignments
 )
 if missing_assignments:
     failures.append(
-        "lateinit fields without an assignment: " + ", ".join(missing_assignments)
+        "required fields without an assignment: " + ", ".join(missing_assignments)
     )
 
 for property_name, values in sorted(assignments.items()):
@@ -244,7 +233,7 @@ print(
     "field categories: "
     + ", ".join(
         f"{kind}={kind_counts.get(kind, 0)}"
-        for kind in ("mutable", "state", "plain", "wrapper")
+        for kind in ("mutable", "state", "readonly", "plain", "wrapper")
     )
 )
 print(f"surface assignments: {sum(len(values) for values in assignments.values())}")
