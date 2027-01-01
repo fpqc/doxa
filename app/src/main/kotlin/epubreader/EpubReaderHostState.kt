@@ -3,7 +3,6 @@ package io.github.fpqc.doxa.epubreader
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,113 +18,6 @@ import io.github.fpqc.doxa.shared.AiDefinitionResult
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
 import io.github.fpqc.doxa.tts.loadTtsMode
 import kotlinx.coroutines.Job
-
-/**
- * Typed holder for the EPUB reader's auto-scroll speed settings (global vs
- * per-book local profiles). Extracted from [EpubReaderHost] for the same
- * verifier-size reasons as [EpubReaderFormatState]; the update clamping rules
- * are unchanged from the original inline lambdas.
- */
-internal class EpubReaderAutoScrollSpeedState(
-    private val context: Context,
-    private val bookId: String,
-) {
-    var isAutoScrollLocal by mutableStateOf(loadAutoScrollLocalMode(context, bookId))
-
-    private val initialSettings: Triple<Float, Float, Float> =
-        loadAutoScrollLocalSettings(context, bookId) ?: Triple(
-            loadAutoScrollSpeed(context),
-            loadAutoScrollMinSpeed(context),
-            loadAutoScrollMaxSpeed(context)
-        )
-
-    var autoScrollSpeed by mutableFloatStateOf(initialSettings.first)
-    var autoScrollMinSpeed by mutableFloatStateOf(initialSettings.second)
-    var autoScrollMaxSpeed by mutableFloatStateOf(initialSettings.third)
-
-    fun onToggleAutoScrollMode(newIsLocal: Boolean) {
-        isAutoScrollLocal = newIsLocal
-        saveAutoScrollLocalMode(context, bookId, newIsLocal)
-
-        if (newIsLocal) {
-            val existingLocal = loadAutoScrollLocalSettings(context, bookId)
-            if (existingLocal == null) {
-                saveAutoScrollLocalSettings(context, bookId, autoScrollSpeed, autoScrollMinSpeed, autoScrollMaxSpeed)
-            } else {
-                autoScrollSpeed = existingLocal.first
-                autoScrollMinSpeed = existingLocal.second
-                autoScrollMaxSpeed = existingLocal.third
-            }
-        } else {
-            autoScrollSpeed = loadAutoScrollSpeed(context)
-            autoScrollMinSpeed = loadAutoScrollMinSpeed(context)
-            autoScrollMaxSpeed = loadAutoScrollMaxSpeed(context)
-        }
-    }
-
-    fun updateSpeed(newSpeed: Float) {
-        autoScrollSpeed = newSpeed
-        if (isAutoScrollLocal) {
-            saveAutoScrollLocalSettings(context, bookId, newSpeed, autoScrollMinSpeed, autoScrollMaxSpeed)
-        } else {
-            saveAutoScrollSpeed(context, newSpeed)
-        }
-    }
-
-    fun updateMinSpeed(newMin: Float) {
-        autoScrollMinSpeed = newMin
-        if (isAutoScrollLocal) {
-            var currentMax = autoScrollMaxSpeed
-            var currentSpeed = autoScrollSpeed
-
-            if (currentMax < newMin) {
-                currentMax = newMin
-                autoScrollMaxSpeed = newMin
-            }
-            if (currentSpeed < newMin) {
-                currentSpeed = newMin
-                autoScrollSpeed = newMin
-            } else if (currentSpeed > currentMax) {
-                currentSpeed = currentMax
-                autoScrollSpeed = currentMax
-            }
-
-            saveAutoScrollLocalSettings(context, bookId, currentSpeed, newMin, currentMax)
-        } else {
-            saveAutoScrollMinSpeed(context, newMin)
-        }
-    }
-
-    fun updateMaxSpeed(newMax: Float) {
-        autoScrollMaxSpeed = newMax
-        if (isAutoScrollLocal) {
-            var currentMin = autoScrollMinSpeed
-            var currentSpeed = autoScrollSpeed
-
-            if (currentMin > newMax) {
-                currentMin = newMax
-                autoScrollMinSpeed = newMax
-            }
-            if (currentSpeed > newMax) {
-                currentSpeed = newMax
-                autoScrollSpeed = newMax
-            } else if (currentSpeed < currentMin) {
-                currentSpeed = currentMin
-                autoScrollSpeed = currentMin
-            }
-
-            saveAutoScrollLocalSettings(context, bookId, currentSpeed, currentMin, newMax)
-        } else {
-            saveAutoScrollMaxSpeed(context, newMax)
-        }
-    }
-}
-
-@Composable
-internal fun rememberEpubReaderAutoScrollSpeedState(
-    context: Context,
-    bookId: String,
-): EpubReaderAutoScrollSpeedState = remember(bookId) { EpubReaderAutoScrollSpeedState(context, bookId) }
 
 /**
  * Typed holder for dictionary/AI lookup and toolbar-customization preferences.

@@ -3508,39 +3508,9 @@ internal fun EpubReaderHost(
                         speed = autoScroll.autoScrollSpeed,
                         minSpeed = autoScroll.autoScrollMinSpeed,
                         maxSpeed = autoScroll.autoScrollMaxSpeed,
-                        onSpeedChange = { autoScroll.updateSpeed(it) },
-                        onMinSpeedChange = { newMin ->
-                            autoScroll.updateMinSpeed(newMin)
-                            if (!autoScroll.isAutoScrollLocal) {
-                                if (autoScroll.autoScrollMaxSpeed < newMin) {
-                                    autoScroll.autoScrollMaxSpeed = newMin
-                                    saveAutoScrollMaxSpeed(context, newMin)
-                                }
-                                if (autoScroll.autoScrollSpeed < newMin) {
-                                    autoScroll.autoScrollSpeed = newMin
-                                    saveAutoScrollSpeed(context, newMin)
-                                } else if (autoScroll.autoScrollSpeed > autoScroll.autoScrollMaxSpeed) {
-                                    autoScroll.autoScrollSpeed = autoScroll.autoScrollMaxSpeed
-                                    saveAutoScrollSpeed(context, autoScroll.autoScrollMaxSpeed)
-                                }
-                            }
-                        },
-                        onMaxSpeedChange = { newMax ->
-                            autoScroll.updateMaxSpeed(newMax)
-                            if (!autoScroll.isAutoScrollLocal) {
-                                if (autoScroll.autoScrollMinSpeed > newMax) {
-                                    autoScroll.autoScrollMinSpeed = newMax
-                                    saveAutoScrollMinSpeed(context, newMax)
-                                }
-                                if (autoScroll.autoScrollSpeed > newMax) {
-                                    autoScroll.autoScrollSpeed = newMax
-                                    saveAutoScrollSpeed(context, newMax)
-                                } else if (autoScroll.autoScrollSpeed < autoScroll.autoScrollMinSpeed) {
-                                    autoScroll.autoScrollSpeed = autoScroll.autoScrollMinSpeed
-                                    saveAutoScrollSpeed(context, autoScroll.autoScrollMinSpeed)
-                                }
-                            }
-                        },
+                        onSpeedChange = autoScroll::updateSpeed,
+                        onMinSpeedChange = autoScroll::updateMinSpeed,
+                        onMaxSpeedChange = autoScroll::updateMaxSpeed,
                         onClose = {
                             scrollSession.stop()
                             showBars = true
