@@ -1,10 +1,9 @@
 package io.github.fpqc.doxa.pdf
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.geometry.Offset
-import io.github.fpqc.doxa.shared.pdf.launchSharedPdfDockGlide
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.runtime.getValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -15,10 +14,11 @@ class PdfDockMotionTest {
     @Test fun redirectStartsAtTheVisiblePositionAndOnlyTheLastTargetWins() = runTest {
         val clock = BroadcastFrameClock()
         val scope = CoroutineScope(coroutineContext + clock)
-        val glide = Animatable(Offset.Zero, Offset.VectorConverter)
-        var offset = Offset.Zero
+        val dock = PdfDockMotion(DockLocation.LEFT, Offset.Zero)
+        val offset by dock.offset
+        val glide = dock.glide
         fun settle(target: Offset) {
-            launchSharedPdfDockGlide(scope, glide, offset, target, { offset = it })
+            dock.settle(scope, DockLocation.LEFT, target)
             testScheduler.runCurrent()
         }
         fun frame(ms: Long) {
@@ -37,5 +37,40 @@ class PdfDockMotionTest {
         frame(490)
         assertEquals(Offset(0f, 100f), offset)
         assertEquals(Offset.Zero, glide.value)
+    }
+
+    @Test fun interruptedDragClearsPreviewWithoutMovingAnotherPane() = runTest {
+        val dock = PdfDockMotion(DockLocation.BOTTOM, Offset.Zero)
+        val peer = PdfDockMotion(DockLocation.BOTTOM, Offset.Zero)
+        dock.begin(Offset(400f, 500f))
+        dock.dragBy(Offset(0f, -450f), 1000f, 1000f, IntSize(200, 60))
+        assertEquals(DockLocation.TOP, dock.dropTarget())
+        assertEquals(DockLocation.BOTTOM, dock.location.value)
+        dock.settle(CoroutineScope(backgroundScope.coroutineContext + BroadcastFrameClock()), dock.location.value, Offset(0f, 920f))
+        dock.begin(Offset(300f, 500f))
+        assertEquals(null, dock.preview.value)
+        assertEquals(DockLocation.FLOATING, dock.dropTarget())
+        assertEquals(Offset.Zero, peer.offset.value)
+        assertEquals(false, peer.dragging.value)
+        testScheduler.runCurrent()
+        assertEquals(Offset(300f, 500f), dock.offset.value)
+    }
+
+    @Test fun textBottomGuardAndRestoredFloatingSentinel() {
+        val dock = PdfDockMotion(DockLocation.FLOATING, Offset.Zero)
+        assertEquals(DockLocation.BOTTOM, dock.location.value)
+        dock.begin(Offset(400f, 730f))
+        dock.dragBy(Offset.Zero, 1000f, 1000f, IntSize(200, 60))
+        assertEquals(DockLocation.BOTTOM, dock.dropTarget())
+        assertEquals(DockLocation.FLOATING, dock.dropTarget(760f))
+        assertEquals(DockLocation.BOTTOM, dock.dropTarget(720f))
+    }
+
+    @Test fun wheelUsesCurrentPaneWidthAndAvoidsItsNeighbor() {
+        fun place(width: Float) = PdfDockDrop(width, 960f, 64f, 880f, 80f, 160f, 20f, 944f, 8f)
+            .place(DockLocation.RIGHT, Offset(450f, 20f), IntSize(80, 160),
+                androidx.compose.ui.geometry.Rect(0f, 0f, width, 100f), false)
+        assertEquals(Offset(920f, 108f), place(1000f))
+        assertEquals(Offset(420f, 108f), place(500f))
     }
 }

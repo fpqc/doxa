@@ -47,7 +47,6 @@ import androidx.annotation.OptIn
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -327,13 +326,8 @@ import io.github.fpqc.doxa.shared.pdf.isPdfTextDockSideDocked
 import io.github.fpqc.doxa.shared.pdf.isPdfTextDockTopAnchored
 import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationDockSide
 import io.github.fpqc.doxa.shared.pdf.isSharedPdfAnnotationDockSticky
-import io.github.fpqc.doxa.shared.pdf.launchSharedPdfDockGlide
 import io.github.fpqc.doxa.shared.pdf.SharedPdfSideWheelWidth
 import io.github.fpqc.doxa.shared.pdf.SharedPdfSideWheelHeight
-import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfBarDropX
-import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfDockSnapLocation
-import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfSideWheelClearOfBarBand
-import io.github.fpqc.doxa.shared.pdf.resolveSharedPdfSideWheelDropY
 import io.github.fpqc.doxa.shared.pdf.sharedPdfSideWheelPopupSidePadPx
 import io.github.fpqc.doxa.shared.pdf.pdfTextDockKeyboardLiftPx
 import io.github.fpqc.doxa.shared.pdf.pdfTextDockRestingBottomPadding
@@ -896,7 +890,6 @@ private fun PdfViewerScreenContent(
     val bookId = surfaceState.bookId
     val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
     val view = surfaceState.view
-    var isDockDragging by surfaceState.isDockDragging
     var initialScrollDone by surfaceState.initialScrollDone
     val reflowBookId = surfaceState.reflowBookId
     val hasReflowFile = surfaceState.hasReflowFile
@@ -949,9 +942,6 @@ private fun PdfViewerScreenContent(
     var highlightColorPickerInitialSlot by surfaceState.highlightColorPickerInitialSlot
     var isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
     var showBubbleZoomDownloadDialog by surfaceState.showBubbleZoomDownloadDialog
-    var dockLocation by surfaceState.dockLocation
-    var dockOffset by surfaceState.dockOffset
-    var snapPreviewLocation by surfaceState.snapPreviewLocation
     var paginationDraggingOffset by surfaceState.paginationDraggingOffset
     var paginationDraggingSize by surfaceState.paginationDraggingSize
     var paginationDragPageHeight by surfaceState.paginationDragPageHeight
@@ -5262,7 +5252,6 @@ private fun PdfViewerDocumentSetup(
     val bookId = currentBookId ?: effectivePdfUri.toString().hashCode().toString()
     val activeDocumentRenderKey = currentBookId ?: effectivePdfUri.toString()
     val view = LocalView.current
-    var isDockDragging by remember { mutableStateOf(false) }
     var initialScrollDone by remember { mutableStateOf(false) }
 
     LaunchedEffect(
@@ -5548,29 +5537,18 @@ private fun PdfViewerDocumentSetup(
         }
     }
 
-    var dockLocation by remember { mutableStateOf(initialDockLocation) }
-    var dockOffset by remember { mutableStateOf(initialDockOffset) }
-    var snapPreviewLocation by remember { mutableStateOf<DockLocation?>(null) }
+    val annotationDock = remember { PdfDockMotion(initialDockLocation, initialDockOffset) }
+    val dockLocation by annotationDock.location
+    val isDockDragging by annotationDock.dragging
+    val snapPreviewLocation by annotationDock.preview
     var paginationDraggingOffset by remember { mutableStateOf(Offset.Zero) }
     var paginationDraggingSize by remember { mutableStateOf(Size.Zero) }
     var paginationDragPageHeight by remember { mutableFloatStateOf(0f) }
     var paginationOriginalRelSize by remember { mutableStateOf(Size.Zero) }
 
-    LaunchedEffect(Unit) {
-        if (dockLocation == DockLocation.FLOATING && dockOffset == Offset.Zero) {
-            dockLocation = DockLocation.BOTTOM
-        }
-    }
-
-    val (initialTextDockLocation, initialTextDockOffset) = remember(context) { loadTextDockState(context) }
-    var textDockLocation by remember { mutableStateOf(initialTextDockLocation) }
-    var textDockOffset by remember { mutableStateOf(initialTextDockOffset) }
-    var isTextDockDragging by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        if (textDockLocation == DockLocation.FLOATING && textDockOffset == Offset.Zero) {
-            textDockLocation = DockLocation.BOTTOM
-        }
+    val textDock = remember {
+        val (location, offset) = loadTextDockState(context)
+        PdfDockMotion(location, offset)
     }
 
     val window = (view.context as? Activity)?.window
@@ -6132,7 +6110,8 @@ private fun PdfViewerDocumentSetup(
     surfaceState.bookId = bookId
     surfaceState.activeDocumentRenderKey = activeDocumentRenderKey
     surfaceState.view = view
-    surfaceState.isDockDragging = pdfViewerMutableValue({ isDockDragging }, { isDockDragging = it })
+    surfaceState.annotationDock = annotationDock
+    surfaceState.textDock = textDock
     surfaceState.initialScrollDone = pdfViewerMutableValue({ initialScrollDone }, { initialScrollDone = it })
     surfaceState.reflowBookId = reflowBookId
     surfaceState.hasReflowFile = hasReflowFile
@@ -6198,12 +6177,6 @@ private fun PdfViewerDocumentSetup(
     surfaceState.highlightColorPickerInitialSlot = pdfViewerMutableValue({ highlightColorPickerInitialSlot }, { highlightColorPickerInitialSlot = it })
     surfaceState.isBubbleZoomModeActive = pdfViewerMutableValue({ isBubbleZoomModeActive }, { isBubbleZoomModeActive = it })
     surfaceState.showBubbleZoomDownloadDialog = pdfViewerMutableValue({ showBubbleZoomDownloadDialog }, { showBubbleZoomDownloadDialog = it })
-    surfaceState.dockLocation = pdfViewerMutableValue({ dockLocation }, { dockLocation = it })
-    surfaceState.dockOffset = pdfViewerMutableValue({ dockOffset }, { dockOffset = it })
-    surfaceState.textDockLocation = pdfViewerMutableValue({ textDockLocation }, { textDockLocation = it })
-    surfaceState.textDockOffset = pdfViewerMutableValue({ textDockOffset }, { textDockOffset = it })
-    surfaceState.isTextDockDragging = pdfViewerMutableValue({ isTextDockDragging }, { isTextDockDragging = it })
-    surfaceState.snapPreviewLocation = pdfViewerMutableValue({ snapPreviewLocation }, { snapPreviewLocation = it })
     surfaceState.paginationDraggingOffset = pdfViewerMutableValue({ paginationDraggingOffset }, { paginationDraggingOffset = it })
     surfaceState.paginationDraggingSize = pdfViewerMutableValue({ paginationDraggingSize }, { paginationDraggingSize = it })
     surfaceState.paginationDragPageHeight = pdfViewerMutableValue({ paginationDragPageHeight }, { paginationDragPageHeight = it })
@@ -6571,16 +6544,8 @@ private class PdfViewerSurfaceState {
     lateinit var backgroundIndexingProgress: PdfViewerMutableValue<Float>
     lateinit var smartSearchResult: PdfViewerMutableValue<SmartSearchResult?>
     lateinit var currentPdfSearchResult: PdfViewerMutableValue<SearchResult?>
-    lateinit var dockLocation: PdfViewerMutableValue<DockLocation>
-    lateinit var dockOffset: PdfViewerMutableValue<Offset>
-    lateinit var textDockLocation: PdfViewerMutableValue<DockLocation>
-    lateinit var textDockOffset: PdfViewerMutableValue<Offset>
-    lateinit var isTextDockDragging: PdfViewerMutableValue<Boolean>
-    // Settle glides for the draggable docks, shared across chrome functions
-    // so a landing bar can nudge a side-hugging wheel clear with the same
-    // glide instead of overlapping it.
-    val annotationDockGlide = Animatable(Offset.Zero, Offset.VectorConverter)
-    val textDockGlide = Animatable(Offset.Zero, Offset.VectorConverter)
+    lateinit var annotationDock: PdfDockMotion
+    lateinit var textDock: PdfDockMotion
     // Last measured root-space rects of both dock boxes (null while dragging
     // or before first layout): the overlap solver uses them so a dropped
     // dock never covers the other dock.
@@ -6595,9 +6560,7 @@ private class PdfViewerSurfaceState {
     var highlighterColor: Color by androidx.compose.runtime.mutableStateOf(Color.Unspecified)
     var highlighterRoundColor: Color by androidx.compose.runtime.mutableStateOf(Color.Unspecified)
     lateinit var annotationSettingsRepo: AnnotationSettingsRepository
-    lateinit var snapPreviewLocation: PdfViewerMutableValue<DockLocation?>
     var dockHeight: androidx.compose.ui.unit.Dp = 0.dp
-    lateinit var isDockDragging: PdfViewerMutableValue<Boolean>
     lateinit var isDockMinimized: PdfViewerMutableValue<Boolean>
     var dockPenColor: Color by androidx.compose.runtime.mutableStateOf(Color.Unspecified)
     var dockHighlighterColor: Color by androidx.compose.runtime.mutableStateOf(Color.Unspecified)
@@ -6893,8 +6856,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val drawingState = surfaceState.drawingState
     val persistInkAnnotationsNow = surfaceState.persistInkAnnotationsNow
     var selectedTextBoxId by surfaceState.selectedTextBoxId
-    val textDockLocationValue by surfaceState.textDockLocation
-    val isTextDockDraggingValue by surfaceState.isTextDockDragging
+    val textDockLocationValue by surfaceState.textDock.location
+    val isTextDockDraggingValue by surfaceState.textDock.dragging
     val displayPageRatios = surfaceState.displayPageRatios
     val onHighlightAdd = surfaceState.onHighlightAdd
     val onHighlightUpdate = surfaceState.onHighlightUpdate
@@ -7155,7 +7118,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                         // Mirrors shared shouldPadPdfVerticalContentBelowStatusBar.
                         val verticalShowBars by surfaceState.showBars
                         val verticalSystemUiMode by surfaceState.systemUiMode
-                        val dragDock by surfaceState.dockLocation
+                        val dragDock by surfaceState.annotationDock.location
                         val dragDockMinimized by surfaceState.isDockMinimized
                         val bottomToolbarEnabled by surfaceState.isBottomToolbarEnabled
                         val dragClearancePx = pdfDragClearancePx(
@@ -8907,13 +8870,13 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val showBottomBar = showStandardBars && isBottomToolbarEnabled
         var isHighlightingLoading by surfaceState.isHighlightingLoading
         val isOss = surfaceState.isOss
-        var dockLocation by surfaceState.dockLocation
-        var dockOffset by surfaceState.dockOffset
+        val dockLocation by surfaceState.annotationDock.location
+        val dockOffset by surfaceState.annotationDock.offset
         // Text dock placement (the text dock UI lives in PdfViewerChromeTts,
         // but overlap resolution needs its slot here when the pen dock lands).
-        var textDockLocation by surfaceState.textDockLocation
-        var textDockOffset by surfaceState.textDockOffset
-        var isTextDockDragging by surfaceState.isTextDockDragging
+        val textDockLocation by surfaceState.textDock.location
+        val textDockOffset by surfaceState.textDock.offset
+        val isTextDockDragging by surfaceState.textDock.dragging
         val highlighterPalette = surfaceState.highlighterPalette
         val penPalette = surfaceState.penPalette
         val activeToolThickness = surfaceState.activeToolThickness
@@ -8923,9 +8886,9 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val highlighterColor = surfaceState.highlighterColor
         val highlighterRoundColor = surfaceState.highlighterRoundColor
         val annotationSettingsRepo = surfaceState.annotationSettingsRepo
-        var snapPreviewLocation by surfaceState.snapPreviewLocation
+        val snapPreviewLocation by surfaceState.annotationDock.preview
         val dockHeight = surfaceState.dockHeight
-        var isDockDragging by surfaceState.isDockDragging
+        val isDockDragging by surfaceState.annotationDock.dragging
         var isDockMinimized by surfaceState.isDockMinimized
         val dockPenColor = surfaceState.dockPenColor
         val dockHighlighterColor = surfaceState.dockHighlighterColor
@@ -9131,8 +9094,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         // Settle glides + measured rects live on the surface state so the
         // text dock section (another chrome function) shares them: a landing
         // bar can nudge a side-hugging wheel clear with the same glide.
-        val annotationGlide = surfaceState.annotationDockGlide
-        val textGlide = surfaceState.textDockGlide
+        val annotationGlide = surfaceState.annotationDock.glide
         // Overlap gap between two docks (stacking / nudges).
         val dockOverlapGapPx = with(density) { 8.dp.toPx() }
         val annotationWheelWidthPx = with(density) { SharedPdfSideWheelWidth.toPx() }
@@ -9368,167 +9330,40 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                             }
                         }
                         .pointerInput(dockLocation, isDockMinimized) {
-                            // Settles the drop with a glide: eases from the
-                            // release point into the new slot.
-                            fun glideToDocked(docked: Offset) {
-                                val delta = dockOffset - docked
-                                dockOffset = docked
-                                coroutineScope.launch {
-                                    annotationGlide.stop()
-                                    annotationGlide.snapTo(delta)
-                                    annotationGlide.animateTo(
-                                        Offset.Zero,
-                                        tween(durationMillis = 300),
-                                    )
-                                }
-                            }
+                            val dock = surfaceState.annotationDock
                             fun settleTo(target: DockLocation) {
-                                isDockDragging = false
-                                dockLocation = target
-                                // Docked slot for the glide: full-width bars
-                                // pin to the edge, side wheels keep their
-                                // drop Y — slid above or below the text dock
-                                // when they would overlap it (same-side
-                                // stacking or a top/bottom text bar).
-                                val docked = when (target) {
-                                    DockLocation.TOP -> Offset(0f, 0f)
-                                    DockLocation.BOTTOM -> Offset(
-                                        0f,
-                                        boxMaxHeightFloat - dockHeightPx - annotationNavBottomPx,
-                                    )
-                                    DockLocation.LEFT, DockLocation.RIGHT -> {
-                                        val slotX = annotationSideSlotX(target)
-                                        Offset(
-                                            slotX,
-                                            resolveSharedPdfSideWheelDropY(
-                                                proposedY = dockOffset.y,
-                                                ownLeftPx = slotX,
-                                                ownWidthPx = annotationWheelWidthPx,
-                                                ownHeightPx = annotationWheelHeightPx,
-                                                edgeTopPx = annotationStatusTopPx,
-                                                edgeBottomPx = boxMaxHeightFloat - annotationNavBottomPx,
-                                                gapPx = dockOverlapGapPx,
-                                                other = surfaceState.textDockMeasuredRect,
-                                            ),
-                                        )
-                                    }
-                                    DockLocation.FLOATING -> Offset(
-                                        resolveSharedPdfBarDropX(
-                                            proposedX = dockOffset.x.coerceIn(0f, boxMaxWidthFloat - 100f),
-                                            ownTopPx = dockOffset.y,
-                                            ownWidthPx = size.width.toFloat(),
-                                            ownHeightPx = size.height.toFloat(),
-                                            rootWidthPx = boxMaxWidthFloat,
-                                            gapPx = dockOverlapGapPx,
-                                            sideWheel = surfaceState.textDockMeasuredRect
-                                                ?.takeIf {
-                                                    isPdfTextDockSideDocked(textDockLocation) &&
-                                                        !isTextDockDragging
-                                                },
-                                        ),
-                                        dockOffset.y.coerceIn(0f, boxMaxHeightFloat - dockHeightPx),
-                                    )
-                                }
-                                glideToDocked(docked)
-                                saveDockState(context, dockLocation, dockOffset)
-                                // A full-width bar cannot shift sideways, so
-                                // a side-hugging text wheel slides clear of
-                                // the landed bar instead (with a glide).
-                                if ((target == DockLocation.TOP || target == DockLocation.BOTTOM) &&
-                                    isPdfTextDockSideDocked(textDockLocation) && !isTextDockDragging
-                                ) {
-                                    val landedBarHeightPx = with(density) { dockHeight.toPx() }
-                                    val barFromY = if (target == DockLocation.TOP) {
-                                        0f
-                                    } else {
-                                        boxMaxHeightFloat - annotationNavBottomPx - landedBarHeightPx
-                                    }
-                                    val barToY = if (target == DockLocation.TOP) {
-                                        annotationStatusTopPx + landedBarHeightPx
-                                    } else {
-                                        boxMaxHeightFloat
-                                    }
-                                    val clearedY = resolveSharedPdfSideWheelClearOfBarBand(
-                                        wheelY = textDockOffset.y,
-                                        // Both wheels share the same geometry.
-                                        wheelHeightPx = annotationWheelHeightPx,
-                                        edgeTopPx = annotationStatusTopPx,
-                                        edgeBottomPx = boxMaxHeightFloat - annotationNavBottomPx,
-                                        gapPx = dockOverlapGapPx,
-                                        barFromYPx = barFromY,
-                                        barToYPx = barToY,
-                                    )
-                                    if (clearedY != textDockOffset.y) {
-                                        launchSharedPdfDockGlide(
-                                            scope = coroutineScope,
-                                            glide = textGlide,
-                                            current = textDockOffset,
-                                            docked = Offset(
-                                                annotationSideSlotX(textDockLocation),
-                                                clearedY,
-                                            ),
-                                            setOffset = { textDockOffset = it },
-                                        )
-                                        saveTextDockState(context, textDockLocation, textDockOffset)
-                                    }
+                                val bottomY = boxMaxHeightFloat - dockHeightPx - annotationNavBottomPx
+                                val drop = PdfDockDrop(
+                                    boxMaxWidthFloat, boxMaxHeightFloat, dockHeightPx, bottomY,
+                                    annotationWheelWidthPx, annotationWheelHeightPx, annotationStatusTopPx,
+                                    boxMaxHeightFloat - annotationNavBottomPx, dockOverlapGapPx,
+                                )
+                                val landed = drop.place(
+                                    target, dockOffset, size, surfaceState.textDockMeasuredRect,
+                                    isPdfTextDockSideDocked(textDockLocation) && !isTextDockDragging,
+                                )
+                                dock.settle(coroutineScope, target, landed)
+                                saveDockState(context, target, landed)
+                                if (drop.clearWheel(target, surfaceState.textDock, annotationStatusTopPx,
+                                        boxMaxHeightFloat - annotationNavBottomPx - dockHeightPx, coroutineScope)) {
+                                    saveTextDockState(context, textDockLocation, textDockOffset)
                                 }
                             }
                             val onDragStart: (Offset) -> Unit = {
-                                isDockDragging = true
-                                coroutineScope.launch { annotationGlide.stop() }
-
                                 val startX = (boxMaxWidthFloat / 2) - (size.width / 2)
-
-                                if (dockLocation == DockLocation.BOTTOM) {
-                                    dockOffset = Offset(
-                                        startX, boxMaxHeightFloat - dockHeightPx - 50f
-                                    )
-                                } else if (dockLocation == DockLocation.TOP) {
-                                    dockOffset = Offset(startX, 50f)
-                                } else if (dockLocation == DockLocation.LEFT ||
-                                    dockLocation == DockLocation.RIGHT
-                                ) {
-                                    // Stay where the wheel sits (free Y
-                                    // slide), just re-pin X to the edge.
-                                    dockOffset = Offset(
-                                        annotationSideSlotX(dockLocation),
-                                        dockOffset.y,
-                                    )
-                                }
+                                dock.begin(when (dockLocation) {
+                                    DockLocation.BOTTOM -> Offset(startX, boxMaxHeightFloat - dockHeightPx - 50f)
+                                    DockLocation.TOP -> Offset(startX, 50f)
+                                    DockLocation.LEFT, DockLocation.RIGHT -> Offset(annotationSideSlotX(dockLocation), dockOffset.y)
+                                    DockLocation.FLOATING -> dockOffset
+                                })
                             }
-
-                            val onDrag: (
-                                PointerInputChange, Offset
-                            ) -> Unit = { change, dragAmount ->
+                            val onDrag: (PointerInputChange, Offset) -> Unit = { change, amount ->
                                 change.consume()
-                                dockOffset += dragAmount
-
-                                // Contact-based: snaps to the edge the dock
-                                // touches most (a wide bar in the corner snaps
-                                // to the bottom, not the side).
-                                snapPreviewLocation = resolveSharedPdfDockSnapLocation(
-                                    dockOffsetX = dockOffset.x,
-                                    dockOffsetY = dockOffset.y,
-                                    boxWidthPx = boxMaxWidthFloat,
-                                    boxHeightPx = boxMaxHeightFloat,
-                                    dockWidthPx = size.width.toFloat(),
-                                    dockHeightPx = size.height.toFloat(),
-                                )
+                                dock.dragBy(amount, boxMaxWidthFloat, boxMaxHeightFloat, size)
                             }
-
-                            val onDragEnd: () -> Unit = {
-                                val preview = snapPreviewLocation
-                                snapPreviewLocation = null
-                                // No edge touched: the bar floats free.
-                                settleTo(preview ?: DockLocation.FLOATING)
-                            }
-
-                            val onDragCancel: () -> Unit = {
-                                // Settle in place so a cancelled drag never
-                                // jumps.
-                                snapPreviewLocation = null
-                                settleTo(dockLocation)
-                            }
+                            val onDragEnd: () -> Unit = { settleTo(dock.dropTarget()) }
+                            val onDragCancel: () -> Unit = { settleTo(dockLocation) }
 
                             if (dockLocation == DockLocation.FLOATING) {
                                 detectDragGestures(
@@ -9808,15 +9643,15 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val showStandardBars = showBars && !isEditMode
         val showBottomBar = showStandardBars && isBottomToolbarEnabled
         var isAutoPagingForTts by surfaceState.isAutoPagingForTts
-        var dockLocation by surfaceState.dockLocation
-        val isDockDragging by surfaceState.isDockDragging
+        val dockLocation by surfaceState.annotationDock.location
+        val isDockDragging by surfaceState.annotationDock.dragging
         // Pen dock offset (the pen dock UI lives in
         // PdfViewerChromeBottomAndEditing, but overlap resolution needs its
         // slot here when the text bar lands).
-        var dockOffset by surfaceState.dockOffset
-        var textDockLocation by surfaceState.textDockLocation
-        var textDockOffset by surfaceState.textDockOffset
-        var isTextDockDragging by surfaceState.isTextDockDragging
+        val dockOffset by surfaceState.annotationDock.offset
+        val textDockLocation by surfaceState.textDock.location
+        val textDockOffset by surfaceState.textDock.offset
+        val isTextDockDragging by surfaceState.textDock.dragging
         val statusBarHeightDp = surfaceState.statusBarHeightDp.value
         val highlighterPalette = surfaceState.highlighterPalette
         val penPalette = surfaceState.penPalette
@@ -9897,7 +9732,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val popupsBelowBar = isPdfTextDockTopAnchored(textDockLocation, isTextDockDragging)
         val isTextStickyBottom = textDockLocation == DockLocation.BOTTOM && !isTextDockDragging
         val isTextFloating = isTextDockDragging || textDockLocation == DockLocation.FLOATING
-        var textSnapPreview by remember { mutableStateOf<DockLocation?>(null) }
+        val textSnapPreview by surfaceState.textDock.preview
         val textWheelWidthPx = with(density) { SharedPdfSideWheelWidth.toPx() }
         val textWheelHeightPx = with(density) { SharedPdfSideWheelHeight.toPx() }
         val textStatusTopPx = with(density) {
@@ -10093,7 +9928,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             // Settle glide applied under the live drag offset: the dock
             // eases into its slot instead of jumping (shared on the surface
             // state so the pen dock section can nudge this wheel clear).
-            val textGlide = surfaceState.textDockGlide
+            val textGlide = surfaceState.textDock.glide
             val textGlideModifier =
                 if (isTextDockDragging) {
                     Modifier
@@ -10157,194 +9992,49 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             // dock / page content and must stay touch-transparent, otherwise
             // taps on controls beneath (e.g. the pen dock's close button) die here.
             val textDockDragGesture = Modifier.pointerInput(textDockLocation) {
+                        val dock = surfaceState.textDock
                         val onDragStart: (Offset) -> Unit = {
-                            isTextDockDragging = true
-                            coroutineScope.launch { textGlide.stop() }
-
-                            val measured = textDockMeasuredOffset
-                            if (measured != null) {
-                                textDockOffset = measured
-                            } else {
-                                val startX = (boxMaxWidthFloat / 2) - (size.width / 2)
-
-                                if (textDockLocation == DockLocation.BOTTOM) {
-                                    textDockOffset = Offset(
-                                        startX, boxMaxHeightFloat - textDockHeightPx - 50f
-                                    )
-                                } else if (textDockLocation == DockLocation.TOP) {
-                                    textDockOffset = Offset(startX, 50f)
-                                } else if (textDockLocation == DockLocation.LEFT ||
-                                    textDockLocation == DockLocation.RIGHT
-                                ) {
-                                    // Stay where the wheel sits (free Y
-                                    // slide), just re-pin X to the edge.
-                                    textDockOffset = Offset(
-                                        textSideSlotX(textDockLocation),
-                                        textDockOffset.y,
-                                    )
-                                }
-                            }
-                        }
-
-                        // Shared drop decision so the snap preview always
-                        // shows where the drop will land.
-                        fun decideTextDock(preview: DockLocation?, y: Float): DockLocation {
-                            val bottomSnapThreshold = boxMaxHeightFloat -
-                                navBarHeight.toFloat() -
-                                with(currentDensity) { bottomPadding.toPx() } -
-                                textDockHeightPx -
-                                with(currentDensity) { 24.dp.toPx() }
-                            return when {
-                                preview == DockLocation.LEFT || preview == DockLocation.RIGHT -> preview!!
-                                y < 150f -> DockLocation.TOP
-                                y > bottomSnapThreshold -> DockLocation.BOTTOM
-                                else -> DockLocation.FLOATING
-                            }
-                        }
-                        // Settles the drop with a glide: eases from the
-                        // release point into the new slot.
-                        fun glideTextToDocked(docked: Offset) {
-                            val delta = textDockOffset - docked
-                            textDockOffset = docked
-                            coroutineScope.launch {
-                                textGlide.stop()
-                                textGlide.snapTo(delta)
-                                textGlide.animateTo(
-                                    Offset.Zero,
-                                    tween(durationMillis = 300),
-                                )
-                            }
+                            val startX = (boxMaxWidthFloat / 2) - (size.width / 2)
+                            dock.begin(textDockMeasuredOffset ?: when (textDockLocation) {
+                                DockLocation.BOTTOM -> Offset(startX, boxMaxHeightFloat - textDockHeightPx - 50f)
+                                DockLocation.TOP -> Offset(startX, 50f)
+                                DockLocation.LEFT, DockLocation.RIGHT -> Offset(textSideSlotX(textDockLocation), textDockOffset.y)
+                                DockLocation.FLOATING -> textDockOffset
+                            })
                         }
                         fun settleTextTo(target: DockLocation) {
-                            isTextDockDragging = false
-                            textDockLocation = target
-                            // Side wheels keep their drop Y — slid above or
-                            // below the pen dock when they would overlap it
-                            // (same-side stacking or a top/bottom pen bar).
-                            val docked = when (target) {
-                                DockLocation.TOP -> Offset(0f, 0f)
-                                DockLocation.BOTTOM -> Offset(
-                                    0f,
-                                    boxMaxHeightFloat - textDockHeightPx -
-                                        with(currentDensity) { bottomPadding.toPx() } -
-                                        navBarHeight.toFloat(),
-                                )
-                                DockLocation.LEFT, DockLocation.RIGHT -> {
-                                    val slotX = textSideSlotX(target)
-                                    Offset(
-                                        slotX,
-                                        resolveSharedPdfSideWheelDropY(
-                                            proposedY = textDockOffset.y,
-                                            ownLeftPx = slotX,
-                                            ownWidthPx = textWheelWidthPx,
-                                            ownHeightPx = textWheelHeightPx,
-                                            edgeTopPx = textStatusTopPx,
-                                            edgeBottomPx = boxMaxHeightFloat - textNavBottomPx,
-                                            gapPx = textDockOverlapGapPx,
-                                            other = surfaceState.annotationDockMeasuredRect,
-                                        ),
-                                    )
-                                }
-                                DockLocation.FLOATING -> Offset(
-                                    resolveSharedPdfBarDropX(
-                                        proposedX = textDockOffset.x.coerceIn(0f, boxMaxWidthFloat - 100f),
-                                        ownTopPx = textDockOffset.y,
-                                        ownWidthPx = size.width.toFloat(),
-                                        ownHeightPx = size.height.toFloat(),
-                                        rootWidthPx = boxMaxWidthFloat,
-                                        gapPx = textDockOverlapGapPx,
-                                        sideWheel = surfaceState.annotationDockMeasuredRect
-                                            ?.takeIf {
-                                                isSharedPdfAnnotationDockSide(dockLocation) &&
-                                                    !isDockDragging
-                                            },
-                                    ),
-                                    textDockOffset.y.coerceIn(0f, boxMaxHeightFloat - textDockHeightPx),
-                                )
-                            }
-                            glideTextToDocked(docked)
-                            saveTextDockState(context, textDockLocation, textDockOffset)
-                            // A full-width bar cannot shift sideways, so a
-                            // side-hugging pen wheel slides clear of the
-                            // landed bar instead (with a glide).
-                            if ((target == DockLocation.TOP || target == DockLocation.BOTTOM) &&
-                                isSharedPdfAnnotationDockSide(dockLocation) && !isDockDragging
-                            ) {
-                                val topPadPx = with(currentDensity) { topPadding.toPx() }
-                                val bottomPadPx = with(currentDensity) { bottomPadding.toPx() }
-                                val barFromY = if (target == DockLocation.TOP) {
-                                    0f
-                                } else {
-                                    boxMaxHeightFloat - navBarHeight.toFloat() - bottomPadPx - textDockHeightPx
-                                }
-                                val barToY = if (target == DockLocation.TOP) {
-                                    topPadPx + textDockHeightPx
-                                } else {
-                                    boxMaxHeightFloat
-                                }
-                                val clearedY = resolveSharedPdfSideWheelClearOfBarBand(
-                                    wheelY = dockOffset.y,
-                                    // Both wheels share the same geometry.
-                                    wheelHeightPx = textWheelHeightPx,
-                                    edgeTopPx = textStatusTopPx,
-                                    edgeBottomPx = boxMaxHeightFloat - textNavBottomPx,
-                                    gapPx = textDockOverlapGapPx,
-                                    barFromYPx = barFromY,
-                                    barToYPx = barToY,
-                                )
-                                if (clearedY != dockOffset.y) {
-                                    launchSharedPdfDockGlide(
-                                        scope = coroutineScope,
-                                        glide = surfaceState.annotationDockGlide,
-                                        current = dockOffset,
-                                        docked = Offset(
-                                            textSideSlotX(dockLocation),
-                                            clearedY,
-                                        ),
-                                        setOffset = { dockOffset = it },
-                                    )
-                                    saveDockState(context, dockLocation, dockOffset)
-                                }
-                            }
-                        }
-
-                        val onDrag: (
-                            PointerInputChange, Offset
-                        ) -> Unit = { change, dragAmount ->
-                            change.consume()
-                            textDockOffset += dragAmount
-                            // Contact-based preview: the edge the bar
-                            // touches most.
-                            textSnapPreview = resolveSharedPdfDockSnapLocation(
-                                dockOffsetX = textDockOffset.x,
-                                dockOffsetY = textDockOffset.y,
-                                boxWidthPx = boxMaxWidthFloat,
-                                boxHeightPx = boxMaxHeightFloat,
-                                dockWidthPx = size.width.toFloat(),
-                                dockHeightPx = size.height.toFloat(),
+                            val bottomPadPx = with(currentDensity) { bottomPadding.toPx() }
+                            val bottomY = boxMaxHeightFloat - textDockHeightPx - bottomPadPx - navBarHeight.toFloat()
+                            val drop = PdfDockDrop(
+                                boxMaxWidthFloat, boxMaxHeightFloat, textDockHeightPx, bottomY,
+                                textWheelWidthPx, textWheelHeightPx, textStatusTopPx,
+                                boxMaxHeightFloat - textNavBottomPx, textDockOverlapGapPx,
                             )
-                        }
-
-                        val onDragEnd: () -> Unit = {
-                            val preview = textSnapPreview
-                            textSnapPreview = null
-                            // No edge touched: the bar floats free (the
-                            // shared decision keeps the top threshold and
-                            // the bottom band guarding the pen dock).
-                            val target = if (preview != null) {
-                                decideTextDock(preview, textDockOffset.y)
-                            } else {
-                                DockLocation.FLOATING
+                            val landed = drop.place(
+                                target, textDockOffset, size, surfaceState.annotationDockMeasuredRect,
+                                isSharedPdfAnnotationDockSide(dockLocation) && !isDockDragging,
+                            )
+                            dock.settle(coroutineScope, target, landed)
+                            saveTextDockState(context, target, landed)
+                            if (drop.clearWheel(
+                                    target, surfaceState.annotationDock, with(currentDensity) { topPadding.toPx() },
+                                    boxMaxHeightFloat - navBarHeight.toFloat() - bottomPadPx - textDockHeightPx,
+                                    coroutineScope,
+                                )) {
+                                saveDockState(context, dockLocation, dockOffset)
                             }
-                            settleTextTo(target)
                         }
-
-                        val onDragCancel: () -> Unit = {
-                            // Settle in place so a cancelled drag never
-                            // jumps.
-                            textSnapPreview = null
-                            settleTextTo(textDockLocation)
+                        val onDrag: (PointerInputChange, Offset) -> Unit = { change, amount ->
+                            change.consume()
+                            dock.dragBy(amount, boxMaxWidthFloat, boxMaxHeightFloat, size)
                         }
+                        val onDragEnd: () -> Unit = {
+                            val threshold = boxMaxHeightFloat - navBarHeight.toFloat() -
+                                with(currentDensity) { bottomPadding.toPx() } - textDockHeightPx -
+                                with(currentDensity) { 24.dp.toPx() }
+                            settleTextTo(dock.dropTarget(threshold))
+                        }
+                        val onDragCancel: () -> Unit = { settleTextTo(textDockLocation) }
 
                         if (textDockLocation == DockLocation.FLOATING) {
                             detectDragGestures(

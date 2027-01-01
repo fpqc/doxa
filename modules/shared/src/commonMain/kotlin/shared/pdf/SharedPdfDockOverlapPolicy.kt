@@ -1,12 +1,6 @@
 package io.github.fpqc.doxa.shared.pdf
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector2D
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
 /**
  * No-overlap placement for the PDF annotation + text docks.
@@ -146,30 +140,4 @@ fun resolveSharedPdfSideWheelClearOfBarBand(
         edgeBottomPx,
     )
     return if (clears(fallback)) fallback else preferred
-}
-
-/** Convenience: rect from a root-space top-left plus pixel size. */
-fun sharedPdfDockRect(offset: Offset, widthPx: Float, heightPx: Float): Rect =
-    Rect(offset.x, offset.y, offset.x + widthPx, offset.y + heightPx)
-
-/**
- * Settle glide shared by both docks: records [docked] as the stored offset
- * and eases the visuals there from the live position ([current] plus any
- * in-flight glide), so drops — and nudges of the other dock — never jump.
- */
-fun launchSharedPdfDockGlide(
-    scope: CoroutineScope,
-    glide: Animatable<Offset, AnimationVector2D>,
-    current: Offset,
-    docked: Offset,
-    setOffset: (Offset) -> Unit,
-    durationMillis: Int = 300,
-) {
-    val delta = (current + glide.value) - docked
-    setOffset(docked)
-    scope.launch {
-        glide.stop()
-        glide.snapTo(delta)
-        glide.animateTo(Offset.Zero, tween(durationMillis = durationMillis))
-    }
 }
