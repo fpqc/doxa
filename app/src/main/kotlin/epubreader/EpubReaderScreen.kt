@@ -95,6 +95,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -3141,6 +3142,8 @@ internal fun EpubReaderHost(
 
                 when (currentRenderMode) {
                     RenderMode.VERTICAL_SCROLL -> {
+                        val bookmarkScope = key(annotations, paginator) { rememberCoroutineScope() }
+                        val additions = remember(annotations, paginator) { VerticalBookmarkAdds(annotations) }
                         val currentNativeLocator = currentNativeVerticalLocator()
                         val bookmarkedOnPage = remember(
                             currentNativeLocator,
@@ -3177,7 +3180,7 @@ internal fun EpubReaderHost(
                         isBookmarked = bookmarkedOnPage != null
                         onBookmarkClick = {
                             if (bookmarkedOnPage != null) {
-                                updateBookmarks(bookmarks - bookmarkedOnPage)
+                                updateBookmarks(annotations.bookmarks.filterNotTo(linkedSetOf()) { it.locationKey == bookmarkedOnPage.locationKey })
                                 bookmarkChapterPages = bookmarkChapterPages - bookmarkedOnPage.locationKey
                                 bookmarkLocatorMap = bookmarkLocatorMap - bookmarkedOnPage.locationKey
                                 Timber.d("Native vertical click: Removing bookmark: $bookmarkedOnPage")
@@ -3185,12 +3188,12 @@ internal fun EpubReaderHost(
                                 val bookPaginator = paginator as? BookPaginator
                                 val locator = currentNativeVerticalLocator()
                                 if (locator != null && bookPaginator != null) {
-                                    scope.launch {
-                                        val cfi = locatorConverter.getCfiFromLocator(epubBook, locator)
-                                        val newBookmark = bookmarkPage(
-                                            bookPaginator, locator.chapterIndex, nativeVerticalCurrentPage
-                                        ).vertical(locator, cfi)
-                                        updateBookmarks(bookmarks + newBookmark)
+                                    val page = nativeVerticalLocation?.compatPageIndex ?: nativeVerticalCurrentPage
+                                    val tapped = bookmarkPage(bookPaginator, locator.chapterIndex, page)
+                                    bookmarkScope.launch {
+                                        val newBookmark = additions.add(locator, tapped) {
+                                            locatorConverter.getCfiFromLocator(epubBook, it)
+                                        } ?: return@launch
                                         newBookmark.pageInChapter?.let { bookmarkChapterPages += newBookmark.locationKey to (it - 1) }
                                         bookmarkLocatorMap = bookmarkLocatorMap + (newBookmark.locationKey to locator)
                                         Timber.d("Native vertical click: Adding bookmark: $newBookmark")
