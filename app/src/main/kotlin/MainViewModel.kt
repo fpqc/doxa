@@ -340,52 +340,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (_: IllegalArgumentException) {
                 RenderMode.VERTICAL_SCROLL
             },
-            libraryState = LibraryState(
-                sortOrder = try {
-                    val savedSortOrderName = prefs.getString(
-                        KEY_SORT_ORDER, SortOrder.RECENT.name
-                    )
-                    when (savedSortOrderName) {
-                        null -> SortOrder.RECENT
-                        else -> SortOrder.valueOf(savedSortOrderName)
-                    }
-                } catch (_: IllegalArgumentException) {
-                    SortOrder.RECENT
-                },
-                filters = LibraryFilters(
-                    fileTypes = prefs.getStringSet(KEY_FILTER_FILE_TYPES, emptySet())?.mapNotNull {
-                        runCatching { FileType.valueOf(it) }.getOrNull()
-                    }?.filterTo(mutableSetOf()) { it in ANDROID_READABLE_FILE_TYPES } ?: emptySet(),
-                    sourceFolders = prefs.getStringSet(KEY_FILTER_FOLDERS, emptySet()) ?: emptySet(),
-                    readStatus = runCatching {
-                        ReadStatusFilter.valueOf(prefs.getString(KEY_FILTER_READ_STATUS, ReadStatusFilter.ALL.name) ?: ReadStatusFilter.ALL.name)
-                    }.getOrDefault(ReadStatusFilter.ALL),
-                    tagIds = prefs.getStringSet(KEY_FILTER_TAG_IDS, emptySet()) ?: emptySet(),
-                ),
-                libraryPage = prefs.getInt(
-                    KEY_LIBRARY_SCREEN_START_PAGE,
-                    0,
-                ).coerceIn(0, if (BuildConfig.IS_OFFLINE) 2 else 3),
-                searchInsideFiles = prefs.getBoolean(KEY_SEARCH_INSIDE_FILES, false),
-            ),
-            shelfState = AppShelfState(
-                // Library Beta navigates shelves inside its own section, so a shelf id
-                // persisted by a release that still had the standalone Library screen
-                // must not be restored — there is no longer a screen to restore it into.
-                viewingShelfId = null,
-                isAddingBooks = prefs.getBoolean(KEY_LAST_ADDING_BOOKS_TO_SHELF, false),
-                addBooksSource = try {
-                    val savedSourceName = prefs.getString(
-                        KEY_ADD_BOOKS_SOURCE, AddBooksSource.UNSHELVED.name
-                    )
-                    AddBooksSource.valueOf(savedSourceName ?: AddBooksSource.UNSHELVED.name)
-                } catch (_: IllegalArgumentException) {
-                    AddBooksSource.UNSHELVED
-                },
-            ),
-            mainScreenStartPage = prefs.getInt(KEY_MAIN_SCREEN_START_PAGE, 0).coerceIn(0, 2),
-            unifiedLibrarySection = prefs.getInt(KEY_UNIFIED_LIBRARY_SECTION, 0)
-                .coerceIn(0, io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection.MAX_PERSISTED_VALUE),
+            libraryState = prefs.readLibraryState(),
+            shelfState = prefs.readLibraryShelfState(),
+            mainScreenStartPage = prefs.readMainPage(),
+            unifiedLibrarySection = prefs.readLibrarySection(),
             libraryLayout = prefs.readLibraryLayout(),
             unifiedShelfListView = prefs.getBoolean(KEY_UNIFIED_LIBRARY_SHELF_LIST_VIEW, true),
             pdfSplitWorkspace = restoredPdfSplitWorkspace,
@@ -2234,13 +2192,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         )
         _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.FiltersChanged(sanitizedFilters)) }
 
-        prefs.edit {
-            putStringSet(KEY_FILTER_FILE_TYPES, sanitizedFilters.fileTypes.map { it.name }.toSet())
-            putStringSet(KEY_FILTER_FOLDERS, sanitizedFilters.sourceFolders)
-            putString(KEY_FILTER_READ_STATUS, sanitizedFilters.readStatus.name)
-            putStringSet(KEY_FILTER_TAG_IDS, sanitizedFilters.tagIds)
-        }
-
+        prefs.saveLibraryFilters(sanitizedFilters)
         Timber.d("Library filters updated and persisted: $sanitizedFilters")
     }
 
@@ -3228,7 +3180,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setSortOrder(sortOrder: SortOrder) {
         _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.SortChanged(sortOrder)) }
-        prefs.edit { putString(KEY_SORT_ORDER, sortOrder.name) }
+        prefs.saveSortOrder(sortOrder)
     }
 
     fun bannerMessageShown() {
@@ -4614,7 +4566,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setLibraryScreenPage(page: Int) {
-        val maxLibraryPage = if (BuildConfig.IS_OFFLINE) 2 else 3
+        val maxLibraryPage = maxLibraryPageIndex()
         val sanitizedPage = page.coerceIn(0, maxLibraryPage)
         if (_internalState.value.libraryScreenStartPage == sanitizedPage) return
         _internalState.update {
@@ -4628,7 +4580,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setUnifiedLibrarySection(section: Int) {
-        val sanitizedSection = section.coerceIn(0, io.github.fpqc.doxa.shared.ui.MobileUnifiedLibrarySection.MAX_PERSISTED_VALUE)
+        val sanitizedSection = section.coerceIn(0, maxLibrarySectionIndex())
         if (_internalState.value.unifiedLibrarySection == sanitizedSection) return
         _internalState.update { it.copy(unifiedLibrarySection = sanitizedSection) }
         persistLibraryLandingState()
@@ -4948,23 +4900,11 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         _internalState.update {
             it.copy(shelfState = it.shelfState.reduce(AppShelfAction.AddBooksSourceChanged(source)))
         }
-        prefs.edit { putString(KEY_ADD_BOOKS_SOURCE, source.name) }
+        prefs.saveAddBooksSource(source)
     }
 
-    private fun persistLibraryLandingState() {
-        val state = _internalState.value
-        val resolvedUiState = uiState.value
-        prefs.edit {
-            putInt(KEY_MAIN_SCREEN_START_PAGE, state.mainScreenStartPage)
-            putInt(KEY_LIBRARY_SCREEN_START_PAGE, state.libraryScreenStartPage)
-            putInt(KEY_UNIFIED_LIBRARY_SECTION, state.unifiedLibrarySection)
-            putString(KEY_LIBRARY_LAYOUT, state.libraryLayout.name)
-            putBoolean(KEY_UNIFIED_LIBRARY_SHELF_LIST_VIEW, state.unifiedShelfListView)
-            putBoolean(KEY_SEARCH_INSIDE_FILES, state.libraryState.searchInsideFiles)
-            putString(KEY_LAST_VIEWING_SHELF_ID, resolvedUiState.viewingShelfId)
-            putBoolean(KEY_LAST_ADDING_BOOKS_TO_SHELF, resolvedUiState.isAddingBooksToShelf)
-        }
-    }
+    private fun persistLibraryLandingState() =
+        prefs.saveLibraryLanding(_internalState.value, uiState.value)
 
     fun toggleBookSelectionForAdding(bookId: String) {
         _internalState.update { state ->
@@ -5477,12 +5417,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     companion object {
-        private const val KEY_SORT_ORDER = "sort_order"
         internal const val KEY_SHELVES = "shelf_names"
         internal const val KEY_SHELF_CONTENT_PREFIX = "shelf_content_"
         internal const val KEY_SHELF_TIMESTAMP_PREFIX = "shelf_timestamp_"
         internal const val KEY_SHELF_DELETED_PREFIX = "shelf_deleted_"
-        private const val KEY_ADD_BOOKS_SOURCE = "add_books_source"
         private const val KEY_APP_OPEN_COUNT = "app_open_count"
         internal const val KEY_SYNCED_FOLDER_URI = "synced_folder_uri"
         internal const val KEY_LAST_FOLDER_SCAN_TIME = "last_folder_scan_time"

@@ -985,6 +985,22 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `older library choices restore safely without reopening the standalone shelf`() {
+        every { mockPrefs.getString("sort_order", any()) } returns "RETIRED"
+        every { mockPrefs.getString(KEY_FILTER_READ_STATUS, any()) } returns "RETIRED"
+        every { mockPrefs.getString("add_books_source", any()) } returns "RETIRED"
+        every { mockPrefs.getString(KEY_LAST_VIEWING_SHELF_ID, any()) } returns "old"
+        every { mockPrefs.getInt(KEY_LIBRARY_SCREEN_START_PAGE, 0) } returns Int.MAX_VALUE
+        val library = mockPrefs.readLibraryState()
+        assertEquals(SortOrder.RECENT, library.sortOrder)
+        assertEquals(ReadStatusFilter.ALL, library.filters.readStatus)
+        assertEquals(if (BuildConfig.IS_OFFLINE) 2 else 3, library.libraryPage)
+        val shelf = mockPrefs.readLibraryShelfState()
+        assertEquals(null, shelf.viewingShelfId)
+        assertEquals(AddBooksSource.UNSHELVED, shelf.addBooksSource)
+    }
+
+    @Test
     fun `listen unified library section survives restore without clamping to catalogs`() = runTest(testDispatcher) {
         every { mockPrefs.getInt(KEY_UNIFIED_LIBRARY_SECTION, 0) } returns 4
 
