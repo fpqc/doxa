@@ -40,10 +40,8 @@ class RecompositionPolicyTest {
             .substringAfter("val settingsModel = remember(")
             .substringBefore(") {")
         for (key in listOf(
-            "uiState",
-            "hideReaderAi",
-            "fpsOverlayEnabled",
-            "debugMarketingThemeEnabled",
+            "hubInput",
+            "modeLocked",
             "settingsItemValues",
         )) {
             assertTrue("settings model remember keys are missing $key", modelKeys.contains(key))
@@ -78,7 +76,7 @@ class RecompositionPolicyTest {
 
     @Test
     fun `reader controls meet minimum hit targets`() {
-        val controls = readMain("epubreader/EpubReaderControls.kt")
+        val controls = readMain("epubreader/EpubReaderControls.kt") + readMain("epubreader/SpeechOverlay.kt")
         val settings = readMain("epubreader/EpubReaderSettings.kt")
         assertFalse(controls.contains("size(32.dp)"))
         assertFalse(settings.contains("size(32.dp)"))

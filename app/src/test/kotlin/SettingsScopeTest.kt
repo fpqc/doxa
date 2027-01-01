@@ -11,6 +11,19 @@ import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsScopeTest {
+    @Test fun launchingTheTexturePickerKeepsTheCurrentThemeUntilImportCompletes() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        var launched = 0
+        val textures = androidx.compose.runtime.mutableStateOf(emptyList<String>())
+        val defaults = SettingsDefaults(context, textures) { launched++ }
+        val current = defaults.pdf
+        assertSame(current, defaults.importTexture(current))
+        assertEquals(1, launched)
+        assertTrue(defaults.textures.isEmpty())
+        textures.value = listOf("new")
+        assertEquals(listOf("new"), defaults.textures)
+    }
+
     @Test fun pdfDirectionSurvivesReloadWithoutOverwritingNewReaderPreferences() {
         val context: Context = RuntimeEnvironment.getApplication()
         saveEpubRightToLeftPagination(context, false)

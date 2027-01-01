@@ -12,6 +12,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AndroidSettingsHubModelsTest {
+    @Test fun unrelatedReaderUpdatesDoNotChangeTheHubInput() {
+        val initial = ReaderScreenState()
+        val input = androidSettingsHubInput(initial)
+        assertEquals(input, androidSettingsHubInput(initial.copy(isLoading = true, readerOpenId = 11)))
+        assertFalse(input == androidSettingsHubInput(initial.copy(tabState = AppTabState(isEnabled = false))))
+    }
+
+    @Test fun backClearsSearchBeforePoppingTheSettingsPage() {
+        val nav = SettingsNavigation(false)
+        nav.settingsDestination = SharedSettingsDestination.APP_COLORS
+        nav.query = "test"
+        nav.back { error("left settings") }
+        assertEquals("", nav.query)
+        assertEquals(SharedSettingsDestination.APP_COLORS, nav.settingsDestination)
+        nav.back { error("left settings") }
+        assertFalse(nav.settingsDestination == SharedSettingsDestination.APP_COLORS)
+    }
+
 
     @Test
     fun `offline android settings hide network backed sections`() {
