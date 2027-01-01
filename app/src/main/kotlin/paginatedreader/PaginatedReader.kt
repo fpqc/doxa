@@ -456,6 +456,7 @@ internal fun PaginatedReaderScreen(
 
         val coroutineScope = rememberCoroutineScope()
         val context = LocalContext.current
+        val fonts = rememberReaderBookFonts(book, bookId, textConstraints)
         val mathMLRenderer = remember { MathMLRenderer(context.applicationContext) }
 
         DisposableEffect(Unit) {
@@ -494,38 +495,6 @@ internal fun PaginatedReaderScreen(
             debouncedBookReplacementSignature,
             debouncedBookReplacementFileId
         ) {
-        val userAgentStylesheet = UserAgentStylesheet.default
-            var allRules = OptimizedCssRules()
-            val allFontFaces = mutableListOf<FontFaceInfo>()
-
-            val uaResult = CssParser.parse(
-                cssContent = userAgentStylesheet,
-                cssPath = null,
-                baseFontSizeSp = layoutTextStyle.fontSize.value,
-                density = density.density,
-                constraints = textConstraints,
-                isDarkTheme = false,
-                adaptThemeColors = false
-            )
-            allRules = allRules.merge(uaResult.rules)
-            allFontFaces.addAll(uaResult.fontFaces)
-
-            book.css.forEach { (path, content) ->
-                val bookCssResult = CssParser.parse(
-                    cssContent = content,
-                    cssPath = path,
-                    baseFontSizeSp = layoutTextStyle.fontSize.value,
-                    density = density.density,
-                    constraints = textConstraints,
-                    isDarkTheme = false,
-                    adaptThemeColors = false
-                )
-                allRules = allRules.merge(bookCssResult.rules)
-                allFontFaces.addAll(bookCssResult.fontFaces)
-            }
-            val fontFamilyMap = loadFontFamilies(
-                fontFaces = allFontFaces, extractionPath = book.extractionBasePath
-            )
             val bookCacheDao =
                 BookCacheDatabase.getDatabase(context.applicationContext).bookCacheDao()
             val proto = ProtoBuf { serializersModule = semanticBlockModule }
@@ -545,7 +514,7 @@ internal fun PaginatedReaderScreen(
                 textStyle = layoutTextStyle,
                 extractionBasePath = book.extractionBasePath,
                 density = density,
-                fontFamilyMap = fontFamilyMap,
+                fontFamilyMap = fonts.families,
                 isDarkTheme = isDarkTheme,
                 themeBackgroundColor = effectiveBg,
                 themeTextColor = effectiveText,
@@ -554,8 +523,8 @@ internal fun PaginatedReaderScreen(
                 proto = proto,
                 initialChapterToPaginate = effectiveInitialChapter, reflowTarget = anchorLocatorForReconfig,
                 bookCss = book.css,
-                userAgentStylesheet = userAgentStylesheet, bookLanguage = book.language,
-                allFontFaces = allFontFaces,
+                userAgentStylesheet = UserAgentStylesheet.default, bookLanguage = book.language,
+                allFontFaces = fonts.faces,
                 context = context.applicationContext,
                 mathMLRenderer = mathMLRenderer,
                 typography = typography,
