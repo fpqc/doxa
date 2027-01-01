@@ -624,6 +624,7 @@ internal fun EpubReaderPageSlider(
     inactiveColor: Color = Color.Unspecified,
     contentColor: Color = Color.Unspecified,
     readerMotionPolicy: ReaderMotionPolicy = ReaderMotionPolicy(),
+    previewIntervalMillis: Int = rememberEbookGestureSettings().value.previewMillis,
 ) {
     val current = epubSliderBookPage(
         totalPages = totalPages,
@@ -674,7 +675,7 @@ internal fun EpubReaderPageSlider(
         SharedMobileEpubSlider(
             progress = visibleProgress?.let { { it.fraction } },
             useTouchSlop = frame.overview,
-            previewIntervalMillis = rememberEbookGestureSettings().value.previewMillis,
+            previewIntervalMillis = previewIntervalMillis,
             overview = frame.overview,
             returnPage = frame.returnPage,
             returnImage = frame.returnImage,

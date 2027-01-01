@@ -16,6 +16,22 @@ internal class EpubSliderState {
     var isScrubbing by mutableStateOf(false)
         private set
 
+    var scrubStep by mutableStateOf<Int?>(null)
+        private set
+
+    // The track reports a value on down even for a tap. Only a change of step is a drag.
+    fun preview(step: Int): Boolean {
+        val moved = isScrubbing && step != scrubStep
+        beginPreview(moved)
+        scrubStep = step
+        return moved
+    }
+
+    fun leaveLayout() {
+        cancelPendingJump()
+        finishScrub()
+    }
+
     private var pending: Job? = null
     private var origin: ReaderLocator? = null
 
@@ -48,6 +64,7 @@ internal class EpubSliderState {
 
     // Lifting a finger hides the preview. Only a new destination supersedes a delayed jump.
     fun finishScrub() {
+        scrubStep = null
         previousPreview = null
         previousDelta = 0
         followingPreview = false
@@ -67,6 +84,7 @@ internal class EpubSliderState {
         jump: (Int, ReaderLocator?) -> Unit,
     ) {
         isScrubbing = true
+        scrubStep = page
         val start = origin ?: captureOrigin()
         origin = start
         pending?.cancel()

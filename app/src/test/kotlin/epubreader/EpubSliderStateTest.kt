@@ -175,4 +175,30 @@ class EpubSliderStateTest {
         pending.step(EpubPageTap.Previous, current = 1, count = 7) { assertEquals(0, it) }
         assertEquals(null, pending.spread)
     }
+
+    @Test fun leavingLayoutCancelsOnlyTheOldPendingJumpAndDropsItsStep() = runTest {
+        val slider = EpubSliderState()
+        slider.scrub(this, 5, { start }) { _, _ -> error("old layout") }
+        advanceTimeBy(100)
+        slider.leaveLayout()
+        assertEquals(null, slider.scrubStep)
+        assertFalse(slider.isScrubbing)
+        val next = ReaderLocator(pageIndex = 24)
+        var origin: ReaderLocator? = null
+        slider.scrub(this, 17, { next }) { _, at -> origin = at }
+        advanceUntilIdle()
+        assertEquals(next, origin)
+    }
+
+    @Test fun onlyDistinctStepsWithinTheSameDragRedirectTheOverview() {
+        val slider = EpubSliderState()
+        assertFalse(slider.preview(5))
+        assertFalse(slider.preview(5))
+        assertTrue(slider.preview(6))
+        assertTrue(slider.followingPreview)
+        assertFalse(slider.preview(6))
+        slider.leaveLayout()
+        assertFalse(slider.followingPreview)
+        assertFalse(slider.preview(1))
+    }
 }

@@ -90,7 +90,6 @@ import androidx.compose.runtime.snapshotFlow
 import io.github.fpqc.doxa.epub.SourcePoint
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -132,9 +131,6 @@ import io.github.fpqc.doxa.ReaderDocuments
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderLoadingIndicator
 import io.github.fpqc.doxa.loadReaderBrightnessSettings
 import io.github.fpqc.doxa.loadReaderTextureBitmap
-import io.github.fpqc.doxa.readerSliderBookmarkPosition
-import io.github.fpqc.doxa.readerSliderChromeColors
-import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.LocatorConverter
@@ -145,7 +141,6 @@ import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
 import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.saveEpubRightToLeftPagination
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -355,7 +350,6 @@ internal fun EpubReaderHost(
     val containerFocusRequester = remember { FocusRequester() }
     val navigation = rememberEpubReaderNavigationState()
     val slider = remember { EpubSliderState() }
-    val sliderGestures = rememberEbookGestureSettings()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -727,11 +721,6 @@ internal fun EpubReaderHost(
         } else activeTheme.textColor
         if (eInkProfile.monochromeContent) saved.toEInkGrey() else saved
     }
-    val epubReaderSliderColors = readerSliderChromeColors(
-        pageBackground = effectiveBg,
-        pageText = effectiveText,
-        themePrimary = MaterialTheme.colorScheme.primary
-    )
     // A texture is extra dithering and ghosting on this panel, not paper feel.
     val activeTextureId = if (eInkProfile.enabled) null else activeTheme.textureId
     val activeTextureAlpha = if (eInkProfile.enabled) 0f else 1f - displayedStyle.transparency
@@ -1227,30 +1216,7 @@ internal fun EpubReaderHost(
 
     EpubReaderSearchEffects(search, searchFocusRequester, paginatedPagerState, currentRenderMode == RenderMode.PAGINATED)
 
-    fun currentEpubSliderPage(): Int {
-        return when (currentRenderMode) {
-            RenderMode.VERTICAL_SCROLL ->
-                (nativeVerticalCurrentPage + 1).coerceAtLeast(1)
-            RenderMode.PAGINATED -> canonicalSpreads.bookPageToSpread(viewport.currentSpreadFirstBookPage(), viewport.totalBookPageCount(), isTwoPageSpread) + 1
-        }
-    }
-
-    fun resetEpubSliderBookmark() {
-        val position = readerSliderBookmarkPosition(currentEpubSliderPage())
-        slider.currentPage = position.currentPage
-    }
-
-    LaunchedEffect(bookId) { resetEpubSliderBookmark() }
-
-    val sliderInteractive = epubSliderChromeVisible && isEpubSliderReady
-    PagerPageEffect(paginatedPagerState, sliderInteractive, currentRenderMode, nativeVerticalCurrentPage, slider.isScrubbing, paginatedJump.sliderTarget) {
-        if (!sliderInteractive) {
-            resetEpubSliderBookmark()
-        } else {
-            slider.syncPage(currentEpubSliderPage(), paginatedJump.sliderTarget.takeIf { pageOverviewOpen })
-        }
-    }
-
+    slider.Bind(viewport, paginatedJump, epubSliderChromeVisible && isEpubSliderReady, pageOverviewOpen)
 
     LaunchedEffect(bookId, ttsState.bookId, ttsState.bookTitle, ttsState.chapterIndex, ttsState.sourceCfi, ttsState.playbackSource) {
         if (isActiveReaderTtsForCurrentBook()) speechFollow.restore()
@@ -1714,67 +1680,10 @@ internal fun EpubReaderHost(
             )
 
             EpubReaderPageSliderLayer(
-                rsvpPages = rsvpPages,
-                progress = countingProgress,
-                returnPage = sliderOrigin,
-                returnImage = if (historyReturn != null) visit.historyVisit.preview(historyReturn)?.thumbnail
-                    else visit.overviewReturn?.thumbnail.takeIf { pageOverviewOpen },
-                onOverviewBookmark = { page ->
-                    when {
-                        historyReturn == null || page != historyReturn.pageIndex -> searchActions.overviewJump(page)
-                        else -> jumps.followJumpMarker(historyReturn)
-                    }
-                },
-                bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
-                onOpenChapters = openChapters,
-                slider = slider,
-                scope = scope,
-                isVisible = epubSliderChromeVisible,
-                overviewOpen = pageOverviewOpen,
-                totalPages = when {
-                    isNativeVerticalMode -> nativeVerticalTotalPages
-                    else -> canonicalSpreads.spreadCount(viewport.totalBookPageCount(), isTwoPageSpread)
-                },
-                isTwoPageSpread = isTwoPageSpread,
-                totalBookPageCount = viewport.totalBookPageCount(),
-                currentRenderMode = currentRenderMode,
-                nativeVerticalTotalPages = nativeVerticalTotalPages,
-                sliderBottomPadding = sliderBottomPadding,
-                // Keep space for a synced info row until the slider finishes exiting.
-                isPageInfoVisible = floatingPageInfo,
-                pageInfoPosition = prefs.pageInfoPosition,
-                pageInfoBarHeight = pageInfoBarHeight,
-                colors = epubReaderSliderColors,
-                motionPolicy = motionPolicy,
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .onSizeChanged { search.sliderHeightPx = it.height },
-                currentJumpLocator = { viewport.currentEpubJumpLocator() },
-                recordJump = jumps::recordEpubJump,
-                jumpTargetForPage = { page -> viewport.sliderJumpTargetForPage(page) },
-                scrollNativeProgress = { progress -> takeViewport(); viewport.requestNativeVerticalProgressScroll(progress) },
-                jumpToOverviewSpread = { spread ->
-                    viewport.spreads().retarget(-1)
-                    takeViewport()
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) { paginatedJump.redirectOverview(spread) }
-                },
-                scrollToPaginatedPage = { page ->
-                    viewport.spreads().retarget(-1)
-                    takeViewport()
-                    if (pageOverviewOpen) {
-                        val hint = slider.nextPreviewHint(page, paginatedPagerState.pageCount)
-                        (paginator as? BookPaginator)?.prepareOverview(page, isTwoPageSpread, hint)
-                        if (sliderGestures.value.animateScrub) {
-                            scope.launch(start = CoroutineStart.UNDISPATCHED) { paginatedJump.redirectOverview(page) }
-                        } else paginatedPagerState.requestScrollToPage(page)
-                    } else scope.launch { paginatedPagerState.scrollToPage(page) }
-                },
-                paginatedJumpLocatorForPage = { spread ->
-                    (paginator as? BookPaginator)?.getLocatorForPage(EpubPageSpread.spreadToBookPage(spread, viewport.totalBookPageCount(), isTwoPageSpread))
-                },
-                jumpPaginatedToPage = { spread, targetLocator ->
-                    takeViewport()
-                    viewport.scrollPaginatedToJumpPage(EpubPageSpread.spreadToBookPage(spread, viewport.totalBookPageCount(), isTwoPageSpread), targetLocator)
-                }
+                slider, jumps, paginatedJump, search, searchActions, scope, ::takeViewport, openChapters,
+                pageOverviewOpen, epubSliderChromeVisible, countingProgress, rsvpPages,
+                sliderOrigin, historyReturn, recentBookmarkPages, sliderBottomPadding, floatingPageInfo,
+                prefs.pageInfoPosition, pageInfoBarHeight, effectiveBg, effectiveText, motionPolicy,
             )
         }
 

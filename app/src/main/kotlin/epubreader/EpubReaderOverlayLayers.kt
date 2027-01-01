@@ -70,10 +70,6 @@ import io.github.fpqc.doxa.epub.EpubChapter
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.IPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
-import io.github.fpqc.doxa.paginatedreader.PaginationProgress
-import io.github.fpqc.doxa.paginatedreader.nativeVerticalProgressForCompatPage
-import io.github.fpqc.doxa.ReaderSliderChromeColors
-import io.github.fpqc.doxa.shared.PageInfoPosition
 import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import kotlinx.coroutines.CoroutineScope
@@ -82,7 +78,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 @Composable
 internal fun EpubReflowOverlay(
@@ -255,148 +250,6 @@ internal fun EpubFootnoteNavigationSheet(
         },
         onDismiss = { navigation.activeFootnoteHtml = null }
     )
-}
-
-@Composable
-internal fun EpubReaderPageSliderLayer(
-    rsvpPages: RsvpPages? = null,
-    returnPage: Int? = null,
-    returnImage: androidx.compose.ui.graphics.ImageBitmap? = null,
-    onOverviewBookmark: ((Int) -> Unit)? = null,
-    bookmarkPages: List<Int> = emptyList(),
-    onOpenChapters: () -> Unit,
-    overviewOpen: Boolean,
-    slider: EpubSliderState,
-    progress: PaginationProgress? = null,
-    scope: CoroutineScope,
-    isVisible: Boolean,
-    totalPages: Int,
-    isTwoPageSpread: Boolean,
-    totalBookPageCount: Int,
-    currentRenderMode: RenderMode,
-    nativeVerticalTotalPages: Int,
-    sliderBottomPadding: Dp,
-    isPageInfoVisible: Boolean,
-    pageInfoPosition: PageInfoPosition,
-    pageInfoBarHeight: Dp,
-    colors: ReaderSliderChromeColors,
-    motionPolicy: ReaderMotionPolicy,
-    modifier: Modifier = Modifier,
-    currentJumpLocator: () -> SharedReaderLocator?,
-    recordJump: (SharedReaderLocator?, SharedReaderLocator?) -> Unit,
-    jumpTargetForPage: (Int) -> SharedReaderLocator?,
-    scrollNativeProgress: (Float) -> Unit,
-    jumpToOverviewSpread: (Int) -> Unit,
-    scrollToPaginatedPage: (Int) -> Unit,
-    paginatedJumpLocatorForPage: (Int) -> Locator?,
-    jumpPaginatedToPage: suspend (Int, Locator?) -> Unit
-) {
-    if (rsvpPages != null) {
-        val vertical = currentRenderMode == RenderMode.VERTICAL_SCROLL
-        val steps = if (vertical) nativeVerticalTotalPages else rsvpPages.count
-        EpubReaderPageSlider(
-            showBookPageCount = true, onOpenChapters = onOpenChapters, isVisible = isVisible,
-            totalPages = steps, totalBookPageCount = steps, isTwoPageSpread = false,
-            sliderCurrentPage = if (vertical) slider.currentPage else (rsvpPages.page.coerceAtLeast(0) + 1).toFloat(),
-            onScrub = {}, onScrubFinished = {}, onJumpToPage = {
-                if (vertical) rsvpPages.goToProgress(nativeVerticalProgressForCompatPage(it - 1, steps))
-                else rsvpPages.goTo(it - 1)
-            },
-            modifier = modifier.padding(bottom = sliderBottomPadding +
-                if (isPageInfoVisible && pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp),
-            activeColor = MaterialTheme.colorScheme.primary, inactiveColor = MaterialTheme.colorScheme.primary,
-            contentColor = colors.contentColor, readerMotionPolicy = motionPolicy
-        )
-        return
-    }
-    fun scrollVertical(page: Int): Boolean {
-        when {
-            currentRenderMode == RenderMode.VERTICAL_SCROLL -> scrollNativeProgress(
-                nativeVerticalProgressForCompatPage(pageIndex = page - 1, totalPageCount = nativeVerticalTotalPages)
-            )
-            else -> return false
-        }
-        return true
-    }
-
-    // The shared slider owns its own thumb, so this is the *scrub* position only: `sliderCurrentPage`
-    // stays the committed step (written by `onJumpToPage` and the host's page-change effect) and is
-    // what feeds the widget's `pageIndex`. Writing the live scrub value back into `pageIndex` would
-    // re-key the widget's internal value every frame and make the thumb stutter.
-    var scrubStep by remember { mutableStateOf<Int?>(null) }
-    EpubReaderPageSlider(
-        progress = progress,
-        returnPage = returnPage,
-        returnImage = returnImage,
-        onOverviewBookmark = onOverviewBookmark.takeIf { overviewOpen || returnPage != null },
-        overviewOpen = overviewOpen,
-        bookmarkPages = bookmarkPages,
-        showBookPageCount = progress != null || (currentRenderMode == RenderMode.PAGINATED && totalBookPageCount > 0) ||
-            (currentRenderMode == RenderMode.VERTICAL_SCROLL && nativeVerticalTotalPages > 0),
-        onOpenChapters = onOpenChapters,
-        isVisible = isVisible,
-        totalPages = totalPages,
-        sliderCurrentPage = slider.currentPage,
-        isTwoPageSpread = isTwoPageSpread,
-        totalBookPageCount = totalBookPageCount,
-        onScrub = { newValue ->
-            if (overviewOpen) {
-                // The track reports a value on down, even for a tap. Follow only real drags.
-                val step = newValue.roundToInt()
-                val moved = slider.isScrubbing && step != scrubStep
-                slider.beginPreview(moved)
-                if (moved) scrollToPaginatedPage(step - 1)
-                scrubStep = step
-                return@EpubReaderPageSlider
-            }
-            val step = newValue.roundToInt()
-            scrubStep = step
-            slider.scrub(scope, step, currentJumpLocator) { page, origin ->
-                jumpTargetForPage(page)?.let { recordJump(it, origin) }
-                if (!scrollVertical(page)) scrollToPaginatedPage(page - 1)
-            }
-        },
-        onJumpToPage = { page ->
-            if (overviewOpen) {
-                slider.currentPage = page.toFloat()
-                jumpToOverviewSpread(page - 1)
-                return@EpubReaderPageSlider
-            }
-            scope.launch {
-                slider.cancelPendingJump()
-                val origin = currentJumpLocator()
-                jumpTargetForPage(page)?.let { recordJump(it, origin) }
-                slider.currentPage = page.toFloat()
-                if (!scrollVertical(page)) {
-                    jumpPaginatedToPage(page - 1, paginatedJumpLocatorForPage(page - 1))
-                }
-            }
-        },
-        onScrubFinished = {
-            scrubStep = null
-            slider.finishScrub()
-        },
-        modifier = modifier
-            .padding(
-                bottom = sliderBottomPadding +
-                    if (isPageInfoVisible && pageInfoPosition == PageInfoPosition.BOTTOM) {
-                        pageInfoBarHeight
-                    } else {
-                        0.dp
-                    }
-            ),
-        activeColor = MaterialTheme.colorScheme.primary,
-        inactiveColor = MaterialTheme.colorScheme.primary,
-        contentColor = colors.contentColor,
-        readerMotionPolicy = motionPolicy
-    )
-
-    if (isVisible && !overviewOpen && slider.isScrubbing) {
-        PageScrubbingAnimation(
-            currentPage = scrubStep ?: slider.currentPage.roundToInt(),
-            totalPages = totalPages
-        )
-    }
 }
 
 /**
