@@ -360,13 +360,6 @@ internal fun PaginatedReaderContent(
     }
 
     var pageTurnTouchY by remember { mutableStateOf<Float?>(null) }
-    var lastKnownSelectionRect by remember { mutableStateOf<Pair<Rect, Int>?>(null) }
-
-    LaunchedEffect(activeSelection) {
-        if (activeSelection != null && activeSelection!!.rect != Rect.Zero) {
-            lastKnownSelectionRect = activeSelection!!.rect to pagerState.currentPage
-        }
-    }
 
     val blockLayoutMap = remember {
         ReactiveBlockMap()
@@ -375,13 +368,9 @@ internal fun PaginatedReaderContent(
     var pagerWindowBounds by remember { mutableStateOf(Rect.Zero) }
     val hapticFeedback = LocalHapticFeedback.current
     var isDraggingHandle by remember { mutableStateOf(false) }
-    var pendingCrossPageSelection by remember { mutableStateOf<PendingCrossPageSelection?>(null) }
-    var crossPageTriggerInfo by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    val crossPage = remember { CrossPageSelection() }
 
-        // Fresh reads for the long-running turn tracker below: it only
-    // restarts when pagerState identity changes, so params read directly
-    // inside would go stale (e.g. totalBook stuck at 0, see EpubSpreadBlink
-    // spread_turn lines) and corrupt the cross-page selection anchor.
+    // Keep the current page count and spread mode in the long-running turn tracker.
     val latestTotalBookPages = rememberUpdatedState(totalBookPageCount)
     val latestTwoPageSpread = rememberUpdatedState(isTwoPageSpread)
     val spreadTap = remember { SpreadTapPosition() }
@@ -393,29 +382,14 @@ internal fun PaginatedReaderContent(
             blockLayoutMap.pruneDetached()
             val turnTotalBook = latestTotalBookPages.value
             val turnTwoPage = latestTwoPageSpread.value
+            val outgoing = spreads.visibleBookPages(previousSpread, turnTotalBook, turnTwoPage)
             Timber.tag(EpubSpreadBlinkTag).d(
                 "spread_turn fromSpread=$previousSpread toSpread=$newSpread " +
-                    "fromBooks=${spreads.visibleBookPages(previousSpread, turnTotalBook, turnTwoPage)} " +
+                    "fromBooks=$outgoing " +
                     "toBooks=${spreads.visibleBookPages(newSpread, turnTotalBook, turnTwoPage)} " +
                     "totalBook=$turnTotalBook twoPage=$turnTwoPage"
             )
-            if (newSpread == previousSpread + 1) {
-                // Book-space anchor: the selection continues from the last book
-                // page of the outgoing spread (identical to the outgoing page
-                // itself when split view is off).
-                val fromBookPage = spreads.visibleBookPages(
-                    previousSpread,
-                    turnTotalBook,
-                    turnTwoPage
-                ).lastOrNull() ?: previousSpread
-                if (crossPageTriggerInfo != null && crossPageTriggerInfo!!.first == fromBookPage) {
-                    pendingCrossPageSelection = PendingCrossPageSelection(fromPageIndex = fromBookPage)
-                    Timber.d("CrossPageSelection: Strict bottom trigger activated, queued for spread $newSpread")
-                }
-            } else if (newSpread != previousSpread) {
-                pendingCrossPageSelection = null
-            }
-            crossPageTriggerInfo = null
+            crossPage.onTurn(previousSpread, newSpread, outgoing.lastOrNull() ?: previousSpread)
             previousSpread = newSpread
         }
     }
@@ -506,52 +480,18 @@ internal fun PaginatedReaderContent(
             )
         }
 
-        val textBlocksOnPage = remember(themedPageContent) {
-            themedPageContent?.content?.extractTextBlocks()?.filter { it.cfi != null }.orEmpty()
-        }
-        val lastTextBlock = textBlocksOnPage.lastOrNull()
-        val lastBlockAbs = lastTextBlock?.let {
-            when (it) {
-                is ParagraphBlock -> it.startCharOffsetInSource
-                is HeaderBlock -> it.startCharOffsetInSource
-                is QuoteBlock -> it.startCharOffsetInSource
-                is ListItemBlock -> it.startCharOffsetInSource
-            }
+        val lastTextBlock = remember(pageTextBlocks) { pageTextBlocks.lastOrNull { it.cfi != null } }
+        LaunchedEffect(bookPageIndex, activeSelection, lastTextBlock, isDraggingHandle) {
+            crossPage.observeEdge(bookPageIndex, activeSelection, lastTextBlock, isDraggingHandle)
         }
 
-        LaunchedEffect(activeSelection, lastTextBlock, isDraggingHandle) {
-            if (isDraggingHandle && activeSelection != null && lastTextBlock != null &&
-                activeSelection!!.endPageIndex == bookPageIndex &&
-                activeSelection!!.endBlockIndex == lastTextBlock.blockIndex &&
-                activeSelection!!.endBlockCharOffset == lastBlockAbs) {
-                if (activeSelection!!.endOffset >= lastTextBlock.content.text.length - 3) {
-                    if (crossPageTriggerInfo?.first != bookPageIndex) {
-                        Timber.tag("TextSelectionDiag")
-                            .d("Cross-page trigger ACTIVATED. Selection at bottom-right of page $bookPageIndex.")
-                        crossPageTriggerInfo = bookPageIndex to lastTextBlock.cfi!!
-                    }
-                    return@LaunchedEffect
-                }
+        val request = crossPage.requestFor(bookPageIndex)
+        LaunchedEffect(request, pageContent) {
+            if (request == null || pageContent == null) return@LaunchedEffect
+            val firstTextBlock = pageTextBlocks.firstOrNull { it.cfi != null } ?: run {
+                crossPage.consume(request)
+                return@LaunchedEffect
             }
-            if (!isDraggingHandle && activeSelection == null && crossPageTriggerInfo?.first == bookPageIndex) {
-                Timber.tag("TextSelectionDiag")
-                    .d("Cross-page trigger CLEARED on page $bookPageIndex (Custom).")
-                crossPageTriggerInfo = null
-            }
-        }
-
-        // Smart Cross-page selection logic
-        LaunchedEffect(pendingCrossPageSelection, pageContent) {
-            val pending = pendingCrossPageSelection ?: return@LaunchedEffect
-            if (bookPageIndex != pending.fromPageIndex + 1) return@LaunchedEffect
-            val content = pageContent ?: return@LaunchedEffect
-
-            val firstTextBlock =
-                content.content.extractTextBlocks()
-                    .firstOrNull { it.cfi != null } ?: run {
-                    pendingCrossPageSelection = null
-                    return@LaunchedEffect
-                }
 
             var layoutInfo: Triple<TextLayoutResult, LayoutCoordinates, TextContentBlock>? =
                 null
@@ -561,27 +501,11 @@ internal fun PaginatedReaderContent(
                 delay(50)
             }
 
-            if (layoutInfo == null || !layoutInfo.second.isAttached) {
-                pendingCrossPageSelection = null
+            if (!crossPage.consume(request) || layoutInfo == null || !layoutInfo.second.isAttached) {
                 return@LaunchedEffect
             }
-
-            val text = firstTextBlock.content.text
-            if (text.isEmpty()) {
-                pendingCrossPageSelection = null
-                return@LaunchedEffect
-            }
-
-            // Smart boundary logic (>10 chars & ends at a word)
-            var endIndex = minOf(text.length, 10)
-            if (text.length > 10) {
-                for (i in 10 until text.length) {
-                    if (text[i].isWhitespace() || !text[i].isLetterOrDigit()) {
-                        endIndex = i
-                        break
-                    }
-                }
-            }
+            val endIndex = crossPagePrefixEnd(firstTextBlock.content.text)
+            if (endIndex == 0) return@LaunchedEffect
 
             try {
                 val path = layoutInfo.first.getPathForRange(0, endIndex)
@@ -591,50 +515,12 @@ internal fun PaginatedReaderContent(
                 val windowBottomRight =
                     layoutInfo.second.localToWindow(localRect.bottomRight)
 
-                val previousSel = activeSelection
-
-                val firstTextBlockAbs = when (firstTextBlock) {
-                    is ParagraphBlock -> firstTextBlock.startCharOffsetInSource
-                    is HeaderBlock -> firstTextBlock.startCharOffsetInSource
-                    is QuoteBlock -> firstTextBlock.startCharOffsetInSource
-                    is ListItemBlock -> firstTextBlock.startCharOffsetInSource
-                }
-
-                val newTextPerBlock = (previousSel?.textPerBlock ?: emptyMap()).toMutableMap()
-                newTextPerBlock[
-                    buildSelectionBlockKey(
-                        pageIndex = bookPageIndex,
-                        blockIndex = firstTextBlock.blockIndex,
-                        blockCharOffset = firstTextBlockAbs
-                    )
-                ] = text.substring(0, endIndex)
-
-                val newText = newTextPerBlock.entries
-                    .sortedWith { first, second ->
-                        compareSelectionBlockKeys(first.key, second.key)
-                    }
-                    .joinToString(" ") { it.value }
-
-                activeSelection = PaginatedSelection(
-                    startBlockIndex = previousSel?.startBlockIndex ?: firstTextBlock.blockIndex,
-                    endBlockIndex = firstTextBlock.blockIndex,
-                    startBaseCfi = previousSel?.startBaseCfi ?: firstTextBlock.cfi!!,
-                    endBaseCfi = firstTextBlock.cfi!!,
-                    startOffset = previousSel?.startOffset ?: 0,
-                    endOffset = endIndex,
-                    text = newText,
-                    rect = Rect(windowTopLeft, windowBottomRight),
-                    startPageIndex = previousSel?.startPageIndex ?: pending.fromPageIndex,
-                    endPageIndex = bookPageIndex,
-                    startBlockCharOffset = previousSel?.startBlockCharOffset ?: firstTextBlockAbs,
-                    endBlockCharOffset = firstTextBlockAbs,
-                    textPerBlock = newTextPerBlock
+                activeSelection = request.extend(
+                    activeSelection, firstTextBlock, endIndex, Rect(windowTopLeft, windowBottomRight)
                 )
             } catch (e: Exception) {
                 Timber.e(e, "CrossPageSelection: Failed to create selection")
             }
-
-            pendingCrossPageSelection = null
         }
 
         val onGeneralTapCallback: (Offset) -> Unit = { offset ->

@@ -1161,8 +1161,6 @@ private fun String.hasSemanticToken(vararg expected: String): Boolean {
     return tokens.any { token -> expected.any { it.equals(token, ignoreCase = true) } }
 }
 
-data class PendingCrossPageSelection(val fromPageIndex: Int)
-
 enum class SelectionHandle { START, END }
 
 internal class SmartPopupPositionProvider(
