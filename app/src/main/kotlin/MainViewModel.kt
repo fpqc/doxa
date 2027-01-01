@@ -32,7 +32,6 @@ import android.net.Uri
 import io.github.fpqc.doxa.audiobook.NowListeningHost
 import io.github.fpqc.doxa.tts.TtsController
 import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import androidx.annotation.OptIn
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.edit
@@ -57,7 +56,6 @@ import io.github.fpqc.doxa.data.effectiveReadingPositionModifiedTimestamp
 import io.github.fpqc.doxa.data.getUri
 import io.github.fpqc.doxa.epub.CalibreBundleExtractor
 import io.github.fpqc.doxa.epub.CalibreBundleResult
-import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.ImportedFileCache
 import io.github.fpqc.doxa.search.LibraryContentSearch
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
@@ -65,18 +63,14 @@ import io.github.fpqc.doxa.epub.hasReadableExtractedContent
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
 import io.github.fpqc.doxa.paginatedreader.data.BookProcessingWorker
-import io.github.fpqc.doxa.pdf.PdfCoverGenerator
 import io.github.fpqc.doxa.pdf.LegacyPdfSidecars
 import io.github.fpqc.doxa.pdf.PdfHighlightColor
 import io.github.fpqc.doxa.pdf.PdfUserHighlight
 import io.github.fpqc.doxa.pdf.toSharedPdfHighlightAnnotation
-import io.github.fpqc.doxa.pdf.PdfiumCoreProvider
-import io.github.fpqc.doxa.pdf.PdfiumEngineProvider
 import io.github.fpqc.doxa.pdf.PdfiumAnnotationExporter
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import io.github.fpqc.doxa.pdf.data.VirtualPage
-import io.github.fpqc.doxa.pptx.PptxCoverGenerator
 import io.github.fpqc.doxa.shared.AnnotationExportDocument
 import io.github.fpqc.doxa.shared.AnnotationExportFormat
 import io.github.fpqc.doxa.shared.AnnotationExportFormatter
@@ -169,11 +163,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val libraryStore = appGraph.libraryStore
     private val pdfTextRepository get() = appGraph.pdfTextRepository
     private val bookCacheDao get() = appGraph.bookCacheDao
-    private val epubParser get() = appGraph.epubParser
-    private val mobiParser get() = appGraph.mobiParser
-    private val fb2Parser get() = appGraph.fb2Parser
-    private val odtParser get() = appGraph.odtParser
-    private val singleFileImporter get() = appGraph.singleFileImporter
     private val bookImporter get() = appGraph.bookImporter
     internal val legacyPdfSidecars by lazy {
         LegacyPdfSidecars(
@@ -190,7 +179,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val libraryMutationController by lazy {
         appGraph.libraryMutationController()
     }
-    private val importMutex = Mutex()
     private val epubRecoveryMutex = Mutex()
     private val _temporaryExternalOpenFinished = Channel<Unit>(Channel.BUFFERED)
     val temporaryExternalOpenFinished = _temporaryExternalOpenFinished.receiveAsFlow()
@@ -403,6 +391,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private val contentSearch = LibraryContentSearch(appContext, viewModelScope, bookStore, _internalState)
+    private val intake = LibraryIntake(appContext, appGraph, sftp, contentSearch)
 
     private fun ReaderScreenState.withSharedLibraryAction(action: SharedLibraryAction): ReaderScreenState {
         return reduceLibraryAction(
@@ -515,7 +504,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         openSummaryDocument(item, uri, tabState)
 
         viewModelScope.launch {
-            addFileToRecent(
+            intake.record(
                 uri,
                 item.type,
                 bookId,
@@ -2042,289 +2031,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private suspend fun addFileToRecent(
-        uri: Uri,
-        type: FileType,
-        bookId: String,
-        epubBook: EpubBook? = null,
-        customDisplayName: String? = null,
-        isRecent: Boolean,
-        sourceFolderUri: String? = null,
-        bundleResult: CalibreBundleResult? = null,
-        batch: MutableList<String>? = null
-    ) = withContext(Dispatchers.IO) {
-        val addStart = System.currentTimeMillis()
-        Timber.tag("FileOpenPerf")
-            .d("[$bookId] addFileToRecent START | type=$type | hasEpubBook=${epubBook != null}")
-        val isNewBook = withContext(Dispatchers.IO) {
-            bookStore.getFileByBookId(bookId) == null
-        }
-
-        val fileSize = withContext(Dispatchers.IO) {
-            try {
-                if (uri.scheme == "file") {
-                    uri.path?.let { File(it).length() } ?: 0L
-                } else {
-                    appContext.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-                            if (sizeIndex != -1) cursor.getLong(sizeIndex) else 0L
-                        } else 0L
-                    } ?: 0L
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to get file size for $uri")
-                0L
-            }
-        }
-        val fileContentModifiedTimestamp = withContext(Dispatchers.IO) {
-            try {
-                if (uri.scheme == "file") {
-                    uri.path?.let { File(it).lastModified() } ?: 0L
-                } else {
-                    DocumentFile.fromSingleUri(appContext, uri)?.lastModified() ?: 0L
-                }
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to get file modified time for $uri")
-                0L
-            }
-        }
-
-        val existingItem = bookStore.getFileByBookId(bookId)
-        val displayName = customDisplayName ?: existingItem?.displayName ?: getFileNameFromUri(
-            uri, appContext
-        ) ?: "Unknown File"
-
-        var coverPath: String? = bundleResult?.coverCachePath
-        var title: String? = bundleResult?.title
-        var author: String? = bundleResult?.author
-        var seriesName: String? = bundleResult?.seriesName
-        var seriesIndex: Double? = bundleResult?.seriesIndex
-        var description: String? = bundleResult?.description
-        var bookForMetadata = epubBook
-
-        if (bookForMetadata == null && bundleResult == null && type in EPUB_READER_FILE_TYPES) {
-            Timber.d("Parsing downloaded book for cover/metadata: $displayName")
-            Timber.tag("FileOpenPerf")
-                .d("[$bookId] addFileToRecent: Starting metadata parsing (no book provided)")
-            val parseStart = System.currentTimeMillis()
-            try {
-                importMutex.withLock {
-                    bookForMetadata = withContext(Dispatchers.IO) {
-                        appContext.contentResolver.openInputStream(uri)?.use { inputStream ->
-                            when (type) {
-                                FileType.EPUB -> {
-                                    epubParser.createEpubBook(
-                                        inputStream = inputStream,
-                                        bookId = bookId,
-                                        originalBookNameHint = displayName,
-                                        parseContent = false
-                                    )
-                                }
-                                FileType.MOBI -> {
-                                    mobiParser.createMobiBook(
-                                        inputStream = inputStream,
-                                        bookId = bookId,
-                                        originalBookNameHint = displayName,
-                                        parseContent = false
-                                    )
-                                }
-                                FileType.FB2 -> {
-                                    fb2Parser.createFb2Book(
-                                        inputStream = inputStream,
-                                        bookId = bookId,
-                                        originalBookNameHint = displayName,
-                                        parseContent = false
-                                    )
-                                }
-                                FileType.ODT, FileType.FODT -> {
-                                    odtParser.createOdtBook(
-                                        inputStream = inputStream,
-                                        bookId = bookId,
-                                        originalBookNameHint = displayName,
-                                        isFlat = type == FileType.FODT,
-                                        parseContent = false
-                                    )
-                                }
-                                else -> {
-                                    singleFileImporter.importSingleFile(
-                                        inputStream,
-                                        type,
-                                        originalBookNameHint = displayName,
-                                        bookId = bookId,
-                                        parseContent = false
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                Timber.tag("FileOpenPerf")
-                    .d("[$bookId] addFileToRecent: Metadata parsing completed | elapsed=${System.currentTimeMillis() - parseStart}ms")
-            } catch (e: Exception) {
-                Timber.e(
-                    e,
-                    "Failed to parse metadata for book: $displayName. Proceeding with basic info."
-                )
-                bookForMetadata = null
-            }
-            Timber.tag("FileOpenPerf")
-                .d("[$bookId] addFileToRecent COMPLETE | totalElapsed=${System.currentTimeMillis() - addStart}ms")
-        }
-
-        val finalBookMetadata = bookForMetadata
-
-        if (type in EPUB_READER_FILE_TYPES && finalBookMetadata != null) {
-            title = title ?: finalBookMetadata.title.takeIf { it.isNotBlank() && it != "content" } ?: displayName
-
-            author = author ?: finalBookMetadata.author.takeIf {
-                it.isNotBlank() && !it.equals("Unknown", ignoreCase = true)
-            }
-
-            if (coverPath == null) {
-                finalBookMetadata.coverImage?.let { cover ->
-                    coverPath = bookArtifactStore.saveCoverToCache(cover, uri)
-                }
-            }
-
-            seriesName = seriesName ?: finalBookMetadata.seriesName
-            seriesIndex = seriesIndex ?: finalBookMetadata.seriesIndex
-            description = description ?: finalBookMetadata.description
-        } else if (type in PDF_VIEWER_FILE_TYPES) {
-            if (type in COMIC_ARCHIVE_FILE_TYPES && uri.scheme != "opds-pse") {
-                // A streamed OPDS comic has no archive to read; only local files
-                // carry a ComicInfo.xml sidecar.
-                val comicMetadata = runCatching {
-                    ComicInfoArchiveReader.read(
-                        type = type,
-                        openStream = { appContext.contentResolver.openInputStream(uri) },
-                        openFileDescriptor = { appContext.contentResolver.openFileDescriptor(uri, "r") },
-                        cacheDir = appContext.cacheDir
-                    )
-                }.onFailure { Timber.w(it, "Failed to extract ComicInfo.xml for $displayName") }
-                    .getOrNull()
-
-                title = title ?: comicMetadata?.title?.takeIf { it.isNotBlank() && !it.equals("content", ignoreCase = true) }
-                author = author ?: comicMetadata?.author?.takeIf {
-                    it.isNotBlank() && !it.equals("Unknown", ignoreCase = true)
-                }
-                description = description ?: comicMetadata?.description
-                seriesName = seriesName ?: comicMetadata?.seriesName
-                seriesIndex = seriesIndex ?: comicMetadata?.seriesIndex
-            }
-            title = title ?: displayName
-
-            if (type == FileType.PDF) {
-                try {
-                    appContext.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-                        PdfiumEngineProvider.withPdfium {
-                            PdfiumCoreProvider.core.newDocument(pfd).use { pdfDocument ->
-                                val meta = pdfDocument.getDocumentMeta()
-
-                                val extractedTitle = meta.title
-                                if (!extractedTitle.isNullOrBlank() && title == displayName) {
-                                    title = extractedTitle
-                                }
-
-                                val extractedAuthor = meta.author
-                                if (!extractedAuthor.isNullOrBlank() && author == null) {
-                                    author = extractedAuthor
-                                }
-                            }
-                        }
-                    }
-                } catch (e: Exception) {
-                    Timber.e(e, "Failed to extract PDF title using PdfiumCore")
-                }
-
-                if (coverPath == null) {
-                    val pdfCoverGenerator = PdfCoverGenerator(appContext)
-                    val coverBitmap = pdfCoverGenerator.generateCover(uri)
-                    if (coverBitmap != null) {
-                        coverPath = bookArtifactStore.saveCoverToCache(coverBitmap, uri)
-                    }
-                }
-            } else if (type == FileType.PPTX) {
-                if (coverPath == null) {
-                    val pptxCoverGenerator = PptxCoverGenerator(appContext)
-                    val coverBitmap = pptxCoverGenerator.generateCover(uri)
-                    if (coverBitmap != null) {
-                        coverPath = bookArtifactStore.saveCoverToCache(coverBitmap, uri)
-                    }
-                }
-            }
-            // Comic archives intentionally fall through to the generic thumbnail below: it renders
-            // page one from the CBZ stream itself instead of copying the whole archive into cache.
-        }
-        if (coverPath == null) {
-            val thumbnailItem = RecentFileItem(
-                bookId = bookId,
-                uriString = uri.toString(),
-                type = type,
-                displayName = displayName,
-                timestamp = System.currentTimeMillis(),
-                title = title,
-                author = author,
-                isRecent = isRecent,
-                sourceFolderUri = sourceFolderUri,
-                fileSize = fileSize,
-                fileContentModifiedTimestamp = fileContentModifiedTimestamp,
-                seriesName = seriesName,
-                seriesIndex = seriesIndex,
-                description = description
-            )
-            try {
-                ContentThumbnailGenerator(appContext).generate(thumbnailItem)?.let { thumbnail ->
-                    try {
-                        coverPath = bookArtifactStore.saveCoverToCache(thumbnail, uri)
-                    } finally {
-                        thumbnail.recycle()
-                    }
-                }
-            } catch (e: Exception) {
-                Timber.w(e, "Failed to generate content thumbnail for $displayName")
-            }
-        }
-
-        val newLastModifiedTimestamp =
-            existingItem?.lastModifiedTimestamp ?: System.currentTimeMillis()
-
-        val newItem = RecentFileItem(
-            bookId = bookId,
-            uriString = uri.toString(),
-            type = type,
-            displayName = displayName,
-            timestamp = System.currentTimeMillis(),
-            coverImagePath = coverPath,
-            title = title,
-            author = author,
-            isAvailable = true,
-            lastModifiedTimestamp = newLastModifiedTimestamp,
-            isDeleted = false,
-            isRecent = isRecent,
-            sourceFolderUri = sourceFolderUri,
-            fileSize = fileSize,
-            fileContentModifiedTimestamp = fileContentModifiedTimestamp,
-            seriesName = seriesName,
-            seriesIndex = seriesIndex,
-            description = description
-        )
-        if (type in PDF_VIEWER_FILE_TYPES) {
-            Timber.tag(PDF_RENAME_TRACE_TAG).i(
-                "viewModel.addFileToRecent.pdf bookId=$bookId uri=$uri displayName=$displayName " +
-                    "title=$title existingCustomName=${existingItem?.customName} " +
-                    "existingTitle=${existingItem?.title} isNewBook=$isNewBook sourceFolderUri=$sourceFolderUri"
-            )
-        }
-        bookStore.addRecentFile(newItem)
-        if (isNewBook && sourceFolderUri == null) {
-            if (batch != null) batch.add(bookId) else sftp?.added(listOf(bookId))
-        }
-        Timber.i("Added/Updated $displayName ($type) to recent files via repository.")
-
-        contentSearch.indexImport(newItem)
-    }
-
     fun setSortOrder(sortOrder: SortOrder) {
         _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.SortChanged(sortOrder)) }
         prefs.saveSortOrder(sortOrder)
@@ -2487,7 +2193,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         val type = importResult.type
                         val displayName = getFileNameFromUri(externalUri, appContext) ?: "Unknown File"
 
-                        addFileToRecent(
+                        intake.record(
                             uri = internalUri,
                             type = type,
                             bookId = bookId,
@@ -2837,7 +2543,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 delay(50)
                 if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
 
-                addFileToRecent(
+                intake.record(
                     uri,
                     type,
                     bookId,
@@ -2857,7 +2563,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     delay(50)
                     if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
 
-                    addFileToRecent(
+                    intake.record(
                         uri,
                         type,
                         bookId,
@@ -3032,7 +2738,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 ReaderPerfLog.d("FileOpen ready bookId=$bookId type=$type elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
                 if (persistToLibrary) {
                     persistReaderSession(bookId, type)
-                    addFileToRecent(
+                    intake.record(
                         uri,
                         type,
                         bookId,
@@ -3077,7 +2783,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     val book = reflowOpener.open(type, bookId, originalDisplayName, uri)
                     if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
                     if (persistToLibrary) {
-                        addFileToRecent(
+                        intake.record(
                             uri, type, bookId, book, originalDisplayName,
                             isRecent = true, sourceFolderUri = null, bundleResult = bundleResult
                         )

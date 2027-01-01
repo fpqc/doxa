@@ -14765,7 +14765,6 @@ Lio/github/fpqc/doxa/MainViewModel$CacheSweepTargets$Companion;
 Lio/github/fpqc/doxa/MainViewModel$CacheSweepTargets;
 Lio/github/fpqc/doxa/MainViewModel$Companion;
 Lio/github/fpqc/doxa/MainViewModel$WhenMappings;
-Lio/github/fpqc/doxa/MainViewModel$addFileToRecent$2;
 Lio/github/fpqc/doxa/MainViewModel$addPage$2;
 Lio/github/fpqc/doxa/MainViewModel$addSyncedFolder$1;
 Lio/github/fpqc/doxa/MainViewModel$advanceTtsChapterInBackground$1;
