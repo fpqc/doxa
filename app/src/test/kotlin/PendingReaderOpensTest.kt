@@ -11,6 +11,24 @@ class PendingReaderOpensTest {
     private val reader = MutableStateFlow(active)
     private val pending = PendingReaderOpens(reader)
 
+    @Test fun startupCannotDisplaceAnExplicitLookupDuringTheLibraryDelayOrBookRead() {
+        val home = MutableStateFlow(ReaderScreenState())
+        val opens = PendingReaderOpens(home)
+        val restore = opens.startup
+        assertTrue(restore.isCurrent())
+        val notification = opens.begin()
+        assertFalse(restore.isCurrent())
+        assertFalse(opens.startup.isCurrent())
+        assertTrue(notification.isCurrent())
+    }
+
+    @Test fun cancellingATextTabDoesNotResurrectStartupRestore() {
+        val opens = PendingReaderOpens(MutableStateFlow(ReaderScreenState()))
+        opens.begin(textTab = "second")
+        opens.cancelTextTab("second")
+        assertFalse(opens.startup.isCurrent())
+    }
+
     @Test fun latestLibraryOrTabTapWinsEvenForTheSameBookAndSession() {
         val first = pending.begin(textTab = "second")
         val again = pending.begin(textTab = "second")

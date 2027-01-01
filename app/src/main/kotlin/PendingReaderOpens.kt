@@ -8,7 +8,9 @@ import kotlinx.coroutines.flow.StateFlow
  * Supersede the pending request without invalidating the book still loading underneath.
  */
 internal class PendingReaderOpens(private val reader: StateFlow<ReaderScreenState>) {
-    private var latest: Request? = null
+    // Startup enters the queue before any explicit choice, even though its lookup runs later.
+    val startup = Request(textTab = null)
+    private var latest: Request? = startup
 
     inner class Request internal constructor(val textTab: String?) {
         private val session = reader.value.readerOpenId

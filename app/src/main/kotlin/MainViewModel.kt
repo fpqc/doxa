@@ -1319,8 +1319,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         val restoreBookId = prefs.getString(KEY_LAST_OPEN_BOOK_ID, null) ?: return
 
         viewModelScope.launch {
+            val startup = pendingOpens.startup
+            if (!startup.isCurrent()) return@launch
             val item = bookStore.getFileForReading(restoreBookId)
-            if (!_internalState.value.canStartReaderRestore(currentState.readerOpenId)) return@launch
+            if (!startup.isCurrent() || !_internalState.value.canStartReaderRestore(currentState.readerOpenId)) return@launch
             val restoreUri = item?.getUri()
             val restoreAction = androidReaderSessionRestoreAction(
                 restoreBookId,
