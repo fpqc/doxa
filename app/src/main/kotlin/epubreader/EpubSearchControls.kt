@@ -29,11 +29,37 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
+import io.github.fpqc.doxa.shared.ReaderSearchState
 import io.github.fpqc.doxa.shared.SearchResult
 import io.github.fpqc.doxa.shared.ui.SharedReaderEpubTopBarHeight
+import io.github.fpqc.doxa.shared.ui.SharedReaderTabStripHeight
+
+/** One decision for the search field, the paper reservation and its caption. */
+internal enum class MatchPlacement {
+    NONE, INLINE, ROW, STACKED;
+
+    val preview get() = this != NONE
+
+    fun toolsAbove(tabs: Boolean): Dp = SharedReaderEpubTopBarHeight + when (this) {
+        NONE -> if (tabs) SharedReaderTabStripHeight else 0.dp
+        INLINE -> 0.dp
+        ROW -> 48.dp
+        STACKED -> 88.dp
+    }
+}
+
+private fun stackMatches(width: Dp, fontScale: Float) = width < 340.dp || fontScale > 1.25f
+
+internal fun ReaderSearchState.matchPlacement(width: Dp, height: Dp, fontScale: Float, overview: Boolean) = when {
+    !isSearchActive || showSearchResultsPanel || currentSearchResultIndex !in searchResults.indices -> MatchPlacement.NONE
+    stackMatches(width, fontScale) -> MatchPlacement.STACKED
+    overview && width >= 840.dp && width > height -> MatchPlacement.INLINE
+    else -> MatchPlacement.ROW
+}
 
 @Composable
 internal fun EpubSearchField(
@@ -238,7 +264,7 @@ private fun MatchControls(
     val ordinal = pluralStringResource(R.plurals.epub_query_ordinal, count, index + 1, count)
     BoxWithConstraints(modifier.padding(horizontal = 8.dp)) {
         val width = maxWidth
-        val stacked = width < 340.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
+        val stacked = stackMatches(width, androidx.compose.ui.platform.LocalDensity.current.fontScale)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (stacked) Text(ordinal)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

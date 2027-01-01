@@ -1,10 +1,13 @@
 package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.paginatedreader.EpubSearchMark
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.ReaderLocator
 import io.github.fpqc.doxa.shared.SearchResult
+import io.github.fpqc.doxa.shared.ui.SharedReaderEpubTopBarHeight
+import io.github.fpqc.doxa.shared.ui.SharedReaderTabStripHeight
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -16,6 +19,33 @@ import org.junit.Test
 class EpubSearchSessionTest {
     private fun hit(query: String, ordinal: Int) =
         SearchResult(1, "Section", AnnotatedString(query), query, ordinal, 0)
+
+    @Test fun matchPlacementReservesOnlyTheRowsOutsideTheSearchField() = runTest {
+        val state = EpubSearchSession(this) { emptyList() }.state
+        fun placement(width: Int, height: Int = 400, scale: Float = 1f, overview: Boolean = true) =
+            state.matchPlacement(width.dp, height.dp, scale, overview)
+
+        state.searchResults = listOf(hit("one", 0))
+        state.currentSearchResultIndex = 0
+        state.showSearchResultsPanel = false
+        assertFalse(placement(840).preview)
+        assertEquals(SharedReaderEpubTopBarHeight + SharedReaderTabStripHeight, placement(840).toolsAbove(true))
+        state.isSearchActive = true
+        assertEquals(MatchPlacement.INLINE, placement(840, scale = 1.25f))
+        assertTrue(placement(840).preview)
+        assertEquals(SharedReaderEpubTopBarHeight, placement(840).toolsAbove(false))
+        assertEquals(MatchPlacement.ROW, placement(839))
+        assertEquals(MatchPlacement.ROW, placement(840, 840))
+        assertEquals(MatchPlacement.ROW, placement(840, overview = false))
+        assertEquals(SharedReaderEpubTopBarHeight + 48.dp, placement(340).toolsAbove(false))
+        assertEquals(SharedReaderEpubTopBarHeight + 88.dp, placement(339).toolsAbove(false))
+        assertEquals(MatchPlacement.STACKED, placement(840, scale = 1.26f))
+        state.showSearchResultsPanel = true
+        assertFalse(placement(840).preview)
+        state.showSearchResultsPanel = false
+        state.searchResults = emptyList()
+        assertFalse(placement(840).preview)
+    }
 
     @Test fun pageTapCanTemporarilyHideAnEmptySearch() = runTest {
         val session = EpubSearchSession(this) { emptyList() }

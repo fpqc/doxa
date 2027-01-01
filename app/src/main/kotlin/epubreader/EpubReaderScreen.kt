@@ -140,8 +140,6 @@ import io.github.fpqc.doxa.shared.ui.SharedPerceptionLinesOverlay
 import io.github.fpqc.doxa.shared.ui.SharedEpubSliderMarkerHeight
 import io.github.fpqc.doxa.shared.ui.SharedEpubSliderRowHeight
 import io.github.fpqc.doxa.shared.ui.SharedReaderEpubBottomBarHeight
-import io.github.fpqc.doxa.shared.ui.SharedReaderEpubTopBarHeight
-import io.github.fpqc.doxa.shared.ui.SharedReaderTabStripHeight
 import io.github.fpqc.doxa.paginatedreader.OverviewChrome
 import io.github.fpqc.doxa.shared.SharedNowListeningBarState
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLoading
@@ -1155,25 +1153,17 @@ internal fun EpubReaderHost(
 
     val showTextTabs = !searchState.isSearchActive && uiState.isTabsEnabled &&
         uiState.textOpenTabs.isNotEmpty() && !reflowSession
-    val searchPreview = searchState.isSearchActive && !searchState.showSearchResultsPanel &&
-        searchState.currentSearchResultIndex in searchState.searchResults.indices
+    val matches = searchState.matchPlacement(
+        configuration.screenWidthDp.dp, configuration.screenHeightDp.dp, density.fontScale, pageOverviewOpen,
+    )
     val overviewCaption: @Composable (Int) -> String? = { spread ->
         if (!footerReady) null else spreadCaption(
-            paginator as? BookPaginator, spread, isTwoPageSpread, activeSection, chapters, searchPreview
+            paginator as? BookPaginator, spread, isTwoPageSpread, activeSection, chapters, matches.preview
         )
     }
-    val searchStacked = configuration.screenWidthDp < 340 || density.fontScale > 1.25f
-    // Wide search can share one row. Preserve the paper, slider and all match actions.
-    val inlineMatches = searchPreview && pageOverviewOpen && !searchStacked &&
-        configuration.screenWidthDp >= 840 && configuration.screenWidthDp > configuration.screenHeightDp
-    val abovePaper = SharedReaderEpubTopBarHeight + when {
-        inlineMatches -> 0.dp
-        searchPreview -> if (searchStacked) 88.dp else 48.dp
-        showTextTabs -> SharedReaderTabStripHeight
-        else -> 0.dp
-    }
+    val abovePaper = matches.toolsAbove(showTextTabs)
     val belowPaper = bottomChromePadding + SharedEpubSliderRowHeight + SharedEpubSliderMarkerHeight
-    val captionCenter = readout.captionCenter(searchPreview, searchState.isSearchActive)
+    val captionCenter = readout.captionCenter(matches.preview, searchState.isSearchActive)
 
     // Keep the render callbacks out of the already large scaffold content method.
     val renderSurfaces: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { paperInset ->
@@ -1482,7 +1472,7 @@ internal fun EpubReaderHost(
                         onDone = searchActions::done,
                         visiblePage = searchActions::visiblePage,
                         abovePreview = epubSliderChromeVisible && pageOverviewOpen,
-                        inlineMatches = inlineMatches,
+                        inlineMatches = matches == MatchPlacement.INLINE,
                         bottomInset = if (searchInset > 0.dp) 0.dp else bottomPadding,
                     )
                 }
@@ -1519,7 +1509,7 @@ internal fun EpubReaderHost(
                     onNavigateBack = { triggerSaveAndExit() },
                     onOpenAppSettings = onOpenAppSettings,
                     bookSearch = {
-                        EpubSearchField(search, searchFocusRequester, searchActions::collapse, searchActions.takeIf { inlineMatches })
+                        EpubSearchField(search, searchFocusRequester, searchActions::collapse, searchActions.takeIf { matches == MatchPlacement.INLINE })
                     },
                     onChangeRenderMode = { layoutSession.requestedMode = it },
                     onToggleBookmark = onBookmarkClick,
