@@ -62,6 +62,14 @@ class WorkerStabilityPolicyTest {
         assertFalse(folderSync.contains("setRequiresBatteryNotLow"))
     }
 
+    @Test
+    fun `PDF reflow retains local exponential backoff without network or battery constraints`() {
+        val reflow = readMain("PdfReflowRequests.kt")
+        assertTrue(reflow.contains("setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30L, TimeUnit.SECONDS)"))
+        assertFalse(reflow.contains("setRequiredNetworkType"))
+        assertFalse(reflow.contains("setRequiresBatteryNotLow"))
+    }
+
     private fun readMain(relativePath: String): String = readFile(relativePath)
 
     private fun readFile(relativePath: String): String {
