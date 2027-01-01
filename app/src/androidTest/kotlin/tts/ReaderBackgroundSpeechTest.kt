@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.tts
 
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.media3.common.util.UnstableApi
@@ -29,6 +30,8 @@ class ReaderBackgroundSpeechTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("speech") == "true")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val activity = compose.activity
+        val routing = activity.getSharedPreferences("media_button_routing", Context.MODE_PRIVATE)
+        val previous = routing.getString("last_playback_service", null)
         val id = "speech-test-${UUID.randomUUID()}"
         val chunks = List(12) { index ->
             TtsChunk(
@@ -91,7 +94,11 @@ class ReaderBackgroundSpeechTest {
                 instrumentation.runOnMainSync { controller.stop { stopped.complete(Unit) } }
                 runBlocking { withTimeout(5_000) { stopped.await() } }
             } finally {
-                instrumentation.runOnMainSync { controller.release() }
+                try {
+                    instrumentation.runOnMainSync { controller.release() }
+                } finally {
+                    check(routing.edit().putString("last_playback_service", previous).commit())
+                }
             }
         }
     }

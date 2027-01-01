@@ -2,6 +2,7 @@ package io.github.fpqc.doxa.mediaoverlay
 
 import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,6 +42,8 @@ class AndroidMediaOverlayPlaybackInstrumentedTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
+    private val routing = context.getSharedPreferences("media_button_routing", Context.MODE_PRIVATE)
+    private val previous = routing.getString("last_playback_service", null)
     private lateinit var epubFile: File
     private var engine: AndroidSharedMediaOverlayPlayback? = null
 
@@ -48,10 +51,13 @@ class AndroidMediaOverlayPlaybackInstrumentedTest {
 
     @Before
     fun setUp() {
-        // The service posts a media notification while it plays; on API 33+ that is a runtime
-        // permission, and being denied would fail the foreground transition rather than the test's
-        // subject. Granted rather than assumed.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        // CI provisions its emulator. On a shared device pass -e preservePermissions true.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            check(InstrumentationRegistry.getArguments().getString("preservePermissions") != "true") {
+                "Notification permission is missing. Leave it unchanged and omit the media overlay suite."
+            }
             runCatching {
                 instrumentation.uiAutomation
                     .grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
@@ -68,9 +74,14 @@ class AndroidMediaOverlayPlaybackInstrumentedTest {
 
     @After
     fun tearDown() {
-        engine?.release()
-        engine = null
-        epubFile.delete()
+        try {
+            instrumentation.runOnMainSync { engine?.release() }
+            instrumentation.waitForIdleSync()
+        } finally {
+            engine = null
+            if (::epubFile.isInitialized) epubFile.delete()
+            check(routing.edit().putString("last_playback_service", previous).commit())
+        }
     }
 
     /**
