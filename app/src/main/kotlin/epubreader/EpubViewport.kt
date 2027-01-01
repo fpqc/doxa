@@ -20,13 +20,14 @@ private const val TAG_STABLE_PAGE_NAV = "StablePageNav"
 internal class EpubViewport(
     state: EpubRenderState,
     private val verticalScrollRequests: EpubReaderVerticalScrollRequests,
-    private val paginatedPagerState: PagerState,
+    val paginatedPagerState: PagerState,
     private val paginatedJump: PaginatedJump,
     private val canonicalSpreads: ReadingSpreads,
-    private val isTwoPageSpread: Boolean,
+    val isTwoPageSpread: Boolean,
     section: MutableState<Pair<Int, SourcePoint>?>,
 ) {
-    val paginator by state.layoutSession.paginatorState
+    val layout = state.layoutSession
+    val paginator by layout.paginatorState
     val currentRenderMode by state.currentRenderModeState
     var showBars by state.showBarsState
     val nativeVerticalTotalPages by state.nativeVerticalTotalPagesState

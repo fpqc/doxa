@@ -142,7 +142,6 @@ import io.github.fpqc.doxa.loadTtsReplacementPreferences
 import io.github.fpqc.doxa.readerSliderBookmarkPosition
 import io.github.fpqc.doxa.readerSliderChromeColors
 import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
-import io.github.fpqc.doxa.paginatedreader.EpubSpreadBlinkTag
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.LocatorConverter
@@ -832,12 +831,7 @@ internal fun EpubReaderHost(
         bookPosition.flush(layoutSession, point, reason)
     }
 
-    fun savePaginatedPositionAt(spreadIndex: Int, spreadPageCount: Int): Boolean =
-        bookPosition.savePage(
-            layoutSession, viewport.spreadToBookPage(spreadIndex),
-            lastSpread = pageWaitState == PageWait.NONE && spreadIndex == spreadPageCount - 1,
-        )
-
+    val pages = EpubPageTracking(viewport, bookPosition, navigation)
     suspend fun captureLiveReadingPosition(reason: String) {
         annotations.capture()
         viewModel.annotationWrites.drain()
@@ -851,18 +845,7 @@ internal fun EpubReaderHost(
         // The pager is not a source of truth until it has restored its page: querying it
         // mid-restore reports spread 0 and would persist the chapter start over the
         // position the user left the tab at.
-        val spread = paginatedPagerState.currentPage
-        val canSave = shouldSavePaginatedOpenPosition(
-            isPaginatedMode = true,
-            hasPaginator = paginator != null,
-            isPagerInitialized = isPagerInitialized,
-            isReconfigurationRestoring = navigation.isPaginatedReconfigurationRestoring,
-            pageCount = paginatedPagerState.pageCount,
-            pageToSave = spread,
-        )
-        if (!canSave || !savePaginatedPositionAt(spread, paginatedPagerState.pageCount)) {
-            flushInMemoryReadingPosition(reason)
-        }
+        if (!pages.saveCurrent()) flushInMemoryReadingPosition(reason)
     }
 
     fun selectReaderTab(target: String, dismissPicker: (suspend () -> Unit)? = null) {
@@ -1341,116 +1324,7 @@ internal fun EpubReaderHost(
         systemUiMode = prefs.systemUiMode
     )
 
-    LaunchedEffect(paginator, currentRenderMode, isPagerInitialized) {
-        Timber.tag("ReflowPaginationDiag").d("EpubReaderScreen: Checking paginator init. currentRenderMode=$currentRenderMode, paginator=${paginator != null}, isPagerInitialized=$isPagerInitialized")
-        Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-            "restore_check mode=$currentRenderMode hasPaginator=${paginator != null} initialized=$isPagerInitialized " +
-                "lastKnown=$lastKnownLocator chapterSwitch=$navigation.chapterToLoadOnSwitch pageCount=${paginatedPagerState.pageCount}"
-        )
-        if (currentRenderMode == RenderMode.PAGINATED && paginator != null && !isPagerInitialized) {
-            val bookPaginator = paginator as? BookPaginator
-            val target = landing.destination(bookPaginator?.layoutSources, lastKnownLocator) ?: return@LaunchedEffect
-            val destination = bookPaginator.resolveRestoreDestination(
-                currentLocator = { target.locator },
-                switchChapter = { navigation.chapterToLoadOnSwitch },
-                initialChapter = initialLocator?.chapterIndex,
-                twoPage = isTwoPageSpread,
-                spreadCount = { paginatedPagerState.pageCount },
-            )
-            delay(16)
-            if (!target.current || bookPaginator !== paginator) return@LaunchedEffect
-            bookPaginator?.onUserScrolledTo(destination.bookPage)
-            paginatedPagerState.scrollToPage(destination.spread)
-
-            delay(100)
-            val head = bookPaginator?.getLocatorForPage(viewport.currentSpreadFirstBookPage())
-            if (!layoutSession.finishRestore(target, head, bookPosition)) return@LaunchedEffect
-            Timber.tag(EpubSpreadBlinkTag).d(
-                "open_veil_off spread=${paginatedPagerState.currentPage} spreadCount=${paginatedPagerState.pageCount} twoPage=$isTwoPageSpread"
-            )
-            navigation.chapterToLoadOnSwitch = null
-            Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-                "restore_complete currentPage=${paginatedPagerState.currentPage} pageCount=${paginatedPagerState.pageCount}"
-            )
-        }
-    }
-
-    LaunchedEffect(paginatedPagerState, paginator, currentRenderMode, isPagerInitialized, navigation.isPaginatedReconfigurationRestoring) {
-        if (currentRenderMode != RenderMode.PAGINATED || paginator == null || !isPagerInitialized) {
-            return@LaunchedEffect
-        }
-        snapshotFlow { paginatedPagerState.currentPage }
-            .collectLatest { spread ->
-                val page = viewport.spreadToBookPage(spread)
-                if (!navigation.isPaginatedReconfigurationRestoring) {
-                    (paginator as? BookPaginator)?.getLocatorForPage(page)?.let { locator ->
-                        landing.observe(locator)
-                        lastKnownLocator = locator
-                        Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-                            "page_observed page=$page locator=$locator"
-                        )
-                    }
-                } else {
-                    Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-                        "page_observed_suppressed page=$page reason=reconfiguration_restore"
-                    )
-                }
-            }
-    }
-    PagerPageEffect(
-        paginatedPagerState,
-        paginator,
-        navigation.isPaginatedReconfigurationRestoring,
-        isPagerInitialized,
-        currentRenderMode,
-        // A count refinement elsewhere in the book must not starve autosave.
-        paginatedPagerState.pageCount > 0
-    ) {
-        val pageAtLaunch = paginatedPagerState.currentPage
-        if (!shouldSavePaginatedOpenPosition(
-                isPaginatedMode = currentRenderMode == RenderMode.PAGINATED,
-                hasPaginator = paginator != null,
-                isPagerInitialized = isPagerInitialized,
-                isReconfigurationRestoring = navigation.isPaginatedReconfigurationRestoring,
-                pageCount = paginatedPagerState.pageCount,
-                pageToSave = pageAtLaunch
-            )
-        ) {
-            Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-                "save_skip_initial page=$pageAtLaunch mode=$currentRenderMode hasPaginator=${paginator != null} " +
-                    "initialized=$isPagerInitialized restoring=$navigation.isPaginatedReconfigurationRestoring pageCount=${paginatedPagerState.pageCount}"
-            )
-            return@PagerPageEffect
-        }
-
-        delay(1500L)
-        val pageToSave = paginatedPagerState.currentPage
-        if (!shouldSavePaginatedOpenPosition(
-                isPaginatedMode = currentRenderMode == RenderMode.PAGINATED,
-                hasPaginator = paginator != null,
-                isPagerInitialized = isPagerInitialized,
-                isReconfigurationRestoring = navigation.isPaginatedReconfigurationRestoring,
-                pageCount = paginatedPagerState.pageCount,
-                pageToSave = pageToSave
-            )
-        ) {
-            Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-                "save_skip_after_delay launchPage=$pageAtLaunch currentPage=$pageToSave mode=$currentRenderMode " +
-                    "hasPaginator=${paginator != null} initialized=$isPagerInitialized restoring=$navigation.isPaginatedReconfigurationRestoring " +
-                    "pageCount=${paginatedPagerState.pageCount}"
-            )
-            return@PagerPageEffect
-        }
-
-        if (pageToSave != pageAtLaunch) {
-            Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-                "save_skip_page_changed launchPage=$pageAtLaunch currentPage=$pageToSave"
-            )
-            return@PagerPageEffect
-        }
-
-        savePaginatedPositionAt(pageToSave, paginatedPagerState.pageCount)
-    }
+    pages.Track(initialLocator?.chapterIndex)
 
     val readout = rememberEpubReadout(bookId, prefs.pageInfoMode, roundedCornerBottomPadding)
     val pageInfoBarHeight = readout.height

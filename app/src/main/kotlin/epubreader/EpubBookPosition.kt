@@ -41,6 +41,13 @@ internal class EpubBookPosition(
         emit(layout, pending.locator, pending.cfi, percent)
     }
 
+    fun observePage(layout: EpubLayoutSession, source: BookPaginator, page: Int) {
+        if (source !== layout.paginator || !layout.initialized || !layout.landing.accepting) return
+        val head = source.getLocatorForPage(page) ?: return
+        layout.landing.observe(head)
+        locator.value = head
+    }
+
     fun savePage(layout: EpubLayoutSession, page: Int, lastSpread: Boolean): Boolean {
         if (!layout.landing.accepting) return false
         val position = progress.pagedPosition(layout.paginator as? BookPaginator, page, lastSpread)

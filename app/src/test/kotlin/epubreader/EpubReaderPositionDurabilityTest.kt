@@ -46,7 +46,9 @@ class EpubReaderPositionDurabilityTest {
         val capture = readEpubReaderScreenSource().substringAfter("suspend fun captureLiveReadingPosition")
             .substringBefore("suspend fun saveActiveTtsPosition")
         assertTrue(capture.contains("currentNativeVerticalLocator()"))
-        assertTrue(capture.contains("shouldSavePaginatedOpenPosition("))
+        assertTrue(capture.contains("if (!pages.saveCurrent()) flushInMemoryReadingPosition(reason)"))
+        val save = readSource("epubreader/EpubPageTracking.kt").substringAfter("fun saveCurrent()")
+        assertTrue(save.substringBefore("position.savePage(").contains("shouldSavePaginatedOpenPosition("))
         assertTrue(capture.contains("flushInMemoryReadingPosition(reason)"))
         assertTrue(capture.contains("saveResolvedLocatorPosition"))
     }

@@ -32,6 +32,18 @@ class EpubBookPositionTest {
         every { getCharactersScrolledInChapter(0, 0) } returns 2L
     }
 
+    @Test fun oldPagerCannotReplaceTheLiveLocatorDuringReflowOrAfterAttach() {
+        position.locator.value = exact
+        layout.attach(book, null, paged = true)
+        position.observePage(layout, mockk<BookPaginator>(), 0)
+        assertEquals(exact, position.locator.value)
+        layout.leave(exact, enteringPager = true)
+        layout.attach(book, exact, paged = true)
+        position.observePage(layout, book, 0)
+        assertEquals(exact, position.locator.value)
+        assertTrue(saved.isEmpty())
+    }
+
     @Test fun blockedAutosaveCannotOverwriteRestoreAndAFailedFlushRemainsPending() = runTest {
         layout.attach(book, null, paged = true)
         position.resolve(layout, exact, "speech") { 25 }
