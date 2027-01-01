@@ -13732,17 +13732,6 @@ SPLio/github/fpqc/doxa/MainViewModel$13$invokeSuspend$$inlined$map$1;->collect(L
 SPLio/github/fpqc/doxa/MainViewModel$13;-><init>(Lio/github/fpqc/doxa/MainViewModel;Lkotlin/coroutines/Continuation;)V
 SPLio/github/fpqc/doxa/MainViewModel$13;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
 SPLio/github/fpqc/doxa/MainViewModel$13;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel$14$2;-><init>(Lio/github/fpqc/doxa/MainViewModel;)V
-SPLio/github/fpqc/doxa/MainViewModel$14$2;->emit(Lio/github/fpqc/doxa/shared/BannerMessage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel$14$2;->emit(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel$14$invokeSuspend$$inlined$map$1$2$1;-><init>(Lio/github/fpqc/doxa/MainViewModel$14$invokeSuspend$$inlined$map$1$2;Lkotlin/coroutines/Continuation;)V
-SPLio/github/fpqc/doxa/MainViewModel$14$invokeSuspend$$inlined$map$1$2;-><init>(Lkotlinx/coroutines/flow/FlowCollector;)V
-SPLio/github/fpqc/doxa/MainViewModel$14$invokeSuspend$$inlined$map$1$2;->emit(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel$14$invokeSuspend$$inlined$map$1;-><init>(Lkotlinx/coroutines/flow/Flow;)V
-SPLio/github/fpqc/doxa/MainViewModel$14$invokeSuspend$$inlined$map$1;->collect(Lkotlinx/coroutines/flow/FlowCollector;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-SPLio/github/fpqc/doxa/MainViewModel$14;-><init>(Lio/github/fpqc/doxa/MainViewModel;Lkotlin/coroutines/Continuation;)V
-SPLio/github/fpqc/doxa/MainViewModel$14;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
-SPLio/github/fpqc/doxa/MainViewModel$14;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 SPLio/github/fpqc/doxa/MainViewModel$15$2;-><init>(Lio/github/fpqc/doxa/MainViewModel;Lkotlinx/coroutines/CoroutineScope;)V
 SPLio/github/fpqc/doxa/MainViewModel$15$2;->emit(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLio/github/fpqc/doxa/MainViewModel$15$2;->emit(Lkotlin/Triple;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -13900,7 +13889,6 @@ SPLio/github/fpqc/doxa/MainViewModel;->access$get_libraryReady$p(Lio/github/fpqc
 SPLio/github/fpqc/doxa/MainViewModel;->access$get_startupGatePassed$p(Lio/github/fpqc/doxa/MainViewModel;)Lkotlinx/coroutines/flow/MutableStateFlow;
 SPLio/github/fpqc/doxa/MainViewModel;->access$libraryFlow$lambda$0(Ljava/util/List;Ljava/util/List;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLio/github/fpqc/doxa/MainViewModel;->access$restoreReaderSessionIfNeeded(Lio/github/fpqc/doxa/MainViewModel;)V
-SPLio/github/fpqc/doxa/MainViewModel;->access$scheduleBannerAutoDismiss(Lio/github/fpqc/doxa/MainViewModel;Lio/github/fpqc/doxa/shared/BannerMessage;)V
 SPLio/github/fpqc/doxa/MainViewModel;->access$setStartedActivityCountForFlush$p(Lio/github/fpqc/doxa/MainViewModel;I)V
 SPLio/github/fpqc/doxa/MainViewModel;->access$sweepOrphanedCache(Lio/github/fpqc/doxa/MainViewModel;)V
 SPLio/github/fpqc/doxa/MainViewModel;->access$tagFlow$lambda$0(Ljava/util/List;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -13919,7 +13907,6 @@ SPLio/github/fpqc/doxa/MainViewModel;->libraryFlow$lambda$0(Ljava/util/List;Ljav
 SPLio/github/fpqc/doxa/MainViewModel;->loadSyncedFoldersFromPrefs()Ljava/util/List;
 SPLio/github/fpqc/doxa/MainViewModel;->pendingExternalFileRemovals()Ljava/util/List;
 SPLio/github/fpqc/doxa/MainViewModel;->restoreReaderSessionIfNeeded()V
-SPLio/github/fpqc/doxa/MainViewModel;->scheduleBannerAutoDismiss(Lio/github/fpqc/doxa/shared/BannerMessage;)V
 SPLio/github/fpqc/doxa/MainViewModel;->searchLibraryContent(Ljava/lang/String;)V
 SPLio/github/fpqc/doxa/MainViewModel;->searchLibraryContent$lambda$0(ILjava/lang/String;)Ljava/lang/String;
 SPLio/github/fpqc/doxa/MainViewModel;->sweepOrphanedCache()V
@@ -14737,11 +14724,6 @@ Lio/github/fpqc/doxa/MainViewModel$13$invokeSuspend$$inlined$map$1$2$1;
 Lio/github/fpqc/doxa/MainViewModel$13$invokeSuspend$$inlined$map$1$2;
 Lio/github/fpqc/doxa/MainViewModel$13$invokeSuspend$$inlined$map$1;
 Lio/github/fpqc/doxa/MainViewModel$13;
-Lio/github/fpqc/doxa/MainViewModel$14$2;
-Lio/github/fpqc/doxa/MainViewModel$14$invokeSuspend$$inlined$map$1$2$1;
-Lio/github/fpqc/doxa/MainViewModel$14$invokeSuspend$$inlined$map$1$2;
-Lio/github/fpqc/doxa/MainViewModel$14$invokeSuspend$$inlined$map$1;
-Lio/github/fpqc/doxa/MainViewModel$14;
 Lio/github/fpqc/doxa/MainViewModel$15$2;
 Lio/github/fpqc/doxa/MainViewModel$15$invokeSuspend$$inlined$map$1$2$1;
 Lio/github/fpqc/doxa/MainViewModel$15$invokeSuspend$$inlined$map$1$2;
@@ -14855,7 +14837,6 @@ Lio/github/fpqc/doxa/MainViewModel$saveOriginalFile$1;
 Lio/github/fpqc/doxa/MainViewModel$saveOriginalPdf$1;
 Lio/github/fpqc/doxa/MainViewModel$savePdfReadingPosition$job$1;
 Lio/github/fpqc/doxa/MainViewModel$savePdfWithAnnotations$1;
-Lio/github/fpqc/doxa/MainViewModel$scheduleBannerAutoDismiss$1;
 Lio/github/fpqc/doxa/MainViewModel$scheduleReadingPositionFlush$2;
 Lio/github/fpqc/doxa/MainViewModel$searchLibraryContent$2$$ExternalSyntheticLambda0;
 Lio/github/fpqc/doxa/MainViewModel$searchLibraryContent$2$$ExternalSyntheticLambda1;
