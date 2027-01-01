@@ -42,16 +42,52 @@ class PdfTextBoxRepository(private val context: Context) {
         return File(dir, name)
     }
 
-    suspend fun saveTextBoxes(bookId: String, textBoxes: List<PdfTextBox>) {
+    /** Compare and append under the file lock. A stale layout must not overwrite another pane. */
+    internal suspend fun installConverted(
+        bookId: String,
+        original: List<PdfTextBox>,
+        replacement: List<PdfTextBox>,
+    ) = withContext(Dispatchers.IO) {
+        val deleted = PdfAnnotationDeletionStore.read(context, bookId).keys
+        val file = getFile(bookId)
+        file.withSidecarIoLock {
+            val current = if (file.exists()) {
+                val raw = file.readText()
+                val boxes = TextBoxSerializer.fromJson(raw)
+                check(boxes.isNotEmpty() || raw.trim() == "[]")
+                boxes.filterNot { it.id in deleted }
+            } else emptyList()
+            check(current == original && replacement.none { it.id in deleted })
+            val json = TextBoxSerializer.toJson(replacement)
+            check(TextBoxSerializer.fromJson(json) == replacement)
+            file.writeJsonAtomically(json)
+        }
+    }
+
+    suspend fun saveTextBoxes(
+        bookId: String,
+        textBoxes: List<PdfTextBox>,
+        removedByReader: Set<String>? = null,
+    ) {
         withContext(Dispatchers.IO) {
             val file = getFile(bookId)
             file.withSidecarIoLock {
-                if (textBoxes.isEmpty()) {
+                val previous = if (file.exists()) file.readText() else null
+                // A second pane opened before conversion cannot know about these
+                // boxes. Only a pane that actually loaded them may delete them.
+                // Snapshot restoration (null) still replaces the whole sidecar.
+                val merged = if (removedByReader != null && previous != null && "legacy-" in previous) {
+                    val visible = textBoxes.mapTo(mutableSetOf()) { it.id }
+                    textBoxes + TextBoxSerializer.fromJson(previous).filter {
+                        it.id.startsWith("legacy-") && it.id !in visible && it.id !in removedByReader
+                    }
+                } else textBoxes
+                if (merged.isEmpty()) {
                     if (file.exists()) file.delete()
                     return@withSidecarIoLock
                 }
-                val json = TextBoxSerializer.toJson(textBoxes)
-                if (file.exists() && file.readText() == json) {
+                val json = TextBoxSerializer.toJson(merged)
+                if (previous == json) {
                     logCloudAnnotationSyncTrace {
                         "android.repository.save_textboxes_noop book=$bookId count=${textBoxes.size} " +
                             "bytes=${file.length()} ts=${file.lastModified()}"

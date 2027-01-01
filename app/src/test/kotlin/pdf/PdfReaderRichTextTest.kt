@@ -1,6 +1,13 @@
 package io.github.fpqc.doxa.pdf
 
 import android.content.Context
+import io.github.fpqc.doxa.data.withSidecarIoLock
+import io.github.fpqc.doxa.data.writeJsonAtomically
+import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextSerializer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.AnnotatedString
@@ -325,16 +332,16 @@ class PdfReaderRichTextTest {
         val b = RichTextController(repository, backgroundScope, "second")
         assertFalse(b.isLoaded)
         assertNull(b.snapshotDocument())
-        b.saveImmediate()
+        b.sharedDelegate.saveImmediate()
         assertEquals(second, repository.load("second"))
         b.load()
         assertTrue(b.isLoaded)
         assertEquals("Beta", b.globalTextFieldValue.text)
-        a.saveImmediate()
+        a.sharedDelegate.saveImmediate()
         assertEquals(second, b.snapshotDocument())
         assertEquals("Beta", b.globalTextFieldValue.text)
         assertEquals("Alpha", repository.load("first")?.text)
-        b.saveImmediate()
+        b.sharedDelegate.saveImmediate()
         assertEquals("Beta", PdfRichTextRepository(contextWithFilesDir(root)).load("second")?.text)
     }
 
@@ -350,11 +357,44 @@ class PdfReaderRichTextTest {
             file.writeText(raw)
             val broken = RichTextController(repository, backgroundScope, "corrupt")
             broken.load()
-            broken.saveImmediate()
+            broken.sharedDelegate.saveImmediate()
             assertFalse(broken.isLoaded)
             assertNull(broken.snapshotDocument())
             assertEquals(raw, file.readText())
         }
+    }
+
+    @Test
+    fun retirementWaitsForConcurrentSourceReplacement() = runTest {
+        val repository = PdfRichTextRepository(contextWithFilesDir(tempRoot("rich-race")))
+        val original = GlobalRichDocument("Alpha")
+        val changed = GlobalRichDocument("Incoming")
+        repository.save("book", original)
+        val file = repository.getFileForSync("book")
+        val started = CountDownLatch(1)
+        val attempt = file.withSidecarIoLock {
+            val task = async(Dispatchers.IO) {
+                started.countDown()
+                runCatching { repository.retireIfUnchanged("book", original) }.exceptionOrNull()
+            }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            file.writeJsonAtomically(SharedPdfRichTextSerializer.encode(changed))
+            task
+        }
+        assertTrue(attempt.await() is IllegalStateException)
+        assertEquals(changed, repository.load("book"))
+    }
+
+    @Test
+    fun missingOrCorruptSourceCannotBeRetired() = runTest {
+        val repository = PdfRichTextRepository(contextWithFilesDir(tempRoot("rich-retire")))
+        val file = repository.getFileForSync("book").apply { parentFile.mkdirs() }
+        val original = GlobalRichDocument("Alpha")
+        assertTrue(runCatching { repository.retireIfUnchanged("book", original) }.isFailure)
+        assertFalse(file.exists())
+        file.writeText("{invalid")
+        assertTrue(runCatching { repository.retireIfUnchanged("book", original) }.isFailure)
+        assertEquals("{invalid", file.readText())
     }
 
     private fun contextWithFilesDir(filesDir: File): Context {

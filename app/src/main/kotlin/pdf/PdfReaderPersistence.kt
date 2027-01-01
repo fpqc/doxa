@@ -36,6 +36,7 @@ internal data class PdfReaderSaveSnapshot(
     val pendingRestorePage: Int?,
     val displayMode: PdfDisplayMode = PdfDisplayMode.PAGINATION,
     val spreadSettings: ReaderSettings = ReaderSettings(),
+    val boxEpoch: Int = 0,
 )
 
 /**
@@ -67,6 +68,8 @@ internal class PdfReaderPersistence(
     private val onSidecarsCommitted: suspend (bookId: String, reason: String, immediate: Boolean) -> Unit
 ) {
     private val saveMutex = Mutex()
+    private val converted = androidx.compose.runtime.mutableIntStateOf(0)
+    val boxEpoch: Int get() = converted.intValue
     private val lastSavedHashes = IntArray(5) { -1 }
     private var lastSavedTotalPages = -1
     private var lastSavedProgressPercentage = Float.NaN
@@ -91,6 +94,33 @@ internal class PdfReaderPersistence(
     }
 
     fun loadedSidecarHashesLabel(): String = lastSavedHashes.copyOfRange(0, 3).joinToString()
+
+    // Run on Main. Storage switches dispatchers internally. A delayed old snapshot
+    // cannot subsequently treat the new boxes as user deletions.
+    suspend fun convertLegacy(
+        bookId: String,
+        controller: RichTextController,
+        source: GlobalRichDocument,
+        original: List<PdfTextBox>,
+        replacement: List<PdfTextBox>,
+        isCurrent: () -> Boolean,
+        publish: () -> Unit,
+    ) {
+        saveMutex.withLock {
+            check(annotationBaselineBookId == bookId && isCurrent())
+            withContext(NonCancellable) {
+                textBoxRepository.installConverted(bookId, original, replacement)
+                // Read through the normal decoder and deletion filter before retiring anything.
+                check(textBoxRepository.loadTextBoxes(bookId) == replacement && isCurrent())
+                textBoxBaselineIds = replacement.textBoxIds()
+                lastSavedHashes[1] = replacement.hashCode()
+                converted.intValue++
+                publish()
+                controller.retireConvertedText(source)
+            }
+        }
+        onSidecarsCommitted(bookId, "rich_text", true)
+    }
 
     suspend fun save(snapshot: PdfReaderSaveSnapshot, force: Boolean) {
         val bookId = snapshot.bookId ?: return
@@ -153,7 +183,7 @@ internal class PdfReaderPersistence(
                                 "android.reader.save_ink_noop book=$bookId force=true hash=$annotationsHash"
                             }
                         }
-                        if (boxesHash != lastSavedHashes[1]) {
+                        if (snapshot.boxEpoch == boxEpoch && boxesHash != lastSavedHashes[1]) {
                             logCloudAnnotationSyncTrace {
                                 "android.reader.save_textboxes book=$bookId force=$force oldHash=${lastSavedHashes[1]} " +
                                     "newHash=$boxesHash count=${snapshot.textBoxes.size}"
@@ -163,7 +193,7 @@ internal class PdfReaderPersistence(
                             if (removedIds.isNotEmpty()) {
                                 annotationRepository.markAnnotationsDeleted(bookId, removedIds)
                             }
-                            textBoxRepository.saveTextBoxes(bookId, snapshot.textBoxes)
+                            textBoxRepository.saveTextBoxes(bookId, snapshot.textBoxes, removedIds)
                             textBoxBaselineIds = currentIds
                             lastSavedHashes[1] = boxesHash
                             sidecarsSaved = true

@@ -4,16 +4,13 @@ import androidx.compose.runtime.State
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-/** One mounted document. Never look up the active tab after a rich-text flush suspends. */
+/** One mounted document. Lifecycle saves read the last page from this mount only. */
 internal class PdfDocumentSaves(
     private val scope: CoroutineScope,
     private val latest: State<PdfReaderSaveSnapshot>,
     val persistence: PdfReaderPersistence,
-    private val richText: RichTextController?,
 ) {
     fun save(force: Boolean): Job {
         val snapshot = latest.value
@@ -37,7 +34,6 @@ internal class PdfDocumentSaves(
     }
 
     fun flush(): Job = scope.launch {
-        if (richText != null) withContext(NonCancellable) { richText.saveImmediate() }
         persistence.save(latest.value, true)
     }
 }

@@ -298,9 +298,7 @@ import io.github.fpqc.doxa.shared.HighlightStyle
 import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
 import io.github.fpqc.doxa.shared.pdf.PdfSpreadLayout
 import io.github.fpqc.doxa.shared.pdf.isSharedPdfTextBoxTapHit
-import io.github.fpqc.doxa.shared.pdf.SharedPdfRichDocument
 import io.github.fpqc.doxa.shared.pdf.SharedPdfRichListType
-import io.github.fpqc.doxa.shared.pdf.sharedPdfRichPagesToTextBoxes
 import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxDockState
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import io.github.fpqc.doxa.shared.pdf.PdfNavigationReason
@@ -978,24 +976,6 @@ private fun PdfViewerScreenContent(
     // persistence mutex and callbacks, even when both documents use the same file URI.
     val saveBookId = currentBookId
     val saves = key(saveBookId, effectivePdfUri) {
-        val latest = rememberUpdatedState(
-            PdfReaderSaveSnapshot(
-                bookId = saveBookId,
-                annotationSession = annotationSession,
-                isDocumentReady = isDocumentReady,
-                initialRestorationComplete = initialScrollDone,
-                pdfUri = effectivePdfUri,
-                annotations = allAnnotations,
-                textBoxes = textBoxesSnapshot,
-                highlights = userHighlightsSnapshot,
-                bookmarks = bookmarks,
-                totalPages = totalDisplayPages,
-                currentPage = currentPage,
-                pendingRestorePage = pendingRestorePage,
-                displayMode = displayMode,
-                spreadSettings = pdfSpreadSettings,
-            )
-        )
         val savePosition by rememberUpdatedState(onSavePosition)
         val persistence = remember(annotationRepository, textBoxRepository, highlightRepository) {
             PdfReaderPersistence(
@@ -1009,8 +989,27 @@ private fun PdfViewerScreenContent(
                 onSidecarsCommitted = viewModel::onPdfSidecarsCommitted,
             )
         }
-        remember(persistence, richTextController) {
-            PdfDocumentSaves(viewModel.viewModelScope, latest, persistence, richTextController)
+        val latest = rememberUpdatedState(
+            PdfReaderSaveSnapshot(
+                bookId = saveBookId,
+                annotationSession = annotationSession,
+                isDocumentReady = isDocumentReady,
+                initialRestorationComplete = initialScrollDone,
+                pdfUri = effectivePdfUri,
+                annotations = allAnnotations,
+                textBoxes = textBoxesSnapshot,
+                boxEpoch = persistence.boxEpoch,
+                highlights = userHighlightsSnapshot,
+                bookmarks = bookmarks,
+                totalPages = totalDisplayPages,
+                currentPage = currentPage,
+                pendingRestorePage = pendingRestorePage,
+                displayMode = displayMode,
+                spreadSettings = pdfSpreadSettings,
+            )
+        )
+        remember(persistence) {
+            PdfDocumentSaves(viewModel.viewModelScope, latest, persistence)
         }
     }
     val latestSaves by rememberUpdatedState(saves)
@@ -2460,9 +2459,6 @@ private fun PdfViewerScreenContent(
 
     val saveStateAndExit = {
         if (ownsPaneGlobals) {
-            val activePage = richTextController?.activePageIndex ?: -1
-            Timber.tag("RichTextFlow").i("System Exit: isEditMode=$isEditMode, richActivePage=$activePage")
-
             if (isLoadingDocument) {
                 onNavigateBack()
             } else {
@@ -2470,12 +2466,6 @@ private fun PdfViewerScreenContent(
 
                 viewModel.viewModelScope.launch {
                     initialScrollDone = true
-
-                    if (richTextController != null) {
-                        withContext(NonCancellable) {
-                            richTextController.saveImmediate()
-                        }
-                    }
 
                     saveAllData(true).join()
 
@@ -3563,6 +3553,7 @@ private fun PdfViewerScreenContent(
         surfaceState.onInsertPage = onInsertPage
         surfaceState.onDeletePage = onDeletePage
         surfaceState.saveAllData = saveAllData
+        surfaceState.documentSaves = saves
         surfaceState.uiState = uiState
         surfaceState.requestShare = requestShare
         surfaceState.requestSaveCopy = requestSaveCopy
@@ -5554,6 +5545,7 @@ private class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var onInsertPage: () -> Unit
     lateinit var onDeletePage: () -> Unit
     lateinit var saveAllData: (Boolean) -> Job
+    lateinit var documentSaves: PdfDocumentSaves
     var currentPage: Int by androidx.compose.runtime.mutableStateOf(0)
     lateinit var pendingRestorePage: PdfViewerMutableValue<Int?>
     var hasReflowFile: Boolean = false
@@ -7038,7 +7030,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     surfaceState: PdfViewerSurfaceState,
     topInset: State<Dp>,
 ) {
-        val richTextController = surfaceState.richTextController
         val density = surfaceState.density.value
         val searchState = surfaceState.searchState
         val pdfSliderChromeVisible = surfaceState.pdfSliderChromeVisible
@@ -7365,27 +7356,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val togglePdfEditMode = {
         if (ownsPaneGlobals) {
             val newEditMode = !isEditMode
-            val currentActivePage = richTextController?.activePageIndex ?: -1
-            Timber.tag("RichTextMigration").i("Edit Toggle: $isEditMode -> $newEditMode (ActivePage: $currentActivePage)")
-            pdfRichLayoutDiag(
-                "edit.toggle $isEditMode -> $newEditMode active=$currentActivePage " +
-                    "pageLayouts=${richTextController?.pageLayouts?.size ?: 0}"
-            )
-
-            if (!newEditMode && richTextController != null) {
-                coroutineScope.launch {
-                    pdfRichLayoutDiag("edit.saveBegin active=$currentActivePage")
-                    richTextController.saveImmediate()
-                    pdfRichLayoutDiag(
-                        "edit.saveEnd active=${richTextController.activePageIndex} " +
-                            "pageLayouts=${richTextController.pageLayouts.size}"
-                    )
-                    withContext(Dispatchers.Main) {
-                        keyboardController?.hide()
-                    }
-                }
-            }
-
+            if (!newEditMode) keyboardController?.hide()
             isEditMode = newEditMode
             if (!newEditMode) showBars = true
         }
@@ -7547,9 +7518,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         onReflowAction = {
             if (!ownsPaneGlobals) return@PdfTopBar
             coroutineScope.launch {
-                if (richTextController != null) {
-                    withContext(NonCancellable) { richTextController.saveImmediate() }
-                }
                 saveAllData(true).join()
 
                 val displayPage = if (!initialScrollDone && currentPage == 0) pendingRestorePage ?: 0 else currentPage
@@ -7951,27 +7919,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val togglePdfEditMode = {
             if (ownsPaneGlobals) {
                 val newEditMode = !isEditMode
-                val currentActivePage = richTextController?.activePageIndex ?: -1
-                Timber.tag("RichTextMigration").i("Edit Toggle: $isEditMode -> $newEditMode (ActivePage: $currentActivePage)")
-                pdfRichLayoutDiag(
-                    "edit.toggle $isEditMode -> $newEditMode active=$currentActivePage " +
-                        "pageLayouts=${richTextController?.pageLayouts?.size ?: 0}"
-                )
-
-                if (!newEditMode && richTextController != null) {
-                    coroutineScope.launch {
-                        pdfRichLayoutDiag("edit.saveBegin active=$currentActivePage")
-                        richTextController.saveImmediate()
-                        pdfRichLayoutDiag(
-                            "edit.saveEnd active=${richTextController.activePageIndex} " +
-                                "pageLayouts=${richTextController.pageLayouts.size}"
-                        )
-                        withContext(Dispatchers.Main) {
-                            keyboardController?.hide()
-                        }
-                    }
-                }
-
+                if (!newEditMode) keyboardController?.hide()
                 isEditMode = newEditMode
                 if (!newEditMode) showBars = true
             }
@@ -8788,12 +8736,18 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfTextDo
         // Legacy page text (retired editor): documents that already carry it
         // render read-only and must be converted — converting is the only
         // action offered.
-        var showLegacyConvertDialog by remember { mutableStateOf(false) }
-        var legacyConverting by remember { mutableStateOf(false) }
+        val saves = surfaceState.documentSaves
+        val ready by surfaceState.isDocumentReady
+        val session by surfaceState.annotationSession
+        val currentBook by surfaceState.currentBookId
+        var showLegacyConvertDialog by remember(saves) { mutableStateOf(false) }
+        var legacyConverting by remember(saves) { mutableStateOf(false) }
         val legacyPageCount = richTextController?.pageLayouts?.count {
             it.visibleText.text.isNotBlank()
         } ?: 0
-        val showLegacyBanner = legacyPageCount > 0 && !legacyConverting
+        val showLegacyBanner = legacyPageCount > 0 && !legacyConverting &&
+            richTextController.isLoaded && ready &&
+            session.canUseFor(currentBook)
 
         Box(modifier = Modifier.fillMaxSize()) {
             if (showLegacyBanner) {
@@ -8823,47 +8777,55 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfTextDo
             }
             if (showLegacyConvertDialog) {
                 AlertDialog(
-                    onDismissRequest = {},
-                    title = { Text(stringResource(R.string.dialog_legacy_page_text_title)) },
+                    onDismissRequest = { if (!legacyConverting) showLegacyConvertDialog = false },
+                    dismissButton = {
+                        TextButton(
+                            enabled = !legacyConverting,
+                            onClick = { showLegacyConvertDialog = false },
+                        ) { Text(stringResource(R.string.action_cancel)) }
+                    },
+                    title = { Text(stringResource(R.string.action_convert_to_text_boxes)) },
                     text = { Text(stringResource(R.string.dialog_legacy_page_text_desc, legacyPageCount)) },
                     confirmButton = {
                         TextButton(
+                            enabled = showLegacyBanner,
                             onClick = {
-                                val controller = richTextController
-                                if (controller != null && !legacyConverting) {
-                                    coroutineScope.launch {
-                                        legacyConverting = true
-                                        try {
-                                            controller.saveImmediate()
-                                            val document = controller.snapshotDocument()
-                                                ?: SharedPdfRichDocument()
-                                            val specs = sharedPdfRichPagesToTextBoxes(
-                                                document,
-                                                controller.pageLayouts,
-                                            ) { pageIndex ->
-                                                val canvasWidthPx = boxMaxWidthFloat.toInt().coerceAtLeast(1)
-                                                val ratio = displayPageRatios[pageIndex]
-                                                val canvasHeightPx = (if (ratio > 0) boxMaxWidthFloat / ratio else boxMaxWidthFloat)
-                                                    .toInt().coerceAtLeast(1)
-                                                IntSize(canvasWidthPx, canvasHeightPx)
-                                            }
-                                            specs.forEach { spec ->
-                                                textBoxes.add(buildTextBoxFromSpec(spec, generateShortId()))
-                                            }
-                                            Timber.tag("PdfTextBoxDebug").i(
-                                                "Legacy page text converted: ${specs.size} boxes"
-                                            )
-                                            controller.sharedDelegate.replaceDocument(SharedPdfRichDocument())
-                                            controller.saveImmediate()
-                                        } catch (e: Exception) {
-                                            Timber.tag("PdfTextBoxDebug").e(e, "Legacy page text conversion failed")
-                                        } finally {
-                                            legacyConverting = false
-                                            showLegacyConvertDialog = false
+                                val book = currentBook
+                                val source = richTextController.snapshotDocument()
+                                if (book == null || source == null || legacyConverting) return@TextButton
+                                legacyConverting = true
+                                coroutineScope.launch {
+                                    try {
+                                        val original = textBoxes.toList()
+                                        val replacement = legacyBoxReplacement(
+                                            source, richTextController.pageLayouts, original, surfaceState.totalDisplayPages,
+                                        ) { page ->
+                                            val ratio = displayPageRatios[page]
+                                            val height = if (ratio > 0) boxMaxWidthFloat / ratio else boxMaxWidthFloat
+                                            IntSize(boxMaxWidthFloat.toInt().coerceAtLeast(1), height.toInt().coerceAtLeast(1))
                                         }
+                                        saves.persistence.convertLegacy(
+                                            book, richTextController, source, original, replacement,
+                                            isCurrent = {
+                                                surfaceState.documentSaves === saves &&
+                                                    currentBook == book &&
+                                                    session.canUseFor(book) &&
+                                                    textBoxes.toList() == original
+                                            },
+                                            publish = { textBoxes.addAll(replacement.drop(original.size)) },
+                                        )
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        Timber.tag("PdfTextBoxDebug").e(e, "Legacy page text conversion failed")
+                                        if (surfaceState.documentSaves === saves) {
+                                            val message = context.getString(R.string.error_saving_pdf, context.getString(R.string.action_convert_to_text_boxes))
+                                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                                        }
+                                    } finally {
+                                        legacyConverting = false
+                                        showLegacyConvertDialog = false
                                     }
-                                } else {
-                                    showLegacyConvertDialog = false
                                 }
                             }
                         ) { Text(stringResource(R.string.action_convert_to_text_boxes)) }

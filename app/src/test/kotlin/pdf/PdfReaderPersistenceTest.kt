@@ -122,7 +122,7 @@ class PdfReaderPersistenceTest {
             annotationRepository.saveAnnotations(bookId, emptyMap())
         }
         coVerify(exactly = 1) {
-            textBoxRepository.saveTextBoxes(bookId, emptyList())
+            textBoxRepository.saveTextBoxes(bookId, emptyList(), setOf("box-to-delete"))
         }
         coVerify(exactly = 1) {
             highlightRepository.saveHighlights(bookId, emptyList())

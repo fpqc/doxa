@@ -62,6 +62,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import io.github.fpqc.doxa.data.withSidecarIoLock
 import io.github.fpqc.doxa.data.writeJsonAtomically
 import java.io.File
 
@@ -204,8 +205,12 @@ class PdfRichTextRepository(private val context: Context) {
     /** A missing sidecar starts blank. A failed read must never authorize a blank save. */
     suspend fun load(bookId: String): GlobalRichDocument? = withContext(Dispatchers.IO) {
         val file = getFile(bookId)
-        if (java.nio.file.Files.notExists(file.toPath())) return@withContext GlobalRichDocument()
-        try {
+        file.withSidecarIoLock { readLocked(file, bookId) }
+    }
+
+    private fun readLocked(file: File, bookId: String): GlobalRichDocument? {
+        if (java.nio.file.Files.notExists(file.toPath())) return GlobalRichDocument()
+        return try {
             // decode(raw) intentionally substitutes an empty document for invalid input.
             SharedPdfRichTextSerializer.decodeElement(Json.parseToJsonElement(file.readText()))
         } catch (e: Exception) {
@@ -213,6 +218,16 @@ class PdfRichTextRepository(private val context: Context) {
             null
         }
     }
+
+    /** Imports and other panes share the file lock, but not this controller's mutex. */
+    internal suspend fun retireIfUnchanged(bookId: String, source: GlobalRichDocument) =
+        withContext(Dispatchers.IO) {
+            val file = getFile(bookId)
+            file.withSidecarIoLock {
+                check(source.text.isNotBlank() && readLocked(file, bookId) == source)
+                file.writeJsonAtomically(SharedPdfRichTextSerializer.encode(GlobalRichDocument()))
+            }
+        }
 
     suspend fun save(bookId: String, document: GlobalRichDocument) {
         withContext(Dispatchers.IO) {
@@ -248,9 +263,23 @@ class RichTextController(
     val isLoaded: Boolean get() = loaded.value
     @Volatile private var committed: GlobalRichDocument? = null
 
+    private var retired = false
+
+    /** A failed box write never reaches this point. A failed clear leaves the original visible. */
+    internal suspend fun retireConvertedText(source: GlobalRichDocument) {
+        writes.withLock {
+            check(!retired && source == committed)
+            val empty = GlobalRichDocument()
+            repository.retireIfUnchanged(bookId, source)
+            retired = true
+            committed = empty
+            sharedDelegate.replaceDocument(empty)
+        }
+    }
+
     private suspend fun persist(document: GlobalRichDocument) {
         writes.withLock {
-            if (committed == null) return
+            if (retired || committed == null) return
             repository.save(bookId, document)
             committed = document
         }
@@ -442,13 +471,6 @@ class RichTextController(
         )
     }
 
-    suspend fun saveImmediate() {
-        if (isLoaded) delegate.saveImmediate()
-    }
-
-    /**
-     * Legacy converter support: the exact stored document. Callers must
-     * `saveImmediate()` first so pending debounced writes are flushed.
-     */
+    /** Legacy page text is read-only. Only page remapping and conversion write it. */
     fun snapshotDocument(): GlobalRichDocument? = committed
 }
