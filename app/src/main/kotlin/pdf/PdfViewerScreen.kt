@@ -37,7 +37,6 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.print.PrintManager
-import android.util.Base64
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -212,9 +211,6 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.work.WorkInfo
 import io.github.fpqc.doxa.AiDefinitionPopup
 import io.github.fpqc.doxa.shared.AiDefinitionResult
-import io.github.fpqc.doxa.shared.ReaderAiFeature as AiFeature
-import io.github.fpqc.doxa.shared.SUMMARY_LANGUAGE_INSTRUCTION
-import io.github.fpqc.doxa.AiHubBottomSheet
 import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.COMIC_ARCHIVE_FILE_TYPES
 import io.github.fpqc.doxa.FileType
@@ -235,19 +231,16 @@ import io.github.fpqc.doxa.shared.ReaderSearchState
 import io.github.fpqc.doxa.shared.ReaderTabKind
 import io.github.fpqc.doxa.shared.ReaderTheme
 import io.github.fpqc.doxa.shared.readerTabKind
-import io.github.fpqc.doxa.shared.SummarizationResult
 import io.github.fpqc.doxa.shared.ui.animatedPadding
 import io.github.fpqc.doxa.shared.ui.rememberAnimatedDpState
 import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
 import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
 import io.github.fpqc.doxa.shared.ui.launchScrollPhysics
-import io.github.fpqc.doxa.SummaryCacheManager
 import io.github.fpqc.doxa.TtsSettingsSheet
 import io.github.fpqc.doxa.TtsWordReplacementsSheet
 import io.github.fpqc.doxa.data.CustomFontEntity
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
-import io.github.fpqc.doxa.callByokGeminiInlineAi
 import io.github.fpqc.doxa.cardTitle
 import io.github.fpqc.doxa.epubreader.AutoScrollControls
 import io.github.fpqc.doxa.epubreader.DictionarySettingsDialog
@@ -389,7 +382,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import timber.log.Timber
-import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
@@ -462,7 +454,6 @@ fun PdfViewerScreen(
     var customThemes by remember { mutableStateOf(loadCustomThemes(context)) }
     var globalTextureTransparency by remember { mutableFloatStateOf(loadGlobalTextureTransparency(context)) }
     val documentCache = remember { DocumentCache(3) }
-    val summaryCacheManager = remember(context) { SummaryCacheManager(context) }
     val tabStateMap = remember { mutableStateMapOf<String, Int>() }
     var poppedUpPanelBitmap by remember { mutableStateOf<Bitmap?>(null) }
     val debugMarketingThemeEnabled by DebugMarketingThemeState.enabled.collectAsStateWithLifecycle()
@@ -688,7 +679,6 @@ fun PdfViewerScreen(
             isBottomToolbarEnabled = pdfViewerMutableValue({ showBottomToolbar }, { showBottomToolbar = it }),
             showVerticalPageGap = pdfViewerMutableValue({ showVerticalPageGap }, { showVerticalPageGap = it }),
             showVisualOptionsSheet = pdfViewerMutableValue({ showVisualOptionsSheet }, { showVisualOptionsSheet = it }),
-            summaryCacheManager = summaryCacheManager,
             systemUiMode = pdfViewerMutableValue({ systemUiMode }, { systemUiMode = it }),
             tabStateMap = tabStateMap,
             tapToNavigateEnabled = pdfViewerMutableValue({ tapToNavigateEnabled }, { tapToNavigateEnabled = it }),
@@ -767,7 +757,6 @@ private class PdfViewerScreenContentInputs(
     val isBottomToolbarEnabled: PdfViewerMutableValue<Boolean>,
     val showVerticalPageGap: PdfViewerMutableValue<Boolean>,
     val showVisualOptionsSheet: PdfViewerMutableValue<Boolean>,
-    val summaryCacheManager: SummaryCacheManager,
     val systemUiMode: PdfViewerMutableValue<SystemUiMode>,
     val tabStateMap: androidx.compose.runtime.snapshots.SnapshotStateMap<String, Int>,
     val tapToNavigateEnabled: PdfViewerMutableValue<Boolean>,
@@ -847,7 +836,6 @@ private fun PdfViewerScreenContent(
     var isBottomToolbarEnabled by inputs.isBottomToolbarEnabled
     var showVerticalPageGap by inputs.showVerticalPageGap
     var showVisualOptionsSheet by inputs.showVisualOptionsSheet
-    val summaryCacheManager = inputs.summaryCacheManager
     var systemUiMode by inputs.systemUiMode
     val tabStateMap = inputs.tabStateMap
     var tapToNavigateEnabled by inputs.tapToNavigateEnabled
@@ -2495,8 +2483,6 @@ private fun PdfViewerScreenContent(
 
 
     var showAiHubSheet by remember { mutableStateOf(false) }
-    var summarizationResult by remember { mutableStateOf<SummarizationResult?>(null) }
-    var isSummarizationLoading by remember { mutableStateOf(false) }
 
     var isPageSliderVisible by rememberReaderSliderVisibility(context)
     val pageScrub = surfaceState.pageScrub
@@ -2652,79 +2638,6 @@ private fun PdfViewerScreenContent(
         remember(bookmarks, pdfDocument, currentBookId, flatTableOfContents, totalPages) {
             { pageIndex: Int -> onToggleBookmark(pageIndex) }
         }
-
-    suspend fun summarizeCurrentPage(
-        onUpdate: (SummarizationResult) -> Unit, onFinish: () -> Unit
-    ) {
-        val currentPageIndex = currentPage
-        val virtualPage =
-            if (virtualPages.isNotEmpty() && currentPageIndex in virtualPages.indices) {
-                virtualPages[currentPageIndex]
-            } else {
-                null
-            }
-
-        if (virtualPage is VirtualPage.BlankPage) {
-            onUpdate(SummarizationResult(error = context.getString(R.string.pdf_error_blank_page_summary)))
-            onFinish()
-            return
-        }
-
-        val pdfPageIndex = (virtualPage as? VirtualPage.PdfPage)?.pdfIndex ?: currentPageIndex
-
-        val doc = pdfDocument ?: run {
-            onUpdate(SummarizationResult(error = context.getString(R.string.pdf_error_document_not_loaded)))
-            onFinish()
-            return
-        }
-        Timber.d(
-            "Starting summarization for PDF page: $pdfPageIndex (Display Page: $currentPageIndex)"
-        )
-
-        suspend fun summarizeImageViaByok(base64: String) {
-            val fullText = StringBuilder()
-            callByokGeminiInlineAi(
-                context = context,
-                feature = AiFeature.SUMMARIZE,
-                mimeType = "image/jpeg",
-                base64Data = base64,
-                systemInstruction = "You are an expert in analyzing visual content. You will be given an image of a page. Describe what is happening, identify key information, and summarize the text. Do not add a preamble. $SUMMARY_LANGUAGE_INSTRUCTION",
-                temperature = 0.2,
-                maxTokens = 8192,
-                onUpdate = {
-                    fullText.append(it)
-                    onUpdate(SummarizationResult(summary = fullText.toString()))
-                },
-                onError = { onUpdate(SummarizationResult(error = it)) }
-            )
-            onFinish()
-        }
-
-        withContext(Dispatchers.IO) {
-            var pageBitmap: Bitmap? = null
-            try {
-                pageBitmap = renderPageToBitmap(doc, pdfPageIndex)
-                if (pageBitmap == null) {
-                    throw Exception("Could not render page to bitmap.")
-                }
-
-                val outputStream = ByteArrayOutputStream()
-                pageBitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
-                val imageBytes = outputStream.toByteArray()
-                val base64Image = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
-                pageBitmap.recycle()
-                pageBitmap = null
-
-                summarizeImageViaByok(base64Image)
-            } catch (e: Exception) {
-                Timber.e(e, "Exception during PDF page summarization: ${e.message}")
-                onUpdate(SummarizationResult(error = context.getString(R.string.error_occurred_format, e.localizedMessage)))
-            } finally {
-                pageBitmap?.recycle()
-                onFinish()
-            }
-        }
-    }
 
     fun startTts(
         pageToReadOverride: Int? = null,
@@ -3294,7 +3207,6 @@ private fun PdfViewerScreenContent(
             }
         }
         previousPage = currentPage
-        summarizationResult = null
     }
 
     LaunchedEffect(
@@ -3798,7 +3710,6 @@ private fun PdfViewerScreenContent(
         surfaceState.isAiDefinitionLoading = pdfViewerMutableValue({ isAiDefinitionLoading }, { isAiDefinitionLoading = it })
         surfaceState.isPasswordError = pdfViewerMutableValue({ isPasswordError }, { isPasswordError = it })
         surfaceState.isShareLoading = pdfViewerMutableValue({ isShareLoading }, { isShareLoading = it })
-        surfaceState.isSummarizationLoading = pdfViewerMutableValue({ isSummarizationLoading }, { isSummarizationLoading = it })
         surfaceState.launchAnnotatedSaveCopy = launchAnnotatedSaveCopy
         surfaceState.launchOriginalSaveCopy = launchOriginalSaveCopy
         surfaceState.onUpdateBottomTools = onUpdateBottomTools
@@ -3819,11 +3730,6 @@ private fun PdfViewerScreenContent(
         surfaceState.showTopTabStrip = pdfViewerMutableValue({ showTopTabStrip }, { showTopTabStrip = it })
         surfaceState.isTopToolbarEnabled = pdfViewerMutableValue({ isTopToolbarEnabled }, { isTopToolbarEnabled = it })
         surfaceState.isBottomToolbarEnabled = pdfViewerMutableValue({ isBottomToolbarEnabled }, { isBottomToolbarEnabled = it })
-        surfaceState.summarizationResult = pdfViewerMutableValue({ summarizationResult }, { summarizationResult = it })
-        surfaceState.summaryCacheManager = summaryCacheManager
-        surfaceState.summarizeCurrentPage = { onUpdate, onFinish ->
-            summarizeCurrentPage(onUpdate, onFinish)
-        }
         surfaceState.uriHandler = uriHandler
     }
 
@@ -3839,7 +3745,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     val ttsController = surfaceState.ttsController
     val context = surfaceState.context
     val totalDisplayPages = surfaceState.totalDisplayPages
-    val verticalReaderState = surfaceState.verticalReaderState
     val coroutineScope = surfaceState.coroutineScope
     val isTtsSessionActive = surfaceState.speech.sessionActive
     val hiddenTools = surfaceState.hiddenTools
@@ -3899,7 +3804,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     var pendingSaveMode by surfaceState.pendingSaveMode
     val tabStateMap = surfaceState.tabStateMap
     var currentTtsMode by surfaceState.currentTtsMode
-    val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
     var aiDefinitionResult by surfaceState.aiDefinitionResult
     val canShowPdfTabs = surfaceState.canShowPdfTabs
     var currentThemeId by surfaceState.currentThemeId
@@ -3931,7 +3835,6 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     var isAiDefinitionLoading by surfaceState.isAiDefinitionLoading
     var isPasswordError by surfaceState.isPasswordError
     var isShareLoading by surfaceState.isShareLoading
-    var isSummarizationLoading by surfaceState.isSummarizationLoading
     val launchAnnotatedSaveCopy = surfaceState.launchAnnotatedSaveCopy
     val launchOriginalSaveCopy = surfaceState.launchOriginalSaveCopy
     val onUpdateBottomTools = surfaceState.onUpdateBottomTools
@@ -3959,12 +3862,9 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     var showTopTabStrip by surfaceState.showTopTabStrip
     var isTopToolbarEnabled by surfaceState.isTopToolbarEnabled
     var isBottomToolbarEnabled by surfaceState.isBottomToolbarEnabled
-    var summarizationResult by surfaceState.summarizationResult
-    val summaryCacheManager = surfaceState.summaryCacheManager
     var ttsReplacementPreferences by surfaceState.ttsReplacementPreferences
     val updateReaderBrightness = surfaceState.updateReaderBrightness
     val updateTtsReplacementPreferences = surfaceState.updateTtsReplacementPreferences
-    val summarizeCurrentPage = surfaceState.summarizeCurrentPage
     val uriHandler = surfaceState.uriHandler
     val userHighlights = surfaceState.userHighlights
 
@@ -4078,61 +3978,16 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     // Keep the long-lived reader state above separate from transient overlays.
     // Besides isolating recomposition concerns, this prevents this screen's JVM
     // method from exceeding the platform's 64 KB bytecode limit.
-    if (showAiHubSheet) {
-        val currentPageForDisplay = if (displayMode == DisplayMode.PAGINATION) {
-            currentPaginationDisplayPage()
-        } else {
-            verticalReaderState.currentPage
-        }
-        val bookTitle = effectiveReaderBookTitle
-
-        LaunchedEffect(currentPageForDisplay) { summarizationResult = null }
-        AiHubBottomSheet(
-            bookTitle = bookTitle,
-            currentChapterIndex = currentPageForDisplay,
-            chapterTitle = stringResource(R.string.pdf_page_short, currentPageForDisplay + 1),
-            summaryCacheManager = summaryCacheManager,
-            summarizationResult = summarizationResult,
-            isSummarizationLoading = isSummarizationLoading,
-            onClearSummary = { summarizationResult = null },
-            onGenerateSummary = { force ->
-                coroutineScope.launch {
-                    isSummarizationLoading = true
-                    summarizationResult = null
-
-                    val cached = if (!force) summaryCacheManager.getSummary(bookTitle, currentPageForDisplay) else null
-                    if (cached != null) {
-                        summarizationResult = SummarizationResult(summary = cached, isCacheHit = true)
-                        isSummarizationLoading = false
-                        return@launch
-                    }
-
-                    summarizeCurrentPage(
-                        { result ->
-                            summarizationResult = result
-                        },
-                        {
-                            isSummarizationLoading = false
-                            val finalSummary = summarizationResult?.summary
-                            if (!finalSummary.isNullOrBlank() && summarizationResult?.error == null) {
-                                summaryCacheManager.saveSummary(
-                                    bookTitle,
-                                    currentPageForDisplay,
-                                    context.getString(R.string.pdf_page_short, currentPageForDisplay + 1),
-                                    finalSummary
-                                )
-                            }
-                        }
-                    )
-                }
-            },
-            recapResult = null,
-            isRecapLoading = false,
-            onGenerateRecap = null,
-            onDismiss = { showAiHubSheet = false },
-            isMainTtsActive = isTtsSessionActive,
-        )
-    }
+    PdfSummaryOverlay(
+        visible = showAiHubSheet,
+        bookId = bookId,
+        bookTitle = effectiveReaderBookTitle,
+        document = pdfDocument,
+        displayPage = currentPage,
+        layout = virtualPages,
+        isMainTtsActive = isTtsSessionActive,
+        onDismiss = { showAiHubSheet = false },
+    )
 
     if (showPermissionRationaleDialog) {
         SharedMobileInfoConfirmationDialog(
@@ -6162,7 +6017,6 @@ private class PdfViewerSurfaceState {
     lateinit var isAiDefinitionLoading: PdfViewerMutableValue<Boolean>
     lateinit var isPasswordError: PdfViewerMutableValue<Boolean>
     lateinit var isShareLoading: PdfViewerMutableValue<Boolean>
-    lateinit var isSummarizationLoading: PdfViewerMutableValue<Boolean>
     lateinit var launchAnnotatedSaveCopy: () -> Unit
     lateinit var launchOriginalSaveCopy: () -> Unit
     lateinit var onUpdateBottomTools: (Set<String>) -> Unit
@@ -6208,12 +6062,9 @@ private class PdfViewerSurfaceState {
     lateinit var showTopTabStrip: PdfViewerMutableValue<Boolean>
     lateinit var isTopToolbarEnabled: PdfViewerMutableValue<Boolean>
     lateinit var isBottomToolbarEnabled: PdfViewerMutableValue<Boolean>
-    lateinit var summarizationResult: PdfViewerMutableValue<SummarizationResult?>
-    lateinit var summaryCacheManager: SummaryCacheManager
     lateinit var ttsReplacementPreferences: PdfViewerMutableValue<ReaderTtsReplacementPreferences>
     lateinit var updateReaderBrightness: (io.github.fpqc.doxa.ReaderBrightnessSettings) -> Unit
     lateinit var updateTtsReplacementPreferences: (ReaderTtsReplacementPreferences) -> Unit
-    lateinit var summarizeCurrentPage: suspend ((SummarizationResult) -> Unit, () -> Unit) -> Unit
     lateinit var uriHandler: androidx.compose.ui.platform.UriHandler
     lateinit var userHighlights: androidx.compose.runtime.snapshots.SnapshotStateList<PdfUserHighlight>
 }
