@@ -250,8 +250,6 @@ internal fun PaginatedReaderContent(
 ) {
     val taps = rememberEbookTaps(onTap)
     val coroutineScope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val pageViewConfiguration = LocalViewConfiguration.current
     var showExternalLinkDialog by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val imageLoader = context.imageLoader
@@ -269,57 +267,9 @@ internal fun PaginatedReaderContent(
         } else selectionState.active = selection
     }
 
-    if (showExternalLinkDialog != null) {
-        val urlToShow = showExternalLinkDialog!!
-        AlertDialog(
-            onDismissRequest = { showExternalLinkDialog = null },
-            title = { Text(stringResource(R.string.dialog_external_link_title)) },
-            text = {
-                Text(
-                    stringResource(R.string.dialog_external_link_desc, urlToShow)
-                )
-            },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.End) {
-                    TextButton(
-                        onClick = {
-                            val copied = copyPlainTextToClipboard(
-                                context = context,
-                                label = context.getString(R.string.clip_label_copied_link),
-                                text = urlToShow
-                            )
-                            if (!copied) {
-                                Toast.makeText(context, context.getString(R.string.error_copy_to_clipboard), Toast.LENGTH_SHORT).show()
-                            }
-                            showExternalLinkDialog = null
-                        }) { Text(stringResource(R.string.action_copy)) }
-                    TextButton(
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, urlToShow.toUri())
-                            try {
-                                context.startActivity(intent)
-                            } catch (e: ActivityNotFoundException) {
-                                Timber.e(
-                                    e, "No activity found to handle intent for URL: $urlToShow"
-                                )
-                                Toast.makeText(
-                                    context, context.getString(R.string.error_no_browser), Toast.LENGTH_LONG
-                                ).show()
-                            }
-                            showExternalLinkDialog = null
-                        }) { Text(stringResource(R.string.action_open)) }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExternalLinkDialog = null }) { Text(stringResource(R.string.action_cancel)) }
-            })
-    }
-
-    var pageTurnTouchY by remember { mutableStateOf<Float?>(null) }
+    showExternalLinkDialog?.let { ExternalBookLink(it) { showExternalLinkDialog = null } }
 
     val blockLayoutMap = selectionState.layouts
-
-    var pagerWindowBounds by remember { mutableStateOf(Rect.Zero) }
     val handleDrags = selectionState.drags
     val crossPage = remember(pagerState, uiState.generation, isTwoPageSpread) { CrossPageSelection() }
 
@@ -363,7 +313,6 @@ internal fun PaginatedReaderContent(
         val currentChapterPath = remember(onGetCachedPage, pageChapterIndex) {
             onGetChapterPath(bookPageIndex)
         }
-        var pageLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
         val searchMark = selectedMark?.inChapter(pageChapterIndex)
         // Page char range derived from the fetched blocks. Unknown until content
         // arrives; the scope filter then falls back to chapter-only behavior.
@@ -381,33 +330,9 @@ internal fun PaginatedReaderContent(
         val hasPageLinks = remember(pageTextBlocks) {
             pageTextBlocks.any { it.content.hasReaderLinks() }
         }
-        // Placed highlights are cached against their exact inputs. Resolving one can mean searching a
-        // whole chapter for the highlight's text, and this is called for every composed page on every
-        // recomposition, so doing it unconditionally made page turns redo the same searches dozens of
-        // times for answers that had not changed. The chapter index is a key rather than read inside,
-        // so landing one for a chapter recomputes exactly the pages that needed it.
-        val pageChapterIndexValue = chapterHighlightIndexes.forChapter(pageChapterIndex)
-        val pageUserHighlights = remember(
-            pageChapterIndex,
-            pageTextBlocks,
-            userHighlights,
-            pageChapterIndexValue
-        ) {
-            resolvePaginatedPageHighlights(
-                scope = PaginatedPageScope(
-                    chapterIndex = pageChapterIndex,
-                    textBlocks = pageTextBlocks
-                ),
-                highlights = userHighlights,
-                chapterTextIndex = pageChapterIndexValue
-            )
-        }
-        val selectionStartsHere = selectionState.active?.startPageIndex == bookPageIndex
-        LaunchedEffect(bookPageIndex, pageUserHighlights, selectionStartsHere) {
-            if (selectionStartsHere) {
-                selectionState.publish(bookPageIndex, pageUserHighlights)
-            }
-        }
+        val pageUserHighlights = selectionState.pageHighlights(
+            bookPageIndex, pageChapterIndex, pageTextBlocks, chapterHighlightIndexes, userHighlights,
+        )
         val themedPageContent = remember(pageContent, isDarkTheme, effectiveBg, effectiveText) {
             pageContent?.applyReaderThemeForDisplay(
                 isDarkTheme = isDarkTheme,
@@ -432,40 +357,7 @@ internal fun PaginatedReaderContent(
             )
         }
 
-        val lastTextBlock = remember(pageTextBlocks) { pageTextBlocks.lastOrNull { it.cfi != null } }
-        LaunchedEffect(crossPage, bookPageIndex, selectionState.active, lastTextBlock, handleDrags.dragging) {
-            crossPage.observeEdge(bookPageIndex, selectionState.active, lastTextBlock, handleDrags.dragging)
-        }
-
-        val request = crossPage.requestFor(bookPageIndex)
-        LaunchedEffect(request, pageContent) {
-            if (request == null || pageContent == null) return@LaunchedEffect
-            val firstTextBlock = pageTextBlocks.firstOrNull { it.cfi != null } ?: run {
-                crossPage.consume(request, selectionState.active)
-                return@LaunchedEffect
-            }
-
-            val layoutInfo = crossPage.awaitTarget(request, { selectionState.active }) {
-                blockLayoutMap["${firstTextBlock.cfi}_$bookPageIndex"]?.takeIf { it.second.isAttached }
-            } ?: return@LaunchedEffect
-            val endIndex = crossPagePrefixEnd(firstTextBlock.content.text)
-            if (endIndex == 0) return@LaunchedEffect
-
-            try {
-                val path = layoutInfo.first.getPathForRange(0, endIndex)
-                val localRect = path.getBounds()
-                val windowTopLeft =
-                    layoutInfo.second.localToWindow(localRect.topLeft)
-                val windowBottomRight =
-                    layoutInfo.second.localToWindow(localRect.bottomRight)
-
-                selectionState.active = request.extend(
-                    firstTextBlock, endIndex, Rect(windowTopLeft, windowBottomRight)
-                )
-            } catch (e: Exception) {
-                Timber.e(e, "CrossPageSelection: Failed to create selection")
-            }
-        }
+        crossPage.SelectionTransfer(bookPageIndex, pageContent, pageTextBlocks, selectionState)
 
         val onGeneralTapCallback: (Offset) -> Unit = { offset ->
             val tap = spreadTap.resolve(offset, latestTwoPageSpread.value)
@@ -473,173 +365,54 @@ internal fun PaginatedReaderContent(
             selectionState.active = null
             taps.tap(tap)
         }
-        val latestGeneralTap = rememberUpdatedState(onGeneralTapCallback)
         val onLinkClickCallback: (String) -> Unit = { href ->
-            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                "link_click_callback page=$bookPageIndex currentPagerPage=${pagerState.currentPage} " +
-                    "chapterPath=${currentChapterPath.orEmpty().readerLinkDiagPreview()} " +
-                    "href=${href.readerLinkDiagPreview()}"
-            )
-            if (href.isReaderExternalHref()) {
-                Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                    "external_link_dialog href=${href.readerLinkDiagPreview()}"
+            followPageLink(
+                href, currentChapterPath, bookPageIndex, pagerState, spreads, paginatedJump,
+                totalBookPageCount, isTwoPageSpread, onGetChapterIndex, onLinkClick,
+                onInternalLinkNavigated, coroutineScope,
+            ) { showExternalLinkDialog = it }
+        }
+        PagePaper(
+            bookPageIndex, pageContent, uiState, containerModifier.then(previewModifier),
+            effectiveBg, pageTextureModifier, horizontalPadding, verticalPadding, hasPageLinks,
+            blockLayoutMap, onLinkClickCallback, onGeneralTapCallback, readingBookmarkSpread, bookmarkCorner,
+        ) { pageContentBoundsProvider, diagnostics ->
+            if (themedPageContent != null) {
+                PaginatedPageBody(
+                    displayPage = themedPageContent,
+                    bookPageIndex = bookPageIndex,
+                    textStyle = textStyle,
+                    textMeasurer = textMeasurer,
+                    imageLoader = imageLoader,
+                    imageSizeMultiplier = imageSizeMultiplier,
+                    hideImages = hideImages,
+                    isDarkTheme = isDarkTheme,
+                    effectiveBg = effectiveBg,
+                    effectiveText = effectiveText,
+                    searchMark = searchMark,
+                    pageSpeech = pageSpeech,
+                    wordAtPlayback = wordAtPlayback,
+                    followsWords = followsWords,
+                    rsvpActive = rsvp != null,
+                    isPreview = onOverviewPageSelected != null,
+                    pageUserHighlights = pageUserHighlights,
+                    selectionState = selectionState,
+                    handleWordPress = handleWordPress,
+                    onNoteRequested = onNoteRequested,
+                    onLinkClickCallback = onLinkClickCallback,
+                    onGeneralTapCallback = onGeneralTapCallback,
+                    pageContentBoundsProvider = pageContentBoundsProvider,
+                    diagnostics = diagnostics,
                 )
-                showExternalLinkDialog = href.readerExternalHrefForDisplay()
             } else {
-                val path = currentChapterPath
-                if (path == null) {
-                    Timber.tag(TAG_PAGINATED_LINK_DIAG).w(
-                        "internal_link_dropped reason=missing_current_chapter_path href=${href.readerLinkDiagPreview()}"
-                    )
-                } else {
-                    onLinkClick(path, href) { targetPageIndex ->
-                        onInternalLinkNavigated(targetPageIndex, null)
-                        coroutineScope.launch {
-                            Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
-                                "link_scroll targetPage=$targetPageIndex currentPage=${pagerState.currentPage}"
-                            )
-                            spreads.retarget(onGetChapterIndex(targetPageIndex) ?: -1)
-                            paginatedJump.toSpread(
-                                spreads.bookPageToSpread(
-                                    targetPageIndex,
-                                    totalBookPageCount,
-                                    isTwoPageSpread
-                                )
-                            )
-                        }
-                    }
+                var chapterInfo by remember {
+                    mutableStateOf<Pair<String, Int?>?>(null)
                 }
-            }
-        }
-        val latestPageLayoutCoordinates = rememberUpdatedState(pageLayoutCoordinates)
-        val latestOnLinkClickCallback = rememberUpdatedState(onLinkClickCallback)
-        val pageHorizontalPaddingPx = with(density) { horizontalPadding.roundToPx() }
-        val pageVerticalPaddingPx = with(density) { verticalPadding.roundToPx() }
-        val pageContentBoundsProvider = {
-            pageLayoutCoordinates
-                ?.takeIf { it.isAttached }
-                ?.androidEpubPageContentBounds(
-                    horizontalPaddingPx = pageHorizontalPaddingPx,
-                    verticalPaddingPx = pageVerticalPaddingPx
-                )
-        }
-        // Debug traces follow the loaded page. A release page never allocates the maps.
-        val diagnostics = if (BuildConfig.DEBUG && !uiState.isLoading) {
-            val config = context.resources.configuration
-            val traceContext = "generation=${uiState.generation} loading=${uiState.isLoading} pageCount=${uiState.totalPageCount} " +
-                "density=${density.density} fontScale=${density.fontScale} " +
-                "locale=${config.locales[0]} layoutDirection=${config.layoutDirection}"
-            remember(pageContent, traceContext) { PaginatedPageDiagnostics(traceContext) }
-        } else null
+                LaunchedEffect(bookPageIndex) {
+                    chapterInfo = onGetChapterInfo(bookPageIndex)
+                }
 
-        Box(
-            modifier = containerModifier
-                // Keep the paper inside the curl so the flat pager slot cannot cover the next page.
-                .then(previewModifier)
-                .background(effectiveBg)
-                .then(pageTextureModifier)
-                .onGloballyPositioned { coordinates ->
-                    pageLayoutCoordinates = coordinates
-                    if (diagnostics != null) {
-                        logAndroidEpubPageBoundsIfNeeded(
-                            pageIndex = bookPageIndex,
-                            pageContentBounds = coordinates.androidEpubPageContentBounds(
-                                horizontalPaddingPx = pageHorizontalPaddingPx,
-                                verticalPaddingPx = pageVerticalPaddingPx
-                            ),
-                            diagnosticsContext = diagnostics.context,
-                            signatureAlreadyLogged = { signature ->
-                                diagnostics.signatures[signature] == true
-                            },
-                            markSignatureLogged = { signature ->
-                                diagnostics.signatures[signature] = true
-                            }
-                        )
-                    }
-                }
-                .then(if (!hasPageLinks) Modifier else Modifier.pointerInput(bookPageIndex, pageViewConfiguration.touchSlop) {
-                    awaitEachGesture {
-                        awaitReaderLinkTap(
-                            source = "PageLinkInterceptor:page=$bookPageIndex",
-                            urlAtPosition = { offset ->
-                                val hit = latestPageLayoutCoordinates.value
-                                    ?.takeIf { it.isAttached }
-                                    ?.let { coordinates ->
-                                        blockLayoutMap.readerLinkAtPagePosition(
-                                            pageCoordinates = coordinates,
-                                            pageIndex = bookPageIndex,
-                                            position = offset
-                                        )
-                                    }
-                                if (hit != null) {
-                                    Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                                        "page_link_interceptor_hit page=$bookPageIndex block=${hit.blockIndex} " +
-                                            "cfi=${hit.cfi.orEmpty().readerLinkDiagPreview()} " +
-                                            "href=${hit.href.readerLinkDiagPreview()}"
-                                    )
-                                }
-                                hit?.href
-                            },
-                            touchSlop = pageViewConfiguration.touchSlop,
-                            onLinkClick = { latestOnLinkClickCallback.value(it) }
-                        )
-                    }
-                })
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                Box(modifier = Modifier.fillMaxSize().pointerInput(Unit) {
-                    detectTapGestures(onTap = { latestGeneralTap.value(it) })
-                })
-                Box(modifier = Modifier.fillMaxSize().padding(
-                    horizontal = horizontalPadding,
-                    vertical = verticalPadding
-                // Paginated pages own their breaks: never let an oversize block
-                // (forced whole-table placement, unclamped indents) paint into
-                // neighboring pages or under system bars.
-                ).clipToBounds(), contentAlignment = Alignment.TopStart) {
-                    if (themedPageContent != null) {
-                        PaginatedPageBody(
-                            displayPage = themedPageContent,
-                            bookPageIndex = bookPageIndex,
-                            textStyle = textStyle,
-                            textMeasurer = textMeasurer,
-                            imageLoader = imageLoader,
-                            imageSizeMultiplier = imageSizeMultiplier,
-                            hideImages = hideImages,
-                            isDarkTheme = isDarkTheme,
-                            effectiveBg = effectiveBg,
-                            effectiveText = effectiveText,
-                            searchMark = searchMark,
-                            pageSpeech = pageSpeech,
-                            wordAtPlayback = wordAtPlayback,
-                            followsWords = followsWords,
-                            rsvpActive = rsvp != null,
-                            isPreview = onOverviewPageSelected != null,
-                            pageUserHighlights = pageUserHighlights,
-                            selectionState = selectionState,
-                            handleWordPress = handleWordPress,
-                            onNoteRequested = onNoteRequested,
-                            onLinkClickCallback = onLinkClickCallback,
-                            onGeneralTapCallback = onGeneralTapCallback,
-                            pageContentBoundsProvider = pageContentBoundsProvider,
-                            diagnostics = diagnostics,
-                        )
-                    } else {
-                        var chapterInfo by remember {
-                            mutableStateOf<Pair<String, Int?>?>(null)
-                        }
-                        LaunchedEffect(bookPageIndex) {
-                            chapterInfo = onGetChapterInfo(bookPageIndex)
-                        }
-
-                        ChapterLoadingPlaceholder(title = chapterInfo?.first)
-                    }
-                }
-            }
-            if (readingBookmarkSpread != null) {
-                Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight)) {
-                    bookmarkCorner(readingBookmarkSpread)
-                }
+                ChapterLoadingPlaceholder(title = chapterInfo?.first)
             }
         }
     }
@@ -652,113 +425,13 @@ internal fun PaginatedReaderContent(
 
             val rootCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
             Box(modifier = Modifier.fillMaxSize().onGloballyPositioned { rootCoords.value = it }.then(handleDrags.magnifierModifier())) {
-                run {
-                    // The pager mirror the curl has to cancel: reverseLayout plus the
-                    // extra placeRelative flip an Rtl host applies. See
-                    // sharedPaginatedPagerRightToLeft.
-                    val pagerRightToLeft = sharedPaginatedPagerRightToLeft(
-                        reverseLayout = isRightToLeftPagination,
-                        layoutDirectionIsRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-                    )
-                    val gutterPx = with(LocalDensity.current) { spreadGutterDp.dp.toPx() }
-                    val faces = remember(pagerState) { SpreadFaces() }
-                    val retainedStyle = ReaderExperiments.pager.style(io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle.current?.style)
-                    fun Modifier.readerFace(index: Int, retained: io.github.fpqc.composecontent.ResidentMotion? = null) =
-                        realisticBookPage(
-                            pagerState, index, effectiveBg, isDarkTheme, pageTurnTouchY,
-                            pageTextureBitmap, pageTextureAlpha,
-                            spineCreaseEnabled = isTwoPageSpread,
-                            faces = faces.takeIf { isTwoPageSpread },
-                            spreadGutterPx = gutterPx,
-                            pagerRightToLeft = pagerRightToLeft,
-                            retained = retained,
-                            retainedStyle = if (retained == null) null else retainedStyle,
-                        )
-                    EpubOverviewPager(
-                        chrome = readout.overview,
-                        jump = paginatedJump,
-                        retainedPageModifier = { index, motion -> Modifier.readerFace(index, motion) },
-                        turnAnimation = residentTurnAnimation,
-                        taps = taps,
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize().onGloballyPositioned { coords ->
-                            pagerWindowBounds =
-                                Rect(coords.positionInWindow(), coords.size.toSize())
-                        }.pointerInput(Unit) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val down = event.changes.firstOrNull { it.pressed }
-                                    if (down != null) {
-                                        if (latestTwoPageSpread.value) spreadTap.record(down.position)
-                                        pageTurnTouchY = down.position.y
-                                    }
-                                }
-                            }
-                        },
-                        pageForSlot = paginatedJump.pageForSlot,
-                        readingPageModifier = { index ->
-                            if (!isPageTurnAnimationEnabled) Modifier else {
-                                val order = Modifier.zIndex(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
-                                if (paginatedJump.pageForSlot != null) order else order.readerFace(index)
-                            }
-                        },
-                        bookmarkCorner = bookmarkCorner,
-                        onSelect = onOverviewPageSelected,
-                        animationMillis = overviewAnimationMillis,
-                        reverseLayout = isRightToLeftPagination
-                    ) { spreadIndex, reading ->
-                        val spreadBookPages = spreads.visibleBookPagesForDisplay(
-                            spreadIndex = spreadIndex,
-                            totalBookPages = totalBookPageCount,
-                            isTwoPageSpread = isTwoPageSpread,
-                            isRightToLeft = isRightToLeftPagination
-                        )
-                        if (BuildConfig.DEBUG) LaunchedEffect(spreadIndex, totalBookPageCount, isTwoPageSpread) {
-                            Timber.tag(EpubSpreadBlinkTag).d(
-                                "spread_slot spread=$spreadIndex books=$spreadBookPages totalBook=$totalBookPageCount twoPage=$isTwoPageSpread"
-                            )
-                        }
-                        readout.Frame(
-                            spreadIndex, horizontalPadding,
-                            paper = Modifier.background(effectiveBg).then(pageTextureModifier),
-                        ) {
-                            // Capture the first book page before any pager zoom or curl, even in RTL.
-                            val preview = captureOverviewPage(spreadIndex)
-                            if (!isTwoPageSpread) {
-                                if (spreadBookPages.isNotEmpty()) SpreadBookPage(
-                                    bookPageIndex = spreadBookPages.first(),
-                                    previewModifier = preview,
-                                    containerModifier = Modifier.fillMaxSize(),
-                                    readingBookmarkSpread = spreadIndex.takeIf { reading }
-                                )
-                            } else {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    val rightPage = if (LocalLayoutDirection.current == LayoutDirection.Rtl) spreadBookPages.firstOrNull() else spreadBookPages.lastOrNull()
-                                    spreadBookPages.forEachIndexed { index, bookPage ->
-                                        if (index > 0) {
-                                            SpreadGutter(spreadGutterDp, reading) {
-                                                selectionState.active = null
-                                                taps.tap(null)
-                                            }
-                                        }
-                                        key(bookPage) {
-                                            SpreadBookPage(
-                                                bookPageIndex = bookPage,
-                                                previewModifier = if (bookPage == spreadBookPages.minOrNull()) preview else Modifier,
-                                                containerModifier = Modifier.weight(1f).fillMaxHeight(),
-                                                readingBookmarkSpread = spreadIndex.takeIf { reading && bookPage == rightPage }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            BookSpreadPager(
+                pagerState, paginatedJump, taps, spreadTap, selectionState, spreads, totalBookPageCount,
+                isTwoPageSpread, isRightToLeftPagination, spreadGutterDp, horizontalPadding, readout,
+                effectiveBg, isDarkTheme, pageTextureBitmap, pageTextureAlpha, pageTextureModifier,
+                captureOverviewPage, bookmarkCorner, onOverviewPageSelected, isPageTurnAnimationEnabled,
+                residentTurnAnimation, overviewAnimationMillis,
+            ) { index, preview, container, bookmark -> SpreadBookPage(index, preview, container, bookmark) }
 
                 PaginatedPageOverlay(
                     state = selectionState,
@@ -785,6 +458,441 @@ internal fun PaginatedReaderContent(
             Timber.w("Book has no pages to display.")
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.msg_book_no_content))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExternalBookLink(urlToShow: String, dismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = { dismiss() },
+        title = { Text(stringResource(R.string.dialog_external_link_title)) },
+        text = {
+            Text(
+                stringResource(R.string.dialog_external_link_desc, urlToShow)
+            )
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    onClick = {
+                        val copied = copyPlainTextToClipboard(
+                            context = context,
+                            label = context.getString(R.string.clip_label_copied_link),
+                            text = urlToShow
+                        )
+                        if (!copied) {
+                            Toast.makeText(context, context.getString(R.string.error_copy_to_clipboard), Toast.LENGTH_SHORT).show()
+                        }
+                        dismiss()
+                    }) { Text(stringResource(R.string.action_copy)) }
+                TextButton(
+                    onClick = {
+                        val intent = Intent(Intent.ACTION_VIEW, urlToShow.toUri())
+                        try {
+                            context.startActivity(intent)
+                        } catch (e: ActivityNotFoundException) {
+                            Timber.e(
+                                e, "No activity found to handle intent for URL: $urlToShow"
+                            )
+                            Toast.makeText(
+                                context, context.getString(R.string.error_no_browser), Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        dismiss()
+                    }) { Text(stringResource(R.string.action_open)) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { dismiss() }) { Text(stringResource(R.string.action_cancel)) }
+        })
+}
+
+@Composable
+private fun PageSelection.pageHighlights(
+    bookPageIndex: Int,
+    pageChapterIndex: Int?,
+    pageTextBlocks: List<TextContentBlock>,
+    chapterHighlightIndexes: ChapterHighlightIndexes,
+    userHighlights: List<UserHighlight>,
+): PaginatedPageHighlights {
+    // Placed highlights are cached against their exact inputs. Resolving one can mean searching a
+    // whole chapter for the highlight's text, and this is called for every composed page on every
+    // recomposition, so doing it unconditionally made page turns redo the same searches dozens of
+    // times for answers that had not changed. The chapter index is a key rather than read inside,
+    // so landing one for a chapter recomputes exactly the pages that needed it.
+    val pageChapterIndexValue = chapterHighlightIndexes.forChapter(pageChapterIndex)
+    val pageUserHighlights = remember(
+        pageChapterIndex,
+        pageTextBlocks,
+        userHighlights,
+        pageChapterIndexValue
+    ) {
+        resolvePaginatedPageHighlights(
+            scope = PaginatedPageScope(
+                chapterIndex = pageChapterIndex,
+                textBlocks = pageTextBlocks
+            ),
+            highlights = userHighlights,
+            chapterTextIndex = pageChapterIndexValue
+        )
+    }
+    val selectionStartsHere = active?.startPageIndex == bookPageIndex
+    LaunchedEffect(bookPageIndex, pageUserHighlights, selectionStartsHere) {
+        if (selectionStartsHere) {
+            publish(bookPageIndex, pageUserHighlights)
+        }
+    }
+    return pageUserHighlights
+}
+
+@Composable
+private fun CrossPageSelection.SelectionTransfer(
+    bookPageIndex: Int,
+    pageContent: Page?,
+    pageTextBlocks: List<TextContentBlock>,
+    selectionState: PageSelection,
+) {
+    val handleDrags = selectionState.drags
+    val blockLayoutMap = selectionState.layouts
+    val lastTextBlock = remember(pageTextBlocks) { pageTextBlocks.lastOrNull { it.cfi != null } }
+    LaunchedEffect(this, bookPageIndex, selectionState.active, lastTextBlock, handleDrags.dragging) {
+        observeEdge(bookPageIndex, selectionState.active, lastTextBlock, handleDrags.dragging)
+    }
+
+    val request = requestFor(bookPageIndex)
+    LaunchedEffect(request, pageContent) {
+        if (request == null || pageContent == null) return@LaunchedEffect
+        val firstTextBlock = pageTextBlocks.firstOrNull { it.cfi != null } ?: run {
+            consume(request, selectionState.active)
+            return@LaunchedEffect
+        }
+
+        val layoutInfo = awaitTarget(request, { selectionState.active }) {
+            blockLayoutMap["${firstTextBlock.cfi}_$bookPageIndex"]?.takeIf { it.second.isAttached }
+        } ?: return@LaunchedEffect
+        val endIndex = crossPagePrefixEnd(firstTextBlock.content.text)
+        if (endIndex == 0) return@LaunchedEffect
+
+        try {
+            val path = layoutInfo.first.getPathForRange(0, endIndex)
+            val localRect = path.getBounds()
+            val windowTopLeft =
+                layoutInfo.second.localToWindow(localRect.topLeft)
+            val windowBottomRight =
+                layoutInfo.second.localToWindow(localRect.bottomRight)
+
+            selectionState.active = request.extend(
+                firstTextBlock, endIndex, Rect(windowTopLeft, windowBottomRight)
+            )
+        } catch (e: Exception) {
+            Timber.e(e, "CrossPageSelection: Failed to create selection")
+        }
+    }
+
+}
+
+private fun followPageLink(
+    href: String,
+    currentChapterPath: String?,
+    bookPageIndex: Int,
+    pagerState: PagerState,
+    spreads: ReadingSpreads,
+    paginatedJump: PaginatedJump,
+    totalBookPageCount: Int,
+    isTwoPageSpread: Boolean,
+    onGetChapterIndex: (Int) -> Int?,
+    onLinkClick: (currentChapterPath: String, href: String, onNavComplete: (Int) -> Unit) -> Unit,
+    onInternalLinkNavigated: (Int, Locator?) -> Unit,
+    coroutineScope: kotlinx.coroutines.CoroutineScope,
+    external: (String) -> Unit,
+) {
+    Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
+        "link_click_callback page=$bookPageIndex currentPagerPage=${pagerState.currentPage} " +
+            "chapterPath=${currentChapterPath.orEmpty().readerLinkDiagPreview()} " +
+            "href=${href.readerLinkDiagPreview()}"
+    )
+    if (href.isReaderExternalHref()) {
+        Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
+            "external_link_dialog href=${href.readerLinkDiagPreview()}"
+        )
+        external(href.readerExternalHrefForDisplay())
+    } else {
+        val path = currentChapterPath
+        if (path == null) {
+            Timber.tag(TAG_PAGINATED_LINK_DIAG).w(
+                "internal_link_dropped reason=missing_current_chapter_path href=${href.readerLinkDiagPreview()}"
+            )
+        } else {
+            onLinkClick(path, href) { targetPageIndex ->
+                onInternalLinkNavigated(targetPageIndex, null)
+                coroutineScope.launch {
+                    Timber.tag(READER_UI_STABLE_PAGE_NAV_TAG).d(
+                        "link_scroll targetPage=$targetPageIndex currentPage=${pagerState.currentPage}"
+                    )
+                    spreads.retarget(onGetChapterIndex(targetPageIndex) ?: -1)
+                    paginatedJump.toSpread(
+                        spreads.bookPageToSpread(
+                            targetPageIndex,
+                            totalBookPageCount,
+                            isTwoPageSpread
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PagePaper(
+    bookPageIndex: Int,
+    pageContent: Page?,
+    uiState: PaginatedReaderUiState,
+    containerModifier: Modifier,
+    effectiveBg: Color,
+    pageTextureModifier: Modifier,
+    horizontalPadding: Dp,
+    verticalPadding: Dp,
+    hasPageLinks: Boolean,
+    blockLayoutMap: ReactiveBlockMap,
+    onLinkClickCallback: (String) -> Unit,
+    onGeneralTapCallback: (Offset) -> Unit,
+    readingBookmarkSpread: Int?,
+    bookmarkCorner: @Composable (Int) -> Unit,
+    content: @Composable (() -> AndroidEpubPageContentBounds?, PaginatedPageDiagnostics?) -> Unit,
+) {
+    val density = LocalDensity.current
+    val pageViewConfiguration = LocalViewConfiguration.current
+    val context = LocalContext.current
+    var pageLayoutCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val latestGeneralTap = rememberUpdatedState(onGeneralTapCallback)
+    val latestPageLayoutCoordinates = rememberUpdatedState(pageLayoutCoordinates)
+    val latestOnLinkClickCallback = rememberUpdatedState(onLinkClickCallback)
+    val pageHorizontalPaddingPx = with(density) { horizontalPadding.roundToPx() }
+    val pageVerticalPaddingPx = with(density) { verticalPadding.roundToPx() }
+    val pageContentBoundsProvider = {
+        pageLayoutCoordinates
+            ?.takeIf { it.isAttached }
+            ?.androidEpubPageContentBounds(
+                horizontalPaddingPx = pageHorizontalPaddingPx,
+                verticalPaddingPx = pageVerticalPaddingPx
+            )
+    }
+    // Debug traces follow the loaded page. A release page never allocates the maps.
+    val diagnostics = if (BuildConfig.DEBUG && !uiState.isLoading) {
+        val config = context.resources.configuration
+        val traceContext = "generation=${uiState.generation} loading=${uiState.isLoading} pageCount=${uiState.totalPageCount} " +
+            "density=${density.density} fontScale=${density.fontScale} " +
+            "locale=${config.locales[0]} layoutDirection=${config.layoutDirection}"
+        remember(pageContent, traceContext) { PaginatedPageDiagnostics(traceContext) }
+    } else null
+
+    Box(
+        modifier = containerModifier
+            // Keep the paper inside the curl so the flat pager slot cannot cover the next page.
+                .background(effectiveBg)
+            .then(pageTextureModifier)
+            .onGloballyPositioned { coordinates ->
+                pageLayoutCoordinates = coordinates
+                if (diagnostics != null) {
+                    logAndroidEpubPageBoundsIfNeeded(
+                        pageIndex = bookPageIndex,
+                        pageContentBounds = coordinates.androidEpubPageContentBounds(
+                            horizontalPaddingPx = pageHorizontalPaddingPx,
+                            verticalPaddingPx = pageVerticalPaddingPx
+                        ),
+                        diagnosticsContext = diagnostics.context,
+                        signatureAlreadyLogged = { signature ->
+                            diagnostics.signatures[signature] == true
+                        },
+                        markSignatureLogged = { signature ->
+                            diagnostics.signatures[signature] = true
+                        }
+                    )
+                }
+            }
+            .then(if (!hasPageLinks) Modifier else Modifier.pointerInput(bookPageIndex, pageViewConfiguration.touchSlop) {
+                awaitEachGesture {
+                    awaitReaderLinkTap(
+                        source = "PageLinkInterceptor:page=$bookPageIndex",
+                        urlAtPosition = { offset ->
+                            val hit = latestPageLayoutCoordinates.value
+                                ?.takeIf { it.isAttached }
+                                ?.let { coordinates ->
+                                    blockLayoutMap.readerLinkAtPagePosition(
+                                        pageCoordinates = coordinates,
+                                        pageIndex = bookPageIndex,
+                                        position = offset
+                                    )
+                                }
+                            if (hit != null) {
+                                Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
+                                    "page_link_interceptor_hit page=$bookPageIndex block=${hit.blockIndex} " +
+                                        "cfi=${hit.cfi.orEmpty().readerLinkDiagPreview()} " +
+                                        "href=${hit.href.readerLinkDiagPreview()}"
+                                )
+                            }
+                            hit?.href
+                        },
+                        touchSlop = pageViewConfiguration.touchSlop,
+                        onLinkClick = { latestOnLinkClickCallback.value(it) }
+                    )
+                }
+            })
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+                detectTapGestures(onTap = { latestGeneralTap.value(it) })
+            })
+            Box(modifier = Modifier.fillMaxSize().padding(
+                horizontal = horizontalPadding,
+                vertical = verticalPadding
+            // Paginated pages own their breaks: never let an oversize block
+            // (forced whole-table placement, unclamped indents) paint into
+            // neighboring pages or under system bars.
+            ).clipToBounds(), contentAlignment = Alignment.TopStart) {
+                content(pageContentBoundsProvider, diagnostics)
+            }
+        }
+        if (readingBookmarkSpread != null) {
+            Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopRight)) {
+                bookmarkCorner(readingBookmarkSpread)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookSpreadPager(
+    pagerState: PagerState,
+    paginatedJump: PaginatedJump,
+    taps: EbookTaps,
+    spreadTap: SpreadTapPosition,
+    selectionState: PageSelection,
+    spreads: ReadingSpreads,
+    totalBookPageCount: Int,
+    isTwoPageSpread: Boolean,
+    isRightToLeftPagination: Boolean,
+    spreadGutterDp: Float,
+    horizontalPadding: Dp,
+    readout: SpreadReadout,
+    effectiveBg: Color,
+    isDarkTheme: Boolean,
+    pageTextureBitmap: ImageBitmap?,
+    pageTextureAlpha: Float,
+    pageTextureModifier: Modifier,
+    captureOverviewPage: @Composable (Int) -> Modifier,
+    bookmarkCorner: @Composable (Int) -> Unit,
+    onOverviewPageSelected: ((Int) -> Unit)?,
+    isPageTurnAnimationEnabled: Boolean,
+    residentTurnAnimation: Boolean,
+    overviewAnimationMillis: Int,
+    page: @Composable (Int, Modifier, Modifier, Int?) -> Unit,
+) {
+    var pageTurnTouchY by remember { mutableStateOf<Float?>(null) }
+    val latestTwoPageSpread = rememberUpdatedState(isTwoPageSpread)
+    // The pager mirror the curl has to cancel: reverseLayout plus the
+    // extra placeRelative flip an Rtl host applies. See
+    // sharedPaginatedPagerRightToLeft.
+    val pagerRightToLeft = sharedPaginatedPagerRightToLeft(
+        reverseLayout = isRightToLeftPagination,
+        layoutDirectionIsRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    )
+    val gutterPx = with(LocalDensity.current) { spreadGutterDp.dp.toPx() }
+    val faces = remember(pagerState) { SpreadFaces() }
+    val retainedStyle = ReaderExperiments.pager.style(io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle.current?.style)
+    fun Modifier.readerFace(index: Int, retained: io.github.fpqc.composecontent.ResidentMotion? = null) =
+        realisticBookPage(
+            pagerState, index, effectiveBg, isDarkTheme, pageTurnTouchY,
+            pageTextureBitmap, pageTextureAlpha,
+            spineCreaseEnabled = isTwoPageSpread,
+            faces = faces.takeIf { isTwoPageSpread },
+            spreadGutterPx = gutterPx,
+            pagerRightToLeft = pagerRightToLeft,
+            retained = retained,
+            retainedStyle = if (retained == null) null else retainedStyle,
+        )
+    EpubOverviewPager(
+        chrome = readout.overview,
+        jump = paginatedJump,
+        retainedPageModifier = { index, motion -> Modifier.readerFace(index, motion) },
+        turnAnimation = residentTurnAnimation,
+        taps = taps,
+        state = pagerState,
+        modifier = Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val down = event.changes.firstOrNull { it.pressed }
+                    if (down != null) {
+                        if (latestTwoPageSpread.value) spreadTap.record(down.position)
+                        pageTurnTouchY = down.position.y
+                    }
+                }
+            }
+        },
+        pageForSlot = paginatedJump.pageForSlot,
+        readingPageModifier = { index ->
+            if (!isPageTurnAnimationEnabled) Modifier else {
+                val order = Modifier.zIndex(pagerState.currentPage - index + pagerState.currentPageOffsetFraction)
+                if (paginatedJump.pageForSlot != null) order else order.readerFace(index)
+            }
+        },
+        bookmarkCorner = bookmarkCorner,
+        onSelect = onOverviewPageSelected,
+        animationMillis = overviewAnimationMillis,
+        reverseLayout = isRightToLeftPagination
+    ) { spreadIndex, reading ->
+        val spreadBookPages = spreads.visibleBookPagesForDisplay(
+            spreadIndex = spreadIndex,
+            totalBookPages = totalBookPageCount,
+            isTwoPageSpread = isTwoPageSpread,
+            isRightToLeft = isRightToLeftPagination
+        )
+        if (BuildConfig.DEBUG) LaunchedEffect(spreadIndex, totalBookPageCount, isTwoPageSpread) {
+            Timber.tag(EpubSpreadBlinkTag).d(
+                "spread_slot spread=$spreadIndex books=$spreadBookPages totalBook=$totalBookPageCount twoPage=$isTwoPageSpread"
+            )
+        }
+        readout.Frame(
+            spreadIndex, horizontalPadding,
+            paper = Modifier.background(effectiveBg).then(pageTextureModifier),
+        ) {
+            // Capture the first book page before any pager zoom or curl, even in RTL.
+            val preview = captureOverviewPage(spreadIndex)
+            if (!isTwoPageSpread) {
+                if (spreadBookPages.isNotEmpty()) page(
+                    spreadBookPages.first(),
+                    preview,
+                    Modifier.fillMaxSize(),
+                    spreadIndex.takeIf { reading }
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val rightPage = if (LocalLayoutDirection.current == LayoutDirection.Rtl) spreadBookPages.firstOrNull() else spreadBookPages.lastOrNull()
+                    spreadBookPages.forEachIndexed { index, bookPage ->
+                        if (index > 0) {
+                            SpreadGutter(spreadGutterDp, reading) {
+                                selectionState.active = null
+                                taps.tap(null)
+                            }
+                        }
+                        key(bookPage) {
+                            page(
+                                bookPage,
+                                if (bookPage == spreadBookPages.minOrNull()) preview else Modifier,
+                                Modifier.weight(1f).fillMaxHeight(),
+                                spreadIndex.takeIf { reading && bookPage == rightPage }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
