@@ -51,3 +51,20 @@ The reader can follow speech or detach. A change to a visible page must never se
 4. Record which decisions the host no longer makes, which jobs disappear on disposal and which duplicated code was removed. Report the total production delta alongside host sizes. For changes to hot paths compare matched optimized builds before claiming a performance win.
 
 A track is complete when its owner can reject a stale result, perform the transition and clean up without reaching back into host fields. Line counts alone cannot establish that.
+
+## Ownership after both waves
+
+| Lifetime | Owner | End of work |
+| --- | --- | --- |
+| Incoming request | `PendingReaderOpens` and `ReaderDocuments` | A newer claim or a close invalidates late navigation. A completed library import can still stand. |
+| Import and external copy | `LibraryImports`, `LibraryIntake` and `ExternalDocuments` | Persist before advertising additions. Only the current close prompt can retire a copy. Wait for the writer of that ID and URI before retiring it, including on reimport. |
+| Folder | `LibraryFolders` | The database captures the rows removed by unlink in one transaction. A failed provider lookup is insufficient evidence for removal. |
+| Book | `EpubBookPosition`, `AnnotationSession` and `EpubSpeechFollow` | Keep source coordinates across reflow. Manual browsing can detach speech follow without moving the playback cursor. |
+| Layout | `EpubLayoutSession`, `EpubBookmarkIndex`, `EpubBookJumps` and `ManualPageTurns` | Cancel superseded moves and release interrupted holds. Resolve the landing against the active layout. A page count alone cannot identify a layout. |
+| Playback | `TtsPlaybackManager`, `DeviceSpeechPlayback`, `GeneratedSpeechPlaylist` and `GeneratedSpeechSynthesis` | The session owns command identity. Device callbacks and generated work must still belong to the active session before advancing it. |
+
+### Audit and validation
+
+The host composes the paginated and vertical surfaces. Page availability, search focus, image export and turn completion now have separate lifetimes. Keep the two surfaces on the same navigation and speech policy. The remaining composition function is large. Split it when a distinct operation can move with its state and cancellation, without a second copy of reader state.
+
+The focused regression suites exercise superseded opens, late PDF publication, folder replacement, edited bookmarks, interrupted turns, page availability, speech handoff and generated playback ordering. Device checks remain separate. On an actual book, check bookmark edits through reflow, search and Back in both orientations, volume keys during search, and a spread change during a drag with Sync or speed reading active. Check both playback handoff directions. Use matched optimized builds for performance comparisons.
