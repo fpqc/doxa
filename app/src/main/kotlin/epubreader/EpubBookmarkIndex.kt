@@ -1,5 +1,6 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -98,6 +99,13 @@ internal class EpubBookmarkIndex(
         val mark = additions.add(locator, page, resolve) ?: return
         slots[mark.locationKey] = Slot(locator, mark.pageInChapter?.minus(1))
     }
+
+    // Observe a change of bookmark, not every scroll offset. The tap reads the same
+    // live result even if the viewport moved after the button was composed.
+    fun verticalMark(location: State<NativeVerticalLocation?>, page: State<Int>, point: () -> Locator?) =
+        derivedStateOf(structuralEqualityPolicy()) {
+            if (bookmarks.isEmpty()) null else atViewport(location.value, point(), page.value)
+        }
 
     fun atViewport(location: NativeVerticalLocation?, point: Locator?, page: Int): Bookmark? {
         if (bookmarks.isEmpty()) return null

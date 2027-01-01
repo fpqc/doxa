@@ -1,9 +1,14 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import androidx.compose.ui.text.AnnotatedString
 import io.github.fpqc.doxa.paginatedreader.ParagraphBlock
 import io.github.fpqc.doxa.paginatedreader.BookmarkPageStarts
 import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
+import io.github.fpqc.doxa.paginatedreader.NativeVerticalVisibleTextRange
 import io.github.fpqc.doxa.paginatedreader.ReadingSpreads
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
@@ -17,6 +22,69 @@ class EpubBookmarkIndexTest {
     private val mark = EpubBookmarkPage(1, "One", 13, 10, 5, emptyList()).vertical(point, "one")
     private val starts = BookmarkPageStarts().apply { publish(intArrayOf(0, 10, 15)) }
     private val spreads = ReadingSpreads()
+
+    @Test fun lateVerticalTapUsesTheLivePageBeforeTheNextComposition() = runTest {
+        val session = AnnotationSession(AnnotationRecords(bookmarks = setOf(mark)), AnnotationWrites(this)) { _, _ -> }
+        session.attach(null)
+        val index = EpubBookmarkIndex(session, starts, spreads)
+        index.resolve({ error("has locator") }) { 3 }
+        val page = mutableStateOf(13)
+        val marked = index.verticalMark(mutableStateOf(null), page) { null }
+        val click: () -> Unit = { marked.value?.let(index::delete) }
+        assertEquals(mark, marked.value)
+        page.value = 14
+        click()
+        assertEquals(setOf(mark), index.bookmarks)
+        page.value = 13
+        click()
+        assertNull(marked.value)
+    }
+
+    @Test fun emptyIndexSkipsLookupAndOnlyChangingTheVisibleBookmarkInvalidatesControls() = runTest {
+        val session = AnnotationSession(AnnotationRecords(), AnnotationWrites(this)) { _, _ -> }
+        val index = EpubBookmarkIndex(session, starts, spreads)
+        val page = mutableStateOf(0)
+        val location = mutableStateOf<NativeVerticalLocation?>(null)
+        var lookups = 0
+        val marked = index.verticalMark(location, page) { lookups++; null }
+        val observer = SnapshotStateObserver { it() }
+        var invalid = false
+        val invalidate: (String) -> Unit = { invalid = true }
+        fun observe() {
+            invalid = false
+            observer.observeReads("controls", invalidate) { marked.value }
+        }
+        Snapshot.sendApplyNotifications()
+        observer.start()
+        try {
+            observe()
+            page.value = 1
+            Snapshot.sendApplyNotifications()
+            assertEquals(false, invalid)
+            assertEquals(0, lookups)
+            session.bookmarks = setOf(mark)
+            index.resolve({ error("has locator") }) { 3 }
+            val here = NativeVerticalLocation(
+                null, 1, 2f, 1, 15, 2, 0, 500, false, false,
+                listOf(NativeVerticalVisibleTextRange(1, 3, 0, 100)),
+            )
+            location.value = here
+            Snapshot.sendApplyNotifications()
+            assertEquals(true, invalid)
+            assertEquals(mark, marked.value)
+            observe()
+            location.value = here.copy(firstVisibleItemScrollOffset = 2)
+            Snapshot.sendApplyNotifications()
+            assertEquals(false, invalid)
+            location.value = here.copy(visibleTextRanges = emptyList())
+            Snapshot.sendApplyNotifications()
+            assertEquals(true, invalid)
+            assertNull(marked.value)
+        } finally {
+            observer.stop()
+            observer.clear()
+        }
+    }
 
     @Test fun renameDuringResolutionKeepsTheLiveLabelAndEitherPageCanRemoveTheSpread() = runTest {
         val session = AnnotationSession(AnnotationRecords(bookmarks = setOf(mark)), AnnotationWrites(this)) { _, _ -> }

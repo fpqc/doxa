@@ -1421,11 +1421,13 @@ internal fun EpubReaderHost(
                 when (currentRenderMode) {
                     RenderMode.VERTICAL_SCROLL -> {
                         val bookmarkScope = key(bookmarkIndex) { rememberCoroutineScope() }
-                        val point = viewport.currentNativeVerticalLocator()
-                        val nativePosition = nativeVerticalLocation
-                        val page = nativeVerticalCurrentPage
-                        val marked by remember(bookmarkIndex, point, nativePosition?.visibleTextRanges, page) {
-                            derivedStateOf { bookmarkIndex.atViewport(nativePosition, point, page) }
+                        val marked by remember(
+                            bookmarkIndex, nativeVerticalLocationState, nativeVerticalCurrentPageState,
+                            paginatorState, lastKnownLocatorState,
+                        ) {
+                            bookmarkIndex.verticalMark(
+                                nativeVerticalLocationState, nativeVerticalCurrentPageState, viewport::currentNativeVerticalLocator,
+                            )
                         }
                         isBookmarked = marked != null
                         onBookmarkClick = {
