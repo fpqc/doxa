@@ -199,7 +199,6 @@ import io.github.fpqc.doxa.tts.TtsPlaybackManager
 import io.github.fpqc.doxa.tts.loadReaderTtsOverlaySize
 import io.github.fpqc.doxa.tts.readerTtsOverlayAlignmentBias
 import io.github.fpqc.doxa.tts.saveReaderTtsOverlaySize
-import io.github.fpqc.doxa.shared.reader.ReaderJumpHistory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -588,7 +587,7 @@ internal fun EpubReaderHost(
     var currentRenderMode by currentRenderModeState
     var rendererSwitchJob by remember { mutableStateOf<Job?>(null) }
     val isNativeVerticalMode = currentRenderMode == RenderMode.VERTICAL_SCROLL
-    var epubJumpHistory by remember(readerCacheBookId) { mutableStateOf(ReaderJumpHistory()) }
+    val jumpTrail = remember(readerCacheBookId) { EpubJumpTrail() }
     val lastKnownLocatorState = remember(initialLocator) { mutableStateOf(initialLocator) }
     var lastKnownLocator by lastKnownLocatorState
 
@@ -679,8 +678,8 @@ internal fun EpubReaderHost(
     }
     var currentChapterIndex by currentChapterIndexState
 
-    LaunchedEffect(chapters.size) {
-        epubJumpHistory = epubJumpHistory.pruned(chapters.size)
+    LaunchedEffect(jumpTrail, chapters.size) {
+        jumpTrail.prune(chapters.size)
     }
 
     // Two-page split view (global Visual Options toggle, paginated mode only):
@@ -2098,6 +2097,7 @@ internal fun EpubReaderHost(
     }
 
     val bookmarkLimit = overviewBookmarkLimit(configuration.smallestScreenWidthDp)
+    val epubJumpHistory = jumpTrail.history
     val historyReturn = historyVisit.marker(epubJumpHistory,
         if (isNativeVerticalMode) nativeVerticalTotalPages else totalBookPageCount())
     // Wait for the jump itself before expiring on the next full-size turn (including playback).
@@ -2250,18 +2250,11 @@ internal fun EpubReaderHost(
         )
     }
 
-    fun rememberJumpOrigin(history: ReaderJumpHistory, origin: SharedReaderLocator?) {
-        val page = origin?.pageIndex
-        val preview = when {
-            page == null -> null
-            isNativeVerticalMode -> verticalPreview?.takeIf { it.position.offset == page }
-            else -> {
-                val position = overviewPosition(bookPageToSpread(page))
-                visiblePageReturn?.takeIf { it.position == position }
-                    ?: overviewReturn?.takeIf { it.position == position }
-            }
-        }
-        historyVisit.landed(history, origin, preview)
+    fun jumpPreview(page: Int): EpubOverviewReturn? {
+        if (isNativeVerticalMode) return verticalPreview?.takeIf { it.position.offset == page }
+        val position = overviewPosition(bookPageToSpread(page))
+        return visiblePageReturn?.takeIf { it.position == position }
+            ?: overviewReturn?.takeIf { it.position == position }
     }
 
     fun recordEpubJump(
@@ -2269,15 +2262,7 @@ internal fun EpubReaderHost(
         currentLocator: SharedReaderLocator? = currentEpubJumpLocator()
     ) {
         if (target != null && target != currentLocator) browseAway()
-        val updated = epubJumpHistory.record(
-            currentLocator = currentLocator,
-            targetLocator = target,
-            chapterCount = chapters.size
-        )
-        if (updated != epubJumpHistory) {
-            rememberJumpOrigin(updated, currentLocator)
-            epubJumpHistory = updated
-        }
+        jumpTrail.record(currentLocator, target, chapters.size, historyVisit, ::jumpPreview)
     }
 
     fun paginatedJumpLocatorForPage(
@@ -2398,25 +2383,10 @@ internal fun EpubReaderHost(
             if (!keepOverview && showBars) showBars = false
         }
 
-    fun goBackInEpubJumpHistory() {
-        val refreshedHistory = epubJumpHistory.updateCurrentLocation(
-            currentLocator = currentEpubJumpLocator(),
-            chapterCount = chapters.size
-        )
-        val target = refreshedHistory.backLocator ?: return
-        epubJumpHistory = refreshedHistory.stepBack()
-        rememberJumpOrigin(epubJumpHistory, refreshedHistory.locators.getOrNull(refreshedHistory.cursor))
-        navigateToEpubJumpLocator(target)
-    }
-
-    fun goForwardInEpubJumpHistory() {
-        val refreshedHistory = epubJumpHistory.updateCurrentLocation(
-            currentLocator = currentEpubJumpLocator(),
-            chapterCount = chapters.size
-        )
-        val target = refreshedHistory.forwardLocator ?: return
-        epubJumpHistory = refreshedHistory.stepForward()
-        rememberJumpOrigin(epubJumpHistory, refreshedHistory.locators.getOrNull(refreshedHistory.cursor))
+    fun followJumpMarker(marker: SharedReaderLocator) {
+        val target = jumpTrail.follow(
+            marker, currentEpubJumpLocator(), chapters.size, historyVisit, ::jumpPreview
+        ) ?: return
         navigateToEpubJumpLocator(target)
     }
 
@@ -3097,8 +3067,7 @@ internal fun EpubReaderHost(
                 onOverviewBookmark = { page ->
                     when {
                         historyReturn == null || page != historyReturn.pageIndex -> searchActions.overviewJump(page)
-                        historyReturn == epubJumpHistory.backLocator -> goBackInEpubJumpHistory()
-                        else -> goForwardInEpubJumpHistory()
+                        else -> followJumpMarker(historyReturn)
                     }
                 },
                 bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
