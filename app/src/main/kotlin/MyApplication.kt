@@ -37,10 +37,8 @@ import io.github.fpqc.doxa.pdf.PdfBitmapPool
 import io.github.fpqc.doxa.pdf.PdfThumbnailCache
 import io.github.fpqc.doxa.shared.ui.SharedAndroidMobileEpubTtsFactory
 import io.github.fpqc.doxa.shared.ui.installSharedAndroidMobileEpubTtsFactory
-import io.github.fpqc.doxa.shared.ui.installSharedAndroidPdfOcrAdapter
 import io.github.fpqc.doxa.shared.ui.registerSharedAndroidMobileApplicationContext
 import io.github.fpqc.doxa.tts.SharedMobileEpubTtsAdapter
-import io.github.fpqc.doxa.pdf.SharedMobilePdfOcrAdapter
 import io.github.fpqc.doxa.data.AndroidBackupRestoreCoordinator
 import kotlinx.coroutines.launch
 import timber.log.Timber // Add this
@@ -96,7 +94,6 @@ class MyApplication : Application(), SingletonImageLoader.Factory, Configuration
         installSharedAndroidMobileEpubTtsFactory(
             SharedAndroidMobileEpubTtsFactory(::SharedMobileEpubTtsAdapter)
         )
-        installSharedAndroidPdfOcrAdapter(SharedMobilePdfOcrAdapter)
         AndroidBackupRestoreCoordinator.start(this)
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())

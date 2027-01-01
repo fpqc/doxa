@@ -1903,7 +1903,7 @@ internal fun PdfVerticalReader(
                         // Lift can carry the last coalesced samples, even for a
                         // stroke with no separate move event.
 
-                        // Shared parity (SharedMobilePdfRendering): the barrel
+                        // The barrel
                         // button is re-read every event, so pressing it
                         // mid-stroke switches to the eraser instead of waiting
                         // for the next stroke.

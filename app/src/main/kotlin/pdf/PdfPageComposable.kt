@@ -3538,7 +3538,7 @@ internal fun PdfPageComposable(
                                 return@awaitEachGesture
                             }
 
-                            // Shared parity (SharedMobilePdfRendering): the barrel
+                            // The barrel
                             // button is re-read every event, so pressing it
                             // mid-stroke switches to the eraser instead of
                             // waiting for the next stroke.

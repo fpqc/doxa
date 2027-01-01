@@ -1,43 +1,7 @@
 package io.github.fpqc.doxa.shared.ui
 
-import io.github.fpqc.doxa.shared.BookItem
-import io.github.fpqc.doxa.shared.PdfTocEntry
 import io.legere.pdfiumandroid.api.Bookmark
 import io.legere.pdfiumandroid.suspend.PdfDocumentKt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-internal actual suspend fun loadSharedMobilePdfOutline(
-    book: BookItem,
-    password: String?,
-): List<PdfTocEntry> {
-    val context = AndroidSharedMobileContext.applicationContext ?: return emptyList()
-    return runCatching {
-        withContext(Dispatchers.IO) {
-            AndroidSharedPdfiumRuntime.mutex.withLock {
-                context.openSharedPdfDescriptor(book).use { pfd ->
-                    AndroidSharedPdfiumRuntime.core.newDocument(pfd, password).use { document ->
-                        fun flatten(
-                            bookmarks: List<io.legere.pdfiumandroid.api.Bookmark>,
-                            level: Int,
-                            destination: MutableList<PdfTocEntry>,
-                        ) {
-                            bookmarks.forEach { bookmark ->
-                                destination += PdfTocEntry(
-                                    title = bookmark.title ?: "Untitled Chapter",
-                                    pageIndex = bookmark.pageIdx.toInt(),
-                                    nestLevel = level,
-                                )
-                                flatten(bookmark.children, level + 1, destination)
-                            }
-                        }
-                        buildList { flatten(document.getAndroidCompatiblePdfTableOfContents(), 0, this) }
-                    }
-                }
-            }
-        }
-    }.getOrDefault(emptyList())
-}
 
 /**
  * Mirrors Android's production workaround for pdfiumandroid's depth-state leak,

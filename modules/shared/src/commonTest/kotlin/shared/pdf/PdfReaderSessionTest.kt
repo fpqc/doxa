@@ -5,8 +5,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.shared.PdfDisplayMode
 import io.github.fpqc.doxa.shared.SearchHighlightMode
-import io.github.fpqc.doxa.shared.ui.sharedPdfThumbnailRowFor
-import io.github.fpqc.doxa.shared.ui.sharedPdfThumbnailRows
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -489,19 +487,6 @@ class PdfReaderSessionTest {
         assertEquals("2-3/10", sharedPdfPageRangeLabel("2-3", 10))
         assertEquals("1/1", sharedPdfPageRangeLabel("", 1))
         assertEquals("4-5/12", sharedPdfPageRangeLabel("4-5", 12))
-    }
-
-    @Test
-    fun `thumbnail grid rows chunk pages by three and locate row computes`() {
-        assertEquals(listOf(listOf(0, 1, 2), listOf(3, 4, 5)), sharedPdfThumbnailRows(6))
-        assertEquals(listOf(listOf(0, 1, 2), listOf(3, 4)), sharedPdfThumbnailRows(5))
-        assertEquals(emptyList(), sharedPdfThumbnailRows(0))
-        assertEquals(listOf(listOf(0)), sharedPdfThumbnailRows(1))
-        assertEquals(0, sharedPdfThumbnailRowFor(0))
-        assertEquals(0, sharedPdfThumbnailRowFor(2))
-        assertEquals(1, sharedPdfThumbnailRowFor(3))
-        assertEquals(2, sharedPdfThumbnailRowFor(6))
-        assertEquals(0, sharedPdfThumbnailRowFor(-1))
     }
 
     @Test

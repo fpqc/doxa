@@ -2587,8 +2587,6 @@ Lio/github/fpqc/doxa/pdf/ocr/OcrLine;
 Lio/github/fpqc/doxa/pdf/ocr/OcrResult;
 SPLio/github/fpqc/doxa/pdf/PdfRichTextRepository;-><clinit>()V
 SPLio/github/fpqc/doxa/pdf/PdfRichTextRepository;-><init>(Landroid/content/Context;)V
-SPLio/github/fpqc/doxa/pdf/SharedMobilePdfOcrAdapter;-><clinit>()V
-SPLio/github/fpqc/doxa/pdf/SharedMobilePdfOcrAdapter;-><init>()V
 Lio/github/fpqc/doxa/pdf/DocumentFactory;
 Lio/github/fpqc/doxa/pdf/PdfDocumentWrapper;
 Lio/github/fpqc/doxa/pdf/PdfRichTextRepository$load$2;
@@ -2603,10 +2601,6 @@ Lio/github/fpqc/doxa/pdf/PdfiumCoreProvider;
 Lio/github/fpqc/doxa/pdf/ReaderDocument;
 Lio/github/fpqc/doxa/pdf/ReaderPage;
 Lio/github/fpqc/doxa/pdf/ReaderTextPage;
-Lio/github/fpqc/doxa/pdf/SharedMobilePdfOcrAdapter$$ExternalSyntheticLambda0;
-Lio/github/fpqc/doxa/pdf/SharedMobilePdfOcrAdapter$textLineBounds$1;
-Lio/github/fpqc/doxa/pdf/SharedMobilePdfOcrAdapter;
-Lio/github/fpqc/doxa/pdf/SharedMobilePdfOcrAdapterKt;
 SPLio/github/fpqc/doxa/mediaoverlay/AndroidMediaOverlayNarrationProgressStore$Companion;-><init>()V
 SPLio/github/fpqc/doxa/mediaoverlay/AndroidMediaOverlayNarrationProgressStore$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 SPLio/github/fpqc/doxa/mediaoverlay/AndroidMediaOverlayNarrationProgressStore;-><clinit>()V
@@ -19511,9 +19505,6 @@ SPLio/github/fpqc/doxa/shared/ui/SharedAndroidHomeWidthClass;->values()[Lio/gith
 SPLio/github/fpqc/doxa/shared/ui/SharedAndroidMobileEpubTtsRegistry;-><clinit>()V
 SPLio/github/fpqc/doxa/shared/ui/SharedAndroidMobileEpubTtsRegistry;-><init>()V
 SPLio/github/fpqc/doxa/shared/ui/SharedAndroidMobileEpubTtsRegistry;->setFactory(Lio/github/fpqc/doxa/shared/ui/SharedAndroidMobileEpubTtsFactory;)V
-SPLio/github/fpqc/doxa/shared/ui/SharedAndroidPdfOcrRegistry;-><clinit>()V
-SPLio/github/fpqc/doxa/shared/ui/SharedAndroidPdfOcrRegistry;-><init>()V
-SPLio/github/fpqc/doxa/shared/ui/SharedAndroidPdfOcrRegistry;->setAdapter(Lio/github/fpqc/doxa/shared/ui/SharedAndroidPdfOcrAdapter;)V
 SPLio/github/fpqc/doxa/shared/ui/SharedAndroidUnifiedHomeStrings;-><clinit>()V
 SPLio/github/fpqc/doxa/shared/ui/SharedAndroidUnifiedHomeStrings;-><init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
 SPLio/github/fpqc/doxa/shared/ui/SharedAndroidUnifiedHomeStrings;->getFilterBooks()Ljava/lang/String;
@@ -19686,7 +19677,6 @@ SPLio/github/fpqc/doxa/shared/ui/SharedMobileLibraryComponentsKt$$ExternalSynthe
 SPLio/github/fpqc/doxa/shared/ui/SharedMobileLibraryComponentsKt;-><clinit>()V
 SPLio/github/fpqc/doxa/shared/ui/SharedMobileLibraryComponentsKt;->SharedMobileTopBanner(Ljava/lang/String;ZZLandroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 SPLio/github/fpqc/doxa/shared/ui/SharedMobileMainScaffoldKt;->SharedMobileMainScaffold(Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)V
-SPLio/github/fpqc/doxa/shared/ui/SharedMobilePdfRenderer_androidKt;->installSharedAndroidPdfOcrAdapter(Lio/github/fpqc/doxa/shared/ui/SharedAndroidPdfOcrAdapter;)V
 SPLio/github/fpqc/doxa/shared/ui/SharedMotion;-><clinit>()V
 SPLio/github/fpqc/doxa/shared/ui/SharedMotion;-><init>()V
 SPLio/github/fpqc/doxa/shared/ui/SharedMotion;->getEmphasizedDecelerate()Landroidx/compose/animation/core/CubicBezierEasing;
@@ -19818,8 +19808,6 @@ Lio/github/fpqc/doxa/shared/ui/SharedAndroidHomeRecentCardKt;
 Lio/github/fpqc/doxa/shared/ui/SharedAndroidHomeWidthClass;
 Lio/github/fpqc/doxa/shared/ui/SharedAndroidMobileEpubTtsFactory;
 Lio/github/fpqc/doxa/shared/ui/SharedAndroidMobileEpubTtsRegistry;
-Lio/github/fpqc/doxa/shared/ui/SharedAndroidPdfOcrAdapter;
-Lio/github/fpqc/doxa/shared/ui/SharedAndroidPdfOcrRegistry;
 Lio/github/fpqc/doxa/shared/ui/SharedAndroidUnifiedContinueCardKt;
 Lio/github/fpqc/doxa/shared/ui/SharedAndroidUnifiedControlsStrings;
 Lio/github/fpqc/doxa/shared/ui/SharedAndroidUnifiedHomeStrings;
@@ -20117,15 +20105,6 @@ Lio/github/fpqc/doxa/shared/ui/SharedMobileLibraryFilterLabels;
 Lio/github/fpqc/doxa/shared/ui/SharedMobileLibraryScreensKt;
 Lio/github/fpqc/doxa/shared/ui/SharedMobileMainScaffoldKt$$ExternalSyntheticLambda0;
 Lio/github/fpqc/doxa/shared/ui/SharedMobileMainScaffoldKt;
-Lio/github/fpqc/doxa/shared/ui/SharedMobilePdfOpenError;
-Lio/github/fpqc/doxa/shared/ui/SharedMobilePdfPageRender;
-Lio/github/fpqc/doxa/shared/ui/SharedMobilePdfPageThumbnail;
-Lio/github/fpqc/doxa/shared/ui/SharedMobilePdfRenderer_androidKt$rememberSharedMobilePdfPageRender$1$1;
-Lio/github/fpqc/doxa/shared/ui/SharedMobilePdfRenderer_androidKt$rememberSharedMobilePdfPageThumbnail$1$1;
-Lio/github/fpqc/doxa/shared/ui/SharedMobilePdfRenderer_androidKt$rememberSharedMobilePdfTileRenders$1$1;
-Lio/github/fpqc/doxa/shared/ui/SharedMobilePdfRenderer_androidKt$rememberSharedMobilePdfTileRenders$2$1;
-Lio/github/fpqc/doxa/shared/ui/SharedMobilePdfRenderer_androidKt$sharedMobilePdfOcrTextBounds$1;
-Lio/github/fpqc/doxa/shared/ui/SharedMobilePdfRenderer_androidKt;
 Lio/github/fpqc/doxa/shared/ui/SharedMobileShelfBreadcrumbKt;
 Lio/github/fpqc/doxa/shared/ui/SharedMobileShelfTapIntent;
 Lio/github/fpqc/doxa/shared/ui/SharedMobileTagSheetKt;
