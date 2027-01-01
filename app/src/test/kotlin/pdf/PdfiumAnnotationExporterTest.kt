@@ -17,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class PdfiumAnnotationExporterTest {
@@ -31,7 +32,7 @@ class PdfiumAnnotationExporterTest {
             PdfiumPageSize(400, 600, 270) to floatArrayOf(.6f, .1f, .9f, .3f),
         )) {
             val payload = PdfiumAnnotationExporter.buildPayload(
-                emptyMap(), emptyList(), listOf(mark), pageSizes = listOf(size)
+                emptyMap(), listOf(mark), pageSizes = listOf(size)
             )
             assertArrayEquals(expected, payload.highlightRects, .0001f)
         }
@@ -70,7 +71,6 @@ class PdfiumAnnotationExporterTest {
                     )
                 )
             ),
-            textBoxes = emptyList(),
             highlights = emptyList()
         )
 
@@ -108,7 +108,6 @@ class PdfiumAnnotationExporterTest {
                     )
                 )
             ),
-            textBoxes = emptyList(),
             highlights = emptyList()
         )
 
@@ -140,7 +139,6 @@ class PdfiumAnnotationExporterTest {
                     )
                 )
             ),
-            textBoxes = emptyList(),
             highlights = emptyList(),
             pageSizes = listOf(PdfiumPageSize(width = 100, height = 100))
         )
@@ -173,7 +171,6 @@ class PdfiumAnnotationExporterTest {
                     )
                 )
             ),
-            textBoxes = emptyList(),
             highlights = emptyList(),
             pageSizes = listOf(PdfiumPageSize(width = 100, height = 100))
         )
@@ -204,7 +201,6 @@ class PdfiumAnnotationExporterTest {
 
         val payload = PdfiumAnnotationExporter.buildPayload(
             inkAnnotations = mapOf(0 to listOf(ink(0, "unrotated")), 1 to listOf(ink(1, "rotated"))),
-            textBoxes = emptyList(),
             highlights = emptyList(),
             pageSizes = listOf(
                 PdfiumPageSize(width = 200, height = 100),
@@ -225,7 +221,6 @@ class PdfiumAnnotationExporterTest {
     fun `buildPayload normalizes highlight rects and preserves names and content notes`() {
         val payload = PdfiumAnnotationExporter.buildPayload(
             inkAnnotations = emptyMap(),
-            textBoxes = emptyList(),
             highlights = listOf(
                 PdfUserHighlight(
                     id = "highlight-1",
@@ -289,7 +284,6 @@ class PdfiumAnnotationExporterTest {
         val customColor = Color(0xFF7B1FA2)
         val payload = PdfiumAnnotationExporter.buildPayload(
             inkAnnotations = emptyMap(),
-            textBoxes = emptyList(),
             highlights = listOf(
                 PdfUserHighlight(
                     id = "custom-highlight",
@@ -312,7 +306,6 @@ class PdfiumAnnotationExporterTest {
         val persistedColor = Color(0xFF00695C)
         val payload = PdfiumAnnotationExporter.buildPayload(
             inkAnnotations = emptyMap(),
-            textBoxes = emptyList(),
             highlights = listOf(
                 PdfUserHighlight(
                     id = "persisted-highlight",
@@ -351,7 +344,6 @@ class PdfiumAnnotationExporterTest {
 
         val payload = PdfiumAnnotationExporter.buildPayload(
             inkAnnotations = emptyMap(),
-            textBoxes = emptyList(),
             highlights = highlights,
             pageSizes = listOf(PdfiumPageSize(width = 100, height = 100))
         )
@@ -368,7 +360,7 @@ class PdfiumAnnotationExporterTest {
     }
 
     @Test
-    fun `buildPayload flattens raster text overlays and leaves native text empty`() {
+    fun `buildPayload flattens raster text overlays`() {
         val pixels = intArrayOf(
             0x00000000,
             0xFF112233.toInt(),
@@ -377,7 +369,6 @@ class PdfiumAnnotationExporterTest {
         )
         val payload = PdfiumAnnotationExporter.buildPayload(
             inkAnnotations = emptyMap(),
-            textBoxes = emptyList(),
             highlights = emptyList(),
             rasterOverlays = listOf(
                 PdfiumRasterOverlay(
@@ -393,8 +384,6 @@ class PdfiumAnnotationExporterTest {
             )
         )
 
-        assertTrue(payload.textPageIndices.isEmpty())
-        assertTrue(payload.textValues.isEmpty())
         assertArrayEquals(intArrayOf(3), payload.rasterPageIndices)
         assertArrayEquals(floatArrayOf(0.1f, 0.2f, 0.8f, 0.4f), payload.rasterBounds, 0.0001f)
         assertArrayEquals(intArrayOf(2), payload.rasterWidths)
@@ -406,8 +395,10 @@ class PdfiumAnnotationExporterTest {
 
     @Test
     fun `buildPayload omits blank text boxes and empty highlight bounds`() {
-        val payload = PdfiumAnnotationExporter.buildPayload(
-            inkAnnotations = emptyMap(),
+        val overlays = PdfiumAnnotationExporter.buildTextRasterOverlays(
+            context = RuntimeEnvironment.getApplication(),
+            richTextPageLayouts = emptyList(),
+            pageSizes = listOf(PdfiumPageSize(400, 600)),
             textBoxes = listOf(
                 PdfTextBox(
                     id = "blank-box",
@@ -419,6 +410,11 @@ class PdfiumAnnotationExporterTest {
                     fontSize = 12f
                 )
             ),
+        )
+        assertTrue(overlays.isEmpty())
+        val payload = PdfiumAnnotationExporter.buildPayload(
+            inkAnnotations = emptyMap(),
+            rasterOverlays = overlays,
             highlights = listOf(
                 PdfUserHighlight(
                     pageIndex = 0,
@@ -431,7 +427,6 @@ class PdfiumAnnotationExporterTest {
         )
 
         assertFalse(payload.hasAnnotations())
-        assertTrue(payload.textValues.isEmpty())
         assertTrue(payload.rasterPixels.isEmpty())
         assertTrue(payload.highlightContents.isEmpty())
     }

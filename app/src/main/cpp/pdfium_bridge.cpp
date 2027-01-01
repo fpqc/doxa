@@ -110,19 +110,7 @@ struct FsMatrixBridge {
     float a, b, c, d, e, f;
 };
 typedef int (*FPDFPageObj_GetMatrix_t)(void* page_object, FsMatrixBridge* matrix);
-typedef void* (*FPDFPageObj_NewTextObj_t)(void* document, const char* font, float font_size);
-typedef void* (*FPDFPageObj_CreateTextObj_t)(void* document, void* font, float font_size);
-typedef void* (*FPDFText_LoadFont_t)(void* document, const unsigned char* data, unsigned int size, int font_type, int cid);
-typedef void* (*FPDFText_LoadStandardFont_t)(void* document, const char* font);
-typedef int (*FPDFText_SetText_t)(void* text_object, const unsigned short* text);
-typedef int (*FPDFPageObj_SetFillColor_t)(void* page_object, unsigned int R, unsigned int G, unsigned int B, unsigned int A);
-typedef int (*FPDFPageObj_SetStrokeColor_t)(void* page_object, unsigned int R, unsigned int G, unsigned int B, unsigned int A);
-typedef int (*FPDFPageObj_SetStrokeWidth_t)(void* page_object, float width);
 typedef void (*FPDFPageObj_Transform_t)(void* page_object, double a, double b, double c, double d, double e, double f);
-typedef void* (*FPDFPageObj_CreateNewRect_t)(float x, float y, float w, float h);
-typedef void* (*FPDFPageObj_CreateNewPath_t)(float x, float y);
-typedef int (*FPDFPath_LineTo_t)(void* path, float x, float y);
-typedef int (*FPDFPath_SetDrawMode_t)(void* path, int fillmode, int stroke);
 typedef void (*FPDFPageObj_Destroy_t)(void* page_object);
 typedef int (*FPDFPage_GenerateContent_t)(void* page);
 typedef int (*FPDF_SaveAsCopy_t)(void* document, FPDF_FILEWRITE_BRIDGE* file_write, unsigned long flags);
@@ -198,19 +186,7 @@ static FPDFPageObj_GetMatrix_t get_page_obj_matrix_func = nullptr;
 static FPDFImageObj_SetBitmap_t set_image_bitmap_func = nullptr;
 static FPDFPage_GetMediaBox_t get_page_mediabox_func = nullptr;
 static FPDFPage_GetCropBox_t get_page_cropbox_func = nullptr;
-static FPDFPageObj_NewTextObj_t new_text_object_func = nullptr;
-static FPDFPageObj_CreateTextObj_t create_text_object_func = nullptr;
-static FPDFText_LoadFont_t load_font_func = nullptr;
-static FPDFText_LoadStandardFont_t load_standard_font_func = nullptr;
-static FPDFText_SetText_t set_text_object_text_func = nullptr;
-static FPDFPageObj_SetFillColor_t set_page_object_fill_color_func = nullptr;
-static FPDFPageObj_SetStrokeColor_t set_page_object_stroke_color_func = nullptr;
-static FPDFPageObj_SetStrokeWidth_t set_page_object_stroke_width_func = nullptr;
 static FPDFPageObj_Transform_t transform_page_object_func = nullptr;
-static FPDFPageObj_CreateNewRect_t create_rect_object_func = nullptr;
-static FPDFPageObj_CreateNewPath_t create_path_object_func = nullptr;
-static FPDFPath_LineTo_t path_line_to_func = nullptr;
-static FPDFPath_SetDrawMode_t path_set_draw_mode_func = nullptr;
 static FPDFPageObj_Destroy_t destroy_page_object_func = nullptr;
 static FPDFPage_GenerateContent_t generate_content_func = nullptr;
 static FPDF_SaveAsCopy_t save_as_copy_func = nullptr;
@@ -277,19 +253,7 @@ static bool init_pdfium() {
         (void*) get_page_mediabox_func,
         (void*) get_page_cropbox_func,
         (void*) get_page_rotation_func);
-    new_text_object_func   = (FPDFPageObj_NewTextObj_t)   dlsym(pdfium_handle, "FPDFPageObj_NewTextObj");
-    create_text_object_func = (FPDFPageObj_CreateTextObj_t) dlsym(pdfium_handle, "FPDFPageObj_CreateTextObj");
-    load_font_func         = (FPDFText_LoadFont_t)        dlsym(pdfium_handle, "FPDFText_LoadFont");
-    load_standard_font_func = (FPDFText_LoadStandardFont_t) dlsym(pdfium_handle, "FPDFText_LoadStandardFont");
-    set_text_object_text_func = (FPDFText_SetText_t)      dlsym(pdfium_handle, "FPDFText_SetText");
-    set_page_object_fill_color_func = (FPDFPageObj_SetFillColor_t) dlsym(pdfium_handle, "FPDFPageObj_SetFillColor");
-    set_page_object_stroke_color_func = (FPDFPageObj_SetStrokeColor_t) dlsym(pdfium_handle, "FPDFPageObj_SetStrokeColor");
-    set_page_object_stroke_width_func = (FPDFPageObj_SetStrokeWidth_t) dlsym(pdfium_handle, "FPDFPageObj_SetStrokeWidth");
     transform_page_object_func = (FPDFPageObj_Transform_t) dlsym(pdfium_handle, "FPDFPageObj_Transform");
-    create_rect_object_func = (FPDFPageObj_CreateNewRect_t) dlsym(pdfium_handle, "FPDFPageObj_CreateNewRect");
-    create_path_object_func = (FPDFPageObj_CreateNewPath_t) dlsym(pdfium_handle, "FPDFPageObj_CreateNewPath");
-    path_line_to_func      = (FPDFPath_LineTo_t)          dlsym(pdfium_handle, "FPDFPath_LineTo");
-    path_set_draw_mode_func = (FPDFPath_SetDrawMode_t)    dlsym(pdfium_handle, "FPDFPath_SetDrawMode");
     destroy_page_object_func = (FPDFPageObj_Destroy_t)    dlsym(pdfium_handle, "FPDFPageObj_Destroy");
     generate_content_func  = (FPDFPage_GenerateContent_t) dlsym(pdfium_handle, "FPDFPage_GenerateContent");
     save_as_copy_func      = (FPDF_SaveAsCopy_t)          dlsym(pdfium_handle, "FPDF_SaveAsCopy");
@@ -346,14 +310,6 @@ static bool init_pdfium() {
     if (!load_document_func || !load_page_func || !create_annot_func || !save_as_copy_func) {
         LOGE("PdfiumExport: Missing export functions. LoadDoc=%p LoadPage=%p CreateAnnot=%p Save=%p",
              load_document_func, load_page_func, create_annot_func, save_as_copy_func);
-    }
-
-    if (!insert_page_object_func || !set_text_object_text_func ||
-        !set_page_object_fill_color_func || !transform_page_object_func || !generate_content_func) {
-        LOGE("PdfiumExport: Missing text object functions. InsertObj=%p NewText=%p CreateText=%p SetText=%p Fill=%p Transform=%p Generate=%p",
-             insert_page_object_func, new_text_object_func, create_text_object_func,
-             set_text_object_text_func, set_page_object_fill_color_func,
-             transform_page_object_func, generate_content_func);
     }
 
     if (!insert_page_object_func || !new_image_object_func || !set_image_bitmap_func ||
@@ -635,12 +591,6 @@ static constexpr int kPdfAnnotInk = 15;
 static constexpr int kAnnotColor = 0;
 static constexpr int kAnnotFlagPrint = 1 << 2;
 static constexpr unsigned long kPdfNoIncremental = 1 << 1;
-static constexpr int kTextFlagBold = 1;
-static constexpr int kTextFlagItalic = 1 << 1;
-static constexpr int kTextFlagUnderline = 1 << 2;
-static constexpr int kTextFlagStrikeThrough = 1 << 3;
-static constexpr int kTextFlagAbsoluteLine = 1 << 4;
-static constexpr int kPdfFontTrueType = 2;
 static constexpr int kPdfBitmapBgra = 4;
 
 struct PdfiumFileWriter {
@@ -691,19 +641,6 @@ static std::string jstring_to_utf8(JNIEnv* env, jstring value) {
     std::string result(chars);
     env->ReleaseStringUTFChars(value, chars);
     return result;
-}
-
-static std::vector<std::string> read_string_array(JNIEnv* env, jobjectArray array) {
-    std::vector<std::string> values;
-    if (!array) return values;
-    jsize length = env->GetArrayLength(array);
-    values.reserve(static_cast<size_t>(length));
-    for (jsize i = 0; i < length; i++) {
-        auto value = static_cast<jstring>(env->GetObjectArrayElement(array, i));
-        values.push_back(jstring_to_utf8(env, value));
-        if (value) env->DeleteLocalRef(value);
-    }
-    return values;
 }
 
 static int object_array_length(JNIEnv* env, jobjectArray array) {
@@ -963,15 +900,6 @@ static bool validate_export_functions() {
            save_as_copy_func;
 }
 
-static bool validate_text_object_functions() {
-    return insert_page_object_func &&
-           (new_text_object_func || create_text_object_func) &&
-           set_text_object_text_func &&
-           set_page_object_fill_color_func &&
-           transform_page_object_func &&
-           generate_content_func;
-}
-
 static bool validate_raster_image_functions() {
     return insert_page_object_func &&
            new_image_object_func &&
@@ -982,104 +910,6 @@ static bool validate_raster_image_functions() {
            generate_content_func;
 }
 
-static std::vector<std::vector<unsigned short>> split_jstring_lines_wide(JNIEnv* env, jstring value) {
-    std::vector<std::vector<unsigned short>> lines;
-    lines.emplace_back();
-    if (!value) {
-        lines.back().push_back(0);
-        return lines;
-    }
-
-    jsize length = env->GetStringLength(value);
-    const jchar* chars = env->GetStringChars(value, nullptr);
-    if (!chars) {
-        lines.back().push_back(0);
-        return lines;
-    }
-
-    for (jsize i = 0; i < length; i++) {
-        jchar ch = chars[i];
-        if (ch == '\n') {
-            lines.emplace_back();
-        } else if (ch != '\r') {
-            lines.back().push_back(static_cast<unsigned short>(ch));
-        }
-    }
-    env->ReleaseStringChars(value, chars);
-
-    for (auto& line : lines) {
-        line.push_back(0);
-    }
-    return lines;
-}
-
-static bool is_wide_space(unsigned short value) {
-    return value == static_cast<unsigned short>(' ') ||
-           value == static_cast<unsigned short>('\t') ||
-           value == static_cast<unsigned short>('\v') ||
-           value == static_cast<unsigned short>('\f');
-}
-
-static void push_wide_slice(
-        std::vector<std::vector<unsigned short>>& lines,
-        const std::vector<unsigned short>& source,
-        size_t start,
-        size_t end) {
-    std::vector<unsigned short> line;
-    if (start < end && start < source.size()) {
-        end = std::min(end, source.size());
-        line.insert(line.end(), source.begin() + static_cast<long>(start), source.begin() + static_cast<long>(end));
-    }
-    line.push_back(0);
-    lines.push_back(std::move(line));
-}
-
-static std::vector<std::vector<unsigned short>> wrap_wide_lines(
-        const std::vector<std::vector<unsigned short>>& source_lines,
-        float max_width,
-        float font_size,
-        bool preserve_lines) {
-    if (preserve_lines || max_width <= 1.0f || font_size <= 0.0f) {
-        return source_lines;
-    }
-
-    int max_chars = static_cast<int>(std::floor(max_width / std::max(1.0f, font_size * 0.55f)));
-    max_chars = std::max(1, max_chars);
-
-    std::vector<std::vector<unsigned short>> wrapped;
-    for (const auto& source_line : source_lines) {
-        if (source_line.size() <= 1) {
-            wrapped.push_back(source_line);
-            continue;
-        }
-
-        size_t length = source_line.size() - 1;
-        size_t start = 0;
-        while (start < length) {
-            size_t end = std::min(length, start + static_cast<size_t>(max_chars));
-            if (end < length) {
-                size_t break_at = end;
-                for (size_t pos = end; pos > start; pos--) {
-                    if (is_wide_space(source_line[pos - 1])) {
-                        break_at = pos;
-                        break;
-                    }
-                }
-                end = break_at;
-            }
-
-            if (end <= start) end = std::min(length, start + static_cast<size_t>(max_chars));
-            push_wide_slice(wrapped, source_line, start, end);
-            start = end;
-        }
-    }
-
-    if (wrapped.empty()) {
-        wrapped.push_back(std::vector<unsigned short>{0});
-    }
-    return wrapped;
-}
-
 static bool insert_page_object_or_destroy(void* page, void* object) {
     if (!page || !object || !insert_page_object_func) {
         if (object && destroy_page_object_func) destroy_page_object_func(object);
@@ -1087,184 +917,6 @@ static bool insert_page_object_or_destroy(void* page, void* object) {
     }
     insert_page_object_func(page, object);
     return true;
-}
-
-static std::vector<unsigned char> read_file_bytes(const std::string& path) {
-    std::vector<unsigned char> bytes;
-    if (path.empty()) return bytes;
-
-    FILE* file = fopen(path.c_str(), "rb");
-    if (!file) return bytes;
-    if (fseek(file, 0, SEEK_END) != 0) {
-        fclose(file);
-        return bytes;
-    }
-    long size = ftell(file);
-    if (size <= 0) {
-        fclose(file);
-        return bytes;
-    }
-    rewind(file);
-
-    bytes.resize(static_cast<size_t>(size));
-    size_t read = fread(bytes.data(), 1, bytes.size(), file);
-    fclose(file);
-    if (read != bytes.size()) bytes.clear();
-    return bytes;
-}
-
-static const char* standard_font_name(const std::string& font_name, int flags) {
-    bool bold = (flags & kTextFlagBold) != 0;
-    bool italic = (flags & kTextFlagItalic) != 0;
-
-    if (font_name == "Serif") {
-        if (bold && italic) return "Times-BoldItalic";
-        if (bold) return "Times-Bold";
-        if (italic) return "Times-Italic";
-        return "Times-Roman";
-    }
-    if (font_name == "Monospace") {
-        if (bold && italic) return "Courier-BoldOblique";
-        if (bold) return "Courier-Bold";
-        if (italic) return "Courier-Oblique";
-        return "Courier";
-    }
-    if (bold && italic) return "Helvetica-BoldOblique";
-    if (bold) return "Helvetica-Bold";
-    if (italic || font_name == "Cursive") return "Helvetica-Oblique";
-    return "Helvetica";
-}
-
-static void* create_pdfium_text_object(
-        void* document,
-        const std::string& font_path,
-        const std::string& font_name,
-        float font_size,
-        int flags) {
-    if (create_text_object_func && load_font_func && !font_path.empty()) {
-        std::vector<unsigned char> font_bytes = read_file_bytes(font_path);
-        if (!font_bytes.empty()) {
-            void* font = load_font_func(
-                    document,
-                    font_bytes.data(),
-                    static_cast<unsigned int>(font_bytes.size()),
-                    kPdfFontTrueType,
-                    1
-            );
-            if (font) {
-                void* text_object = create_text_object_func(document, font, font_size);
-                if (text_object) return text_object;
-            }
-        }
-    }
-
-    const char* standard_name = standard_font_name(font_name, flags);
-    if (create_text_object_func && load_standard_font_func) {
-        void* font = load_standard_font_func(document, standard_name);
-        if (font) {
-            void* text_object = create_text_object_func(document, font, font_size);
-            if (text_object) return text_object;
-        }
-    }
-
-    if (new_text_object_func) {
-        return new_text_object_func(document, standard_name, font_size);
-    }
-    return nullptr;
-}
-
-static bool insert_background_rect_object(
-        void* page,
-        float left,
-        float bottom,
-        float width,
-        float height,
-        unsigned int r,
-        unsigned int g,
-        unsigned int b,
-        unsigned int a) {
-    if (!create_rect_object_func || !set_page_object_fill_color_func || !path_set_draw_mode_func) {
-        return false;
-    }
-    if (width <= 0.0f || height <= 0.0f || a == 0) return false;
-
-    void* background = create_rect_object_func(left, bottom, width, height);
-    if (!background) return false;
-    set_page_object_fill_color_func(background, r, g, b, a);
-    path_set_draw_mode_func(background, 1, 0);
-    return insert_page_object_or_destroy(page, background);
-}
-
-static bool insert_decoration_line_object(
-        void* page,
-        float x1,
-        float y,
-        float x2,
-        unsigned int r,
-        unsigned int g,
-        unsigned int b,
-        unsigned int a,
-        float stroke_width) {
-    if (!create_path_object_func || !path_line_to_func || !path_set_draw_mode_func ||
-        !set_page_object_stroke_color_func || !set_page_object_stroke_width_func) {
-        return false;
-    }
-
-    void* path = create_path_object_func(x1, y);
-    if (!path) return false;
-    path_line_to_func(path, x2, y);
-    set_page_object_stroke_color_func(path, r, g, b, a);
-    set_page_object_stroke_width_func(path, stroke_width);
-    path_set_draw_mode_func(path, 0, 1);
-    return insert_page_object_or_destroy(page, path);
-}
-
-static bool insert_text_line_object(
-        void* document,
-        void* page,
-        const std::vector<unsigned short>& wide_line,
-        float x,
-        float y,
-        float font_size,
-        unsigned int r,
-        unsigned int g,
-        unsigned int b,
-        unsigned int a,
-        int flags,
-        const std::string& font_path,
-        const std::string& font_name) {
-    if (wide_line.size() <= 1) return true;
-
-    void* text_object = create_pdfium_text_object(document, font_path, font_name, font_size, flags);
-    if (!text_object) {
-        LOGE("PdfiumExport: Failed to create text object fontPath=%s fontName=%s size=%.2f",
-             font_path.c_str(), font_name.c_str(), font_size);
-        return false;
-    }
-    if (!set_text_object_text_func(text_object, wide_line.data())) {
-        LOGE("PdfiumExport: Failed to set text object text fontPath=%s fontName=%s chars=%zu",
-             font_path.c_str(), font_name.c_str(), wide_line.size() > 0 ? wide_line.size() - 1 : 0);
-        if (destroy_page_object_func) destroy_page_object_func(text_object);
-        return false;
-    }
-
-    set_page_object_fill_color_func(text_object, r, g, b, a);
-    float italicSkew = (flags & kTextFlagItalic) ? 0.22f : 0.0f;
-    transform_page_object_func(text_object, 1.0, 0.0, italicSkew, 1.0, x, y);
-
-    bool inserted = insert_page_object_or_destroy(page, text_object);
-    if (inserted && (flags & kTextFlagBold)) {
-        void* bold_object = create_pdfium_text_object(document, font_path, font_name, font_size, flags);
-        if (bold_object && set_text_object_text_func(bold_object, wide_line.data())) {
-            set_page_object_fill_color_func(bold_object, r, g, b, a);
-            transform_page_object_func(bold_object, 1.0, 0.0, italicSkew, 1.0, x + std::max(0.35f, font_size * 0.035f), y);
-            insert_page_object_or_destroy(page, bold_object);
-        } else if (bold_object && destroy_page_object_func) {
-            destroy_page_object_func(bold_object);
-        }
-    }
-
-    return inserted;
 }
 
 // Rotated display size (points) and quarter-turn code per page.
@@ -1340,15 +992,6 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
         jobjectArray inkNamesArray,
         jobjectArray inkContentsArray,
         jobjectArray inkAppearancesArray,
-        jintArray textPageIndicesArray,
-        jfloatArray textBoundsArray,
-        jintArray textColorsArray,
-        jintArray textBackgroundColorsArray,
-        jfloatArray textFontSizesArray,
-        jintArray textFlagsArray,
-        jobjectArray textValuesArray,
-        jobjectArray textFontPathsArray,
-        jobjectArray textFontNamesArray,
         jintArray rasterPageIndicesArray,
         jfloatArray rasterBoundsArray,
         jintArray rasterWidthsArray,
@@ -1392,19 +1035,6 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
     std::vector<jint> inkPointOffsets = read_int_array(env, inkPointOffsetsArray);
     std::vector<jint> inkPointCounts = read_int_array(env, inkPointCountsArray);
     std::vector<jfloat> inkPoints = read_float_array(env, inkPointsArray);
-
-    std::vector<jint> textPageIndices = read_int_array(env, textPageIndicesArray);
-    std::vector<jfloat> textBounds = read_float_array(env, textBoundsArray);
-    std::vector<jint> textColors = read_int_array(env, textColorsArray);
-    std::vector<jint> textBackgroundColors = read_int_array(env, textBackgroundColorsArray);
-    std::vector<jfloat> textFontSizes = read_float_array(env, textFontSizesArray);
-    std::vector<jint> textFlags = read_int_array(env, textFlagsArray);
-    std::vector<std::string> textFontPaths = read_string_array(env, textFontPathsArray);
-    std::vector<std::string> textFontNames = read_string_array(env, textFontNamesArray);
-    if (!textPageIndices.empty() && !validate_text_object_functions()) {
-        LOGE("PdfiumExport: Text export functions are unavailable.");
-        return JNI_FALSE;
-    }
 
     std::vector<jint> rasterPageIndices = read_int_array(env, rasterPageIndicesArray);
     std::vector<jfloat> rasterBounds = read_float_array(env, rasterBoundsArray);
@@ -2023,195 +1653,6 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
             hadFailure = true;
         }
         LOGG("raster.page=%d inserted ok mode=%s", pageIndex, positionMode);
-        close_page_func(page);
-    }
-
-    for (size_t i = 0; i < textPageIndices.size(); i++) {
-        if (i >= textColors.size() || i >= textBackgroundColors.size() || i >= textFontSizes.size() ||
-            i >= textFlags.size() || i >= textFontPaths.size() || i >= textFontNames.size() ||
-            (i + 1) * 4 > textBounds.size()) {
-            hadFailure = true;
-            break;
-        }
-
-        int pageIndex = textPageIndices[i];
-        if (pageIndex < 0 || pageIndex >= pageCount) {
-            hadFailure = true;
-            continue;
-        }
-
-        void* page = load_page_func(document, pageIndex);
-        if (!page) {
-            hadFailure = true;
-            continue;
-        }
-
-        float pageWidth = get_page_width_bridge(page);
-        float pageHeight = get_page_height_bridge(page);
-        if (pageWidth <= 0.0f || pageHeight <= 0.0f) {
-            close_page_func(page);
-            hadFailure = true;
-            continue;
-        }
-        const int rotationDegrees = page_rotation_degrees(page);
-
-        float cornersX[4];
-        float cornersY[4];
-        const float xs[2] = {clamp_unit(textBounds[i * 4]), clamp_unit(textBounds[i * 4 + 2])};
-        const float ys[2] = {clamp_unit(textBounds[i * 4 + 1]), clamp_unit(textBounds[i * 4 + 3])};
-        bool mappedAll = true;
-        int corner = 0;
-        for (float xNorm : xs) {
-            for (float yNorm : ys) {
-                if (!display_point_to_mediabox(
-                        xNorm, yNorm, pageWidth, pageHeight, rotationDegrees,
-                        &cornersX[corner], &cornersY[corner])) {
-                    mappedAll = false;
-                    break;
-                }
-                corner++;
-            }
-            if (!mappedAll) break;
-        }
-        if (!mappedAll) {
-            close_page_func(page);
-            hadFailure = true;
-            continue;
-        }
-        float pdfLeft = cornersX[0];
-        float pdfRight = cornersX[0];
-        float pdfTop = cornersY[0];
-        float pdfBottom = cornersY[0];
-        for (int k = 1; k < 4; k++) {
-            pdfLeft = std::min(pdfLeft, cornersX[k]);
-            pdfRight = std::max(pdfRight, cornersX[k]);
-            pdfTop = std::max(pdfTop, cornersY[k]);
-            pdfBottom = std::min(pdfBottom, cornersY[k]);
-        }
-        FS_RECTF_BRIDGE rect = make_pdf_rect(pdfLeft, pdfTop, pdfRight, pdfBottom, 0.0f);
-        if (rect.right - rect.left <= 1.0f || rect.top - rect.bottom <= 1.0f) {
-            close_page_func(page);
-            hadFailure = true;
-            continue;
-        }
-        float rectWidth = std::max(1.0f, rect.right - rect.left);
-        bool preserveLines = (textFlags[i] & kTextFlagAbsoluteLine) != 0;
-
-        unsigned int textR, textG, textB, textA;
-        argb_to_rgba(textColors[i], &textR, &textG, &textB, &textA);
-        unsigned int bgR, bgG, bgB, bgA;
-        argb_to_rgba(textBackgroundColors[i], &bgR, &bgG, &bgB, &bgA);
-
-        float fontSize = textFontSizes[i] > 1.0f ? textFontSizes[i] : textFontSizes[i] * pageHeight;
-        if (fontSize <= 0.0f) fontSize = 12.0f;
-
-        if (textValuesArray && i < static_cast<size_t>(env->GetArrayLength(textValuesArray))) {
-            auto content = static_cast<jstring>(env->GetObjectArrayElement(textValuesArray, static_cast<jsize>(i)));
-            if (content) {
-                auto lines = wrap_wide_lines(
-                        split_jstring_lines_wide(env, content),
-                        preserveLines ? rectWidth : std::max(1.0f, rectWidth - 4.0f),
-                        fontSize,
-                        preserveLines
-                );
-                float lineHeight = std::max(fontSize * 1.18f, fontSize + 2.0f);
-                float baseline = preserveLines ? rect.top : rect.top - (fontSize * 0.85f);
-                float textX = preserveLines ? rect.left : rect.left + 2.0f;
-                bool insertedAnyText = false;
-                float decorationStroke = std::max(0.35f, fontSize * 0.035f);
-
-                for (const auto& line : lines) {
-                    if (!preserveLines && baseline < rect.bottom + 1.0f) break;
-                    float lineVisualWidth = line.size() > 1
-                                            ? std::min(
-                                                    std::max(1.0f, rectWidth),
-                                                    std::max(1.0f, static_cast<float>(line.size() - 1) * fontSize * 0.55f))
-                                            : 0.0f;
-                    if (preserveLines) {
-                        lineVisualWidth = std::max(1.0f, rectWidth);
-                    }
-                    if (line.size() > 1 && bgA > 0) {
-                        insert_background_rect_object(
-                                page,
-                                textX,
-                                baseline - (fontSize * 0.95f),
-                                lineVisualWidth + (fontSize * 0.2f),
-                                fontSize * 1.2f,
-                                bgR,
-                                bgG,
-                                bgB,
-                                bgA
-                        );
-                    }
-                    if (insert_text_line_object(
-                            document,
-                            page,
-                            line,
-                            textX,
-                            baseline,
-                            fontSize,
-                            textR,
-                            textG,
-                            textB,
-                            textA,
-                            textFlags[i],
-                            textFontPaths[i],
-                            textFontNames[i])) {
-                        if (line.size() > 1) insertedAnyText = true;
-                    }
-
-                    if (line.size() > 1 && (textFlags[i] & (kTextFlagUnderline | kTextFlagStrikeThrough))) {
-                        if (textFlags[i] & kTextFlagUnderline) {
-                            insert_decoration_line_object(
-                                    page,
-                                    textX,
-                                    baseline - 2.0f,
-                                    textX + lineVisualWidth,
-                                    textR,
-                                    textG,
-                                    textB,
-                                    textA,
-                                    decorationStroke
-                            );
-                        }
-                        if (textFlags[i] & kTextFlagStrikeThrough) {
-                            insert_decoration_line_object(
-                                    page,
-                                    textX,
-                                    baseline + fontSize * 0.35f,
-                                    textX + lineVisualWidth,
-                                    textR,
-                                    textG,
-                                    textB,
-                                    textA,
-                                    decorationStroke
-                            );
-                        }
-                    }
-
-                    baseline -= lineHeight;
-                }
-
-                if (!insertedAnyText) {
-                    LOGE("PdfiumExport: No text inserted for text item index=%zu page=%d fontPath=%s fontName=%s textChars=%d rect=(%.2f,%.2f,%.2f,%.2f)",
-                         i,
-                         pageIndex,
-                         textFontPaths[i].c_str(),
-                         textFontNames[i].c_str(),
-                         content ? env->GetStringLength(content) : 0,
-                         rect.left,
-                         rect.top,
-                         rect.right,
-                         rect.bottom);
-                    hadFailure = true;
-                }
-                env->DeleteLocalRef(content);
-            }
-        } else {
-            hadFailure = true;
-        }
-
-        if (generate_content_func) generate_content_func(page);
         close_page_func(page);
     }
 

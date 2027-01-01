@@ -183,10 +183,8 @@ internal object PdfiumAnnotationExporter {
                 }
                 val payload = buildPayload(
                     inkAnnotations = inkAnnotations,
-                    textBoxes = emptyList(),
                     highlights = highlights.orEmpty(),
                     customHighlightColors = customHighlightColors,
-                    richTextPageLayouts = emptyList(),
                     rasterOverlays = rasterOverlays,
                     pageSizes = pageSizes
                 )
@@ -214,15 +212,6 @@ internal object PdfiumAnnotationExporter {
                             inkNames = payload.inkNames,
                             inkContents = payload.inkContents,
                             inkAppearances = payload.inkAppearances,
-                            textPageIndices = payload.textPageIndices,
-                            textBounds = payload.textBounds,
-                            textColors = payload.textColors,
-                            textBackgroundColors = payload.textBackgroundColors,
-                            textFontSizes = payload.textFontSizes,
-                            textFlags = payload.textFlags,
-                            textValues = payload.textValues,
-                            textFontPaths = payload.textFontPaths,
-                            textFontNames = payload.textFontNames,
                             rasterPageIndices = payload.rasterPageIndices,
                             rasterBounds = payload.rasterBounds,
                             rasterWidths = payload.rasterWidths,
@@ -284,14 +273,10 @@ internal object PdfiumAnnotationExporter {
         )
     }
 
-    @Suppress("UNUSED_PARAMETER")
     internal fun buildPayload(
         inkAnnotations: Map<Int, List<PdfAnnotation>>,
-        textBoxes: List<PdfTextBox>,
         highlights: List<PdfUserHighlight>,
         customHighlightColors: Map<PdfHighlightColor, Color> = emptyMap(),
-        richTextPageLayouts: List<PageTextLayout> = emptyList(),
-        fontPathResolver: (String?) -> String? = { it },
         rasterOverlays: List<PdfiumRasterOverlay> = emptyList(),
         pageSizes: List<PdfiumPageSize> = emptyList()
     ): PdfiumAnnotationExportPayload {
@@ -359,16 +344,6 @@ internal object PdfiumAnnotationExporter {
                 inkPoints[inkPointCursor++] = point.y
             }
         }
-
-        val textPageIndices = IntArray(0)
-        val textBounds = FloatArray(0)
-        val textColors = IntArray(0)
-        val textBackgroundColors = IntArray(0)
-        val textFontSizes = FloatArray(0)
-        val textFlags = IntArray(0)
-        val textValues = emptyArray<String>()
-        val textFontPaths = emptyArray<String>()
-        val textFontNames = emptyArray<String>()
 
         val rasterPageIndices = IntArray(rasterOverlays.size)
         val rasterBounds = FloatArray(rasterOverlays.size * 4)
@@ -459,15 +434,6 @@ internal object PdfiumAnnotationExporter {
             inkNames = inkNames,
             inkContents = inkContents,
             inkAppearances = inkAppearances,
-            textPageIndices = textPageIndices,
-            textBounds = textBounds,
-            textColors = textColors,
-            textBackgroundColors = textBackgroundColors,
-            textFontSizes = textFontSizes,
-            textFlags = textFlags,
-            textValues = textValues,
-            textFontPaths = textFontPaths,
-            textFontNames = textFontNames,
             rasterPageIndices = rasterPageIndices,
             rasterBounds = rasterBounds,
             rasterWidths = rasterWidths,
@@ -589,7 +555,7 @@ internal object PdfiumAnnotationExporter {
         }
     }
 
-    private fun buildTextRasterOverlays(
+    internal fun buildTextRasterOverlays(
         context: Context,
         textBoxes: List<PdfTextBox>,
         richTextPageLayouts: List<PageTextLayout>,
@@ -1180,15 +1146,6 @@ internal data class PdfiumAnnotationExportPayload(
     val inkNames: Array<String>,
     val inkContents: Array<String>,
     val inkAppearances: Array<String>,
-    val textPageIndices: IntArray,
-    val textBounds: FloatArray,
-    val textColors: IntArray,
-    val textBackgroundColors: IntArray,
-    val textFontSizes: FloatArray,
-    val textFlags: IntArray,
-    val textValues: Array<String>,
-    val textFontPaths: Array<String>,
-    val textFontNames: Array<String>,
     val rasterPageIndices: IntArray,
     val rasterBounds: FloatArray,
     val rasterWidths: IntArray,
@@ -1214,7 +1171,6 @@ internal data class PdfiumAnnotationExportPayload(
 ) {
     fun hasAnnotations(): Boolean =
         inkPageIndices.isNotEmpty() ||
-            textPageIndices.isNotEmpty() ||
             rasterPageIndices.isNotEmpty() ||
             highlightPageIndices.isNotEmpty()
 }
