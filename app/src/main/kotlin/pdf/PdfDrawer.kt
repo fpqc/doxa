@@ -532,629 +532,712 @@ internal fun PdfNavigationDrawerContent(
                     usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName
                 )
 
-                PdfDrawerSection.CHAPTERS -> { // Chapters Page
-                    if (flatTableOfContents.isEmpty()) {
-                        Box(
-                            modifier = Modifier.fillMaxSize().padding(16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                stringResource(R.string.msg_chapters_not_available),
-                                style = MaterialTheme.typography.bodyLarge,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    } else {
-                        val listState = rememberLazyListState()
-                        val focusManager = LocalFocusManager.current
+                PdfDrawerSection.CHAPTERS -> PdfDrawerChapters(
+                    flatTableOfContents, currentPage, onPageSelected, onCloseDrawer,
+                )
+                PdfDrawerSection.BOOKMARKS -> PdfDrawerBookmarks(
+                    bookmarks, virtualPages, onPageSelected, onRenameBookmark, onDeleteBookmark,
+                    onCloseDrawer,
+                )
+                PdfDrawerSection.HIGHLIGHTS -> PdfDrawerHighlights(
+                    userHighlights, customHighlightColors, onPageSelected, onDeleteHighlight, onNoteRequested,
+                    onCloseDrawer,
+                )
+                PdfDrawerSection.PAGES -> PdfDrawerPages(
+                    pdfDocument, documentKey, currentPage, totalPages, virtualPages, isDrawerOpen,
+                    reverseColorMode, excludeImages, activeTheme, activeTextureAlpha, onPageSelected,
+                    onDisplayPageSelected, onCloseDrawer,
+                )
+            }
+        }
+    }
+}
 
-                        val allParentIndices = remember(flatTableOfContents) {
-                            flatTableOfContents.indices.filter { i ->
-                                val next = flatTableOfContents.getOrNull(i + 1)
-                                next != null && next.nestLevel > flatTableOfContents[i].nestLevel
-                            }.toSet()
-                        }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PdfDrawerChapters(
+    flatTableOfContents: List<TocEntry>,
+    currentPage: Int,
+    onPageSelected: (Int) -> Unit,
+    onCloseDrawer: () -> Unit,
+) {
+    val drawerScope = rememberCoroutineScope()
+    if (flatTableOfContents.isEmpty()) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                stringResource(R.string.msg_chapters_not_available),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center
+            )
+        }
+    } else {
+        val listState = rememberLazyListState()
+        val focusManager = LocalFocusManager.current
 
-                        var expandedEntryIndices by rememberSaveable(flatTableOfContents) {
-                            mutableStateOf(allParentIndices)
-                        }
-                        var tocSearchQuery by rememberSaveable(flatTableOfContents) { mutableStateOf("") }
-                        var searchFieldCanFocus by remember(flatTableOfContents) { mutableStateOf(false) }
-                        val isSearchingToc = tocSearchQuery.isNotBlank()
+        val allParentIndices = remember(flatTableOfContents) {
+            flatTableOfContents.indices.filter { i ->
+                val next = flatTableOfContents.getOrNull(i + 1)
+                next != null && next.nestLevel > flatTableOfContents[i].nestLevel
+            }.toSet()
+        }
 
-                        LaunchedEffect(flatTableOfContents) {
-                            searchFieldCanFocus = false
-                            focusManager.clearFocus(force = true)
-                        }
+        var expandedEntryIndices by rememberSaveable(flatTableOfContents) {
+            mutableStateOf(allParentIndices)
+        }
+        var tocSearchQuery by rememberSaveable(flatTableOfContents) { mutableStateOf("") }
+        var searchFieldCanFocus by remember(flatTableOfContents) { mutableStateOf(false) }
+        val isSearchingToc = tocSearchQuery.isNotBlank()
 
-                        val visibleItemInfo by remember(flatTableOfContents, tocSearchQuery) {
-                            derivedStateOf {
-                                if (tocSearchQuery.isNotBlank()) {
-                                    filterReaderTocEntries(
-                                        entries = flatTableOfContents,
-                                        query = tocSearchQuery,
-                                        labelOf = { it.title },
-                                        depthOf = { it.nestLevel }
-                                    ).map { it.originalIndex to it.entry }
-                                } else {
-                                    val result = mutableListOf<Pair<Int, TocEntry>>()
-                                    val visibilityStack = BooleanArray(20) { false }
-                                    visibilityStack[0] = true
+        LaunchedEffect(flatTableOfContents) {
+            searchFieldCanFocus = false
+            focusManager.clearFocus(force = true)
+        }
 
-                                    for (i in flatTableOfContents.indices) {
-                                        val entry = flatTableOfContents[i]
-                                        val level = entry.nestLevel.coerceIn(0, 19)
+        val visibleItemInfo by remember(flatTableOfContents, tocSearchQuery) {
+            derivedStateOf {
+                if (tocSearchQuery.isNotBlank()) {
+                    filterReaderTocEntries(
+                        entries = flatTableOfContents,
+                        query = tocSearchQuery,
+                        labelOf = { it.title },
+                        depthOf = { it.nestLevel }
+                    ).map { it.originalIndex to it.entry }
+                } else {
+                    val result = mutableListOf<Pair<Int, TocEntry>>()
+                    val visibilityStack = BooleanArray(20) { false }
+                    visibilityStack[0] = true
 
-                                        if (visibilityStack[level]) {
-                                            result.add(i to entry)
-                                            val isExpanded = expandedEntryIndices.contains(i)
-                                            if (level + 1 < visibilityStack.size) {
-                                                visibilityStack[level + 1] = isExpanded
-                                            }
-                                        } else {
-                                            if (level + 1 < visibilityStack.size) {
-                                                visibilityStack[level + 1] = false
-                                            }
-                                        }
-                                    }
-                                    result
-                                }
+                    for (i in flatTableOfContents.indices) {
+                        val entry = flatTableOfContents[i]
+                        val level = entry.nestLevel.coerceIn(0, 19)
+
+                        if (visibilityStack[level]) {
+                            result.add(i to entry)
+                            val isExpanded = expandedEntryIndices.contains(i)
+                            if (level + 1 < visibilityStack.size) {
+                                visibilityStack[level + 1] = isExpanded
                             }
-                        }
-                        val currentTocEntry by remember(currentPage, flatTableOfContents) {
-                            derivedStateOf {
-                                flatTableOfContents.lastOrNull { it.pageIndex <= currentPage }
-                            }
-                        }
-
-                        val onScrollToCurrent = {
-                            drawerScope.launch {
-                                val targetEntry = currentTocEntry ?: return@launch
-                                val targetOriginalIndex = flatTableOfContents.indexOf(targetEntry)
-                                if (targetOriginalIndex != -1) {
-                                    var currentLevel = targetEntry.nestLevel
-                                    val newExpanded = expandedEntryIndices.toMutableSet()
-
-                                    for (i in targetOriginalIndex downTo 0) {
-                                        val entry = flatTableOfContents[i]
-                                        if (entry.nestLevel < currentLevel) {
-                                            newExpanded.add(i)
-                                            currentLevel = entry.nestLevel
-                                        }
-                                        if (currentLevel == 0) break
-                                    }
-
-                                    expandedEntryIndices = newExpanded
-
-                                    val visibleIdx = visibleItemInfo.indexOfFirst { it.second == targetEntry }
-
-                                    if (visibleIdx != -1) {
-                                        var attempts = 0
-                                        while (listState.layoutInfo.totalItemsCount <= visibleIdx && attempts < 10) {
-                                            delay(30)
-                                            attempts++
-                                        }
-
-                                        listState.animateScrollToItem(visibleIdx)
-                                    }
-                                }
-                            }
-                            Unit
-                        }
-
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            OutlinedTextField(
-                                value = tocSearchQuery,
-                                onValueChange = { tocSearchQuery = it },
-                                singleLine = true,
-                                leadingIcon = {
-                                    Icon(
-                                        Icons.Default.Search,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                },
-                                trailingIcon = if (tocSearchQuery.isNotEmpty()) {
-                                    {
-                                        IconButton(
-                                            onClick = { tocSearchQuery = "" },
-                                            modifier = Modifier.size(36.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Close,
-                                                contentDescription = stringResource(R.string.tooltip_clear_search),
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-                                } else null,
-                                placeholder = { Text(stringResource(R.string.search_chapters_placeholder)) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .pointerInput(flatTableOfContents) {
-                                        awaitEachGesture {
-                                            awaitFirstDown(requireUnconsumed = false)
-                                            searchFieldCanFocus = true
-                                        }
-                                    }
-                                    .focusProperties { canFocus = searchFieldCanFocus }
-                                    .onFocusChanged { state ->
-                                        if (!state.isFocused) searchFieldCanFocus = false
-                                    }
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly
-                            ) {
-                                TextButton(onClick = { expandedEntryIndices = flatTableOfContents.indices.toSet() }) {
-                                    Text(stringResource(R.string.action_expand_all))
-                                }
-                                TextButton(onClick = { expandedEntryIndices = emptySet() }) {
-                                    Text(stringResource(R.string.action_collapse_all))
-                                }
-                                TextButton(onClick = onScrollToCurrent) {
-                                    Text(stringResource(R.string.action_locate))
-                                }
-                            }
-
-                            HorizontalDivider()
-
-                            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                                if (visibleItemInfo.isEmpty() && isSearchingToc) {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize().padding(16.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.no_chapters_matching, tocSearchQuery.trim()),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            textAlign = TextAlign.Center,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                } else {
-                                    LazyColumn(
-                                        state = listState,
-                                        modifier = Modifier
-                                            .fillMaxHeight()
-                                            .padding(end = 12.dp)
-                                    ) {
-                                        items(
-                                            items = visibleItemInfo,
-                                            key = { it.second.title + it.first }
-                                        ) { item ->
-                                            val (originalIndex, entry) = item
-
-                                            val nextItem = flatTableOfContents.getOrNull(originalIndex + 1)
-                                            val hasChildren = nextItem != null && nextItem.nestLevel > entry.nestLevel
-                                            val isExpanded = expandedEntryIndices.contains(originalIndex)
-                                            val isCurrentChapter = entry == currentTocEntry
-
-                                            PdfTocTreeItem(
-                                                label = entry.title,
-                                                nestLevel = entry.nestLevel,
-                                                isExpanded = isExpanded,
-                                                hasChildren = hasChildren,
-                                                isCurrent = isCurrentChapter,
-                                                onToggleExpand = {
-                                                    expandedEntryIndices = if (isExpanded) {
-                                                        expandedEntryIndices - originalIndex
-                                                    } else {
-                                                        expandedEntryIndices + originalIndex
-                                                    }
-                                                },
-                                                onClick = {
-                                                    onCloseDrawer()
-                                                    onPageSelected(entry.pageIndex)
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-
-                                SharedDrawerScrollbar(
-                                    listState = listState,
-                                    modifier = Modifier.align(Alignment.CenterEnd)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                PdfDrawerSection.BOOKMARKS -> { // Bookmarks Page
-                    val context = LocalContext.current
-                    val sortedBookmarks = remember(bookmarks) { bookmarks.sortedBy { it.pageIndex } }
-                    io.github.fpqc.doxa.shared.ui.SharedAndroidPdfBookmarksList(
-                        bookmarks = sortedBookmarks,
-                        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidPdfBookmarkStrings(
-                            empty = stringResource(R.string.no_bookmarks_yet),
-                            moreOptionsDescription = stringResource(R.string.content_desc_more_options_bookmark),
-                            renameAction = stringResource(R.string.action_rename),
-                            deleteAction = stringResource(R.string.action_delete),
-                            renameDialogTitle = stringResource(R.string.dialog_rename_bookmark),
-                            newTitleLabel = stringResource(R.string.label_new_title),
-                            saveAction = stringResource(R.string.action_save),
-                            cancelAction = stringResource(R.string.action_cancel),
-                            deleteDialogTitle = stringResource(R.string.dialog_delete_bookmark),
-                            deleteDialogDescription = stringResource(R.string.dialog_delete_bookmark_desc),
-                        ),
-                        key = { index, bookmark -> "bm_${index}_${bookmark.pageIndex}" },
-                        title = PdfBookmark::title,
-                        supportingText = { bookmark ->
-                            context.resources.getString(
-                                R.string.page_of_pages,
-                                bookmark.pageIndex + 1,
-                                bookmark.totalPages,
-                            )
-                        },
-                        testTag = { bookmark -> "BookmarkItem_${bookmark.pageIndex}" },
-                        onNavigateToBookmark = { bookmark ->
-                            onCloseDrawer()
-                            val insertion = bookmark.insertionId
-                            if (insertion == null) onPageSelected(bookmark.pageIndex)
-                            else virtualPages.indexOfFirst { it is VirtualPage.BlankPage && it.id == insertion }
-                                .takeIf { it >= 0 }?.let(onPageSelected)
-                        },
-                        onRenameBookmark = onRenameBookmark,
-                        onDeleteBookmark = onDeleteBookmark,
-                    )
-                }
-                PdfDrawerSection.HIGHLIGHTS -> { // Highlights Page
-                    val context = LocalContext.current
-                    io.github.fpqc.doxa.shared.ui.SharedAndroidPdfHighlightsList(
-                        highlights = userHighlights.toList(),
-                        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidPdfHighlightStrings(
-                            empty = stringResource(R.string.no_highlights_yet),
-                            allFilter = stringResource(R.string.read_status_all),
-                            withNotesFilter = stringResource(R.string.filter_with_notes),
-                            noMatchingFilters = stringResource(R.string.no_annotations_match_filters),
-                            clearFilters = stringResource(R.string.action_clear_filters),
-                            defaultHighlight = stringResource(R.string.msg_highlighted_section_default),
-                            optionsDescription = stringResource(R.string.content_desc_options),
-                            addNoteAction = stringResource(R.string.menu_add_note),
-                            editNoteAction = stringResource(R.string.menu_edit_note),
-                            deleteAction = stringResource(R.string.action_delete),
-                            cancelAction = stringResource(R.string.action_cancel),
-                            deleteDialogTitle = stringResource(R.string.dialog_delete_highlight),
-                            deleteDialogDescription = stringResource(R.string.dialog_delete_highlight_desc),
-                        ),
-                        key = PdfUserHighlight::id,
-                        sortKey = PdfUserHighlight::pageIndex,
-                        text = PdfUserHighlight::text,
-                        note = PdfUserHighlight::note,
-                        pageLabel = { highlight ->
-                            context.resources.getString(R.string.pdf_page_short, highlight.pageIndex + 1)
-                        },
-                        color = { highlight -> highlight.displayColor(customHighlightColors) },
-                        colorArgb = { highlight -> highlight.displayColor(customHighlightColors).toArgb() },
-                        onNavigateToHighlight = { highlight ->
-                            onCloseDrawer()
-                            onPageSelected(highlight.pageIndex)
-                        },
-                        onNoteRequested = { highlight ->
-                            onNoteRequested(highlight.id)
-                            onCloseDrawer()
-                        },
-                        onDeleteHighlight = onDeleteHighlight,
-                    )
-                }
-                PdfDrawerSection.PAGES -> { // Pages Page
-                    val listState = rememberLazyListState()
-                    val pageRows = remember(totalPages) { (0 until totalPages).chunked(3) }
-
-                    val currentRowIndex = currentPage / 3
-                    // Mirror PdfPageComposable: reverse mode is only meaningful for
-                    // the reverse theme; any other theme must render original pages.
-                    val effectiveReverseMode = pdfPagesEffectiveReverseMode(activeTheme.id, reverseColorMode)
-                    val pagesTileBackground = remember(activeTheme) {
-                        pdfPagesTileBackground(activeTheme)
-                    }
-                    val pagesTileColorFilter = remember(activeTheme, effectiveReverseMode) {
-                        pdfPagesTileColorFilter(activeTheme, effectiveReverseMode)
-                    }
-                    val context = LocalContext.current
-                    val pagesTextureBitmap = remember(activeTheme.textureId) {
-                        io.github.fpqc.doxa.loadReaderTextureBitmap(context, activeTheme.textureId)
-                    }
-                    val pagesTextureBlendMode = remember(activeTheme.isDark, activeTheme.id) {
-                        if (activeTheme.isDark || activeTheme.id == "reverse") {
-                            androidx.compose.ui.graphics.BlendMode.Screen
                         } else {
-                            androidx.compose.ui.graphics.BlendMode.Multiply
-                        }
-                    }
-                    LaunchedEffect(totalPages, documentKey) {
-                        Timber.tag(PdfPagesTabLogTag).d(
-                            "pages-tab opened totalPages=$totalPages currentPage=${currentPage + 1} " +
-                                "theme=${activeTheme.id} preserveImages=$excludeImages doc=$documentKey"
-                        )
-                    }
-                    // Thumbnail native work is paused while the list is moving
-                    // and whenever the drawer is closed (its content stays
-                    // composed while hidden). A fast fling would otherwise
-                    // queue hundreds of renders on the single global Pdfium
-                    // lock and starve the main page render (blank page) plus
-                    // back/close. Settling relaunches only visible tiles.
-                    val thumbnailsActive = isDrawerOpen && !listState.isScrollInProgress
-                    LaunchedEffect(thumbnailsActive) {
-                        if (!thumbnailsActive) {
-                            Timber.tag(PdfPagesTabLogTag).d(
-                                "thumb loads paused drawerOpen=$isDrawerOpen scrolling=${listState.isScrollInProgress}"
-                            )
-                        }
-                    }
-
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            TextButton(
-                                onClick = {
-                                    drawerScope.launch {
-                                        if (currentRowIndex in pageRows.indices) {
-                                            listState.animateScrollToItem(currentRowIndex)
-                                        }
-                                    }
-                                }
-                            ) {
-                                Text(stringResource(R.string.action_locate))
+                            if (level + 1 < visibilityStack.size) {
+                                visibilityStack[level + 1] = false
                             }
                         }
+                    }
+                    result
+                }
+            }
+        }
+        val currentTocEntry by remember(currentPage, flatTableOfContents) {
+            derivedStateOf {
+                flatTableOfContents.lastOrNull { it.pageIndex <= currentPage }
+            }
+        }
 
-                        HorizontalDivider()
+        val onScrollToCurrent = {
+            drawerScope.launch {
+                val targetEntry = currentTocEntry ?: return@launch
+                val targetOriginalIndex = flatTableOfContents.indexOf(targetEntry)
+                if (targetOriginalIndex != -1) {
+                    var currentLevel = targetEntry.nestLevel
+                    val newExpanded = expandedEntryIndices.toMutableSet()
 
-                        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                            LazyColumn(
-                                state = listState,
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .padding(end = 12.dp)
-                            ) {
-                                items(pageRows, key = { it.firstOrNull() ?: 0 }) { row ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp, horizontal = 8.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        row.forEach { pageIdx ->
-                                            // Drawer rows are display-page indices. With inserted
-                                            // blank pages these no longer equal PDF indices, and
-                                            // blank display pages have no thumbnail to load.
-                                            val pdfPageIndex = pdfPageIndexForDisplayPage(virtualPages, pageIdx)
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .aspectRatio(0.707f)
-                                                    .background(
-                                                        pagesTileBackground,
-                                                        RoundedCornerShape(4.dp)
-                                                    )
-                                                    .border(
-                                                        width = if (currentPage == pageIdx) 2.dp else 1.dp,
-                                                        color = if (currentPage == pageIdx) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.1f),
-                                                        shape = RoundedCornerShape(4.dp)
-                                                    )
-                                                    .clip(RoundedCornerShape(4.dp))
-                                                    .clickable {
-                                                        Timber.tag(PdfPagesTabLogTag).d(
-                                                            "pages-tab selected displayPage=${pageIdx + 1} " +
-                                                                "pdfPage=${pdfPageIndex?.plus(1) ?: "blank"}"
-                                                        )
-                                                        onCloseDrawer()
-                                                        (onDisplayPageSelected ?: onPageSelected)(pageIdx)
-                                                    },
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                // Hooks below stay unconditional: virtualPages loads
-                                                // async, so a tile may flip between blank and PDF
-                                                // across recompositions.
-                                                val thumbPageId = remember(documentKey, pdfPageIndex) {
-                                                    if (pdfPageIndex == null) {
-                                                        "$documentKey:blank:$pageIdx"
-                                                    } else {
-                                                        pdfRenderPageId(documentKey, pdfPageIndex, VirtualPage.PdfPage(pdfPageIndex))
-                                                    }
-                                                }
-                                                var thumb by remember(thumbPageId) { mutableStateOf(PdfThumbnailCache.get(thumbPageId)) }
-                                                var imageRects by remember(thumbPageId) { mutableStateOf<List<android.graphics.Rect>>(emptyList()) }
-                                                // Baking "preserve image colors" into the bitmap is only
-                                                // valid for reverse+RGB (see pdfThumbnailNeedsBakedPreserve).
-                                                // Other themes use the GPU filter (or none), so extracting
-                                                // native image rects for them only adds native work on
-                                                // every scroll during fast scrollbar drags.
-                                                val thumbnailPreserveEnabled = excludeImages && activeTheme.id == "reverse"
-
-                                                LaunchedEffect(thumbPageId, pdfDocument, thumbnailPreserveEnabled, pdfPageIndex, thumbnailsActive) {
-                                                    if (pdfPageIndex == null) {
-                                                        Timber.tag(PdfPagesTabLogTag).d(
-                                                            "thumb blank-page displayPage=${pageIdx + 1} (no PDF content)"
-                                                        )
-                                                        return@LaunchedEffect
-                                                    }
-                                                    if (pdfDocument == null) {
-                                                        Timber.tag(PdfPagesTabLogTag).w(
-                                                            "thumb no-document displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1}"
-                                                        )
-                                                        return@LaunchedEffect
-                                                    }
-                                                    if (!thumbnailsActive) {
-                                                        return@LaunchedEffect
-                                                    }
-                                                    // Image-rect extraction needs its own open page and is
-                                                    // only required when the bitmap bake actually happens
-                                                    // (reverse+RGB, see pdfThumbnailNeedsBakedPreserve).
-                                                    suspend fun thumbnailOverlaysFor(
-                                                        widthPx: Int,
-                                                        heightPx: Int,
-                                                    ): List<android.graphics.Rect> {
-                                                        if (!thumbnailPreserveEnabled) return emptyList()
-                                                        return try {
-                                                            pdfDocument.openPage(pdfPageIndex)?.use { p ->
-                                                                (p as? PdfPageWrapper)?.extractNativePageOverlays(
-                                                                    bitmapWidthPx = widthPx,
-                                                                    bitmapHeightPx = heightPx,
-                                                                    pageRotation = p.getPageRotation(),
-                                                                    pageIndex = pdfPageIndex,
-                                                                    linkAnnotationSubtype = 2,
-                                                                )?.imageScreenRects ?: emptyList()
-                                                            } ?: emptyList()
-                                                        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-                                                            throw e
-                                                        } catch (_: Exception) {
-                                                            emptyList()
-                                                        }
-                                                    }
-                                                    // All Pdfium calls below serialize on one global
-                                                    // mutex, so the start->ok duration also measures
-                                                    // queue wait during fast scrollbar drags.
-                                                    val loadStartedAt = android.os.SystemClock.uptimeMillis()
-                                                    Timber.tag(PdfPagesTabLogTag).d(
-                                                        "thumb load-start displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
-                                                            "preserve=$thumbnailPreserveEnabled"
-                                                    )
-                                                    try {
-                                                        // Render on IO, then publish on Main: writing
-                                                        // snapshot state from the IO thread races with
-                                                        // composition and can drop or duplicate tiles
-                                                        // while the list is being recycled.
-                                                        // Triple(bitmap, imageRects, servedFromCache).
-                                                        val loaded = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                                            val cached = PdfThumbnailCache.get(thumbPageId)
-                                                            if (cached != null) {
-                                                                Timber.tag(PdfPagesTabLogTag).d(
-                                                                    "thumb cache-hit displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1}"
-                                                                )
-                                                                Triple(
-                                                                    cached,
-                                                                    thumbnailOverlaysFor(cached.width, cached.height),
-                                                                    true,
-                                                                )
-                                                            } else {
-                                                                Timber.tag(PdfPagesTabLogTag).d(
-                                                                    "thumb render-start displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
-                                                                        "width=$PdfPagesThumbnailWidthPx"
-                                                                )
-                                                                val bmp = pdfDocument.renderPageThumbnail(
-                                                                    pdfPageIndex,
-                                                                    PdfPagesThumbnailWidthPx,
-                                                                ) ?: return@withContext null
-                                                                PdfThumbnailCache.put(thumbPageId, bmp)
-                                                                val rects = thumbnailOverlaysFor(bmp.width, bmp.height)
-                                                                Timber.tag(PdfPagesTabLogTag).d(
-                                                                    "thumb render-ok displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
-                                                                        "size=${bmp.width}x${bmp.height} overlays=${rects.size}"
-                                                                )
-                                                                Triple(bmp, rects, false)
-                                                            }
-                                                        }
-                                                        val tookMs = android.os.SystemClock.uptimeMillis() - loadStartedAt
-                                                        if (loaded != null) {
-                                                            thumb = loaded.first
-                                                            imageRects = loaded.second
-                                                            Timber.tag(PdfPagesTabLogTag).d(
-                                                                "thumb load-ok displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
-                                                                    "tookMs=$tookMs cached=${loaded.third} rects=${loaded.second.size}"
-                                                            )
-                                                        } else {
-                                                            if (!thumbnailPreserveEnabled) {
-                                                                imageRects = emptyList()
-                                                            }
-                                                            Timber.tag(PdfPagesTabLogTag).w(
-                                                                "thumb openPage-null displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
-                                                                    "totalPages=$totalPages tookMs=$tookMs"
-                                                            )
-                                                        }
-                                                    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-                                                        // Fast scrollbar drags dispose tiles as quickly as
-                                                        // they compose: propagate cancellation so stale
-                                                        // renders don't pile up behind visible pages.
-                                                        throw e
-                                                    } catch (e: Exception) {
-                                                        val tookMs = android.os.SystemClock.uptimeMillis() - loadStartedAt
-                                                        Timber.tag(PdfPagesTabLogTag).e(
-                                                            e,
-                                                            "thumb load-failed displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
-                                                                "tookMs=$tookMs"
-                                                        )
-                                                    }
-                                                }
-
-                                                val rgbColorFilter = pagesTileColorFilter
-                                                val forceThumbnailBitmapTransform = pdfThumbnailNeedsBakedPreserve(
-                                                    themeId = activeTheme.id,
-                                                    effectiveReverseColorMode = effectiveReverseMode,
-                                                    preserveImageColors = excludeImages,
-                                                    hasImageRects = imageRects.isNotEmpty(),
-                                                )
-                                                val renderedThumb = rememberPdfReverseBitmap(
-                                                    bitmap = thumb,
-                                                    mode = effectiveReverseMode,
-                                                    protectedRects = if (thumbnailPreserveEnabled) imageRects else emptyList(),
-                                                    targetWidth = thumb?.width ?: 0,
-                                                    targetHeight = thumb?.height ?: 0,
-                                                    forceBitmapTransform = forceThumbnailBitmapTransform,
-                                                )
-                                                if (renderedThumb != null) {
-                                                    Image(
-                                                        bitmap = renderedThumb.asImageBitmap(),
-                                                        contentDescription = stringResource(R.string.pdf_page_short, pageIdx + 1),
-                                                        modifier = Modifier.fillMaxSize(),
-                                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                                        colorFilter = if (forceThumbnailBitmapTransform) null else rgbColorFilter,
-                                                    )
-                                                    if (pagesTextureBitmap != null && activeTextureAlpha > 0f) {
-                                                        androidx.compose.foundation.Canvas(
-                                                            modifier = Modifier.fillMaxSize()
-                                                        ) {
-                                                            drawRect(
-                                                                brush = androidx.compose.ui.graphics.ShaderBrush(
-                                                                    androidx.compose.ui.graphics.ImageShader(
-                                                                        pagesTextureBitmap,
-                                                                        androidx.compose.ui.graphics.TileMode.Repeated,
-                                                                        androidx.compose.ui.graphics.TileMode.Repeated
-                                                                    )
-                                                                ),
-                                                                alpha = activeTextureAlpha.coerceIn(0f, 1f),
-                                                                blendMode = pagesTextureBlendMode
-                                                            )
-                                                        }
-                                                    }
-                                                }
-
-                                                Text(
-                                                    text = "${pageIdx + 1}",
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontWeight = FontWeight.Bold
-                                                    ),
-                                                    color = Color.White,
-                                                    modifier = Modifier
-                                                        .align(Alignment.BottomEnd)
-                                                        .padding(4.dp)
-                                                        .background(
-                                                            Color.Black.copy(alpha = 0.5f),
-                                                            RoundedCornerShape(6.dp)
-                                                        )
-                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                        }
-                                        repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
-                                    }
-                                }
-                            }
-                            SharedDrawerScrollbar(
-                                listState = listState,
-                                modifier = Modifier.align(Alignment.CenterEnd)
-                            )
+                    for (i in targetOriginalIndex downTo 0) {
+                        val entry = flatTableOfContents[i]
+                        if (entry.nestLevel < currentLevel) {
+                            newExpanded.add(i)
+                            currentLevel = entry.nestLevel
                         }
+                        if (currentLevel == 0) break
+                    }
+
+                    expandedEntryIndices = newExpanded
+
+                    val visibleIdx = visibleItemInfo.indexOfFirst { it.second == targetEntry }
+
+                    if (visibleIdx != -1) {
+                        var attempts = 0
+                        while (listState.layoutInfo.totalItemsCount <= visibleIdx && attempts < 10) {
+                            delay(30)
+                            attempts++
+                        }
+
+                        listState.animateScrollToItem(visibleIdx)
                     }
                 }
             }
+            Unit
+        }
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            OutlinedTextField(
+                value = tocSearchQuery,
+                onValueChange = { tocSearchQuery = it },
+                singleLine = true,
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                trailingIcon = if (tocSearchQuery.isNotEmpty()) {
+                    {
+                        IconButton(
+                            onClick = { tocSearchQuery = "" },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = stringResource(R.string.tooltip_clear_search),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                } else null,
+                placeholder = { Text(stringResource(R.string.search_chapters_placeholder)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .pointerInput(flatTableOfContents) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            searchFieldCanFocus = true
+                        }
+                    }
+                    .focusProperties { canFocus = searchFieldCanFocus }
+                    .onFocusChanged { state ->
+                        if (!state.isFocused) searchFieldCanFocus = false
+                    }
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                TextButton(onClick = { expandedEntryIndices = flatTableOfContents.indices.toSet() }) {
+                    Text(stringResource(R.string.action_expand_all))
+                }
+                TextButton(onClick = { expandedEntryIndices = emptySet() }) {
+                    Text(stringResource(R.string.action_collapse_all))
+                }
+                TextButton(onClick = onScrollToCurrent) {
+                    Text(stringResource(R.string.action_locate))
+                }
+            }
+
+            HorizontalDivider()
+
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                if (visibleItemInfo.isEmpty() && isSearchingToc) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.no_chapters_matching, tocSearchQuery.trim()),
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(end = 12.dp)
+                    ) {
+                        items(
+                            items = visibleItemInfo,
+                            key = { it.second.title + it.first }
+                        ) { item ->
+                            val (originalIndex, entry) = item
+
+                            val nextItem = flatTableOfContents.getOrNull(originalIndex + 1)
+                            val hasChildren = nextItem != null && nextItem.nestLevel > entry.nestLevel
+                            val isExpanded = expandedEntryIndices.contains(originalIndex)
+                            val isCurrentChapter = entry == currentTocEntry
+
+                            PdfTocTreeItem(
+                                label = entry.title,
+                                nestLevel = entry.nestLevel,
+                                isExpanded = isExpanded,
+                                hasChildren = hasChildren,
+                                isCurrent = isCurrentChapter,
+                                onToggleExpand = {
+                                    expandedEntryIndices = if (isExpanded) {
+                                        expandedEntryIndices - originalIndex
+                                    } else {
+                                        expandedEntryIndices + originalIndex
+                                    }
+                                },
+                                onClick = {
+                                    onCloseDrawer()
+                                    onPageSelected(entry.pageIndex)
+                                }
+                            )
+                        }
+                    }
+                }
+
+                SharedDrawerScrollbar(
+                    listState = listState,
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PdfDrawerBookmarks(
+    bookmarks: Set<PdfBookmark>,
+    virtualPages: List<VirtualPage>,
+    onPageSelected: (Int) -> Unit,
+    onRenameBookmark: (PdfBookmark, String) -> Unit,
+    onDeleteBookmark: (PdfBookmark) -> Unit,
+    onCloseDrawer: () -> Unit,
+) {
+    val context = LocalContext.current
+    val sortedBookmarks = remember(bookmarks) { bookmarks.sortedBy { it.pageIndex } }
+    io.github.fpqc.doxa.shared.ui.SharedAndroidPdfBookmarksList(
+        bookmarks = sortedBookmarks,
+        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidPdfBookmarkStrings(
+            empty = stringResource(R.string.no_bookmarks_yet),
+            moreOptionsDescription = stringResource(R.string.content_desc_more_options_bookmark),
+            renameAction = stringResource(R.string.action_rename),
+            deleteAction = stringResource(R.string.action_delete),
+            renameDialogTitle = stringResource(R.string.dialog_rename_bookmark),
+            newTitleLabel = stringResource(R.string.label_new_title),
+            saveAction = stringResource(R.string.action_save),
+            cancelAction = stringResource(R.string.action_cancel),
+            deleteDialogTitle = stringResource(R.string.dialog_delete_bookmark),
+            deleteDialogDescription = stringResource(R.string.dialog_delete_bookmark_desc),
+        ),
+        key = { index, bookmark -> "bm_${index}_${bookmark.pageIndex}" },
+        title = PdfBookmark::title,
+        supportingText = { bookmark ->
+            context.resources.getString(
+                R.string.page_of_pages,
+                bookmark.pageIndex + 1,
+                bookmark.totalPages,
+            )
+        },
+        testTag = { bookmark -> "BookmarkItem_${bookmark.pageIndex}" },
+        onNavigateToBookmark = { bookmark ->
+            onCloseDrawer()
+            val insertion = bookmark.insertionId
+            if (insertion == null) onPageSelected(bookmark.pageIndex)
+            else virtualPages.indexOfFirst { it is VirtualPage.BlankPage && it.id == insertion }
+                .takeIf { it >= 0 }?.let(onPageSelected)
+        },
+        onRenameBookmark = onRenameBookmark,
+        onDeleteBookmark = onDeleteBookmark,
+    )
+}
+
+@Composable
+private fun PdfDrawerHighlights(
+    userHighlights: List<PdfUserHighlight>,
+    customHighlightColors: Map<PdfHighlightColor, Color>,
+    onPageSelected: (Int) -> Unit,
+    onDeleteHighlight: (PdfUserHighlight) -> Unit,
+    onNoteRequested: (String?) -> Unit,
+    onCloseDrawer: () -> Unit,
+) {
+    val context = LocalContext.current
+    io.github.fpqc.doxa.shared.ui.SharedAndroidPdfHighlightsList(
+        highlights = userHighlights.toList(),
+        strings = io.github.fpqc.doxa.shared.ui.SharedAndroidPdfHighlightStrings(
+            empty = stringResource(R.string.no_highlights_yet),
+            allFilter = stringResource(R.string.read_status_all),
+            withNotesFilter = stringResource(R.string.filter_with_notes),
+            noMatchingFilters = stringResource(R.string.no_annotations_match_filters),
+            clearFilters = stringResource(R.string.action_clear_filters),
+            defaultHighlight = stringResource(R.string.msg_highlighted_section_default),
+            optionsDescription = stringResource(R.string.content_desc_options),
+            addNoteAction = stringResource(R.string.menu_add_note),
+            editNoteAction = stringResource(R.string.menu_edit_note),
+            deleteAction = stringResource(R.string.action_delete),
+            cancelAction = stringResource(R.string.action_cancel),
+            deleteDialogTitle = stringResource(R.string.dialog_delete_highlight),
+            deleteDialogDescription = stringResource(R.string.dialog_delete_highlight_desc),
+        ),
+        key = PdfUserHighlight::id,
+        sortKey = PdfUserHighlight::pageIndex,
+        text = PdfUserHighlight::text,
+        note = PdfUserHighlight::note,
+        pageLabel = { highlight ->
+            context.resources.getString(R.string.pdf_page_short, highlight.pageIndex + 1)
+        },
+        color = { highlight -> highlight.displayColor(customHighlightColors) },
+        colorArgb = { highlight -> highlight.displayColor(customHighlightColors).toArgb() },
+        onNavigateToHighlight = { highlight ->
+            onCloseDrawer()
+            onPageSelected(highlight.pageIndex)
+        },
+        onNoteRequested = { highlight ->
+            onNoteRequested(highlight.id)
+            onCloseDrawer()
+        },
+        onDeleteHighlight = onDeleteHighlight,
+    )
+}
+
+@Composable
+private fun PdfDrawerThumbnail(
+    pageIdx: Int,
+    pdfPageIndex: Int?,
+    thumbnailsActive: Boolean,
+    effectiveReverseMode: PdfReverseColorMode,
+    pagesTileColorFilter: ColorFilter?,
+    pagesTextureBitmap: androidx.compose.ui.graphics.ImageBitmap?,
+    pagesTextureBlendMode: androidx.compose.ui.graphics.BlendMode,
+    pdfDocument: ReaderDocument?,
+    documentKey: String,
+    totalPages: Int,
+    virtualPages: List<VirtualPage>,
+    excludeImages: Boolean,
+    activeTheme: ReaderTheme,
+    activeTextureAlpha: Float,
+) {
+    // Hooks below stay unconditional: virtualPages loads
+    // async, so a tile may flip between blank and PDF
+    // across recompositions.
+    val thumbPageId = remember(documentKey, pdfPageIndex) {
+        if (pdfPageIndex == null) {
+            "$documentKey:blank:$pageIdx"
+        } else {
+            pdfRenderPageId(documentKey, pdfPageIndex, VirtualPage.PdfPage(pdfPageIndex))
+        }
+    }
+    var thumb by remember(thumbPageId) { mutableStateOf(PdfThumbnailCache.get(thumbPageId)) }
+    var imageRects by remember(thumbPageId) { mutableStateOf<List<android.graphics.Rect>>(emptyList()) }
+    // Baking "preserve image colors" into the bitmap is only
+    // valid for reverse+RGB (see pdfThumbnailNeedsBakedPreserve).
+    // Other themes use the GPU filter (or none), so extracting
+    // native image rects for them only adds native work on
+    // every scroll during fast scrollbar drags.
+    val thumbnailPreserveEnabled = excludeImages && activeTheme.id == "reverse"
+
+    LaunchedEffect(thumbPageId, pdfDocument, thumbnailPreserveEnabled, pdfPageIndex, thumbnailsActive) {
+        if (pdfPageIndex == null) {
+            Timber.tag(PdfPagesTabLogTag).d(
+                "thumb blank-page displayPage=${pageIdx + 1} (no PDF content)"
+            )
+            return@LaunchedEffect
+        }
+        if (pdfDocument == null) {
+            Timber.tag(PdfPagesTabLogTag).w(
+                "thumb no-document displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1}"
+            )
+            return@LaunchedEffect
+        }
+        if (!thumbnailsActive) {
+            return@LaunchedEffect
+        }
+        // Image-rect extraction needs its own open page and is
+        // only required when the bitmap bake actually happens
+        // (reverse+RGB, see pdfThumbnailNeedsBakedPreserve).
+        suspend fun thumbnailOverlaysFor(
+            widthPx: Int,
+            heightPx: Int,
+        ): List<android.graphics.Rect> {
+            if (!thumbnailPreserveEnabled) return emptyList()
+            return try {
+                pdfDocument.openPage(pdfPageIndex)?.use { p ->
+                    (p as? PdfPageWrapper)?.extractNativePageOverlays(
+                        bitmapWidthPx = widthPx,
+                        bitmapHeightPx = heightPx,
+                        pageRotation = p.getPageRotation(),
+                        pageIndex = pdfPageIndex,
+                        linkAnnotationSubtype = 2,
+                    )?.imageScreenRects ?: emptyList()
+                } ?: emptyList()
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+        // All Pdfium calls below serialize on one global
+        // mutex, so the start->ok duration also measures
+        // queue wait during fast scrollbar drags.
+        val loadStartedAt = android.os.SystemClock.uptimeMillis()
+        Timber.tag(PdfPagesTabLogTag).d(
+            "thumb load-start displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
+                "preserve=$thumbnailPreserveEnabled"
+        )
+        try {
+            // Render on IO, then publish on Main: writing
+            // snapshot state from the IO thread races with
+            // composition and can drop or duplicate tiles
+            // while the list is being recycled.
+            // Triple(bitmap, imageRects, servedFromCache).
+            val loaded = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val cached = PdfThumbnailCache.get(thumbPageId)
+                if (cached != null) {
+                    Timber.tag(PdfPagesTabLogTag).d(
+                        "thumb cache-hit displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1}"
+                    )
+                    Triple(
+                        cached,
+                        thumbnailOverlaysFor(cached.width, cached.height),
+                        true,
+                    )
+                } else {
+                    Timber.tag(PdfPagesTabLogTag).d(
+                        "thumb render-start displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
+                            "width=$PdfPagesThumbnailWidthPx"
+                    )
+                    val bmp = pdfDocument.renderPageThumbnail(
+                        pdfPageIndex,
+                        PdfPagesThumbnailWidthPx,
+                    ) ?: return@withContext null
+                    PdfThumbnailCache.put(thumbPageId, bmp)
+                    val rects = thumbnailOverlaysFor(bmp.width, bmp.height)
+                    Timber.tag(PdfPagesTabLogTag).d(
+                        "thumb render-ok displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
+                            "size=${bmp.width}x${bmp.height} overlays=${rects.size}"
+                    )
+                    Triple(bmp, rects, false)
+                }
+            }
+            val tookMs = android.os.SystemClock.uptimeMillis() - loadStartedAt
+            if (loaded != null) {
+                thumb = loaded.first
+                imageRects = loaded.second
+                Timber.tag(PdfPagesTabLogTag).d(
+                    "thumb load-ok displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
+                        "tookMs=$tookMs cached=${loaded.third} rects=${loaded.second.size}"
+                )
+            } else {
+                if (!thumbnailPreserveEnabled) {
+                    imageRects = emptyList()
+                }
+                Timber.tag(PdfPagesTabLogTag).w(
+                    "thumb openPage-null displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
+                        "totalPages=$totalPages tookMs=$tookMs"
+                )
+            }
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            // Fast scrollbar drags dispose tiles as quickly as
+            // they compose: propagate cancellation so stale
+            // renders don't pile up behind visible pages.
+            throw e
+        } catch (e: Exception) {
+            val tookMs = android.os.SystemClock.uptimeMillis() - loadStartedAt
+            Timber.tag(PdfPagesTabLogTag).e(
+                e,
+                "thumb load-failed displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
+                    "tookMs=$tookMs"
+            )
+        }
+    }
+
+    val rgbColorFilter = pagesTileColorFilter
+    val forceThumbnailBitmapTransform = pdfThumbnailNeedsBakedPreserve(
+        themeId = activeTheme.id,
+        effectiveReverseColorMode = effectiveReverseMode,
+        preserveImageColors = excludeImages,
+        hasImageRects = imageRects.isNotEmpty(),
+    )
+    val renderedThumb = rememberPdfReverseBitmap(
+        bitmap = thumb,
+        mode = effectiveReverseMode,
+        protectedRects = if (thumbnailPreserveEnabled) imageRects else emptyList(),
+        targetWidth = thumb?.width ?: 0,
+        targetHeight = thumb?.height ?: 0,
+        forceBitmapTransform = forceThumbnailBitmapTransform,
+    )
+    if (renderedThumb != null) {
+        Image(
+            bitmap = renderedThumb.asImageBitmap(),
+            contentDescription = stringResource(R.string.pdf_page_short, pageIdx + 1),
+            modifier = Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            colorFilter = if (forceThumbnailBitmapTransform) null else rgbColorFilter,
+        )
+        if (pagesTextureBitmap != null && activeTextureAlpha > 0f) {
+            androidx.compose.foundation.Canvas(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                drawRect(
+                    brush = androidx.compose.ui.graphics.ShaderBrush(
+                        androidx.compose.ui.graphics.ImageShader(
+                            pagesTextureBitmap,
+                            androidx.compose.ui.graphics.TileMode.Repeated,
+                            androidx.compose.ui.graphics.TileMode.Repeated
+                        )
+                    ),
+                    alpha = activeTextureAlpha.coerceIn(0f, 1f),
+                    blendMode = pagesTextureBlendMode
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PdfDrawerPages(
+    pdfDocument: ReaderDocument?,
+    documentKey: String,
+    currentPage: Int,
+    totalPages: Int,
+    virtualPages: List<VirtualPage>,
+    isDrawerOpen: Boolean,
+    reverseColorMode: PdfReverseColorMode,
+    excludeImages: Boolean,
+    activeTheme: ReaderTheme,
+    activeTextureAlpha: Float,
+    onPageSelected: (Int) -> Unit,
+    onDisplayPageSelected: ((Int) -> Unit)?,
+    onCloseDrawer: () -> Unit,
+) {
+    val drawerScope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val pageRows = remember(totalPages) { (0 until totalPages).chunked(3) }
+
+    val currentRowIndex = currentPage / 3
+    // Mirror PdfPageComposable: reverse mode is only meaningful for
+    // the reverse theme; any other theme must render original pages.
+    val effectiveReverseMode = pdfPagesEffectiveReverseMode(activeTheme.id, reverseColorMode)
+    val pagesTileBackground = remember(activeTheme) {
+        pdfPagesTileBackground(activeTheme)
+    }
+    val pagesTileColorFilter = remember(activeTheme, effectiveReverseMode) {
+        pdfPagesTileColorFilter(activeTheme, effectiveReverseMode)
+    }
+    val context = LocalContext.current
+    val pagesTextureBitmap = remember(activeTheme.textureId) {
+        io.github.fpqc.doxa.loadReaderTextureBitmap(context, activeTheme.textureId)
+    }
+    val pagesTextureBlendMode = remember(activeTheme.isDark, activeTheme.id) {
+        if (activeTheme.isDark || activeTheme.id == "reverse") {
+            androidx.compose.ui.graphics.BlendMode.Screen
+        } else {
+            androidx.compose.ui.graphics.BlendMode.Multiply
+        }
+    }
+    LaunchedEffect(totalPages, documentKey) {
+        Timber.tag(PdfPagesTabLogTag).d(
+            "pages-tab opened totalPages=$totalPages currentPage=${currentPage + 1} " +
+                "theme=${activeTheme.id} preserveImages=$excludeImages doc=$documentKey"
+        )
+    }
+    // Thumbnail native work is paused while the list is moving
+    // and whenever the drawer is closed (its content stays
+    // composed while hidden). A fast fling would otherwise
+    // queue hundreds of renders on the single global Pdfium
+    // lock and starve the main page render (blank page) plus
+    // back/close. Settling relaunches only visible tiles.
+    val thumbnailsActive = isDrawerOpen && !listState.isScrollInProgress
+    LaunchedEffect(thumbnailsActive) {
+        if (!thumbnailsActive) {
+            Timber.tag(PdfPagesTabLogTag).d(
+                "thumb loads paused drawerOpen=$isDrawerOpen scrolling=${listState.isScrollInProgress}"
+            )
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            TextButton(
+                onClick = {
+                    drawerScope.launch {
+                        if (currentRowIndex in pageRows.indices) {
+                            listState.animateScrollToItem(currentRowIndex)
+                        }
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.action_locate))
+            }
+        }
+
+        HorizontalDivider()
+
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(end = 12.dp)
+            ) {
+                items(pageRows, key = { it.firstOrNull() ?: 0 }) { row ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp, horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        row.forEach { pageIdx ->
+                            // Drawer rows are display-page indices. With inserted
+                            // blank pages these no longer equal PDF indices, and
+                            // blank display pages have no thumbnail to load.
+                            val pdfPageIndex = pdfPageIndexForDisplayPage(virtualPages, pageIdx)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .aspectRatio(0.707f)
+                                    .background(
+                                        pagesTileBackground,
+                                        RoundedCornerShape(4.dp)
+                                    )
+                                    .border(
+                                        width = if (currentPage == pageIdx) 2.dp else 1.dp,
+                                        color = if (currentPage == pageIdx) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.1f),
+                                        shape = RoundedCornerShape(4.dp)
+                                    )
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable {
+                                        Timber.tag(PdfPagesTabLogTag).d(
+                                            "pages-tab selected displayPage=${pageIdx + 1} " +
+                                                "pdfPage=${pdfPageIndex?.plus(1) ?: "blank"}"
+                                        )
+                                        onCloseDrawer()
+                                        (onDisplayPageSelected ?: onPageSelected)(pageIdx)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                PdfDrawerThumbnail(
+                                    pageIdx, pdfPageIndex, thumbnailsActive, effectiveReverseMode, pagesTileColorFilter,
+                                    pagesTextureBitmap, pagesTextureBlendMode, pdfDocument, documentKey, totalPages,
+                                    virtualPages, excludeImages, activeTheme, activeTextureAlpha,
+                                )
+
+                                Text(
+                                    text = "${pageIdx + 1}",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = Color.White,
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(4.dp)
+                                        .background(
+                                            Color.Black.copy(alpha = 0.5f),
+                                            RoundedCornerShape(6.dp)
+                                        )
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
+                    }
+                }
+            }
+            SharedDrawerScrollbar(
+                listState = listState,
+                modifier = Modifier.align(Alignment.CenterEnd)
+            )
         }
     }
 }
