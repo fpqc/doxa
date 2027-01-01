@@ -7,7 +7,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Parity item B10. These cover the TTS playlist/stream rules lifted out of
+ * Parity item B10. These cover the TTS playlist rules lifted out of
  * Android's `TtsPlaybackManager.kt`.
  *
  * Android's own `TtsChunkNavigationTest` still exercises the same logic
@@ -97,43 +97,5 @@ class ReaderTtsPlaylistTest {
         // The limit is a parameter so a caller can be stricter or looser.
         assertTrue(shouldGiveUpSharedTtsChunkGeneration(1, maxFailures = 1))
         assertFalse(shouldGiveUpSharedTtsChunkGeneration(1, maxFailures = 5))
-    }
-
-    @Test
-    fun `stream duration is derived from pcm byte length`() {
-        // 48 bytes/ms means a 44-byte header plus one millisecond of audio.
-        assertEquals(1L, resolveSharedTtsStreamPcmDurationMs(TTS_STREAM_WAV_HEADER_BYTES + 48))
-        assertEquals(1000L, resolveSharedTtsStreamPcmDurationMs(TTS_STREAM_WAV_HEADER_BYTES + 48_000))
-        // At or below the header there is no audio to measure.
-        assertNull(resolveSharedTtsStreamPcmDurationMs(TTS_STREAM_WAV_HEADER_BYTES))
-        assertNull(resolveSharedTtsStreamPcmDurationMs(0L))
-        // A sliver of audio still reports at least one millisecond.
-        assertEquals(1L, resolveSharedTtsStreamPcmDurationMs(TTS_STREAM_WAV_HEADER_BYTES + 1))
-    }
-
-    @Test
-    fun `notification duration covers words punctuation and playback position`() {
-        // Two words, no punctuation, below the 1.5s floor: the floor wins.
-        assertEquals(1_500L, estimateSharedTtsNotificationDurationMs("hello world"))
-        // Empty or whitespace-only text has nothing to show.
-        assertNull(estimateSharedTtsNotificationDurationMs(""))
-        assertNull(estimateSharedTtsNotificationDurationMs("   \n\t "))
-        // Punctuation adds pauses on top of the word estimate.
-        val plain = estimateSharedTtsNotificationDurationMs(
-            "one two three four five six seven eight",
-        )!!
-        val punctuated = estimateSharedTtsNotificationDurationMs(
-            "one. two! three? four: five; six seven eight",
-        )!!
-        assertTrue(punctuated > plain, "punctuation should lengthen the estimate")
-        // Never shorter than the current playback position plus a trailing buffer,
-        // or the notification would disappear mid-sentence.
-        assertEquals(6_000L, estimateSharedTtsNotificationDurationMs("hi", currentPositionMs = 4_000L))
-        // Word estimate still wins when it already exceeds that floor:
-        // 100 words at 550ms each is 55s.
-        val hundredWords = List(100) { "a" }.joinToString(" ")
-        assertEquals(55_000L, estimateSharedTtsNotificationDurationMs(hundredWords))
-        // A single unbroken token is one word, not one word per character.
-        assertEquals(1_500L, estimateSharedTtsNotificationDurationMs("a".repeat(100)))
     }
 }

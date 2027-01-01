@@ -82,7 +82,6 @@ data class TtsAudioData(
     val serverText: String?,
     val wordTimings: List<WordTimingInfo>?,
     val error: String? = null,
-    val streamUri: String? = null,
 )
 
 /** Carries a stable cloud error (e.g. RATE_LIMITED) through catch blocks. */
@@ -94,165 +93,6 @@ data class PageCharacterRange(
     val startOffset: Int,
     val endOffset: Int
 )
-
-class ConcurrentInputStream : java.io.InputStream() {
-    private val queue = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
-    private var currentBuffer: ByteArray? = null
-    private var bufferPos = 0
-    private var eofReached = false
-
-    var isFinished = false
-        private set
-
-    var isClosed = false
-        private set
-
-    fun write(data: ByteArray) {
-        if (!isClosed) queue.offer(data)
-    }
-
-    override fun read(): Int {
-        val b = ByteArray(1)
-        val readCount = read(b, 0, 1)
-        return if (readCount == -1) -1 else b[0].toInt() and 0xFF
-    }
-
-    override fun read(b: ByteArray, off: Int, len: Int): Int {
-        if (eofReached) {
-            isFinished = true
-            return -1
-        }
-        if (len == 0) return 0
-
-        if (currentBuffer == null || bufferPos >= currentBuffer!!.size) {
-            try {
-                // Blocks here safely until data arrives
-                currentBuffer = queue.take()
-                bufferPos = 0
-                if (currentBuffer!!.isEmpty()) {
-                    eofReached = true
-                    isFinished = true
-                    return -1
-                }
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-                return -1
-            }
-        }
-
-        val available = currentBuffer!!.size - bufferPos
-        val toCopy = len.coerceAtMost(available)
-        System.arraycopy(currentBuffer!!, bufferPos, b, off, toCopy)
-        bufferPos += toCopy
-        return toCopy
-    }
-
-    override fun close() {
-        if (!isClosed) {
-            isClosed = true
-            queue.offer(ByteArray(0)) // Send EOF marker
-        }
-    }
-}
-
-object StreamRegistry {
-    private val streams = java.util.concurrent.ConcurrentHashMap<String, java.io.InputStream>()
-    private val totalBytesMap = java.util.concurrent.ConcurrentHashMap<String, Long>()
-    private val finishedMap = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
-
-    fun register(id: String, stream: java.io.InputStream) {
-        streams[id] = stream
-        totalBytesMap[id] = 0L
-        finishedMap[id] = false
-    }
-    fun get(id: String): java.io.InputStream? = streams[id]
-
-    fun markFinished(id: String, totalBytes: Long) {
-        totalBytesMap[id] = totalBytes
-        finishedMap[id] = true
-    }
-    fun getStreamMetadata(id: String): Pair<Boolean, Long> {
-        return (finishedMap[id] ?: false) to (totalBytesMap[id] ?: 0L)
-    }
-
-    fun remove(id: String) {
-        streams.remove(id)?.let { try { it.close() } catch (_: Exception) {} }
-        totalBytesMap.remove(id)
-        finishedMap.remove(id)
-    }
-    fun clear() {
-        streams.values.forEach { try { it.close() } catch (_: Exception) {} }
-        streams.clear()
-    }
-}
-
-@UnstableApi
-class InputStreamDataSource : androidx.media3.datasource.BaseDataSource(true) {
-    private var inputStream: java.io.InputStream? = null
-    private var opened = false
-    private var uri: android.net.Uri? = null
-    private var bytesReadTotal: Long = 0
-
-    override fun open(dataSpec: androidx.media3.datasource.DataSpec): Long {
-        uri = dataSpec.uri
-        Timber.tag("TTS_CLOUD_DIAG").d("InputStreamDataSource.open called for $uri, position=${dataSpec.position}")
-
-        val streamId = uri?.host ?: uri?.lastPathSegment ?: throw java.io.IOException("No stream ID")
-        val stream = StreamRegistry.get(streamId) ?: throw java.io.IOException("Stream not found")
-
-        if (stream is ConcurrentInputStream && stream.isFinished) {
-            Timber.tag("TTS_CLOUD_DIAG").d("InputStreamDataSource.open returning 0 bytes for finished stream to prevent retry.")
-            opened = true
-            transferInitializing(dataSpec)
-            transferStarted(dataSpec)
-            return 0
-        }
-
-        inputStream = stream
-        opened = true
-        transferInitializing(dataSpec)
-
-        if (dataSpec.position > bytesReadTotal) {
-            val toSkip = dataSpec.position - bytesReadTotal
-            var skipped = 0L
-            while (skipped < toSkip) {
-                val s = inputStream?.skip(toSkip - skipped) ?: 0L
-                if (s <= 0L) break
-                skipped += s
-            }
-            bytesReadTotal += skipped
-        }
-
-        transferStarted(dataSpec)
-        return C.LENGTH_UNSET.toLong()
-    }
-
-    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        if (length == 0) return 0
-        return try {
-            val bytesRead = inputStream?.read(buffer, offset, length) ?: -1
-            if (bytesRead == -1) {
-                Timber.tag("TTS_CLOUD_DIAG").d("InputStreamDataSource EOF reached for $uri")
-                return C.RESULT_END_OF_INPUT
-            }
-            bytesReadTotal += bytesRead
-            bytesTransferred(bytesRead)
-            bytesRead
-        } catch (e: java.io.IOException) {
-            Timber.tag("TTS_CLOUD_DIAG").e(e, "Stream read interrupted/broken for $uri")
-            C.RESULT_END_OF_INPUT
-        }
-    }
-
-    override fun getUri(): android.net.Uri? = uri
-
-    override fun close() {
-        if (opened) {
-            opened = false
-            transferEnded()
-        }
-    }
-}
 
 private const val TTS_FOREGROUND_CHANNEL_ID = "tts_playback"
 // Keep this aligned with Media3's default notification ID so playback updates replace the fallback.
@@ -405,8 +245,6 @@ private class TtsSessionPlayer(
     private val canSkipToNextChunk: () -> Boolean,
     private val skipToPreviousChunk: () -> Unit,
     private val skipToNextChunk: () -> Unit,
-    private val isCurrentChunkStreaming: () -> Boolean,
-    private val currentChunkDurationForNotification: (Long) -> Long,
     private val isDirectLocalPlayback: () -> Boolean,
     private val localIsPlaying: () -> Boolean,
     private val localPlayWhenReady: () -> Boolean,
@@ -616,7 +454,7 @@ private class TtsSessionPlayer(
 
     override fun getDuration(): Long {
         if (isDirectLocalPlayback()) return C.TIME_UNSET
-        return notificationDurationMs().takeIf { it != C.TIME_UNSET } ?: super.getDuration()
+        return super.getDuration()
     }
 
     override fun getCurrentPosition(): Long =
@@ -624,7 +462,7 @@ private class TtsSessionPlayer(
 
     override fun getBufferedPosition(): Long {
         if (isDirectLocalPlayback()) return 0L
-        return adjustedStreamingBufferedPosition(super.getBufferedPosition())
+        return super.getBufferedPosition()
     }
 
     override fun getContentDuration(): Long {
@@ -633,38 +471,6 @@ private class TtsSessionPlayer(
 
     override fun getContentBufferedPosition(): Long {
         return getBufferedPosition()
-    }
-
-    override fun getBufferedPercentage(): Int {
-        val duration = notificationDurationMs()
-        if (!isCurrentChunkStreaming() || duration == C.TIME_UNSET || duration <= 0L) {
-            return super.getBufferedPercentage()
-        }
-        val bufferedPosition = getBufferedPosition().coerceIn(0L, duration)
-        return ((bufferedPosition * 100L) / duration).toInt().coerceIn(0, 100)
-    }
-
-    override fun isCurrentMediaItemDynamic(): Boolean {
-        return if (isCurrentChunkStreaming()) false else super.isCurrentMediaItemDynamic()
-    }
-
-    private fun notificationDurationMs(): Long {
-        val currentPositionMs = super.getCurrentPosition().coerceAtLeast(0L)
-        return currentChunkDurationForNotification(currentPositionMs)
-    }
-
-    private fun adjustedStreamingBufferedPosition(delegatePositionMs: Long): Long {
-        val duration = notificationDurationMs()
-        if (!isCurrentChunkStreaming() || duration == C.TIME_UNSET || duration <= 0L) {
-            return delegatePositionMs
-        }
-        val currentPositionMs = super.getCurrentPosition().coerceAtLeast(0L)
-        val bufferedPositionMs = if (delegatePositionMs == C.TIME_UNSET || delegatePositionMs < currentPositionMs) {
-            currentPositionMs
-        } else {
-            delegatePositionMs
-        }
-        return bufferedPositionMs.coerceIn(0L, duration)
     }
 }
 
@@ -1169,7 +975,7 @@ class TtsService : MediaSessionService() {
 
                     if (cachedFile.exists() && cachedFile.length() > minCachedBytes) {
                         Timber.tag("TTS_CLOUD_DIAG").i("Using cached audio for chunk $chunkIndex")
-                        TtsAudioData(audioFile = cachedFile, serverText = text, wordTimings = emptyList(), error = null, streamUri = null)
+                        TtsAudioData(audioFile = cachedFile, serverText = text, wordTimings = emptyList(), error = null)
                     } else {
                         try {
                             if (!useByokFish && !useByokGemini) {
@@ -1215,7 +1021,7 @@ class TtsService : MediaSessionService() {
                                     if (tempFile.renameTo(cachedFile)) {
                                         Timber.tag("TTS_CLOUD_DIAG").d("Cached chunk $chunkIndex to ${cachedFile.name}")
                                     }
-                                    TtsAudioData(audioFile = cachedFile, serverText = text, wordTimings = emptyList(), error = null, streamUri = null)
+                                    TtsAudioData(audioFile = cachedFile, serverText = text, wordTimings = emptyList(), error = null)
                                 }
                             }
                         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1264,42 +1070,11 @@ class TtsService : MediaSessionService() {
             .build()
 
         val defaultDataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(this)
-        val dataSourceFactory = androidx.media3.datasource.DataSource.Factory {
-            object : androidx.media3.datasource.DataSource {
-                private var dataSource: androidx.media3.datasource.DataSource? = null
-                private val defaultDataSource = defaultDataSourceFactory.createDataSource()
-                private val streamDataSource = InputStreamDataSource()
-
-                override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) {
-                    defaultDataSource.addTransferListener(transferListener)
-                    streamDataSource.addTransferListener(transferListener)
-                }
-
-                override fun open(dataSpec: androidx.media3.datasource.DataSpec): Long {
-                    dataSource = if (dataSpec.uri.scheme == "ttsstream") {
-                        streamDataSource
-                    } else {
-                        defaultDataSource
-                    }
-                    return dataSource!!.open(dataSpec)
-                }
-
-                override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-                    return dataSource!!.read(buffer, offset, length)
-                }
-
-                override fun getUri(): android.net.Uri? = dataSource?.uri
-
-                override fun close() {
-                    dataSource?.close()
-                }
-            }
-        }
 
         player = ExoPlayer.Builder(this)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
-            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(this).setDataSourceFactory(dataSourceFactory))
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(this).setDataSourceFactory(defaultDataSourceFactory))
             .build()
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i("ExoPlayer created for TTS service.")
 
@@ -1307,7 +1082,6 @@ class TtsService : MediaSessionService() {
             context = this,
             player = player,
             generateAudioChunk = audioGenerator,
-            onResetContext = { StreamRegistry.clear() },
             onPlaybackSessionPreparing = { bookTitle, chapterTitle, continuation ->
                 runOnApplicationThread { onPlaybackSessionPreparing(bookTitle, chapterTitle, continuation) }
             },
@@ -1328,8 +1102,6 @@ class TtsService : MediaSessionService() {
             canSkipToNextChunk = playbackManager::canSkipToNextChunk,
             skipToPreviousChunk = playbackManager::skipToPreviousChunkFromTransport,
             skipToNextChunk = playbackManager::skipToNextChunkFromTransport,
-            isCurrentChunkStreaming = playbackManager::isCurrentChunkStreaming,
-            currentChunkDurationForNotification = playbackManager::currentChunkDurationForNotification,
             isDirectLocalPlayback = playbackManager::isDirectLocalPlayback,
             localIsPlaying = playbackManager::localIsPlaying,
             localPlayWhenReady = {

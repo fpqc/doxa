@@ -53,7 +53,6 @@ class CachedVoicePlaybackTest {
                 manager = TtsPlaybackManager(
                     context = context,
                     player = exo,
-                    onResetContext = {},
                     generateAudioChunk = { _, _, index, _, text, _, _ ->
                         TtsAudioData(audioFile = files[index], serverText = text, wordTimings = emptyList())
                     },

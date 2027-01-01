@@ -1,7 +1,6 @@
 package io.github.fpqc.doxa.tts
 
 import io.github.fpqc.doxa.shared.readerTtsChunkLabel
-import androidx.media3.common.util.UnstableApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -82,34 +81,6 @@ class TtsChunkNavigationTest {
             )
         )
         assertEquals(9, resolveNextPlayableTtsChunkIndex(8, 12, setOf(9)))
-    }
-
-    @Test
-    fun `premature streamed transitions are retried instead of accepted`() {
-        assertEquals(
-            true,
-            shouldRetryPrematureTtsStreamTransition(
-                transitionReason = androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
-                previousUriScheme = "ttsstream",
-                previousStreamFinished = false
-            )
-        )
-        assertEquals(
-            false,
-            shouldRetryPrematureTtsStreamTransition(
-                transitionReason = androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
-                previousUriScheme = "ttsstream",
-                previousStreamFinished = true
-            )
-        )
-        assertEquals(
-            false,
-            shouldRetryPrematureTtsStreamTransition(
-                transitionReason = androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_SEEK,
-                previousUriScheme = "ttsstream",
-                previousStreamFinished = false
-            )
-        )
     }
 
     @Test
@@ -270,20 +241,6 @@ class TtsChunkNavigationTest {
         assertNull(readerTtsChunkLabel(currentChunkIndex = -1, totalChunks = 4))
         assertNull(readerTtsChunkLabel(currentChunkIndex = 4, totalChunks = 4))
         assertNull(readerTtsChunkLabel(currentChunkIndex = 0, totalChunks = 0))
-    }
-
-    @Test
-    fun `stream pcm duration uses cloud tts audio format`() {
-        assertEquals(1_000L, resolveTtsStreamPcmDurationMs(totalBytes = 44L + 48_000L))
-        assertNull(resolveTtsStreamPcmDurationMs(totalBytes = 44L))
-        assertNull(resolveTtsStreamPcmDurationMs(totalBytes = 0L))
-    }
-
-    @Test
-    fun `notification duration estimate stays ahead of playback position`() {
-        assertEquals(1_500L, estimateTtsNotificationDurationMs(text = "one two"))
-        assertEquals(5_000L, estimateTtsNotificationDurationMs(text = "one", currentPositionMs = 3_000L))
-        assertNull(estimateTtsNotificationDurationMs(text = "   "))
     }
 
     @Test
