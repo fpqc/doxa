@@ -845,6 +845,35 @@ class LibraryStateProjectorTest {
     }
 
     @Test
+    fun shelfCandidatesPreserveOrderPathIdentityAndDistinctCloudIds() {
+        val first = recentFile("first", "/private/books/same")
+        val alias = recentFile("alias", "/books/same")
+        val cloudA = recentFile("a", null)
+        val cloudB = recentFile("b", null)
+        val present = recentFile("present")
+        val all = listOf(first, alias, cloudA, cloudB, present)
+        var unrelatedReads = 0
+        val unrelated = object : AbstractList<RecentFileItem>() {
+            override val size = 1
+            override fun get(index: Int): RecentFileItem {
+                unrelatedReads++
+                return first
+            }
+        }
+        val shelves = listOf(
+            Shelf("series", "Series", ShelfType.SERIES, unrelated),
+            Shelf("manual", "Manual", ShelfType.MANUAL, listOf(present)),
+            Shelf("unshelved", "Unshelved", ShelfType.MANUAL, listOf(cloudB, alias, first, cloudA)),
+        )
+        val unshelved = androidBooksAvailableForShelfAddition(all, shelves, "manual", AddBooksSource.UNSHELVED)
+        assertEquals(listOf("b", "alias", "a"), unshelved.ids())
+        assertSame(alias, unshelved[1])
+        val available = androidBooksAvailableForShelfAddition(all, shelves, "manual", AddBooksSource.ALL_BOOKS)
+        assertEquals(listOf("first", "a", "b"), available.ids())
+        assertEquals(4, unrelatedReads)
+    }
+
+    @Test
     fun `add books candidates return the original android rows`() {
         val book = recentFile("book")
         val candidates = androidBooksAvailableForShelfAddition(

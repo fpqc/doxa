@@ -5,6 +5,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CollectionOptionsTest {
+    @Test fun folderFilterDistinguishesStreamsLocalFilesAndExplicitFolders() {
+        val local = RecentFileItem("b", "file:///b", FileType.EPUB, "Book", 1)
+        val cloud = local.copy(uriString = null, isAvailable = false)
+        val stream = local.copy(uriString = "opds-pse://catalog/book")
+        val folder = local.copy(sourceFolderUri = "content://folder")
+        val inApp = CollectionOptions(LibraryFilters(sourceFolders = setOf("IN_APP_STORAGE")))
+        val picked = CollectionOptions(LibraryFilters(sourceFolders = setOf("content://folder")))
+        assertTrue(inApp.matches(local))
+        assertTrue(inApp.matches(cloud))
+        assertFalse(inApp.matches(stream))
+        assertFalse(inApp.matches(folder))
+        assertTrue(picked.matches(folder))
+        assertFalse(picked.matches(local))
+        assertFalse(picked.matches(folder.copy(sourceFolderUri = "content://folder2")))
+        assertTrue(CollectionOptions().matches(stream))
+    }
+
     @Test fun intersectionAndResetPreserveOrderingAndView() {
         val book = RecentFileItem("a", null, FileType.EPUB, "One", 1, author = " Ana ", progressPercentage = 22f)
         val options = CollectionOptions(

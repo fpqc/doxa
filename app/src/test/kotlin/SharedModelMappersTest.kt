@@ -237,6 +237,24 @@ class SharedModelMappersTest {
         assertEquals(setOf("selected", "missing"), state.showTagSelectionDialogFor)
     }
 
+    @Test
+    fun addToShelfChoicesKeepTheFullDialogResetKey() {
+        val shared = recentFile("book")
+        val other = shared.copy(customName = "Different edition")
+        val first = Shelf("first", "First", ShelfType.MANUAL, listOf(shared))
+        val second = first.copy(id = "second", books = listOf(shared, other), directBooks = listOf(other))
+        val shelves = listOf(
+            first, first.copy(id = "unshelved"), first.copy(id = "auto", type = ShelfType.TAG),
+            first.copy(id = " "), second,
+        )
+        val choices = shelves
+            .filter { it.type == ShelfType.MANUAL && io.github.fpqc.doxa.shared.SharedLibraryEditor.canMutateShelf(it.id) }
+            .map { shelf -> shelf.toSharedShelf { it.toSharedBookItem() } }
+        assertEquals(listOf("first", "second"), choices.map { it.id })
+        assertEquals(listOf(first, second).map { shelf -> shelf.toSharedShelf { it.toSharedBookItem() } }, choices)
+        assertFalse(choices.first() == first.copy(books = listOf(other)).toSharedShelf { it.toSharedBookItem() })
+    }
+
     private fun recentFile(
         id: String,
         type: FileType = FileType.EPUB,

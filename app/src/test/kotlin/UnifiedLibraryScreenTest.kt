@@ -42,6 +42,23 @@ class UnifiedLibraryScreenTest {
     )
 
     @Test
+    fun unscopedLibrarySelectionIncludesOutsideBooks() {
+        val first = book("first", null)
+        val second = book("second", null)
+        val child = book("child", null)
+        val rows = listOf(first, child, second)
+        val direct = listOf(second, first)
+        val shelf = Shelf("folder", "Folder", ShelfType.FOLDER, rows, directBooks = direct)
+        val projected = ReaderScreenState(shelves = listOf(shelf), rawLibraryFiles = rows, allRecentFiles = rows)
+        val selected = ReaderScreenState(contextualActionItems = setOf(first))
+        val visible = projected.allRecentFiles
+        val all = replaceBookSelectionWithVisibleBooks(selected, projected, visible)
+        assertEquals(rows, all.contextualActionItems.toList())
+        val cleared = replaceBookSelectionWithVisibleBooks(all, projected, visible)
+        assertTrue(cleared.contextualActionItems.isEmpty())
+    }
+
+    @Test
     fun filtersBooksByReadingStatusAndQuery() {
         val books = listOf(
             book("Unread", 0f),

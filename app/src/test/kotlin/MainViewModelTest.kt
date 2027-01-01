@@ -1363,6 +1363,18 @@ class MainViewModelTest {
     }
 
     @Test
+    fun shelfPickerSelectionPreviouslyFollowedTheNextTarget() = runTest(testDispatcher) {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        shelvesFlow.value = listOf(shelfEntity("first", "First"), shelfEntity("other", "Other"))
+        viewModel.uiState.first { state -> state.shelves.any { it.id == "other" } }
+        viewModel.shelves.toggleBookSelectionForAdding("loose")
+        // The old Back action cleared only the composable's target.
+        viewModel.shelves.addBooksToShelf("other")
+        advanceUntilIdle()
+        coVerify { anyConstructed<AndroidLibraryMutationStore>().addBooksToShelf("other", setOf("loose")) }
+    }
+
+    @Test
     fun `unified add books tracks source and selection without starting standalone shelf navigation`() = runTest(testDispatcher) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
