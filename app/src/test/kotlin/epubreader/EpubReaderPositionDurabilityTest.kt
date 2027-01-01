@@ -72,7 +72,7 @@ class EpubReaderPositionDurabilityTest {
 
     @Test
     fun nativeViewportUpdatesThePersistenceLocator() {
-        val source = readEpubReaderRenderSurfacesSource()
+        val source = readVerticalSurfaceSource()
         val callback = source.substringAfter("onLocationChanged = { location ->").substringBefore("onTap =")
         assertTrue(callback.contains("verticalScrollRequests.observeNativeViewport(location)"))
         assertTrue(callback.contains("location.locatorForPersistence()?.let { lastKnownLocator = it }"))
@@ -81,8 +81,8 @@ class EpubReaderPositionDurabilityTest {
     private fun readEpubReaderScreenSource(): String =
         readSource("epubreader/EpubReaderScreen.kt")
 
-    private fun readEpubReaderRenderSurfacesSource(): String =
-        readSource("epubreader/EpubReaderRenderSurfaces.kt")
+    private fun readVerticalSurfaceSource(): String =
+        readSource("epubreader/EpubVerticalSurface.kt")
 
     private fun readSource(relativePath: String): String {
         return listOf(

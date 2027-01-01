@@ -2592,8 +2592,6 @@ internal fun EpubReaderHost(
             onSearchLookup = onSearchLookup,
             onTranslateLookup = onTranslateLookup,
             onDictionaryLookup = onDictionaryLookup,
-            onHighlightColorChangeFn = onHighlightColorChange,
-            onHighlightStyleChangeFn = onHighlightStyleChange,
         )
     }
 
