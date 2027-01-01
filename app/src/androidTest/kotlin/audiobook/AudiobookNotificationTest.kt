@@ -141,18 +141,26 @@ class AudiobookNotificationTest {
 
             main { listen.connect(request, autoStart = true) }
             waitFor { listen.state.value.isPlaying && notificationController() != null }
+            val soughtAt = android.os.SystemClock.elapsedRealtime()
             main { listen.seekTo(4000L) }
-            waitFor { listen.state.value.positionMs in 4000L..6500L }
+            waitFor { listen.state.value.run { isPlaying && positionMs in 4250L..6500L } }
             main { listen.toggleSleepTimer(5) }
             waitFor { listen.state.value.sleepTimerRemainingMs > 0L }
             main { PlaybackHandoff.claim(PlaybackHost.SPEECH) }
+            val latestPossible = 4000L + (android.os.SystemClock.elapsedRealtime() - soughtAt)
             waitFor {
                 val paused = listen.state.value
-                !paused.isPlaying && paused.bookId == null && paused.sleepTimerRemainingMs == 0L &&
-                    notificationController() == null && paused.positionMs > 4000L &&
-                    runBlocking { dao.findById(id)?.audiobook?.positionMs == paused.positionMs }
+                !paused.isPlaying && paused.bookId == null && paused.sleepTimerRemainingMs == 0L
+            }
+            waitFor { notificationController() == null }
+            // MediaController extrapolates between events. Bound the service checkpoint by
+            // actual elapsed playback, then check the retained controller cursor separately.
+            waitFor {
+                val stored = runBlocking { dao.findById(id)?.audiobook?.positionMs } ?: return@waitFor false
+                stored in 4001L..latestPossible
             }
             val pausedAt = listen.state.value.positionMs
+            check(pausedAt in 4001L..latestPossible)
             main { listen.connect(request) }
             waitFor { listen.state.value.bookId == id && listen.state.value.positionMs == pausedAt }
             check(!listen.state.value.isPlaying && notificationController() == null)
