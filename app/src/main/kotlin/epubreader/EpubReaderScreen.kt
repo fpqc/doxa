@@ -35,7 +35,6 @@ import kotlinx.serialization.ExperimentalSerializationApi
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.Context
 import androidx.compose.foundation.interaction.DragInteraction
 import android.net.Uri
 import android.os.Build
@@ -56,11 +55,9 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -90,7 +87,6 @@ import androidx.compose.runtime.snapshotFlow
 import io.github.fpqc.doxa.epub.SourcePoint
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.BlendMode
@@ -136,13 +132,10 @@ import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.LocatorConverter
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
 import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
-import io.github.fpqc.doxa.paginatedreader.locatorForPersistence
 import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
 import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.saveEpubRightToLeftPagination
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1177,14 +1170,6 @@ internal fun EpubReaderHost(
         quoteMigration, viewModel::consumeLibrarySearchDeepLink,
     )
 
-    PagerPageEffect(paginatedPagerState, currentRenderMode) {
-        if (currentRenderMode == RenderMode.PAGINATED && prefs.volumeScrollEnabled) {
-            delay(200)
-            containerFocusRequester.requestFocus()
-            Timber.d("Paginated: Page changed to ${paginatedPagerState.currentPage}, re-requesting focus for volume keys.")
-        }
-    }
-
     BackHandler(enabled = true) {
         val away = pageOverviewOpen && returnBookPage?.let {
             paginatedPagerState.isScrollInProgress || paginatedPagerState.currentPage != viewport.bookPageToSpread(it)
@@ -1841,16 +1826,4 @@ internal fun EpubReaderHost(
             styles, customFonts, onImportFonts, selectReaderTab = ::selectReaderTab,
         )
     }
-}
-
-
-// Read the rapidly changing page in a restartable scope of its own. Keying
-// effects directly in EpubReaderHost recomposes the whole reader for every preview.
-@Composable
-private fun PagerPageEffect(
-    pager: PagerState,
-    vararg keys: Any?,
-    block: suspend CoroutineScope.() -> Unit
-) {
-    LaunchedEffect(pager.currentPage, *keys, block = block)
 }

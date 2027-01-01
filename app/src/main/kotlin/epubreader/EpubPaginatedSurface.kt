@@ -136,19 +136,17 @@ internal fun EpubRenderState.EpubPaginatedSurface(
             onTap = { tapOffset ->
                 Timber.d("PaginatedReaderScreen onTap called with offset: $tapOffset")
 
-                if (prefs.volumeScrollEnabled) {
-                    containerFocusRequester.requestFocus()
-                }
-
                 val action = EpubPageTap.resolve(
                     x = tapOffset?.x,
                     width = constraints.maxWidth,
                     enabled = prefs.tapToNavigateEnabled,
                     rightToLeft = prefs.rightToLeftPagination,
                 )
+                if (action == EpubPageTap.Controls) focusManager.clearFocus()
+                if (prefs.volumeScrollEnabled && !searchSession.state.isSearchActive) {
+                    containerFocusRequester.requestFocus()
+                }
                 if (action == EpubPageTap.Controls) {
-                    focusManager.clearFocus()
-                    if (prefs.volumeScrollEnabled) containerFocusRequester.requestFocus()
                     if (showBars || navigation.showFormatAdjustmentBars) {
                         showBars = false
                         navigation.showFormatAdjustmentBars = false

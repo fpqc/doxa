@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -16,6 +17,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.RenderMode
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /** Read the current page at key dispatch. No page-by-page subscription or music polling. */
@@ -39,9 +42,13 @@ internal fun EpubRenderState.pageInput(
     val mode = currentRenderModeState.value
     val verticalMode = mode == RenderMode.VERTICAL_SCROLL
     val scope = rememberCoroutineScope()
-    LaunchedEffect(focus) { focus.requestFocus() }
-    LaunchedEffect(prefs.volumeScrollEnabled) {
-        if (prefs.volumeScrollEnabled) focus.requestFocus()
+    LaunchedEffect(focus, pager, prefs, currentRenderModeState, searching) {
+        if (searching) return@LaunchedEffect
+        observeReaderFocus(
+            volumeMode = { if (prefs.volumeScrollEnabled) currentRenderModeState.value else null },
+            page = { pager.currentPage },
+            request = { focus.requestFocus() },
+        )
     }
 
     fun scroll(delta: Int) {
@@ -80,4 +87,24 @@ internal fun EpubRenderState.pageInput(
             onFirstPage = { navigate(-1, boundary = true) },
             onLastPage = { navigate(1, boundary = true) },
         )
+}
+
+// Always claim keyboard focus on entry. Only volume navigation needs to reclaim it after a
+// page change. Search and disposal cancel this observer along with any pending request.
+internal suspend fun observeReaderFocus(
+    volumeMode: () -> RenderMode?,
+    page: () -> Int,
+    request: () -> Unit,
+) {
+    var entering = true
+    snapshotFlow(volumeMode).collectLatest { mode ->
+        if (entering || mode != null) request()
+        entering = false
+        if (mode == RenderMode.PAGINATED) {
+            snapshotFlow(page).collectLatest { target ->
+                delay(200)
+                if (volumeMode() == mode && page() == target) request()
+            }
+        }
+    }
 }
