@@ -107,6 +107,16 @@ class PdfWorkspaceTest {
         assertFalse(workspace.recover(repair))
     }
 
+    @Test fun unreadableProviderRowIsNotEvidenceOfAvailability() {
+        open()
+        val missing = b.copy(uriString = Uri.fromFile(files.root.resolve("missing.pdf")).toString())
+        val repair = requireNotNull(workspace.inspect(app, listOf(a, missing)))
+        assertSame(a, repair.survivor)
+        assertTrue(workspace.recover(repair))
+        assertEquals("a", prefs.readPdfWorkspace().primary?.bookId)
+        assertNull(prefs.readPdfWorkspace().secondary)
+    }
+
     @Test fun newerDividerCommitRejectsDelayedRepairWithoutOverwritingPreferences() {
         open()
         val delayed = requireNotNull(workspace.inspect(app, listOf(a)))
