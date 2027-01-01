@@ -20,7 +20,6 @@
 package io.github.fpqc.doxa
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -66,8 +65,6 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import io.github.fpqc.doxa.tts.toMobileTtsHandoffRequest
-import io.github.fpqc.doxa.shared.ExternalDocumentIntakeRequest
-import io.github.fpqc.doxa.shared.ExternalDocumentOpenMode
 import io.github.fpqc.doxa.shared.ui.LocalGlobalRuleWarning
 import io.github.fpqc.doxa.shared.ui.GlobalRuleWarning
 import io.github.fpqc.doxa.shared.ui.LocalSharedStringResolver
@@ -303,53 +300,7 @@ open class MainActivity : AppCompatActivity() {
         ) {
             return
         }
-        // ContentResolver queries (getType + DISPLAY_NAME) can hit slow
-        // providers, so mapping runs on IO. Home paints first; the
-        // import/open completes async right after.
-        lifecycleScope.launch(Dispatchers.IO) {
-            val request = ExternalDocumentIntentMapper.map(sourceIntent, this@MainActivity)?.request
-            if (request != null) {
-                handleExternalDocumentRequest(request)
-                return@launch
-            }
-
-            if (action == Intent.ACTION_VIEW) {
-                // Preserve the established VIEW behavior for providers whose
-                // metadata cannot be normalized by the shared capability model.
-                val uri = sourceIntent.data ?: return@launch
-                Timber.d("Received VIEW intent with unclassified URI; using direct fallback: $uri")
-                withContext(Dispatchers.Main) {
-                    viewModel.onFileSelected(
-                        uri,
-                        isFromRecent = false,
-                        isExternalIntent = true,
-                        isTemporaryExternalIntent = isTemporaryExternalOpen,
-                    )
-                }
-            }
-        }
-    }
-
-    private fun handleExternalDocumentRequest(
-        request: ExternalDocumentIntakeRequest,
-    ) {
-        val uris = request.documents.map { Uri.parse(it.uri) }
-        if (uris.isEmpty()) return
-
-        if (request.openMode == ExternalDocumentOpenMode.OPEN_SINGLE) {
-            Timber.d("Received single external document handoff with URI: ${uris.single()}")
-            viewModel.onFileSelected(
-                uris.single(),
-                isFromRecent = false,
-                isExternalIntent = true,
-                isTemporaryExternalIntent = isTemporaryExternalOpen,
-            )
-        } else {
-            Timber.d("Received external document batch handoff with ${uris.size} URIs")
-            // The existing batch importer intentionally imports in order
-            // and does not auto-open an arbitrary item.
-            viewModel.onFilesSelected(uris)
-        }
+        viewModel.openExternalIntent(sourceIntent, isTemporaryExternalOpen)
     }
 }
 

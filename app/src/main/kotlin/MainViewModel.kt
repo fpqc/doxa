@@ -1227,17 +1227,27 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun dismissAudiobookTtsPlayerTarget(bookId: String) = listenNotification.dismiss(bookId)
 
+    internal fun openExternalIntent(intent: Intent, temporary: Boolean) {
+        // Reserve before provider IO. The handoff belongs to the model across rotation.
+        val request = pendingOpens.beginImport(temporary)
+        viewModelScope.launch {
+            val uris = imports.resolveIntent(intent, request)
+            if (uris.size == 1) importExternalFile(uris.single(), true, temporary, request)
+            else onFilesSelected(uris)
+        }
+    }
+
     private fun importExternalFile(
         externalUri: Uri,
         isExternalIntent: Boolean = false,
-        isTemporaryExternalIntent: Boolean = false
+        isTemporaryExternalIntent: Boolean = false,
+        request: PendingReaderOpens.Request = pendingOpens.beginImport(isTemporaryExternalIntent),
     ) {
         if (isTemporaryExternalIntent) {
-            openTemporaryExternalFile(externalUri)
+            openTemporaryExternalFile(externalUri, request)
             return
         }
 
-        val request = pendingOpens.beginImport(temporary = false)
         viewModelScope.launch {
             imports.openSelection(externalUri, request, ::onRecentFileClicked) { target ->
                 openBook(target, externalCopy = isExternalIntent)
@@ -1245,8 +1255,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun openTemporaryExternalFile(externalUri: Uri) {
-        val request = pendingOpens.beginImport(temporary = true)
+    private fun openTemporaryExternalFile(externalUri: Uri, request: PendingReaderOpens.Request) {
         viewModelScope.launch {
             val source = imports.describe(externalUri)
             if (source.type == null) {

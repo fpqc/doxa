@@ -20,6 +20,7 @@
 package io.github.fpqc.doxa
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.core.net.toUri
 import io.github.fpqc.doxa.data.RecentFileItem
@@ -55,6 +56,22 @@ internal class LibraryImports(
     private val sftp: LibrarySftp?,
 ) {
     data class Source(val name: String?, val type: FileType?)
+
+    /** Only a single, still-current handoff may navigate. Batches never claim the reader. */
+    suspend fun resolveIntent(intent: Intent, request: PendingReaderOpens.Request): List<Uri> {
+        val uris = withContext(Dispatchers.IO) {
+            val mapped = ExternalDocumentIntentMapper.map(intent, context)?.request
+            when {
+                mapped != null -> mapped.documents.map { it.uri.toUri() }
+                // VIEW alone permits direct data when a provider omitted usable metadata.
+                intent.action == Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+                else -> emptyList()
+            }
+        }
+        if (uris.size == 1) return if (request.isCurrent()) uris else emptyList()
+        request.finishImport()
+        return uris
+    }
 
     suspend fun describe(uri: Uri): Source = withContext(Dispatchers.IO) {
         val name = getFileNameFromUri(uri, context)

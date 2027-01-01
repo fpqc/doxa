@@ -2,6 +2,7 @@ package io.github.fpqc.doxa
 
 import android.content.ContentResolver
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import io.github.fpqc.doxa.data.AndroidBookStore
 import io.github.fpqc.doxa.data.RecentFileItem
@@ -11,6 +12,7 @@ import java.io.File
 import java.io.InputStream
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -124,6 +126,65 @@ class LibraryImportsTest {
         val failure = runCatching { imports.batch(listOf(uri)) }.exceptionOrNull()
         assertTrue(failure is CancellationException)
         verify { listOf(intake, cloud) wasNot Called }
+    }
+
+    private fun view(uri: Uri) = mockk<Intent> {
+        every { action } returns Intent.ACTION_VIEW
+        every { data } returns uri
+        every { type } returns null
+        every { clipData } returns null
+        every { extras } returns null
+        every { flags } returns 0
+    }
+
+    @Test fun slowMappedAndFallbackViewsCannotReplaceANewerOpen() = runBlocking {
+        val caller = Thread.currentThread()
+        mockkStatic(Uri::class) {
+            for (name in listOf("known.pdf", "unknown.xyz")) {
+                val uri = source(name)
+                val intent = view(uri)
+                val path = "content://books/$name"
+                every { uri.lastPathSegment } returns name
+                every { uri.toString() } returns path
+                every { Uri.parse(path) } returns uri
+                val reader = MutableStateFlow(ReaderScreenState())
+                val pending = PendingReaderOpens(reader)
+                val old = pending.beginImport(temporary = false)
+                val started = CompletableDeferred<Thread>()
+                val release = java.util.concurrent.CountDownLatch(1)
+                every { resolver.getType(uri) } answers {
+                    started.complete(Thread.currentThread())
+                    release.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                    null
+                }
+                val result = async { imports.resolveIntent(intent, old) }
+                val newer = try {
+                    assertNotSame(caller, kotlinx.coroutines.withTimeout(10_000) { started.await() })
+                    pending.beginImport(temporary = true)
+                } finally {
+                    release.countDown()
+                }
+                assertTrue(result.await().isEmpty())
+                assertTrue(newer.isCurrent())
+                assertTrue(reader.value.isTemporaryExternalOpen)
+                assertEquals(listOf(uri), imports.resolveIntent(intent, newer))
+                assertTrue(newer.finishImport())
+                if (name.endsWith(".pdf")) verify { Uri.parse(path) }
+                else verify(exactly = 0) { Uri.parse(path) }
+            }
+        }
+    }
+
+    @Test fun unsupportedSendReleasesTheSpinnerWithoutUsingViewFallback() = runBlocking {
+        val uri = source("unknown.xyz")
+        val intent = view(uri)
+        every { intent.action } returns Intent.ACTION_SEND
+        every { uri.lastPathSegment } returns "unknown.xyz"
+        val reader = MutableStateFlow(ReaderScreenState())
+        val pending = PendingReaderOpens(reader)
+        assertTrue(imports.resolveIntent(intent, pending.beginImport(false)).isEmpty())
+        assertFalse(reader.value.isLoading)
+        assertFalse(pending.hasLiveLookup())
     }
 
     @get:org.junit.Rule val tmp = org.junit.rules.TemporaryFolder()
