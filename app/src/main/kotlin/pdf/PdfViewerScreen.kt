@@ -6508,135 +6508,76 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     surfaceState: PdfViewerSurfaceState,
     topInset: State<Dp>,
 ) {
-        val density = surfaceState.density.value
-        val searchState = surfaceState.searchState
-        val pdfSliderChromeVisible = surfaceState.pdfSliderChromeVisible
-        val pdfSpreadSettings = surfaceState.pdfSpreadSettings
-        val ownsPaneGlobals = surfaceState.ownsPaneGlobals
-        val drawerState = surfaceState.drawerState
-        val bookId = surfaceState.bookId
-        val ttsController = surfaceState.ttsController
-        val isTtsPlayingOrLoading = surfaceState.speech.playingOrLoading
-        val context = surfaceState.context
-        val totalDisplayPages = surfaceState.totalDisplayPages
-        val pagerState = surfaceState.pagerState
-        val verticalReaderState = surfaceState.verticalReaderState
-        var isPageSliderVisible by surfaceState.isPageSliderVisible
-        val coroutineScope = surfaceState.coroutineScope
-        var isEditMode by surfaceState.isEditMode
-        val keyboardController = surfaceState.keyboardController
-        val isTtsSessionActive = surfaceState.speech.sessionActive
-        val startTtsWithPermissionCheck = surfaceState.startTtsWithPermissionCheck
-        val isSplitPane = surfaceState.isSplitPane
-        val onOpenSplit = surfaceState.onOpenSplit
-        val statusBarHeightDp = surfaceState.statusBarHeightDp.value
-        val focusRequester = surfaceState.focusRequester
-        val focusManager = surfaceState.focusManager
-        val hiddenTools = surfaceState.hiddenTools
-        val toolOrder = surfaceState.toolOrder
-        val bottomTools = surfaceState.bottomTools
-        val isPdfTabStripVisible = surfaceState.isPdfTabStripVisible.value
-        val openTabs = surfaceState.openTabs
-        val activeTabBookId = surfaceState.activeTabBookId
-        val effectiveFileType = surfaceState.effectiveFileType
-        val saveStateAndExit = surfaceState.saveStateAndExit
-        var showPenPlayground by surfaceState.showPenPlayground
-        val viewModel = surfaceState.viewModel
-        val onBookmarkClick = surfaceState.onBookmarkClick
-        val onInsertPage = surfaceState.onInsertPage
-        val onDeletePage = surfaceState.onDeletePage
-        val saveAllData = surfaceState.saveAllData
-        val currentPage = surfaceState.currentPage
-        var pendingRestorePage by surfaceState.pendingRestorePage
-        val hasReflowFile = surfaceState.hasReflowFile
-        val uiState = surfaceState.uiState
-        val reflowBookId = surfaceState.reflowBookId
-        val effectivePdfUri = surfaceState.effectivePdfUri
-        val originalFileName = surfaceState.originalFileName
-        val requestShare = surfaceState.requestShare
-        val requestSaveCopy = surfaceState.requestSaveCopy
-        val onPrintDocument = surfaceState.onPrintDocument
-        var currentBookId by surfaceState.currentBookId
-        val onNavigateBack = surfaceState.onNavigateBack
-        val jumpHistory by surfaceState.jumpHistory
-        var isLoadingDocument by surfaceState.isLoadingDocument
-        var errorMessage by surfaceState.errorMessage
-        var pdfDocument by surfaceState.pdfDocument
-        var totalPages by surfaceState.totalPages
-        var displayMode by surfaceState.displayMode
-        var tapToNavigateEnabled by surfaceState.tapToNavigateEnabled
-        var pageTurnAnimationEnabled by surfaceState.pageTurnAnimationEnabled
-        var isScrollLocked by surfaceState.isScrollLocked
-        var rightToLeftPagination by surfaceState.rightToLeftPagination
-        val pdfTextRepository = surfaceState.pdfTextRepository
-        var allAnnotations by surfaceState.allAnnotations
-        var virtualPages by surfaceState.virtualPages
-        var searchHighlightMode by surfaceState.searchHighlightMode
-        var showAllTextHighlights by surfaceState.showAllTextHighlights
-        val undoStack = surfaceState.undoStack
-        val redoStack = surfaceState.redoStack
-        var isMusicianMode by surfaceState.isMusicianMode
-        var systemUiMode by surfaceState.systemUiMode
-        val navBarHeight = surfaceState.navBarHeight.value
-        val pageScrub = surfaceState.pageScrub
-        var showThemePanel by surfaceState.showThemePanel
-        var showVisualOptionsSheet by surfaceState.showVisualOptionsSheet
-        var showBrightnessSheet by surfaceState.showBrightnessSheet
-        var showScreenOrientationSheet by surfaceState.showScreenOrientationSheet
-        var showTtsControlsSheet by surfaceState.showTtsControlsSheet
-        var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
-        var showTtsReplacementsSheet by surfaceState.showTtsReplacementsSheet
-        var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
-        var showAiHubSheet by surfaceState.showAiHubSheet
-        var showPermissionRationaleDialog by surfaceState.showPermissionRationaleDialog
-        var showBubbleZoomDownloadDialog by surfaceState.showBubbleZoomDownloadDialog
-        var showNewTabSheet by surfaceState.showNewTabSheet
-        var showFileInfoDialog by surfaceState.showFileInfoDialog
-        var showSaveDialog by surfaceState.showSaveDialog
-        var showShareDialog by surfaceState.showShareDialog
-        var showCustomizeToolsSheet by surfaceState.showCustomizeToolsSheet
-        var pendingSaveMode by surfaceState.pendingSaveMode
-        var showBars by surfaceState.showBars
-        // Read the pane-owned Compose state in the chrome itself. The setup and
-        // surface functions are siblings, so a plain snapshot copied by setup
-        // can otherwise lag behind a tap handled by the document viewport.
-        var isTopToolbarEnabled by surfaceState.isTopToolbarEnabled
-        var isBottomToolbarEnabled by surfaceState.isBottomToolbarEnabled
-        val showStandardBars = showBars && !isEditMode
-        val showTopBar = showStandardBars && isTopToolbarEnabled
-        val showBottomBar = showStandardBars && isBottomToolbarEnabled
-        LaunchedEffect(showBars, isEditMode, ownsPaneGlobals) {
-            Timber.tag("PdfToolbarTrace").d(
-                "chrome recomposed showBars=$showBars isEditMode=$isEditMode " +
-                    "visible=$showStandardBars ownsPaneGlobals=$ownsPaneGlobals"
-            )
-        }
-        var isHighlightingLoading by surfaceState.isHighlightingLoading
-        var isAutoPagingForTts by surfaceState.isAutoPagingForTts
-        var isKeepScreenOn by surfaceState.isKeepScreenOn
-        val isBookmarked = surfaceState.isBookmarked
-        val isReflowingThisBook = surfaceState.isReflowingThisBook
-        var isPrintBlockedForPasswordProtectedPdf by surfaceState.isPrintBlockedForPasswordProtectedPdf
-        var initialScrollDone by surfaceState.initialScrollDone
-        val tabStateMap = surfaceState.tabStateMap
-        val reflowProgressValue = surfaceState.reflowProgressValue
-        var isBackgroundIndexing by surfaceState.isBackgroundIndexing
-        var backgroundIndexingProgress by surfaceState.backgroundIndexingProgress
-        var smartSearchResult by surfaceState.smartSearchResult
-        var currentPdfSearchResult by surfaceState.currentPdfSearchResult
-        val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
-        val navigateToPdfPage = surfaceState.navigateToPdfPage
-        val navigateToPdfSearchResult = surfaceState.navigateToPdfSearchResult
-        val showBanner = surfaceState.showBanner
-    val boxMaxWidthFloat = constraints.maxWidth.toFloat()
-    val boxMaxHeightFloat = constraints.maxHeight.toFloat()
+    val density = surfaceState.density.value
+    val searchState = surfaceState.searchState
+    val ownsPaneGlobals = surfaceState.ownsPaneGlobals
+    val isEditMode by surfaceState.isEditMode
+    val jumpHistory by surfaceState.jumpHistory
+    val systemUiMode by surfaceState.systemUiMode
+    val navBarHeight = surfaceState.navBarHeight.value
+    val showBars by surfaceState.showBars
+    val isTopToolbarEnabled by surfaceState.isTopToolbarEnabled
+    val isBottomToolbarEnabled by surfaceState.isBottomToolbarEnabled
+
+    // Read the pane-owned Compose state in the chrome itself. The setup and
+    // surface functions are siblings, so a plain snapshot copied by setup
+    // can otherwise lag behind a tap handled by the document viewport.
+    val showStandardBars = showBars && !isEditMode
+    val showTopBar = showStandardBars && isTopToolbarEnabled
+    val showBottomBar = showStandardBars && isBottomToolbarEnabled
+    LaunchedEffect(showBars, isEditMode, ownsPaneGlobals) {
+        Timber.tag("PdfToolbarTrace").d(
+            "chrome recomposed showBars=$showBars isEditMode=$isEditMode " +
+                "visible=$showStandardBars ownsPaneGlobals=$ownsPaneGlobals"
+        )
+    }
 
     val jumpBackPage = jumpHistory.backPage
     val jumpForwardPage = jumpHistory.forwardPage
-    val effectiveNavBarForJumpBar = if (systemUiMode == SystemUiMode.DEFAULT || (systemUiMode == SystemUiMode.SYNC && showBottomBar)) with(density) { navBarHeight.toDp() } else 0.dp
+    val bottomInset = if (
+        systemUiMode == SystemUiMode.DEFAULT || (systemUiMode == SystemUiMode.SYNC && showBottomBar)
+    ) {
+        with(density) { navBarHeight.toDp() }
+    } else {
+        0.dp
+    }
     val isPdfJumpHistoryVisible = showBottomBar && !searchState.isSearchActive && (jumpBackPage != null || jumpForwardPage != null)
-    val pdfBottomChromePadding = 56.dp + effectiveNavBarForJumpBar
+    val pdfBottomChromePadding = 56.dp + bottomInset
     val pdfSliderBottomPadding = pdfBottomChromePadding + if (isPdfJumpHistoryVisible) 40.dp else 0.dp
+
+    PdfNavigationSlider(surfaceState, pdfSliderBottomPadding)
+    PdfPaneFocusEffect(surfaceState)
+    PdfNavigationToolbar(surfaceState, showTopBar, topInset)
+    PdfSearchPanels(surfaceState, topInset, bottomInset)
+
+    PdfJumpHistoryBar(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = pdfBottomChromePadding),
+        showStandardBars = showBottomBar,
+        searchStateActive = searchState.isSearchActive,
+        backPage = jumpBackPage,
+        forwardPage = jumpForwardPage,
+        onBack = { surfaceState.stepJumpHistory(PdfJumpStep.BACK) },
+        onForward = { surfaceState.stepJumpHistory(PdfJumpStep.FORWARD) },
+        onClear = { jumpHistory.clear() }
+    )
+}
+
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfNavigationSlider(
+    surfaceState: PdfViewerSurfaceState,
+    pdfSliderBottomPadding: Dp,
+) {
+    val pdfSliderChromeVisible = surfaceState.pdfSliderChromeVisible
+    val pdfSpreadSettings = surfaceState.pdfSpreadSettings
+    val totalDisplayPages = surfaceState.totalDisplayPages
+    val coroutineScope = surfaceState.coroutineScope
+    val displayMode by surfaceState.displayMode
+    val pageScrub = surfaceState.pageScrub
+    val navigateToPdfPage = surfaceState.navigateToPdfPage
+
     // PDF pages have no reader theme — they render on a light (white) page.
     // Derive slider chrome from a light page so the arrows resolve to black
     // and stay visible regardless of the active reader/app theme.
@@ -6751,6 +6692,35 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             )
         )
     }
+}
+
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+private fun PdfPaneFocusEffect(
+    surfaceState: PdfViewerSurfaceState,
+) {
+    val ownsPaneGlobals = surfaceState.ownsPaneGlobals
+    val drawerState = surfaceState.drawerState
+    val bookId = surfaceState.bookId
+    val ttsController = surfaceState.ttsController
+    var showThemePanel by surfaceState.showThemePanel
+    var showVisualOptionsSheet by surfaceState.showVisualOptionsSheet
+    var showBrightnessSheet by surfaceState.showBrightnessSheet
+    var showScreenOrientationSheet by surfaceState.showScreenOrientationSheet
+    var showTtsControlsSheet by surfaceState.showTtsControlsSheet
+    var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
+    var showTtsReplacementsSheet by surfaceState.showTtsReplacementsSheet
+    var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
+    var showAiHubSheet by surfaceState.showAiHubSheet
+    var showPermissionRationaleDialog by surfaceState.showPermissionRationaleDialog
+    var showBubbleZoomDownloadDialog by surfaceState.showBubbleZoomDownloadDialog
+    var showNewTabSheet by surfaceState.showNewTabSheet
+    var showFileInfoDialog by surfaceState.showFileInfoDialog
+    var showSaveDialog by surfaceState.showSaveDialog
+    var showShareDialog by surfaceState.showShareDialog
+    var showCustomizeToolsSheet by surfaceState.showCustomizeToolsSheet
+    var pendingSaveMode by surfaceState.pendingSaveMode
+    var showBars by surfaceState.showBars
 
     LaunchedEffect(ownsPaneGlobals) {
         if (!ownsPaneGlobals) {
@@ -6783,8 +6753,104 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             showBars = false
         }
     }
+}
 
-    val isPdfTtsPlayingOrLoading = isTtsPlayingOrLoading
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfNavigationToolbar(
+    surfaceState: PdfViewerSurfaceState,
+    showTopBar: Boolean,
+    topInset: State<Dp>,
+) {
+    val searchState = surfaceState.searchState
+    val pdfSpreadSettings = surfaceState.pdfSpreadSettings
+    val ownsPaneGlobals = surfaceState.ownsPaneGlobals
+    val drawerState = surfaceState.drawerState
+    val bookId = surfaceState.bookId
+    val ttsController = surfaceState.ttsController
+    val isTtsPlayingOrLoading = surfaceState.speech.playingOrLoading
+    val context = surfaceState.context
+    val totalDisplayPages = surfaceState.totalDisplayPages
+    val pagerState = surfaceState.pagerState
+    val verticalReaderState = surfaceState.verticalReaderState
+    var isPageSliderVisible by surfaceState.isPageSliderVisible
+    val coroutineScope = surfaceState.coroutineScope
+    var isEditMode by surfaceState.isEditMode
+    val keyboardController = surfaceState.keyboardController
+    val isTtsSessionActive = surfaceState.speech.sessionActive
+    val startTtsWithPermissionCheck = surfaceState.startTtsWithPermissionCheck
+    val isSplitPane = surfaceState.isSplitPane
+    val onOpenSplit = surfaceState.onOpenSplit
+    val statusBarHeightDp = surfaceState.statusBarHeightDp.value
+    val focusRequester = surfaceState.focusRequester
+    val focusManager = surfaceState.focusManager
+    val hiddenTools = surfaceState.hiddenTools
+    val toolOrder = surfaceState.toolOrder
+    val bottomTools = surfaceState.bottomTools
+    val isPdfTabStripVisible = surfaceState.isPdfTabStripVisible.value
+    val openTabs = surfaceState.openTabs
+    val activeTabBookId = surfaceState.activeTabBookId
+    val effectiveFileType = surfaceState.effectiveFileType
+    val saveStateAndExit = surfaceState.saveStateAndExit
+    var showPenPlayground by surfaceState.showPenPlayground
+    val viewModel = surfaceState.viewModel
+    val onBookmarkClick = surfaceState.onBookmarkClick
+    val onInsertPage = surfaceState.onInsertPage
+    val onDeletePage = surfaceState.onDeletePage
+    val saveAllData = surfaceState.saveAllData
+    val currentPage = surfaceState.currentPage
+    val pendingRestorePage by surfaceState.pendingRestorePage
+    val hasReflowFile = surfaceState.hasReflowFile
+    val uiState = surfaceState.uiState
+    val reflowBookId = surfaceState.reflowBookId
+    val effectivePdfUri = surfaceState.effectivePdfUri
+    val originalFileName = surfaceState.originalFileName
+    val requestShare = surfaceState.requestShare
+    val requestSaveCopy = surfaceState.requestSaveCopy
+    val onPrintDocument = surfaceState.onPrintDocument
+    val currentBookId by surfaceState.currentBookId
+    val onNavigateBack = surfaceState.onNavigateBack
+    val isLoadingDocument by surfaceState.isLoadingDocument
+    val errorMessage by surfaceState.errorMessage
+    val pdfDocument by surfaceState.pdfDocument
+    val totalPages by surfaceState.totalPages
+    var displayMode by surfaceState.displayMode
+    var tapToNavigateEnabled by surfaceState.tapToNavigateEnabled
+    var pageTurnAnimationEnabled by surfaceState.pageTurnAnimationEnabled
+    var isScrollLocked by surfaceState.isScrollLocked
+    var rightToLeftPagination by surfaceState.rightToLeftPagination
+    var allAnnotations by surfaceState.allAnnotations
+    val virtualPages by surfaceState.virtualPages
+    var showAllTextHighlights by surfaceState.showAllTextHighlights
+    val undoStack = surfaceState.undoStack
+    val redoStack = surfaceState.redoStack
+    val isMusicianMode by surfaceState.isMusicianMode
+    val systemUiMode by surfaceState.systemUiMode
+    val pageScrub = surfaceState.pageScrub
+    var showThemePanel by surfaceState.showThemePanel
+    var showVisualOptionsSheet by surfaceState.showVisualOptionsSheet
+    var showBrightnessSheet by surfaceState.showBrightnessSheet
+    var showScreenOrientationSheet by surfaceState.showScreenOrientationSheet
+    var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
+    var showTtsReplacementsSheet by surfaceState.showTtsReplacementsSheet
+    var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
+    var showAiHubSheet by surfaceState.showAiHubSheet
+    var showNewTabSheet by surfaceState.showNewTabSheet
+    var showFileInfoDialog by surfaceState.showFileInfoDialog
+    var showCustomizeToolsSheet by surfaceState.showCustomizeToolsSheet
+    var showBars by surfaceState.showBars
+    var isHighlightingLoading by surfaceState.isHighlightingLoading
+    var isAutoPagingForTts by surfaceState.isAutoPagingForTts
+    var isKeepScreenOn by surfaceState.isKeepScreenOn
+    val isBookmarked = surfaceState.isBookmarked
+    val isReflowingThisBook = surfaceState.isReflowingThisBook
+    val isPrintBlockedForPasswordProtectedPdf by surfaceState.isPrintBlockedForPasswordProtectedPdf
+    val initialScrollDone by surfaceState.initialScrollDone
+    val tabStateMap = surfaceState.tabStateMap
+    val reflowProgressValue = surfaceState.reflowProgressValue
+    val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
+    val showBanner = surfaceState.showBanner
+
     val showPdfThemePanel = { if (ownsPaneGlobals) showThemePanel = true }
     val showPdfDictionarySettings = { if (ownsPaneGlobals) showDictionarySettingsSheet = true }
     val togglePdfScrollLock = {
@@ -6944,7 +7010,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         onShowCustomizeTools = { if (ownsPaneGlobals) showCustomizeToolsSheet = true },
         onShowVisualOptions = { if (ownsPaneGlobals) showVisualOptionsSheet = true },
         onShowScreenOrientation = { if (ownsPaneGlobals) showScreenOrientationSheet = true },
-        isTtsPlayingOrLoading = isPdfTtsPlayingOrLoading,
+        isTtsPlayingOrLoading = isTtsPlayingOrLoading,
         showAllTextHighlights = showAllTextHighlights,
         isHighlightingLoading = isHighlightingLoading,
         onShowSlider = showPdfSlider,
@@ -7063,6 +7129,27 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         isReflowingThisBook = isReflowingThisBook,
         reflowProgressValue = reflowProgressValue
     )
+}
+
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfSearchPanels(
+    surfaceState: PdfViewerSurfaceState,
+    topInset: State<Dp>,
+    bottomInset: Dp,
+) {
+    val searchState = surfaceState.searchState
+    val context = surfaceState.context
+    val coroutineScope = surfaceState.coroutineScope
+    val keyboardController = surfaceState.keyboardController
+    val currentBookId by surfaceState.currentBookId
+    val pdfTextRepository = surfaceState.pdfTextRepository
+    var searchHighlightMode by surfaceState.searchHighlightMode
+    val isBackgroundIndexing by surfaceState.isBackgroundIndexing
+    val backgroundIndexingProgress by surfaceState.backgroundIndexingProgress
+    val smartSearchResult by surfaceState.smartSearchResult
+    val currentPdfSearchResult by surfaceState.currentPdfSearchResult
+    val navigateToPdfSearchResult = surfaceState.navigateToPdfSearchResult
 
     // Search Results Panel
     AnimatedVisibility(
@@ -7136,7 +7223,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         exit = slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200)),
         modifier = Modifier
             .align(Alignment.BottomCenter)
-            .padding(bottom = 24.dp + if (systemUiMode == SystemUiMode.DEFAULT || (systemUiMode == SystemUiMode.SYNC && showBottomBar)) with(density) { navBarHeight.toDp() } else 0.dp)
+            .padding(bottom = 24.dp + bottomInset)
     ) {
         val currentResult = currentPdfSearchResult
         val searchData = smartSearchResult
@@ -7249,19 +7336,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             isNextEnabled = isNextEnabled
         )
     }
-
-    PdfJumpHistoryBar(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = pdfBottomChromePadding),
-        showStandardBars = showBottomBar,
-        searchStateActive = searchState.isSearchActive,
-        backPage = jumpBackPage,
-        forwardPage = jumpForwardPage,
-        onBack = { surfaceState.stepJumpHistory(PdfJumpStep.BACK) },
-        onForward = { surfaceState.stepJumpHistory(PdfJumpStep.FORWARD) },
-        onClear = { jumpHistory.clear() }
-    )
 }
 
 @Composable
