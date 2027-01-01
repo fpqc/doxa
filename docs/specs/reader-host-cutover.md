@@ -1,6 +1,6 @@
 # Three-host cutover plan
 
-At `12413ea2`, the three files total 10,188 lines, down from 12,703 at `6371ead1`. The remaining problem is who can change a book, a viewport or a playback session. MainViewModel still has 84 direct `_internalState.update` sites, EpubReaderScreen has 38 `LaunchedEffect` sites and TtsPlaybackManager has 30 `_ttsState.update` sites. Those are search counts. Several sites can implement one transition.
+At `12413ea2`, the three files total 10,188 lines, down from 12,703 at `6371ead1`. The remaining problem is who can change a book, a viewport or a playback session. At that revision MainViewModel had 84 direct `_internalState.update` sites, EpubReaderScreen had 38 `LaunchedEffect` sites and TtsPlaybackManager had 30 `_ttsState.update` sites. Those are search counts. Several sites can implement one transition.
 
 ## Where decisions should live
 
@@ -62,6 +62,15 @@ A track is complete when its owner can reject a stale result, perform the transi
 | Book | `EpubBookPosition`, `AnnotationSession` and `EpubSpeechFollow` | Keep source coordinates across reflow. Manual browsing can detach speech follow without moving the playback cursor. |
 | Layout | `EpubLayoutSession`, `EpubBookmarkIndex`, `EpubBookJumps` and `ManualPageTurns` | Cancel superseded moves and release interrupted holds. Resolve the landing against the active layout. A page count alone cannot identify a layout. |
 | Playback | `TtsPlaybackManager`, `DeviceSpeechPlayback`, `GeneratedSpeechPlaylist` and `GeneratedSpeechSynthesis` | The session owns command identity. Device callbacks and generated work must still belong to the active session before advancing it. |
+
+### Reader controls and document changes
+
+- A cover tap resumes the book. A search hit uses the same location check and waits for the saved position so Back can return to it. Both lose authority when a later request wins.
+- `EpubPageTracking` captures the last durable locator when switching tabs during restoration. An explicit exit can use a reflow anchor. Only a settled final count can establish the last page.
+- `EpubBookmarkPlacement` binds the ribbon and toolbar to the same index. A vertical tap captures its location before the asynchronous CFI lookup. `EpubSpeechStarts` likewise fixes the selected passage before requesting permission.
+- `ReaderAutoScrollSession` owns the resume deadline. Closing or manually pausing the controls cancels it. Speed preferences may be global or per book. `ReaderDefinition` discards late responses when the reader dismisses a lookup.
+- Each PDF pane keeps the two dock bounds separately. `PdfViewerTextBoxSurfaceState` sends a list edit’s cursor to the selected box. Only the matching acknowledgement consumes the request.
+- `PdfDocumentSaves` keeps the writer and snapshot together through a rich-text flush. A previous document’s save may finish after a tab switch. It must still write to the original book.
 
 ### Audit and validation
 
