@@ -188,6 +188,26 @@ class PdfiumAnnotationExporterTest {
     }
 
     @Test
+    fun inkAppearanceAndHighlightRespectFractionalAndNegativePageOrigins() {
+        val ink = PdfAnnotation(
+            type = AnnotationType.INK, inkType = InkType.PEN, pageIndex = 0,
+            points = listOf(PdfPoint(.25f, .75f), PdfPoint(.5f, .5f)),
+            color = Color.Red, strokeWidth = .01f, id = "ink",
+        )
+        val mark = PdfUserHighlight(pageIndex = 0, bounds = listOf(RectF(-8.5f, 80.25f, 21.5f, 40.25f)),
+            color = PdfHighlightColor.YELLOW, text = "Mark", range = 0 to 4)
+        val payload = PdfiumAnnotationExporter.buildPayload(
+            inkAnnotations = mapOf(0 to listOf(ink)),
+            highlights = listOf(mark),
+            pageSizes = listOf(PdfiumPageSize(200f, 100f, 90, -18.5f, 20.25f)),
+        )
+        val appearance = payload.inkAppearances.single()
+        assertTrue(appearance, appearance.contains("56.5 70.25 m"))
+        assertTrue(appearance, appearance.contains("31.5 120.25 l"))
+        assertArrayEquals(floatArrayOf(.1f, .1f, .3f, .4f), payload.highlightRects, .0001f)
+    }
+
+    @Test
     fun `buildPayload maps ink appearance through the rotation-aware page transform`() {
         fun ink(pageIndex: Int, id: String) = PdfAnnotation(
             type = AnnotationType.INK,

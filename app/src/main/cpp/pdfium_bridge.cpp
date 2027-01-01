@@ -104,6 +104,7 @@ typedef int (*FPDFImageObj_SetMatrix_t)(void* image_object, double a, double b, 
 typedef int (*FPDFImageObj_GetMatrix_t)(void* image_object, double* a, double* b, double* c, double* d, double* e, double* f);
 typedef int (*FPDFImageObj_SetBitmap_t)(void** pages, int nCount, void* image_object, void* bitmap);
 typedef int (*FPDFPage_GetMediaBox_t)(void* page, float* left, float* bottom, float* right, float* top);
+typedef int (*FPDF_GetPageBoundingBox_t)(void* page, FS_RECTF_BRIDGE* box);
 typedef int (*FPDFPage_GetCropBox_t)(void* page, float* left, float* bottom, float* right, float* top);
 
 struct FsMatrixBridge {
@@ -185,6 +186,7 @@ static FPDFImageObj_GetMatrix_t get_image_matrix_func = nullptr;
 static FPDFPageObj_GetMatrix_t get_page_obj_matrix_func = nullptr;
 static FPDFImageObj_SetBitmap_t set_image_bitmap_func = nullptr;
 static FPDFPage_GetMediaBox_t get_page_mediabox_func = nullptr;
+static FPDF_GetPageBoundingBox_t get_page_bounds_func = nullptr;
 static FPDFPage_GetCropBox_t get_page_cropbox_func = nullptr;
 static FPDFPageObj_Transform_t transform_page_object_func = nullptr;
 static FPDFPageObj_Destroy_t destroy_page_object_func = nullptr;
@@ -244,6 +246,7 @@ static bool init_pdfium() {
     get_page_obj_matrix_func = (FPDFPageObj_GetMatrix_t) dlsym(pdfium_handle, "FPDFPageObj_GetMatrix");
     set_image_bitmap_func = (FPDFImageObj_SetBitmap_t)    dlsym(pdfium_handle, "FPDFImageObj_SetBitmap");
     get_page_mediabox_func = (FPDFPage_GetMediaBox_t) dlsym(pdfium_handle, "FPDFPage_GetMediaBox");
+    get_page_bounds_func = (FPDF_GetPageBoundingBox_t) dlsym(pdfium_handle, "FPDF_GetPageBoundingBox");
     get_page_cropbox_func = (FPDFPage_GetCropBox_t) dlsym(pdfium_handle, "FPDFPage_GetCropBox");
     LOGG(
         "pdfium.symbols SetMatrix=%p GetMatrix=%p PageObjGetMatrix=%p GetMediaBox=%p GetCropBox=%p GetRotation=%p",
@@ -761,7 +764,16 @@ static bool normalize_rotation_degrees(int rotation_degrees, int* out) {
     return true;
 }
 
-// display → mediabox (y-up). display sizes already include page rotation.
+// PDFium resolves inherited boxes and the intersection of MediaBox and CropBox.
+// The lower-left offset is in unrotated PDF points, even when /Rotate swaps the axes.
+static bool visible_page_bounds(void* page, FS_RECTF_BRIDGE& bounds) {
+    return get_page_bounds_func && get_page_bounds_func(page, &bounds) &&
+           std::isfinite(bounds.left) && std::isfinite(bounds.bottom) &&
+           std::isfinite(bounds.right) && std::isfinite(bounds.top) &&
+           bounds.right > bounds.left && bounds.top > bounds.bottom;
+}
+
+// Display to unrotated visible-box coordinates (y-up), relative to its lower left.
 static bool display_point_to_mediabox(
         float x_norm,
         float y_norm,
@@ -858,15 +870,13 @@ static FS_RECTF_BRIDGE make_pdf_rect(float left, float top, float right, float b
 static FS_RECTF_BRIDGE make_pdf_comment_rect(
         float anchorRight,
         float anchorTop,
-        float pageWidth,
-        float pageHeight,
-        int commentIndex) {
-    float iconSize = std::min(18.0f, std::max(10.0f, pageWidth * 0.03f));
-    float left = std::min(std::max(anchorRight + 2.0f, 0.0f), std::max(0.0f, pageWidth - iconSize));
-    float top = anchorTop - static_cast<float>(commentIndex) * (iconSize + 2.0f);
-    if (top > pageHeight) top = pageHeight;
-    if (top - iconSize < 0.0f) top = std::min(pageHeight, iconSize);
-    return make_pdf_rect(left, top, left + iconSize, top - iconSize, 0.0f);
+        const FS_RECTF_BRIDGE& box) {
+    const float width = box.right - box.left;
+    const float height = box.top - box.bottom;
+    const float icon = std::min({width, height, 18.0f, std::max(10.0f, width * 0.03f)});
+    const float left = std::max(box.left, std::min(anchorRight + 2.0f, box.right - icon));
+    const float top = std::min(box.top, std::max(anchorTop, box.bottom + icon));
+    return make_pdf_rect(left, top, left + icon, top - icon, 0.0f);
 }
 
 static float get_page_width_bridge(void* page) {
@@ -925,8 +935,8 @@ static bool insert_page_object_or_destroy(void* page, void* object) {
 // the export bridge maps them into page space. Kotlin needs the very same page size and
 // rotation to build the matching /AP appearance stream, so it reads them from the same
 // document here instead of trusting PdfRenderer's page dimensions.
-// Returns [width, height, rotationDegrees] per page, or null when unavailable.
-extern "C" JNIEXPORT jintArray JNICALL
+// Returns [width, height, rotationDegrees, left, bottom] per page, or null when unavailable.
+extern "C" JNIEXPORT jfloatArray JNICALL
 Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_readPageGeometry(
         JNIEnv *env,
         jclass clazz,
@@ -951,8 +961,8 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_readPageGeometry(
     }
 
     const int pageCount = std::max(0, get_page_count_func(document));
-    std::vector<jint> geometry;
-    geometry.reserve(static_cast<size_t>(pageCount) * 3);
+    std::vector<jfloat> geometry;
+    geometry.reserve(static_cast<size_t>(pageCount) * 5);
     for (int pageIndex = 0; pageIndex < pageCount; pageIndex++) {
         void* page = load_page_func(document, pageIndex);
         // Never shift subsequent page indices when a page cannot be loaded.
@@ -960,17 +970,25 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_readPageGeometry(
             close_document_func(document);
             return nullptr;
         }
-        geometry.push_back(static_cast<jint>(std::lround(get_page_width_bridge(page))));
-        geometry.push_back(static_cast<jint>(std::lround(get_page_height_bridge(page))));
-        geometry.push_back(static_cast<jint>(page_rotation_degrees(page)));
+        FS_RECTF_BRIDGE bounds{};
+        const float width = get_page_width_bridge(page);
+        const float height = get_page_height_bridge(page);
+        if (!visible_page_bounds(page, bounds) || !std::isfinite(width) || !std::isfinite(height) ||
+            width <= 0 || height <= 0) {
+            close_page_func(page);
+            close_document_func(document);
+            return nullptr;
+        }
+        geometry.insert(geometry.end(), {width, height, static_cast<float>(page_rotation_degrees(page)),
+                                         bounds.left, bounds.bottom});
         close_page_func(page);
     }
     close_document_func(document);
 
     if (geometry.empty()) return nullptr;
-    jintArray result = env->NewIntArray(static_cast<jsize>(geometry.size()));
+    jfloatArray result = env->NewFloatArray(static_cast<jsize>(geometry.size()));
     if (!result) return nullptr;
-    env->SetIntArrayRegion(
+    env->SetFloatArrayRegion(
             result, 0, static_cast<jsize>(geometry.size()), geometry.data());
     return result;
 }
@@ -1155,7 +1173,8 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
 
         float pageWidth = get_page_width_bridge(page);
         float pageHeight = get_page_height_bridge(page);
-        if (pageWidth <= 0.0f || pageHeight <= 0.0f) {
+        FS_RECTF_BRIDGE bounds{};
+        if (pageWidth <= 0.0f || pageHeight <= 0.0f || !visible_page_bounds(page, bounds)) {
             close_page_func(page);
             hadFailure = true;
             continue;
@@ -1191,6 +1210,8 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
                 hadFailure = true;
                 break;
             }
+            x += bounds.left;
+            y += bounds.bottom;
             points.push_back(FS_POINTF_BRIDGE{x, y});
             if (j == 0) {
                 minX = maxX = x;
@@ -1260,7 +1281,8 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
 
         float pageWidth = get_page_width_bridge(page);
         float pageHeight = get_page_height_bridge(page);
-        if (pageWidth <= 0.0f || pageHeight <= 0.0f) {
+        FS_RECTF_BRIDGE bounds{};
+        if (pageWidth <= 0.0f || pageHeight <= 0.0f || !visible_page_bounds(page, bounds)) {
             close_page_func(page);
             hadFailure = true;
             continue;
@@ -1296,6 +1318,8 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
                         mappedAll = false;
                         break;
                     }
+                    cornersX[corner] += bounds.left;
+                    cornersY[corner] += bounds.bottom;
                     corner++;
                 }
                 if (!mappedAll) break;
@@ -1386,13 +1410,7 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
             }
             commentAnnots[static_cast<size_t>(commentIndex)] = commentAnnot;
 
-            FS_RECTF_BRIDGE commentRect = make_pdf_comment_rect(
-                    unionRight,
-                    unionTop,
-                    pageWidth,
-                    pageHeight,
-                    0
-            );
+            FS_RECTF_BRIDGE commentRect = make_pdf_comment_rect(unionRight, unionTop, bounds);
             set_annot_rect_func(commentAnnot, &commentRect);
             set_annot_color_func(commentAnnot, kAnnotColor, r, g, b, 255);
             if (set_annot_flags_func) set_annot_flags_func(commentAnnot, kAnnotFlagPrint);
@@ -1476,7 +1494,8 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
 
         float pageWidth = get_page_width_bridge(page);
         float pageHeight = get_page_height_bridge(page);
-        if (pageWidth <= 0.0f || pageHeight <= 0.0f) {
+        FS_RECTF_BRIDGE bounds{};
+        if (pageWidth <= 0.0f || pageHeight <= 0.0f || !visible_page_bounds(page, bounds)) {
             LOGG("raster.page=%d invalid display size %.2fx%.2f", pageIndex, pageWidth, pageHeight);
             close_page_func(page);
             hadFailure = true;
@@ -1521,6 +1540,8 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
             hadFailure = true;
             continue;
         }
+        matrix.e += bounds.left;
+        matrix.f += bounds.bottom;
         // Unit-square corners → mediabox: (0,0) bottom-left of image, (0,1) top-left of image.
         const double corner00X = matrix.e;
         const double corner00Y = matrix.f;

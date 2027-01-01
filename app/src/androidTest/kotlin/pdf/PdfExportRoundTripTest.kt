@@ -9,6 +9,7 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import io.github.fpqc.doxa.pdf.data.VirtualPage
 import java.io.File
@@ -75,11 +76,16 @@ class PdfExportRoundTripTest {
 
     // A 90-degree page with an existing note from another editor. Keep the
     // cross-reference offsets byte-based by using only ASCII in this fixture.
-    private fun rotatedPage(): ByteArray {
+    private fun rotatedPage(cropped: Boolean = false): ByteArray {
+        val boxes = if (cropped) {
+            "/MediaBox [0 0 800 600] /CropBox [100.25 80.5 700.25 480.5]"
+        } else {
+            "/MediaBox [0 0 600 400]"
+        }
         val objects = listOf(
             "<< /Type /Catalog /Pages 2 0 R >>",
             "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 400] /Rotate 90 " +
+            "<< /Type /Page /Parent 2 0 R $boxes /Rotate 90 " +
                 "/Resources << >> /Contents 4 0 R /Annots [5 0 R] >>",
             "<< /Length 3 >>\nstream\nq Q\nendstream",
             "<< /Type /Annot /Subtype /Text /Rect [510 320 530 340] /Contents (Original note) >>"
@@ -138,6 +144,59 @@ class PdfExportRoundTripTest {
                     val top = rows.indexOfFirst { it > 4 }
                     check(top >= 0 && top + 14 < rows.size && rows.subList(top, top + 4).max() > 2 * rows[top + 14])
                     bitmap.recycle()
+                }
+            }
+        } finally {
+            source.delete()
+            output.delete()
+        }
+    }
+
+    @Test fun rotatedCropKeepsRawHighlightAndInkCoordinatesAndVisibleText() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val source = File.createTempFile("cropped", ".pdf", context.cacheDir)
+        val output = File.createTempFile("marked", ".pdf", context.cacheDir)
+        try {
+            val original = rotatedPage(cropped = true)
+            source.writeBytes(original)
+            val box = PdfTextBox("crop", 0, Rect(.1f, .1f, .9f, .45f),
+                "TTTT", Color.Black, Color.Transparent, .045f)
+            val mark = PdfUserHighlight(pageIndex = 0, bounds = listOf(RectF(520.25f, 240.5f, 640.25f, 120.5f)),
+                color = PdfHighlightColor.YELLOW, text = "Mark", range = 0 to 4)
+            val ink = PdfAnnotation(
+                type = AnnotationType.INK, inkType = InkType.PEN, pageIndex = 0,
+                points = listOf(PdfPoint(.25f, .75f), PdfPoint(.5f, .5f)),
+                color = Color.Red, strokeWidth = .01f, id = "ink",
+            )
+            output.outputStream().use { stream ->
+                runBlocking {
+                    PdfiumAnnotationExporter.exportAnnotatedPdf(context, Uri.fromFile(source), stream,
+                        null, mapOf(0 to listOf(ink)), textBoxes = listOf(box), highlights = listOf(mark))
+                }
+            }
+            check(source.readBytes().contentEquals(original))
+            val exported = output.readText(Charsets.ISO_8859_1)
+            fun checkCoordinates(key: String, vararg expected: Float) {
+                check(key in exported)
+                val values = exported.substringAfter(key).substringAfter('[').substringBefore(']')
+                    .trim().removePrefix("[").trim().split(Regex("""\s+""")).map { it.toFloat() }
+                check(values.size == expected.size && values.indices.all { kotlin.math.abs(values[it] - expected[it]) < .01f }) {
+                    "$key coordinates $values"
+                }
+            }
+            checkCoordinates("/QuadPoints", 520.25f, 240.5f, 640.25f, 240.5f, 520.25f, 120.5f, 640.25f, 120.5f)
+            checkCoordinates("/InkList", 550.25f, 180.5f, 400.25f, 280.5f)
+            PdfRenderer(ParcelFileDescriptor.open(output, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
+                renderer.openPage(0).use { page ->
+                    check(page.width == 400 && page.height == 600)
+                    val bitmap = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888)
+                    try {
+                        bitmap.eraseColor(android.graphics.Color.WHITE)
+                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        check((60..180).any { y -> (40..180).count { x ->
+                            android.graphics.Color.red(bitmap.getPixel(x, y)) < 128
+                        } > 4 }) { "Text moved outside the cropped viewport" }
+                    } finally { bitmap.recycle() }
                 }
             }
         } finally {

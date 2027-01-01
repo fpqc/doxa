@@ -56,7 +56,7 @@ run_tests() {
 run_tests enrollment 10 "$pkg.AdministratorDialogTest,$pkg.AdministratorStorageTest,$pkg.ReaderCredentialsStorageTest,$vault,$pkg.CloudVaultStorageTest#oneTimeKeyLoginDoesNotSaveOrModifyTheSetupKey,$pkg.CloudStageFourTest#transferSheet,$pkg.CloudLibraryPreviewTest#refreshKeepsOnlyPreviouslyVisibleIcons,$pkg.CloudLibraryPreviewTest#reconnectKeepsCloudActionsInPlace" false
 run_tests reader 7 "$pkg.paginatedreader.EpubOverviewPagerTest#countingKeepsTheReservedEdgeOnThePaper,$pkg.paginatedreader.EpubOverviewPagerTest#countingSlidesTheTrackAndKeepsTheStatusInsetCovered,$pkg.paginatedreader.EpubOverviewPagerTest#countingUsesOnlyTheSliderMarkerSpace,$pkg.paginatedreader.EpubOverviewPagerTest#captionClearsControlsWithAndWithoutBottomToolbar,$pkg.paginatedreader.EpubOverviewPagerTest#readoutCyclesAcrossTheEntireStripIncludingWhenHidden,$pkg.paginatedreader.EpubOverviewPagerTest#readoutSharesThePageTransform,$pkg.paginatedreader.EpubOverviewPagerTest#gutterOnlyHandlesStationaryReadingTaps" false
 run_tests mobi 2 "$pkg.MobiImportTest" false
-run_tests pdf 5 "$pkg.pdf.PdfiumReaderIntegrationTest,$pkg.pdf.PdfExportRoundTripTest,$pkg.pdf.PdfOverlayInsetsTest" false
+run_tests pdf 6 "$pkg.pdf.PdfiumReaderIntegrationTest,$pkg.pdf.PdfExportRoundTripTest,$pkg.pdf.PdfOverlayInsetsTest" false
 # Configure a screen lock only on this throwaway AVD. Never capture its value in reports.
 pin=$(shuf -i 10000000-99999999 -n 1)
 device shell locksettings set-pin --user 0 "$pin" | grep -iq 'set to'

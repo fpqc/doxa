@@ -48,11 +48,11 @@ object NativePdfiumBridge {
 
 
     /**
-     * Per-page `[widthPx, heightPx, rotationDegrees]` from the source document, or null.
+     * Per-page `[widthPt, heightPt, rotationDegrees, leftPt, bottomPt]` from the source document, or null.
      * Width/height are the rotated display sizes (page `/Rotate` applied) that the export
      * bridge also uses to map ink strokes, so /AP geometry can match /InkList.
      */
-    @JvmStatic external fun readPageGeometry(sourcePath: String): IntArray?
+    @JvmStatic external fun readPageGeometry(sourcePath: String): FloatArray?
 
     @JvmStatic external fun exportAnnotatedPdf(
         sourcePath: String,

@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.text.Layout
@@ -133,9 +132,13 @@ internal object PdfiumAnnotationExporter {
                     FileOutputStream(sourceFile).use { output -> input.copyTo(output) }
                 } ?: throw IOException("Unable to open source PDF for PDFium export.")
 
-                val originalSizes = runCatching { readPdfPageSizes(sourceFile) }
-                    .onFailure { Timber.tag(EXPORT_GEOM_TAG).w(it, "Unable to read page sizes for text raster export.") }
-                    .getOrDefault(emptyList())
+                if (virtualPages.isNullOrEmpty() && inkAnnotations.isEmpty() && highlights.isNullOrEmpty() &&
+                    textBoxes.isNullOrEmpty() && richTextPageLayouts.isNullOrEmpty()
+                ) {
+                    FileInputStream(sourceFile).use { it.copyTo(destStream) }
+                    return@withContext
+                }
+                val originalSizes = readPdfPageSizes(sourceFile)
                 // All overlays already use display indices. Insert virtual blanks
                 // in the private export document before applying any annotations.
                 val blanks = mutableListOf<Int>()
@@ -291,7 +294,7 @@ internal object PdfiumAnnotationExporter {
         val inkItems = exportPayload.inkAnnotations
         val inkPointsForExport = inkItems.map { annotation ->
             val pageSize = pageSizeFor(pageSizes, annotation.pageIndex)
-            annotation.pdfInkAppearancePoints(pageSize.width.toFloat(), pageSize.height.toFloat())
+            annotation.pdfInkAppearancePoints(pageSize.width, pageSize.height)
         }
 
         val inkPageIndices = IntArray(inkItems.size)
@@ -309,8 +312,7 @@ internal object PdfiumAnnotationExporter {
         inkItems.forEachIndexed { index, annotation ->
             val points = inkPointsForExport[index]
             val pageSize = pageSizeFor(pageSizes, annotation.pageIndex)
-            val pageWidth = pageSize.width.toFloat()
-            val pageHeight = pageSize.height.toFloat()
+            val pageWidth = pageSize.width
             inkPageIndices[index] = annotation.pageIndex
             inkTypes[index] = annotation.tool.toAndroidInkTypeOrdinal()
             val inkColorArgb = sharedPdfInkExportColorArgb(annotation.tool, annotation.colorArgb)
@@ -331,11 +333,7 @@ internal object PdfiumAnnotationExporter {
             // display→page-space transform; the appearance must use that same transform,
             // not a rotation-blind x*W,(1-y)*H, or rotated pages export offset strokes.
             inkAppearances[index] = sharedPdfInkAppearanceContent(
-                pagePoints = points.toMediaboxPagePoints(
-                    displayWidth = pageWidth,
-                    displayHeight = pageHeight,
-                    rotationDegrees = pageSize.rotationDegrees,
-                ),
+                pagePoints = points.toMediaboxPagePoints(pageSize),
                 strokeWidthPdfUnits = sharedPdfInkStrokeWidthPdfUnits(annotation.strokeWidth, pageWidth),
                 colorArgb = inkColorArgb,
             )
@@ -534,12 +532,12 @@ internal object PdfiumAnnotationExporter {
     }
 
     private fun RectF.toNormalizedPdfPageBounds(pageSize: PdfiumPageSize): PdfPageBounds? {
-        val pageWidth = pageSize.width.takeIf { it > 0 }?.toFloat() ?: return null
-        val pageHeight = pageSize.height.takeIf { it > 0 }?.toFloat() ?: return null
-        val pdfLeft = minOf(left, right)
-        val pdfRight = maxOf(left, right)
-        val pdfTop = maxOf(top, bottom)
-        val pdfBottom = minOf(top, bottom)
+        val pageWidth = pageSize.width.takeIf { it > 0 } ?: return null
+        val pageHeight = pageSize.height.takeIf { it > 0 } ?: return null
+        val pdfLeft = minOf(left, right) - pageSize.left
+        val pdfRight = maxOf(left, right) - pageSize.left
+        val pdfTop = maxOf(top, bottom) - pageSize.bottom
+        val pdfBottom = minOf(top, bottom) - pageSize.bottom
         if (pdfRight <= pdfLeft || pdfTop <= pdfBottom) return null
 
         // Highlight rectangles are in PDF points (y up). Invert the native
@@ -922,66 +920,36 @@ internal object PdfiumAnnotationExporter {
         }
 
     private suspend fun readPdfPageSizes(sourceFile: File): List<PdfiumPageSize> {
-        // PDFium is the authority: the native bridge maps ink strokes with these exact
-        // rotated sizes and rotations, so /AP geometry built from them stays aligned.
-        val pdfiumSizes = withExportRuntime(sourceFile) {
-            readPdfiumPageGeometry(sourceFile.absolutePath)
+        // PdfRenderer supplies display sizes but no page origin or rotation. Guessing
+        // those can silently shift every annotation on a cropped or rotated page.
+        val flat = withExportRuntime(sourceFile) {
+            if (NativePdfiumBridge.ensureLoaded()) NativePdfiumBridge.readPageGeometry(sourceFile.absolutePath) else null
         }
-        if (!pdfiumSizes.isNullOrEmpty()) return pdfiumSizes
-        return readPdfRendererPageSizes(sourceFile)
-    }
-
-    private fun readPdfiumPageGeometry(sourcePath: String): List<PdfiumPageSize>? {
-        if (!NativePdfiumBridge.ensureLoaded()) return null
-        val flat = runCatching { NativePdfiumBridge.readPageGeometry(sourcePath) }
-            .onFailure { Timber.tag(EXPORT_GEOM_TAG).w(it, "Unable to read PDFium page geometry.") }
-            .getOrNull()
-            ?: return null
-        if (flat.size < 3) return null
-        return List(flat.size / 3) { index ->
-            val size = PdfiumPageSize(
-                width = flat[index * 3],
-                height = flat[index * 3 + 1],
-                rotationDegrees = flat[index * 3 + 2],
+        if (flat == null || flat.isEmpty() || flat.size % 5 != 0) {
+            throw IOException("Unable to position annotations on this PDF. The original is unchanged.")
+        }
+        return List(flat.size / 5) { index ->
+            val offset = index * 5
+            PdfiumPageSize(
+                width = flat[offset],
+                height = flat[offset + 1],
+                rotationDegrees = flat[offset + 2].toInt(),
+                left = flat[offset + 3],
+                bottom = flat[offset + 4],
             )
-            Timber.tag(EXPORT_GEOM_TAG).d(
-                "pageSize page=$index ${size.width}x${size.height} rotate=${size.rotationDegrees}",
-            )
-            size
         }
     }
 
-    private fun readPdfRendererPageSizes(sourceFile: File): List<PdfiumPageSize> {
-        return ParcelFileDescriptor.open(sourceFile, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-            PdfRenderer(descriptor).use { renderer ->
-                List(renderer.pageCount) { index ->
-                    val page = renderer.openPage(index)
-                    try {
-                        // PdfRenderer applies page /Rotate; width/height are display-space.
-                        val size = PdfiumPageSize(page.width, page.height)
-                        Timber.tag(EXPORT_GEOM_TAG).d("pageSize page=$index ${size.width}x${size.height}")
-                        size
-                    } finally {
-                        page.close()
-                    }
-                }
-            }
+    private fun List<PdfPagePoint>.toMediaboxPagePoints(page: PdfiumPageSize): List<PdfPagePoint> =
+        mapNotNull { point ->
+            sharedPdfDisplayPointToMediabox(
+                xNorm = point.x,
+                yNorm = point.y,
+                displayWidth = page.width,
+                displayHeight = page.height,
+                rotationDegrees = page.rotationDegrees,
+            )?.let { (x, y) -> PdfPagePoint(x + page.left, y + page.bottom) }
         }
-    }
-
-    private fun List<PdfPagePoint>.toMediaboxPagePoints(
-        displayWidth: Float,
-        displayHeight: Float,
-        rotationDegrees: Int,
-    ): List<PdfPagePoint> = mapNotNull { point ->
-        sharedPdfDisplayPointToMediabox(
-            xNorm = point.x,
-            yNorm = point.y,
-            displayWidth = displayWidth,
-            displayHeight = displayHeight,
-            rotationDegrees = rotationDegrees,
-        )?.let { (x, y) -> PdfPagePoint(x, y) }
-    }
 
     private fun pageSizeFor(pageSizes: List<PdfiumPageSize>, pageIndex: Int): PdfiumPageSize =
         pageSizes.getOrNull(pageIndex) ?: PdfiumPageSize.Default
@@ -1093,13 +1061,19 @@ internal data class PdfiumRasterOverlay(
 )
 
 internal data class PdfiumPageSize(
-    val width: Int,
-    val height: Int,
+    val width: Float,
+    val height: Float,
     /** Clockwise page rotation (0/90/180/270) applied to the display size. */
-    val rotationDegrees: Int = 0
+    val rotationDegrees: Int = 0,
+    /** Unrotated lower-left corner of the visible page in PDF points. */
+    val left: Float = 0f,
+    val bottom: Float = 0f,
 ) {
+    constructor(width: Int, height: Int, rotationDegrees: Int = 0) :
+        this(width.toFloat(), height.toFloat(), rotationDegrees)
+
     val aspect: Float
-        get() = if (width > 0 && height > 0) width.toFloat() / height.toFloat() else Default.aspect
+        get() = if (width > 0 && height > 0) width / height else Default.aspect
 
     companion object {
         val Default = PdfiumPageSize(612, 792)
