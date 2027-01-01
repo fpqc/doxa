@@ -3156,7 +3156,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         if (_internalState.value.libraryState.searchInsideFiles) {
             val entry = GlobalSearchSession.Entry(
                 bookId,
-                "$fileSize:$fileContentModifiedTimestamp",
+                GlobalSearchIndexer.contentHashFor(type, fileSize, fileContentModifiedTimestamp),
             )
             // Without this every open re-enqueues the same hash: the worker
             // runs only to discover the payload is already current.
@@ -4599,7 +4599,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun globalSearchEntries(books: List<RecentFileItem>): List<GlobalSearchSession.Entry> =
-        books.map { GlobalSearchSession.Entry(it.bookId, "${it.fileSize}:${it.fileContentModifiedTimestamp}") }
+        books.map { GlobalSearchSession.Entry(it.bookId, GlobalSearchIndexer.contentHashFor(it.type, it.fileSize, it.fileContentModifiedTimestamp)) }
 
     /**
      * Library "search inside files" toggle. Enabling persists the choice and
@@ -4650,7 +4650,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 SharedGlobalSearchPolicy.isContentSearchable(it.type)
             }
             val signature = items
-                .map { "${it.bookId}:${it.fileSize}:${it.fileContentModifiedTimestamp}" }
+                .map { "${it.bookId}:${GlobalSearchIndexer.contentHashFor(it.type, it.fileSize, it.fileContentModifiedTimestamp)}" }
                 .sorted()
                 .joinToString("\n")
             if (!force && signature == globalSearchLibrarySignature) return@launch

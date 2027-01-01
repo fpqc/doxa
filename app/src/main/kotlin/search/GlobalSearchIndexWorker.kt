@@ -80,7 +80,7 @@ class GlobalSearchIndexWorker(
         val coordinator = SharedGlobalSearchCoordinator(
             GlobalSearchFileStorage.fromFilesDir(applicationContext.filesDir)
         )
-        return when (indexBook(coordinator, bookId, uriString, type, displayName, contentHash)) {
+        return when (indexBook(coordinator, bookId, uriString, type, displayName, GlobalSearchIndexer.versionedHash(type, contentHash))) {
             IndexOutcome.SUCCESS -> Result.success()
             IndexOutcome.RETRY -> Result.retry()
             IndexOutcome.FAILURE -> Result.failure()
@@ -105,7 +105,7 @@ class GlobalSearchIndexWorker(
         for (bookId in bookIds) {
             if (isStopped) return Result.retry()
             val book = books[bookId] ?: continue
-            val contentHash = "${book.fileSize}:${book.fileContentModifiedTimestamp}"
+            val contentHash = GlobalSearchIndexer.contentHashFor(book.type, book.fileSize, book.fileContentModifiedTimestamp)
             when (
                 indexBook(
                     coordinator = coordinator,
@@ -160,6 +160,8 @@ class GlobalSearchIndexWorker(
             GlobalSearchLog.w { "failure: file vanished bookId=$bookId uri=$uriString" }
             coordinator.removeBook(bookId)
             return IndexOutcome.FAILURE
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: IOException) {
             GlobalSearchLog.w { "retry: transient IO bookId=$bookId cause=${e.brief()}" }
             return IndexOutcome.RETRY
@@ -305,7 +307,6 @@ class GlobalSearchIndexWorker(
     /** Native Pdfium text pages only. No bitmap render, no OCR model. */
     private suspend fun extractPdfNativePages(uri: Uri): List<SharedSearchChunk> {
         val context = applicationContext
-        val pages = mutableListOf<String>()
         GlobalSearchLog.d { "pdf-parse start uri=$uri" }
         val pfd = context.contentResolver.openFileDescriptor(uri, "r")
             ?: throw FileNotFoundException("Cannot open $uri")
@@ -316,11 +317,10 @@ class GlobalSearchIndexWorker(
             try {
                 val count = PdfiumEngineProvider.withPdfiumBackground { doc.getPageCount() }
                 GlobalSearchLog.d { "pdf-parse open pages=$count uri=$uri" }
-                var blank = 0
-                for (pageIndex in 0 until count) {
-                    if (isStopped) break
+                return SharedSearchChunkIndexer.fromPdfPages(count) { pageIndex ->
+                    if (isStopped) return emptyList()
                     try {
-                        val pageText = PdfiumEngineProvider.withPdfiumBackground {
+                        PdfiumEngineProvider.withPdfiumBackground {
                             doc.openPage(pageIndex)?.use { page ->
                                 page.openTextPage().use { textPage ->
                                     val chars = textPage.textPageCountChars()
@@ -332,22 +332,16 @@ class GlobalSearchIndexWorker(
                                 }
                             }
                         }
-                        if (pageText.isNullOrEmpty()) {
-                            blank++
-                        } else {
-                            pages += pageText
-                        }
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         GlobalSearchLog.w { "pdf page error p=$pageIndex cause=${e.brief()}" }
+                        null
                     }
                 }
-                GlobalSearchLog.d { "pdf-parse done pages=$count withText=${pages.size} blank=$blank" }
             } finally {
                 withContext(NonCancellable) { PdfiumEngineProvider.withPdfium { doc.close() } }
             }
         }
-        return SharedSearchChunkIndexer.fromPdfPageTexts(pages)
     }
 
     private suspend fun extractPptxSlides(uri: Uri): List<SharedSearchChunk> =
@@ -387,7 +381,7 @@ data class GlobalSearchIndexRequest(
 
 /**
  * Scheduler seam for [GlobalSearchIndexWorker]. Callers pass library books;
- * hashing is `size:mtime` (sha256 would require reading every file on every
+ * hashing uses the format revision and `size:mtime` (sha256 would require reading every file on every
  * scan; the worker re-checks freshness via [SharedGlobalSearchCoordinator]).
  */
 object GlobalSearchIndexer {
@@ -398,7 +392,15 @@ object GlobalSearchIndexer {
     fun workName(bookId: String): String = "$WORK_PREFIX$bookId"
 
     fun contentHashFor(book: BookItem): String =
-        "${book.fileSize}:${book.fileContentModifiedTimestamp}"
+        contentHashFor(book.type, book.fileSize, book.fileContentModifiedTimestamp)
+
+    fun contentHashFor(type: FileType, fileSize: Long, fileContentModifiedTimestamp: Long): String =
+        versionedHash(type, "$fileSize:$fileContentModifiedTimestamp")
+
+    // Old PDF payloads numbered only pages with text. A single-book job queued before
+    // the update can still arrive with an unversioned hash.
+    internal fun versionedHash(type: FileType, hash: String): String =
+        if (type == FileType.PDF && !hash.startsWith("pdf2:")) "pdf2:$hash" else hash
 
     fun enqueue(
         context: Context,

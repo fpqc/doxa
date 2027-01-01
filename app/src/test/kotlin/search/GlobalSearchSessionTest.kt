@@ -1,5 +1,7 @@
 package io.github.fpqc.doxa.search
 
+import io.github.fpqc.doxa.shared.FileType
+import io.github.fpqc.doxa.shared.search.SharedSearchChunkIndexer
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchCoordinator
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchPersistedBookIndex
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchStorage
@@ -31,6 +33,29 @@ class GlobalSearchSessionTest {
         GlobalSearchSession.Entry("indexed", "10:20"),
         GlobalSearchSession.Entry("missing", "1:2"),
     )
+
+    @Test
+    fun `old PDF page numbers disappear during rebuild and other formats stay fresh`() = runTest {
+        val session = session()
+        val old = GlobalSearchSession.Entry("indexed", "10:20")
+        assertEquals(old.contentHash, GlobalSearchIndexer.contentHashFor(FileType.EPUB, 10, 20))
+        assertEquals(1, session.query(listOf(old), "harvest").size)
+
+        val hash = GlobalSearchIndexer.contentHashFor(FileType.PDF, 10, 20)
+        assertEquals(hash, GlobalSearchIndexer.versionedHash(FileType.PDF, old.contentHash))
+        assertEquals(hash, GlobalSearchIndexer.versionedHash(FileType.PDF, hash))
+        val entries = listOf(old.copy(contentHash = hash))
+        assertEquals(entries, session.syncLibrary(entries))
+        assertTrue(session.query(entries, "harvest").isEmpty())
+
+        val pages = listOf("", "preface", null, "  ", "harvest festival")
+        val chunks = SharedSearchChunkIndexer.fromPdfPages(pages.size) { pages[it] }
+        assertEquals(listOf(0, 1), chunks.map { it.chunkIndex })
+        val writer = SharedGlobalSearchCoordinator(GlobalSearchFileStorage.fromFilesDir(temp.root))
+        writer.upsertBookChunks(old.bookId, hash, chunks)
+        assertTrue(session.syncLibrary(entries).isEmpty())
+        assertEquals(4, session.query(entries, "harvest").single().hits.single().pageIndex)
+    }
 
     @Test
     fun `sync reports only books without a fresh payload`() = runTest {

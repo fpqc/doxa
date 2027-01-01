@@ -76,11 +76,15 @@ object SharedSearchChunkIndexer {
         return out
     }
 
-    /** One entry per PDF page (native text only); oversized pages split. */
-    fun fromPdfPageTexts(pages: List<String>): List<SharedSearchChunk> {
+    fun fromPdfPageTexts(pages: List<String>): List<SharedSearchChunk> =
+        fromPdfPages(pages.size) { pages[it] }
+
+    /** Read in physical page order. Empty and unreadable pages leave gaps in page numbers only. */
+    inline fun fromPdfPages(pageCount: Int, readPage: (Int) -> String?): List<SharedSearchChunk> {
         val out = mutableListOf<SharedSearchChunk>()
-        pages.forEachIndexed { pageIndex, text ->
-            if (text.isBlank()) return@forEachIndexed
+        for (pageIndex in 0 until pageCount) {
+            val text = readPage(pageIndex) ?: continue
+            if (text.isBlank()) continue
             out += SharedGlobalSearchPolicy.chunkTextForIndex(
                 pageIndex = pageIndex,
                 text = text.trim(),

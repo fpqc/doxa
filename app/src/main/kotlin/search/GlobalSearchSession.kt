@@ -62,9 +62,9 @@ class GlobalSearchSession(
                 if (rawQuery.isBlank()) return@withLock emptyList()
                 // Loads each book's payload on demand and evicts older ones, so a
                 // query over a large library cannot pin the whole index in memory.
-                val results = coordinator.searchAcrossLibrary(rawQuery, entries.map { it.bookId })
-                val wantedIds = entries.mapTo(HashSet()) { entry -> entry.bookId }
-                val visible = results.filter { it.bookId in wantedIds }
+                // Never navigate using the old page numbers while a PDF is being reindexed.
+                val freshIds = entries.mapNotNull { if (loadedHashes[it.bookId] == it.contentHash) it.bookId else null }
+                val visible = coordinator.searchAcrossLibrary(rawQuery, freshIds)
                 GlobalSearchLog.d {
                     "query raw='$rawQuery' entries=${entries.size} " +
                         "resident=${coordinator.bookCount()} " +
@@ -101,6 +101,8 @@ class GlobalSearchSession(
     private fun refreshLocked(wanted: Map<String, String>) {
         for ((bookId, hash) in wanted) {
             if (loadedHashes[bookId] != hash) {
+                val resident = coordinator.contentHashOf(bookId)
+                if (resident != null && resident != hash) coordinator.forget(bookId)
                 // A payload indexed under an older hash must not masquerade
                 // as fresh: only record when the persisted hash matches.
                 // Freshness reads the metadata sidecar, never the payload, so
