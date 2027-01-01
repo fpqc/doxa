@@ -34,7 +34,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.shared.pdf.PDF_MAX_ZOOM_SCALE
 import io.github.fpqc.doxa.shared.pdf.finitePdfZoomValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** One pane owns the rendered pose and all motion targeting it. Viewport-only
  * changes update geometry without invalidating a running gesture or animation. */
@@ -89,6 +92,46 @@ internal class PdfVerticalCamera(
     var isResizing by mutableStateOf(false)
     var highResScale by mutableFloatStateOf(1f)
     val currentScaleProvider = { cameraZoom }
+
+    /** Invalidate the outgoing decay before cancellation can run its finally block.
+     * The new input may never fling, so it must clear busy state immediately. */
+    fun takeOverFling(): Long {
+        cameraEpoch = nextPdfVerticalCameraEpoch(cameraEpoch)
+        verticalFlingJob?.cancel()
+        verticalFlingJob = null
+        clearFlingMotion()
+        return cameraEpoch
+    }
+
+    fun finishFling(epoch: Long) {
+        if (epoch == cameraEpoch) clearFlingMotion()
+    }
+
+    private fun clearFlingMotion() {
+        flingVelocity.clear()
+        isFlinging = false
+        isFastFlinging = false
+    }
+
+    fun scrollWheel(scope: CoroutineScope, scrollDeltaY: Float, scrollStepPx: Float) {
+        val minPanY = (screenHeight - footerHeightPx - totalDocHeight * cameraZoom)
+            .coerceAtMost(headerHeightPx)
+        val targetPanY = pdfTouchpadScrollTargetPanY(
+            currentPanY = cameraPanY,
+            scrollDeltaY = scrollDeltaY,
+            scrollStepPx = scrollStepPx,
+            minPanY = minPanY,
+            maxPanY = headerHeightPx,
+        )
+        if (targetPanY == cameraPanY) return
+
+        val epoch = takeOverFling()
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            panYAnimatable.stop()
+            if (cameraEpoch == epoch) panYAnimatable.snapTo(targetPanY)
+        }
+        commitRenderedCamera(cameraZoom, cameraPanX, targetPanY)
+    }
 
     /**
      * Publishes the camera for this frame.

@@ -225,9 +225,7 @@ internal fun BoxScope.VerticalScrollbar(
                                 )
 
                                 try {
-                                    verticalFlingJob?.cancel()
-                                    verticalFlingJob = null
-                                    cameraEpoch = nextPdfVerticalCameraEpoch(cameraEpoch)
+                                    takeOverFling()
                                     scope.launch(start = CoroutineStart.UNDISPATCHED) {
                                         panYAnimatable.stop()
                                     }

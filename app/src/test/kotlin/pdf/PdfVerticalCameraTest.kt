@@ -1,7 +1,12 @@
 package io.github.fpqc.doxa.pdf
 
 import androidx.compose.runtime.mutableFloatStateOf
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PdfVerticalCameraTest {
@@ -13,6 +18,53 @@ class PdfVerticalCameraTest {
     private val fit = mutableFloatStateOf(0.75f)
 
     private fun camera() = PdfVerticalCamera(width, height, header, footer, document, fit)
+
+    @Test
+    fun wheelInterruptsDecayEvenWhenNoFurtherGestureArrives() = runTest {
+        val camera = camera()
+        val decay = Job()
+        camera.verticalFlingJob = decay
+        camera.isFlinging = true
+        camera.isFastFlinging = true
+        camera.flingVelocity.x = 60f
+        camera.flingVelocity.y = 800f
+        camera.scrollWheel(this, scrollDeltaY = 1f, scrollStepPx = 48f)
+        assertTrue(decay.isCancelled)
+        assertNull(camera.verticalFlingJob)
+        assertFalse(camera.isFlinging)
+        assertFalse(camera.isFastFlinging)
+        assertEquals(0f, camera.flingVelocity.x)
+        assertEquals(0f, camera.flingVelocity.y)
+        assertEquals(-48f, camera.cameraPanY)
+        assertEquals(camera.cameraPanY, camera.panYAnimatable.value)
+    }
+
+    @Test
+    fun lateDecayCleanupCannotClearTheNextFling() {
+        val camera = camera()
+        val oldEpoch = camera.cameraEpoch
+        val next = camera.takeOverFling()
+        camera.isFlinging = true
+        camera.flingVelocity.y = -900f
+        camera.finishFling(oldEpoch)
+        assertTrue(camera.isFlinging)
+        assertEquals(-900f, camera.flingVelocity.y)
+        camera.finishFling(next)
+        assertFalse(camera.isFlinging)
+        assertEquals(0f, camera.flingVelocity.y)
+    }
+
+    @Test
+    fun wheelAtBoundDoesNotTakeOverMotion() = runTest {
+        val camera = camera()
+        camera.commitRenderedCamera(1f, 0f, header.floatValue)
+        val epoch = camera.cameraEpoch
+        camera.isFlinging = true
+        camera.scrollWheel(this, scrollDeltaY = -1f, scrollStepPx = 48f)
+        assertTrue(camera.isFlinging)
+        assertEquals(epoch, camera.cameraEpoch)
+        assertEquals(header.floatValue, camera.cameraPanY)
+    }
 
     @Test
     fun retainedGestureClampsAgainstCurrentPaneAndFit() {

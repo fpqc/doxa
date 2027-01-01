@@ -107,28 +107,7 @@ internal fun PdfVerticalCamera.gestureModifier(
                     val scrollDeltaY = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
                     if (scrollDeltaY == 0f) continue
 
-                    val zoomedDocumentHeight = totalDocHeight * cameraZoom
-                    val minPanY = (
-                        screenHeight - footerHeightPx - zoomedDocumentHeight
-                    ).coerceAtMost(headerHeightPx)
-                    val targetPanY = pdfTouchpadScrollTargetPanY(
-                        currentPanY = cameraPanY,
-                        scrollDeltaY = scrollDeltaY,
-                        scrollStepPx = scrollStepPx,
-                        minPanY = minPanY,
-                        maxPanY = headerHeightPx
-                    )
-
-                    if (targetPanY != cameraPanY) {
-                        verticalFlingJob?.cancel()
-                        verticalFlingJob = null
-                        cameraEpoch = nextPdfVerticalCameraEpoch(cameraEpoch)
-                        scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                            panYAnimatable.stop()
-                            panYAnimatable.snapTo(targetPanY)
-                        }
-                        commitRenderedCamera(cameraZoom, cameraPanX, targetPanY)
-                    }
+                    scrollWheel(scope, scrollDeltaY, scrollStepPx)
                     event.changes.forEach { it.consume() }
                 }
             }
@@ -308,12 +287,7 @@ internal fun PdfVerticalCamera.gestureModifier(
                 // continue moving fast, so the window is widened immediately.
                 val interruptedFlingVelocity = flingVelocity.y
                 frameStats.gestureDown(PdfVerticalPerfLog.nowNanos())
-                verticalFlingJob?.cancel()
-                verticalFlingJob = null
-                flingVelocity.clear()
-                isFlinging = false
-                cameraEpoch = nextPdfVerticalCameraEpoch(cameraEpoch)
-                val gestureCameraEpoch = cameraEpoch
+                val gestureCameraEpoch = takeOverFling()
                 val takeoverStartNanos = PdfVerticalPerfLog.nowNanos()
                 gestureCameraTakeoverJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     // Vertical motion is the primary path. Stop it first so a canceled
@@ -813,7 +787,7 @@ internal fun PdfVerticalCamera.gestureModifier(
                                 val endingVelocityY = flingVelocity.y
                                 frameStats.endFrame()
                                 frameStats.flingEnd(PdfVerticalPerfLog.nowNanos())
-                                flingVelocity.clear()
+                                finishFling(flingCameraEpoch)
                                 PdfVerticalPerfLog.i(
                                     "fling-end duration=${PdfVerticalPerfLog.elapsedMs(flingStartNanos)}ms " +
                                         "zoom=${PdfVerticalPerfLog.f(cameraZoom)} pan=${PdfVerticalPerfLog.xy(cameraPanX, cameraPanY)} " +
@@ -823,11 +797,6 @@ internal fun PdfVerticalCamera.gestureModifier(
                                 Timber.tag(SCROLL_BOUNDS_TAG).i(
                                     "VerticalReader scroll pacing: ${frameStats.dump()}"
                                 )
-                                // A newer gesture/fling owns this flag after advancing the
-                                // camera epoch; an older canceled decay must not clear it.
-                                if (cameraEpoch == flingCameraEpoch) {
-                                    isFlinging = false
-                                }
                                 PdfScrollTrace.d(
                                     "g=$traceGestureId END duration=${PdfVerticalPerfLog.elapsedMs(flingStartNanos)}ms " +
                                         "camera=${PdfVerticalPerfLog.xy(cameraPanX, cameraPanY)} " +

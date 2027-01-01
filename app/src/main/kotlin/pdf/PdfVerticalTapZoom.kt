@@ -137,9 +137,7 @@ internal class PdfVerticalTapZoom(
     val onDoubleTapDragZoomStart: (Offset) -> Unit = {
         with(camera) {
             if (!isScrollLocked) {
-                verticalFlingJob?.cancel()
-                verticalFlingJob = null
-                cameraEpoch = nextPdfVerticalCameraEpoch(cameraEpoch)
+                takeOverFling()
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     zoomAnimatable.stop()
                     panXAnimatable.stop()
