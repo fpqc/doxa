@@ -1,0 +1,53 @@
+# Three-host cutover plan
+
+At `12413ea2`, the three files total 10,188 lines, down from 12,703 at `6371ead1`. The remaining problem is who can change a book, a viewport or a playback session. MainViewModel still has 84 direct `_internalState.update` sites, EpubReaderScreen has 38 `LaunchedEffect` sites and TtsPlaybackManager has 30 `_ttsState.update` sites. Those are search counts. Several sites can implement one transition.
+
+## Where decisions should live
+
+Each arrow means “calls”. The named responsibilities below describe the proposed destination. Some already have a partial implementation. Reuse those owners before adding classes.
+
+```mermaid
+flowchart TD
+  VM["MainViewModel · assemble and expose UI state"]
+  VM --> OP["Reader opening · request through commit or cancellation"]
+  VM --> IM["Library intake · parse, deduplicate and persist"]
+  VM --> FS["Folders · registration, scanning and progress"]
+  VM --> EX["External files · temporary copy, keep or retire"]
+  IM --> DB["Book store"]
+  OP --> DB
+  EP["EpubReaderHost · compose and dispose"]
+  EP --> VP["Viewport · layout readiness and navigation"]
+  EP --> AN["Annotations · book data and layout-local lookup"]
+  EP --> SY["Speech follow · attach, detach and locate"]
+  EP --> UI["Chrome and input · controls, gestures and focus"]
+  SY --> VP
+  SY --> TT["Playback session · explicit commands and cursor"]
+  TT --> LO["Device speech · focus, utterances and offsets"]
+  TT --> PL["Generated playlist · seek, queue and transitions"]
+  TT --> PR["Synthesis · demand, prefetch and cancellation"]
+```
+
+The reader can follow speech or detach. A change to a visible page must never seize the playback cursor. A file import can finish after the reader has moved on. Only the current open request can put its result on screen.
+
+## First wave · three parallel tracks
+
+| Track | Move together | Keep at the boundary | Proof before removal |
+| --- | --- | --- | --- |
+| OPEN | First move the import and recent-file pipeline (lines 2043–2325) and its parser lifetime out of the view model. Restore, explicit selection, tabs, search and notification entry converge on one open operation. Move reservation, resolution, commit, rollback and close invalidation together. | Reuse `PendingReaderOpens`. The import path can return a record without publishing it. The UI observes the existing immutable snapshot. | Check all six callers. Persist the row before notifying eligible SFTP additions and indexing search. Test already-parsed and metadata-only inputs. Delay restore behind a tap, close a tab mid-open, reopen the same URI and race two search hits. A losing request cannot replace or clear the winner. |
+| VIEW | Move bookmark lookup, drawer edits and ribbon/slider markers into one layout-bound index. Then route TOC, search, saved positions and history through one page-resolution and navigation path. | `AnnotationSession` owns the book's marks. Rebuild only the index when layout changes. Keep pager and scroll calls inside the active composition. | Resolve a bookmark after rename, deletion and reflow. Shift chapter starts without changing total pages. Check spreads, canceled jumps, first and last pages and Back in both modes. |
+| PLAY | Move Media3 lookup, seek, contiguous insertion, skip and gap recovery together. Add synthesis and prefetch as a second unit with the same generation guard. | The session owns the command version and cursor. The player owns its live playlist. Share the existing generated cache. | Prepare chunk 2 before 1, skip backwards, replace a session mid-request and retry a missing chunk. Check for gaps and duplicate IDs. Run both directions of real Listen and Read Aloud handoff. |
+
+## Second wave · finish the lifetime boundaries
+
+- **MainViewModel.** Separate imported records from temporary external documents. Give keep, ask, delete and crash recovery the same removal journal. Independently move folder changes, work admission and per-folder progress to the folder owner. Exercise a document already in the library and a temporary copy with the same bytes. Neither path may delete the original.
+- **EPUB.** Separate the book's source position and durable writes from the layout's paginator and landing barrier. Give Sync, manual detachment and Back to Read Aloud one follow policy. Then split the paginated and vertical surfaces from shared controls. Keep selection, focus and frame-rate state at the point of use. Check both orientations, text size changes and navigation during pagination.
+- **TTS.** Give device speech one owner for utterance IDs, focus, interruption, range callbacks, resume offsets and shutdown. Keep generated files and their cleanup in the generated path. Test late callbacks, voice replacement, audio focus loss and explicit resume after another player wins. Android's session can be idle while the reader retains its place.
+
+## How to batch changes
+
+1. Start with a failing or characterizing test for a full operation. List every writer, the identity that makes a late result valid and the event that ends its lifetime.
+2. Introduce a concrete owner. Migrate all callers of one transition, then remove the old writer. Keep commits independently reversible. Avoid a new callback per field, parallel mutable snapshots or a general event bus.
+3. Run small Kotlin suites per commit. Integrate the three tracks in one Libre build. Continue on independent changes during CI. Run the relevant Pixel flows against the exact build under review. Keep user data intact.
+4. Record which decisions the host no longer makes, which jobs disappear on disposal and which duplicated code was removed. Report the total production delta alongside host sizes. For changes to hot paths compare matched optimized builds before claiming a performance win.
+
+A track is complete when its owner can reject a stale result, perform the transition and clean up without reaching back into host fields. Line counts alone cannot establish that.
