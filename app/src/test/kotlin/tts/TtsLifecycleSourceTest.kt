@@ -83,10 +83,10 @@ class TtsLifecycleSourceTest {
     @Test
     fun `local speed and pitch are sent before immediately restarting speech`() {
         val controlsSource = sourceFile("epubreader/EpubReaderControls.kt").readText()
-        val saveAndApplyBody = controlsSource.substringAfter("val saveAndApply = {")
-            .substringBefore("Surface(")
-        assertTrue(saveAndApplyBody.contains("ttsController.setPlaybackParameters(rate, pitch)"))
-        assertFalse(saveAndApplyBody.contains("ttsController.sliceAndRetainPosition()"))
+        val tuningBody = controlsSource.substringAfter("private fun SpeechTuningControls(")
+            .substringBefore("private fun SpeechSlider(")
+        assertTrue(tuningBody.contains("ttsController::setPlaybackParameters"))
+        assertFalse(tuningBody.contains("sliceAndRetainPosition"))
 
         val managerSource = sourceFile("tts/TtsPlaybackManager.kt").readText()
         val parameterCommandBody = managerSource.substringAfter("SET_PLAYBACK_PARAMS_COMMAND -> {")

@@ -140,7 +140,6 @@ internal fun BoxScope.EpubSpeechControls(
         TtsOverlayControls(
             ttsController = ttsController,
             ttsState = ttsState,
-            currentTtsMode = prefs.currentTtsMode,
             overlaySize = ttsOverlaySize,
             onOverlaySizeChange = { newSize ->
                 ttsOverlaySize = newSize

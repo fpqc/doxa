@@ -8749,7 +8749,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfSpeech
     var showBars by surfaceState.showBars
     var isAutoPagingForTts by surfaceState.isAutoPagingForTts
     var ttsOverlaySize by surfaceState.ttsOverlaySize
-    var currentTtsMode by surfaceState.currentTtsMode
 
     val ttsAlignmentBias by animateFloatAsState(
         targetValue = readerTtsOverlayAlignmentBias(ttsOverlaySize),
@@ -8768,7 +8767,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfSpeech
         TtsOverlayControls(
             ttsController = ttsController,
             ttsState = surfaceState.speech.playback,
-            currentTtsMode = currentTtsMode,
             overlaySize = ttsOverlaySize,
             onOverlaySizeChange = { newSize ->
                 ttsOverlaySize = newSize

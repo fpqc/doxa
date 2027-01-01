@@ -67,7 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -117,6 +117,7 @@ import io.github.fpqc.doxa.tts.loadTtsSpeaker
 import io.github.fpqc.doxa.tts.loadTtsSpeakerName
 import io.github.fpqc.doxa.tts.normalizeTtsSpeakerId
 import io.github.fpqc.doxa.tts.ReaderTtsOverlaySize
+import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode
 import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
 import kotlin.math.roundToInt
 
@@ -703,7 +704,6 @@ fun AutoScrollControls(
 fun TtsOverlayControls(
     ttsController: io.github.fpqc.doxa.tts.TtsController,
     ttsState: TtsState,
-    currentTtsMode: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode,
     overlaySize: ReaderTtsOverlaySize,
     onOverlaySizeChange: (ReaderTtsOverlaySize) -> Unit,
     syncEnabled: Boolean = false,
@@ -715,10 +715,6 @@ fun TtsOverlayControls(
     readerMotionPolicy: ReaderMotionPolicy = ReaderMotionPolicy(),
 ) {
     val context = LocalContext.current
-    var rate by remember { mutableFloatStateOf(loadTtsSpeechRate(context)) }
-    var pitch by remember { mutableFloatStateOf(loadTtsPitch(context)) }
-
-    val activeMode = try { io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.valueOf(ttsState.ttsMode) } catch(_: Exception) { io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD }
     val progressPercent = ttsState.bookProgressPercent
     val cleanChapterTitle = remember(ttsState.chapterTitle) {
         ttsState.chapterTitle
@@ -747,16 +743,6 @@ fun TtsOverlayControls(
     val chunkLabel = remember(ttsState.currentChunkIndex, ttsState.totalChunks) {
         readerTtsChunkLabel(ttsState.currentChunkIndex, ttsState.totalChunks)
     }
-    val miniBarTitle = ttsState.bookTitle
-        ?.takeIf { it.isNotBlank() }
-        ?: stringResource(R.string.action_read_aloud)
-    val miniBarSubtitle = remember(chapterLabel, chunkLabel, progressPercent, miniBarTitle) {
-        listOfNotNull(
-            chunkLabel,
-            progressPercent?.let { "$it%" },
-            chapterLabel?.takeIf { it != miniBarTitle }
-        ).joinToString(" - ")
-    }
     val dispatch = io.github.fpqc.doxa.tts.SpeechDispatch.session.value?.takeIf { it.book == ttsState.bookId }
     val canSkipPreviousChunk = !ttsState.isLoading &&
         (ttsState.currentChunkIndex > 0 || dispatch?.canExtend(-1) == true) &&
@@ -764,12 +750,6 @@ fun TtsOverlayControls(
     val canSkipNextChunk = !ttsState.isLoading &&
         ttsState.currentChunkIndex >= 0 &&
         (ttsState.currentChunkIndex < ttsState.totalChunks - 1 || dispatch?.canExtend(1) == true)
-
-    val saveAndApply = {
-        saveTtsSpeechRate(context, rate)
-        saveTtsPitch(context, pitch)
-        ttsController.setPlaybackParameters(rate, pitch)
-    }
 
     val playbackButton: @Composable (Dp, Dp) -> Unit = { size, glyph ->
         val primary = MaterialTheme.colorScheme.primary
@@ -841,6 +821,16 @@ fun TtsOverlayControls(
                     CompactPlayerSizeButtons(size, onOverlaySizeChange)
                 }
             } else if (size == ReaderTtsOverlaySize.MEDIUM) {
+                val miniBarTitle = ttsState.bookTitle
+                    ?.takeIf { it.isNotBlank() }
+                    ?: stringResource(R.string.action_read_aloud)
+                val miniBarSubtitle = remember(chapterLabel, chunkLabel, progressPercent, miniBarTitle) {
+                    listOfNotNull(
+                        chunkLabel,
+                        progressPercent?.let { "$it%" },
+                        chapterLabel?.takeIf { it != miniBarTitle }
+                    ).joinToString(" - ")
+                }
                 Row(
                     modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().then(compactRow),
                     verticalAlignment = Alignment.CenterVertically
@@ -899,6 +889,9 @@ fun TtsOverlayControls(
                     CompactPlayerSizeButtons(size, onOverlaySizeChange)
                 }
             } else {
+                val activeMode = remember(ttsState.ttsMode) {
+                    TtsMode.entries.firstOrNull { it.name == ttsState.ttsMode } ?: TtsMode.CLOUD
+                }
                 Column(modifier = Modifier.widthIn(max = 400.dp).padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -915,7 +908,7 @@ fun TtsOverlayControls(
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
-                                    if (activeMode == io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD) {
+                                    if (activeMode == TtsMode.CLOUD) {
                                         stringResource(R.string.tts_mode_cloud_ai)
                                     } else {
                                         stringResource(R.string.tts_mode_device_native)
@@ -931,7 +924,7 @@ fun TtsOverlayControls(
                                 color = MaterialTheme.colorScheme.secondaryContainer,
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                val voiceName = if (activeMode == io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode.CLOUD) {
+                                val voiceName = if (activeMode == TtsMode.CLOUD) {
                                     val speakerId = ttsState.speakerId
                                     val savedName =
                                         // Saved at pick time; guarded by id so a stale name
@@ -1022,7 +1015,7 @@ fun TtsOverlayControls(
 
                     Spacer(Modifier.height(8.dp))
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    SpeechTuningControls(ttsController, syncEnabled, onSyncChange) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -1054,102 +1047,128 @@ fun TtsOverlayControls(
                                 )
                             }
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    stringResource(R.string.tts_speed_short, "%.1f".format(rate)),
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                                IconButton(onClick = { rate = 1.0f; saveAndApply() }, modifier = Modifier.size(40.dp)) {
-                                    Icon(Icons.Default.Refresh, stringResource(R.string.content_desc_reset_speed), modifier = Modifier.size(16.dp))
-                                }
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = { rate = ((rate * 10f).roundToInt() / 10f - 0.1f).coerceAtLeast(0.5f); saveAndApply() },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
-                                }
-                                Slider(
-                                    state = rememberControlledSliderState(rate, 0.5f..3.0f),
-                                    onValueChange = { rate = it },
-                                    onValueChangeFinished = saveAndApply,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                IconButton(
-                                    onClick = { rate = ((rate * 10f).roundToInt() / 10f + 0.1f).coerceAtMost(3.0f); saveAndApply() },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    val syncLabel = stringResource(R.string.tts_sync_pages)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(144.dp), contentAlignment = Alignment.Center) {
-                            if (onSyncChange != null) {
-                                Text(syncLabel, style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.clickable { onSyncChange(!syncEnabled) })
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Row(
-                            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                stringResource(R.string.tts_pitch_short, "%.1f".format(pitch)),
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                            IconButton(onClick = { pitch = 1.0f; saveAndApply() }, modifier = Modifier.size(40.dp)) {
-                                Icon(Icons.Default.Refresh, stringResource(R.string.content_desc_reset_pitch), modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.width(144.dp), contentAlignment = Alignment.Center) {
-                            if (onSyncChange != null) {
-                                Switch(
-                                    checked = syncEnabled,
-                                    onCheckedChange = onSyncChange,
-                                    modifier = Modifier.semantics { contentDescription = syncLabel }
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { pitch = ((pitch * 10f).roundToInt() / 10f - 0.1f).coerceAtLeast(0.5f); saveAndApply() },
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-                            Slider(
-                                state = rememberControlledSliderState(pitch, 0.5f..2.0f),
-                                onValueChange = { pitch = it },
-                                onValueChangeFinished = saveAndApply,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IconButton(
-                                onClick = { pitch = ((pitch * 10f).roundToInt() / 10f + 0.1f).coerceAtMost(2.0f); saveAndApply() },
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                            }
-                        }
                     }
                 }
             }
+        }
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun SpeechTuningControls(
+    ttsController: io.github.fpqc.doxa.tts.TtsController,
+    syncEnabled: Boolean,
+    onSyncChange: ((Boolean) -> Unit)?,
+    transport: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences(SETTINGS_PREFS_NAME, android.content.Context.MODE_PRIVATE) }
+    val tuning = remember(prefs, ttsController) { OverlaySpeechTuning(prefs, ttsController::setPlaybackParameters) }
+    DisposableEffect(tuning) {
+        prefs.registerOnSharedPreferenceChangeListener(tuning)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(tuning) }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        transport()
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.tts_speed_short, "%.1f".format(tuning.rate)),
+                    style = MaterialTheme.typography.labelMedium
+                )
+                IconButton(onClick = { tuning.commitRate(1f) }, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Default.Refresh, stringResource(R.string.content_desc_reset_speed), modifier = Modifier.size(16.dp))
+                }
+            }
+            SpeechSlider(
+                value = { tuning.rate },
+                maximum = 3f,
+                onPreview = { tuning.rate = it },
+                onCommit = tuning::commitRate,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    val syncLabel = stringResource(R.string.tts_sync_pages)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(144.dp), contentAlignment = Alignment.Center) {
+            if (onSyncChange != null) {
+                Text(syncLabel, style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.clickable { onSyncChange(!syncEnabled) })
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Row(
+            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                stringResource(R.string.tts_pitch_short, "%.1f".format(tuning.pitch)),
+                style = MaterialTheme.typography.labelMedium
+            )
+            IconButton(onClick = { tuning.commitPitch(1f) }, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Default.Refresh, stringResource(R.string.content_desc_reset_pitch), modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+    Spacer(Modifier.height(2.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(144.dp), contentAlignment = Alignment.Center) {
+            if (onSyncChange != null) {
+                Switch(
+                    checked = syncEnabled,
+                    onCheckedChange = onSyncChange,
+                    modifier = Modifier.semantics { contentDescription = syncLabel }
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        SpeechSlider(
+            value = { tuning.pitch },
+            maximum = 2f,
+            onPreview = { tuning.pitch = it },
+            onCommit = tuning::commitPitch,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SpeechSlider(
+    value: () -> Float,
+    maximum: Float,
+    onPreview: (Float) -> Unit,
+    onCommit: (Float) -> Unit,
+    modifier: Modifier,
+) {
+    val slider = rememberControlledSliderState(value(), 0.5f..maximum)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        IconButton(
+            onClick = { onCommit(((value() * 10f).roundToInt() / 10f - 0.1f).coerceAtLeast(0.5f)) },
+            modifier = Modifier.size(40.dp)
+        ) {
+            Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+        Slider(
+            state = slider,
+            onValueChange = onPreview,
+            onValueChangeFinished = { onCommit(value()) },
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(
+            onClick = { onCommit(((value() * 10f).roundToInt() / 10f + 0.1f).coerceAtMost(maximum)) },
+            modifier = Modifier.size(40.dp)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
         }
     }
 }

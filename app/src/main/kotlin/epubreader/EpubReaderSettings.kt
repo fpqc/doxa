@@ -21,6 +21,7 @@ package io.github.fpqc.doxa.epubreader
 
 import io.github.fpqc.doxa.isModBuild
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -211,6 +212,32 @@ fun saveTtsPitch(context: Context, pitch: Float) {
 fun loadTtsPitch(context: Context): Float {
     val prefs = context.getSharedPreferences(SETTINGS_PREFS_NAME, Context.MODE_PRIVATE)
     return prefs.getFloat(TTS_PITCH_KEY, 1.0f)
+}
+
+/** Sliders preview locally until release. Voice settings can change either field under the overlay. */
+internal class OverlaySpeechTuning(
+    private val prefs: SharedPreferences,
+    private val applyParameters: (Float, Float) -> Unit,
+) : SharedPreferences.OnSharedPreferenceChangeListener {
+    var rate by mutableFloatStateOf(prefs.getFloat(TTS_SPEECH_RATE_KEY, 1f))
+    var pitch by mutableFloatStateOf(prefs.getFloat(TTS_PITCH_KEY, 1f))
+
+    override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences, key: String?) {
+        if (key == null || key == TTS_SPEECH_RATE_KEY) rate = prefs.getFloat(TTS_SPEECH_RATE_KEY, 1f)
+        if (key == null || key == TTS_PITCH_KEY) pitch = prefs.getFloat(TTS_PITCH_KEY, 1f)
+    }
+
+    fun commitRate(value: Float) {
+        rate = value
+        prefs.edit { putFloat(TTS_SPEECH_RATE_KEY, value) }
+        applyParameters(value, prefs.getFloat(TTS_PITCH_KEY, 1f))
+    }
+
+    fun commitPitch(value: Float) {
+        pitch = value
+        prefs.edit { putFloat(TTS_PITCH_KEY, value) }
+        applyParameters(prefs.getFloat(TTS_SPEECH_RATE_KEY, 1f), value)
+    }
 }
 
 val ReaderTextAlign.iconResId: Int
