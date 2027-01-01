@@ -55,6 +55,14 @@ Leave new storage providers, a standalone server and experimental renderer chang
 
 **Open reader decision.** Should portrait phones always show one page? For now Auto shows one page in portrait and two in landscape. A manual Two pages choice still works in portrait. Continuous scrolling is a separate reading mode.
 
+### RUBY · Japanese Read Aloud proposal
+
+For Japanese passages, prefer the publisher’s reading by default, even in a book marked as another language. Offer **Base text only** and **Read both** with a short pause. Show this control directly in Read Aloud when the app locale is Japanese and under Advanced otherwise. The menu location does not change the reading policy. Keep the display setting independent. Respect explicit pronunciation overrides. Never infer a book-wide replacement from one occurrence.
+
+Speak the reading once and highlight the corresponding base text. Keep search, selection, bookmarks and resume positions on the original text. Test single characters, whole words, adjacent readings, hidden or empty readings, fallback parentheses and a restart inside a word. Check both Android speech and downloaded voices. Ask Japanese readers who use speech to try a passage with names and a passage where the annotation adds a second meaning.
+
+[MyBook V in the Japanese accessible reading comparison](https://www.naiiv.net/zensijokyo/wp-content/uploads/2022/05/densi-shoseki-1014.pdf#page=64) prioritizes ruby. [Japan DAISY](https://www.japandaisy.org/151) explains why reading both by default can impede comprehension and why some readers still need both.
+
 ### PageLab · between 1.0 and 1.1
 
 Build a small benchmark around Doxa’s production parser and paginator so we can try layout changes without rebuilding the whole app. Start with the Chapter V footnote in *War and Peace*. Foreground and background parsing must produce the same page break at 1.1× text size.
@@ -92,4 +100,10 @@ Consider the largest reader screens and `MainViewModel` first.
 | `CssParser.kt` | 2,195 | 2,203 | CSS tokenization |
 | `ReaderExtrasModels.kt` | 1,698 | 1,704 | Auto-scroll settings |
 | `MainViewModel.kt` | 10,608 | 5,920 | Retired the account backend. Separate local file imports from reader navigation next. |
-| `PdfVerticalReader.kt` | 3,798 | 3,800 | Page visibility calculations |
+| `PdfVerticalReader.kt` | 3,798 | 3,770 | Page visibility calculations |
+
+### MVMD · MainViewModel extraction order
+
+1. Test opening A then B with A finishing last, including failure and a changed URI for the same book ID. Only the current request may replace the reader. Share the Android import path across open and restore while keeping metadata scans separate.
+2. Separate library preferences from the visible shelf list. Preserve manual shelf membership for cloud-only books. Check whether resolving the original file writes preferences on the main thread.
+3. Extract appearance preferences and search separately. Trace the external-file save prompt from request to response before changing close behavior. Leave split-pane navigation until those boundaries hold.
