@@ -66,7 +66,7 @@ class RecompositionPolicyTest {
 
     @Test
     fun `home memoizes continue reading and unified library debounces query`() {
-        val source = readMain("UnifiedLibraryScreen.kt")
+        val source = readMain("LibraryProjection.kt")
         val home = readMain("ReadingHome.kt")
         assertTrue(home.contains("remember(uiState.recentFiles) { homeBooks(uiState.recentFiles) }"))
         assertTrue(home.contains("findContinueReadingBook(recents)"))

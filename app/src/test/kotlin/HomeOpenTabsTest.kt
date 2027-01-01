@@ -80,6 +80,7 @@ class HomeOpenTabsTest {
         )
 
         assertEquals(listOf("pdf"), state.homeOpenTabs().map { it.bookId })
+        assertTrue(state.copy(tabState = state.tabState.copy(isEnabled = false)).homeOpenTabs().isEmpty())
         assertTrue(ReaderScreenState().homeOpenTabs().isEmpty())
     }
 

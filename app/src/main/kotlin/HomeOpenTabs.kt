@@ -16,13 +16,14 @@ import kotlin.math.roundToInt
 internal fun ReaderScreenState.homeOpenTabs(
     usePdfFileNameAsDisplayName: Boolean = this.usePdfFileNameAsDisplayName,
 ): List<SharedOpenTab> =
-    textOpenTabs.toSharedOpenTabs(
-        activeBookId = tabState.text.activeBookId,
-        usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
-    ) + openTabs.toSharedOpenTabs(
-        activeBookId = tabState.fixedLayout.activeBookId,
-        usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
-    )
+    if (!isTabsEnabled) emptyList() else
+        textOpenTabs.toSharedOpenTabs(
+            activeBookId = tabState.text.activeBookId,
+            usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
+        ) + openTabs.toSharedOpenTabs(
+            activeBookId = tabState.fixedLayout.activeBookId,
+            usePdfFileNameAsDisplayName = usePdfFileNameAsDisplayName,
+        )
 
 private fun List<RecentFileItem>.toSharedOpenTabs(
     activeBookId: String?,
