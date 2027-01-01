@@ -250,3 +250,23 @@ The remaining investigations require distinct evidence or a policy choice. First
 The local comparisons cover JVM projection work and Debug correctness. No signed release, frame-time or memory comparison was made. Tests used local media, simulated stale callbacks, saved-state recreation and configuration changes. They do not establish behavior with live paid voice services, actual process death, a physical keyboard or every drag on a split screen. A release performance claim requires matched production runs.
 
 At `44f5380b`, architecture and portability checks, both Libre Debug assemblies and 5,799 host tests (2,389 app and 3,410 shared) passed with no skips. The Pixel 8 Pro Test profile passed the same 92 checks on the resulting APKs, including six PDF tests, nine library and restored-search tests, eight cached voice, system bar and narration tests, 46 reader and navigation tests, 22 media tests and one two-pause background speech test.
+
+### Follow-up audit from `03201528`
+
+| Host | Lines before pilot → now | Function span since the previous audit |
+| --- | ---: | --- |
+| MainViewModel | 4,893 → 4,131 | openBook 165 → 153, switchToFileSeamlessly 117 → 96 |
+| EpubReaderScreen | 4,560 → 4,143 | EpubReaderHost 3,776 → 3,746 |
+| TtsPlaybackManager | 3,250 → 2,350 | First chunk 166 → 86, prefetch 237 → 41 |
+
+Those hosts shrank by 2,079 lines. Including extracted owners and fixes, production Kotlin under `app/src/main/kotlin` shrank by 629 lines (5,573 additions and 6,202 deletions). The largest new function in this follow-up is `prepareSpeech` at 46 lines. The pilot’s 73-line `pdfAnnotationHit` remains the largest addition across the series.
+
+- `87f531db`, `73ca2710`, `6b5a4d61` · The document opening owns the search request. After resolving the return location, a reader must claim the same hit and opening ID before changing history. The session owns the query after the claim. A reservation supersedes pending search but preserves the visible PDF’s annotation request until replacement or close. Reopening the same URI issues a new identity. Tests cover stale claims, rollback and an equal hit under a new opening.
+- `be2a6764`, `0f073795` · First playback and lookahead share the provider response rules. Only the first request can retry a rate limit. The player still owns insertion and checks for gaps. In release, the before/after diagnostics skip two playlist snapshots per insertion. For a list growing from one to 1,000 items, those loops would visit 999,999 entries. This is a source-level count. It does not measure optimized device speed.
+- `b0a1a3c0`, `4dbf87d9` · The state holds one delivery per announcement. One collector owns expiry until replacement or cancellation. A repeated message restarts the timer. Scan progress persists until completion. Tests cover identical notices, stale dismissal, unrelated updates, cancellation and the three-second boundary through the library projection.
+- `d7bc1a22`, `45f34242`, `08b47270` · Removed obsolete preference constants, three unused remembered states and a duplicate file ID helper. The vertical reader removes the bookmark matched on screen. Retained the existing sheet API because the replacement changes partial expansion.
+
+Architecture and shared portability checks and both Libre Debug assemblies passed. `cb684d63` passed 5,816 host tests. `95457115` passed 5,820 (2,410 app and 3,410 shared), with zero failures or skips. The second full build recompiled the state projection callers after the isolated harness encountered an old `ReaderScreenState.copy` signature. The GitHub checks for [the preceding revision](https://github.com/fpqc/doxa/actions/runs/53091126311) passed all six jobs.
+The Pixel 8 Pro Test profile passed 121 checks on the `95457115` Debug APKs. These comprised six PDF, 29 reader menu and handoff, nine library and restoration, 46 navigation and layout, eight voice and overlay, 22 audio and one two-pause background speech check. `8498bf1c` isolates the legacy bookmark read by title. `c0c640f3` restores the prior media route after playback tests. Notification permission was already present.
+
+No signed comparison, process kill, physical keyboard sequence or complete split-pane gesture matrix was run for this follow-up. The next candidates in order are a storage identity guard for delayed deletion after row replacement, a persisted PDF summary identity policy for same-title and virtual-page changes, and a playback priority contract across the reader and Listen. Each needs a separate behavior decision. Existing deletion policy and persisted formats are unchanged.
