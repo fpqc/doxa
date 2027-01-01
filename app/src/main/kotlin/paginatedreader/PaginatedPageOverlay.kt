@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -35,13 +34,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import io.github.fpqc.doxa.R
@@ -61,6 +58,19 @@ internal class PageSelection {
     val layouts = ReactiveBlockMap()
     val drags = SelectionHandleDrags()
     private var published by mutableStateOf<Pair<Int, PaginatedPageHighlights>?>(null)
+
+    // Layout keys end with the book page. The numeric page_block_offset keys
+    // belong only to saved text fragments, never to the attached layout map.
+    fun spreadBlocks(pages: List<Int>) = attachedSelectionBlocks(layouts) { it in pages }
+
+    fun dragInSpread(pages: List<Int>, windowPos: Offset, handle: SelectionHandle): SelectionHandle? {
+        val current = active ?: return null
+        val (next, nextHandle) = updatedSelectionForHandleDrag(
+            current, windowPos, handle, spreadBlocks(pages), layouts
+        ) ?: return null
+        active = next
+        return nextHandle
+    }
 
     fun publish(page: Int, highlights: PaginatedPageHighlights) {
         if (active?.startPageIndex == page) published = page to highlights
@@ -114,18 +124,9 @@ internal fun BoxScope.PaginatedPageOverlay(
         totalBookPageCount,
         isTwoPageSpread
     )
-    val spreadFallbackBookPage = spreadVisibleBookPages.firstOrNull() ?: 0
-    val spreadPageSuffixes = spreadVisibleBookPages.map { "_$it" }
-    fun spreadBlockPage(key: String): Int =
-        parseSelectionBlockKey(key)?.pageIndex ?: spreadFallbackBookPage
-
-    val currentPageEntries = blockLayoutMap.entries.filter { (key, layout) ->
-        layout.second.isAttached && spreadPageSuffixes.any { suffix -> key.endsWith(suffix) }
+    val visibleSelectedBlocks = state.spreadBlocks(spreadVisibleBookPages).filter {
+        isBlockSelectedOnPage(it.block, it.pageIndex, sel)
     }
-    val visibleSelectedEntries = currentPageEntries.filter { (key, layout) ->
-        isBlockSelectedOnPage(layout.third, spreadBlockPage(key), sel)
-    }
-    val visibleSelectedBlocks = visibleSelectedEntries.map { it.value }
 
     LaunchedEffect(sel, pagerState.currentPage, isTwoPageSpread) {
         listOf(true, false).forEach { isStart ->
@@ -147,75 +148,9 @@ internal fun BoxScope.PaginatedPageOverlay(
     }
 
     if (!handleDrags.dragging && visibleSelectedBlocks.isNotEmpty()) {
-        val menuAnchorRect = run {
-            var minLeft = Float.MAX_VALUE
-            var minTop = Float.MAX_VALUE
-            var maxRight = Float.MIN_VALUE
-            var maxBottom = Float.MIN_VALUE
-
-            visibleSelectedEntries.forEach { (entryKey, triple) ->
-                val (textLayout, coords, block) = triple
-                val entryPage = spreadBlockPage(entryKey)
-
-                val currentBlockAbs = getTextBlockCharOffset(block)
-                val isStartBlockPart =
-                    entryPage == sel.startPageIndex &&
-                        block.blockIndex == sel.startBlockIndex &&
-                        currentBlockAbs == sel.startBlockCharOffset
-                val isEndBlockPart =
-                    entryPage == sel.endPageIndex &&
-                        block.blockIndex == sel.endBlockIndex &&
-                        currentBlockAbs == sel.endBlockCharOffset
-
-                val blockStartOffset = if (isStartBlockPart) sel.startOffset else 0
-                val blockEndOffset = if (isEndBlockPart) sel.endOffset else textLayout.layoutInput.text.length
-
-                val textLen = textLayout.layoutInput.text.length
-                val maxIdx = maxOf(0, textLen - 1)
-
-                val safeStart = blockStartOffset.coerceIn(0, textLen)
-                val safeEnd = blockEndOffset.coerceIn(safeStart, textLen)
-
-                if (safeStart < safeEnd) {
-                    try {
-                        val startBox = textLayout.getBoundingBox(safeStart.coerceIn(0, maxIdx))
-                        val endBox = textLayout.getBoundingBox((safeEnd - 1).coerceIn(0, maxIdx))
-
-                        val topWin =
-                            coords.localToWindow(Offset(0f, startBox.top)).y
-                        val bottomWin =
-                            coords.localToWindow(Offset(0f, endBox.bottom)).y
-                        val leftWin1 =
-                            coords.localToWindow(Offset(startBox.left, 0f)).x
-                        val rightWin1 =
-                            coords.localToWindow(Offset(startBox.right, 0f)).x
-                        val leftWin2 =
-                            coords.localToWindow(Offset(endBox.left, 0f)).x
-                        val rightWin2 =
-                            coords.localToWindow(Offset(endBox.right, 0f)).x
-
-                        minTop = minOf(minTop, topWin)
-                        maxBottom = maxOf(maxBottom, bottomWin)
-                        minLeft = minOf(minLeft, leftWin1, leftWin2)
-                        maxRight = maxOf(maxRight, rightWin1, rightWin2)
-                    } catch (e: Exception) {
-                        Timber.e(e, "Error calculating exact selection bounds")
-                    }
-                }
-            }
-
-            val handleSizePx = with(density) { 36.dp.toPx() }
-            if (minTop != Float.MAX_VALUE && maxBottom != Float.MIN_VALUE) {
-                Rect(minLeft, minTop, maxRight, maxBottom + handleSizePx)
-            } else {
-                Rect(
-                    sel.rect.left,
-                    sel.rect.top,
-                    sel.rect.right,
-                    sel.rect.bottom + handleSizePx
-                )
-            }
-        }
+        val menuAnchorRect = selectionWindowBounds(
+            sel, visibleSelectedBlocks, extraBottomPaddingPx = with(density) { 36.dp.toPx() }
+        )
 
         val highlightUnderSelection = state.coveredHighlight(sel)
         Popup(
@@ -336,223 +271,11 @@ internal fun BoxScope.PaginatedPageOverlay(
         }
     }
 
-    val updateSelection: (Offset, SelectionHandle) -> SelectionHandle =
-        { windowPos, currentDragHandle ->
-            var activeDragHandle = currentDragHandle
-
-            val attachedEntries =
-                blockLayoutMap.entries.filter { (key, layout) ->
-                    layout.second.isAttached && spreadPageSuffixes.any { suffix -> key.endsWith(suffix) }
-                }.sortedBy { it.value.second.positionInWindow().y }
-            val attachedBlocks = attachedEntries.map { it.value }
-
-            if (attachedBlocks.isNotEmpty()) {
-                val targetEntry = attachedEntries.minByOrNull {
-                    val coords = it.value.second
-                    val rect = Rect(coords.positionInWindow(), coords.size.toSize())
-                    val dx =
-                        maxOf(rect.left - windowPos.x, 0f, windowPos.x - rect.right)
-                    val dy =
-                        maxOf(rect.top - windowPos.y, 0f, windowPos.y - rect.bottom)
-                    dx * dx + dy * dy
-                } ?: attachedEntries.last()
-                val targetTriple = targetEntry.value
-                val targetBlockPage = spreadBlockPage(targetEntry.key)
-
-                val (textLayout, coords, block) = targetTriple
-                val localPos = coords.windowToLocal(windowPos)
-                val offset = textLayout.getOffsetForPosition(localPos)
-                    .coerceIn(0, textLayout.layoutInput.text.length)
-
-                val isStartHandle = activeDragHandle == SelectionHandle.START
-                var newStartIdx =
-                    if (isStartHandle) block.blockIndex else sel.startBlockIndex
-                var newEndIdx =
-                    if (isStartHandle) sel.endBlockIndex else block.blockIndex
-                var newStartOffset = if (isStartHandle) offset else sel.startOffset
-                var newEndOffset = if (isStartHandle) sel.endOffset else offset
-                var newStartCfi = if (isStartHandle) block.cfi!! else sel.startBaseCfi
-                var newEndCfi = if (isStartHandle) sel.endBaseCfi else block.cfi!!
-                var newStartPageIdx = if (isStartHandle) targetBlockPage else sel.startPageIndex
-                var newEndPageIdx = if (isStartHandle) sel.endPageIndex else targetBlockPage
-
-                val currentBlockAbs = getTextBlockCharOffset(block)
-                var newStartBlockAbs = if (isStartHandle) currentBlockAbs else sel.startBlockCharOffset
-                var newEndBlockAbs = if (!isStartHandle) currentBlockAbs else sel.endBlockCharOffset
-
-                val isReversed = when {
-                    newStartPageIdx != newEndPageIdx -> newStartPageIdx > newEndPageIdx
-                    else -> {
-                        val blockCompare = compareBlockPositionsOnPage(
-                            newStartIdx,
-                            newStartBlockAbs,
-                            newEndIdx,
-                            newEndBlockAbs
-                        )
-                        if (blockCompare != 0) blockCompare > 0 else newStartOffset > newEndOffset
-                    }
-                }
-
-                if (isReversed) {
-                    newStartPageIdx = newEndPageIdx.also { newEndPageIdx = newStartPageIdx }
-                    newStartIdx = newEndIdx.also { newEndIdx = newStartIdx }
-                    newStartOffset = newEndOffset.also { newEndOffset = newStartOffset }
-                    newStartCfi = newEndCfi.also { newEndCfi = newStartCfi }
-                    newStartBlockAbs = newEndBlockAbs.also { newEndBlockAbs = newStartBlockAbs }
-                    activeDragHandle = if (activeDragHandle == SelectionHandle.START) SelectionHandle.END else SelectionHandle.START
-                }
-
-                if (
-                    newStartPageIdx != sel.startPageIndex ||
-                    newEndPageIdx != sel.endPageIndex ||
-                    newStartIdx != sel.startBlockIndex ||
-                    newEndIdx != sel.endBlockIndex ||
-                    newStartOffset != sel.startOffset ||
-                    newEndOffset != sel.endOffset
-                ) {
-                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-
-                    val relevantBlocks = attachedEntries
-                        .filter { (key, layout) ->
-                            isBlockSelectedOnPage(
-                                block = layout.third,
-                                pageIndex = spreadBlockPage(key),
-                                selection = PaginatedSelection(
-                                    startBlockIndex = newStartIdx,
-                                    endBlockIndex = newEndIdx,
-                                    startBaseCfi = newStartCfi,
-                                    endBaseCfi = newEndCfi,
-                                    startOffset = newStartOffset,
-                                    endOffset = newEndOffset,
-                                    text = sel.text,
-                                    rect = sel.rect,
-                                    startPageIndex = newStartPageIdx,
-                                    endPageIndex = newEndPageIdx,
-                                    startBlockCharOffset = newStartBlockAbs,
-                                    endBlockCharOffset = newEndBlockAbs,
-                                    textPerBlock = sel.textPerBlock
-                                )
-                            )
-                        }
-                        .sortedWith(compareBy({ it.value.third.blockIndex }, { getTextBlockCharOffset(it.value.third) }))
-
-                    val newTextPerBlock = sel.textPerBlock.toMutableMap()
-                    newTextPerBlock.keys.removeAll { keyStr ->
-                        val keyPage = parseSelectionBlockKey(keyStr)?.pageIndex
-                        keyPage != null && keyPage in spreadVisibleBookPages
-                    }
-
-                    for ((relevantKey, b) in relevantBlocks) {
-                        val relevantPage = spreadBlockPage(relevantKey)
-                        val txt = b.third.content.text
-                        val bAbs = getTextBlockCharOffset(b.third)
-                        val isStartBlockPart = b.third.blockIndex == newStartIdx && bAbs == newStartBlockAbs && relevantPage == newStartPageIdx
-                        val isEndBlockPart = b.third.blockIndex == newEndIdx && bAbs == newEndBlockAbs && relevantPage == newEndPageIdx
-
-                        val s = if (isStartBlockPart) newStartOffset else 0
-                        val e = if (isEndBlockPart) newEndOffset else txt.length
-
-                        val safeS = s.coerceIn(0, txt.length)
-                        val safeE = e.coerceIn(safeS, txt.length)
-
-                        if (safeS < safeE) {
-                            newTextPerBlock[
-                                buildSelectionBlockKey(
-                                    pageIndex = relevantPage,
-                                    blockIndex = b.third.blockIndex,
-                                    blockCharOffset = bAbs
-                                )
-                            ] = txt.substring(safeS, safeE)
-                        } else {
-                            newTextPerBlock.remove(
-                                buildSelectionBlockKey(
-                                    pageIndex = relevantPage,
-                                    blockIndex = b.third.blockIndex,
-                                    blockCharOffset = bAbs
-                                )
-                            )
-                        }
-                    }
-
-                    val newText = newTextPerBlock.entries
-                        .sortedWith { first, second ->
-                            compareSelectionBlockKeys(first.key, second.key)
-                        }
-                        .joinToString(" ") { it.value }
-
-                    val sLayout = blockLayoutMap["${newStartCfi}_$newStartPageIdx"]?.takeIf {
-                        val abs = getTextBlockCharOffset(it.third)
-                        abs == newStartBlockAbs
-                    }
-
-                    val eLayout = blockLayoutMap["${newEndCfi}_$newEndPageIdx"]
-                    var newRect = sel.rect
-
-                    if (sLayout != null && eLayout != null && sLayout.second.isAttached && eLayout.second.isAttached) {
-                        val sMaxIdx = maxOf(0, sLayout.first.layoutInput.text.length - 1)
-                        val eMaxIdx = maxOf(0, eLayout.first.layoutInput.text.length - 1)
-
-                        val sRectLocal = sLayout.first.getBoundingBox(
-                            newStartOffset.coerceIn(0, sMaxIdx)
-                        )
-                        val sRectWin = Rect(
-                            sLayout.second.localToWindow(sRectLocal.topLeft),
-                            sLayout.second.localToWindow(sRectLocal.bottomRight)
-                        )
-                        val eRectLocal = eLayout.first.getBoundingBox(
-                            (newEndOffset - 1).coerceIn(0, eMaxIdx)
-                        )
-                        val eRectWin = Rect(
-                            eLayout.second.localToWindow(eRectLocal.topLeft),
-                            eLayout.second.localToWindow(eRectLocal.bottomRight)
-                        )
-                        newRect = Rect(
-                            minOf(sRectWin.left, eRectWin.left),
-                            sRectWin.top,
-                            maxOf(sRectWin.right, eRectWin.right),
-                            eRectWin.bottom
-                        )
-                    } else {
-                        var minLeft = Float.MAX_VALUE
-                        var minTop = Float.MAX_VALUE
-                        var maxRight = Float.MIN_VALUE
-                        var maxBottom = Float.MIN_VALUE
-                        relevantBlocks.forEach { (_, b) ->
-                            if (b.second.isAttached) {
-                                val r = Rect(
-                                    b.second.positionInWindow(),
-                                    b.second.size.toSize()
-                                )
-                                minLeft = minOf(minLeft, r.left)
-                                minTop = minOf(minTop, r.top)
-                                maxRight = maxOf(maxRight, r.right)
-                                maxBottom = maxOf(maxBottom, r.bottom)
-                            }
-                        }
-                        if (minLeft != Float.MAX_VALUE) {
-                            newRect = Rect(minLeft, minTop, maxRight, maxBottom)
-                        }
-                    }
-
-                    state.active = PaginatedSelection(
-                        startBlockIndex = newStartIdx,
-                        endBlockIndex = newEndIdx,
-                        startBaseCfi = newStartCfi,
-                        endBaseCfi = newEndCfi,
-                        startOffset = newStartOffset,
-                        endOffset = newEndOffset,
-                        text = newText,
-                        rect = newRect,
-                        startPageIndex = newStartPageIdx,
-                        endPageIndex = newEndPageIdx,
-                        startBlockCharOffset = newStartBlockAbs,
-                        endBlockCharOffset = newEndBlockAbs,
-                        textPerBlock = newTextPerBlock
-                    )
-                }
-            }
-            activeDragHandle
-        }
+    val updateSelection: (Offset, SelectionHandle) -> SelectionHandle = { windowPos, handle ->
+        val moved = state.dragInSpread(spreadVisibleBookPages, windowPos, handle)
+        if (moved != null) hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        moved ?: handle
+    }
 
     val latestUpdateSelection by rememberUpdatedState(updateSelection)
 
@@ -574,34 +297,7 @@ internal fun BoxScope.PaginatedPageOverlay(
 
                     val handlePageIndex = if (isStart) sel.startPageIndex else sel.endPageIndex
                     val pos = if (handlePageIndex in spreadVisibleBookPages) {
-                        val selCfi = if (isStart) sel.startBaseCfi else sel.endBaseCfi
-                        val selOffset = if (isStart) sel.startOffset else sel.endOffset
-                        val targetBlockAbs = if (isStart) sel.startBlockCharOffset else sel.endBlockCharOffset
-                        val layoutInfo = blockLayoutMap["${selCfi}_$handlePageIndex"]?.takeIf {
-                            val blockAbs = getTextBlockCharOffset(it.third)
-                            blockAbs == targetBlockAbs
-                        }
-
-                        if (layoutInfo != null && layoutInfo.second.isAttached && rootCoords != null && rootCoords!!.isAttached) {
-                            val textLayout = layoutInfo.first
-                            val coords = layoutInfo.second
-                            val maxIdx = maxOf(0, textLayout.layoutInput.text.length - 1)
-                            val safeOffset = selOffset.coerceIn(0, textLayout.layoutInput.text.length)
-                            val safeOffsetForLine = safeOffset.coerceIn(0, maxIdx)
-
-                            val line = textLayout.getLineForOffset(safeOffsetForLine)
-                            val x = textLayout.getHorizontalPosition(safeOffset, usePrimaryDirection = true)
-                            val y = textLayout.getLineBottom(line)
-
-                            try {
-                                val windowPos = coords.localToWindow(Offset(x, y))
-                                rootCoords!!.windowToLocal(windowPos)
-                            } catch (e: Exception) {
-                                Offset.Unspecified
-                            }
-                        } else {
-                            Offset.Unspecified
-                        }
+                        selectionHandleRootPosition(sel, isStart, blockLayoutMap, rootCoords)
                     } else {
                         Offset.Unspecified
                     }
