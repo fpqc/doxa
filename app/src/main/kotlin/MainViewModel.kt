@@ -563,7 +563,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun closeUnavailablePdfReaderSession() {
-        _internalState.update { it.closeDocument() }
+        pendingOpens.close()
         clearPersistedReaderSession()
     }
 
@@ -1661,7 +1661,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 "book=${cloudFolderSafeId(closingBookId)} source=${cloudFolderSafeUri(closingUri)}",
         )
 
-        _internalState.update { it.closeDocument() }
+        pendingOpens.close()
         if (!isTemporaryExternalSession) {
             clearPersistedReaderSession()
         }
@@ -2258,13 +2258,12 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
         if (isFromRecent) {
             if (uri.scheme != "opds-pse") Timber.i("Opening recent file: $uri")
+            val request = pendingOpens.begin()
             viewModelScope.launch {
-                val item = bookStore.getFileByUri(uri.toString())
-                if (item != null) {
-                    openBook(uri, item.bookId, item.type, item.displayName)
-                } else {
+                val item = request.resolve({ bookStore.getFileByUri(uri.toString()) }) {
                     _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_recent_item_not_found)) }
-                }
+                } ?: return@launch
+                openBook(uri, item.bookId, item.type, item.displayName)
             }
         } else {
             Timber.i("Importing new file: $uri")
@@ -2342,127 +2341,78 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
 
-        _internalState.update {
-            it.copy(
-                isLoading = true,
-                errorMessage = null,
-            ).withClearedLibraryBookSelection()
-        }
-
+        val request = pendingOpens.beginImport(temporary = false)
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val importResult = prepareBookForImport(externalUri)
-
-                importResult?.restoredBook?.let { restored ->
-                    withContext(Dispatchers.Main.immediate) { onRecentFileClicked(restored) }
-                    _internalState.update { it.copy(isLoading = false) }
-                    return@launch
-                }
-                if (importResult != null) {
-                    val internalUri = importResult.internalUri
-                    val bookId = importResult.bookId
-                    val type = importResult.type
-                    if (isExternalIntent) {
-                        trackExternalOpenForClose(
-                            bookId = bookId,
-                            importedCopyUriString = internalUri.toString(),
-                            isTemporaryExternalIntent = isTemporaryExternalIntent
-                        )
-                    }
+            val failure = try {
+                val result = prepareBookForImport(externalUri)
+                if (result != null && result.restoredBook == null) {
                     val displayName = getFileNameFromUri(externalUri, appContext) ?: "Unknown File"
                     withContext(Dispatchers.Main.immediate) {
+                        if (!request.finishImport()) return@withContext
+                        if (isExternalIntent) {
+                            trackExternalOpenForClose(
+                                bookId = result.bookId,
+                                importedCopyUriString = result.internalUri.toString(),
+                                isTemporaryExternalIntent = false,
+                            )
+                        }
                         openBook(
-                            internalUri, bookId = bookId, type = type,
-                            originalDisplayName = displayName, bundleResult = importResult.bundleResult
+                            result.internalUri, bookId = result.bookId, type = result.type,
+                            originalDisplayName = displayName, bundleResult = result.bundleResult,
                         )
                     }
-                } else {
-                    val hash = FileHasher.calculateSha256 {
-                        appContext.contentResolver.openInputStream(externalUri)
-                    }
-                    if (hash != null) {
-                        val existingItem = bookStore.getFileByBookId(hash)
-                        if (existingItem != null) {
-                            Timber.i("Re-selected an existing book. Opening it.")
-                            if (isTemporaryExternalIntent) {
-                                trackExternalOpenForClose(
-                                    bookId = existingItem.bookId,
-                                    importedCopyUriString = null,
-                                    isTemporaryExternalIntent = true
-                                )
-                            }
-                            withContext(Dispatchers.Main.immediate) { onRecentFileClicked(existingItem) }
-                            _internalState.update { it.copy(isLoading = false) }
-                            return@launch
-                        }
-                    }
-                    val messageRes = if (getFileTypeFromUri(externalUri, appContext) == null) {
-                        R.string.error_unsupported_file_type
-                    } else {
-                        R.string.error_import_file_failed
-                    }
-                    _internalState.update {
-                        it.copy(isLoading = false, errorMessage = appContext.getString(messageRes))
-                    }
+                    return@launch
                 }
+
+                val existing = result?.restoredBook ?: FileHasher.calculateSha256 {
+                    appContext.contentResolver.openInputStream(externalUri)
+                }?.let { bookStore.getFileByBookId(it) }
+                if (existing != null) {
+                    withContext(Dispatchers.Main.immediate) {
+                        if (request.finishImport()) onRecentFileClicked(existing)
+                    }
+                    return@launch
+                }
+                if (getFileTypeFromUri(externalUri, appContext) == null) {
+                    R.string.error_unsupported_file_type
+                } else R.string.error_import_file_failed
+            } catch (cancel: CancellationException) {
+                throw cancel
             } catch (_: OriginalImportFailed) {
-                _internalState.update {
-                    it.copy(isLoading = false, errorMessage = appContext.getString(R.string.error_restore_missing_original))
-                }
-            } catch (e: SecurityException) {
-                Timber.e(e, "Permission denied while importing URI: $externalUri")
-                _internalState.update {
-                    it.copy(isLoading = false, errorMessage = appContext.getString(R.string.error_import_file_failed))
-                }
-            } catch (e: IllegalArgumentException) {
-                Timber.e(e, "Provider rejected URI import for: $externalUri")
-                _internalState.update {
-                    it.copy(isLoading = false, errorMessage = appContext.getString(R.string.error_import_file_failed))
-                }
+                R.string.error_restore_missing_original
             } catch (e: RuntimeException) {
-                Timber.e(e, "Unexpected import failure for URI: $externalUri")
-                _internalState.update {
-                    it.copy(isLoading = false, errorMessage = appContext.getString(R.string.error_import_file_failed))
-                }
+                Timber.e(e, "Import failed for URI: $externalUri")
+                R.string.error_import_file_failed
+            }
+            withContext(Dispatchers.Main.immediate) {
+                request.finishImport(appContext.getString(failure))
             }
         }
     }
 
     private fun openTemporaryExternalFile(externalUri: Uri) {
-        _internalState.update {
-            it.copy(
-                isLoading = true,
-                isTemporaryExternalOpen = true,
-                errorMessage = null,
-            ).withClearedLibraryBookSelection()
-        }
+        val request = pendingOpens.beginImport(temporary = true)
         viewModelScope.launch(Dispatchers.IO) {
             val type = getFileTypeFromUri(externalUri, appContext)
-            if (type == null) {
-                _internalState.update {
-                    it.copy(
-                        isLoading = false,
-                        isTemporaryExternalOpen = false,
-                        errorMessage = appContext.getString(R.string.error_unsupported_file_type)
-                    )
-                }
-                return@launch
-            }
-
-            val displayName = getFileNameFromUri(externalUri, appContext) ?: "Temporary File"
-            val bookId = "temporary-${UUID.randomUUID()}"
-            trackExternalOpenForClose(
-                bookId = bookId,
-                importedCopyUriString = null,
-                isTemporaryExternalIntent = true
-            )
+            val displayName = if (type == null) null else getFileNameFromUri(externalUri, appContext)
             withContext(Dispatchers.Main.immediate) {
+                if (type == null) {
+                    request.finishImport(appContext.getString(R.string.error_unsupported_file_type))
+                    return@withContext
+                }
+                if (!request.finishImport()) return@withContext
+                val bookId = "temporary-${UUID.randomUUID()}"
+                trackExternalOpenForClose(
+                    bookId = bookId,
+                    importedCopyUriString = null,
+                    isTemporaryExternalIntent = true,
+                )
                 openBook(
                     uri = externalUri,
                     bookId = bookId,
                     type = type,
-                    originalDisplayName = displayName,
-                    persistToLibrary = false
+                    originalDisplayName = displayName ?: "Temporary File",
+                    persistToLibrary = false,
                 )
             }
         }

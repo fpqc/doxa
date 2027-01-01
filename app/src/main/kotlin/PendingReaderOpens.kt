@@ -3,22 +3,41 @@ package io.github.fpqc.doxa
 import androidx.annotation.MainThread
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Library lookups and text-tab switches may suspend before a reader session starts.
  * Supersede the pending request without invalidating the book still loading underneath.
  */
-internal class PendingReaderOpens(private val reader: StateFlow<ReaderScreenState>) {
+internal class PendingReaderOpens(private val reader: MutableStateFlow<ReaderScreenState>) {
     // Startup enters the queue before any explicit choice, even though its lookup runs later.
     val startup = Request(textTab = null)
     private var latest: Request? = startup
 
-    inner class Request internal constructor(val textTab: String?) {
+    inner class Request internal constructor(
+        val textTab: String?,
+        private val importing: Boolean = false,
+    ) {
         private val session = reader.value.readerOpenId
 
         @MainThread
         fun isCurrent(): Boolean = latest === this && reader.value.readerOpenId == session
+
+        /** Release only our own provider spinner, before handing off to a reader or another lookup. */
+        @MainThread
+        fun finishImport(error: String? = null): Boolean {
+            if (!importing || !isCurrent()) return false
+            latest = null
+            reader.update { state ->
+                if (state.readerOpenId != session) return false
+                state.copy(
+                    isLoading = state.readerSession.isLoading,
+                    isTemporaryExternalOpen = false,
+                    errorMessage = error,
+                )
+            }
+            return true
+        }
 
         /** A late lookup may neither open an old book nor report an error for it. */
         @MainThread
@@ -32,7 +51,30 @@ internal class PendingReaderOpens(private val reader: StateFlow<ReaderScreenStat
     }
 
     @MainThread
-    fun begin(textTab: String? = null): Request = Request(textTab).also { latest = it }
+    fun begin(textTab: String? = null): Request {
+        latest?.finishImport()
+        return Request(textTab).also { latest = it }
+    }
+
+    @MainThread
+    fun beginImport(temporary: Boolean): Request {
+        val request = Request(textTab = null, importing = true)
+        latest = request
+        reader.update {
+            it.copy(
+                isLoading = true,
+                isTemporaryExternalOpen = temporary,
+                errorMessage = null,
+            ).withClearedLibraryBookSelection()
+        }
+        return request
+    }
+
+    @MainThread
+    fun close() {
+        latest = null
+        reader.update { it.closeDocument() }
+    }
 
     /** A close in the library may leave the active reader session unchanged. */
     @MainThread
