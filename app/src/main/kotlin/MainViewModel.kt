@@ -1437,19 +1437,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             FolderAnnotationExportWorker.scheduleAllPending(appContext)
         }
 
-        // Content index reconcile: books added while "search inside files"
-        // was off, or before the feature existed, have no payload and would
-        // stay invisible until something re-indexes them.
-        viewModelScope.launch(Dispatchers.IO) {
-            libraryFlow
-                .map { it.first }
-                .distinctUntilChanged()
-                .collectLatest {
-                    if (_internalState.value.libraryState.searchInsideFiles) {
-                        contentSearch.reconcile()
-                    }
-                }
-        }
+        contentSearch.observeStore()
 
         viewModelScope.launch(Dispatchers.IO) {
             libraryStore.migrateLegacyShelves()

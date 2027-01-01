@@ -35,15 +35,8 @@ class GlobalSearchWiringTest {
     }
 
     @Test
-    fun `index reconcile on toggle enable reads the store without UI subscribers`() {
-        val source = readMain("search/LibraryContentSearch.kt")
-        assertTrue(
-            "reconcile must read the store: uiState has no subscriber at startup",
-            source.contains("bookStore.getRecentFilesFlow().first()"),
-        )
-        // The reconcile path is what backfills books added while the toggle was off.
-        assertTrue(source.contains("fun reconcile("))
-        assertTrue(source.contains("if (value) reconcile(force = true)"))
+    fun `the view model starts local indexing without waiting for a UI subscriber`() {
+        assertTrue(readMain("MainViewModel.kt").contains("contentSearch.observeStore()"))
     }
 
     @Test

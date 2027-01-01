@@ -62,4 +62,28 @@ class LibraryIndexObservationTest {
         assertTrue(search.setEnabled(true))
         assertEquals(listOf("a"), batches.receive())
     }
+
+    @Test
+    fun `startup owns one subscription and disabling releases it`() = checkSearch(true) { search ->
+        search.observeStore()
+        search.observeStore()
+        assertEquals(listOf("a"), batches.receive())
+        assertEquals(1, rows.subscriptionCount.value)
+        rows.value = listOf(book.copy(timestamp = 5L))
+        rows.value = listOf(book, book.copy(bookId = "b", uriString = "file:///b"))
+        assertEquals(listOf("a", "b"), batches.receive())
+        search.setEnabled(false)
+        rows.subscriptionCount.first { it == 0 }
+        rows.value = listOf(book.copy(bookId = "c", uriString = "file:///c"))
+        search.setEnabled(true)
+        assertEquals(listOf("c"), batches.receive())
+    }
+
+    @Test
+    fun `disabled startup does not read app files or subscribe to the store`() = runBlocking {
+        val state = MutableStateFlow(ReaderScreenState(libraryState = LibraryState(searchInsideFiles = false)))
+        val search = LibraryContentSearch(mockk(), this, mockk(), state)
+        search.observeStore()
+        assertFalse(search.setEnabled(false))
+    }
 }
