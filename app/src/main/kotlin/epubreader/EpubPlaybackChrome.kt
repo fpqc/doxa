@@ -42,8 +42,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.RenderMode
-import io.github.fpqc.doxa.epub.EpubBook
-import io.github.fpqc.doxa.paginatedreader.LocatorConverter
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import io.github.fpqc.doxa.shared.ui.SharedEpubSliderRowHeight
@@ -78,7 +76,7 @@ internal fun TtsController.toggleReaderSpeech(playing: Boolean, sync: Boolean, a
 internal fun BoxScope.EpubSpeechControls(
     ttsController: TtsController,
     speechState: State<TtsState>,
-    speechFollow: EpubSpeechFollow,
+    tracking: EpubSpeechTracking,
     isTtsSessionActive: Boolean,
     prefs: EpubReaderReadingPrefsState,
     motionPolicy: ReaderMotionPolicy,
@@ -89,12 +87,8 @@ internal fun BoxScope.EpubSpeechControls(
     epubSliderChromeVisible: Boolean,
     markerInset: Dp,
     narration: EpubNarration?,
-    book: EpubBook,
-    bookId: String,
-    pendingSource: Int?,
     returnBlocked: Boolean,
     verticalLocation: State<NativeVerticalLocation?>,
-    locatorConverter: LocatorConverter,
     onSyncChange: (Boolean) -> Unit,
     applySync: (SyncEvent) -> Unit,
     openSettings: () -> Unit,
@@ -102,7 +96,7 @@ internal fun BoxScope.EpubSpeechControls(
     val showBars = viewport.showBars
     val context = LocalContext.current
     val ttsState by speechState
-    val syncSpeechOnTurn by speechFollow.syncState
+    val syncSpeechOnTurn by tracking.follow.syncState
     var ttsOverlaySize by remember(context) { mutableStateOf(loadReaderTtsOverlaySize(context)) }
     val pageInfoReserve = if (showBars && floatingPageInfo && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) {
         pageInfoBarHeight
@@ -161,22 +155,22 @@ internal fun BoxScope.EpubSpeechControls(
         )
     }
 
-    val chapter = ttsState.returnChapter(bookId, book.title, pendingSource, syncSpeechOnTurn, returnBlocked)
+    val chapter = tracking.returnChapter(ttsState, returnBlocked)
     val cfi = ttsState.sourceCfi
     if (isTtsSessionActive && chapter != null && cfi != null) {
         EpubSpeechReturn(
             showBars, chapter, cfi, ttsState.startOffsetInSource, ttsState.currentText.orEmpty(),
             viewport.currentRenderMode == RenderMode.PAGINATED, viewport.isTwoPageSpread,
             viewport.paginatedPagerState, viewport.paginator, verticalLocation,
-            { locatorConverter.getLocatorFromCfi(book, chapter, cfi) },
+            { tracking.locator(chapter, cfi) },
         ) {
-            speechFollow.returnToSpeech()
+            tracking.follow.returnToSpeech()
             viewport.showBars = false
         }
     }
 
     EpubNarrationBar(
-        narration, book.mediaOverlays.narrator,
+        narration, tracking.book.mediaOverlays.narrator,
         showBars, motionPolicy.reduceMotion,
         Modifier.align(BiasAlignment(1f, 1f))
             .animatedPadding(bottom = mediaOverlayBottomPadding)

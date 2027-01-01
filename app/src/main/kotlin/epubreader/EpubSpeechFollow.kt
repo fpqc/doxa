@@ -19,16 +19,20 @@ internal class EpubSpeechFollow(
     val follows get() = viewport.follows(enabled.value)
     fun followsPages(showBars: Boolean) = follows && (!enabled.value || !showBars)
 
+    // A sentence can change inside the same CFI before Compose cancels its old
+    // effect. Word highlights alone must never restart a slow page lookup.
+    fun currentFor(start: TtsState, live: TtsState): Boolean =
+        follows && !live.sessionEndedByStop &&
+            start.bookId == live.bookId && start.bookTitle == live.bookTitle &&
+            start.playbackSource == live.playbackSource && start.chapterIndex == live.chapterIndex &&
+            start.sourceCfi == live.sourceCfi && start.startOffsetInSource == live.startOffsetInSource
+
     // Distinguish repeated requests for the same reason across a suspended lookup.
     enum class Reason { Restore, Resume, Overlay }
     inner class Request(val reason: Reason) {
         val current get() = pending === this && follows
-        // A sentence can change inside the same CFI before Compose cancels its old
-        // effect. Word highlights alone must never restart a slow page lookup.
         fun currentFor(start: TtsState, live: TtsState): Boolean =
-            current && start.bookId == live.bookId && start.bookTitle == live.bookTitle &&
-                start.playbackSource == live.playbackSource && start.chapterIndex == live.chapterIndex &&
-                start.sourceCfi == live.sourceCfi && start.startOffsetInSource == live.startOffsetInSource
+            pending === this && this@EpubSpeechFollow.currentFor(start, live)
 
         fun finish() {
             if (pending === this) cancel()

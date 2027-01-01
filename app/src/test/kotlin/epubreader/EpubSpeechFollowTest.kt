@@ -41,6 +41,27 @@ class EpubSpeechFollowTest {
         assertTrue(request.currentFor(start, live.value))
     }
 
+    @Test fun delayedVerticalLookupLosesAuthorityOnHandoffStopOrDetach() = runTest {
+        val start = TtsState(
+            playbackSource = "READER", bookId = "a", chapterIndex = 3,
+            sourceCfi = "paragraph", startOffsetInSource = 12,
+        )
+        val live = mutableStateOf(start)
+        val ready = CompletableDeferred<Unit>()
+        val old = async(start = CoroutineStart.UNDISPATCHED) {
+            ready.await()
+            follow.currentFor(start, live.value)
+        }
+        live.value = start.copy(playbackSource = "AUDIOBOOK_TTS")
+        ready.complete(Unit)
+        assertFalse(old.await())
+        assertFalse(follow.currentFor(start, start.copy(bookId = "b")))
+        assertFalse(follow.currentFor(start, start.copy(sessionEndedByStop = true)))
+        assertTrue(follow.currentFor(start, start.copy(currentWordStartOffset = 16)))
+        follow.browse(active = true)
+        assertFalse(follow.currentFor(start, start))
+    }
+
     @Test fun newSpeechStartRetiresReturnEvenAtIdenticalLocation() {
         follow.returnToSpeech()
         val stale = requireNotNull(follow.pending)

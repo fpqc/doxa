@@ -44,7 +44,7 @@ class EpubReaderPositionDurabilityTest {
     @Test
     fun nativeCaptureUsesTheViewportAndGuardsAnUnrestoredPager() {
         val capture = readEpubReaderScreenSource().substringAfter("suspend fun captureLiveReadingPosition")
-            .substringBefore("suspend fun saveActiveTtsPosition")
+            .substringBefore("fun selectReaderTab")
         assertTrue(capture.contains("currentNativeVerticalLocator()"))
         assertTrue(capture.contains("if (!pages.saveCurrent()) flushInMemoryReadingPosition(reason)"))
         val save = readSource("epubreader/EpubPageTracking.kt").substringAfter("fun saveCurrent()")

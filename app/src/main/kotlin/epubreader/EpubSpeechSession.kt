@@ -19,10 +19,10 @@ import java.io.File
 /** Page starts, selected passages and Sync retargets share one request and pending source per book. */
 @androidx.annotation.OptIn(UnstableApi::class)
 internal class EpubSpeechSession(
-    private val bookId: String,
+    val bookId: String,
     private val layout: State<IPaginator?>,
     private val projection: State<ReaderSpeechBook?>,
-    private val playback: State<TtsState>,
+    val playback: State<TtsState>,
 ) {
     val permission = PendingSpeechPermission()
     val sync = ReadAloudSyncController()
