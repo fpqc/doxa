@@ -6,11 +6,14 @@ import android.net.Uri
 import io.github.fpqc.doxa.data.AndroidBookStore
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.getUri
+import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.shared.ReaderLocator
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
 import io.mockk.*
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -18,6 +21,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReaderDocumentsTest {
@@ -127,5 +132,78 @@ class ReaderDocumentsTest {
         assertNull(state.value.errorMessage)
         assertFalse(state.value.isLoading)
         verify { listOf(prefs, intake) wasNot Called }
+    }
+
+    @get:Rule val files = TemporaryFolder()
+
+    private fun displayBook(): EpubBook {
+        val book = EpubBook("book.epub", "A", "", "en", null, extractionBasePath = files.root.path)
+        val opened = state.value.beginDocument("id", FileType.EPUB, uri)
+        state.value = opened.copy(selectedEpubUri = uri).completeReflowOpen(opened.readerOpenId, "id", book)
+        return book
+    }
+
+    @Test fun lostCacheRepairsOnceEvenWhenTheResultEqualsTheOldBook() = runTest {
+        val parser = mockk<io.github.fpqc.doxa.epub.EpubParser>()
+        every { graph.epubParser } returns parser
+        every { context.contentResolver } returns mockk {
+            every { openInputStream(uri) } returns byteArrayOf(1).inputStream()
+        }
+        every { uri.scheme } returns "file"
+        every { uri.path } returns null
+        val reader = documents()
+        val book = displayBook()
+        val original = state.value.readerOpenId
+        val release = CompletableDeferred<Unit>()
+        coEvery { store.getFileByBookId("id") } returns null
+        coEvery { parser.createEpubBook(any(), "id", originalBookNameHint = "book.epub") } coAnswers {
+            release.await()
+            files.newFile("chapter")
+            book.copy()
+        }
+        assertEquals(ReaderDocuments.Content.Recovering, reader.checkContent(original, book))
+        runCurrent()
+        val request = state.value.readerOpenId
+        assertEquals(original + 1, request)
+        assertEquals(ReaderDocuments.Content.Recovering, reader.checkContent(request, book))
+        release.complete(Unit)
+        coroutineContext.job.children.toList().joinAll()
+        val restored = state.value
+        assertEquals(book, restored.selectedEpubBook)
+        assertEquals(ReaderDocuments.Content.Ready, reader.checkContent(request, restored.selectedEpubBook!!))
+        coVerify(exactly = 1) { store.getFileByBookId("id") }
+    }
+
+    @Test fun invalidRepairIsTerminalUntilARealReopen() = runTest {
+        val parser = mockk<io.github.fpqc.doxa.epub.EpubParser>()
+        every { graph.epubParser } returns parser
+        every { context.contentResolver } returns mockk {
+            every { openInputStream(uri) } returns byteArrayOf(1).inputStream()
+        }
+        every { uri.scheme } returns "file"
+        every { uri.path } returns null
+        val reader = documents()
+        val book = displayBook()
+        every { context.getString(any(), *anyVararg()) } returns "Reopen the book"
+        coEvery { store.getFileByBookId("id") } returns null
+        coEvery { parser.createEpubBook(any(), "id", originalBookNameHint = "book.epub") } returns book
+        assertEquals(ReaderDocuments.Content.Recovering, reader.checkContent(state.value.readerOpenId, book))
+        coroutineContext.job.children.toList().joinAll()
+        val failed = state.value
+        assertEquals("Reopen the book", failed.errorMessage)
+        assertEquals(ReaderDocuments.Content.Missing, reader.checkContent(failed.readerOpenId, book))
+        coVerify(exactly = 1) { store.getFileByBookId("id") }
+    }
+
+    @Test fun staleViewportCannotRecoverOverANewBookOrStealASeamlessSwitch() = runTest {
+        val reader = documents()
+        val book = displayBook()
+        val first = state.value.readerOpenId
+        val replacement = displayBook()
+        assertEquals(ReaderDocuments.Content.Missing, reader.checkContent(first, book))
+        val switching = reader.pending.reserveSwitch()
+        assertEquals(ReaderDocuments.Content.Missing, reader.checkContent(state.value.readerOpenId, replacement))
+        assertTrue(switching.isCurrent())
+        verify { store wasNot Called }
     }
 }

@@ -806,7 +806,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         documents.restore(externalDocuments::pending)
     }
 
-    fun recoverSelectedEpubContent() = documents.recoverSelectedEpubContent()
+    internal suspend fun checkReaderContent(expected: Long, book: io.github.fpqc.doxa.epub.EpubBook) =
+        documents.checkContent(expected, book)
 
     private val fontsRepository = appGraph.fontsRepository
 

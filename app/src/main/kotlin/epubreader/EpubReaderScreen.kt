@@ -133,7 +133,8 @@ import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
 import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
 import io.github.fpqc.doxa.data.CustomFontEntity
 import io.github.fpqc.doxa.epub.EpubBook
-import io.github.fpqc.doxa.epub.hasReadableExtractedContent
+import io.github.fpqc.doxa.ReaderDocuments
+import io.github.fpqc.doxa.shared.ui.SharedMobileReaderLoadingIndicator
 import io.github.fpqc.doxa.loadBookReplacementPreferences
 import io.github.fpqc.doxa.loadReaderBrightnessSettings
 import io.github.fpqc.doxa.loadReaderTextureBitmap
@@ -264,34 +265,28 @@ internal fun EpubReaderScreen(
         }
     } else null
 
-    val hasValidExtractionBasePath = remember(epubBook.extractionBasePath, epubBook.chapters) {
-        epubBook.hasReadableExtractedContent()
-    }
-    var requestedContentRecovery by remember(epubBook.extractionBasePath, uiState.selectedBookId) {
-        mutableStateOf(false)
-    }
-
-    LaunchedEffect(hasValidExtractionBasePath, uiState.selectedBookId, uiState.selectedEpubUri) {
-        if (!hasValidExtractionBasePath && !requestedContentRecovery && uiState.selectedEpubUri != null) {
-            requestedContentRecovery = true
-            viewModel.recoverSelectedEpubContent()
+    // Keep a readable page mounted while a seamless switch reserves a different request.
+    var content by remember(epubBook, uiState.selectedEpubUri) { mutableStateOf<ReaderDocuments.Content?>(null) }
+    if (content != ReaderDocuments.Content.Ready) {
+        val request = uiState.readerOpenId
+        LaunchedEffect(epubBook, request, uiState.selectedEpubUri, uiState.readerSession.phase) {
+            content = viewModel.checkReaderContent(request, epubBook)
         }
-    }
-
-    if (!hasValidExtractionBasePath) {
-        val isRecovering = uiState.isLoading || (requestedContentRecovery && uiState.errorMessage == null)
-        val message = uiState.errorMessage ?: if (isRecovering) {
-            "Recovering book content..."
+        if (content == null) {
+            SharedMobileReaderLoadingIndicator()
         } else {
-            "Book content not found. Reopen the book to recreate its cache."
+            val recovering = content == ReaderDocuments.Content.Recovering
+            SharedMobileReaderRecoveryGate(
+                message = uiState.errorMessage ?: if (recovering) {
+                    "Recovering book content..."
+                } else {
+                    "Book content not found. Reopen the book to recreate its cache."
+                },
+                recovering = recovering,
+                isError = uiState.errorMessage != null,
+                onBack = onNavigateBack,
+            )
         }
-
-        SharedMobileReaderRecoveryGate(
-            message = message,
-            recovering = isRecovering,
-            isError = uiState.errorMessage != null,
-            onBack = onNavigateBack,
-        )
         return
     }
 

@@ -14,6 +14,9 @@ internal class PendingReaderOpens(private val reader: MutableStateFlow<ReaderScr
     val startup = Request(textTab = null)
     private var latest: Request? = startup
 
+    @MainThread
+    fun hasLiveLookup(): Boolean = latest !== startup && latest?.isCurrent() == true
+
     inner class Request internal constructor(
         val textTab: String?,
         private val importing: Boolean = false,

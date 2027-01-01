@@ -26,9 +26,11 @@ import androidx.core.content.edit
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.getUri
 import io.github.fpqc.doxa.epub.CalibreBundleResult
+import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.hasReadableExtractedContent
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.AppReaderSessionAction
+import io.github.fpqc.doxa.shared.AppReaderSessionPhase
 import io.github.fpqc.doxa.shared.MobileReaderSessionRestoreAction
 import io.github.fpqc.doxa.shared.mobileStartupBehaviorAllowsReaderRestore
 import io.github.fpqc.doxa.shared.reduce
@@ -43,6 +45,7 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 internal data class ReaderOpenTarget(
@@ -327,68 +330,50 @@ internal class ReaderDocuments(
         }
     }
 
-    fun recoverSelectedEpubContent() {
-        val state = reader.value
-        val bookId = state.selectedBookId ?: return
-        val uri = state.selectedEpubUri ?: return
-        val type = state.selectedFileType ?: return
+    /** The viewport probes once per attachment. Never claim a newer request or a pending tab. */
+    suspend fun checkContent(expected: Long, book: EpubBook): Content {
+        val current = reader.value
+        if (current.readerOpenId != expected || current.selectedEpubBook !== book) return Content.Missing
+        if (current.readerSession.isLoading) return Content.Recovering
+        val readable = withContext(Dispatchers.IO) { book.hasReadableExtractedContent() }
+        val latest = reader.value
+        if (latest.readerOpenId != expected || latest.selectedEpubBook !== book) return Content.Missing
+        if (readable) return Content.Ready
 
-        if (type !in EPUB_READER_FILE_TYPES) return
+        val bookId = latest.selectedBookId ?: return Content.Missing
+        val uri = latest.selectedEpubUri ?: return Content.Missing
+        val type = latest.selectedFileType ?: return Content.Missing
+        if (type !in EPUB_READER_FILE_TYPES || pending.hasLiveLookup() ||
+            latest.readerSession.phase != AppReaderSessionPhase.READY
+        ) return Content.Missing
 
-        val displayName = state.selectedEpubBook?.fileName
-            ?: state.selectedEpubBook?.title
-            ?: getFileNameFromUri(uri, appContext)
-            ?: "unknown_book"
-
+        val request = reader.startReaderRecovery(expected, bookId, type, uri) ?: return Content.Missing
+        // Recovery outlives the calling composition, including a rotation during extraction.
         scope.launch {
             epubRecoveryMutex.withLock {
-                val latestState = reader.value
-                if (!latestState.isCurrentOpen(state.readerOpenId, bookId) || latestState.selectedEpubUri != uri) {
-                    return@withLock
-                }
-                if (latestState.selectedEpubBook?.hasReadableExtractedContent() == true) {
-                    return@withLock
-                }
-
-                val request = reader.startReaderRecovery(state.readerOpenId, bookId, type, uri)
-                    ?: return@withLock
-
-                runCatching {
+                if (!reader.value.isCurrentOpen(request, bookId)) return@withLock
+                try {
                     val item = bookStore.getFileByBookId(bookId)
-                    reflowOpener.open(
-                        type = item?.type ?: type,
-                        bookId = bookId,
-                        displayName = item?.displayName ?: displayName,
-                        uri = uri
-                    )
-                }.onSuccess { restoredBook ->
-                    reader.update {
-                        if (it.isCurrentOpen(request, bookId) && it.selectedEpubUri == uri) {
-                            markReaderSessionReady(it, bookId)
-                                .copy(selectedEpubBook = restoredBook)
-                        } else {
-                            it
-                        }
+                    if (!reader.value.isCurrentOpen(request, bookId)) return@withLock
+                    val restored = reflowOpener.open(item?.type ?: type, bookId, item?.displayName ?: book.fileName, uri)
+                    check(withContext(Dispatchers.IO) { restored.hasReadableExtractedContent() }) {
+                        "Book content not found. Reopen the book to recreate its cache."
                     }
-                    Timber.tag("EpubRecovery").i("Recovered missing extracted content for $bookId")
-                }.onFailure { error ->
-                    if (error is CancellationException) throw error
+                    reader.update { it.completeReflowOpen(request, bookId, restored) }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Exception) {
                     Timber.tag("EpubRecovery").e(error, "Failed to recover missing extracted content for $bookId")
                     reader.update {
-                        if (it.isCurrentOpen(request, bookId) && it.selectedEpubUri == uri) {
-                            markReaderSessionFailed(
-                                it,
-                                bookId,
-                                appContext.getString(R.string.error_load_file, error.message),
-                            )
-                        } else {
-                            it
-                        }
+                        it.failReflowOpen(request, bookId, appContext.getString(R.string.error_load_file, error.message))
                     }
                 }
             }
         }
+        return Content.Recovering
     }
+
+    enum class Content { Ready, Recovering, Missing }
 
     fun switchToFileSeamlessly(item: RecentFileItem, syncPosition: Int?) {
         val lookup = pending.reserveSwitch()
