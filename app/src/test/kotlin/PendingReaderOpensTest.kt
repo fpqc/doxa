@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa
 
+import io.github.fpqc.doxa.shared.ReaderLocator
+import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
+import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -73,5 +76,17 @@ class PendingReaderOpensTest {
         val current = reader.value.tabState
         assertFalse(current.isEnabled)
         assertSame(current, current.forTabAction(emptyList()).open(io.github.fpqc.doxa.shared.ReaderTabKind.TEXT, "second"))
+    }
+
+    @Test fun searchClaimRejectsReplacedHitsAndReopenedSessions() {
+        val hit = SharedGlobalSearchHit("first", 0, ReaderLocator(chapterIndex = 1), "word", score = 1.0)
+        val link = SharedLibrarySearchDeepLink("first", "word", hit)
+        reader.value = active.copy(librarySearchDeepLink = link)
+        assertFalse(reader.claimSearchLink(active.readerOpenId, link.copy()))
+        assertFalse(reader.claimSearchLink(active.readerOpenId + 1, link))
+        assertSame(link, reader.value.librarySearchDeepLink)
+        assertTrue(reader.claimSearchLink(active.readerOpenId, link))
+        assertFalse(reader.claimSearchLink(active.readerOpenId, link))
+        assertSame(null, reader.value.librarySearchDeepLink)
     }
 }

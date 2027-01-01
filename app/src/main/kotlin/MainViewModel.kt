@@ -3728,10 +3728,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    /** One-shot consume after the reader seeds history + starts its search. */
-    fun consumeLibrarySearchDeepLink() {
-        _internalState.update { it.copy(librarySearchDeepLink = null) }
-    }
+    fun consumeLibrarySearchDeepLink(readerOpenId: Long, expected: SharedLibrarySearchDeepLink): Boolean =
+        _internalState.claimSearchLink(readerOpenId, expected)
 
     /**
      * Resolve a folder-backed book without asking DocumentFile to interpret a

@@ -146,7 +146,6 @@ import io.github.fpqc.doxa.ReaderFileInfoDialogs
 import io.github.fpqc.doxa.ReaderBrightnessSheet
 import io.github.fpqc.doxa.ReaderScreenOrientationEffect
 import io.github.fpqc.doxa.RenderMode
-import io.github.fpqc.doxa.shared.search.navigationQuote
 import io.github.fpqc.doxa.shared.SummarizationResult
 import io.github.fpqc.doxa.shared.FileType
 import io.github.fpqc.doxa.SummaryCacheManager
@@ -2512,35 +2511,24 @@ internal fun EpubReaderHost(
         }
     }
 
-    // Library inside-files deep-link: the book already opened at the hit's
-    // chapter (initialLocator). Seed jump history with the saved position so
-    // Back returns to it, pre-load the library query in the reader's own
-    // search UI, then auto-step once to the matching occurrence without
-    // recording a second history entry (Back goes straight to the origin).
     val librarySearch = uiState.librarySearchDeepLink?.takeIf { it.bookId == bookId }
+    val searchOpenId = uiState.readerOpenId
     LaunchedEffect(search, paginator, isPagerInitialized, isNativeVerticalMode, librarySearch) {
         if (librarySearch == null && paginator is BookPaginator && (isNativeVerticalMode || isPagerInitialized)) {
             if (search.restoreSearch(bookId)) showBars = true
         }
     }
-    LaunchedEffect(librarySearch, bookId, paginator) {
+    LaunchedEffect(search, searchOpenId, librarySearch, paginator) {
         val deepLink = librarySearch ?: return@LaunchedEffect
-        deepLink.epubOrigin?.let { origin ->
-            val chapter = initialLocator?.chapterIndex ?: deepLink.hit.chapterIndex
-            if (chapter != null) {
-                val point = SourceResume.seed(origin.toAndroidLocatorOrNull(), origin.cfi)
-                val back = if (point == null) origin.librarySearchOrigin(quoteMigration::restore) else {
-                    val book = paginator as? BookPaginator ?: return@LaunchedEffect
-                    book.layoutSources?.resolve(point, nearest = true)?.toEpubJumpLocator(origin.pageIndex)
-                }
-                if (back != null) recordEpubJump(chapterStartJumpLocator(chapter), currentLocator = back)
-            }
+        deepLink.enterEpubSearch(
+            searchOpenId, initialLocator?.chapterIndex, paginator as? BookPaginator,
+            restore = quoteMigration::restore,
+            consume = viewModel::consumeLibrarySearchDeepLink,
+        ) { back ->
+            if (back != null) recordEpubJump(chapterStartJumpLocator(back.chapter), currentLocator = back.origin)
+            search.openLibrarySearch(deepLink, currentEpubJumpLocator(), visiblePageReturn)
+            showBars = true
         }
-        search.open(currentEpubJumpLocator(), visiblePageReturn, focus = false)
-        search.draft = deepLink.query
-        search.submit(deepLink.hit.navigationQuote(), deepLink.hit.chapterIndex)
-        showBars = true
-        viewModel.consumeLibrarySearchDeepLink()
     }
     LaunchedEffect(search, search.pendingPreview, paginator) {
         if (paginator is BookPaginator) search.pendingPreview?.let { navigateToSearchResult(it) }

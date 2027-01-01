@@ -1,6 +1,8 @@
 package io.github.fpqc.doxa
 
 import androidx.annotation.MainThread
+import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -37,5 +39,17 @@ internal class PendingReaderOpens(private val reader: StateFlow<ReaderScreenStat
     fun cancelTextTab(bookId: String? = null) {
         val pending = latest?.textTab ?: return
         if (bookId == null || pending == bookId) latest = null
+    }
+}
+
+/** A suspended locator lookup may finish after a different hit opens, even in the same book. */
+internal fun MutableStateFlow<ReaderScreenState>.claimSearchLink(
+    readerOpenId: Long,
+    expected: SharedLibrarySearchDeepLink,
+): Boolean {
+    while (true) {
+        val current = value
+        if (current.readerOpenId != readerOpenId || current.librarySearchDeepLink !== expected) return false
+        if (compareAndSet(current, current.copy(librarySearchDeepLink = null))) return true
     }
 }

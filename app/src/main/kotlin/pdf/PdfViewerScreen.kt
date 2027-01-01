@@ -3504,9 +3504,10 @@ private fun PdfViewerScreenContent(
     // returns to it, and pre-load the library query in the PDF search UI
     // (highlight-all + prev/next). Page-level hits need no auto-step.
     val libraryPdfSearch = uiState.librarySearchDeepLink?.takeIf { it.bookId == currentBookId }
-    LaunchedEffect(libraryPdfSearch?.hit, currentBookId, isDocumentReady, totalDisplayPages) {
+    LaunchedEffect(uiState.readerOpenId, libraryPdfSearch, currentBookId, isDocumentReady, totalDisplayPages) {
         val deepLink = libraryPdfSearch ?: return@LaunchedEffect
         if (!isDocumentReady || totalDisplayPages <= 0) return@LaunchedEffect
+        if (!viewModel.consumeLibrarySearchDeepLink(uiState.readerOpenId, deepLink)) return@LaunchedEffect
         val targetDisplay = (deepLink.hit.pageIndex ?: deepLink.hit.chapterIndex)
             ?.let { pdfPageToDisplayPage(it) }
         val originDisplay = deepLink.pdfOriginPage?.let { pdfPageToDisplayPage(it) }
@@ -3516,7 +3517,6 @@ private fun PdfViewerScreenContent(
         searchState.onQueryChange(deepLink.query)
         searchState.isSearchActive = true
         searchState.showSearchResultsPanel = false
-        viewModel.consumeLibrarySearchDeepLink()
     }
 
     // A split workspace delegates back to the focused pane first so its
