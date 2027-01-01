@@ -270,7 +270,7 @@ private fun rememberVerticalBookSession(
     return remember(paginator) { VerticalBookSession(paginator, opening, link) }
 }
 
-private class VerticalNavigation(
+internal class VerticalNavigation(
     private val book: EpubBook,
     private val paginator: BookPaginator,
     private val flow: VerticalChapters,
@@ -284,6 +284,52 @@ private class VerticalNavigation(
     private val totalPageCount get() = paginator.totalPageCount
     private var manualSpeechScroll by mutableStateOf(false)
     val placement = VerticalPlacement(flow, listState, blockLayoutMap) { rootWindowBounds }
+
+    @Composable
+    fun TrackProgress(onLocationChanged: (NativeVerticalLocation) -> Unit) {
+        TrackVerticalProgress(
+            book, paginator, listState, blockLayoutMap, flow.scrollIndex, rootWindowBounds,
+            totalPageCount.takeIf { it > 0 } ?: (flow.chapters?.size ?: 0),
+            initialScrollComplete = { flow.didInitialScroll },
+            onLocationChanged = onLocationChanged,
+        )
+    }
+
+    fun openLink(
+        link: PaginatedLinkRequest, chapterIndex: Int, href: String,
+        onFootnoteRequested: (String) -> Unit, onInternalLinkNavigated: (Int, Locator?) -> Unit,
+    ) {
+        val chapterPath = book.chaptersForPagination.getOrNull(chapterIndex)?.absPath
+        link.start(
+            readFootnote = { resolveReaderFootnoteHtml(book, chapterPath.orEmpty(), href) },
+            resolvePage = {
+                val path = chapterPath.orEmpty()
+                val target = paginator.findStableLocatorForHref(path, href)
+                val page = target?.let { paginator.findStablePageForLocator(it) }
+                    ?: paginator.findStablePageForHref(path, href)
+                page?.let { it to target }
+            },
+            showFootnote = onFootnoteRequested,
+            navigate = { target ->
+                if (target == null) {
+                    Timber.tag(TAG_PAGINATED_LINK_DIAG)
+                        .w("Native vertical link failed href=$href currentChapterPath=$chapterPath")
+                } else {
+                    val (page, locator) = target
+                    val landed = if (locator != null) {
+                        scrollToFlowLocator(locator, animate = false)
+                    } else {
+                        scrollToCompatPage(page, animate = true)
+                    }
+                    currentCoroutineContext().ensureActive()
+                    if (landed) {
+                        if (locator != null) paginator.onUserScrolledTo(page)
+                        onInternalLinkNavigated(page, locator)
+                    }
+                }
+            },
+        )
+    }
 
     suspend fun scrollToFlowLocator(
         locator: Locator?,
@@ -615,6 +661,19 @@ private fun VerticalExternalLink(urlToShow: String, dismiss: () -> Unit) {
     )
 }
 
+@Composable
+private fun ObserveVerticalDrags(listState: LazyListState, link: PaginatedLinkRequest, onSearchDrag: () -> Unit) {
+    val interruptSearch by rememberUpdatedState(onSearchDrag)
+    LaunchedEffect(listState, link) {
+        listState.interactionSource.interactions.collect { interaction ->
+            if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
+                link.cancel()
+                interruptSearch()
+            }
+        }
+    }
+}
+
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 @OptIn(ExperimentalSerializationApi::class)
 @Composable
@@ -664,24 +723,14 @@ internal fun NativeVerticalReaderScreen(
     onInternalLinkNavigated: (Int, Locator?) -> Unit = { _, _ -> },
     userHighlights: List<UserHighlight>,
     onHighlightCreated: (String, String, String, SharedReaderLocator, HighlightStyle) -> Unit,
-    /**
-     * A colour tap on a selection that already sits inside a highlight edits that highlight instead
-     * of writing a second one over the same words.
-     */
+    // Recoloring an existing selection updates its highlight in place.
     onHighlightRecolored: (highlightId: String, colorArgb: Int, style: HighlightStyle) -> Unit,
     activeHighlightPalette: List<Int>,
     onOpenPaletteManager: () -> Unit,
-    /**
-     * The whole chapter's text blocks, for placing highlights that carry no absolute offsets.
-     *
-     * Every highlight created in a WebView surface stores only its selected text. Resolving that
-     * against a single block is what lost multi-paragraph selections entirely, so this returns the
-     * chapter. Suspends because the chapter may still need parsing.
-     */
+    // Multi-paragraph highlights need the full chapter index, even for a single visible block.
     chapterHighlightIndexes: ChapterHighlightIndexes,
     textureModifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val bounds = remember { mutableStateOf(Rect.Zero) }
     var rootWindowBounds by bounds
 
@@ -714,56 +763,30 @@ internal fun NativeVerticalReaderScreen(
         val paginator = session.paginator
         val link = session.link
         val opening = session.opening
-        // The paginator already publishes snapshot state. Flow blocks don't depend on
-        // the page cache generation, and the initial load below waits once for readiness.
-        val totalPageCount = paginator.totalPageCount
-
         val taps = rememberEbookTaps(onTap)
         val listState = rememberLazyListState()
         val rootCoords = remember(paginator) { mutableStateOf<LayoutCoordinates?>(null) }
         val selectionState = rememberVerticalSelection(bookId, book, paginator)
         val blockLayoutMap = selectionState.layouts
-        val interruptSearch by rememberUpdatedState(onSearchDrag)
-        LaunchedEffect(listState, link) {
-            listState.interactionSource.interactions.collect { interaction ->
-                if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
-                    link.cancel()
-                    interruptSearch()
-                }
-            }
-        }
-        val rsvp = io.github.fpqc.doxa.epubreader.LocalRsvpPages.current
-        val syncTarget by rememberUpdatedState(onSyncToChunk)
+        ObserveVerticalDrags(listState, link, onSearchDrag)
         val flow = rememberVerticalChapters(book, paginator, listState)
         val speech = rememberUpdatedState(ttsHighlightInfo)
         val chapter = rememberUpdatedState(speechSource)
         val navigation = remember(flow, selectionState) {
             VerticalNavigation(book, paginator, flow, listState, blockLayoutMap, bounds, speech, chapter)
         }
-        val placement = navigation.placement
         val speechScrollConnection = navigation.BindSpeech(
             requests, visibleSpeech, onSyncToChunk, syncScrollWhilePlaying,
         )
         navigation.Restore(landing, opening, onLanded)
         navigation.Requests(requests, searchJump, animateRequests)
-        val scrollIndex = flow.scrollIndex
-        val flowItems = scrollIndex.items
-        val searchStartChapter = remember(searchJump) {
-            if (searchJump == null) null else flowItems.getOrNull(listState.firstVisibleItemIndex)?.chapterIndex
+        val flowItems = flow.scrollIndex.items
+        val searchStartChapter = androidx.compose.runtime.key(flow) {
+            rememberVerticalSearchOrigin(searchJump, flowItems, listState)
         }
-        TrackVerticalProgress(
-            book, paginator, listState, blockLayoutMap, scrollIndex, rootWindowBounds,
-            totalPageCount.takeIf { it > 0 } ?: (flow.chapters?.size ?: 0),
-            initialScrollComplete = { flow.didInitialScroll },
-            onLocationChanged = onLocationChanged
-        )
+        navigation.TrackProgress(onLocationChanged)
 
-        val searchHighlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-        val ttsHighlightColor = if (rsvp != null) SharedPlaybackFragment.wordColor
-            else MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
-        var showExternalLinkDialog by remember { mutableStateOf<String?>(null) }
-        val imageLoader = context.imageLoader
-
+        var showExternalLinkDialog by remember(book) { mutableStateOf<String?>(null) }
         showExternalLinkDialog?.let { VerticalExternalLink(it) { showExternalLinkDialog = null } }
         val renderedFlowChapters = flow.chapters
 
@@ -775,11 +798,11 @@ internal fun NativeVerticalReaderScreen(
                 }
                 .then(selectionState.drags.magnifierModifier())
         ) {
-            if (flow.isFlowLoading || renderedFlowChapters == null) {
+            if (flow.isFlowLoading || renderedFlowChapters.isNullOrEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-            } else if (renderedFlowChapters.isNotEmpty()) {
+            } else {
                 val chapterBoundaryGap = 44.dp * verticalMarginMultiplier.coerceIn(0.75f, 2.5f)
                 LazyColumn(
                     state = listState,
@@ -791,153 +814,15 @@ internal fun NativeVerticalReaderScreen(
                         items = flowItems,
                         key = { _, item -> item.key }
                     ) { _, item ->
-                        val chapterIndex = item.chapterIndex
-                        val block = item.block
-                        val onGeneralTapCallback: (Offset) -> Unit = { offset ->
-                            selectionState.active = null
-                            taps.tap(offset)
-                        }
-                        val onLinkClickCallback: (String) -> Unit = { href ->
-                            if (href.isReaderExternalHref()) {
-                                showExternalLinkDialog = href.readerExternalHrefForDisplay()
-                            } else {
-                                val chapterPath = book.chaptersForPagination.getOrNull(chapterIndex)?.absPath
-                                link.start(
-                                    readFootnote = { resolveReaderFootnoteHtml(book, chapterPath.orEmpty(), href) },
-                                    resolvePage = {
-                                        val path = chapterPath.orEmpty()
-                                        val target = paginator.findStableLocatorForHref(path, href)
-                                        val page = target?.let { paginator.findStablePageForLocator(it) }
-                                            ?: paginator.findStablePageForHref(path, href)
-                                        page?.let { it to target }
-                                    },
-                                    showFootnote = onFootnoteRequested,
-                                    navigate = { target ->
-                                        if (target == null) {
-                                            Timber.tag(TAG_PAGINATED_LINK_DIAG)
-                                                .w("Native vertical link failed href=$href currentChapterPath=$chapterPath")
-                                        } else {
-                                            val (page, locator) = target
-                                            val landed = if (locator != null) {
-                                                navigation.scrollToFlowLocator(locator, animate = false)
-                                            } else {
-                                                navigation.scrollToCompatPage(page, animate = true)
-                                            }
-                                            currentCoroutineContext().ensureActive()
-                                            if (landed) {
-                                                if (locator != null) paginator.onUserScrolledTo(page)
-                                                onInternalLinkNavigated(page, locator)
-                                            }
-                                        }
-                                    },
-                                )
-                            }
-                        }
-
-                        if (block == null) {
-                            // Keep the key but emit no spacer or demand load for intermediate
-                            // unloaded chapters. A drag or a completed jump restores normal layout.
-                            if (searchStartChapter != null && searchJump?.skipsPlaceholder(
-                                    searchStartChapter, chapterIndex, renderedFlowChapters[chapterIndex].isLoaded
-                                ) == true
-                            ) return@itemsIndexed
-                            if (item.kind == NativeVerticalFlowItemKind.UNLOADED_CHAPTER) {
-                                LaunchedEffect(paginator, chapterIndex, item.kind) {
-                                    flow.loadChapter(chapterIndex, reason = "placeholder_visible")
-                                }
-                            }
-                            val spacerHeight = when (item.kind) {
-                                NativeVerticalFlowItemKind.CHAPTER_GAP -> chapterBoundaryGap
-                                NativeVerticalFlowItemKind.UNLOADED_CHAPTER -> 72.dp
-                                else -> 24.dp
-                            }
-                            Spacer(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(spacerHeight)
-                                    .then(placement.track(item.key))
-                            )
-                        } else {
-                            val displayBlock = remember(block, isDarkTheme, effectiveBg, effectiveText) {
-                                Page(listOf(block)).applyReaderThemeForDisplay(
-                                    isDarkTheme = isDarkTheme,
-                                    themeBackgroundColor = effectiveBg,
-                                    themeTextColor = effectiveText
-                                ).content.first()
-                            }
-                            // A single flow item can contain a styled caption, list and several text leaves.
-                            val itemTextBlocks = remember(block) { listOf(block).extractTextBlocks() }
-                            val chapterTextIndex = chapterHighlightIndexes.forChapter(chapterIndex)
-                            val pageUserHighlights = resolvePaginatedPageHighlights(
-                                scope = PaginatedPageScope(
-                                    chapterIndex = chapterIndex,
-                                    textBlocks = itemTextBlocks
-                                ),
-                                highlights = userHighlights,
-                                chapterTextIndex = chapterTextIndex
-                            )
-                            val selectionStartsHere = selectionState.active?.startPageIndex == chapterIndex &&
-                                itemTextBlocks.any { it.blockIndex == selectionState.active?.startBlockIndex }
-                            LaunchedEffect(selectionState, pageUserHighlights, selectionStartsHere) {
-                                if (selectionStartsHere) {
-                                    selectionState.publish(chapterIndex, pageUserHighlights)
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = horizontalPadding)
-                                    .background(effectiveBg)
-                                    .then(placement.track(item.key))
-                                    .pointerInput(chapterIndex, item.blockOrdinal) {
-                                        detectTapGestures(onTap = onGeneralTapCallback)
-                                    }
-                            ) {
-                                NativeVerticalContentBlock(
-                                    block = displayBlock,
-                                    pageIndex = chapterIndex,
-                                    textStyle = textStyle,
-                                    imageSizeMultiplier = imageSizeMultiplier,
-                                    hideImages = hideImages,
-                                    searchMark = searchMark?.inChapter(chapterIndex),
-                                    searchHighlightColor = searchHighlightColor,
-                                    ttsHighlightInfo = if (rsvp != null) rsvp.highlight(chapterIndex, itemTextBlocks)
-                                        else ttsHighlightInfo.takeIf { speechMatchesChapter(speechSource, chapterIndex) },
-                                    ttsHighlightColor = ttsHighlightColor,
-                                    onLinkClickCallback = onLinkClickCallback,
-                                    onGeneralTapCallback = onGeneralTapCallback,
-                                    pageHighlights = pageUserHighlights,
-                                    activeSelection = selectionState.active,
-                                    onSelectionChange = { selection ->
-                                        val seek = syncTarget
-                                        if (selection != null && rsvp != null) {
-                                            selectionState.active = null
-                                            rsvp.select(selection, chapterIndex)
-                                        } else if (selection != null && seek != null) {
-                                            selectionState.active = null
-                                            seek(selection.startBaseCfi, selection.startBlockCharOffset + selection.startOffset, chapterIndex)
-                                        } else selectionState.active = selection
-                                    },
-                                    onHighlightClick = { highlight, _ ->
-                                        onNoteRequested(highlight)
-                                        selectionState.active = null
-                                    },
-                                    isDarkTheme = isDarkTheme,
-                                    themeBackgroundColor = effectiveBg,
-                                    themeTextColor = effectiveText,
-                                    blockLayoutMap = blockLayoutMap,
-                                    density = density,
-                                    imageLoader = imageLoader,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
+                        VerticalItem(
+                            item, flow, renderedFlowChapters, navigation, selectionState, taps, link,
+                            searchStartChapter, searchJump, chapterBoundaryGap, horizontalPadding,
+                            isDarkTheme, effectiveBg, effectiveText, textStyle, imageSizeMultiplier, hideImages,
+                            searchMark, ttsHighlightInfo, speechSource, chapterHighlightIndexes, userHighlights,
+                            onSyncToChunk, onNoteRequested, onFootnoteRequested, onInternalLinkNavigated,
+                            onExternalLink = { showExternalLinkDialog = it },
+                        )
                     }
-                }
-            } else {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
                 }
             }
 
