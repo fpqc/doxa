@@ -338,16 +338,6 @@ class TtsController(context: Context) : Player.Listener {
         mediaController?.sendCustomCommand(CHANGE_TTS_MODE_COMMAND, args)
     }
 
-    fun flushPrefetch() {
-        Timber.d("UI sending FLUSH_PREFETCH command.")
-        mediaController?.sendCustomCommand(FLUSH_PREFETCH_COMMAND, Bundle.EMPTY)
-    }
-
-    fun sliceAndRetainPosition() {
-        Timber.d("UI sending SLICE_CURRENT_AND_RELOAD command.")
-        mediaController?.sendCustomCommand(SLICE_CURRENT_AND_RELOAD_COMMAND, Bundle.EMPTY)
-    }
-
     fun skipToPreviousChunk() {
         Timber.d("UI sending SKIP_TO_PREVIOUS_TTS_CHUNK command.")
         mediaController?.sendCustomCommand(SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND, Bundle.EMPTY)

@@ -38,6 +38,8 @@ class TtsSessionPresentationTest {
         assertEquals("com.aryan.reader.tts.STATE_UPDATE", button.sessionCommand?.customAction)
         val external = presentation.allowedCommands(Process.myUid() + 1)
         assertTrue(external.contains(STOP_TTS_COMMAND))
+        assertTrue(external.contains(FLUSH_PREFETCH_COMMAND))
+        assertTrue(external.contains(SLICE_CURRENT_AND_RELOAD_COMMAND))
         assertTrue(external.contains(SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND))
         assertTrue(external.contains(SKIP_TO_NEXT_TTS_CHUNK_COMMAND))
         assertFalse(external.contains(READER_SYNC_TRANSPORT))

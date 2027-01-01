@@ -228,7 +228,7 @@ class TtsPlaybackManager(
     private val program = SpeechProgram(_ttsState, initialTtsMode)
     private val words = GeneratedSpeechWords(scope, player, _ttsState)
     private val playlist = GeneratedSpeechPlaylist(player, generated, program::current) { index, file ->
-        program.chunks.getOrNull(index)?.let { mediaItem(index, it, file) }
+        program.chunks.getOrNull(index)?.let { program.publication.mediaItem(appContext, it, index, program.chunks, file) }
     }
 
     private val synthesis = GeneratedSpeechSynthesis(
@@ -316,6 +316,19 @@ class TtsPlaybackManager(
             currentGeneration = program.generation(),
             deferredGeneration = deferredTransitionPrefetchGeneration.get()
         )
+    }
+
+    /** A continuation keeps Media3 attached until the successor is ready.
+     * Service release drains all producers before sweeping their final files. */
+    private fun retireGenerated(keepPlayer: Boolean = false) {
+        preparationJob?.cancel()
+        words.stop()
+        cancelPrefetchWork()
+        if (!keepPlayer) {
+            player.stop()
+            player.clearMediaItems()
+        }
+        if (!lifetime.released) synthesis.retire()
     }
 
     private fun cancelPrefetchWork() {
@@ -754,13 +767,7 @@ class TtsPlaybackManager(
         val offset = _ttsState.value.currentWordStartOffset
         val currentChunk = program.chunks.getOrNull(currentIdx) ?: return
 
-        preparationJob?.cancel()
-        words.stop()
-        player.stop()
-        player.clearMediaItems()
-        cancelPrefetchWork()
-
-        synthesis.retire()
+        retireGenerated()
         preparationJob = scope.launch {
             if (!program.current(generation)) return@launch
 
@@ -817,15 +824,10 @@ class TtsPlaybackManager(
         }
         val generation = program.advance()
         if (!local) {
-            preparationJob?.cancel()
-            words.stop()
-            cancelPrefetchWork()
             player.pause()
-            player.stop()
-            player.clearMediaItems()
+            retireGenerated()
             device.configure(player.playbackParameters.speed, player.playbackParameters.pitch)
             player.playbackParameters = androidx.media3.common.PlaybackParameters.DEFAULT
-            synthesis.retire()
         }
         device.changeVoice(index, generation, local, listen, restart.play)
     }
@@ -935,10 +937,7 @@ class TtsPlaybackManager(
 
         if (continueSession) {
             Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i("Continuation start. Cancelling prefetch/tracking but keeping player session alive until replacement media is ready.")
-            preparationJob?.cancel()
-            words.stop()
-            cancelPrefetchWork()
-            synthesis.retire()
+            retireGenerated(keepPlayer = true)
         }
 
         val resolvedStartChunkIndex = resolveTtsStartChunkIndex(startChunkIndex, chunks.size)
@@ -1049,9 +1048,8 @@ class TtsPlaybackManager(
 
     private suspend fun prepareAndPlayFirstChunk(
         generation: Int,
-        startAtIndex: Int = 0,
-        playWhenReady: Boolean = true,
-        startAtPosition: Long = 0L,
+        startAtIndex: Int,
+        playWhenReady: Boolean,
         prefetchAfterPrepare: Boolean = true,
         retriedAfterRateLimit: Boolean = false,
         readerRequest: Long? = null
@@ -1075,7 +1073,7 @@ class TtsPlaybackManager(
         if (ready is SpeechResult.Blocked && ready.retryMs != null) {
             // Re-read the current unit and voice after waiting for the provider.
             prepareAndPlayFirstChunk(
-                generation, startAtIndex, playWhenReady, startAtPosition, prefetchAfterPrepare,
+                generation, startAtIndex, playWhenReady, prefetchAfterPrepare,
                 retriedAfterRateLimit = true, readerRequest = readerRequest,
             )
             return
@@ -1094,22 +1092,12 @@ class TtsPlaybackManager(
             )
             player.setMediaItem(mediaItem)
             player.prepare()
-            if (startAtPosition > 0) {
-                player.seekTo(startAtPosition)
-            }
             val shouldPlay = playWhenReady && !readerSuppressesPlayback() &&
                 readerRequest?.let(ReaderSpeechRequests::valid) != false
             player.playWhenReady = shouldPlay
             program.notifyReaderReady()
             val prepareElapsedMs = System.currentTimeMillis() - prepStartTime
             Timber.tag("TTS_CLOUD_DIAG").i("ExoPlayer setMediaItem & prepare called in ${prepareElapsedMs}ms")
-            if (program.mode == TtsMode.BASE) {
-                Timber.tag(TTS_LOCAL_DIAG_TAG).i(
-                    "manager-first-player-prepared chunk=$startAtIndex generation=$generation prepareElapsedMs=$prepareElapsedMs " +
-                        "mediaId=${mediaItem.mediaId} file=${audioFile.name} fileBytes=${audioFile.length()} " +
-                        "playWhenReady=${player.playWhenReady} playbackState=${player.playbackState}"
-                )
-            }
             Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
                 "Player prepared for TTS. mediaId=${mediaItem.mediaId}, title='${mediaItem.mediaMetadata.title}', playWhenReady=${player.playWhenReady}, playbackState=${player.playbackState}, mediaItems=${player.mediaItemCount}"
             )
@@ -1141,8 +1129,6 @@ class TtsPlaybackManager(
         program.advance()
         program.dispatch = null
         onPlaybackSessionStopped()
-        preparationJob?.cancel()
-        words.stop()
         device.stop(userInitiated)
         ReaderSpeechRequests.interruptedBook = null
         if (clearState) {
@@ -1158,13 +1144,9 @@ class TtsPlaybackManager(
             updateSessionControls(finalState)
         }
 
-        player.stop()
-        player.clearMediaItems()
+        retireGenerated()
         program.chunks = emptyList()
         program.publication = TtsBookMetadata()
-        cancelPrefetchWork()
-        // Release sweeps the final files after the producers have stopped.
-        if (!lifetime.released) synthesis.retire()
     }
 
     fun stopForAppTaskRemoval() {
@@ -1253,24 +1235,15 @@ class TtsPlaybackManager(
         preparingIndex = chunkIndex
         preparingPlay = shouldResumePlayback
         val generation = program.advance()
-        preparationJob?.cancel()
-        words.stop()
-        cancelPrefetchWork()
-
         publishCloudTarget(chunkIndex, loading = true)
         player.pause()
-        player.stop()
-        player.clearMediaItems()
-
-        synthesis.retire()
+        retireGenerated()
         preparationJob = scope.launch {
             if (!program.current(generation)) return@launch
             prepareAndPlayFirstChunk(
                 generation = generation,
                 startAtIndex = chunkIndex,
                 playWhenReady = shouldResumePlayback,
-                startAtPosition = 0L,
-                prefetchAfterPrepare = true,
                 readerRequest = program.readerLoadRequest,
             )
         }
@@ -1437,9 +1410,6 @@ class TtsPlaybackManager(
     override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
         Timber.tag("TTS_CLOUD_DIAG").d("onPositionDiscontinuity: reason=$reason")
     }
-
-    private fun mediaItem(index: Int, chunk: TtsChunk, audioFile: File?): MediaItem =
-        program.publication.mediaItem(appContext, chunk, index, program.chunks, audioFile)
 
     private fun updateSessionControls(state: TtsState) {
         // Media3's legacy MediaSessionCompat updater runs on the main looper and reads the
