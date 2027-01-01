@@ -17,13 +17,18 @@ class RecompositionPolicyTest {
         val epub = readMain("epubreader/EpubReaderScreen.kt")
         val pdf = readMain("pdf/PdfViewerScreen.kt")
         val split = readMain("pdf/PdfSplitReaderScreen.kt")
-        for (source in listOf(epub, pdf, split)) {
+        val playback = readMain("ReaderPlayback.kt")
+        for (source in listOf(epub, pdf, split, playback)) {
             assertFalse(source.contains("import androidx.compose.runtime.collectAsState\n"))
             assertFalse(source.contains(".collectAsState()"))
         }
         assertTrue(epub.contains("collectAsStateWithLifecycle()"))
         assertTrue(pdf.contains("collectAsStateWithLifecycle("))
-        assertTrue(split.contains("collectAsStateWithLifecycle()"))
+        for (screen in listOf(epub, pdf, split)) {
+            assertTrue(screen.contains("ttsState.readerPlayback()"))
+        }
+        assertTrue(playback.contains("val speech = collectAsStateWithLifecycle()"))
+        assertTrue(playback.contains("PlaybackHandoff.owner.collectAsStateWithLifecycle()"))
     }
 
     @Test
