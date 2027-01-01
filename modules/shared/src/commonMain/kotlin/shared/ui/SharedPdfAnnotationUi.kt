@@ -3,11 +3,7 @@ package io.github.fpqc.doxa.shared.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,10 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -37,13 +30,9 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -54,22 +43,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.testTag
-import io.github.fpqc.doxa.shared.ui.readerColorWheelBackground
 import io.github.fpqc.doxa.shared.pdf.PdfInkTool
 import io.github.fpqc.doxa.shared.pdf.PdfToolConfig
 import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationDefaults
-import io.github.fpqc.doxa.shared.pdf.SharedPdfHighlighterPalette
 import io.github.fpqc.doxa.shared.pdf.sharedPdfStrokeWidthRange
 import kotlin.math.roundToInt
 
@@ -106,54 +89,6 @@ internal fun SharedPdfAnnotationToolSettingsPanel(
     val strokeRange = effectiveTool.sharedPdfStrokeWidthRange()
     val sliderValue = strokeWidth.coerceIn(strokeRange.start, strokeRange.endInclusive)
     val activeColor = if (isEraser) Color.White else Color(selectedColor)
-    var showColorPicker by remember { mutableStateOf(false) }
-    var colorPickerSlotIndex by remember { mutableStateOf<Int?>(null) }
-    var colorPickerDraftPalette by remember { mutableStateOf<List<Int>>(emptyList()) }
-    val activePalette = if (isHighlighter) {
-        SharedPdfHighlighterPalette(
-            highlighterPalette.ifEmpty { SharedPdfHighlighterPalette.defaultColors }
-        ).sanitized().colors
-    } else {
-        penPalette.ifEmpty { SharedPdfAnnotationDefaults.penPalette }
-    }
-    val selectedPaletteIndex = remember(activePalette, selectedColor, isHighlighter) {
-        sharedPdfSettingsSelectedPaletteIndex(
-            activePalette = activePalette,
-            selectedColor = selectedColor,
-            matchRgbOnly = isHighlighter
-        )
-    }
-
-    fun colorPickerPalette(): List<Int> {
-        return colorPickerDraftPalette.ifEmpty { activePalette }
-    }
-
-    fun updateColorPickerDraft(slotIndex: Int, color: Color): List<Int> {
-        val nextPalette = colorPickerPalette().toMutableList()
-        if (slotIndex in nextPalette.indices) {
-            nextPalette[slotIndex] = color.copy(alpha = 1f).toArgb()
-            colorPickerDraftPalette = nextPalette
-        }
-        return nextPalette
-    }
-
-    fun openColorPicker(slotIndex: Int) {
-        if (!showColorPicker) {
-            colorPickerDraftPalette = activePalette
-        }
-        colorPickerSlotIndex = slotIndex
-        showColorPicker = true
-    }
-
-    fun selectPaletteColor(argb: Int) {
-        onColorSelected(
-            if (isHighlighter) {
-                argb.withSharedPdfAnnotationAlpha(Color(selectedColor).alpha)
-            } else {
-                argb
-            }
-        )
-    }
 
     Surface(
         color = Color(0xFF1E1E1E),
@@ -173,59 +108,12 @@ internal fun SharedPdfAnnotationToolSettingsPanel(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (isEraser) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(125.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val diameter = (sliderValue * 800f).coerceIn(4f, 150f).dp
-                    Box(modifier = Modifier.size(diameter), contentAlignment = Alignment.Center) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.3f),
-                                radius = size.minDimension / 2f
-                            )
-                            drawCircle(
-                                color = Color.White,
-                                radius = sharedPdfSelectionRingRadius(size.minDimension, 2.dp.toPx()),
-                                style = Stroke(width = 2.dp.toPx())
-                            )
-                        }
-                    }
-                }
+                EraserPreview(sliderValue)
             } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(150.dp),
-                    contentAlignment = Alignment.BottomCenter
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(28.dp),
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        tools.forEach { tool ->
-                            val toolColor = Color(
-                                if (tool == selectedTool) {
-                                    selectedColor
-                                } else {
-                                    toolConfigs[tool]?.colorArgb
-                                        ?: SharedPdfAnnotationDefaults.configFor(tool).colorArgb
-                                }
-                            )
-                            SharedPdfSettingsToolItem(
-                                tool = tool,
-                                color = toolColor.copy(alpha = 1f),
-                                inkColor = toolColor,
-                                isSelected = tool == selectedTool,
-                                strokeWidth = sliderValue,
-                                isHighlighterSnapEnabled = isHighlighterSnapEnabled,
-                                onClick = { onToolSelected(tool) }
-                            )
-                        }
-                    }
-                }
+                InkToolChoices(
+                    tools, selectedTool, selectedColor, toolConfigs, sliderValue,
+                    isHighlighterSnapEnabled, onToolSelected,
+                )
             }
 
             Spacer(Modifier.height(16.dp))
@@ -263,7 +151,7 @@ internal fun SharedPdfAnnotationToolSettingsPanel(
                 isOpacity = false,
                 trackColor = Color(0xFF424242),
                 thumbColor = Color(0xFF757575),
-                activeColor = if (isEraser) Color.White else activeColor
+                activeColor = activeColor
             )
 
             if (isHighlighter) {
@@ -284,171 +172,77 @@ internal fun SharedPdfAnnotationToolSettingsPanel(
 
             if (!isEraser) {
                 Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        activePalette
-                            .take(if (isHighlighter) SharedPdfHighlighterPalette.MaxColors else 6)
-                            .forEachIndexed { index, argb ->
-                                val isSelected = index == selectedPaletteIndex
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        // Android benchmark (`ToolSettingsPopup.kt`):
-                                        // UI tests address palette swatches by index.
-                                        .testTag("Palette_Item_$index")
-                                        .pointerInput(argb, index) {
-                                            detectTapGestures(
-                                                onTap = { selectPaletteColor(argb) },
-                                                onLongPress = {
-                                                    openColorPicker(index)
-                                                }
-                                            )
-                                        }
-                                ) {
-                                    Canvas(modifier = Modifier.fillMaxSize()) {
-                                        drawCircle(color = Color(argb).copy(alpha = 1f))
-                                        if (isSelected) {
-                                            drawCircle(
-                                                color = Color.White,
-                                                radius = sharedPdfSelectionRingRadius(size.minDimension, 2.dp.toPx()),
-                                                style = Stroke(width = 2.dp.toPx())
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(28.dp)
-                            .background(Color.White.copy(alpha = 0.15f))
-                    )
-                    Spacer(Modifier.width(16.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .then(readerColorWheelBackground())
-                            .clickable {
-                                if (selectedPaletteIndex != -1) {
-                                    openColorPicker(selectedPaletteIndex)
-                                }
-                            }
-                    )
-                }
+                InkPalette(
+                    selectedTool, selectedColor, isHighlighter, penPalette, highlighterPalette,
+                    onColorSelected, onPaletteChange,
+                )
             }
-        }
-    }
-
-    if (showColorPicker) {
-        val pickerPalette = colorPickerPalette()
-        val slot = (colorPickerSlotIndex ?: 0).coerceIn(0, pickerPalette.lastIndex.coerceAtLeast(0))
-        val initialColor = remember(slot, showColorPicker) {
-            Color(pickerPalette.getOrElse(slot) { pickerPalette.firstOrNull() ?: selectedColor }).copy(alpha = 1f)
-        }
-        SharedHsvColorPickerDialog(
-            initialColor = initialColor,
-            title = readerString("label_spectrum", "Spectrum"),
-            onDismiss = { showColorPicker = false },
-            onSave = { color ->
-                val nextPalette = updateColorPickerDraft(slot, color)
-                if (slot in nextPalette.indices) {
-                    onPaletteChange(nextPalette)
-                    if (isHighlighter) {
-                        onColorSelected(color.toArgb().withSharedPdfAnnotationAlpha(Color(selectedColor).alpha))
-                    } else {
-                        onColorSelected(color.toArgb())
-                    }
-                }
-                showColorPicker = false
-            },
-            resetColor = initialColor,
-            stateKey = slot,
-            onLiveColorChange = { color ->
-                updateColorPickerDraft(slot, color)
-            }
-        ) { liveColor ->
-            SharedPdfHighlighterPalettePreview(
-                colors = colorPickerPalette(),
-                activeSlot = slot,
-                activeColor = liveColor,
-                onSlotSelected = { index ->
-                    colorPickerSlotIndex = index
-                }
-            )
-        }
-    }
-}
-
-internal fun sharedPdfSettingsSelectedPaletteIndex(
-    activePalette: List<Int>,
-    selectedColor: Int,
-    matchRgbOnly: Boolean
-): Int {
-    return activePalette.indexOfFirst { paletteColor ->
-        if (matchRgbOnly) {
-            (paletteColor and 0x00FFFFFF) == (selectedColor and 0x00FFFFFF)
-        } else {
-            paletteColor == selectedColor
         }
     }
 }
 
 @Composable
-private fun SharedPdfHighlighterPalettePreview(
-    colors: List<Int>,
-    activeSlot: Int,
-    activeColor: Color,
-    onSlotSelected: (Int) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun EraserPreview(sliderValue: Float) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(125.dp),
+        contentAlignment = Alignment.Center
     ) {
-        colors.forEachIndexed { index, argb ->
-            val color = if (index == activeSlot) activeColor else Color(argb).copy(alpha = 1f)
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(color)
-                    .border(
-                        width = if (index == activeSlot) 3.dp else 1.dp,
-                        color = if (index == activeSlot) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
-                        },
-                        shape = CircleShape
-                    )
-                    .clickable { onSlotSelected(index) },
-                contentAlignment = Alignment.Center
-            ) {
-                if (index == activeSlot) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        tint = if (color.luminance() > 0.5f) Color.Black else Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                } else {
-                    Text(
-                        text = "${index + 1}",
-                        color = if (color.luminance() > 0.5f) Color.Black else Color.White,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+        val diameter = (sliderValue * 800f).coerceIn(4f, 150f).dp
+        Box(modifier = Modifier.size(diameter), contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.3f),
+                    radius = size.minDimension / 2f
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = sharedPdfSelectionRingRadius(size.minDimension, 2.dp.toPx()),
+                    style = Stroke(width = 2.dp.toPx())
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InkToolChoices(
+    tools: List<PdfInkTool>,
+    selectedTool: PdfInkTool,
+    selectedColor: Int,
+    toolConfigs: Map<PdfInkTool, PdfToolConfig>,
+    sliderValue: Float,
+    isHighlighterSnapEnabled: Boolean,
+    onToolSelected: (PdfInkTool) -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(150.dp),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            tools.forEach { tool ->
+                val toolColor = Color(
+                    if (tool == selectedTool) {
+                        selectedColor
+                    } else {
+                        toolConfigs[tool]?.colorArgb
+                            ?: SharedPdfAnnotationDefaults.configFor(tool).colorArgb
+                    }
+                )
+                SharedPdfSettingsToolItem(
+                    tool = tool,
+                    inkColor = toolColor,
+                    isSelected = tool == selectedTool,
+                    strokeWidth = sliderValue,
+                    isHighlighterSnapEnabled = isHighlighterSnapEnabled,
+                    onClick = { onToolSelected(tool) }
+                )
             }
         }
     }
@@ -457,8 +251,7 @@ private fun SharedPdfHighlighterPalettePreview(
 @Composable
 private fun SharedPdfSettingsToolItem(
     tool: PdfInkTool,
-    color: Color,
-    inkColor: Color?,
+    inkColor: Color,
     isSelected: Boolean,
     strokeWidth: Float,
     isHighlighterSnapEnabled: Boolean,
@@ -483,8 +276,8 @@ private fun SharedPdfSettingsToolItem(
     ) {
         SharedPdfPenIcon(
             tool = tool,
-            color = color,
-            inkColor = inkColor ?: color,
+            color = inkColor.copy(alpha = 1f),
+            inkColor = inkColor,
             isSelected = isSelected,
             strokeWidth = strokeWidth,
             modifier = Modifier.fillMaxSize(),
@@ -492,6 +285,7 @@ private fun SharedPdfSettingsToolItem(
         )
     }
 }
+
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
