@@ -46,7 +46,9 @@ class TtsLifecycleSourceTest {
         val stopBody = source.substringAfter("private fun handleStopTts")
             .substringBefore("fun stopForAppTaskRemoval")
 
-        assertTrue(stopBody.contains("if (userInitiated) directLocalTtsPlayer.shutdown()"))
+        assertTrue(stopBody.contains("device.stop(userInitiated)"))
+        val device = sourceFile("tts/DeviceSpeechPlayback.kt").readText()
+        assertTrue(device.contains("if (userInitiated) directLocalTtsPlayer.shutdown()"))
         assertTrue(source.contains("fun stopBookListeningSession()"))
     }
 
@@ -89,9 +91,11 @@ class TtsLifecycleSourceTest {
         val managerSource = sourceFile("tts/TtsPlaybackManager.kt").readText()
         val parameterCommandBody = managerSource.substringAfter("SET_PLAYBACK_PARAMS_COMMAND -> {")
             .substringBefore("SKIP_TO_PREVIOUS_TTS_CHUNK_COMMAND")
-        assertTrue(parameterCommandBody.contains("localSpeechRate = speed"))
-        assertTrue(parameterCommandBody.contains("localSpeechPitch = pitch"))
-        assertTrue(parameterCommandBody.contains("restartLocalSpeechFromCurrentPosition()"))
+        val configure = parameterCommandBody.indexOf("device.configure(speed, pitch)")
+        assertTrue(configure >= 0 && configure < parameterCommandBody.indexOf("device.restart()"))
+        val device = sourceFile("tts/DeviceSpeechPlayback.kt").readText()
+        assertTrue(device.contains("localSpeechRate = speed"))
+        assertTrue(device.contains("localSpeechPitch = pitch"))
     }
 
     @Test
@@ -104,12 +108,13 @@ class TtsLifecycleSourceTest {
         assertTrue(taskRemovalBody.contains("stopSelf()"))
 
         val managerSource = sourceFile("tts/TtsPlaybackManager.kt").readText()
-        assertTrue(managerSource.contains("directLocalTtsPlayer.shutdown()"))
+        assertTrue(managerSource.contains("device.stop(userInitiated)"))
+        assertTrue(sourceFile("tts/DeviceSpeechPlayback.kt").readText().contains("directLocalTtsPlayer.shutdown()"))
     }
 
     @Test
     fun `direct local speech requests audio focus before the engine speaks`() {
-        val source = sourceFile("tts/TtsPlaybackManager.kt").readText()
+        val source = sourceFile("tts/DeviceSpeechPlayback.kt").readText()
         val startLocalChunkBody = source.substringAfter("private fun startLocalChunk")
             .substringBefore("private fun enqueueLocalLookahead")
 
@@ -126,9 +131,11 @@ class TtsLifecycleSourceTest {
 
     @Test
     fun `stopping direct local tts abandons audio focus`() {
-        val source = sourceFile("tts/TtsPlaybackManager.kt").readText()
-        val stopBody = source.substringAfter("private fun handleStopTts")
-            .substringBefore("fun stopForAppTaskRemoval")
+        val manager = sourceFile("tts/TtsPlaybackManager.kt").readText()
+        assertTrue(manager.substringAfter("fun release()").contains("device.release()"))
+        val source = sourceFile("tts/DeviceSpeechPlayback.kt").readText()
+        val stopBody = source.substringAfter("fun stop(userInitiated: Boolean)")
+            .substringBefore("fun release()")
 
         assertTrue(stopBody.contains("directLocalAudioFocusManager.abandonFocus()"))
 
@@ -139,13 +146,13 @@ class TtsLifecycleSourceTest {
         assertFalse(finishBody.contains("directLocalAudioFocusManager.abandonFocus()"))
 
         val releaseBody = source.substringAfter("fun release()")
-            .substringBefore("override fun onPlaybackStateChanged")
+            .substringBefore("private fun pauseLocalSpeech")
         assertTrue(releaseBody.contains("directLocalAudioFocusManager.abandonFocus()"))
     }
 
     @Test
     fun `focus interruptions route through the shared interruption policy`() {
-        val source = sourceFile("tts/TtsPlaybackManager.kt").readText()
+        val source = sourceFile("tts/DeviceSpeechPlayback.kt").readText()
 
         assertTrue(source.contains("LocalTtsInterruptionEvent.Began(playbackWasActive"))
         assertTrue(source.contains("LocalTtsInterruptionEvent.Ended(systemAllowsResume = canResume)"))
@@ -155,7 +162,7 @@ class TtsLifecycleSourceTest {
 
     @Test
     fun `playback anchor runs only while local speech is active`() {
-        val managerSource = sourceFile("tts/TtsPlaybackManager.kt").readText()
+        val managerSource = sourceFile("tts/DeviceSpeechPlayback.kt").readText()
 
         val startLocalChunkBody = managerSource.substringAfter("private fun startLocalChunk")
             .substringBefore("private fun enqueueLocalLookahead")
@@ -167,15 +174,15 @@ class TtsLifecycleSourceTest {
         )
 
         val pauseBody = managerSource.substringAfter("private fun pauseLocalSpeech")
-            .substringBefore("fun stopFromTransport")
+            .substringBefore("fun skip(")
         assertTrue(pauseBody.contains("directLocalPlaybackAnchor.pause()"))
 
-        val stopBody = managerSource.substringAfter("private fun handleStopTts")
-            .substringBefore("fun stopForAppTaskRemoval")
+        val stopBody = managerSource.substringAfter("fun stop(userInitiated: Boolean)")
+            .substringBefore("fun release()")
         assertTrue(stopBody.contains("directLocalPlaybackAnchor.pause()"))
 
         val releaseBody = managerSource.substringAfter("fun release()")
-            .substringBefore("override fun onPlaybackStateChanged")
+            .substringBefore("private fun pauseLocalSpeech")
         assertTrue(releaseBody.contains("directLocalPlaybackAnchor.release()"))
 
         val anchorSource = sourceFile("tts/DirectLocalTtsPlaybackAnchor.kt").readText()
@@ -211,7 +218,7 @@ class TtsLifecycleSourceTest {
         assertTrue(
             "session mutations must only run after the main-thread hop",
             updateControlsBody.indexOf("Looper.myLooper() != Looper.getMainLooper()") <
-                updateControlsBody.indexOf("presentation.update(state, textChunks, directPlaybackState())")
+                updateControlsBody.indexOf("presentation.update(state, program.chunks, directPlaybackState())")
         )
     }
 

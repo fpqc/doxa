@@ -42,7 +42,7 @@ internal interface DirectLocalTtsAudioFocusListener {
  * media button session election does not reliably route headset buttons to the TTS session.
  *
  * The manager only translates system signals; the pause/resume decision is made by
- * [TtsPlaybackManager] through the shared `LocalTtsInterruptionPolicy` reducer, mirroring iOS.
+ * [DeviceSpeechPlayback] through the shared `LocalTtsInterruptionPolicy` reducer, mirroring iOS.
  */
 internal class DirectLocalTtsAudioFocusManager(
     context: Context,
