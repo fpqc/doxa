@@ -46,7 +46,7 @@ class TtsCompletionCountTest {
             val program = SpeechProgram(state, mode)
             program.publication = TtsBookMetadata(chapterIndex = 1, totalChapters = 2)
             program.chunks = listOf(TtsChunk("a", "start", 0), TtsChunk("b", "end", 5))
-            if (mode == TtsMode.BASE) program.finish() else program.finish(1)
+            program.finish(1)
             assertEquals(TtsState(
                 currentChunkIndex = 1, totalChunks = 2, bookProgressPercent = 100,
                 sessionFinished = true, completionCount = 5, completionRequest = ReaderSpeechRequests.current(),

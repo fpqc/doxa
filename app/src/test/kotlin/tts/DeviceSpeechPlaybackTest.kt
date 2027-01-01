@@ -21,6 +21,28 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE, application = Application::class)
 class DeviceSpeechPlaybackTest {
+    @Test fun silentOnlyUnitFinishesBeforeAnyEngineStart() = runTest {
+        val program = SpeechProgram(MutableStateFlow(TtsPlaybackManager.TtsState()), TtsPlaybackManager.TtsMode.BASE)
+        program.begin(
+            listOf(TtsChunk("", "silent", 0)), TtsBookMetadata(), TtsPlaybackManager.TtsMode.BASE,
+            "device", "READER", continuation = false,
+        )
+        val player = Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, _ ->
+            error("Unexpected player operation ${method.name}")
+        } as Player
+        val output = DeviceSpeechPlayback(RuntimeEnvironment.getApplication(), this, player, program) { _, _, _ -> 1 }
+        try {
+            output.start(0, program.advance(), paused = false, listen = false)
+            shadowOf(Looper.getMainLooper()).idle()
+            assertTrue(program.state.value.sessionFinished)
+            assertFalse(program.state.value.isLoading)
+            assertEquals(1L, program.state.value.completionCount)
+        } finally {
+            output.stop(userInitiated = true)
+            output.release()
+        }
+    }
+
     @Test fun pendingSkipAndEngineCallbacksCannotReplaceNewPausedVoice() = runTest {
         val program = SpeechProgram(MutableStateFlow(TtsPlaybackManager.TtsState()), TtsPlaybackManager.TtsMode.BASE)
         program.chunks = listOf(TtsChunk("One", "a", 0), TtsChunk("Two", "b", 10))

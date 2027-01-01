@@ -176,7 +176,7 @@ internal class DeviceSpeechPlayback(
         val safeOffset = spokenStartOffset.coerceIn(0, spokenText.length)
         val utterance = deviceQueue.begin(generation, chunkIndex, safeOffset)
         if (safeOffset >= spokenText.length) {
-            handleLocalChunkDone(utterance)
+            scope.launch(Dispatchers.Main.immediate) { handleLocalChunkDone(utterance) }
             return
         }
         if (!directLocalAudioFocusManager.requestFocus()) {
@@ -290,29 +290,22 @@ internal class DeviceSpeechPlayback(
     }
 
     override fun onDone(utterance: LocalTtsUtterance) {
-        scope.launch(Dispatchers.Main) {
-            if (!program.current(utterance.generation) || program.mode != TtsMode.BASE) return@launch
-            handleLocalChunkDone(utterance)
-        }
+        // Always enqueue binder callbacks, even if the engine happens to call from Main.
+        scope.launch(Dispatchers.Main) { handleLocalChunkDone(utterance) }
     }
 
-    private fun handleLocalChunkDone(utterance: LocalTtsUtterance) {
-        scope.launch(Dispatchers.Main.immediate) {
-            if (!deviceQueue.done(utterance)) return@launch
-            val queued = program.dispatch == null && deviceQueue.hasNext
-            val next = projectedDestination(utterance.chunkIndex, 1, utterance.generation) ?: return@launch
-            if (!program.current(utterance.generation) || !program.deviceActive) return@launch
-            if (next !in program.chunks.indices) completeLocalSpeech()
-            else if (queued) enqueueLocalLookahead()
-            else startLocalChunk(next, 0, program.advance())
-        }
-    }
-
-    private fun completeLocalSpeech() {
-        deviceQueue.reset()
-        directLocalPlaybackAnchor.pause()
-        program.finish()
-        Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i("session-finished")
+    private suspend fun handleLocalChunkDone(utterance: LocalTtsUtterance) {
+        if (!program.current(utterance.generation) || !program.deviceActive || !deviceQueue.done(utterance)) return
+        val queued = program.dispatch == null && deviceQueue.hasNext
+        val next = projectedDestination(utterance.chunkIndex, 1, utterance.generation) ?: return
+        if (!program.current(utterance.generation) || !program.deviceActive) return
+        if (next !in program.chunks.indices) {
+            deviceQueue.reset()
+            directLocalPlaybackAnchor.pause()
+            program.finish(utterance.chunkIndex)
+            Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i("session-finished")
+        } else if (queued) enqueueLocalLookahead()
+        else startLocalChunk(next, 0, program.advance())
     }
 
     override fun onError(utterance: LocalTtsUtterance?, errorCode: Int) {

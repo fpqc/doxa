@@ -141,7 +141,7 @@ class TtsLifecycleSourceTest {
 
         // A naturally finished chapter is a hand-off, not the end of listening: abandoning focus
         // there let another app take it and the next chapter's start was then refused.
-        val finishBody = source.substringAfter("private fun handleLocalChunkDone")
+        val finishBody = source.substringAfter("private suspend fun handleLocalChunkDone")
             .substringBefore("override fun onError")
         assertFalse(finishBody.contains("directLocalAudioFocusManager.abandonFocus()"))
 

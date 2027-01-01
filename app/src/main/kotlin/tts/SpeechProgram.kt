@@ -98,9 +98,10 @@ internal class SpeechProgram(
 
     val awaitingFirstChunk get() = state.value.let { it.isLoading && it.currentChunkIndex == -1 }
 
-    /** Ignore a late end from the retired player while its replacement has no cursor. */
-    fun finish(index: Int = state.value.currentChunkIndex) {
-        if (index !in chunks.indices || awaitingFirstChunk) return
+    /** A generated player can report a retired item's end before its replacement has a
+     * cursor. A generation-checked silent device utterance can finish without onStart. */
+    fun finish(index: Int) {
+        if (index !in chunks.indices || (mode == TtsMode.CLOUD && awaitingFirstChunk)) return
         state.update { it.copy(
             isPlaying = false,
             isLoading = false,
