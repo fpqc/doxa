@@ -4686,6 +4686,10 @@ private fun PdfViewerDocumentSetup(
     val paneInitialBookmarksJson = pane?.initialBookmarksJson
     val selectedBookIdForPane = paneBookId ?: uiState.selectedBookId
     val effectivePdfUri = pane?.pdfUri ?: uiState.selectedPdfUri ?: pdfUri
+    // The pane survives a tab change. Only speed preferences can cross documents.
+    DisposableEffect(effectivePdfUri, surfaceState.autoScroll) {
+        onDispose { surfaceState.autoScroll.stop() }
+    }
     val effectiveFileType = if (pane != null) FileType.PDF else uiState.selectedFileType ?: FileType.PDF
     val effectiveInitialPage = paneInitialPage ?: initialPage
     val effectiveInitialBookmarksJson = paneInitialBookmarksJson ?: initialBookmarksJson
