@@ -37,7 +37,7 @@ class UnifiedTagsSectionTest {
                         TagEntity(id = "empty", name = "Empty tag", color = null, createdAt = 2L),
                     ),
                     books = emptyList(),
-                    selectedTagId = null,
+                    tagShelf = null,
                     selectedBookIds = emptySet(),
                     downloadingBookIds = emptySet(),
                     usePdfFileNameAsDisplayName = false,

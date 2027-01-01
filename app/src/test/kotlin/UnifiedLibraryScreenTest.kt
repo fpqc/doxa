@@ -61,6 +61,40 @@ class UnifiedLibraryScreenTest {
     }
 
     @Test
+    fun tagSelectionUsesOnlyTheSortedRowsShownAndTogglesThemOff() {
+        val tag = io.github.fpqc.doxa.data.TagEntity("fiction", "Fiction", null, 1L)
+        val first = book("first", null, timestamp = 1L).copy(tags = listOf(tag))
+        val second = book("second", null, timestamp = 2L).copy(tags = listOf(tag))
+        val outside = book("outside", null, timestamp = 3L)
+        val rows = listOf(first, outside, second)
+        val projected = ReaderScreenState(allTags = listOf(tag), rawLibraryFiles = rows, allRecentFiles = rows)
+        val detail = visibleTagShelf(tag.id, projected.allTags, rows, SortOrder.RECENT)
+        val displayed = requireNotNull(detail.value)
+        assertSame(displayed, detail.value)
+        val selected = ReaderScreenState(contextualActionItems = setOf(first))
+        val all = replaceBookSelectionWithVisibleBooks(selected, projected, displayed.directBooks)
+        assertEquals(listOf(second, first), all.contextualActionItems.toList())
+        val cleared = replaceBookSelectionWithVisibleBooks(all, projected, displayed.directBooks)
+        assertTrue(cleared.contextualActionItems.isEmpty())
+    }
+
+    @Test
+    fun emptyRetiredAndUnopenedTagsNeverSelectTheWholeLibrary() {
+        val tag = io.github.fpqc.doxa.data.TagEntity("fiction", "Fiction", null, 1L)
+        val rows = listOf(book("outside", null))
+        val projected = ReaderScreenState(rawLibraryFiles = rows, allRecentFiles = rows)
+        val empty = visibleTagShelf(tag.id, listOf(tag), rows, SortOrder.RECENT).value
+        val retired = visibleTagShelf(tag.id, emptyList(), rows, SortOrder.RECENT).value
+        val unopened = visibleTagShelf(null, listOf(tag), rows, SortOrder.RECENT).value
+        assertEquals("Fiction", empty?.name)
+        assertTrue(retired == null && unopened == null)
+        for (detail in listOf(empty, retired, unopened)) {
+            val result = replaceBookSelectionWithVisibleBooks(projected, projected, detail?.directBooks.orEmpty())
+            assertTrue(result.contextualActionItems.isEmpty())
+        }
+    }
+
+    @Test
     fun filtersBooksByReadingStatusAndQuery() {
         val books = listOf(
             book("Unread", 0f),

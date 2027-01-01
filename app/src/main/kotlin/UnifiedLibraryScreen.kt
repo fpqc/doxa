@@ -442,6 +442,9 @@ fun UnifiedLibraryScreen(
     }
 
     val inTagDetail = section == UnifiedLibrarySection.TAGS && selectedTagId != null
+    val tagShelf by remember(selectedTagId, uiState.allTags, uiState.rawLibraryFiles, uiState.sortOrder) {
+        visibleTagShelf(selectedTagId, uiState.allTags, uiState.rawLibraryFiles, uiState.sortOrder)
+    }
     val draft = viewModel.shelves.addDraft
     val shelfBeingAddedTo = draft?.let { active ->
         if (isViewingShelf) uiState.shelves.firstOrNull { it.id == selectedShelfId && it.id == active.shelfId } else null
@@ -689,6 +692,7 @@ fun UnifiedLibraryScreen(
                                         val visible = when (section) {
                                             UnifiedLibrarySection.LIBRARY -> collectionBooks
                                             UnifiedLibrarySection.SHELVES -> uiState.visibleShelfBooks(selectedShelfId)
+                                            UnifiedLibrarySection.TAGS -> tagShelf?.directBooks.orEmpty()
                                             else -> null
                                         }
                                         viewModel.selectAllLibraryFiles(visible)
@@ -747,9 +751,7 @@ fun UnifiedLibraryScreen(
                                 section = section,
                                 selectedShelf = selectedShelfId?.takeIf { isViewingShelf }?.let { id -> uiState.shelves.find { it.id == id } },
                                 onBackFromShelf = navigateBack,
-                                titleOverride = if (section == UnifiedLibrarySection.TAGS) {
-                                    selectedTagId?.let { id -> uiState.allTags.find { it.id == id }?.name }
-                                } else null,
+                                titleOverride = if (section == UnifiedLibrarySection.TAGS) tagShelf?.name else null,
                                 uiState = uiState,
                                 onAccountClick = { scope.launch { accountDrawerState.open() } },
                                 searchQuery = if (section == UnifiedLibrarySection.LIBRARY) query else null,
@@ -941,7 +943,7 @@ fun UnifiedLibraryScreen(
                                     modifier = Modifier.padding(padding),
                                     tags = uiState.allTags,
                                     books = uiState.rawLibraryFiles,
-                                    selectedTagId = selectedTagId,
+                                    tagShelf = tagShelf,
                                     selectedBookIds = uiState.contextualActionItems.mapTo(mutableSetOf()) { it.bookId },
                                     downloadingBookIds = uiState.downloadingBookIds,
                                     usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,

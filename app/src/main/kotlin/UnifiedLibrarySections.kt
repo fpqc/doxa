@@ -568,6 +568,20 @@ internal fun UnifiedShelvesSection(
     )
 }
 
+// The outgoing section can remain visible during a tab animation. Resolve its
+// sorted rows once on demand so Select all uses the exact rows shown.
+internal fun visibleTagShelf(
+    tagId: String?,
+    tags: List<io.github.fpqc.doxa.data.TagEntity>,
+    books: List<RecentFileItem>,
+    sortOrder: SortOrder,
+): Lazy<Shelf?> = lazy(LazyThreadSafetyMode.NONE) {
+    if (tagId == null) return@lazy null
+    val tag = tags.firstOrNull { it.id == tagId } ?: return@lazy null
+    val rows = sortFiles(books.filter { book -> book.tags.any { it.id == tag.id } }, sortOrder)
+    Shelf(id = "tag_${tag.id}", name = tag.name, type = ShelfType.TAG, books = rows)
+}
+
 /**
  * Tags destination for Library Beta.
  *
@@ -580,7 +594,7 @@ internal fun UnifiedTagsSection(
     modifier: Modifier,
     tags: List<io.github.fpqc.doxa.data.TagEntity>,
     books: List<RecentFileItem>,
-    selectedTagId: String?,
+    tagShelf: Shelf?,
     selectedBookIds: Set<String>,
     downloadingBookIds: Set<String>,
     usePdfFileNameAsDisplayName: Boolean,
@@ -593,8 +607,7 @@ internal fun UnifiedTagsSection(
     onBookClick: (RecentFileItem) -> Unit,
     onBookLongClick: (RecentFileItem) -> Unit,
 ) {
-    val selectedTag = selectedTagId?.let { id -> tags.find { it.id == id } }
-    if (selectedTag == null) {
+    if (tagShelf == null) {
         io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedTags(
             tags = tags.map { it.toSharedTag() },
             bookCountLabel = { tag ->
@@ -608,26 +621,10 @@ internal fun UnifiedTagsSection(
         return
     }
 
-    val tagBooks = remember(books, selectedTag.id, sortOrder) {
-        sortFiles(
-            files = books.filter { book -> book.tags.any { it.id == selectedTag.id } },
-            sortOrder = sortOrder,
-        )
-    }
-    val tagShelf = remember(selectedTag, tagBooks) {
-        Shelf(
-            id = "tag_${selectedTag.id}",
-            name = selectedTag.name,
-            type = ShelfType.TAG,
-            books = tagBooks,
-            directBooks = tagBooks,
-        )
-    }
-
     io.github.fpqc.doxa.shared.ui.SharedAndroidUnifiedShelves(
         visibleShelves = emptyList(),
         selectedShelf = tagShelf,
-        selectedBooks = tagBooks,
+        selectedBooks = tagShelf.directBooks,
         noShelvesLabel = stringResource(R.string.desktop_no_tags_yet),
         shelfKey = { it.id },
         shelfName = { it.name },
