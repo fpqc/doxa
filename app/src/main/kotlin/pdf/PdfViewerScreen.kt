@@ -237,7 +237,6 @@ import io.github.fpqc.doxa.shared.ReaderTabKind
 import io.github.fpqc.doxa.shared.ReaderTheme
 import io.github.fpqc.doxa.shared.readerTabKind
 import io.github.fpqc.doxa.shared.ui.animatedPadding
-import io.github.fpqc.doxa.shared.ui.rememberAnimatedDpState
 import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
 import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
 import io.github.fpqc.doxa.shared.ui.launchScrollPhysics
@@ -7122,7 +7121,18 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     PdfViewerChromeMusicianAndIndicators(surfaceState, topInset)
     PdfViewerChromeNavigation(surfaceState, topInset)
     PdfViewerChromeBottomAndEditing(surfaceState)
-    PdfViewerChromeTts(surfaceState)
+    PdfSpeechReturn(surfaceState)
+    PdfZoomIndicator(surfaceState)
+    PdfTextDockLayer(surfaceState)
+    val bottomEnabled by surfaceState.isBottomToolbarEnabled
+    val playbackInset = rememberPdfOverlayInset(
+        pdfPlaybackInset(
+            showBars && !editing, bottomEnabled, mode,
+            with(surfaceState.density.value) { surfaceState.navBarHeight.value.toDp() },
+        )
+    )
+    PdfSpeechOverlay(surfaceState, playbackInset)
+    PdfAutoScrollOverlay(surfaceState, playbackInset)
 }
 
 /**
@@ -8204,7 +8214,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val isOss = surfaceState.isOss
         val dockLocation by surfaceState.annotationDock.location
         val dockOffset by surfaceState.annotationDock.offset
-        // Text dock placement (the text dock UI lives in PdfViewerChromeTts,
+        // Text dock placement (the text dock UI lives in PdfTextDockLayer,
         // but overlap resolution needs its slot here when the pen dock lands).
         val textDockLocation by surfaceState.textDock.location
         val textDockOffset by surfaceState.textDock.offset
@@ -8930,74 +8940,17 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
 }
 
 @Composable
-@kotlin.OptIn(ExperimentalLayoutApi::class)
-private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewerChromeTts(
+private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfSpeechReturn(
     surfaceState: PdfViewerSurfaceState,
 ) {
-        val richTextController = surfaceState.richTextController
-        val selectedTool = surfaceState.selectedTool.value
-        val density = surfaceState.density.value
-        val ownsPaneGlobals = surfaceState.ownsPaneGlobals
-        val ttsController = surfaceState.ttsController
-        val context = surfaceState.context
-        val pagerState = surfaceState.pagerState
-        val verticalReaderState = surfaceState.verticalReaderState
-        val coroutineScope = surfaceState.coroutineScope
-        var isEditMode by surfaceState.isEditMode
-        val isTtsSessionActive = surfaceState.speech.sessionActive
-        val viewModel = surfaceState.viewModel
-        var displayMode by surfaceState.displayMode
-        val textBoxes = surfaceState.textBoxes
-        val selectedTextBoxId by surfaceState.selectedTextBoxId
-        val displayPageRatios = surfaceState.displayPageRatios
-        var ttsDisplayPageIndex by surfaceState.ttsDisplayPageIndex
-        var isAutoScrollPlaying by surfaceState.isAutoScrollPlaying
-        var isAutoScrollTempPaused by surfaceState.isAutoScrollTempPaused
-        var autoScrollSpeed by surfaceState.autoScrollSpeed
-        var isMusicianMode by surfaceState.isMusicianMode
-        var isAutoScrollModeActive by surfaceState.isAutoScrollModeActive
-        val autoScrollResumeJob = surfaceState.autoScrollResumeJob
-        var systemUiMode by surfaceState.systemUiMode
-        val navBarHeight = surfaceState.navBarHeight.value
-        var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
-        var showBars by surfaceState.showBars
-        var isBottomToolbarEnabled by surfaceState.isBottomToolbarEnabled
-        val showStandardBars = showBars && !isEditMode
-        val showBottomBar = showStandardBars && isBottomToolbarEnabled
-        var isAutoPagingForTts by surfaceState.isAutoPagingForTts
-        val dockLocation by surfaceState.annotationDock.location
-        val isDockDragging by surfaceState.annotationDock.dragging
-        // Pen dock offset (the pen dock UI lives in
-        // PdfViewerChromeBottomAndEditing, but overlap resolution needs its
-        // slot here when the text bar lands).
-        val dockOffset by surfaceState.annotationDock.offset
-        val textDockLocation by surfaceState.textDock.location
-        val textDockOffset by surfaceState.textDock.offset
-        val isTextDockDragging by surfaceState.textDock.dragging
-        val statusBarHeightDp = surfaceState.statusBarHeightDp.value
-        val highlighterPalette = surfaceState.highlighterPalette
-        val penPalette = surfaceState.penPalette
-        val annotationSettingsRepo = surfaceState.annotationSettingsRepo
-        var isDockMinimized by surfaceState.isDockMinimized
-        var showZoomIndicator by surfaceState.showZoomIndicator
-        val zoomIndicatorPercentage = surfaceState.zoomIndicatorPercentage
-        val toolSettings = surfaceState.toolSettings
-        val onInsertTextBox = surfaceState.onInsertTextBox
-        val customFonts = surfaceState.customFonts
-        var ttsOverlaySize by surfaceState.ttsOverlaySize
-        var currentTtsMode by surfaceState.currentTtsMode
-        var isAutoScrollCollapsed by surfaceState.isAutoScrollCollapsed
-        var autoScrollMinSpeed by surfaceState.autoScrollMinSpeed
-        var autoScrollMaxSpeed by surfaceState.autoScrollMaxSpeed
-        var autoScrollUseSlider by surfaceState.autoScrollUseSlider
-        var isAutoScrollLocal by surfaceState.isAutoScrollLocal
-        val updateSpeed = surfaceState.updateSpeed
-        val updateMinSpeed = surfaceState.updateMinSpeed
-        val updateMaxSpeed = surfaceState.updateMaxSpeed
-        val onToggleAutoScrollMode = surfaceState.onToggleAutoScrollMode
-        val triggerAutoScrollTempPause = surfaceState.triggerAutoScrollTempPause
-    val boxMaxWidthFloat = constraints.maxWidth.toFloat()
-    val boxMaxHeightFloat = constraints.maxHeight.toFloat()
+    val ownsPaneGlobals = surfaceState.ownsPaneGlobals
+    val pagerState = surfaceState.pagerState
+    val verticalReaderState = surfaceState.verticalReaderState
+    val coroutineScope = surfaceState.coroutineScope
+    val isTtsSessionActive = surfaceState.speech.sessionActive
+    var displayMode by surfaceState.displayMode
+    var ttsDisplayPageIndex by surfaceState.ttsDisplayPageIndex
+    var showBars by surfaceState.showBars
 
     val ttsReadingPage = ttsDisplayPageIndex
 
@@ -9012,6 +8965,14 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             }
         }
     }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfZoomIndicator(
+    surfaceState: PdfViewerSurfaceState,
+) {
+    var showZoomIndicator by surfaceState.showZoomIndicator
+    val zoomIndicatorPercentage = surfaceState.zoomIndicatorPercentage
 
     AnimatedVisibility(
         visible = showZoomIndicator,
@@ -9026,6 +8987,41 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             onResetZoomClick = surfaceState.zoomResets::request
         )
     }
+}
+
+@Composable
+@kotlin.OptIn(ExperimentalLayoutApi::class)
+private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfTextDockLayer(
+    surfaceState: PdfViewerSurfaceState,
+) {
+    val richTextController = surfaceState.richTextController
+    val selectedTool = surfaceState.selectedTool.value
+    val density = surfaceState.density.value
+    val context = surfaceState.context
+    val coroutineScope = surfaceState.coroutineScope
+    var isEditMode by surfaceState.isEditMode
+    val viewModel = surfaceState.viewModel
+    val textBoxes = surfaceState.textBoxes
+    val selectedTextBoxId by surfaceState.selectedTextBoxId
+    val displayPageRatios = surfaceState.displayPageRatios
+    var systemUiMode by surfaceState.systemUiMode
+    val navBarHeight = surfaceState.navBarHeight.value
+    val dockLocation by surfaceState.annotationDock.location
+    val isDockDragging by surfaceState.annotationDock.dragging
+    val dockOffset by surfaceState.annotationDock.offset
+    val textDockLocation by surfaceState.textDock.location
+    val textDockOffset by surfaceState.textDock.offset
+    val isTextDockDragging by surfaceState.textDock.dragging
+    val statusBarHeightDp = surfaceState.statusBarHeightDp.value
+    val highlighterPalette = surfaceState.highlighterPalette
+    val penPalette = surfaceState.penPalette
+    val annotationSettingsRepo = surfaceState.annotationSettingsRepo
+    var isDockMinimized by surfaceState.isDockMinimized
+    val toolSettings = surfaceState.toolSettings
+    val onInsertTextBox = surfaceState.onInsertTextBox
+    val customFonts = surfaceState.customFonts
+    val boxMaxWidthFloat = constraints.maxWidth.toFloat()
+    val boxMaxHeightFloat = constraints.maxHeight.toFloat()
 
     // Text formatting dock: always composed in TEXT edit mode so physical,
     // floating/split, or not-yet-open keyboards still get a toolbar. It drags
@@ -9571,17 +9567,25 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             }
         }
     }
+}
 
-    val effectiveNavBarPaddingForOverlays = if (systemUiMode == SystemUiMode.DEFAULT || (systemUiMode == SystemUiMode.SYNC && showStandardBars)) with(density) { navBarHeight.toDp() } else 0.dp
-    val autoScrollPadding = rememberAnimatedDpState(
-        targetValue = if (showBottomBar) (56.dp + 16.dp + effectiveNavBarPaddingForOverlays) else (16.dp + effectiveNavBarPaddingForOverlays),
-        durationMillis = 200,
-    )
+private val pdfPlaybackEnter = slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200))
+private val pdfPlaybackExit = slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200))
 
-    val ttsOverlayPadding = rememberAnimatedDpState(
-        targetValue = if (showBottomBar) (56.dp + 16.dp + effectiveNavBarPaddingForOverlays) else (16.dp + effectiveNavBarPaddingForOverlays),
-        durationMillis = 200,
-    )
+@Composable
+private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfSpeechOverlay(
+    surfaceState: PdfViewerSurfaceState,
+    padding: State<Dp>,
+) {
+    val ownsPaneGlobals = surfaceState.ownsPaneGlobals
+    val ttsController = surfaceState.ttsController
+    val context = surfaceState.context
+    val isTtsSessionActive = surfaceState.speech.sessionActive
+    var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
+    var showBars by surfaceState.showBars
+    var isAutoPagingForTts by surfaceState.isAutoPagingForTts
+    var ttsOverlaySize by surfaceState.ttsOverlaySize
+    var currentTtsMode by surfaceState.currentTtsMode
 
     val ttsAlignmentBias by animateFloatAsState(
         targetValue = readerTtsOverlayAlignmentBias(ttsOverlaySize),
@@ -9590,11 +9594,11 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
 
     AnimatedVisibility(
         visible = isTtsSessionActive && showBars && ownsPaneGlobals,
-        enter = slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200)),
-        exit = slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200)),
+        enter = pdfPlaybackEnter,
+        exit = pdfPlaybackExit,
         modifier = Modifier
             .align(BiasAlignment(ttsAlignmentBias, 1f))
-            .animatedPadding(bottom = ttsOverlayPadding)
+            .animatedPadding(bottom = padding)
             .padding(horizontal = 16.dp)
     ) {
         TtsOverlayControls(
@@ -9613,6 +9617,33 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             },
         )
     }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAutoScrollOverlay(
+    surfaceState: PdfViewerSurfaceState,
+    padding: State<Dp>,
+) {
+    val context = surfaceState.context
+    val verticalReaderState = surfaceState.verticalReaderState
+    val coroutineScope = surfaceState.coroutineScope
+    var isAutoScrollPlaying by surfaceState.isAutoScrollPlaying
+    var isAutoScrollTempPaused by surfaceState.isAutoScrollTempPaused
+    var autoScrollSpeed by surfaceState.autoScrollSpeed
+    var isMusicianMode by surfaceState.isMusicianMode
+    var isAutoScrollModeActive by surfaceState.isAutoScrollModeActive
+    val autoScrollResumeJob = surfaceState.autoScrollResumeJob
+    var showBars by surfaceState.showBars
+    var isAutoScrollCollapsed by surfaceState.isAutoScrollCollapsed
+    var autoScrollMinSpeed by surfaceState.autoScrollMinSpeed
+    var autoScrollMaxSpeed by surfaceState.autoScrollMaxSpeed
+    var autoScrollUseSlider by surfaceState.autoScrollUseSlider
+    var isAutoScrollLocal by surfaceState.isAutoScrollLocal
+    val updateSpeed = surfaceState.updateSpeed
+    val updateMinSpeed = surfaceState.updateMinSpeed
+    val updateMaxSpeed = surfaceState.updateMaxSpeed
+    val onToggleAutoScrollMode = surfaceState.onToggleAutoScrollMode
+    val triggerAutoScrollTempPause = surfaceState.triggerAutoScrollTempPause
 
     val isAutoScrollControlsVisible = isAutoScrollModeActive
 
@@ -9623,11 +9654,11 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
 
     AnimatedVisibility(
         visible = isAutoScrollControlsVisible,
-        enter = slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200)),
-        exit = slideOutVertically(animationSpec = tween(200)) { it } + fadeOut(animationSpec = tween(200)),
+        enter = pdfPlaybackEnter,
+        exit = pdfPlaybackExit,
         modifier = Modifier
             .align(BiasAlignment(alignmentBias, 1f))
-            .animatedPadding(bottom = autoScrollPadding)
+            .animatedPadding(bottom = padding)
             .padding(horizontal = 16.dp)
     ) {
         AutoScrollControls(

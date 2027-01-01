@@ -39,6 +39,15 @@ class PdfOverlayGeometryTest {
         assertEquals(0.dp, height(DockLocation.TOP, false, null, edit = false))
     }
 
+    @Test fun playbackControlsShareClearanceEvenWhenOnlySystemBarsAreVisible() {
+        assertEquals(96.dp, pdfPlaybackInset(true, true, SystemUiMode.DEFAULT, 24.dp))
+        assertEquals(40.dp, pdfPlaybackInset(false, true, SystemUiMode.DEFAULT, 24.dp))
+        assertEquals(40.dp, pdfPlaybackInset(true, false, SystemUiMode.SYNC, 24.dp))
+        assertEquals(16.dp, pdfPlaybackInset(false, true, SystemUiMode.SYNC, 24.dp))
+        assertEquals(72.dp, pdfPlaybackInset(true, true, SystemUiMode.HIDDEN, 24.dp))
+        assertEquals(72.dp, pdfPlaybackInset(true, true, SystemUiMode.DEFAULT, 0.dp))
+    }
+
     private fun bottom(
         mode: SystemUiMode = SystemUiMode.DEFAULT,
         editing: Boolean = false,

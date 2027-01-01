@@ -40,3 +40,15 @@ internal fun pdfDockInset(
     if (!editing || (preview != edge && (dragging || dock != edge))) return 0.dp
     return PdfMainDockHeight + if (mode == SystemUiMode.DEFAULT) systemInset else 0.dp
 }
+
+/** The pane already subtracts workspace insets. In Sync, system bars follow reader chrome. */
+internal fun pdfPlaybackInset(
+    standardBars: Boolean,
+    bottomEnabled: Boolean,
+    mode: SystemUiMode,
+    navigation: Dp,
+): Dp {
+    val toolbar = if (standardBars && bottomEnabled) 56.dp else 0.dp
+    val system = if (mode == SystemUiMode.DEFAULT || (mode == SystemUiMode.SYNC && standardBars)) navigation else 0.dp
+    return toolbar + 16.dp + system
+}
