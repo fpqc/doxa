@@ -10,6 +10,12 @@ import kotlin.test.assertEquals
  * EPUB and PDF.
  */
 class SharedMobileAutoScrollChromeTest {
+    @Test fun dismissOnlyResumesPlaybackPausedByHelp() {
+        assertEquals(true, shouldResumeAutoScroll(true, false))
+        assertEquals(false, shouldResumeAutoScroll(true, true))
+        assertEquals(false, shouldResumeAutoScroll(false, false))
+        assertEquals(false, shouldResumeAutoScroll(false, true))
+    }
 
     @Test
     fun `stepper increments stay on the 0-1 grid and never leak float noise`() {

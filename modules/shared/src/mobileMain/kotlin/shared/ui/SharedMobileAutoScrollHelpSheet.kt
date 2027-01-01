@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.FilledTonalButton
@@ -45,13 +44,12 @@ import androidx.compose.ui.unit.dp
  * Explains every control in [SharedMobileAutoScrollControls].
  *
  * The icons are the controls' real icons, so the sheet doubles as a legend instead of a
- * separate, quickly-stale description. EPUB-only rows are gated by [showAutoAdvance].
+ * separate, quickly-stale description.
  */
 @Composable
 internal fun SharedMobileAutoScrollHelpSheet(
     labels: SharedMobileAutoScrollLabels,
     helpLabels: SharedMobileAutoScrollHelpLabels,
-    showAutoAdvance: Boolean,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -142,13 +140,6 @@ internal fun SharedMobileAutoScrollHelpSheet(
                 title = labels.close,
                 description = helpLabels.closeDescription,
             )
-            if (showAutoAdvance) {
-                SharedMobileAutoScrollHelpRow(
-                    icon = Icons.Default.SkipNext,
-                    title = labels.advanceChapters,
-                    description = helpLabels.autoAdvanceDescription,
-                )
-            }
             Spacer(Modifier.height(16.dp))
             FilledTonalButton(
                 onClick = onDismiss,

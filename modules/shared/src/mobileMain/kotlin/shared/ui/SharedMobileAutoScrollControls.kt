@@ -19,18 +19,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
@@ -40,8 +35,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -53,9 +46,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,17 +56,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
-import kotlin.math.roundToInt
 
 /**
  * Localised labels the auto-scroll surface renders.
@@ -105,7 +91,6 @@ data class SharedMobileAutoScrollLabels(
     val max: String,
     val slower: String,
     val faster: String,
-    val advanceChapters: String,
 )
 
 /**
@@ -130,7 +115,6 @@ data class SharedMobileAutoScrollHelpLabels(
     val scrollToTopDescription: String,
     val musicianDescription: String,
     val closeDescription: String,
-    val autoAdvanceDescription: String,
 )
 
 /** Resolver-backed labels, for hosts that provide one. */
@@ -155,7 +139,6 @@ fun sharedMobileAutoScrollLabels(): SharedMobileAutoScrollLabels {
         max = readerString("label_max", "Max"),
         slower = readerString("content_desc_slower", "Slower"),
         faster = readerString("content_desc_faster", "Faster"),
-        advanceChapters = readerString("auto_scroll_advance_chapters", "Auto-advance chapters"),
     )
 }
 
@@ -208,43 +191,10 @@ fun sharedMobileAutoScrollHelpLabels(): SharedMobileAutoScrollHelpLabels {
             "auto_scroll_help_close_desc",
             "Stops auto-scroll and hides these controls.",
         ),
-        autoAdvanceDescription = readerString(
-            "auto_scroll_help_auto_advance_desc",
-            "When on, auto-scroll continues into the next chapter at the chapter end. When off, it stops at the end of the current chapter.",
-        ),
     )
 }
 
-/**
- * EPUB WebView-only chapter-advance switch. Null hides the row entirely, which is
- * what PDF and native vertical need: their scrolling has no chapter handoff.
- */
-data class SharedMobileAutoScrollChapterAdvance(
-    val enabled: Boolean,
-    val onEnabledChange: (Boolean) -> Unit,
-)
-
-/**
- * One auto-scroll control surface for every vertical reader (EPUB WebView,
- * native vertical EPUB, PDF). Android shares a single `AutoScrollControls`
- * composable between its EPUB and PDF readers (PdfViewerScreen imports
- * `io.github.fpqc.doxa.epubreader.AutoScrollControls`); iOS used to have two
- * drifting copies, which is what made the PDF and EPUB overlays look and behave
- * differently.
- *
- * Layout, sizes, iconography, colours and animation mirror the Android
- * benchmark (`SharedMobileAutoScrollChrome.kt` owns the shared speed maths, the
- * `"%.1fx"` label format and the per-reader chrome anchoring):
- *  - collapsed: chevron + play/pause pill with the temp-pause spinner
- *  - expanded: mode selector on the left, tool row on the right, then the
- *    play/pause pill next to the Min/Max menus and either the slider or the
- *    +/- stepper
- *
- * Android's own copy also honoured its `ReaderMotionPolicy`: under reduce-motion it
- * skips `animateContentSize` and uses `EnterTransition.None`/`ExitTransition.None`
- * instead of the 200ms fade, which is why the parameter is here rather than being
- * different on the two hosts.
- */
+/** Native EPUB and PDF share one overlay and pause policy. */
 @Composable
 fun SharedMobileAutoScrollControls(
     labels: SharedMobileAutoScrollLabels = sharedMobileAutoScrollLabels(),
@@ -270,15 +220,11 @@ fun SharedMobileAutoScrollControls(
     onCollapseChange: (Boolean) -> Unit,
     onLocalModeChange: (Boolean) -> Unit,
     onClose: () -> Unit,
-    chapterAdvance: SharedMobileAutoScrollChapterAdvance? = null,
     modifier: Modifier = Modifier,
 ) {
     var showModeMenu by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
     var resumeAfterHelp by remember { mutableStateOf(false) }
-    val safeMax = maxSpeed.coerceAtLeast(minSpeed)
-    val safeSpeed = speed.coerceIn(minSpeed, safeMax)
-    val playPauseDescription = if (isPlaying) labels.pause else labels.play
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
@@ -313,29 +259,7 @@ fun SharedMobileAutoScrollControls(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                        FilledIconButton(
-                            onClick = onPlayPause,
-                            modifier = Modifier.size(36.dp),
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                contentColor = MaterialTheme.colorScheme.primary
-                            )
-                        ) {
-                            Icon(
-                                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = playPauseDescription,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        if (isTempPaused && isPlaying) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(36.dp),
-                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f),
-                                strokeWidth = 2.dp
-                            )
-                        }
-                    }
+                    AutoScrollPlayButton(true, labels, isPlaying, isTempPaused, onPlayPause)
                 }
             } else {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -472,160 +396,11 @@ fun SharedMobileAutoScrollControls(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                            FilledIconButton(
-                                onClick = onPlayPause,
-                                modifier = Modifier.size(48.dp),
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                    contentColor = MaterialTheme.colorScheme.primary
-                                )
-                            ) {
-                                Icon(
-                                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = playPauseDescription,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                            if (isTempPaused && isPlaying) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(48.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                                    strokeWidth = 3.dp
-                                )
-                            }
-                        }
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    SharedMobileAutoScrollSpeedMenu(
-                                        label = labels.min,
-                                        value = minSpeed,
-                                        onValueChange = onMinSpeedChange
-                                    )
-                                    SharedMobileAutoScrollSpeedMenu(
-                                        label = labels.max,
-                                        value = maxSpeed,
-                                        onValueChange = onMaxSpeedChange
-                                    )
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                if (useSlider) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Text(
-                                            text = sharedMobileAutoScrollSpeedLabel(safeSpeed),
-                                            style = MaterialTheme.typography.titleMedium
-                                                .copy(fontFeatureSettings = "tnum"),
-                                            modifier = Modifier.width(45.dp),
-                                            textAlign = TextAlign.End
-                                        )
-                                        val steps = ((safeMax - minSpeed) / 0.1f).roundToInt() - 1
-                                        Slider(
-                                            state = rememberControlledSliderState(safeSpeed, minSpeed..safeMax, steps.coerceAtLeast(0)),
-                                            enabled = safeMax > minSpeed,
-                                            onValueChange = {
-                                                onSpeedChange(snapSharedMobileAutoScrollSpeed(it).coerceIn(minSpeed, safeMax))
-                                            },
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                    }
-                                } else {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                        modifier = Modifier.height(48.dp).fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxSize(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            IconButton(
-                                                enabled = safeSpeed > minSpeed,
-                                                onClick = {
-                                                    onSpeedChange(
-                                                        snapSharedMobileAutoScrollSpeed(safeSpeed - 0.1f)
-                                                            .coerceAtLeast(minSpeed)
-                                                    )
-                                                },
-                                                modifier = Modifier.size(48.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.Remove,
-                                                    labels.slower
-                                                )
-                                            }
-                                            Text(
-                                                text = sharedMobileAutoScrollSpeedLabel(safeSpeed),
-                                                style = MaterialTheme.typography.titleMedium
-                                                    .copy(fontFeatureSettings = "tnum"),
-                                                textAlign = TextAlign.Center
-                                            )
-                                            IconButton(
-                                                enabled = safeSpeed < safeMax,
-                                                onClick = {
-                                                    onSpeedChange(
-                                                        snapSharedMobileAutoScrollSpeed(safeSpeed + 0.1f)
-                                                            .coerceAtMost(safeMax)
-                                                    )
-                                                },
-                                                modifier = Modifier.size(48.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Default.Add,
-                                                    labels.faster
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (chapterAdvance != null) {
-                        Spacer(Modifier.height(8.dp))
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                        AutoScrollPlayButton(false, labels, isPlaying, isTempPaused, onPlayPause)
+                        AutoScrollSpeedControls(
+                            labels, speed, minSpeed, maxSpeed, useSlider,
+                            onSpeedChange, onMinSpeedChange, onMaxSpeedChange,
                         )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .toggleable(
-                                    value = chapterAdvance.enabled,
-                                    role = Role.Switch,
-                                    onValueChange = chapterAdvance.onEnabledChange,
-                                )
-                                .semantics(mergeDescendants = true) {}
-                                .padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.SkipNext,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = labels.advanceChapters,
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Switch(
-                                checked = chapterAdvance.enabled,
-                                onCheckedChange = null,
-                                modifier = Modifier.clearAndSetSemantics {}
-                            )
-                        }
                     }
                 }
             }
@@ -636,14 +411,50 @@ fun SharedMobileAutoScrollControls(
         SharedMobileAutoScrollHelpSheet(
             labels = labels,
             helpLabels = helpLabels,
-            showAutoAdvance = chapterAdvance != null,
             onDismiss = {
                 showHelp = false
                 val shouldResume = resumeAfterHelp
                 resumeAfterHelp = false
-                if (shouldResume) onPlayPause()
+                if (shouldResumeAutoScroll(shouldResume, isPlaying)) onPlayPause()
             }
         )
+    }
+}
+
+internal fun shouldResumeAutoScroll(pausedForHelp: Boolean, playing: Boolean) = pausedForHelp && !playing
+
+@Composable
+private fun AutoScrollPlayButton(
+    compact: Boolean,
+    labels: SharedMobileAutoScrollLabels,
+    isPlaying: Boolean,
+    isTempPaused: Boolean,
+    onPlayPause: () -> Unit,
+) {
+    val size = if (compact) 36.dp else 48.dp
+    val playPauseDescription = if (isPlaying) labels.pause else labels.play
+    Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
+        FilledIconButton(
+            onClick = onPlayPause,
+            modifier = Modifier.size(size),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                contentColor = MaterialTheme.colorScheme.primary
+            )
+        ) {
+            Icon(
+                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = playPauseDescription,
+                modifier = Modifier.size(if (compact) 20.dp else 24.dp)
+            )
+        }
+        if (isTempPaused && isPlaying) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(size),
+                color = (if (compact) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary).copy(alpha = 0.5f),
+                strokeWidth = if (compact) 2.dp else 3.dp
+            )
+        }
     }
 }
 
@@ -673,35 +484,4 @@ private fun SharedMobileAutoScrollModeMenuItem(
             if (selected) Icon(Icons.Default.Check, contentDescription = null)
         }
     )
-}
-
-/** Android `SpeedDropdown`: a small primary label that opens the speed options. */
-@Composable
-private fun SharedMobileAutoScrollSpeedMenu(
-    label: String,
-    value: Float,
-    onValueChange: (Float) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        Text(
-            text = "$label: ${sharedMobileAutoScrollSpeedLabel(value)}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .clickable { expanded = true }
-                .padding(4.dp)
-        )
-        SharedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            sharedMobileAutoScrollSpeedOptions.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(sharedMobileAutoScrollSpeedLabel(option)) },
-                    onClick = {
-                        onValueChange(option)
-                        expanded = false
-                    }
-                )
-            }
-        }
-    }
 }

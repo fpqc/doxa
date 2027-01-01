@@ -658,7 +658,6 @@ fun AutoScrollControls(
             max = stringResource(R.string.label_max),
             slower = stringResource(R.string.content_desc_slower),
             faster = stringResource(R.string.content_desc_faster),
-            advanceChapters = stringResource(R.string.auto_scroll_advance_chapters)
         ),
         helpLabels = SharedMobileAutoScrollHelpLabels(
             open = stringResource(R.string.auto_scroll_help),
@@ -676,7 +675,6 @@ fun AutoScrollControls(
             scrollToTopDescription = stringResource(R.string.auto_scroll_help_scroll_top_desc),
             musicianDescription = stringResource(R.string.auto_scroll_help_musician_desc),
             closeDescription = stringResource(R.string.auto_scroll_help_close_desc),
-            autoAdvanceDescription = stringResource(R.string.auto_scroll_help_auto_advance_desc)
         ),
         readerMotionPolicy = readerMotionPolicy,
         isPlaying = isPlaying,
