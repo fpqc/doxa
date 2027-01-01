@@ -7,27 +7,20 @@ import io.github.fpqc.doxa.epub.EpubChapter
 import com.google.common.truth.Truth.assertThat
 import org.json.JSONArray
 import org.json.JSONObject
-import org.junit.Before
+import java.util.UUID
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class EpubReaderBookmarkTest {
 
-    private lateinit var context: Context
-    private val testBookTitle = "My Test Book"
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    // The null-JSON case reads legacy preferences. Never clear a reader's bookmarks.
+    private val testBookTitle = "Bookmark test " + UUID.randomUUID()
     private val chapters = listOf(
         EpubChapter(chapterId = "ch1", title = "Chapter 1", htmlFilePath = "", absPath = "", htmlContent = "", plainTextContent = ""),
         EpubChapter(chapterId = "ch2", title = "Chapter 2", htmlFilePath = "", absPath = "", htmlContent = "", plainTextContent = "")
     )
-
-    @Before
-    fun setup() {
-        context = ApplicationProvider.getApplicationContext()
-        // Clear any old prefs to ensure a clean slate for each test
-        val prefs = context.getSharedPreferences("epub_reader_bookmarks", Context.MODE_PRIVATE)
-        prefs.edit().clear().apply()
-    }
 
     @Test
     fun loadBookmarks_withValidJson_parsesCorrectly() {
