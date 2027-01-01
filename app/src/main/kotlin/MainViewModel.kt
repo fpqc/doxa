@@ -89,9 +89,6 @@ import io.github.fpqc.doxa.shared.keepNonEmptyJson
 import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
 import io.github.fpqc.doxa.shared.SharedFileCapabilities
 import io.github.fpqc.doxa.shared.SharedGoogleFontsDownloadOutcome
-import io.github.fpqc.doxa.shared.googleFontCatalogEntry
-import io.github.fpqc.doxa.shared.googleFontDownloadExtension
-import io.github.fpqc.doxa.shared.googleFontDownloadUrlFromCss
 import io.github.fpqc.doxa.shared.SharedLibraryEditor
 import io.github.fpqc.doxa.shared.SharedImportOutcomeCounts
 import io.github.fpqc.doxa.shared.SharedImportPlanner
@@ -687,24 +684,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private var googleFontsCache: List<String> = emptyList()
+    private val googleFonts = GoogleFontDownloads()
 
-    fun loadGoogleFontsList(context: Context): List<String> {
-        if (googleFontsCache.isEmpty()) {
-            try {
-                val jsonString = context.assets.open("google_fonts.json").bufferedReader().use { it.readText() }
-                val jsonArray = org.json.JSONArray(jsonString)
-                val list = mutableListOf<String>()
-                for (i in 0 until jsonArray.length()) {
-                    list.add(jsonArray.getString(i))
-                }
-                googleFontsCache = list
-                Timber.d("Loaded ${list.size} Google Fonts from assets.")
-            } catch (e: Exception) {
-                Timber.e(e, "Failed to load google_fonts.json from assets")
-            }
-        }
-        return googleFontsCache
+    fun loadGoogleFontsList(context: Context): List<String> = googleFonts.catalog {
+        context.assets.open("google_fonts.json").bufferedReader().use { it.readText() }
     }
 
     fun downloadGoogleFont(
@@ -712,73 +695,13 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         onComplete: (SharedGoogleFontsDownloadOutcome) -> Unit,
     ) {
         viewModelScope.launch {
-            val outcome = withContext(Dispatchers.IO) { downloadGoogleFontFile(fontName) }
-            onComplete(outcome)
-        }
-    }
-
-    /** Fetches one family from Google Fonts and imports the returned face. */
-    private suspend fun downloadGoogleFontFile(fontName: String): SharedGoogleFontsDownloadOutcome {
-        return try {
-            // Bundled catalog entries may carry a `:face` suffix for families
-            // without a Regular 400 face (e.g. "Buda:300").
-            val catalog = googleFontsCache.ifEmpty { loadGoogleFontsList(appContext) }
-            val cssFamily = googleFontCatalogEntry(fontName, catalog)
-            val encodedName = java.net.URLEncoder.encode(cssFamily, "UTF-8")
-            val connection = java.net.URL("https://fonts.googleapis.com/css?family=$encodedName")
-                .openConnection() as java.net.HttpURLConnection
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 15_000
-
-            // CRITICAL: We spoof an old Safari User-Agent. This forces Google to return the raw .ttf file instead of .woff2
-            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_6_8; en-us) AppleWebKit/533.21.1 (KHTML, like Gecko) Version/5.0.5 Safari/533.21.1")
-
-            if (connection.responseCode != 200) {
-                return SharedGoogleFontsDownloadOutcome(
-                    errorMessage = "'$fontName' is not available on Google Fonts."
-                )
-            }
-
-            val css = connection.inputStream.bufferedReader().readText()
-            val fontUrl = googleFontDownloadUrlFromCss(css)
-                ?: return SharedGoogleFontsDownloadOutcome(
-                    errorMessage = "Could not find a download link for '$fontName'."
-                )
-
-            val ext = googleFontDownloadExtension(fontUrl)
-            if (ext != "ttf" && ext != "otf") {
-                return SharedGoogleFontsDownloadOutcome(
-                    errorMessage = "Google Fonts returned an unsupported format ($ext) for '$fontName'."
-                )
-            }
-
-            val fontConnection = java.net.URL(fontUrl).openConnection() as java.net.HttpURLConnection
-            fontConnection.connectTimeout = 15_000
-            fontConnection.readTimeout = 30_000
-            val tempFile = File(appContext.cacheDir, "$fontName.$ext")
-            try {
-                fontConnection.inputStream.use { input ->
-                    tempFile.outputStream().use { output -> input.copyTo(output) }
+            val outcome = withContext(Dispatchers.IO) {
+                googleFonts.download(fontName, loadGoogleFontsList(appContext), appContext.cacheDir) { file ->
+                    val error = fontsRepository.importFont(Uri.fromFile(file)).exceptionOrNull()
+                    error?.let { appContext.getString(R.string.error_import_font, it.message) }
                 }
-                val imported = fontsRepository.importFont(Uri.fromFile(tempFile))
-                imported.fold(
-                    onSuccess = {
-                        SharedGoogleFontsDownloadOutcome()
-                    },
-                    onFailure = { error ->
-                        SharedGoogleFontsDownloadOutcome(
-                            errorMessage = appContext.getString(R.string.error_import_font, error.message)
-                        )
-                    },
-                )
-            } finally {
-                tempFile.delete()
             }
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to download Google Font: $fontName")
-            SharedGoogleFontsDownloadOutcome(
-                errorMessage = "Failed to download '$fontName': ${e.localizedMessage}"
-            )
+            onComplete(outcome)
         }
     }
 
