@@ -3,6 +3,8 @@
 
 package io.github.fpqc.doxa.paginatedreader
 
+import androidx.compose.foundation.lazy.LazyListState
+import io.github.fpqc.doxa.epubreader.EpubReaderVerticalScrollRequests
 import io.github.fpqc.doxa.epubreader.SourceLanding
 import io.github.fpqc.doxa.epubreader.verticalRestoreTarget
 import android.annotation.SuppressLint
@@ -184,279 +186,184 @@ internal fun Modifier.nativeVerticalViewport(
     onPositioned: (LayoutCoordinates) -> Unit,
 ): Modifier = fillMaxSize().padding(vertical = margin).onGloballyPositioned(onPositioned)
 
-@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+private class VerticalBookSession(
+    val paginator: BookPaginator,
+    val opening: Pair<Locator?, Int>,
+    val link: PaginatedLinkRequest,
+)
+
 @OptIn(ExperimentalSerializationApi::class)
 @Composable
-internal fun NativeVerticalReaderScreen(
-    landing: SourceLanding,
-    onLanded: (Locator) -> Unit,
-    modifier: Modifier = Modifier,
-    book: EpubBook,
-    bookId: String? = null,
-    isDarkTheme: Boolean,
-    effectiveBg: Color,
-    effectiveText: Color,
-    searchMark: EpubSearchMark?,
-    searchJump: NativeSearchJump?,
-    onSearchDrag: () -> Unit,
-    visibleSpeech: suspend (List<NativeSpeechLine>) -> TtsChunk?,
-    fontSizeMultiplier: Float,
-    lineHeightMultiplier: Float,
-    paragraphGapMultiplier: Float,
-    imageSizeMultiplier: Float,
-    hideImages: Boolean = false,
-    horizontalMarginMultiplier: Float,
-    verticalMarginMultiplier: Float,
-    fontFamily: FontFamily,
-    fontWeight: Int,
-    letterSpacing: Float,
-    textAlign: ReaderTextAlign,
-    bookReplacementPreferences: ReaderBookReplacementPreferences = ReaderBookReplacementPreferences(),
-    bookReplacementFileId: String? = bookId,
-    ttsHighlightInfo: SharedPlaybackFragment?,
-    speechSource: Int?,
-    openingLocator: State<Locator?>,
-    openingPage: State<Int>,
-    scrollRequestPage: Int? = null,
-    scrollRequestPageAnimated: Boolean = true,
-    scrollRequestLocator: Locator? = null,
-    scrollRequestLocatorId: Long = 0L,
-    scrollRequestLocatorKeepVisible: Boolean = false,
-    scrollRequestLocatorAnimated: Boolean = true,
-    scrollRequestProgressPercent: Float? = null,
-    scrollRequestProgressId: Long = 0L,
-    scrollDeltaRequest: Float? = null,
-    scrollDeltaRequestId: Long = 0L,
-    scrollDeltaRequestAnimated: Boolean = true,
-    onScrollRequestConsumed: () -> Unit = {},
-    onScrollLocatorRequestConsumed: () -> Unit = {},
-    onScrollProgressRequestConsumed: () -> Unit = {},
-    onScrollDeltaConsumed: () -> Unit = {},
+private fun rememberVerticalBookSession(
+    book: EpubBook, bookId: String?,
+    textMeasurer: TextMeasurer, textConstraints: Constraints, layoutTextStyle: TextStyle,
+    textAlign: ReaderTextAlign, lineHeightMultiplier: Float, paragraphGapMultiplier: Float,
+    imageSizeMultiplier: Float, hideImages: Boolean, verticalMarginMultiplier: Float,
+    isDarkTheme: Boolean, effectiveBg: Color, effectiveText: Color,
+    bookReplacementPreferences: ReaderBookReplacementPreferences,
+    bookReplacementFileId: String?,
+    openingLocator: State<Locator?>, openingPage: State<Int>,
     onPaginatorReady: (IPaginator) -> Unit,
-    onLocationChanged: (NativeVerticalLocation) -> Unit = {},
-    onTap: (Offset?) -> Unit,
-    onWordSelectedForAiDefinition: (String) -> Unit,
-    onTranslate: (String) -> Unit,
-    onSearch: (String) -> Unit,
-    onStartTtsFromSelection: (String, Int, Int?) -> Unit,
-    onSyncToChunk: ((String, Int, Int) -> Unit)? = null,
-    syncScrollWhilePlaying: Boolean = false,
-    onNoteRequested: (UserHighlight?) -> Unit,
-    onFootnoteRequested: (String) -> Unit = {},
-    onInternalLinkNavigated: (Int, Locator?) -> Unit = { _, _ -> },
-    userHighlights: List<UserHighlight>,
-    onHighlightCreated: (String, String, String, SharedReaderLocator, HighlightStyle) -> Unit,
-    /**
-     * A colour tap on a selection that already sits inside a highlight edits that highlight instead
-     * of writing a second one over the same words.
-     */
-    onHighlightRecolored: (highlightId: String, colorArgb: Int, style: HighlightStyle) -> Unit,
-    onHighlightDeleted: (String) -> Unit,
-    activeHighlightPalette: List<Int>,
-    onOpenPaletteManager: () -> Unit,
-    /**
-     * The whole chapter's text blocks, for placing highlights that carry no absolute offsets.
-     *
-     * Every highlight created in a WebView surface stores only its selected text. Resolving that
-     * against a single block is what lost multi-paragraph selections entirely, so this returns the
-     * chapter. Suspends because the chapter may still need parsing.
-     */
-    chapterHighlightIndexes: ChapterHighlightIndexes,
-    textureModifier: Modifier = Modifier
-) {
+): VerticalBookSession {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val bookReplacementSignature = remember(bookReplacementPreferences, bookReplacementFileId) {
         bookReplacementPreferences.signatureForFile(bookReplacementFileId)
     }
-    var rootWindowBounds by remember { mutableStateOf(Rect.Zero) }
+    val density = LocalDensity.current
+    val typography = remember(textAlign, lineHeightMultiplier, paragraphGapMultiplier) {
+        readerParagraphTypographyLayer(
+            textAlign = textAlign.toSharedReaderTextAlign(),
+            lineHeightMultiplier = lineHeightMultiplier,
+            paragraphGapMultiplier = paragraphGapMultiplier
+        )
+    }
+    val fonts = rememberReaderBookFonts(book, bookId, textConstraints)
+    val mathMLRenderer = remember { MathMLRenderer(context.applicationContext) }
+    DisposableEffect(Unit) {
+        onDispose {
+            mathMLRenderer.destroy()
+            Timber.d("NativeVerticalReaderScreen disposed, MathMLRenderer destroyed.")
+        }
+    }
 
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(effectiveBg)
-            .then(textureModifier)
-            .testTag("NativeVerticalReader")
+    // Match the page reader. A font scale change need not resize the window.
+    val (paginator, opening) = remember(
+        androidx.compose.ui.platform.LocalFontFamilyResolver.current,
+        androidx.compose.ui.platform.LocalLayoutDirection.current,
+        density,
+        book,
+        bookId,
+        textConstraints,
+        layoutTextStyle,
+        typography,
+        paragraphGapMultiplier,
+        imageSizeMultiplier,
+        hideImages,
+        verticalMarginMultiplier,
+        bookReplacementSignature,
+        bookReplacementFileId
     ) {
-        val textMeasurer = rememberTextMeasurer()
-        val baseTextStyle = MaterialTheme.typography.bodyLarge
-        val density = LocalDensity.current
-        val layoutTextStyle = remember(
-            baseTextStyle,
-            fontSizeMultiplier,
-            lineHeightMultiplier,
-            fontFamily,
-            fontWeight,
-            letterSpacing
-        ) {
-            val adjustedFontSize = baseTextStyle.fontSize * fontSizeMultiplier
-            val adjustedLineHeight =
-                adjustedFontSize * nativeLineHeightMultiplier(lineHeightMultiplier)
+        val bookCacheDao =
+            BookCacheDatabase.getDatabase(context.applicationContext).bookCacheDao()
+        val proto = ProtoBuf { serializersModule = semanticBlockModule }
+        val uniqueBookId = bookId ?: if (book.fileName.length > 20) book.fileName else book.title
+        val start = verticalOpening(openingLocator, openingPage)
+        val initialChapter = start.first?.chapterIndex ?: 0
 
-            baseTextStyle.copy(
-                color = Color.Unspecified,
-                // The style a block inherits where the publication declares nothing:
-                // declared values override it in the block's own CSS.
-                fontSize = adjustedFontSize,
-                lineHeight = adjustedLineHeight,
-                fontFamily = fontFamily,
-                fontWeight = fontWeight.takeIf { it > 0 }?.let(::FontWeight),
-                lineBreak = LineBreak.Simple,
-                letterSpacing = letterSpacing.em,
-                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                lineHeightStyle = LineHeightStyle(
-                    alignment = LineHeightStyle.Alignment.Proportional,
-                    trim = LineHeightStyle.Trim.None
-                )
-            )
-        }
-        val textStyle = remember(layoutTextStyle, effectiveText) {
-            layoutTextStyle.copy(color = effectiveText)
-        }
-        val typography = remember(textAlign, lineHeightMultiplier, paragraphGapMultiplier) {
-            readerParagraphTypographyLayer(
-                textAlign = textAlign.toSharedReaderTextAlign(),
-                lineHeightMultiplier = lineHeightMultiplier,
-                paragraphGapMultiplier = paragraphGapMultiplier
-            )
-        }
-        val requestedHorizontalPadding = 16.dp * horizontalMarginMultiplier
-        val requestedVerticalPadding = 16.dp * verticalMarginMultiplier
-        val effectiveReaderPadding =
-            remember(this.constraints, density, requestedHorizontalPadding, requestedVerticalPadding) {
-                val requestedHorizontalPaddingPx = with(density) { requestedHorizontalPadding.roundToPx() }
-                val requestedVerticalPaddingPx = with(density) { requestedVerticalPadding.roundToPx() }
-                val minReadableWidthPx = with(density) { 96.dp.roundToPx() }
-                    .coerceAtMost(this.constraints.maxWidth)
-                val minReadableHeightPx = with(density) { 160.dp.roundToPx() }
-                    .coerceAtMost(this.constraints.maxHeight)
-                val horizontalPaddingPx = requestedHorizontalPaddingPx.coerceAtMost(
-                    ((this.constraints.maxWidth - minReadableWidthPx) / 2).coerceAtLeast(0)
-                )
-                val verticalPaddingPx = requestedVerticalPaddingPx.coerceAtMost(
-                    ((this.constraints.maxHeight - minReadableHeightPx) / 2).coerceAtLeast(0)
-                )
-                with(density) {
-                    horizontalPaddingPx.toDp() to verticalPaddingPx.toDp()
-                }
-        }
-        val horizontalPadding = effectiveReaderPadding.first
-        val verticalPadding = effectiveReaderPadding.second
-        val textConstraints =
-            remember(this.constraints, density, horizontalPadding, verticalPadding) {
-                val horizontalPaddingPx = with(density) { horizontalPadding.roundToPx() }
-                val verticalPaddingPx = with(density) { verticalPadding.roundToPx() }
-                this.constraints.copy(
-                    minWidth = 0,
-                    maxWidth = (this.constraints.maxWidth - (2 * horizontalPaddingPx)).coerceAtLeast(1),
-                    minHeight = 0,
-                    maxHeight = (this.constraints.maxHeight - (2 * verticalPaddingPx)).coerceAtLeast(1)
-                )
-            }
+        Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d(
+            "paginator_create initialChapter=$initialChapter constraints=${textConstraints.maxWidth}x${textConstraints.maxHeight}"
+        )
+        BookPaginator(
+            coroutineScope = coroutineScope,
+            chapters = book.chaptersForPagination, sourceSpine = book.sourceSpine,
+            textMeasurer = textMeasurer,
+            constraints = textConstraints,
+            textStyle = layoutTextStyle,
+            extractionBasePath = book.extractionBasePath,
+            density = density,
+            fontFamilyMap = fonts.families,
+            isDarkTheme = isDarkTheme,
+            themeBackgroundColor = effectiveBg,
+            themeTextColor = effectiveText,
+            bookId = uniqueBookId,
+            bookCacheDao = bookCacheDao,
+            proto = proto,
+            initialChapterToPaginate = initialChapter,
+            bookCss = book.css,
+            userAgentStylesheet = UserAgentStylesheet.default, bookLanguage = book.language,
+            allFontFaces = fonts.faces,
+            context = context.applicationContext,
+            mathMLRenderer = mathMLRenderer,
+            typography = typography,
+            imageSizeMultiplier = imageSizeMultiplier,
+            hideImages = hideImages,
+            verticalMarginMultiplier = verticalMarginMultiplier,
+            bookReplacementPreferences = bookReplacementPreferences,
+            bookReplacementFileId = bookReplacementFileId
+        ) to start
+    }
 
-        val fonts = rememberReaderBookFonts(book, bookId, textConstraints)
-        val mathMLRenderer = remember { MathMLRenderer(context.applicationContext) }
-        DisposableEffect(Unit) {
-            onDispose {
-                mathMLRenderer.destroy()
-                Timber.d("NativeVerticalReaderScreen disposed, MathMLRenderer destroyed.")
-            }
+    LaunchedEffect(paginator) {
+        onPaginatorReady(paginator)
+    }
+
+    val link = remember(paginator) { PaginatedLinkRequest(coroutineScope) }
+    DisposableEffect(paginator) {
+        Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d("native_screen_attached paginator=${paginator.hashCode()}")
+        onDispose {
+            Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d("native_screen_disposed paginator=${paginator.hashCode()}")
+            link.dispose()
+            paginator.dispose()
         }
+    }
+    return remember(paginator) { VerticalBookSession(paginator, opening, link) }
+}
 
-        // Match the page reader. A font scale change need not resize the window.
-        val (paginator, opening) = remember(
-            androidx.compose.ui.platform.LocalFontFamilyResolver.current,
-            androidx.compose.ui.platform.LocalLayoutDirection.current,
-            density,
-            book,
-            bookId,
-            textConstraints,
-            layoutTextStyle,
-            typography,
-            paragraphGapMultiplier,
-            imageSizeMultiplier,
-            hideImages,
-            verticalMarginMultiplier,
-            bookReplacementSignature,
-            bookReplacementFileId
-        ) {
-            val bookCacheDao =
-                BookCacheDatabase.getDatabase(context.applicationContext).bookCacheDao()
-            val proto = ProtoBuf { serializersModule = semanticBlockModule }
-            val uniqueBookId = bookId ?: if (book.fileName.length > 20) book.fileName else book.title
-            val start = verticalOpening(openingLocator, openingPage)
-            val initialChapter = start.first?.chapterIndex ?: 0
+private class VerticalNavigation(
+    private val book: EpubBook,
+    private val paginator: BookPaginator,
+    private val flow: VerticalChapters,
+    private val listState: LazyListState,
+    private val blockLayoutMap: ReactiveBlockMap,
+    private val bounds: State<Rect>,
+    private val speech: State<SharedPlaybackFragment?>,
+    private val speechChapter: State<Int?>,
+) {
+    private val rootWindowBounds get() = bounds.value
+    private val totalPageCount get() = paginator.totalPageCount
+    private var manualSpeechScroll by mutableStateOf(false)
+    val placement = VerticalPlacement(flow, listState, blockLayoutMap) { rootWindowBounds }
 
-            Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d(
-                "paginator_create initialChapter=$initialChapter constraints=${textConstraints.maxWidth}x${textConstraints.maxHeight}"
-            )
-            BookPaginator(
-                coroutineScope = coroutineScope,
-                chapters = book.chaptersForPagination, sourceSpine = book.sourceSpine,
-                textMeasurer = textMeasurer,
-                constraints = textConstraints,
-                textStyle = layoutTextStyle,
-                extractionBasePath = book.extractionBasePath,
-                density = density,
-                fontFamilyMap = fonts.families,
-                isDarkTheme = isDarkTheme,
-                themeBackgroundColor = effectiveBg,
-                themeTextColor = effectiveText,
-                bookId = uniqueBookId,
-                bookCacheDao = bookCacheDao,
-                proto = proto,
-                initialChapterToPaginate = initialChapter,
-                bookCss = book.css,
-                userAgentStylesheet = UserAgentStylesheet.default, bookLanguage = book.language,
-                allFontFaces = fonts.faces,
-                context = context.applicationContext,
-                mathMLRenderer = mathMLRenderer,
-                typography = typography,
-                imageSizeMultiplier = imageSizeMultiplier,
-                hideImages = hideImages,
-                verticalMarginMultiplier = verticalMarginMultiplier,
-                bookReplacementPreferences = bookReplacementPreferences,
-                bookReplacementFileId = bookReplacementFileId
-            ) to start
+    suspend fun scrollToFlowLocator(
+        locator: Locator?,
+        animate: Boolean,
+        keepVisible: Boolean = false,
+    ): Boolean {
+        if (locator == null) return false
+        val ttsHighlightInfo = speech.value
+        if (keepVisible && ttsHighlightInfo != null && speechMatchesChapter(speechChapter.value, locator.chapterIndex)) {
+            if (manualSpeechScroll || nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap).any {
+                    it.sourceIndex == locator.chapterIndex &&
+                        it.intersects(ttsHighlightInfo.blockCfi, ttsHighlightInfo.startAbs, ttsHighlightInfo.length)
+                }) return true
         }
+        return placement.seek(locator, animate, keepVisible)
+    }
 
-        LaunchedEffect(paginator) {
-            onPaginatorReady(paginator)
-        }
+    private fun visibleLines() = nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap)
 
-        val link = remember(paginator) { PaginatedLinkRequest(coroutineScope) }
-        DisposableEffect(paginator) {
-            Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d("native_screen_attached paginator=${paginator.hashCode()}")
-            onDispose {
-                Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d("native_screen_disposed paginator=${paginator.hashCode()}")
-                link.dispose()
-                paginator.dispose()
-            }
-        }
+    suspend fun scrollToCompatPage(pageIndex: Int, animate: Boolean): Boolean {
+        val targetPage = pageIndex.coerceIn(0, (paginator.totalPageCount - 1).coerceAtLeast(0))
+        val locator = paginator.getLocatorForPage(targetPage)
+            ?: paginator.findChapterIndexForPage(targetPage)?.let { Locator(it, 0, 0) }
+            ?: return false
+        val didScroll = scrollToFlowLocator(locator, animate)
+        if (didScroll) paginator.onUserScrolledTo(targetPage)
+        return didScroll
+    }
 
-        // The paginator already publishes snapshot state. Flow blocks don't depend on
-        // the page cache generation, and the initial load below waits once for readiness.
-        val totalPageCount = paginator.totalPageCount
+    suspend fun scrollToProgressPercent(progressPercent: Float): Boolean {
+        val targetIndex = flow.scrollIndex.itemIndexForProgress(progressPercent) ?: return false
+        listState.scrollToItem(targetIndex)
+        paginator.onUserScrolledTo(
+            nativeVerticalCompatPageForProgress(progressPercent, paginator.totalPageCount)
+        )
+        return true
+    }
 
-        val taps = rememberEbookTaps(onTap)
-        val listState = rememberLazyListState()
-        val rootCoords = remember(paginator) { mutableStateOf<LayoutCoordinates?>(null) }
-        val selectionState = rememberVerticalSelection(bookId, book, paginator)
-        val blockLayoutMap = selectionState.layouts
-        val interruptSearch by rememberUpdatedState(onSearchDrag)
-        LaunchedEffect(listState, link) {
-            listState.interactionSource.interactions.collect { interaction ->
-                if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
-                    link.cancel()
-                    interruptSearch()
-                }
-            }
-        }
+
+    @Composable
+    fun BindSpeech(
+        requests: EpubReaderVerticalScrollRequests,
+        visibleSpeech: suspend (List<NativeSpeechLine>) -> TtsChunk?,
+        onSyncToChunk: ((String, Int, Int) -> Unit)?,
+        syncScrollWhilePlaying: Boolean,
+    ): NestedScrollConnection {
         val currentSpeech by rememberUpdatedState(visibleSpeech)
         val rsvp = io.github.fpqc.doxa.epubreader.LocalRsvpPages.current
         val syncTarget by rememberUpdatedState(onSyncToChunk)
         val syncPlaying by rememberUpdatedState(syncScrollWhilePlaying)
-        var manualSpeechScroll by remember(paginator) { mutableStateOf(false) }
         var rsvpTurn by remember(rsvp) { mutableStateOf<Long?>(null) }
         fun beginManualScroll() {
             if (rsvp != null && rsvpTurn == null) rsvpTurn = rsvp.beginTurn()
@@ -472,7 +379,7 @@ internal fun NativeVerticalReaderScreen(
                 }
             }
         }
-        LaunchedEffect(paginator, manualSpeechScroll, syncScrollWhilePlaying) {
+        LaunchedEffect(this@VerticalNavigation, paginator, manualSpeechScroll, syncScrollWhilePlaying) {
             if (!manualSpeechScroll) return@LaunchedEffect
             try {
                 if (!syncPlaying) return@LaunchedEffect
@@ -488,35 +395,7 @@ internal fun NativeVerticalReaderScreen(
                 manualSpeechScroll = false
             }
         }
-        val flow = rememberVerticalChapters(book, paginator, listState)
-        val placement = remember(flow, selectionState) {
-            VerticalPlacement(flow, listState, blockLayoutMap) { rootWindowBounds }
-        }
-        val scrollIndex = flow.scrollIndex
-        val flowItems = scrollIndex.items
-        val searchStartChapter = remember(searchJump) {
-            if (searchJump == null) null else flowItems.getOrNull(listState.firstVisibleItemIndex)?.chapterIndex
-        }
-        val (initialNativeLocator, initialNativePageIndex) = opening
-
-        suspend fun scrollToFlowLocator(
-            locator: Locator?,
-            animate: Boolean,
-            keepVisible: Boolean = false,
-        ): Boolean {
-            if (locator == null) return false
-            if (keepVisible && ttsHighlightInfo != null && speechMatchesChapter(speechSource, locator.chapterIndex)) {
-                if (manualSpeechScroll || nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap).any {
-                        it.sourceIndex == locator.chapterIndex &&
-                            it.intersects(ttsHighlightInfo.blockCfi, ttsHighlightInfo.startAbs, ttsHighlightInfo.length)
-                    }) return true
-            }
-            return placement.seek(locator, animate, keepVisible)
-        }
-
-        fun visibleLines() = nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap)
-
-        LaunchedEffect(paginator, rsvp, rsvpTurn) {
+        LaunchedEffect(this@VerticalNavigation, paginator, rsvp, rsvpTurn) {
             val id = rsvpTurn ?: return@LaunchedEffect
             do {
                 withFrameNanos { }
@@ -527,7 +406,7 @@ internal fun NativeVerticalReaderScreen(
             rsvpTurn = null
         }
 
-        LaunchedEffect(rsvp, paginator) {
+        LaunchedEffect(this@VerticalNavigation, rsvp, paginator) {
             if (rsvp == null) return@LaunchedEffect
             snapshotFlow {
                 Triple(rsvp.session.currentPositionSnapshot(), rsvp.session.isPlaying, rsvp.bandBottom to rsvp.playerTop)
@@ -545,25 +424,6 @@ internal fun NativeVerticalReaderScreen(
                     if (abs(delta) > 1f) listState.scrollBy(delta)
                 }
             }
-        }
-
-        suspend fun scrollToCompatPage(pageIndex: Int, animate: Boolean): Boolean {
-            val targetPage = pageIndex.coerceIn(0, (paginator.totalPageCount - 1).coerceAtLeast(0))
-            val locator = paginator.getLocatorForPage(targetPage)
-                ?: paginator.findChapterIndexForPage(targetPage)?.let { Locator(it, 0, 0) }
-                ?: return false
-            val didScroll = scrollToFlowLocator(locator, animate)
-            if (didScroll) paginator.onUserScrolledTo(targetPage)
-            return didScroll
-        }
-
-        suspend fun scrollToProgressPercent(progressPercent: Float): Boolean {
-            val targetIndex = scrollIndex.itemIndexForProgress(progressPercent) ?: return false
-            listState.scrollToItem(targetIndex)
-            paginator.onUserScrolledTo(
-                nativeVerticalCompatPageForProgress(progressPercent, paginator.totalPageCount)
-            )
-            return true
         }
 
         // Retain overlap so a line clipped at either edge is counted once on the next pass.
@@ -610,13 +470,37 @@ internal fun NativeVerticalReaderScreen(
             }
         }
 
-        LaunchedEffect(paginator) {
+        val scrollDeltaRequestId = requests.nativeVerticalScrollDeltaRequestId
+        val scrollDeltaRequest = requests.nativeVerticalScrollDeltaRequest
+        val scrollDeltaRequestAnimated = requests.nativeVerticalScrollDeltaAnimated
+        LaunchedEffect(this@VerticalNavigation, scrollDeltaRequestId, scrollDeltaRequest, scrollDeltaRequestAnimated) {
+            val delta = scrollDeltaRequest ?: return@LaunchedEffect
+            if (delta != 0f) {
+                beginManualScroll()
+                if (scrollDeltaRequestAnimated) {
+                    listState.animateScrollBy(delta)
+                } else {
+                    listState.scrollBy(delta)
+                }
+            }
+            if (requests.nativeVerticalScrollDeltaRequestId == scrollDeltaRequestId) {
+                requests.nativeVerticalScrollDeltaRequest = null
+            }
+        }
+        return speechScrollConnection
+    }
+
+    @Composable
+    fun Restore(landing: SourceLanding, opening: Pair<Locator?, Int>, onLanded: (Locator) -> Unit) {
+        val flowItems = flow.items
+        val (initialNativeLocator, initialNativePageIndex) = opening
+        LaunchedEffect(this@VerticalNavigation, paginator) {
             snapshotFlow { paginator.isLoading }.filter { !it }.first()
             flow.open(initialNativeLocator, initialNativePageIndex)
         }
-        LaunchedEffect(flow) { flow.warmUp() }
+        LaunchedEffect(this@VerticalNavigation, flow) { flow.warmUp() }
 
-        LaunchedEffect(paginator, flow.chapters, totalPageCount, rootWindowBounds) {
+        LaunchedEffect(this@VerticalNavigation, paginator, flow.chapters, totalPageCount, rootWindowBounds) {
             if (flow.didInitialScroll || flow.chapters == null || rootWindowBounds == Rect.Zero) return@LaunchedEffect
             val destination = landing.destination(paginator.layoutSources, initialNativeLocator) ?: return@LaunchedEffect
             val targetLocator = destination.locator ?: paginator.verticalRestoreTarget(initialNativePageIndex)
@@ -648,12 +532,21 @@ internal fun NativeVerticalReaderScreen(
                 flow.didInitialScroll = true
             }
         }
+    }
 
-        LaunchedEffect(scrollRequestPage, scrollRequestPageAnimated, totalPageCount, flow.chapters, rootWindowBounds) {
+    @Composable
+    fun Requests(requests: EpubReaderVerticalScrollRequests, searchJump: NativeSearchJump?, animate: Boolean) {
+        val scrollRequestPage = requests.nativeVerticalScrollRequest
+        val scrollRequestLocatorId = requests.nativeVerticalLocatorScrollRequestId
+        val scrollRequestLocator = requests.nativeVerticalLocatorScrollRequest
+        val scrollRequestLocatorKeepVisible = requests.nativeVerticalLocatorScrollKeepVisible
+        val scrollRequestProgressId = requests.nativeVerticalProgressScrollRequestId
+        val scrollRequestProgressPercent = requests.nativeVerticalProgressScrollRequest
+        LaunchedEffect(this@VerticalNavigation, scrollRequestPage, animate, totalPageCount, flow.chapters, rootWindowBounds) {
             val requestedPage = scrollRequestPage ?: return@LaunchedEffect
             if (totalPageCount <= 0 || flow.chapters == null || rootWindowBounds == Rect.Zero) return@LaunchedEffect
-            if (scrollToCompatPage(requestedPage, animate = scrollRequestPageAnimated)) {
-                onScrollRequestConsumed()
+            if (scrollToCompatPage(requestedPage, animate = animate)) {
+                if (requests.nativeVerticalScrollRequest == requestedPage) requests.nativeVerticalScrollRequest = null
             }
         }
 
@@ -661,18 +554,19 @@ internal fun NativeVerticalReaderScreen(
             onDispose { searchJump?.cancel() }
         }
         // Background chapter prefetch must not restart the current match animation.
-        LaunchedEffect(searchJump, flow.didInitialScroll, rootWindowBounds, scrollRequestLocatorAnimated) {
+        LaunchedEffect(this@VerticalNavigation, searchJump, flow.didInitialScroll, rootWindowBounds, animate) {
             val jump = searchJump ?: return@LaunchedEffect
             if (!flow.didInitialScroll || rootWindowBounds == Rect.Zero) return@LaunchedEffect
-            val landed = placement.search(jump.target, scrollRequestLocatorAnimated)
+            val landed = placement.search(jump.target, animate)
             if (landed) jump.finish() else jump.cancel()
         }
 
         LaunchedEffect(
+            this@VerticalNavigation,
             scrollRequestLocatorId,
             scrollRequestLocator,
             scrollRequestLocatorKeepVisible,
-            scrollRequestLocatorAnimated,
+            animate,
             flow.chapters,
             rootWindowBounds,
         ) {
@@ -680,7 +574,7 @@ internal fun NativeVerticalReaderScreen(
             if (flow.chapters == null || rootWindowBounds == Rect.Zero) return@LaunchedEffect
             if (scrollToFlowLocator(
                     locator = requestedLocator,
-                    animate = scrollRequestLocatorAnimated,
+                    animate = animate,
                     keepVisible = scrollRequestLocatorKeepVisible
                 )
             ) {
@@ -690,31 +584,204 @@ internal fun NativeVerticalReaderScreen(
                         paginator.totalPageCount
                     )
                 )
-                onScrollLocatorRequestConsumed()
+                if (requests.nativeVerticalLocatorScrollRequestId == scrollRequestLocatorId) {
+                    requests.nativeVerticalLocatorScrollRequest = null
+                    requests.nativeVerticalLocatorScrollKeepVisible = false
+                }
             }
         }
 
-        LaunchedEffect(scrollRequestProgressId, scrollRequestProgressPercent, flow.chapters) {
+        LaunchedEffect(this@VerticalNavigation, scrollRequestProgressId, scrollRequestProgressPercent, flow.chapters) {
             val requestedProgress = scrollRequestProgressPercent ?: return@LaunchedEffect
             if (flow.chapters == null) return@LaunchedEffect
             if (scrollToProgressPercent(requestedProgress)) {
-                onScrollProgressRequestConsumed()
-            }
-        }
-
-        LaunchedEffect(scrollDeltaRequestId, scrollDeltaRequest, scrollDeltaRequestAnimated) {
-            val delta = scrollDeltaRequest ?: return@LaunchedEffect
-            if (delta != 0f) {
-                beginManualScroll()
-                if (scrollDeltaRequestAnimated) {
-                    listState.animateScrollBy(delta)
-                } else {
-                    listState.scrollBy(delta)
+                if (requests.nativeVerticalProgressScrollRequestId == scrollRequestProgressId) {
+                    requests.nativeVerticalProgressScrollRequest = null
                 }
             }
-            onScrollDeltaConsumed()
         }
 
+    }
+}
+
+@Composable
+private fun VerticalExternalLink(urlToShow: String, dismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = { dismiss() },
+        title = { Text(stringResource(R.string.dialog_external_link_title)) },
+        text = { Text(urlToShow) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val intent = Intent(Intent.ACTION_VIEW, urlToShow.toUri())
+                    try {
+                        context.startActivity(intent)
+                    } catch (e: ActivityNotFoundException) {
+                        Timber.e(e, "No activity found to handle intent for URL: $urlToShow")
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.error_no_browser),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    dismiss()
+                }
+            ) { Text(stringResource(R.string.action_open)) }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                val copied = copyPlainTextToClipboard(
+                    context = context,
+                    label = context.getString(R.string.clip_label_copied_text),
+                    text = urlToShow
+                )
+                if (!copied) {
+                    Toast.makeText(context, context.getString(R.string.error_copy_to_clipboard), Toast.LENGTH_SHORT).show()
+                }
+                dismiss()
+            }) { Text(stringResource(R.string.action_copy)) }
+        }
+    )
+}
+
+@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+@OptIn(ExperimentalSerializationApi::class)
+@Composable
+internal fun NativeVerticalReaderScreen(
+    landing: SourceLanding,
+    onLanded: (Locator) -> Unit,
+    modifier: Modifier = Modifier,
+    book: EpubBook,
+    bookId: String? = null,
+    isDarkTheme: Boolean,
+    effectiveBg: Color,
+    effectiveText: Color,
+    searchMark: EpubSearchMark?,
+    searchJump: NativeSearchJump?,
+    onSearchDrag: () -> Unit,
+    visibleSpeech: suspend (List<NativeSpeechLine>) -> TtsChunk?,
+    fontSizeMultiplier: Float,
+    lineHeightMultiplier: Float,
+    paragraphGapMultiplier: Float,
+    imageSizeMultiplier: Float,
+    hideImages: Boolean = false,
+    horizontalMarginMultiplier: Float,
+    verticalMarginMultiplier: Float,
+    fontFamily: FontFamily,
+    fontWeight: Int,
+    letterSpacing: Float,
+    textAlign: ReaderTextAlign,
+    bookReplacementPreferences: ReaderBookReplacementPreferences = ReaderBookReplacementPreferences(),
+    bookReplacementFileId: String? = bookId,
+    ttsHighlightInfo: SharedPlaybackFragment?,
+    speechSource: Int?,
+    openingLocator: State<Locator?>,
+    openingPage: State<Int>,
+    requests: EpubReaderVerticalScrollRequests,
+    animateRequests: Boolean,
+    onPaginatorReady: (IPaginator) -> Unit,
+    onLocationChanged: (NativeVerticalLocation) -> Unit = {},
+    onTap: (Offset?) -> Unit,
+    onWordSelectedForAiDefinition: (String) -> Unit,
+    onTranslate: (String) -> Unit,
+    onSearch: (String) -> Unit,
+    onStartTtsFromSelection: (String, Int, Int?) -> Unit,
+    onSyncToChunk: ((String, Int, Int) -> Unit)? = null,
+    syncScrollWhilePlaying: Boolean = false,
+    onNoteRequested: (UserHighlight?) -> Unit,
+    onFootnoteRequested: (String) -> Unit = {},
+    onInternalLinkNavigated: (Int, Locator?) -> Unit = { _, _ -> },
+    userHighlights: List<UserHighlight>,
+    onHighlightCreated: (String, String, String, SharedReaderLocator, HighlightStyle) -> Unit,
+    /**
+     * A colour tap on a selection that already sits inside a highlight edits that highlight instead
+     * of writing a second one over the same words.
+     */
+    onHighlightRecolored: (highlightId: String, colorArgb: Int, style: HighlightStyle) -> Unit,
+    onHighlightDeleted: (String) -> Unit,
+    activeHighlightPalette: List<Int>,
+    onOpenPaletteManager: () -> Unit,
+    /**
+     * The whole chapter's text blocks, for placing highlights that carry no absolute offsets.
+     *
+     * Every highlight created in a WebView surface stores only its selected text. Resolving that
+     * against a single block is what lost multi-paragraph selections entirely, so this returns the
+     * chapter. Suspends because the chapter may still need parsing.
+     */
+    chapterHighlightIndexes: ChapterHighlightIndexes,
+    textureModifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val bounds = remember { mutableStateOf(Rect.Zero) }
+    var rootWindowBounds by bounds
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(effectiveBg)
+            .then(textureModifier)
+            .testTag("NativeVerticalReader")
+    ) {
+        val textMeasurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val layoutTextStyle = rememberReaderTextStyle(
+            fontSizeMultiplier, lineHeightMultiplier, fontFamily, fontWeight, letterSpacing,
+        )
+        val textStyle = remember(layoutTextStyle, effectiveText) {
+            layoutTextStyle.copy(color = effectiveText)
+        }
+        val (horizontalPadding, verticalPadding, textConstraints) =
+            remember(constraints, density, horizontalMarginMultiplier, verticalMarginMultiplier) {
+                readerPageSpace(constraints, density, horizontalMarginMultiplier, verticalMarginMultiplier)
+            }
+
+        val session = rememberVerticalBookSession(
+            book, bookId, textMeasurer, textConstraints, layoutTextStyle, textAlign,
+            lineHeightMultiplier, paragraphGapMultiplier, imageSizeMultiplier, hideImages,
+            verticalMarginMultiplier, isDarkTheme, effectiveBg, effectiveText,
+            bookReplacementPreferences, bookReplacementFileId, openingLocator, openingPage, onPaginatorReady,
+        )
+        val paginator = session.paginator
+        val link = session.link
+        val opening = session.opening
+        // The paginator already publishes snapshot state. Flow blocks don't depend on
+        // the page cache generation, and the initial load below waits once for readiness.
+        val totalPageCount = paginator.totalPageCount
+
+        val taps = rememberEbookTaps(onTap)
+        val listState = rememberLazyListState()
+        val rootCoords = remember(paginator) { mutableStateOf<LayoutCoordinates?>(null) }
+        val selectionState = rememberVerticalSelection(bookId, book, paginator)
+        val blockLayoutMap = selectionState.layouts
+        val interruptSearch by rememberUpdatedState(onSearchDrag)
+        LaunchedEffect(listState, link) {
+            listState.interactionSource.interactions.collect { interaction ->
+                if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
+                    link.cancel()
+                    interruptSearch()
+                }
+            }
+        }
+        val rsvp = io.github.fpqc.doxa.epubreader.LocalRsvpPages.current
+        val syncTarget by rememberUpdatedState(onSyncToChunk)
+        val flow = rememberVerticalChapters(book, paginator, listState)
+        val speech = rememberUpdatedState(ttsHighlightInfo)
+        val chapter = rememberUpdatedState(speechSource)
+        val navigation = remember(flow, selectionState) {
+            VerticalNavigation(book, paginator, flow, listState, blockLayoutMap, bounds, speech, chapter)
+        }
+        val placement = navigation.placement
+        val speechScrollConnection = navigation.BindSpeech(
+            requests, visibleSpeech, onSyncToChunk, syncScrollWhilePlaying,
+        )
+        navigation.Restore(landing, opening, onLanded)
+        navigation.Requests(requests, searchJump, animateRequests)
+        val scrollIndex = flow.scrollIndex
+        val flowItems = scrollIndex.items
+        val searchStartChapter = remember(searchJump) {
+            if (searchJump == null) null else flowItems.getOrNull(listState.firstVisibleItemIndex)?.chapterIndex
+        }
         TrackVerticalProgress(
             book, paginator, listState, blockLayoutMap, scrollIndex, rootWindowBounds,
             totalPageCount.takeIf { it > 0 } ?: (flow.chapters?.size ?: 0),
@@ -728,45 +795,7 @@ internal fun NativeVerticalReaderScreen(
         var showExternalLinkDialog by remember { mutableStateOf<String?>(null) }
         val imageLoader = context.imageLoader
 
-        showExternalLinkDialog?.let { urlToShow ->
-            AlertDialog(
-                onDismissRequest = { showExternalLinkDialog = null },
-                title = { Text(stringResource(R.string.dialog_external_link_title)) },
-                text = { Text(urlToShow) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, urlToShow.toUri())
-                            try {
-                                context.startActivity(intent)
-                            } catch (e: ActivityNotFoundException) {
-                                Timber.e(e, "No activity found to handle intent for URL: $urlToShow")
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.error_no_browser),
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                            showExternalLinkDialog = null
-                        }
-                    ) { Text(stringResource(R.string.action_open)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
-                        val copied = copyPlainTextToClipboard(
-                            context = context,
-                            label = context.getString(R.string.clip_label_copied_text),
-                            text = urlToShow
-                        )
-                        if (!copied) {
-                            Toast.makeText(context, context.getString(R.string.error_copy_to_clipboard), Toast.LENGTH_SHORT).show()
-                        }
-                        showExternalLinkDialog = null
-                    }) { Text(stringResource(R.string.action_copy)) }
-                }
-            )
-        }
-
+        showExternalLinkDialog?.let { VerticalExternalLink(it) { showExternalLinkDialog = null } }
         val renderedFlowChapters = flow.chapters
 
         Box(
@@ -821,9 +850,9 @@ internal fun NativeVerticalReaderScreen(
                                         } else {
                                             val (page, locator) = target
                                             val landed = if (locator != null) {
-                                                scrollToFlowLocator(locator, animate = false)
+                                                navigation.scrollToFlowLocator(locator, animate = false)
                                             } else {
-                                                scrollToCompatPage(page, animate = true)
+                                                navigation.scrollToCompatPage(page, animate = true)
                                             }
                                             currentCoroutineContext().ensureActive()
                                             if (landed) {

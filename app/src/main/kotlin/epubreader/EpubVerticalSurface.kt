@@ -98,24 +98,8 @@ internal fun EpubRenderState.EpubVerticalSurface(
                 textureModifier = texture?.modifier ?: Modifier,
                 openingLocator = lastKnownLocatorState,
                 openingPage = nativeVerticalCurrentPageState,
-                scrollRequestPage = verticalScrollRequests.nativeVerticalScrollRequest,
-                scrollRequestPageAnimated = motionPolicy.animationsEnabled,
-                scrollRequestLocator = verticalScrollRequests.nativeVerticalLocatorScrollRequest,
-                scrollRequestLocatorId = verticalScrollRequests.nativeVerticalLocatorScrollRequestId,
-                scrollRequestLocatorKeepVisible = verticalScrollRequests.nativeVerticalLocatorScrollKeepVisible,
-                scrollRequestLocatorAnimated = motionPolicy.animationsEnabled,
-                scrollRequestProgressPercent = verticalScrollRequests.nativeVerticalProgressScrollRequest,
-                scrollRequestProgressId = verticalScrollRequests.nativeVerticalProgressScrollRequestId,
-                scrollDeltaRequest = verticalScrollRequests.nativeVerticalScrollDeltaRequest,
-                scrollDeltaRequestId = verticalScrollRequests.nativeVerticalScrollDeltaRequestId,
-                scrollDeltaRequestAnimated = verticalScrollRequests.nativeVerticalScrollDeltaAnimated,
-                onScrollRequestConsumed = { verticalScrollRequests.nativeVerticalScrollRequest = null },
-                onScrollLocatorRequestConsumed = {
-                    verticalScrollRequests.nativeVerticalLocatorScrollRequest = null
-                    verticalScrollRequests.nativeVerticalLocatorScrollKeepVisible = false
-                },
-                onScrollProgressRequestConsumed = { verticalScrollRequests.nativeVerticalProgressScrollRequest = null },
-                onScrollDeltaConsumed = { verticalScrollRequests.nativeVerticalScrollDeltaRequest = null },
+                requests = verticalScrollRequests,
+                animateRequests = motionPolicy.animationsEnabled,
                 modifier = Modifier.fillMaxSize().onSizeChanged { verticalScrollRequests.viewportHeight = it.height },
                 onPaginatorReady = { newPaginator ->
                     layoutSession.attach(newPaginator, lastKnownLocator, paged = false)
