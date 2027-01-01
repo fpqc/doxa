@@ -58,11 +58,9 @@ import io.github.fpqc.doxa.mediaButtonKeyEventDetails
 import io.github.fpqc.doxa.playerTransportSnapshot
 import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsMode
 import io.github.fpqc.doxa.audiobook.BookTtsSessionCoordinator
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import timber.log.Timber
@@ -76,7 +74,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 import com.google.common.collect.ImmutableList
 import java.util.concurrent.CopyOnWriteArraySet
-import kotlin.time.Duration.Companion.milliseconds
 
 data class WordTimingInfo(val word: String, val startTime: Double)
 
@@ -260,7 +257,6 @@ class InputStreamDataSource : androidx.media3.datasource.BaseDataSource(true) {
 private const val TTS_FOREGROUND_CHANNEL_ID = "tts_playback"
 // Keep this aligned with Media3's default notification ID so playback updates replace the fallback.
 private const val TTS_FOREGROUND_NOTIFICATION_ID = 1001
-private const val TTS_FOREGROUND_IDLE_GRACE_MS = 15_000L
 private const val ACTION_TTS_NOTIFICATION_PREVIOUS_CHUNK = "com.aryan.reader.tts.NOTIFICATION_PREVIOUS_CHUNK"
 private const val ACTION_TTS_NOTIFICATION_NEXT_CHUNK = "com.aryan.reader.tts.NOTIFICATION_NEXT_CHUNK"
 const val ACTION_START_BOOK_TTS = "com.aryan.reader.tts.START_BOOK_AUDIOBOOK"
@@ -684,8 +680,20 @@ class TtsService : MediaSessionService() {
     // Set when a media-notification dismissal starts this service; consumed by the transport stop
     // it triggers so the stop log says whether the user (or the OEM's media card) ended the session.
     private var notificationDismissalPending = false
-    private var foregroundPlaybackExpected = false
-    private var foregroundIdleJob: Job? = null
+    private val foregroundIdleStop = TtsForegroundIdleStop(
+        scope,
+        playbackInactive = {
+            !::player.isInitialized ||
+                (!player.isPlaying && !player.playWhenReady && player.mediaItemCount == 0)
+        },
+        stop = { startId ->
+            Timber.tag(TTS_NOTIFICATION_DIAG_TAG).w(
+                "Foreground service start did not become an active TTS session. Stopping fallback foreground."
+            )
+            stopTtsForeground()
+            stopSelf(startId)
+        },
+    )
     private var foregroundBookTitle: String? = null
     private var foregroundChapterTitle: String? = null
     private val bookSleepTimer = BookSleepTimer(
@@ -801,7 +809,8 @@ class TtsService : MediaSessionService() {
         val hasPreparedMedia = ::player.isInitialized && player.mediaItemCount > 0
         if (!hasPreparedMedia) {
             showPreparingForegroundNotification("onStartCommand")
-            scheduleForegroundIdleStop(startId)
+            bookSleepTimer.cancel()
+            foregroundIdleStop.arm(startId)
         }
         return result
     }
@@ -927,23 +936,6 @@ class TtsService : MediaSessionService() {
         return PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     }
 
-    private fun scheduleForegroundIdleStop(startId: Int) {
-        foregroundIdleJob?.cancel()
-        bookSleepTimer.cancel()
-        foregroundIdleJob = scope.launch {
-            delay(TTS_FOREGROUND_IDLE_GRACE_MS.milliseconds)
-            val playbackInactive = !::player.isInitialized ||
-                (!player.isPlaying && !player.playWhenReady && player.mediaItemCount == 0)
-            if (!foregroundPlaybackExpected && playbackInactive) {
-                Timber.tag(TTS_NOTIFICATION_DIAG_TAG).w(
-                    "Foreground service start did not become an active TTS session. Stopping fallback foreground."
-                )
-                stopTtsForeground()
-                stopSelf(startId)
-            }
-        }
-    }
-
     // Media3 confines ExoPlayer (and the start/stopForeground bookkeeping around it) to
     // the application thread, but TtsPlaybackManager invokes the session callbacks below
     // from worker coroutines (e.g. the first-chunk failure path on DefaultDispatcher), which
@@ -962,8 +954,7 @@ class TtsService : MediaSessionService() {
         chapterTitle: String?,
         continuation: Boolean
     ) {
-        foregroundPlaybackExpected = true
-        foregroundIdleJob?.cancel()
+        foregroundIdleStop.preparing()
         logMediaTransport(
             "tts-foreground-preparing",
             "book=$bookTitle chapter=$chapterTitle continuation=$continuation " +
@@ -991,8 +982,7 @@ class TtsService : MediaSessionService() {
     }
 
     private fun onPlaybackSessionStopped() {
-        foregroundPlaybackExpected = false
-        foregroundIdleJob?.cancel()
+        foregroundIdleStop.stopped()
         foregroundBookTitle = null
         foregroundChapterTitle = null
         logMediaTransport(
@@ -1404,7 +1394,7 @@ class TtsService : MediaSessionService() {
         Timber.d("TtsService is being destroyed.")
         Timber.tag(TTS_NOTIFICATION_DIAG_TAG).w("TtsService onDestroy.")
         logMediaTransport("tts-service-destroyed", "sessionAlive=${mediaSession != null}")
-        foregroundIdleJob?.cancel()
+        foregroundIdleStop.stopped()
         bookSleepTimer.cancel()
 
         if (::bookTtsCoordinator.isInitialized) {
