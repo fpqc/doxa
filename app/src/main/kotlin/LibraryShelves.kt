@@ -241,10 +241,3 @@ internal class LibraryShelves(
     }
 
 }
-
-internal fun ReaderScreenState.withClearedLibraryBookSelection(): ReaderScreenState {
-    return copy(
-        libraryState = libraryState.reduce(SharedLibraryAction.SelectionCleared),
-        contextualActionItems = emptySet(),
-    )
-}

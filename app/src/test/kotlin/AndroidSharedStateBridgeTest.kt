@@ -79,6 +79,55 @@ class AndroidLibraryProjectionAdapterTest {
     }
 
     @Test
+    fun `a replacement uses request order and selected snapshots before the last projected copy`() {
+        val selected = recentFile("selected")
+        val latest = recentFile("other", "content://new")
+        val current = ReaderScreenState(
+            contextualActionItems = setOf(selected),
+            contextualActionShelfIds = setOf("shelf"),
+            rawLibraryFiles = listOf(recentFile("fallback")),
+        )
+        val projected = ReaderScreenState(
+            rawLibraryFiles = listOf(recentFile("other"), recentFile("selected", "content://changed"), latest),
+        )
+        val requested = linkedSetOf("other", "fallback", "selected")
+        val result = reduceLibraryAction(current, projected, SharedLibraryAction.BookSelectionReplaced(requested))
+
+        assertEquals(listOf(latest, selected), result.contextualActionItems.toList())
+        assertEquals(requested, result.libraryState.selectedBookIds)
+        assertEquals(setOf("shelf"), result.libraryState.selectedShelfIds)
+    }
+
+    @Test
+    fun `an empty projection falls back to current books and clearing keeps shelves`() {
+        val book = recentFile("book")
+        val selected = reduceLibraryAction(
+            ReaderScreenState(rawLibraryFiles = listOf(book), contextualActionShelfIds = setOf("shelf")),
+            ReaderScreenState(),
+            SharedLibraryAction.BookSelectionToggled(book.bookId),
+        )
+        assertEquals(setOf(book), selected.contextualActionItems)
+        val cleared = selected.withClearedLibraryBookSelection()
+        assertTrue(cleared.contextualActionItems.isEmpty())
+        assertTrue(cleared.libraryState.selectedBookIds.isEmpty())
+        assertEquals(setOf("shelf"), cleared.contextualActionShelfIds)
+        assertEquals(setOf("shelf"), cleared.libraryState.selectedShelfIds)
+    }
+
+    @Test
+    fun `filtering and clearing existing selections do not read the catalog`() {
+        val projected = ReaderScreenState(rawLibraryFiles = object : AbstractList<RecentFileItem>() {
+            override val size = 20_000
+            override fun get(index: Int): RecentFileItem = error("Unexpected read of book $index")
+        })
+        val item = recentFile("selected")
+        val current = ReaderScreenState(contextualActionItems = setOf(item))
+        val filtered = reduceLibraryAction(current, projected, SharedLibraryAction.FiltersChanged(LibraryFilters()))
+        assertEquals(setOf(item), filtered.contextualActionItems)
+        assertTrue(reduceLibraryAction(filtered, projected, SharedLibraryAction.SelectionCleared).contextualActionItems.isEmpty())
+    }
+
+    @Test
     fun `shared appearance reducer applies app theme without bridge projection`() {
         val result = AppAppearanceState(themeMode = AppThemeMode.LIGHT)
             .reduce(SharedAppAction.AppThemeChanged(SharedAppThemeMode.DARK))

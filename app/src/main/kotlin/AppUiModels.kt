@@ -6,13 +6,11 @@ import io.github.fpqc.doxa.data.TagEntity
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.AppAction as SharedAppAction
-import io.github.fpqc.doxa.shared.LibraryAction as SharedLibraryAction
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
 import io.github.fpqc.doxa.shared.MobileStartupBehavior
 import io.github.fpqc.doxa.shared.ReaderTabKind
 import io.github.fpqc.doxa.shared.reconcileAvailableBooks
 import io.github.fpqc.doxa.shared.reduce
-import io.github.fpqc.doxa.shared.toggleSelection
 import io.github.fpqc.doxa.shared.PdfSplitWorkspaceState
 
 typealias BannerMessage = io.github.fpqc.doxa.shared.BannerMessage
@@ -183,51 +181,4 @@ internal fun reconcileTabState(
     // Both sets are reconciled in one pass; comparing the whole state keeps this allocation-free
     // when nothing changed, which is the common case before every tab action.
     return if (reconciled == current.tabState) current else current.copy(tabState = reconciled)
-}
-
-internal fun reduceLibraryAction(
-    current: ReaderScreenState,
-    projectedState: ReaderScreenState,
-    action: SharedLibraryAction,
-): ReaderScreenState {
-    val rawBooks = projectedState.rawLibraryFiles.ifEmpty { current.rawLibraryFiles }
-    val androidBooksById = (rawBooks + current.contextualActionItems).associateBy { it.bookId }
-    val reduced = current.libraryState.copy(
-        selectedBookIds = current.contextualActionItems.mapTo(linkedSetOf()) { it.bookId },
-        selectedShelfIds = current.contextualActionShelfIds,
-    ).reduce(action)
-    return current.copy(
-        libraryState = reduced,
-        contextualActionItems = reduced.selectedBookIds.mapNotNullTo(mutableSetOf()) { androidBooksById[it] },
-        contextualActionShelfIds = reduced.selectedShelfIds,
-    )
-}
-
-internal fun togglePinsForSelectedBooks(
-    current: ReaderScreenState,
-    isHome: Boolean,
-): ReaderScreenState {
-    val selectedIds = current.contextualActionItems.mapTo(linkedSetOf()) { it.bookId }
-    if (selectedIds.isEmpty()) return current
-    val reduced = current.pinState.toggleSelection(selectedIds, isHome)
-    return current.copy(
-        pinState = reduced,
-        libraryState = current.libraryState.reduce(SharedLibraryAction.SelectionCleared),
-        contextualActionItems = emptySet(),
-    )
-}
-
-internal fun replaceBookSelectionWithVisibleBooks(
-    current: ReaderScreenState,
-    projectedState: ReaderScreenState,
-    visibleBooks: Collection<RecentFileItem>,
-): ReaderScreenState {
-    val visibleIds = visibleBooks.mapTo(linkedSetOf()) { it.bookId }
-    val selectedIds = current.contextualActionItems.mapTo(linkedSetOf()) { it.bookId }
-    val action = if (visibleIds.isNotEmpty() && selectedIds.containsAll(visibleIds)) {
-        SharedLibraryAction.SelectionCleared
-    } else {
-        SharedLibraryAction.BookSelectionReplaced(visibleIds)
-    }
-    return reduceLibraryAction(current, projectedState, action)
 }
