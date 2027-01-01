@@ -16,7 +16,6 @@ import io.github.fpqc.doxa.paginatedreader.resolveSharedMediaOverlayFragmentsInB
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayDocument
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayDocumentCache
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex
-import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackState
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjection
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjectionSource
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlaySession
@@ -25,7 +24,6 @@ import io.github.fpqc.doxa.shared.reader.normalizeSharedMediaOverlayPath
 import io.github.fpqc.doxa.shared.reader.rememberSharedMediaOverlaySmilReader
 import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemIndexByChapter
 import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemsInReadingOrder
-import kotlinx.coroutines.flow.MutableStateFlow
 import timber.log.Timber
 import java.io.File
 
@@ -62,15 +60,6 @@ internal fun mediaOverlayArchiveFile(uriString: String?): File? {
     } ?: return null
     return File(path).takeIf { it.isFile }
 }
-
-/**
- * The state a screen that cannot narrate still reads.
- *
- * A screen collects its session's state flow whenever a session exists, so the no-session case
- * needs a flow of the same shape to collect instead of a branch inside the collect call — one code
- * path whether or not the book has narration.
- */
-internal val EmptyMediaOverlayPlaybackState = MutableStateFlow(SharedMediaOverlayPlaybackState())
 
 /**
  * Resolves playback positions against the reader's chapters, remembering each chapter's anchors.

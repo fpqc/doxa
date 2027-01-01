@@ -32,7 +32,6 @@ import kotlinx.serialization.ExperimentalSerializationApi
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.Intent
 import android.content.Context
 import androidx.compose.foundation.interaction.DragInteraction
 import android.media.AudioManager
@@ -147,8 +146,6 @@ import io.github.fpqc.doxa.ReaderFileInfoDialogs
 import io.github.fpqc.doxa.ReaderBrightnessSheet
 import io.github.fpqc.doxa.ReaderScreenOrientationEffect
 import io.github.fpqc.doxa.RenderMode
-import io.github.fpqc.doxa.audiobook.ACTION_AUDIOBOOK_STOP
-import io.github.fpqc.doxa.audiobook.AudiobookPlaybackService
 import io.github.fpqc.doxa.shared.search.navigationQuote
 import io.github.fpqc.doxa.shared.SummarizationResult
 import io.github.fpqc.doxa.shared.FileType
@@ -201,7 +198,6 @@ import io.github.fpqc.doxa.tts.loadReaderTtsOverlaySize
 import io.github.fpqc.doxa.tts.readerTtsOverlayAlignmentBias
 import io.github.fpqc.doxa.tts.saveReaderTtsOverlaySize
 import io.github.fpqc.doxa.shared.reader.ReaderJumpHistory
-import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -734,8 +730,7 @@ internal fun EpubReaderHost(
     fun bookPageToSpread(bookPage: Int): Int =
         spreads().bookPageToSpread(bookPage, totalBookPageCount(), isTwoPageSpread)
     fun currentSpreadFirstBookPage(): Int = spreadToBookPage(paginatedPagerState.currentPage)
-    fun currentSpreadBookPages(): List<Int> =
-        spreads().visibleBookPages(paginatedPagerState.currentPage, totalBookPageCount(), isTwoPageSpread)
+
     val isPagerInitializedState = remember(initialLocator) { mutableStateOf(initialLocator == null) }
     var isPagerInitialized by isPagerInitializedState
     val paginatedExplicitNavigationEpochState = remember(epubBook) { mutableLongStateOf(0L) }
@@ -1762,163 +1757,14 @@ internal fun EpubReaderHost(
         totalBookPageCount = totalBookPageCount(),
     )
 
-    // --- EPUB media overlays: the publisher's own narration -------------------------------------
-    //
-    // One engine, one projection, one follow rule, mirroring the read-aloud wiring directly above.
-    // The two never run at once (starting narration stops read-aloud and vice versa), so the
-    // surfaces' single playback fragment parameter always holds the live engine's position.
-
-    val mediaOverlayBookFile = remember(uiState.selectedEpubUri, epubBook.fileName) {
-        mediaOverlayArchiveFile(uiState.selectedEpubUri?.toString())
-    }
-    val mediaOverlaySession = rememberEpubMediaOverlaySession(
-        bookId = bookId,
-        bookTitle = epubBook.title,
-        narrator = epubBook.mediaOverlays.narrator,
-        totalDurationMs = epubBook.mediaOverlays.totalDurationMs,
-        overlayIndex = epubBook.mediaOverlays,
-        chapters = chapters,
-        archiveFile = mediaOverlayBookFile,
-        blocksForChapter = { chapterIndex -> paginator?.getChapterTextBlocks(chapterIndex) }
+    val narration = rememberEpubNarration(
+        bookId, epubBook, uiState.selectedEpubUri, paginatorState, currentChapterIndexState,
     )
-    val mediaOverlayPlaybackState by (mediaOverlaySession?.engine?.state ?: EmptyMediaOverlayPlaybackState)
-        .collectAsStateWithLifecycle()
-    var mediaOverlayProjection by remember(bookId) { mutableStateOf<SharedMediaOverlayProjection?>(null) }
-    // The chapter narration asked the reader to show, so the rule below can tell "the reader
-    // navigated" apart from "narration moved and we followed it". Without it, carrying narration into
-    // the next chapter would look like a manual navigation — and the answer to that is to restart the
-    // chapter narration just began, so following forward would rewind to the top of every chapter.
-    // Consumed on the first use: a change that is *not* the follow is the reader's, by definition.
-    var mediaOverlayFollowedChapter by remember(bookId) { mutableStateOf<Int?>(null) }
-
-    // Playback position -> reader coordinates. Keyed on the clip, so a chapter's anchors resolve
-    // once and a clip advance within the chapter is a map lookup.
-    LaunchedEffect(mediaOverlaySession, mediaOverlayPlaybackState.spineItemIndex, mediaOverlayPlaybackState.clipIndex) {
-        val session = mediaOverlaySession ?: return@LaunchedEffect
-        val spineItemIndex = mediaOverlayPlaybackState.spineItemIndex
-        // `session.project` records the chapter it resolved, which is what the follow rule below
-        // compares against the visible one; the screen keeps no second copy of that.
-        mediaOverlayProjection = spineItemIndex?.let { session.project(it, mediaOverlayPlaybackState.clipIndex) }
-    }
-
-    // One line per clip, next to the chapter the reader is showing. The failures this feature has are
-    // all disagreements *between* those two numbers — a clip that advances while the reader stays put, a
-    // chapter that loads and never plays, a follow that bounces back — and every one of them is
-    // invisible in a screenshot and obvious in this line.
-    LaunchedEffect(
-        mediaOverlayPlaybackState.spineItemIndex,
-        mediaOverlayPlaybackState.clipIndex,
-        mediaOverlayPlaybackState.isPlaying
-    ) {
-        Timber.tag("MediaOverlayDiag").d(
-            "state spine=${mediaOverlayPlaybackState.spineItemIndex} clip=${mediaOverlayPlaybackState.clipIndex} " +
-                "playing=${mediaOverlayPlaybackState.isPlaying} chapter=$currentChapterIndex"
-        )
-    }
-
-    fun readerOffsetForChapter(chapterIndex: Int): Int? =
-        lastKnownLocator
-            ?.takeIf { it.chapterIndex == chapterIndex }
-            ?.charOffset
-            ?.takeIf { it >= 0 }
-
-    LaunchedEffect(
-        mediaOverlayPlaybackState.spineItemIndex,
-        mediaOverlayPlaybackState.clipIndex,
-        currentChapterIndex
-    ) {
-        val session = mediaOverlaySession ?: return@LaunchedEffect
-        val target = session.chapterIndex ?: return@LaunchedEffect
-        if (!mediaOverlayPlaybackState.hasBook) return@LaunchedEffect
-        if (target == currentChapterIndex) return@LaunchedEffect
-        Timber.tag("MediaOverlayDiag").d("Narration moved to chapter $target; following")
-        mediaOverlayFollowedChapter = target
-        if (isNativeVerticalMode) {
-            requestNativeVerticalLocatorScroll(
-                locator = Locator(target, 0, 0),
-                fallbackChapterIndex = target
-            )
-            verticalScrollRequests.nativeVerticalProgressScrollRequest = null
-        } else {
-            currentChapterIndex = target
-        }
-    }
-
-    // The reader drives the narration: navigating away while narration plays resumes it there.
-    // `RS §9.3.1` requires this — a reader who jumps to another chapter must hear that chapter,
-    // not the one they left.
-    LaunchedEffect(currentChapterIndex) {
-        val session = mediaOverlaySession ?: return@LaunchedEffect
-        if (mediaOverlayFollowedChapter == currentChapterIndex) {
-            mediaOverlayFollowedChapter = null
-            return@LaunchedEffect
-        }
-        mediaOverlayFollowedChapter = null
-        if (!mediaOverlayPlaybackState.hasBook) return@LaunchedEffect
-        val narratedChapter = session.chapterIndex ?: return@LaunchedEffect
-        if (narratedChapter == currentChapterIndex) return@LaunchedEffect
-        Timber.tag("MediaOverlayDiag").d("Reader navigated to $currentChapterIndex; seeking narration")
-        // The reader moved deliberately, so the visible position is the intent — never the narration
-        // position this chapter was left at. That is the difference between following a chapter jump
-        // and resuming a book.
-        session.start(
-            chapterIndex = currentChapterIndex,
-            readerOffset = readerOffsetForChapter(currentChapterIndex),
-            resumeSavedNarration = false
-        )
-    }
-
-
-    // Paginated follow: the clip's page, in the pager's spread space. Page changes within a
-    // chapter scroll only when the target page is not already visible.
-    LaunchedEffect(
-        mediaOverlayProjection?.chapterIndex,
-        mediaOverlayProjection?.fragment?.blockCfi,
-        mediaOverlayProjection?.fragment?.startAbs,
-        paginator,
-        isTwoPageSpread
-    ) {
-        if (currentRenderMode != RenderMode.PAGINATED) return@LaunchedEffect
-        val session = mediaOverlaySession ?: return@LaunchedEffect
-        if (!mediaOverlayPlaybackState.hasBook) return@LaunchedEffect
-        val chapterIndex = mediaOverlayProjection?.chapterIndex ?: return@LaunchedEffect
-        if (chapterIndex != currentChapterIndex) return@LaunchedEffect
-        val fragment = mediaOverlayProjection?.fragment ?: return@LaunchedEffect
-        val cfi = fragment.blockCfi ?: return@LaunchedEffect
-        val pag = paginator ?: return@LaunchedEffect
-        val targetPage = pag.findPageForCfiAndOffset(chapterIndex, cfi, fragment.startAbs) ?: return@LaunchedEffect
-        val totalBookPages = totalBookPageCount()
-        val targetPagerPage = bookPageToSpread(targetPage)
-        val isVisible = targetPage in currentSpreadBookPages()
-        if (!isVisible) {
-            paginatedPagerState.scrollToPage(targetPagerPage)
-        }
-    }
-
-    // Native vertical follow: a locator scroll that only moves when the line has left the screen.
-    LaunchedEffect(
-        mediaOverlayProjection?.chapterIndex,
-        mediaOverlayProjection?.fragment?.blockCfi,
-        mediaOverlayProjection?.fragment?.startAbs,
-        isNativeVerticalMode
-    ) {
-        if (!isNativeVerticalMode) return@LaunchedEffect
-        val session = mediaOverlaySession ?: return@LaunchedEffect
-        if (!mediaOverlayPlaybackState.hasBook) return@LaunchedEffect
-        val chapterIndex = mediaOverlayProjection?.chapterIndex ?: return@LaunchedEffect
-        if (chapterIndex != currentChapterIndex) return@LaunchedEffect
-        val fragment = mediaOverlayProjection?.fragment ?: return@LaunchedEffect
-        val cfi = fragment.blockCfi ?: return@LaunchedEffect
-        val locator = locatorConverter.getLocatorFromCfi(epubBook, chapterIndex, cfi, bookId) ?: return@LaunchedEffect
-        val target = locator.copy(charOffset = fragment.startAbs)
-        val fallbackPage = (paginator as? BookPaginator)?.findStablePageForLocator(target)
-            ?: (paginator as? BookPaginator)?.findStableSpineStartPage(chapterIndex)
-        requestNativeVerticalLocatorScroll(
-            locator = target,
-            fallbackPage = fallbackPage,
-            fallbackChapterIndex = chapterIndex,
-            keepVisible = true
-        )
+    narration?.Follow(
+        currentChapterIndexState, lastKnownLocatorState, bookId, epubBook, locatorConverter,
+        currentRenderMode, paginator, paginatedPagerState, spreads(), isTwoPageSpread,
+    ) { target, fallback, keepVisible ->
+        requestNativeVerticalLocatorScroll(target, fallback, keepVisible = keepVisible)
     }
 
     LaunchedEffect(
@@ -2981,7 +2827,7 @@ internal fun EpubReaderHost(
             searchSession = search,
             onBrowse = ::manualBrowse,
             speechBook = speechBook,
-            overlaySource = mediaOverlayProjection?.chapterIndex,
+            overlaySource = narration?.projection?.chapterIndex,
             paginatedPagerState = paginatedPagerState,
             userHighlights = userHighlights,
             epubBook = epubBook,
@@ -2989,8 +2835,8 @@ internal fun EpubReaderHost(
             currentChapterInPaginatedMode = { currentChapterInPaginatedMode },
             ttsState = ttsState, liveSpeech = liveSpeech,
             highlightWords = highlightWords && isActiveReaderTtsForCurrentBook() &&
-                !mediaOverlayPlaybackState.hasBook && !ttsState.sessionFinished && !ttsState.sessionEndedByStop,
-            mediaOverlayFragment = mediaOverlayProjection?.fragment,
+                narration?.active != true && !ttsState.sessionFinished && !ttsState.sessionEndedByStop,
+            mediaOverlayFragment = narration?.projection?.fragment,
             currentEpubJumpLocator = ::currentEpubJumpLocator,
             paginatedJumpLocatorForPageFn = ::paginatedJumpLocatorForPage,
             recordEpubJump = ::recordEpubJump,
@@ -3737,57 +3583,14 @@ internal fun EpubReaderHost(
                     currentRenderMode = currentRenderMode,
                     isBookmarked = isBookmarked,
                     isTtsActive = isTtsSessionActive,
-                    hasMediaOverlayNarration = mediaOverlaySession != null,
-                    isMediaOverlayActive = mediaOverlayPlaybackState.hasBook,
+                    hasMediaOverlayNarration = narration != null,
+                    isMediaOverlayActive = narration?.active == true,
                     onToggleMediaOverlay = {
-                        val session = mediaOverlaySession
-                        when {
-                            session == null -> Unit
-                            mediaOverlayPlaybackState.hasBook -> session.stop()
-                            else -> {
-                                // Arbitration before anything is loaded: read-aloud and the
-                                // audiobook own real audio on their own engines, and a narration
-                                // started over either would be two voices at once.
-                                if (isActiveReaderTtsForCurrentBook()) {
-                                    ttsController.stop()
-                                }
-                                runCatching {
-                                    context.startService(
-                                        Intent(context, AudiobookPlaybackService::class.java)
-                                            .setAction(ACTION_AUDIOBOOK_STOP)
-                                    )
-                                }
-                                // Listen narration shares the overlay service: starting here
-                                // replaces it, so drop its session rather than leaving
-                                // a mini player pointed at another book's audio.
-                                io.github.fpqc.doxa.audiobook.ListenOverlayHost.get(context).stop()
-                                scope.launch {
-                                    // A narration that cannot start is a banner, not a dead reader. The
-                                    // start path resolves the chapter's blocks through the paginator and
-                                    // asks the store for a saved position, and this coroutine belongs to
-                                    // the screen: an exception escaping it is a process crash on a play
-                                    // press. Cancellation is the composition saying it is done, so it is
-                                    // passed on rather than reported.
-                                    val started = try {
-                                        session.start(
-                                            currentChapterIndex,
-                                            readerOffsetForChapter(currentChapterIndex)
-                                        )
-                                    } catch (e: kotlinx.coroutines.CancellationException) {
-                                        throw e
-                                    } catch (e: Exception) {
-                                        Timber.tag("MediaOverlayDiag").e(e, "Narration could not start")
-                                        false
-                                    }
-                                    if (!started) {
-                                        viewModel.showBanner(
-                                            context.getString(R.string.media_overlay_chapter_unavailable),
-                                            isError = false
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        narration?.toggle(
+                            context, currentChapterIndex, lastKnownLocator,
+                            stopSpeech = { if (isActiveReaderTtsForCurrentBook()) ttsController.stop() },
+                            unavailable = { showBanner(context.getString(R.string.media_overlay_chapter_unavailable)) },
+                        )
                     },
                     tapToNavigateEnabled = prefs.tapToNavigateEnabled,
                     volumeScrollEnabled = prefs.volumeScrollEnabled,
@@ -3858,7 +3661,7 @@ internal fun EpubReaderHost(
                     },
                     onStartRsvp = start@{
                         val book = paginator as? BookPaginator ?: return@start
-                        if (isTtsSessionActive || mediaOverlayPlaybackState.hasBook || rsvpSession.isOpen) return@start
+                        if (isTtsSessionActive || narration?.active == true || rsvpSession.isOpen) return@start
                         if (!isNativeVerticalMode && !book.hasFinalPageCounts) {
                             Toast.makeText(context, R.string.paginating_stream, Toast.LENGTH_SHORT).show()
                             return@start
@@ -3939,7 +3742,7 @@ internal fun EpubReaderHost(
                 if (dictTools.showCustomizeToolsSheet) {
                     ControlEditor(
                         epubBook.title, controlPanel.copy(layout = controlLayout),
-                        rememberBarSpace(mediaOverlaySession != null),
+                        rememberBarSpace(narration != null),
                         close = { dictTools.showCustomizeToolsSheet = false },
                         save = readerControlsState::save,
                     )
@@ -4027,7 +3830,7 @@ internal fun EpubReaderHost(
                 speechReturn()
 
                 EpubNarrationBar(
-                    mediaOverlaySession, mediaOverlayPlaybackState, epubBook.mediaOverlays.narrator,
+                    narration, epubBook.mediaOverlays.narrator,
                     showBars, motionPolicy.reduceMotion,
                     Modifier.align(BiasAlignment(1f, 1f))
                         .animatedPadding(bottom = mediaOverlayBottomPadding)

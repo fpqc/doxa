@@ -1,0 +1,78 @@
+package io.github.fpqc.doxa.epubreader
+
+import io.github.fpqc.doxa.paginatedreader.Locator
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackState
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjection
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NarrationFollowTest {
+    private fun clip(chapter: Int) = SharedMediaOverlayProjection(0, 1, chapter, null)
+
+    @Test fun advancingNarrationShowsChapterOnceWithoutSeekingBackToItsStart() = runTest {
+        val follow = NarrationFollow(2)
+        val shown = mutableListOf<Int>()
+        assertFalse(follow.readerMoved(2))
+        follow.clip({ clip(3) }) { shown += it }
+        assertFalse(follow.readerMoved(3))
+        follow.clip({ clip(3) }) { shown += it }
+        assertEquals(listOf(3), shown)
+        assertTrue(follow.readerMoved(7))
+        assertFalse(follow.readerMoved(7))
+        follow.clip({ clip(7) }) { error("Already at the selected chapter") }
+        assertEquals(clip(7), follow.projection)
+        follow.clip({ null }) { error("Stopped") }
+        assertNull(follow.projection)
+    }
+
+    @Test fun readerNavigationSupersedesASuspendedClipEvenWhenReturningToTheSameChapter() = runTest {
+        val follow = NarrationFollow(2)
+        val gate = CompletableDeferred<Unit>()
+        val pending = launch(start = CoroutineStart.UNDISPATCHED) {
+            follow.clip({ gate.await(); clip(3) }) { error("Stale navigation") }
+        }
+        assertTrue(follow.readerMoved(6))
+        assertTrue(follow.readerMoved(2))
+        gate.complete(Unit)
+        pending.join()
+        assertNull(follow.projection)
+    }
+
+    @Test fun cancelledLookupCannotReplaceTheNextClip() = runTest {
+        val follow = NarrationFollow(2)
+        val gate = CompletableDeferred<Unit>()
+        val pending = launch(start = CoroutineStart.UNDISPATCHED) {
+            follow.clip({ withContext(NonCancellable) { gate.await() }; clip(3) }) { error("Stale clip") }
+        }
+        pending.cancel()
+        follow.clip({ clip(2) }) { error("Should stay put") }
+        gate.complete(Unit)
+        pending.join()
+        assertEquals(clip(2), follow.projection)
+    }
+
+    @Test fun seekingUsesOnlyAnOffsetFromTheRequestedChapter() {
+        assertNull(Locator(3, 2, 12).narrationOffset(7))
+        assertNull(Locator(3, 2, -1).narrationOffset(3))
+        assertEquals(12, Locator(3, 2, 12).narrationOffset(3))
+    }
+
+    @Test fun onlyThePlaybackClockCanAdvanceWithoutUpdatingReaderControls() {
+        val state = SharedMediaOverlayPlaybackState(spineItemIndex = 1)
+        assertTrue(sameReaderNarration(state, state.copy(positionMs = 321)))
+        for (change in listOf(
+            state.copy(spineItemIndex = null), state.copy(spineItemIndex = 2), state.copy(clipIndex = 1),
+            state.copy(isPlaying = true), state.copy(isLoading = true), state.copy(speed = 1.5f),
+            state.copy(narrator = "A"),
+        )) assertFalse(sameReaderNarration(state, change))
+    }
+}

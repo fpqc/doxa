@@ -15,14 +15,14 @@ import io.github.fpqc.doxa.shared.ui.SharedMobileEpubMediaOverlayBar
 
 @Composable
 internal fun EpubNarrationBar(
-    mediaOverlaySession: io.github.fpqc.doxa.shared.reader.SharedMediaOverlaySession?,
-    mediaOverlayPlaybackState: io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackState,
+    narration: EpubNarration?,
     narrator: String?,
     showBars: Boolean,
     reduceMotion: Boolean,
     modifier: Modifier,
 ) {
-    val session = mediaOverlaySession ?: return
+    val session = narration?.session ?: return
+    val mediaOverlayPlaybackState = narration.controls
     val mediaOverlayClipCount = session.clipCount
     val mediaOverlayClipIndex = mediaOverlayPlaybackState.clipIndex
     val mediaOverlayBarSubtitle = listOfNotNull(
