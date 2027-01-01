@@ -1,4 +1,4 @@
-package io.github.fpqc.doxa.epubreader
+package io.github.fpqc.doxa
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,7 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Main-thread owner. Only a temporary pause can expire into a running session. */
-internal class EpubAutoScrollSession(private val scope: CoroutineScope) {
+internal class ReaderAutoScrollSession(private val scope: CoroutineScope) {
     private enum class Mode { CLOSED, PAUSED, SCROLLING, TEMPORARY_PAUSE }
 
     private var mode by mutableStateOf(Mode.CLOSED)

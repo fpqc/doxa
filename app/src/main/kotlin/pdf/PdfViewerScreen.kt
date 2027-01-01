@@ -24,6 +24,7 @@
 
 package io.github.fpqc.doxa.pdf
 
+import io.github.fpqc.doxa.ReaderAutoScrollSession
 import io.github.fpqc.doxa.readerPlayback
 import io.github.fpqc.doxa.requestReaderSpeech
 import io.github.fpqc.doxa.PlaybackHost
@@ -247,7 +248,6 @@ import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
 import io.github.fpqc.doxa.cardTitle
 import io.github.fpqc.doxa.epubreader.AutoScrollControls
-import io.github.fpqc.doxa.epubreader.EpubAutoScrollSession
 import io.github.fpqc.doxa.epubreader.DictionarySettingsDialog
 import io.github.fpqc.doxa.epubreader.ExternalDictionaryHelper
 import io.github.fpqc.doxa.epubreader.SystemUiMode
@@ -5590,7 +5590,7 @@ private data class PdfViewerPaginationPageState(
  */
 @Stable
 private class PdfViewerSurfaceState(scope: CoroutineScope) {
-    val autoScroll = EpubAutoScrollSession(scope)
+    val autoScroll = ReaderAutoScrollSession(scope)
     val pageScrub = PdfPageScrub()
     var richTextController: RichTextController? = null
     val selectedTool: androidx.compose.runtime.MutableState<InkType> = mutableStateOf(InkType.PEN)

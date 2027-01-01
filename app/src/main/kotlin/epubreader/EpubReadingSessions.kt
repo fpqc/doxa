@@ -13,6 +13,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import io.github.fpqc.doxa.R
+import io.github.fpqc.doxa.ReaderAutoScrollSession
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
@@ -86,9 +87,9 @@ internal fun ReaderWakePolicy(keepOn: Boolean, session: RsvpSession) {
 internal fun rememberAutoScroll(
     bookId: String, vertical: Boolean, speed: EpubReaderAutoScrollSpeedState,
     requests: EpubReaderVerticalScrollRequests, location: State<NativeVerticalLocation?>,
-): EpubAutoScrollSession {
+): ReaderAutoScrollSession {
     val scope = rememberCoroutineScope()
-    val session = remember(bookId) { EpubAutoScrollSession(scope) }
+    val session = remember(bookId) { ReaderAutoScrollSession(scope) }
     DisposableEffect(session) { onDispose { session.stop() } }
     if (vertical && session.scrolling) LaunchedEffect(session, speed.autoScrollSpeed, requests, location) {
         while (isActive && session.scrolling) {

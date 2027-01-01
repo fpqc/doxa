@@ -1,4 +1,4 @@
-package io.github.fpqc.doxa.epubreader
+package io.github.fpqc.doxa
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -9,9 +9,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class EpubAutoScrollSessionTest {
+class ReaderAutoScrollSessionTest {
     @Test fun closeBackOrRsvpDuringTemporaryPauseAllowsCleanRestart() = runTest {
-        val session = EpubAutoScrollSession(this)
+        val session = ReaderAutoScrollSession(this)
         session.start()
         session.pauseTemporarily(1000)
         runCurrent()
@@ -25,7 +25,7 @@ class EpubAutoScrollSessionTest {
     }
 
     @Test fun olderResumeCannotShortenNewSessionOrExtendedPause() = runTest {
-        val session = EpubAutoScrollSession(this)
+        val session = ReaderAutoScrollSession(this)
         session.start()
         session.pauseTemporarily(100)
         advanceTimeBy(50)
@@ -43,7 +43,7 @@ class EpubAutoScrollSessionTest {
     }
 
     @Test fun manualPauseAndEndOfBookRequireExplicitResume() = runTest {
-        val session = EpubAutoScrollSession(this)
+        val session = ReaderAutoScrollSession(this)
         session.start()
         session.pauseTemporarily(100)
         runCurrent()
@@ -62,7 +62,7 @@ class EpubAutoScrollSessionTest {
     }
 
     @Test fun explicitStartReplacesTemporaryPauseAndItsDeadline() = runTest {
-        val session = EpubAutoScrollSession(this)
+        val session = ReaderAutoScrollSession(this)
         session.start()
         session.pauseTemporarily(300)
         advanceTimeBy(100)

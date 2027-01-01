@@ -2,6 +2,7 @@ package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import io.github.fpqc.doxa.ReaderAutoScrollSession
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
@@ -11,7 +12,7 @@ import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
  * returning before its disposal would clear the layout without reattaching the pager. */
 @Composable
 internal fun EpubRenderState.ApplyRendererSwitch(
-    viewport: EpubViewport, navigation: EpubReaderNavigationState, scroll: EpubAutoScrollSession,
+    viewport: EpubViewport, navigation: EpubReaderNavigationState, scroll: ReaderAutoScrollSession,
     exit: EpubReaderExit, changed: (RenderMode) -> Unit,
 ) {
     if (layoutSession.requestedMode != null) SideEffect {
@@ -22,7 +23,7 @@ internal fun EpubRenderState.ApplyRendererSwitch(
 internal fun EpubRenderState.switchRenderer(
     viewport: EpubViewport,
     navigation: EpubReaderNavigationState,
-    scroll: EpubAutoScrollSession,
+    scroll: ReaderAutoScrollSession,
     exit: EpubReaderExit,
 ): RenderMode? {
     val mode = layoutSession.requestedMode ?: return null

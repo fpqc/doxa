@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.fpqc.doxa.ReaderAutoScrollSession
 import io.github.fpqc.doxa.shared.ReaderMotionPolicy
 import io.github.fpqc.doxa.shared.ui.animatedPadding
 import io.github.fpqc.doxa.shared.ui.rememberAnimatedDpState
@@ -28,7 +29,7 @@ import timber.log.Timber
 
 @Composable
 internal fun BoxScope.EpubAutoScrollOverlay(
-    scrollSession: EpubAutoScrollSession,
+    scrollSession: ReaderAutoScrollSession,
     autoScroll: EpubReaderAutoScrollSpeedState,
     motionPolicy: ReaderMotionPolicy,
     bottomChromePadding: Dp,

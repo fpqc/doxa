@@ -1,6 +1,7 @@
 package io.github.fpqc.doxa.epubreader
 
 import androidx.compose.runtime.mutableStateOf
+import io.github.fpqc.doxa.ReaderAutoScrollSession
 import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
@@ -39,7 +40,7 @@ class EpubRendererSwitchTest {
             every { currentSpreadFirstBookPage() } returns 0
         }
         val navigation = EpubReaderNavigationState()
-        val scroll = EpubAutoScrollSession(this)
+        val scroll = ReaderAutoScrollSession(this)
         layout.requestedMode = RenderMode.VERTICAL_SCROLL
         layout.requestedMode = RenderMode.PAGINATED
         assertNull(state.switchRenderer(viewport, navigation, scroll, exit))
@@ -69,7 +70,7 @@ class EpubRendererSwitchTest {
         val state = render(passage, layout)
         layout.requestedMode = RenderMode.VERTICAL_SCROLL
         exit.request(this, {}, {})
-        assertNull(state.switchRenderer(mockk(), EpubReaderNavigationState(), EpubAutoScrollSession(this), exit))
+        assertNull(state.switchRenderer(mockk(), EpubReaderNavigationState(), ReaderAutoScrollSession(this), exit))
         assertNull(layout.requestedMode)
         assertEquals(RenderMode.PAGINATED, state.currentRenderModeState.value)
     }
@@ -86,7 +87,7 @@ class EpubRendererSwitchTest {
             every { currentSpreadFirstBookPage() } returns 2
         }
         val navigation = EpubReaderNavigationState()
-        val scroll = EpubAutoScrollSession(this)
+        val scroll = ReaderAutoScrollSession(this)
         navigation.paginatedReconfigurationAnchor = passage
         navigation.isPaginatedReconfigurationRestoring = true
         layout.requestedMode = RenderMode.VERTICAL_SCROLL

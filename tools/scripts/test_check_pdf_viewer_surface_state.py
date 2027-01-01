@@ -10,7 +10,7 @@ import unittest
 
 SOURCE = """\
 private class PdfViewerSurfaceState(scope: CoroutineScope) {
-    val autoScroll = EpubAutoScrollSession(scope)
+    val autoScroll = ReaderAutoScrollSession(scope)
     val activeTheme = mutableStateOf(defaultTheme)
     val selectedTool: androidx.compose.runtime.MutableState<Tool> = mutableStateOf(pen)
     var density: MutableState<Density> = mutableStateOf(d)
