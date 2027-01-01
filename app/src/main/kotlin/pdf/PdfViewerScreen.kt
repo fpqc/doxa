@@ -908,7 +908,6 @@ private fun PdfViewerScreenContent(
     var selectionTransformSnapshot by surfaceState.selectionTransformSnapshot
     var selectionStyleSnapshot by surfaceState.selectionStyleSnapshot
     var annotationSession by surfaceState.annotationSession
-    val richTextRepository = surfaceState.richTextRepository
     val richTextController = surfaceState.richTextController
     var pdfDocument by surfaceState.pdfDocument
     var totalPages by surfaceState.totalPages
@@ -1150,8 +1149,8 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    LaunchedEffect(currentBookId) {
-        if (currentBookId != null) richTextRepository.load(currentBookId!!)
+    LaunchedEffect(richTextController) {
+        richTextController?.load()
     }
     LaunchedEffect(richTextController, keyboardController) {
         richTextController?.setKeyboardController(keyboardController)
@@ -4996,7 +4995,7 @@ private fun PdfViewerDocumentSetup(
     var annotationSession by remember { mutableStateOf(SharedPdfAnnotationSessionState()) }
 
     val richTextRepository = remember(context) { PdfRichTextRepository(context) }
-    val richTextController = remember(currentBookId) {
+    val richTextController = remember(mount, currentBookId, richTextRepository) {
         if (currentBookId != null) RichTextController(
             richTextRepository,
             coroutineScope,
@@ -5431,7 +5430,6 @@ private fun PdfViewerDocumentSetup(
     surfaceState.selectionStyleSnapshot =
         pdfViewerMutableValue({ selectionStyleSnapshot }, { selectionStyleSnapshot = it })
     surfaceState.annotationSession = pdfViewerMutableValue({ annotationSession }, { annotationSession = it })
-    surfaceState.richTextRepository = richTextRepository
     surfaceState.richTextController = richTextController
     surfaceState.pdfDocument = pdfViewerMutableValue({ pdfDocument }, { pdfDocument = it })
     surfaceState.totalPages = pdfViewerMutableValue({ totalPages }, { totalPages = it })
@@ -5783,7 +5781,6 @@ private class PdfViewerSurfaceState(scope: CoroutineScope) {
     lateinit var textBoxRepository: PdfTextBoxRepository
     lateinit var highlightRepository: PdfHighlightRepository
     lateinit var annotationSession: PdfViewerMutableValue<SharedPdfAnnotationSessionState>
-    lateinit var richTextRepository: PdfRichTextRepository
     /** Null when Pdfium's native libraries cannot be loaded on this install. */
     var pdfiumCore: io.legere.pdfiumandroid.suspend.PdfiumCoreKt? = null
     lateinit var loadedPageLayoutBookId: PdfViewerMutableValue<String?>

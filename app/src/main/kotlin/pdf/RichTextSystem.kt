@@ -53,12 +53,13 @@ import io.github.fpqc.doxa.shared.pdf.sharedPdfRichTextInsertionIndexForPage
 import io.github.fpqc.doxa.shared.pdf.sharedPdfRichTextSelectionBounds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import io.github.fpqc.doxa.data.writeJsonAtomically
@@ -194,44 +195,26 @@ private fun VirtualPage.toSharedRichTextPageIdentity(): PdfPageIdentity = when (
 }
 
 class PdfRichTextRepository(private val context: Context) {
-    private val _document = MutableStateFlow<GlobalRichDocument?>(null)
-    val document = _document.asStateFlow()
-
     private fun getFile(bookId: String): File {
         return AndroidBookArtifactPaths.richTextFile(context.filesDir, bookId)
     }
 
     fun getFileForSync(bookId: String): File = getFile(bookId)
 
-    suspend fun load(bookId: String) {
-        withContext(Dispatchers.IO) {
-            val file = getFile(bookId)
-            Timber.d(
-                "android.repository.load start book=$bookId exists=${file.exists()} path=${file.absolutePath}"
-            )
-            if (!file.exists()) {
-                _document.value = GlobalRichDocument("", emptyList())
-                Timber.d("android.repository.load missing -> empty book=$bookId")
-                return@withContext
-            }
-            try {
-                val jsonString = file.readText()
-                val document = SharedPdfRichTextSerializer.decode(jsonString)
-                _document.value = document
-                Timber.d(
-                    "android.repository.load decoded book=$bookId rawLen=${jsonString.length} " +
-                        "textLen=${document.text.length} spans=${document.spans.size}"
-                )
-            } catch (e: Exception) {
-                Timber.e(e, "android.repository.load failed book=$bookId")
-                Timber.e(e, "Failed to load rich text doc")
-                _document.value = GlobalRichDocument("", emptyList())
-            }
+    /** A missing sidecar starts blank. A failed read must never authorize a blank save. */
+    suspend fun load(bookId: String): GlobalRichDocument? = withContext(Dispatchers.IO) {
+        val file = getFile(bookId)
+        if (java.nio.file.Files.notExists(file.toPath())) return@withContext GlobalRichDocument()
+        try {
+            // decode(raw) intentionally substitutes an empty document for invalid input.
+            SharedPdfRichTextSerializer.decodeElement(Json.parseToJsonElement(file.readText()))
+        } catch (e: Exception) {
+            Timber.e(e, "Preserving unreadable rich text for book=$bookId")
+            null
         }
     }
 
     suspend fun save(bookId: String, document: GlobalRichDocument) {
-        _document.value = document
         withContext(Dispatchers.IO) {
             try {
                 Timber.d(
@@ -254,18 +237,29 @@ class PdfRichTextRepository(private val context: Context) {
 @Stable
 class RichTextController(
     private val repository: PdfRichTextRepository,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val bookId: String,
     private val onCommitted: suspend (bookId: String, reason: String, immediate: Boolean) -> Unit = { _, _, _ -> },
 ) {
     private var keyboardController: SoftwareKeyboardController? = null
 
+    private val writes = Mutex()
+    private val loaded = mutableStateOf(false)
+    val isLoaded: Boolean get() = loaded.value
+    @Volatile private var committed: GlobalRichDocument? = null
+
+    private suspend fun persist(document: GlobalRichDocument) {
+        writes.withLock {
+            if (committed == null) return
+            repository.save(bookId, document)
+            committed = document
+        }
+        onCommitted(bookId, "rich_text", false)
+    }
+
     internal val sharedDelegate = SharedPdfRichTextController(
         scope = scope,
-        onDocumentChange = { document ->
-            repository.save(bookId, document)
-            onCommitted(bookId, "rich_text", false)
-        },
+        onDocumentChange = ::persist,
         documentToAnnotatedString = { document, pageHeight ->
             RichTextMapper.toAnnotatedString(document, pageHeight)
         },
@@ -284,11 +278,15 @@ class RichTextController(
         SharedPdfRichTextLog.forwarder = { message -> pdfRichCursorTrace("ctrl $message") }
         // Dedicated tag for exit-edit collapse + alignment line-height bugs.
         SharedPdfRichLayoutDiag.forwarder = { message -> pdfRichLayoutDiag(message) }
-        scope.launch {
-            repository.document.collect { document ->
-                document?.let(sharedDelegate::loadDocumentIfEmpty)
-            }
-        }
+    }
+
+    /** The mounted controller reads only its own book and never subscribes to other saves. */
+    suspend fun load() {
+        if (isLoaded) return
+        val document = repository.load(bookId) ?: return
+        sharedDelegate.loadDocumentIfEmpty(document)
+        committed = document
+        loaded.value = true
     }
 
     private val delegate get() = sharedDelegate
@@ -444,11 +442,13 @@ class RichTextController(
         )
     }
 
-    suspend fun saveImmediate() = delegate.saveImmediate()
+    suspend fun saveImmediate() {
+        if (isLoaded) delegate.saveImmediate()
+    }
 
     /**
      * Legacy converter support: the exact stored document. Callers must
      * `saveImmediate()` first so pending debounced writes are flushed.
      */
-    fun snapshotDocument(): GlobalRichDocument? = repository.document.value
+    fun snapshotDocument(): GlobalRichDocument? = committed
 }

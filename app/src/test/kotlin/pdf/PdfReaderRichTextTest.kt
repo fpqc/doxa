@@ -15,6 +15,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -307,27 +308,53 @@ class PdfReaderRichTextTest {
         assertTrue(file.exists())
         assertFalse(file.readText().contains('\n'))
         assertTrue(file.readText().startsWith("{\"text\":\"Saved rich text\",\"spans\":[{\"s\":0,\"e\":5"))
-        assertEquals(document, repository.document.value)
-
         val reloaded = PdfRichTextRepository(context)
-        reloaded.load("folder/book:name?.pdf")
-        assertEquals(document, reloaded.document.value)
+        assertEquals(document, reloaded.load("folder/book:name?.pdf"))
     }
 
     @Test
-    fun `PdfRichTextRepository load returns empty document for missing and corrupt files`() = runTest {
-        val context = contextWithFilesDir(tempRoot("rich-corrupt"))
-        val repository = PdfRichTextRepository(context)
+    fun controllersSharingARepositoryNeverReplayAnotherTabsText() = runTest {
+        val root = tempRoot("rich-tabs")
+        val repository = PdfRichTextRepository(contextWithFilesDir(root))
+        val first = GlobalRichDocument(text = "Alpha")
+        val second = GlobalRichDocument(text = "Beta")
+        repository.save("second", second)
+        repository.save("first", first)
+        val a = RichTextController(repository, backgroundScope, "first")
+        a.load()
+        val b = RichTextController(repository, backgroundScope, "second")
+        assertFalse(b.isLoaded)
+        assertNull(b.snapshotDocument())
+        b.saveImmediate()
+        assertEquals(second, repository.load("second"))
+        b.load()
+        assertTrue(b.isLoaded)
+        assertEquals("Beta", b.globalTextFieldValue.text)
+        a.saveImmediate()
+        assertEquals(second, b.snapshotDocument())
+        assertEquals("Beta", b.globalTextFieldValue.text)
+        assertEquals("Alpha", repository.load("first")?.text)
+        b.saveImmediate()
+        assertEquals("Beta", PdfRichTextRepository(contextWithFilesDir(root)).load("second")?.text)
+    }
 
-        repository.load("missing")
-        assertEquals(GlobalRichDocument("", emptyList()), repository.document.value)
-
-        repository.getFileForSync("corrupt")
-            .apply { parentFile.mkdirs() }
-            .writeText("{not json")
-        repository.load("corrupt")
-
-        assertEquals(GlobalRichDocument("", emptyList()), repository.document.value)
+    @Test
+    fun missingSidecarStartsBlankButCorruptSidecarSurvivesAFlush() = runTest {
+        val repository = PdfRichTextRepository(contextWithFilesDir(tempRoot("rich-corrupt")))
+        val empty = RichTextController(repository, backgroundScope, "missing")
+        empty.load()
+        assertTrue(empty.isLoaded)
+        assertEquals(GlobalRichDocument(), empty.snapshotDocument())
+        val file = repository.getFileForSync("corrupt").apply { parentFile.mkdirs() }
+        for (raw in listOf("{not json", "{}", "")) {
+            file.writeText(raw)
+            val broken = RichTextController(repository, backgroundScope, "corrupt")
+            broken.load()
+            broken.saveImmediate()
+            assertFalse(broken.isLoaded)
+            assertNull(broken.snapshotDocument())
+            assertEquals(raw, file.readText())
+        }
     }
 
     private fun contextWithFilesDir(filesDir: File): Context {
