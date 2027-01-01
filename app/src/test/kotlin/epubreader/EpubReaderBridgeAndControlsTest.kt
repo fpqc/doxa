@@ -1,21 +1,16 @@
 package io.github.fpqc.doxa.epubreader
 
 import io.github.fpqc.doxa.isModBuild
-import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
 import io.github.fpqc.doxa.shared.ui.SharedMobileEpubToolbarTools
 import io.github.fpqc.doxa.shared.ui.SharedToolbarFlatItem
 import io.github.fpqc.doxa.shared.ui.SharedToolbarFlatItemType
 import io.github.fpqc.doxa.shared.ui.SharedToolbarSection
-import io.github.fpqc.doxa.shared.ui.buildSharedEpubToolbarItems
 import io.github.fpqc.doxa.shared.ui.sanitizeSharedToolbarPlaceholders
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 
-@RunWith(RobolectricTestRunner::class)
 class EpubReaderBridgeAndControlsTest {
 
     @Test
@@ -60,7 +55,7 @@ class EpubReaderBridgeAndControlsTest {
     }
 
     @Test
-    fun `reader toolbar reset defaults match first-run toolbar defaults`() {
+    fun `legacy defaults migrate to the live control layout`() {
         if (isModBuild) {
             assertEquals(listOf(ReaderTool.SEARCH, ReaderTool.FORMAT, ReaderTool.TTS_CONTROLS), defaultReaderToolOrder().take(3))
             assertTrue(defaultReaderBottomTools().isEmpty())
@@ -69,91 +64,12 @@ class EpubReaderBridgeAndControlsTest {
             assertEquals(ReaderTool.entries.filter { it.category == "Bottom Bar" }.map { it.name }.toSet(), defaultReaderBottomTools())
         }
 
-        val defaultItems = buildSharedEpubToolbarItems(
-            preferences = ReaderToolbarPreferences(
-                hiddenToolIds = defaultReaderHiddenTools().mapNotNullTo(mutableSetOf()) { ReaderTool.fromId(it)?.id },
-                toolOrder = defaultReaderToolOrder(),
-                bottomToolIds = defaultReaderBottomTools().mapNotNullTo(mutableSetOf()) { ReaderTool.fromId(it)?.id },
-            ),
-            toolbarTools = epubToolbarTools,
-            availableTools = ReaderTool.entries.toSet(),
+        val migrated = ControlLayout.fromLegacy(
+            epubReaderToolbarPreferences(defaultReaderHiddenTools(), defaultReaderToolOrder(), defaultReaderBottomTools())
         )
-
-        assertEquals(
-            SharedToolbarSection.HIDDEN,
-            defaultItems.single { it.toolId == ReaderTool.SCREEN_ORIENTATION.id }.section
-        )
-        assertEquals(
-            SharedToolbarSection.HIDDEN,
-            defaultItems.single { it.toolId == ReaderTool.BRIGHTNESS.id }.section
-        )
-        assertEquals(
-            if (isModBuild) SharedToolbarSection.HIDDEN else SharedToolbarSection.BOTTOM,
-            defaultItems.single { it.toolId == ReaderTool.SLIDER.id }.section
-        )
-        assertTrue(defaultItems.any { it.type == SharedToolbarFlatItemType.MORE_TOOL && it.toolId == ReaderTool.FILE_INFO.id })
-    }
-
-    @Test
-    fun `epub overflow sections end at auto scroll when tts submenu and file info are hidden`() {
-        val sections = epubOverflowMenuSections(
-            hiddenTools = setOf(
-                ReaderTool.TTS_SETTINGS.name,
-                ReaderTool.TTS_REPLACEMENTS.name,
-                ReaderTool.BOOK_REPLACEMENTS.name
-            ),
-            hasHiddenToolbarTools = false,
-            hasToggleReflow = false,
-            hasDeleteReflow = false,
-            hasFileInfo = false
-        )
-
-        assertEquals(EpubOverflowMenuSection.AUTO_SCROLL, sections.last())
-        assertTrue(EpubOverflowMenuSection.TTS_SETTINGS !in sections)
-        assertTrue(EpubOverflowMenuSection.BOOK_REPLACEMENTS !in sections)
-    }
-
-    @Test
-    fun `epub overflow sections expose book replacements when visible`() {
-        val sections = epubOverflowMenuSections(
-            hiddenTools = emptySet(),
-            hasHiddenToolbarTools = false,
-            hasToggleReflow = false,
-            hasDeleteReflow = false,
-            hasFileInfo = false
-        )
-
-        assertTrue(EpubOverflowMenuSection.BOOK_REPLACEMENTS in sections)
-        assertTrue(sections.indexOf(EpubOverflowMenuSection.BOOK_REPLACEMENTS) < sections.indexOf(EpubOverflowMenuSection.TTS_SETTINGS))
-    }
-
-    @Test
-    fun `epub overflow sections expose file info only when available and visible`() {
-        val visibleSections = epubOverflowMenuSections(
-            hiddenTools = emptySet(),
-            hasHiddenToolbarTools = false,
-            hasToggleReflow = false,
-            hasDeleteReflow = false,
-            hasFileInfo = true
-        )
-        val missingItemSections = epubOverflowMenuSections(
-            hiddenTools = emptySet(),
-            hasHiddenToolbarTools = false,
-            hasToggleReflow = false,
-            hasDeleteReflow = false,
-            hasFileInfo = false
-        )
-        val hiddenSections = epubOverflowMenuSections(
-            hiddenTools = setOf(ReaderTool.FILE_INFO.name),
-            hasHiddenToolbarTools = false,
-            hasToggleReflow = false,
-            hasDeleteReflow = false,
-            hasFileInfo = true
-        )
-
-        assertTrue(EpubOverflowMenuSection.FILE_INFO in visibleSections)
-        assertEquals(EpubOverflowMenuSection.FILE_INFO, visibleSections.last())
-        assertFalse(EpubOverflowMenuSection.FILE_INFO in missingItemSections)
-        assertFalse(EpubOverflowMenuSection.FILE_INFO in hiddenSections)
+        assertEquals(Place.SHADE, migrated.home(ReaderTool.SCREEN_ORIENTATION.control))
+        assertEquals(Place.SHADE, migrated.home(ReaderTool.BRIGHTNESS.control))
+        assertEquals(Place.SHADE, migrated.home(ReaderTool.FILE_INFO.control))
+        assertFalse(ReaderTool.SLIDER.control in migrated.groups.values.flatten())
     }
 }

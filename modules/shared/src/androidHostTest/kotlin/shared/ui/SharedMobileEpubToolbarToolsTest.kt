@@ -12,7 +12,6 @@ class SharedMobileEpubToolbarToolsTest {
     @Test
     fun dictionaryIsPlaceableInMobileEpubToolbar() {
         assertContains(SharedMobileEpubToolbarTools, ReaderTool.DICTIONARY)
-        assertContains(SharedMobileEpubCustomizableTools, ReaderTool.DICTIONARY)
     }
 
     @Test
@@ -23,13 +22,8 @@ class SharedMobileEpubToolbarToolsTest {
     }
 
     @Test
-    fun brightnessAndOrientationArePlaceableInTopAndBottomBars() {
-        // Regression: both tools were placeable in the bottom set via the
-        // customize sheet but SharedMobileEpubBottomBar had no branches for
-        // them, so they vanished everywhere when moved to the bottom bar.
+    fun legacyToolbarConversionRecognizesBrightnessAndOrientation() {
         assertContains(SharedMobileEpubToolbarTools, ReaderTool.BRIGHTNESS)
         assertContains(SharedMobileEpubToolbarTools, ReaderTool.SCREEN_ORIENTATION)
-        assertContains(SharedMobileEpubCustomizableTools, ReaderTool.BRIGHTNESS)
-        assertContains(SharedMobileEpubCustomizableTools, ReaderTool.SCREEN_ORIENTATION)
     }
 }

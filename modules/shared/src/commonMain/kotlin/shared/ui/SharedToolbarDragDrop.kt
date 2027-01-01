@@ -38,12 +38,10 @@ import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.ScreenRotation
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,8 +69,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import io.github.fpqc.doxa.shared.PdfReaderTool
 import io.github.fpqc.doxa.shared.PdfToolbarPreferences
-import io.github.fpqc.doxa.shared.ReaderTool
-import io.github.fpqc.doxa.shared.ReaderToolbarPreferences
 
 enum class SharedToolbarFlatItemType { SECTION_HEADER, TOOL, EMPTY_PLACEHOLDER, MORE_HEADER, MORE_TOOL }
 
@@ -177,37 +173,6 @@ fun buildSharedPdfToolbarItems(
         .filter { sanitized.hiddenToolIds.contains(it.id) }
         .map { it.id to toolTitle(it) }
     val moreTools = toolOrder.filterNot { it.supportsToolbarPlacement }.map { it.id to toolTitle(it) }
-    return buildSharedToolbarSections(
-        topTools = topTools,
-        bottomTools = bottomTools,
-        hiddenTools = hiddenTools,
-        moreTools = moreTools,
-        sectionTitle = sectionTitle,
-        moreMenuTitle = moreMenuTitle,
-    )
-}
-
-fun buildSharedEpubToolbarItems(
-    preferences: ReaderToolbarPreferences,
-    toolbarTools: Set<ReaderTool>,
-    availableTools: Set<ReaderTool>,
-    toolTitle: (ReaderTool) -> String = { it.title },
-    sectionTitle: (SharedToolbarSection) -> String = ::sharedToolbarSectionTitle,
-    moreMenuTitle: String = "More Menu",
-): List<SharedToolbarFlatItem> {
-    val sanitized = preferences.sanitized()
-    val toolOrder = sanitized.toolOrder.filter { it in availableTools }
-    val placementTools = toolOrder.filter { it in toolbarTools }
-    val topTools = placementTools
-        .filter { !sanitized.bottomToolIds.contains(it.id) && !sanitized.hiddenToolIds.contains(it.id) }
-        .map { it.id to toolTitle(it) }
-    val bottomTools = placementTools
-        .filter { sanitized.bottomToolIds.contains(it.id) && !sanitized.hiddenToolIds.contains(it.id) }
-        .map { it.id to toolTitle(it) }
-    val hiddenTools = placementTools
-        .filter { sanitized.hiddenToolIds.contains(it.id) }
-        .map { it.id to toolTitle(it) }
-    val moreTools = toolOrder.filterNot { it in toolbarTools }.map { it.id to toolTitle(it) }
     return buildSharedToolbarSections(
         topTools = topTools,
         bottomTools = bottomTools,
@@ -328,39 +293,6 @@ fun buildSharedPdfToolbarCommit(
         toolOrder = newOrder,
         bottomToolIds = newBottom,
     ).sanitized(availableTools)
-}
-
-fun buildSharedEpubToolbarCommit(
-    flatItems: List<SharedToolbarFlatItem>,
-    previousHiddenToolIds: Set<String>,
-    toolbarTools: Set<ReaderTool>,
-): ReaderToolbarPreferences {
-    val newHidden = previousHiddenToolIds.filterTo(mutableSetOf()) { toolId ->
-        ReaderTool.fromId(toolId) !in toolbarTools
-    }
-    val newBottom = mutableSetOf<String>()
-    val newOrder = mutableListOf<ReaderTool>()
-
-    flatItems.forEach { item ->
-        if (item.type == SharedToolbarFlatItemType.TOOL) {
-            val tool = item.toolId?.let(ReaderTool::fromId)
-            if (tool != null) {
-                newOrder.add(tool)
-                if (item.section == SharedToolbarSection.HIDDEN) newHidden.add(tool.id)
-                if (item.section == SharedToolbarSection.BOTTOM) newBottom.add(tool.id)
-            }
-        }
-    }
-
-    flatItems.filter { it.type == SharedToolbarFlatItemType.MORE_TOOL }
-        .mapNotNull { it.toolId?.let(ReaderTool::fromId) }
-        .forEach { newOrder.add(it) }
-
-    return ReaderToolbarPreferences(
-        hiddenToolIds = newHidden,
-        toolOrder = newOrder,
-        bottomToolIds = newBottom,
-    ).sanitized()
 }
 
 class SharedToolbarDragDropState(
@@ -603,29 +535,6 @@ fun SharedPdfToolbarDragIcon(tool: PdfReaderTool) {
 }
 
 @Composable
-fun SharedEpubToolbarDragIcon(tool: ReaderTool) {
-    val icon: ImageVector = when (tool) {
-        ReaderTool.DICTIONARY -> SharedReaderIcons.ExternalApps
-        ReaderTool.THEME -> SharedReaderIcons.Palette
-        // Same contrast glyph the bar shows for brightness; the generic "tune" sliders read as settings.
-        ReaderTool.BRIGHTNESS -> SharedReaderIcons.Contrast
-        ReaderTool.SLIDER -> SharedReaderIcons.Slider
-        ReaderTool.TOC -> SharedReaderIcons.Chapters
-        ReaderTool.FORMAT -> SharedReaderIcons.MatchCase
-        ReaderTool.SEARCH -> Icons.Default.Search
-        ReaderTool.AI_FEATURES -> Icons.Default.Ai
-        ReaderTool.TTS_CONTROLS -> SharedReaderIcons.TextToSpeech
-        ReaderTool.BOOK_REPLACEMENTS -> Icons.Default.TextFields
-        ReaderTool.FILE_INFO -> Icons.Default.Info
-        ReaderTool.SCREEN_ORIENTATION -> SharedReaderIcons.ScreenRotation
-        ReaderTool.PERCEPTION_LINES -> SharedReaderIcons.PerceptionLines
-        ReaderTool.BOOKMARK -> Icons.Default.Bookmark
-        else -> Icons.Default.MoreVert
-    }
-    Icon(icon, contentDescription = tool.title, modifier = Modifier.size(20.dp))
-}
-
-@Composable
 fun SharedToolbarCustomizationHeader(
     title: String,
     onReset: () -> Unit,
@@ -656,7 +565,7 @@ fun SharedToolbarCustomizationHeader(
     }
 }
 
-data class SharedEpubToolbarCustomizationLabels(
+data class SharedPdfToolbarCustomizationLabels(
     val title: String,
     val reset: String,
     val close: String,
@@ -666,132 +575,6 @@ data class SharedEpubToolbarCustomizationLabels(
     val dropToolsHere: String,
     val moreMenu: String,
 )
-
-@Composable
-fun SharedEpubToolbarCustomizationDialog(
-    hiddenToolIds: Set<String>,
-    toolOrder: List<ReaderTool>,
-    bottomToolIds: Set<String>,
-    toolbarTools: Set<ReaderTool>,
-    availableTools: Set<ReaderTool>,
-    labels: SharedEpubToolbarCustomizationLabels,
-    toolTitle: (ReaderTool) -> String,
-    onHiddenToolsUpdate: (Set<String>) -> Unit,
-    onToolOrderUpdate: (List<ReaderTool>) -> Unit,
-    onBottomToolsUpdate: (Set<String>) -> Unit,
-    onDismiss: () -> Unit,
-    defaults: ReaderToolbarPreferences = ReaderToolbarPreferences(),
-    toolIcon: @Composable (ReaderTool) -> Unit,
-) {
-    val initialPreferences = remember(hiddenToolIds, toolOrder, bottomToolIds) {
-        ReaderToolbarPreferences(
-            hiddenToolIds = hiddenToolIds,
-            toolOrder = toolOrder,
-            bottomToolIds = bottomToolIds,
-        ).sanitized()
-    }
-    fun sectionTitle(section: SharedToolbarSection): String = when (section) {
-        SharedToolbarSection.TOP -> labels.topBar
-        SharedToolbarSection.BOTTOM -> labels.bottomBar
-        SharedToolbarSection.HIDDEN -> labels.hiddenTools
-    }
-    fun buildItems(preferences: ReaderToolbarPreferences) = buildSharedEpubToolbarItems(
-        preferences = preferences,
-        toolbarTools = toolbarTools,
-        availableTools = availableTools,
-        toolTitle = toolTitle,
-        sectionTitle = ::sectionTitle,
-        moreMenuTitle = labels.moreMenu,
-    )
-
-    var localHiddenTools by remember { mutableStateOf(initialPreferences.hiddenToolIds) }
-    var flatItems by remember { mutableStateOf(buildItems(initialPreferences)) }
-    val lazyListState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val dragDropState = rememberSharedToolbarDragDropState(
-        lazyListState = lazyListState,
-        flatItems = { flatItems },
-        onFlatItemsChange = { flatItems = it },
-    )
-
-    fun commitDragDrop() {
-        val next = buildSharedEpubToolbarCommit(flatItems, localHiddenTools, toolbarTools)
-        localHiddenTools = next.hiddenToolIds
-        onHiddenToolsUpdate(next.hiddenToolIds)
-        onBottomToolsUpdate(next.bottomToolIds)
-        onToolOrderUpdate(next.toolOrder)
-    }
-
-    fun resetToDefault() {
-        localHiddenTools = defaults.hiddenToolIds
-        flatItems = buildItems(defaults)
-        onHiddenToolsUpdate(defaults.hiddenToolIds)
-        onBottomToolsUpdate(defaults.bottomToolIds)
-        onToolOrderUpdate(defaults.toolOrder)
-    }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars),
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-                SharedToolbarCustomizationHeader(
-                    title = labels.title,
-                    onReset = ::resetToDefault,
-                    onDismiss = onDismiss,
-                    resetLabel = labels.reset,
-                    closeLabel = labels.close,
-                    horizontalPadding = 0.dp,
-                )
-                SharedToolbarDragDropList(
-                    flatItems = flatItems,
-                    dragDropState = dragDropState,
-                    emptyPlaceholderTitle = labels.dropToolsHere,
-                    moreMenuTitle = labels.moreMenu,
-                    toolRow = { item, isDragging ->
-                        val tool = item.toolId?.let(ReaderTool::fromId)
-                        if (tool != null) {
-                            SharedToolbarDragRow(
-                                title = toolTitle(tool),
-                                isDragging = isDragging,
-                                onDragStart = { dragDropState.onDragStart(item.id) },
-                                onDrag = dragDropState::onDrag,
-                                onDragEnd = {
-                                    dragDropState.onDragEnd()
-                                    flatItems = sanitizeSharedToolbarPlaceholders(flatItems)
-                                    commitDragDrop()
-                                },
-                                leadingIcon = { toolIcon(tool) },
-                            )
-                        }
-                    },
-                    moreToolRow = { item ->
-                        val tool = item.toolId?.let(ReaderTool::fromId)
-                        if (tool != null) {
-                            SharedToolbarMoreVisibilityRow(
-                                title = toolTitle(tool),
-                                visible = tool.id !in localHiddenTools,
-                                onToggle = {
-                                    localHiddenTools = if (tool.id in localHiddenTools) {
-                                        localHiddenTools - tool.id
-                                    } else {
-                                        localHiddenTools + tool.id
-                                    }
-                                    onHiddenToolsUpdate(localHiddenTools)
-                                },
-                            )
-                        }
-                    },
-                )
-            }
-        }
-    }
-}
-
-typealias SharedPdfToolbarCustomizationLabels = SharedEpubToolbarCustomizationLabels
 
 @Composable
 fun SharedPdfToolbarCustomizationDialog(

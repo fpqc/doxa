@@ -149,32 +149,8 @@ val ReaderTool.titleRes: Int
         ReaderTool.BOOK_REPLACEMENTS -> R.string.reader_replacements
     }
 
-/**
- * The tools a bar can host - Android benchmark `epubToolbarTools`, now the shared module's own set.
- *
- * This used to be a second copy of the same ten tools; keeping an alias means every Android call
- * site (the customize sheet, the tests, the bar adapters below) keeps compiling while a tool can
- * only ever be listed once.
- */
+// Legacy placements use the shared toolbar catalogue to distinguish hidden tools from unused actions.
 internal val epubToolbarTools: Set<ReaderTool> = SharedMobileEpubToolbarTools
-
-internal typealias EpubOverflowMenuSection = io.github.fpqc.doxa.shared.EpubOverflowMenuSection
-
-internal fun epubOverflowMenuSections(
-    hiddenTools: Set<String>,
-    hasHiddenToolbarTools: Boolean,
-    hasToggleReflow: Boolean,
-    hasDeleteReflow: Boolean,
-    hasFileInfo: Boolean = true,
-    hasExportAnnotations: Boolean = false,
-): List<EpubOverflowMenuSection> = io.github.fpqc.doxa.shared.epubOverflowMenuSections(
-    hiddenTools = hiddenTools,
-    hasHiddenToolbarTools = hasHiddenToolbarTools,
-    hasToggleReflow = hasToggleReflow,
-    hasDeleteReflow = hasDeleteReflow,
-    hasFileInfo = hasFileInfo,
-    hasExportAnnotations = hasExportAnnotations,
-)
 
 internal fun defaultReaderHiddenTools(): Set<String> = buildSet {
     add(ReaderTool.SCREEN_ORIENTATION.name)

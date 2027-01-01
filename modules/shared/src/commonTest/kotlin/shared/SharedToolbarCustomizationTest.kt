@@ -3,8 +3,6 @@ package io.github.fpqc.doxa.shared
 import io.github.fpqc.doxa.shared.ui.SharedToolbarFlatItem
 import io.github.fpqc.doxa.shared.ui.SharedToolbarFlatItemType
 import io.github.fpqc.doxa.shared.ui.SharedToolbarSection
-import io.github.fpqc.doxa.shared.ui.buildSharedEpubToolbarCommit
-import io.github.fpqc.doxa.shared.ui.buildSharedEpubToolbarItems
 import io.github.fpqc.doxa.shared.ui.buildSharedPdfToolbarCommit
 import io.github.fpqc.doxa.shared.ui.buildSharedPdfToolbarItems
 import io.github.fpqc.doxa.shared.ui.sanitizeSharedToolbarPlaceholders
@@ -164,46 +162,5 @@ class SharedToolbarCustomizationTest {
             listOf("theme", "search", "brightness", "file_info"),
             committed.toolOrder.take(4).map { it.id },
         )
-    }
-
-    @Test
-    fun `epub commit mirrors pdf behavior for epub tools`() {
-        val toolbarTools = setOf(
-            ReaderTool.THEME,
-            ReaderTool.SLIDER,
-            ReaderTool.SEARCH,
-        )
-        val items = listOf(
-            header(SharedToolbarSection.TOP),
-            toolItem(SharedToolbarSection.TOP, "theme"),
-            toolItem(SharedToolbarSection.BOTTOM, "search"),
-            header(SharedToolbarSection.BOTTOM),
-            header(SharedToolbarSection.HIDDEN),
-            SharedToolbarFlatItem("more_header", SharedToolbarFlatItemType.MORE_HEADER),
-            SharedToolbarFlatItem("more_file_info", SharedToolbarFlatItemType.MORE_TOOL, toolId = "file_info"),
-        )
-
-        val committed = buildSharedEpubToolbarCommit(items, setOf("auto_scroll"), toolbarTools)
-
-        assertEquals(setOf("auto_scroll"), committed.hiddenToolIds)
-        assertEquals(setOf("search"), committed.bottomToolIds)
-        assertEquals(ReaderTool.entries.size, committed.toolOrder.size)
-        assertEquals(
-            listOf("theme", "search", "file_info"),
-            committed.toolOrder.take(3).map { it.id },
-        )
-    }
-
-    @Test
-    fun `epub builder filters to available tools only`() {
-        val preferences = ReaderToolbarPreferences(
-            toolOrder = listOf(ReaderTool.THEME, ReaderTool.SLIDER, ReaderTool.FILE_INFO, ReaderTool.BOOKMARK),
-        )
-        val available = setOf(ReaderTool.THEME, ReaderTool.FILE_INFO)
-
-        val items = buildSharedEpubToolbarItems(preferences, setOf(ReaderTool.THEME, ReaderTool.SLIDER), available)
-
-        assertEquals(listOf("theme"), items.filter { it.type == SharedToolbarFlatItemType.TOOL }.map { it.toolId })
-        assertEquals(listOf("file_info"), items.filter { it.type == SharedToolbarFlatItemType.MORE_TOOL }.map { it.toolId })
     }
 }
