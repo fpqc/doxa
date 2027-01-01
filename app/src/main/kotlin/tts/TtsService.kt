@@ -373,6 +373,12 @@ private class TtsSessionPlayer(
         if (playWhenReady) play() else pause()
     }
 
+    override fun prepare() {
+        // Media3 prepares an idle session before Play. A tts-local URI carries
+        // metadata only. The device speech engine starts it in playDirectLocal.
+        if (!isDirectLocalPlayback()) super.prepare()
+    }
+
     override fun play() {
         logMediaTransport(
             "tts-session-player-play",
