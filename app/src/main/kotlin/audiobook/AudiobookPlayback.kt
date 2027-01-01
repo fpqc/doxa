@@ -30,8 +30,6 @@ import io.github.fpqc.doxa.mediaButtonKeyEventDetails
 import io.github.fpqc.doxa.playerTransportSnapshot
 import io.github.fpqc.doxa.shared.SharedAudiobookPlaybackRequest
 import io.github.fpqc.doxa.shared.SharedAudiobookPlaybackState
-import io.github.fpqc.doxa.shared.formatSharedAudiobookSleepTimer
-import io.github.fpqc.doxa.shared.sharedAudiobookResumePosition
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
@@ -45,7 +43,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.milliseconds
 
 typealias AudiobookPlaybackState = SharedAudiobookPlaybackState
 typealias AudiobookPlaybackRequest = SharedAudiobookPlaybackRequest
@@ -353,25 +350,42 @@ class AudiobookController(context: Context) : Player.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
-    private var pendingBook: AudiobookPlaybackRequest? = null
     private var currentBook: AudiobookPlaybackRequest? = null
     private var pollJob: Job? = null
     private val _state = MutableStateFlow(AudiobookPlaybackState())
     val state = _state.asStateFlow()
-    private val _sleepTimerLabel = MutableStateFlow("Sleep")
-    val sleepTimerLabel = _sleepTimerLabel.asStateFlow()
+    private val opening = ImportedBookOpen(scope, state)
     private var sleepCountdownJob: Job? = null
     private var sleepTimerRemainingMs: Long = 0L
 
-    fun connect(book: AudiobookPlaybackRequest) {
-        pendingBook = book
-        controller?.let { loadIfNeeded(it, book); return }
+    fun connect(book: AudiobookPlaybackRequest, beforeAutoPlay: (() -> Unit)? = null): Job {
         connectSession()
+        return opening.select(
+            book.bookId,
+            load = { controller?.let { loadIfNeeded(it, book) } },
+            autoPlay = beforeAutoPlay?.let { before ->
+                {
+                    val player = controller
+                    if (player != null && player.currentMediaItem?.mediaId == book.bookId && !player.playWhenReady) {
+                        before()
+                        player.play()
+                    }
+                }
+            },
+        )
     }
 
     fun connectSession() {
-        if (controller != null) return
-        if (future != null) return
+        if (!scope.isActive || future != null) return
+        controller?.let { previous ->
+            if (previous.isConnected) return
+            previous.removeListener(this)
+            previous.release()
+            controller = null
+            pollJob?.cancel()
+            clearCountdown()
+        }
+        _state.value = AudiobookPlaybackState()
         val token = SessionToken(context, ComponentName(context, AudiobookPlaybackService::class.java))
         val building = MediaController.Builder(context, token).buildAsync()
         future = building
@@ -382,9 +396,13 @@ class AudiobookController(context: Context) : Player.Listener {
                 controller = connected
                 connected.addListener(this)
                 _state.value = _state.value.copy(connected = true)
-                pendingBook?.let { loadIfNeeded(connected, it) }
                 startPolling()
-            }.onFailure { _state.value = _state.value.copy(error = it.message, isLoading = false) }
+            }.onFailure { failure ->
+                if (future === building) {
+                    future = null
+                    _state.value = AudiobookPlaybackState(error = failure.message ?: failure.javaClass.simpleName)
+                }
+            }
         }, ContextCompat.getMainExecutor(context))
     }
 
@@ -472,11 +490,15 @@ class AudiobookController(context: Context) : Player.Listener {
         seekTo(start + player.currentPosition + deltaMs)
     }
     fun setSpeed(speed: Float) { controller?.setPlaybackSpeed(speed) }
-    fun stop() {
+    private fun clearCountdown() {
         sleepCountdownJob?.cancel()
         sleepCountdownJob = null
         sleepTimerRemainingMs = 0L
-        _sleepTimerLabel.value = "Sleep"
+    }
+
+    fun stop() {
+        opening.cancel()
+        clearCountdown()
         _state.value = _state.value.copy(sleepTimerRemainingMs = 0L)
 
         context.startService(
@@ -487,10 +509,7 @@ class AudiobookController(context: Context) : Player.Listener {
 
     fun toggleSleepTimer(minutes: Int = 30) {
         if (sleepCountdownJob != null) {
-            sleepCountdownJob?.cancel()
-            sleepCountdownJob = null
-            sleepTimerRemainingMs = 0L
-            _sleepTimerLabel.value = "Sleep"
+            clearCountdown()
             _state.value = _state.value.copy(sleepTimerRemainingMs = 0L)
             context.startService(Intent(context, AudiobookPlaybackService::class.java).setAction(ACTION_AUDIOBOOK_CANCEL_SLEEP_TIMER))
             return
@@ -503,13 +522,11 @@ class AudiobookController(context: Context) : Player.Listener {
             var remaining = minutes * 60
             while (remaining > 0) {
                 sleepTimerRemainingMs = remaining * 1_000L
-                _sleepTimerLabel.value = formatSleepTimerLabel(remaining)
                 _state.value = _state.value.copy(sleepTimerRemainingMs = sleepTimerRemainingMs)
                 delay(1_000)
                 remaining = io.github.fpqc.doxa.shared.advanceSharedSleepTimer(remaining, _state.value.isPlaying)
             }
             sleepTimerRemainingMs = 0L
-            _sleepTimerLabel.value = "Sleep"
             _state.value = _state.value.copy(sleepTimerRemainingMs = 0L)
             sleepCountdownJob = null
         }
@@ -525,6 +542,8 @@ class AudiobookController(context: Context) : Player.Listener {
 
     private fun updateState() {
         val player = controller ?: return
+        // A handoff to generated speech stops the service without calling this controller.
+        if (player.mediaItemCount == 0 && sleepCountdownJob != null) clearCountdown()
         val metadata = player.currentMediaItem?.mediaMetadata
         val extras = metadata?.extras
         val partStart = extras?.getLong(EXTRA_AUDIOBOOK_PART_START_MS, 0L) ?: 0L
@@ -537,7 +556,8 @@ class AudiobookController(context: Context) : Player.Listener {
             bookId = player.currentMediaItem?.mediaId,
             // The reader's "Now listening" bar names the book and has no library entry to look it
             // up from, so the title travels on the state instead of being resolved by id.
-            title = currentBook?.title ?: metadata?.title?.toString(),
+            title = currentBook?.takeIf { it.bookId == player.currentMediaItem?.mediaId }?.title
+                ?: metadata?.title?.toString(),
             isPlaying = player.isPlaying,
             isLoading = player.playbackState == Player.STATE_BUFFERING,
             positionMs = (partStart + player.currentPosition.coerceAtLeast(0L)).coerceAtMost(duration.takeIf { it > 0L } ?: Long.MAX_VALUE),
@@ -559,9 +579,3 @@ class AudiobookController(context: Context) : Player.Listener {
         scope.cancel()
     }
 }
-
-internal fun audiobookResumePosition(savedPositionMs: Long, rewindMs: Long = 10_000L): Long =
-    sharedAudiobookResumePosition(savedPositionMs, rewindMs)
-
-internal fun formatSleepTimerLabel(remainingSeconds: Int): String =
-    formatSharedAudiobookSleepTimer(remainingSeconds)

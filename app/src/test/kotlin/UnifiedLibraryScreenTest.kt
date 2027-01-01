@@ -3,9 +3,8 @@ package io.github.fpqc.doxa
 import io.github.fpqc.doxa.shared.calculateSharedTtsAudiobookProgress
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.data.AudiobookImporter
-import io.github.fpqc.doxa.audiobook.audiobookResumePosition
-import io.github.fpqc.doxa.audiobook.formatSleepTimerLabel
-import io.github.fpqc.doxa.audiobook.BookTtsListeningProgressEntity
+import io.github.fpqc.doxa.shared.sharedAudiobookResumePosition
+import io.github.fpqc.doxa.shared.formatSharedAudiobookSleepTimer
 import io.github.fpqc.doxa.audiobook.shouldRestartListenForVoiceChange
 import io.github.fpqc.doxa.audiobook.toSharedTtsPlaybackSnapshot
 import io.github.fpqc.doxa.shared.SharedListenAudioSource
@@ -180,14 +179,14 @@ class UnifiedLibraryScreenTest {
 
     @Test
     fun audiobookResumeRewindsForContextWithoutGoingNegative() {
-        assertEquals(0L, audiobookResumePosition(7_000L))
-        assertEquals(50_000L, audiobookResumePosition(60_000L))
+        assertEquals(0L, sharedAudiobookResumePosition(7_000L))
+        assertEquals(50_000L, sharedAudiobookResumePosition(60_000L))
     }
 
     @Test
     fun sleepTimerCountdownUsesCompactClockFormatting() {
-        assertEquals("30:00", formatSleepTimerLabel(1_800))
-        assertEquals("0:09", formatSleepTimerLabel(9))
+        assertEquals("30:00", formatSharedAudiobookSleepTimer(1_800))
+        assertEquals("0:09", formatSharedAudiobookSleepTimer(9))
     }
 
     @Test

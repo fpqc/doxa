@@ -550,7 +550,8 @@ internal fun AudiobookAddSheet(
     item: AudiobookUiItem,
     onBeforePlay: () -> Unit,
     onDismiss: () -> Unit,
-    listenTtsController: BookTtsAudiobookController? = null,
+    controller: AudiobookController,
+    listenTtsController: BookTtsAudiobookController,
 ) {
     if (item.isTts) {
         BookTtsPlayerSheet(item, onDismiss, listenTtsController)
@@ -558,21 +559,13 @@ internal fun AudiobookAddSheet(
     }
     val context = LocalContext.current
     var customSleepTimers by remember(context) { mutableStateOf(loadCustomSleepTimerMinutes(context)) }
-    val controller = remember { AudiobookController(context) }
     val playback by controller.state.collectAsStateWithLifecycle()
-    LaunchedEffect(item.id) { item.playbackRequest?.let(controller::connect) }
-    // Row play buttons open the sheet with autoStart: start once the session
-    // is connected. Card taps open idle. togglePlay is a no-op until the
-    // controller exists, so a late connection can never double-start.
-    var autoStarted by remember(item.id) { mutableStateOf(false) }
-    LaunchedEffect(item.id, playback.connected, playback.isPlaying, item.autoStart) {
-        if (item.autoStart && !autoStarted && playback.connected && !playback.isPlaying) {
-            autoStarted = true
-            controller.togglePlay(onBeforePlay)
-        }
-    }
-    DisposableEffect(controller) { onDispose(controller::release) }
     val request = item.playbackRequest
+    // The sheet owns only this selection. Dismissal leaves the app's binding, timer and audio alone.
+    DisposableEffect(controller, item.id, item.autoStart) {
+        val opening = request?.let { controller.connect(it, if (item.autoStart) onBeforePlay else null) }
+        onDispose { opening?.cancel() }
+    }
     val storedBook = remember(item) {
         item.sharedAudiobook ?: io.github.fpqc.doxa.shared.SharedAudiobook(
             bookId = item.id,
@@ -628,7 +621,7 @@ internal fun AudiobookAddSheet(
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BookTtsPlayerSheet(
+internal fun BookTtsPlayerSheet(
     item: AudiobookUiItem,
     onDismiss: () -> Unit,
     listenTtsController: BookTtsAudiobookController? = null,
@@ -637,7 +630,7 @@ private fun BookTtsPlayerSheet(
     var customSleepTimers by remember(context) { mutableStateOf(loadCustomSleepTimerMinutes(context)) }
     val sourceBook = item.sourceBook ?: return
     // The app-scoped controller is shared with the host that keeps the session audible after the
-    // sheet closes; a sheet-local fallback keeps previews and tests working without a host.
+    // sheet closes. Notification taps can also open a standalone TTS sheet.
     val controller = listenTtsController ?: remember(sourceBook.bookId) {
         BookTtsAudiobookController(context)
     }

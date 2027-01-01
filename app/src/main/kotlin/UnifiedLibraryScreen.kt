@@ -34,7 +34,6 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -102,14 +101,8 @@ fun UnifiedLibraryScreen(
     viewModel: MainViewModel,
     navController: NavHostController,
     widthSizeClass: WindowWidthSizeClass,
-    /**
-     * The app-scoped controller, when there is one. Passing it in keeps a single poller for the
-     * process and ensures leaving the library does not drop the session the reader is using.
-     * Null falls back to a screen-scoped controller for previews and tests.
-     */
-    audiobookController: AudiobookController? = null,
-    /** The app-wide Listen TTS controller, so a session started from a sheet stays observable. */
-    listenTtsController: BookTtsAudiobookController? = null,
+    audiobookController: AudiobookController,
+    listenTtsController: BookTtsAudiobookController,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -126,14 +119,7 @@ fun UnifiedLibraryScreen(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val bookTtsProgress by remember(context) { AppDatabase.getDatabase(context).bookTtsListeningProgressDao().observeAll() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    // Only build a fallback when no host supplied one; the host's controller must be the only
-    // extra MediaController the library opens, or two pollers disagree for half a second after
-    // every command.
-    val screenAudiobookController = remember(context, audiobookController) {
-        audiobookController ?: AudiobookController(context)
-    }
-    val globalAudiobookController = screenAudiobookController
-    val importedPlayback by globalAudiobookController.state.collectAsStateWithLifecycle()
+    val importedPlayback by audiobookController.state.collectAsStateWithLifecycle()
     val ttsPlayback by viewModel.ttsController.ttsState.collectAsStateWithLifecycle()
     // Publisher narration outlives the player sheet by design (ListenOverlayHost
     // is process-wide), so the mini player observes it directly: collapsing the
@@ -143,14 +129,8 @@ fun UnifiedLibraryScreen(
     val overlayBook by listenOverlayHost.book.collectAsStateWithLifecycle()
     val overlayChapter by listenOverlayHost.chapterIndex.collectAsStateWithLifecycle()
     val overlayProgress by listenOverlayHost.progress.collectAsStateWithLifecycle()
-    LaunchedEffect(importedAudiobooks.isNotEmpty()) {
-        if (importedAudiobooks.isNotEmpty()) globalAudiobookController.connectSession()
-    }
-    // Only release what this screen created. The app-scoped controller outlives the route.
-    DisposableEffect(screenAudiobookController) {
-        onDispose {
-            if (audiobookController == null) screenAudiobookController.release()
-        }
+    LaunchedEffect(audiobookController, importedAudiobooks.isNotEmpty()) {
+        if (importedAudiobooks.isNotEmpty()) audiobookController.connectSession()
     }
     val activeListeningItemId = when {
         ttsPlayback.playbackSource == "AUDIOBOOK_TTS" ->
@@ -603,7 +583,7 @@ fun UnifiedLibraryScreen(
                                         isPlaying = importedPlayback.isPlaying,
                                         progress = liveProgress,
                                         onTogglePlay = {
-                                            globalAudiobookController.togglePlay(
+                                            audiobookController.togglePlay(
                                                 onBeforePlay = {
                                                     viewModel.ttsController.stop()
                                                     listenOverlayHost.stop()
@@ -613,7 +593,7 @@ fun UnifiedLibraryScreen(
                                         onExpand = {
                                             audiobookPlayerItem = item
                                         },
-                                        onStop = globalAudiobookController::stop
+                                        onStop = audiobookController::stop
                                     )
                                 }
                             }
@@ -1010,6 +990,7 @@ fun UnifiedLibraryScreen(
                 }
             },
             onDismiss = { audiobookPlayerItem = null },
+            controller = audiobookController,
             listenTtsController = listenTtsController,
         )
     }

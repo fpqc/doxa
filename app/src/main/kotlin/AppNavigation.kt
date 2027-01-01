@@ -593,9 +593,8 @@ fun AppNavigation(
                     liveChapterTitle?.let { item.copy(chapter = it) } ?: item
                 }
             }
-            AudiobookPlayerSheet(
+            BookTtsPlayerSheet(
                 item = playerItem,
-                onBeforePlay = {},
                 onDismiss = { viewModel.dismissAudiobookTtsPlayerTarget(target.bookId) },
             )
         }

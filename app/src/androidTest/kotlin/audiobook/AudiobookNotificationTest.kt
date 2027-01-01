@@ -129,6 +129,17 @@ class AudiobookNotificationTest {
             waitFor { listen.state.value.durationMs == 12_000L && available(true, false) }
             controls.skipToPrevious()
             waitFor { listen.state.value.positionMs == 0L }
+
+            // Generated narration takes over by stopping the service directly, bypassing the sheet.
+            main { listen.toggleSleepTimer(5) }
+            waitFor { listen.state.value.sleepTimerRemainingMs > 0L }
+            main {
+                context.startService(
+                    android.content.Intent(context, AudiobookPlaybackService::class.java)
+                        .setAction(ACTION_AUDIOBOOK_STOP)
+                )
+            }
+            waitFor { listen.state.value.bookId == null && listen.state.value.sleepTimerRemainingMs == 0L }
         } finally {
             main { listen.stop() }
             try {

@@ -47,7 +47,7 @@ fun MainScreen(
     viewModel: MainViewModel,
     windowSizeClass: WindowSizeClass,
     navController: NavHostController,
-    nowListeningHost: NowListeningHost? = null,
+    nowListeningHost: NowListeningHost,
 ) {
     val context = LocalContext.current
     val debugMarketingThemeEnabled by DebugMarketingThemeState.enabled.collectAsStateWithLifecycle()
@@ -69,8 +69,8 @@ fun MainScreen(
                     viewModel = viewModel,
                     navController = navController,
                     widthSizeClass = windowSizeClass.widthSizeClass,
-                    audiobookController = nowListeningHost?.audiobookController,
-                    listenTtsController = nowListeningHost?.listenTtsController,
+                    audiobookController = nowListeningHost.audiobookController,
+                    listenTtsController = nowListeningHost.listenTtsController,
                 )
             }
         }
