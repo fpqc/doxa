@@ -126,6 +126,8 @@ abstract class SharedMediaOverlayPlaybackBase : SharedMediaOverlayPlayback {
 
     final override val state: StateFlow<SharedMediaOverlayPlaybackState> = mutableState.asStateFlow()
 
+    internal var pendingStart: SharedMediaOverlayStart? = null
+
     protected var request: SharedMediaOverlayPlaybackRequest? = null
         private set
 
@@ -227,6 +229,8 @@ abstract class SharedMediaOverlayPlaybackBase : SharedMediaOverlayPlayback {
 
     override fun stop() {
         if (released) return
+        pendingStart?.cancel()
+        pendingStart = null
         onStopRequested()
         request = null
         mutableState.value = SharedMediaOverlayPlaybackState(speed = mutableState.value.speed)

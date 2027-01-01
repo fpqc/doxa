@@ -16,6 +16,7 @@ import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackState
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjection
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayProjectionSource
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlaySession
+import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayStart
 import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemIndexByChapter
 import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemsInReadingOrder
 import java.io.File
@@ -123,6 +124,14 @@ class ListenOverlayHost private constructor(context: Context) {
     private var transcriptJob: Job? = null
 
     private var session: SharedMediaOverlaySession? = null
+    private var selectedStart: SharedMediaOverlayStart? = null
+
+    // Reserve on the UI thread in tap order, before dispatching any file or database work.
+    internal fun select(): SharedMediaOverlayStart {
+        selectedStart?.cancel()
+        return SharedMediaOverlayStart().also { selectedStart = it }
+    }
+
     private var sessionBookId: String? = null
     private var archiveReader: SharedJvmEpubArchiveReader? = null
     private var chapterIndexBySpine: Map<Int, Int> = emptyMap()
@@ -194,24 +203,43 @@ class ListenOverlayHost private constructor(context: Context) {
      * Navigation within narration afterwards never switches back to
      * synthesis. Returns false when there is nothing to narrate.
      */
-    internal suspend fun start(bookId: String, chapterIndex: Int): Boolean {
+    internal suspend fun start(bookId: String, chapterIndex: Int, selection: SharedMediaOverlayStart): Boolean {
+        selection.checkCurrent()
         val selected = prepared?.takeIf { it.book.bookId == bookId } ?: return false
         val book = selected.book
         val archive = selected.archive ?: return false
-        var live = session?.takeIf { sessionBookId == book.bookId }
-        if (live == null) {
-            val saved = repository.loadProgress(book.bookId)
-            if (prepared !== selected) return false
-            live = buildSession(book, archive, saved) ?: return false
-        }
         val narrated = book.mediaOverlay.narratedChapterIndices
         if (narrated.isEmpty()) return false
         val target = chapterIndex.takeIf { it in narrated }
             ?: narrated.filter { it >= chapterIndex }.minOrNull()
             ?: narrated.minOrNull()
             ?: return false
+        val existing = session?.takeIf { sessionBookId == book.bookId }
+        val saved = if (existing == null) repository.loadProgress(book.bookId) else null
+        selection.checkCurrent()
+        // The live archive and document cache can also be serving a natural continuation.
+        // Read the selected chapter privately, then commit the handoff on main.
+        val reader = SharedJvmEpubArchiveReader(archive)
+        val cache = SharedMediaOverlayDocumentCache(book.overlayIndex, readSmil = reader::readTextOrNull)
+        val live: SharedMediaOverlaySession
+        val document: SharedMediaOverlayDocument
+        val knownMapping = existing?.let { spineItemIndexByChapter }
+        try {
+            val (mapping, preparedDocument) = withContext(Dispatchers.IO) {
+                val mapping = knownMapping
+                    ?: sharedMediaOverlaySpineItemIndexByChapter(book.chapterContentPaths, book.overlayIndex)
+                mapping to mapping[target]?.let(cache::document)
+            }
+            selection.checkCurrent()
+            if (prepared !== selected || preparedDocument == null) return false
+            document = preparedDocument
+            live = existing ?: buildSession(book, archive, saved, reader, cache, mapping)
+        } finally {
+            if (archiveReader !== reader) reader.close()
+        }
         live.setSpeed(_speed.value)
-        val started = live.start(target, readerOffset = null)
+        val started = live.start(target, readerOffset = null, selection = selection, preparedDocument = document)
+        selection.checkCurrent()
         if (started) {
             _book.value = book
             if (prepared?.book?.bookId == bookId) ensureTranscript(target)
@@ -314,12 +342,10 @@ class ListenOverlayHost private constructor(context: Context) {
         book: ListeningBook,
         archive: File,
         saved: BookTtsListeningProgressEntity?,
-    ): SharedMediaOverlaySession? {
-        val reader = SharedJvmEpubArchiveReader(archive)
-        if (!reader.isReadable()) {
-            reader.close()
-            return null
-        }
+        reader: SharedJvmEpubArchiveReader,
+        cache: SharedMediaOverlayDocumentCache,
+        spineByChapter: Map<Int, Int>,
+    ): SharedMediaOverlaySession {
         // Teardown of the previous book happens here, and only here: this is
         // the explicit switch, so whatever narrated before ends now.
         session?.stop()
@@ -327,11 +353,6 @@ class ListenOverlayHost private constructor(context: Context) {
         sessionBookId = null
         runCatching { archiveReader?.close() }
         archiveReader = reader
-        val cache = SharedMediaOverlayDocumentCache(
-            book.overlayIndex,
-            readSmil = { path -> reader.readTextOrNull(path) },
-        )
-        val spineByChapter = sharedMediaOverlaySpineItemIndexByChapter(book.chapterContentPaths, book.overlayIndex)
         chapterIndexBySpine = buildMap {
             // First writer wins: a spine item split across chapters resolves to its first chapter.
             spineByChapter.entries.sortedBy { it.key }.forEach { (chapter, spine) -> putIfAbsent(spine, chapter) }
@@ -370,6 +391,8 @@ class ListenOverlayHost private constructor(context: Context) {
     }
 
     fun stop() {
+        selectedStart?.cancel()
+        selectedStart = null
         stopInternalPlayback()
         // Ownership clears with playback: the mini player and sheets key off
         // the owner, so nothing keeps reporting a stopped session.

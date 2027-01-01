@@ -4,6 +4,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.shared.currentTimestamp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** One identity for the complete explicit play, including work before the session exists. */
+class SharedMediaOverlayStart {
+    private val cancelled = MutableStateFlow(false)
+
+    fun cancel() {
+        cancelled.value = true
+    }
+
+    suspend fun checkCurrent() {
+        currentCoroutineContext().ensureActive()
+        if (cancelled.value) throw CancellationException("Narration start superseded")
+    }
+}
 
 /**
  * The reader-side half of media overlay narration: one engine, one projector, and the decisions that
@@ -102,6 +120,7 @@ class SharedMediaOverlaySession(
      * Cleared by [start], because a new run's first clip must not inherit the previous run's chapter.
      */
     private var projectedSpineItemIndex: Int? = null
+    private var pendingStart: SharedMediaOverlayStart? = null
 
     init {
         // Running off the end of a chapter continues into the next narrated one. Installed here
@@ -154,22 +173,43 @@ class SharedMediaOverlaySession(
         chapterIndex: Int?,
         readerOffset: Int?,
         resumeSavedNarration: Boolean = true,
+        selection: SharedMediaOverlayStart = SharedMediaOverlayStart(),
+        preparedDocument: SharedMediaOverlayDocument? = null,
     ): Boolean {
+        selection.checkCurrent()
         val spineItemIndex = chapterIndex?.let(spineItemIndexByChapter::get) ?: return false
-        val document = projector.document(spineItemIndex) ?: return false
+        pendingStart?.cancel()
+        pendingStart = selection
+        // Stopping a different session on this engine retires only that session's old
+        // ticket. Listen hands this one over after the previous session has stopped.
+        (engine as? SharedMediaOverlayPlaybackBase)?.let {
+            it.pendingStart?.cancel()
+            it.pendingStart = selection
+        }
+        val document = preparedDocument?.takeIf { it.spineItemIndex == spineItemIndex }
+            ?: projector.document(spineItemIndex) ?: return false
+        selection.checkCurrent()
         val plan = sharedMediaOverlayPlaybackPlan(document)
         if (plan.isEmpty) return false
         val readerClipIndex = readerOffset
             ?.takeIf { it >= 0 }
             ?.let { projector.clipIndexForReaderPosition(spineItemIndex, it) }
+        selection.checkCurrent()
         // A store that cannot answer must not take the play press down with it: the position is an
         // optimisation on top of "start where the reader is", and this runs inside the screen's click
         // coroutine, where an escaping exception is a fatal one.
         val savedProgress = if (resumeSavedNarration) {
-            runCatching { narrationProgressStore?.load(bookId) }.getOrNull()
+            try {
+                narrationProgressStore?.load(bookId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
         } else {
             null
         }
+        selection.checkCurrent()
         val startClipIndex = sharedMediaOverlayStartClipIndex(
             saved = savedProgress,
             spineItemIndex = spineItemIndex,
@@ -304,6 +344,8 @@ class SharedMediaOverlaySession(
     fun setSpeed(speed: Float) = engine.setSpeed(speed)
 
     fun stop() {
+        pendingStart?.cancel()
+        pendingStart = null
         chapterIndex = null
         projectedSpineItemIndex = null
         clipCount = 0

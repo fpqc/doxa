@@ -1,5 +1,8 @@
 package io.github.fpqc.doxa.shared.reader
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -148,6 +151,138 @@ class SharedMediaOverlaySessionTest {
         session.start(chapterIndex = 1, readerOffset = null)
 
         assertEquals(2, session.clipCount)
+    }
+
+    @Test
+    fun `book switch keeps the incoming ticket but rejects its later answer after stop`() = runTest {
+        val old = session(projector(clip(0, 0, 1_000)))
+        assertTrue(old.start(1, null))
+        val incoming = SharedMediaOverlayStart()
+        old.stop()
+        val store = DelayedProgress()
+        val replacement = session(projector(clip(0, 0, 1_000)), store, engine)
+        val pending = async(start = CoroutineStart.UNDISPATCHED) {
+            replacement.start(1, null, selection = incoming)
+        }
+        assertFalse(pending.isCompleted)
+        // Listen still holds this very ticket after handoff. A newer selection cancels it.
+        incoming.cancel()
+        store.result.complete(null)
+        pending.join()
+        assertTrue(pending.isCancelled)
+        assertEquals(1, engine.played.size)
+        assertNull(replacement.currentSpineItemIndex)
+    }
+
+    @Test
+    fun `late prepared chapter cannot reclaim the engine after a newer tap`() = runTest {
+        val session = session(projector(clip(0, 0, 1_000)))
+        val earlier = SharedMediaOverlayStart()
+        earlier.cancel()
+        val latest = SharedMediaOverlayStart()
+        assertTrue(session.start(1, null, selection = latest))
+        val pending = async(start = CoroutineStart.UNDISPATCHED) {
+            session.start(1, null, selection = earlier)
+        }
+        pending.join()
+        assertTrue(pending.isCancelled)
+        latest.checkCurrent()
+        assertEquals(1, engine.played.size)
+    }
+
+    @Test
+    fun `play uses the document already read on IO`() = runTest {
+        val session = session(projector(clip(0, 0, 1_000)))
+        val document = document(1, listOf(clip(0, 0, 1_000), clip(1, 1_000, 2_000)))
+        assertTrue(session.start(1, null, preparedDocument = document))
+        assertEquals(2, engine.played.single().clips.size)
+    }
+
+    private class DelayedProgress : SharedMediaOverlayNarrationProgressStore {
+        val result = CompletableDeferred<SharedMediaOverlayNarrationProgress?>()
+
+        override suspend fun load(bookId: String) = result.await()
+
+        override fun record(progress: SharedMediaOverlayNarrationProgress) = Unit
+    }
+
+    @Test
+    fun `stop during progress lookup leaves the session empty`() = runTest {
+        val store = DelayedProgress()
+        val session = session(projector(clip(0, 0, 1_000)), store)
+        val pending = async(start = CoroutineStart.UNDISPATCHED) { session.start(1, null) }
+        session.stop()
+        store.result.complete(null)
+        pending.join()
+
+        assertTrue(pending.isCancelled)
+        assertTrue(engine.played.isEmpty())
+        assertNull(session.currentSpineItemIndex)
+        assertEquals(0, session.clipCount)
+    }
+
+    @Test
+    fun `explicit seek supersedes the older saved clip even for the same chapter`() = runTest {
+        val store = DelayedProgress()
+        val session = session(projector(clip(0, 0, 1_000), clip(1, 1_000, 2_000)), store)
+        val pending = async(start = CoroutineStart.UNDISPATCHED) { session.start(1, null) }
+        assertTrue(session.start(1, 200, resumeSavedNarration = false))
+        val run = session.bandSessionId
+        store.result.complete(progress(chapterIndex = 1, clipIndex = 1))
+        pending.join()
+
+        assertTrue(pending.isCancelled)
+        assertEquals(0, engine.played.single().startPlaybackIndex)
+        assertEquals(run, session.bandSessionId)
+    }
+
+    @Test
+    fun `engine release supersedes the pending lookup before publishing any clips`() = runTest {
+        val store = DelayedProgress()
+        val session = session(projector(clip(0, 0, 1_000)), store)
+        val pending = async(start = CoroutineStart.UNDISPATCHED) { session.start(1, null) }
+        engine.release()
+        store.result.complete(null)
+        pending.join()
+        assertTrue(pending.isCancelled)
+        assertTrue(engine.played.isEmpty())
+        assertNull(session.currentSpineItemIndex)
+    }
+
+    @Test
+    fun `cancellation of caller does not become fallback playback`() = runTest {
+        val session = session(projector(clip(0, 0, 1_000)), DelayedProgress())
+        val pending = async(start = CoroutineStart.UNDISPATCHED) { session.start(1, null) }
+        pending.cancel()
+        pending.join()
+        assertTrue(engine.played.isEmpty())
+    }
+
+    @Test
+    fun `position read failure still plays from the reader`() = runTest {
+        val store = DelayedProgress()
+        store.result.completeExceptionally(IllegalStateException("unavailable"))
+        val session = session(projector(clip(0, 0, 1_000), clip(1, 1_000, 2_000)), store)
+        assertTrue(session.start(1, 1_200))
+        assertEquals(1, engine.played.single().startPlaybackIndex)
+    }
+
+    @Test
+    fun `natural continuation preserves a later explicit play waiting on progress`() = runTest {
+        val store = DelayedProgress()
+        val session = narratedRun(
+            projector(clip(0, 0, 1_000), spineItemIndex = 0, alsoAt = mapOf(4 to listOf(clip(0, 0, 1_000)))),
+            store = store,
+        )
+        assertTrue(session.start(0, null, resumeSavedNarration = false))
+        val run = session.bandSessionId
+        val pending = async(start = CoroutineStart.UNDISPATCHED) { session.start(0, null) }
+        engine.skipNext()
+        assertEquals(listOf(0, 4), engine.played.map { it.spineItemIndex })
+        assertEquals(run, session.bandSessionId)
+        store.result.complete(null)
+        assertTrue(pending.await())
+        assertEquals(listOf(0, 4, 0), engine.played.map { it.spineItemIndex })
     }
 
     // --- resuming ---------------------------------------------------------------------------
@@ -609,8 +744,9 @@ class SharedMediaOverlaySessionTest {
     private fun session(
         projector: SharedMediaOverlayProjectionSource,
         store: SharedMediaOverlayNarrationProgressStore? = null,
+        player: RecordingEngine = RecordingEngine(),
     ): SharedMediaOverlaySession {
-        engine = RecordingEngine()
+        engine = player
         return SharedMediaOverlaySession(
             engine = engine,
             projector = projector,
@@ -664,7 +800,8 @@ class SharedMediaOverlaySessionTest {
      */
     private fun narratedRun(
         projector: SharedMediaOverlayProjectionSource,
-        declaredNarrated: List<Int> = projectorDeclaredNarrated(projector)
+        declaredNarrated: List<Int> = projectorDeclaredNarrated(projector),
+        store: SharedMediaOverlayNarrationProgressStore? = null,
     ): SharedMediaOverlaySession {
         engine = RecordingEngine()
         return SharedMediaOverlaySession(
@@ -676,7 +813,8 @@ class SharedMediaOverlaySessionTest {
             totalDurationMs = null,
             overlayIndex = index(*declaredNarrated.map { it to "OEBPS/Text/c$it.xhtml" }.toTypedArray()),
             spineItemIndexByChapter = declaredNarrated.mapIndexed { position, spine -> position to spine }.toMap(),
-            spineItemsInReadingOrder = declaredNarrated
+            spineItemsInReadingOrder = declaredNarrated,
+            narrationProgressStore = store,
         )
     }
 

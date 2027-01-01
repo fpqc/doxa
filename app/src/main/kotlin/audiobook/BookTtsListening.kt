@@ -913,8 +913,9 @@ class BookTtsAudiobookController(
 
     private fun startOverlaySession(chapterIndex: Int) {
         val book = _uiState.value.book ?: return
+        val selection = overlayHost.select()
         scope.launch {
-            val started = withContext(Dispatchers.IO) { overlayHost.start(book.bookId, chapterIndex) }
+            val started = overlayHost.start(book.bookId, chapterIndex, selection)
             if (!started && _uiState.value.book === book) {
                 _uiState.value = _uiState.value.copy(error = "This chapter has no narration audio")
             }
