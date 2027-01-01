@@ -257,9 +257,7 @@ class TtsPlaybackManager(
     private var localTtsInterruptionState = LocalTtsInterruptionState()
     private var localSpeechRate = 1f
     private var localSpeechPitch = 1f
-    private var localResumeOffset = 0
-    private var localLatestRangeOffset = 0
-    private var localQueuedThrough = -1
+    private val deviceQueue = DeviceSpeechQueue()
     @Volatile private var dispatch: SpeechDispatch? = null
         set(value) {
             field?.onFence = null
@@ -587,7 +585,7 @@ class TtsPlaybackManager(
             return
         }
         val generation = advancePlaybackGeneration()
-        startLocalChunk(chunkIndex, localResumeOffset, generation)
+        startLocalChunk(chunkIndex, deviceQueue.offset, generation)
     }
 
     fun pauseFromTransport() {
@@ -614,12 +612,11 @@ class TtsPlaybackManager(
         advancePlaybackGeneration()
         directLocalTtsPlayer.stop()
         directLocalPlaybackAnchor.pause()
-        localQueuedThrough = -1
-        localResumeOffset = localLatestRangeOffset
+        deviceQueue.pause()
         clearPendingLocalSpeak()
         _ttsState.update { it.copy(isPlaying = false, isLoading = false) }
         Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i(
-            "pause chunk=${_ttsState.value.currentChunkIndex} resumeOffset=$localResumeOffset"
+            "pause chunk=${_ttsState.value.currentChunkIndex} resumeOffset=${deviceQueue.offset}"
         )
     }
 
@@ -810,9 +807,7 @@ class TtsPlaybackManager(
         val shouldPlay = _ttsState.value.isPlaying || _ttsState.value.isLoading
         val generation = advancePlaybackGeneration()
         directLocalTtsPlayer.stop()
-        localResumeOffset = 0
-        localLatestRangeOffset = 0
-        localQueuedThrough = -1
+        deviceQueue.reset()
         if (shouldPlay) {
             startLocalChunk(targetIndex, 0, generation)
         } else {
@@ -827,8 +822,7 @@ class TtsPlaybackManager(
         val chunkIndex = _ttsState.value.currentChunkIndex.takeIf { it in textChunks.indices } ?: return
         val generation = advancePlaybackGeneration()
         directLocalTtsPlayer.stop()
-        localQueuedThrough = -1
-        startLocalChunk(chunkIndex, localLatestRangeOffset, generation)
+        startLocalChunk(chunkIndex, deviceQueue.offset, generation)
     }
 
     private fun startLocalChunk(chunkIndex: Int, spokenStartOffset: Int, generation: Int) {
@@ -836,13 +830,11 @@ class TtsPlaybackManager(
         val chunk = textChunks.getOrNull(chunkIndex) ?: return
         val spokenText = chunk.spokenText.ifBlank { chunk.text }
         val safeOffset = spokenStartOffset.coerceIn(0, spokenText.length)
+        val utterance = deviceQueue.begin(generation, chunkIndex, safeOffset)
         if (safeOffset >= spokenText.length) {
-            handleLocalChunkDone(LocalTtsUtterance(generation, chunkIndex, safeOffset))
+            handleLocalChunkDone(utterance)
             return
         }
-        localResumeOffset = safeOffset
-        localLatestRangeOffset = safeOffset
-        localQueuedThrough = chunkIndex
         if (!directLocalAudioFocusManager.requestFocus()) {
             Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i(
                 "speak-blocked-no-focus chunk=$chunkIndex generation=$generation"
@@ -860,7 +852,7 @@ class TtsPlaybackManager(
         directLocalPlaybackAnchor.start()
         publishLocalChunkState(chunkIndex, true, false, safeOffset)
         updateLocalMediaItem(chunkIndex)
-        val id = localTtsUtteranceId(generation, chunkIndex, safeOffset)
+        val id = utterance.engineId()
         Timber.tag(TTS_LOCAL_SPEAK_DIAG_TAG).i(
             "speak-request id=$id chars=${spokenText.length - safeOffset}"
         )
@@ -871,18 +863,17 @@ class TtsPlaybackManager(
             pitch = localSpeechPitch,
             queueMode = android.speech.tts.TextToSpeech.QUEUE_FLUSH
         )
-        if (dispatch == null) enqueueLocalLookahead(generation)
+        if (dispatch == null) enqueueLocalLookahead()
     }
 
-    private fun enqueueLocalLookahead(generation: Int) {
-        val target = localQueuedThrough + 1
-        val chunk = textChunks.getOrNull(target) ?: return
+    private fun enqueueLocalLookahead() {
+        val next = deviceQueue.lookahead(textChunks.size) ?: return
+        val chunk = textChunks[next.chunkIndex]
         val spokenText = chunk.spokenText.ifBlank { chunk.text }
-        localQueuedThrough = target
         directLocalPlaybackAnchor.start()
         directLocalTtsPlayer.speak(
             text = spokenText,
-            utteranceId = localTtsUtteranceId(generation, target, 0),
+            utteranceId = next.engineId(),
             rate = localSpeechRate,
             pitch = localSpeechPitch,
             queueMode = android.speech.tts.TextToSpeech.QUEUE_ADD
@@ -994,9 +985,8 @@ class TtsPlaybackManager(
     override fun onStart(utterance: LocalTtsUtterance) {
         scope.launch(Dispatchers.Main) {
             if (!isPlaybackGenerationActive(utterance.generation) || currentTtsMode != TtsMode.BASE) return@launch
-            // QUEUE_ADD starts without passing through startLocalChunk. A pause before
-            // the first word callback must never inherit the previous chunk's offset.
-            localLatestRangeOffset = utterance.spokenStartOffset
+            if (!deviceQueue.start(utterance)) return@launch
+            if (dispatch == null) enqueueLocalLookahead()
             publishLocalChunkState(utterance.chunkIndex, false, true, utterance.spokenStartOffset)
             notifyReaderReady()
             updateLocalMediaItem(utterance.chunkIndex)
@@ -1008,9 +998,7 @@ class TtsPlaybackManager(
             if (!isPlaybackGenerationActive(utterance.generation) || currentTtsMode != TtsMode.BASE) return@launch
             if (utterance.chunkIndex != _ttsState.value.currentChunkIndex) return@launch
             val chunk = textChunks.getOrNull(utterance.chunkIndex) ?: return@launch
-            localLatestRangeOffset = localSpeechRangeStart(
-                utterance, start, chunk.spokenText.ifBlank { chunk.text }.length
-            ) ?: return@launch
+            if (!deviceQueue.range(utterance, start, chunk.spokenText.ifBlank { chunk.text }.length)) return@launch
             val sourceOffset = resolveLocalTtsSourceOffset(
                 sourceStartOffset = chunk.startOffsetInSource,
                 spokenStartOffset = utterance.spokenStartOffset,
@@ -1058,18 +1046,17 @@ class TtsPlaybackManager(
 
     private fun handleLocalChunkDone(utterance: LocalTtsUtterance) {
         scope.launch(Dispatchers.Main.immediate) {
-            val queued = dispatch == null && localQueuedThrough > utterance.chunkIndex
+            if (!deviceQueue.done(utterance)) return@launch
+            val queued = dispatch == null && deviceQueue.hasNext
             val next = projectedDestination(utterance.chunkIndex, 1, utterance.generation) ?: return@launch
             if (next !in textChunks.indices) completeLocalSpeech()
-            else if (queued) enqueueLocalLookahead(utterance.generation)
+            else if (queued) enqueueLocalLookahead()
             else startLocalChunk(next, 0, advancePlaybackGeneration())
         }
     }
 
     private fun completeLocalSpeech() {
-        localResumeOffset = 0
-        localLatestRangeOffset = 0
-        localQueuedThrough = -1
+        deviceQueue.reset()
         directLocalPlaybackAnchor.pause()
         _ttsState.update { it.copy(
             isLoading = false,
@@ -1087,7 +1074,7 @@ class TtsPlaybackManager(
     override fun onError(utterance: LocalTtsUtterance?, errorCode: Int) {
         scope.launch(Dispatchers.Main) {
             if (!isDirectLocalPlayback() || utterance == null ||
-                !isPlaybackGenerationActive(utterance.generation)) return@launch
+                !isPlaybackGenerationActive(utterance.generation) || !deviceQueue.owns(utterance)) return@launch
             // Invalidate the queued lookahead too. Otherwise onStart can silently
             // skip the failed sentence and clear the error again.
             pauseFromTransport()
@@ -1241,6 +1228,7 @@ class TtsPlaybackManager(
         if (currentTtsMode == TtsMode.CLOUD) {
             if (local) {
                 directLocalTtsPlayer.stop()
+                deviceQueue.reset()
                 clearPendingLocalSpeak()
                 directLocalAudioFocusManager.abandonFocus()
                 directLocalPlaybackAnchor.pause()
@@ -1261,14 +1249,13 @@ class TtsPlaybackManager(
             localSpeechPitch = player.playbackParameters.pitch
             player.playbackParameters = androidx.media3.common.PlaybackParameters.DEFAULT
             synthesis.retire()
-            localLatestRangeOffset = 0
+            deviceQueue.reset()
         }
         directLocalTtsPlayer.stop()
         directLocalTtsPlayer.refreshVoice(listen)
         clearPendingLocalSpeak()
-        localQueuedThrough = -1
-        localResumeOffset = localLatestRangeOffset
-        if (restart.play) startLocalChunk(index, localResumeOffset, generation)
+        deviceQueue.pause()
+        if (restart.play) startLocalChunk(index, deviceQueue.offset, generation)
         else if (!local) publishLocalChunkState(index, isLoading = false, isPlaying = false)
     }
 
@@ -1391,8 +1378,7 @@ class TtsPlaybackManager(
         if (ttsMode == TtsMode.BASE) {
             directLocalTtsPlayer.refreshVoice(playbackSource == TTS_PLAYBACK_SOURCE_AUDIOBOOK)
             if (startPaused) {
-                localResumeOffset = 0
-                localLatestRangeOffset = 0
+                deviceQueue.reset()
                 publishLocalChunkState(resolvedStartChunkIndex, isLoading = false, isPlaying = false)
                 notifyReaderReady()
             } else startLocalChunk(resolvedStartChunkIndex, 0, startGeneration)
@@ -1597,9 +1583,7 @@ class TtsPlaybackManager(
         directLocalAudioFocusManager.abandonFocus()
         directLocalPlaybackAnchor.pause()
         localTtsInterruptionState = LocalTtsInterruptionState()
-        localResumeOffset = 0
-        localLatestRangeOffset = 0
-        localQueuedThrough = -1
+        deviceQueue.reset()
         clearPendingLocalSpeak()
         if (clearState) {
             val finalState = TtsState(
