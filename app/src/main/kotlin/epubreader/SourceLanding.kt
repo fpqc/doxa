@@ -18,7 +18,8 @@ internal class SourceLanding(private var seed: SourcePoint?, private var pdfPage
     private var pageHead: Locator? = null
     private var pinned: SourcePoint? = null
     private var ready = false
-    private var revision = 0L
+    var revision = 0L
+        private set
 
     fun leave(locator: Locator?) {
         if (ready && locator != null) previous = capture(locator)
@@ -61,8 +62,10 @@ internal class SourceLanding(private var seed: SourcePoint?, private var pdfPage
     inner class Destination(
         private val request: Long, val locator: Locator?, private val resolved: Boolean, private val point: SourcePoint?
     ) {
+        val current get() = request == revision
+
         fun complete(head: Locator? = null): Boolean {
-            if (request != revision || !resolved) return false
+            if (!current || !resolved) return false
             pageHead = head
             pinned = point
             previous = null

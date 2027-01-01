@@ -42,7 +42,6 @@ import io.github.fpqc.doxa.RenderMode
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.EpubChapter
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
-import io.github.fpqc.doxa.paginatedreader.IPaginator
 import io.github.fpqc.doxa.paginatedreader.OverviewChrome
 import io.github.fpqc.doxa.paginatedreader.SpreadReadout
 import io.github.fpqc.doxa.paginatedreader.Locator
@@ -75,7 +74,7 @@ internal class EpubRenderState(
     val currentChapterIndexState: MutableState<Int>,
     val highlightPalette: EpubHighlightPalette,
     val currentRenderModeState: MutableState<RenderMode>,
-    val isPagerInitializedState: MutableState<Boolean>,
+    val layoutSession: EpubLayoutSession,
     val lastKnownLocatorState: MutableState<Locator?>,
     val nativeVerticalCurrentPageState: MutableState<Int>,
     val nativeVerticalLocationState: MutableState<NativeVerticalLocation?>,
@@ -83,13 +82,11 @@ internal class EpubRenderState(
     val nativeVerticalTotalPagesState: MutableState<Int>,
     val paginatedExplicitNavigationAnchorState: MutableState<Locator?>,
     val paginatedExplicitNavigationEpochState: MutableState<Long>,
-    val paginatorState: MutableState<IPaginator?>,
     val showBarsState: MutableState<Boolean>,
 )
 
 @Composable
 internal fun EpubRenderState.EpubReaderRenderSurfaces(
-    landing: SourceLanding,
     activeTextureAlpha: Float,
     activeTextureId: String?,
     bookId: String,
@@ -152,7 +149,8 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     var bookReplacementPreferences by bookReplacementPreferencesState
     var currentChapterIndex by currentChapterIndexState
     var currentRenderMode by currentRenderModeState
-    var isPagerInitialized by isPagerInitializedState
+    val isPagerInitialized by layoutSession.initializedState
+    val landing = layoutSession.landing
     var lastKnownLocator by lastKnownLocatorState
     var nativeVerticalCurrentPage by nativeVerticalCurrentPageState
     var nativeVerticalLocation by nativeVerticalLocationState
@@ -160,7 +158,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     var nativeVerticalTotalPages by nativeVerticalTotalPagesState
     var paginatedExplicitNavigationAnchor by paginatedExplicitNavigationAnchorState
     var paginatedExplicitNavigationEpoch by paginatedExplicitNavigationEpochState
-    var paginator by paginatorState
+    val paginator by layoutSession.paginatorState
     val searchState = searchSession.state
     var showBars by showBarsState
     fun paginatedJumpLocatorForPage(pageIndex: Int, targetLocator: Locator? = null, fallbackChapterIndex: Int? = null, allowPageFallback: Boolean = false) = paginatedJumpLocatorForPageFn(pageIndex, targetLocator, fallbackChapterIndex, allowPageFallback)
@@ -312,8 +310,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                     onScrollDeltaConsumed = { verticalScrollRequests.nativeVerticalScrollDeltaRequest = null },
                                     modifier = Modifier.fillMaxSize().onSizeChanged { verticalScrollRequests.viewportHeight = it.height },
                                     onPaginatorReady = { newPaginator ->
-                                        landing.attach((newPaginator as? BookPaginator)?.layoutSources, lastKnownLocator)
-                                        paginator = newPaginator
+                                        layoutSession.attach(newPaginator, lastKnownLocator, paged = false)
                                     },
                                     onVisiblePageChanged = { pageIndex, chapterIndex, locator ->
                                         nativeVerticalCurrentPage = pageIndex
@@ -472,7 +469,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 explicitNavigationEpoch = paginatedExplicitNavigationEpoch,
                                 isExternalNavigationInProgress = navigation.isNavigatingToPosition || navigation.isNavigatingByToc,
                                 onReconfigurationAnchorCaptured = { locator ->
-                                    landing.leave(locator)
+                                    layoutSession.leave(locator)
                                     navigation.paginatedReconfigurationAnchor = locator
                                     lastKnownLocator = locator
                                 },
@@ -484,8 +481,7 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
                                 },
                                 modifier = Modifier.alpha(if (isPagerInitialized && !navigation.isPaginatedReconfigurationRestoring) 1f else 0f),
                                 onPaginatorReady = { newPaginator ->
-                                    landing.attach((newPaginator as? BookPaginator)?.layoutSources, lastKnownLocator, freshPager = isPagerInitialized)
-                                    paginator = newPaginator
+                                    layoutSession.attach(newPaginator, lastKnownLocator, paged = true)
                                 },
                                 onTap = { tapOffset ->
                                     Timber.d("PaginatedReaderScreen onTap called with offset: $tapOffset")

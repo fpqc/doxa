@@ -172,7 +172,6 @@ import io.github.fpqc.doxa.readerSliderChromeColors
 import io.github.fpqc.doxa.paginatedreader.EpubPageSpread
 import io.github.fpqc.doxa.paginatedreader.EpubSpreadBlinkTag
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
-import io.github.fpqc.doxa.paginatedreader.IPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.LocatorConverter
 import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
@@ -469,8 +468,17 @@ internal fun EpubReaderHost(
     val restored = opening ?: return
     val initialLocator = restored.position
 
-    val paginatorState = remember { mutableStateOf<IPaginator?>(null) }
-    var paginator by paginatorState
+    val layoutSession = remember(landing) { EpubLayoutSession(landing, initialLocator) }
+    val paginatorState = layoutSession.paginatorState
+    val paginator by paginatorState
+    val isPagerInitialized by layoutSession.initializedState
+    val bookProgress = remember(epubBook.chapters) { EpubBookProgress(epubBook.chapters) }
+    val persistPosition by rememberUpdatedState(onSavePosition)
+    val bookPosition = remember(readerCacheBookId, bookProgress) {
+        EpubBookPosition(initialLocator, initialCfi.takeIf { seed == null }, bookProgress) { point, cfi, percent, capture ->
+            persistPosition(point, cfi, percent, capture)
+        }
+    }
     val editingBookId = stableBookId ?: uiState.selectedBookId
     val editingUri = uiState.selectedEpubUri
     val annotations = remember(readerCacheBookId) {
@@ -583,7 +591,7 @@ internal fun EpubReaderHost(
     var rendererSwitchJob by remember { mutableStateOf<Job?>(null) }
     val isNativeVerticalMode = currentRenderMode == RenderMode.VERTICAL_SCROLL
     val jumpTrail = remember(readerCacheBookId) { EpubJumpTrail() }
-    val lastKnownLocatorState = remember(initialLocator) { mutableStateOf(initialLocator) }
+    val lastKnownLocatorState = bookPosition.locator
     var lastKnownLocator by lastKnownLocatorState
 
     val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -614,14 +622,6 @@ internal fun EpubReaderHost(
     }
     var syncSpeechOnTurn by remember(context, bookId) { mutableStateOf(loadReadAloudSync(context)) }
     var speechView by rememberSaveable(bookId) { mutableStateOf(SpeechViewport.Attached) }
-
-    val positionWrites = remember { EpubPositionWrites(initialLocator, initialCfi.takeIf { seed == null }) }
-    val emitReadingPosition by rememberUpdatedState<(Locator, String?, Float) -> Unit>({ locator, cfi, progress ->
-        if (landing.accepting) {
-            positionWrites.record(locator, cfi)
-            onSavePosition(locator, cfi, progress, landing.capture(locator))
-        }
-    })
 
     var showAiHubSheet by remember(bookId) { mutableStateOf(false) }
     val summary = remember(bookId) { ReaderAiRequest() }
@@ -699,8 +699,6 @@ internal fun EpubReaderHost(
         spreads().bookPageToSpread(bookPage, totalBookPageCount(), isTwoPageSpread)
     fun currentSpreadFirstBookPage(): Int = spreadToBookPage(paginatedPagerState.currentPage)
 
-    val isPagerInitializedState = remember(initialLocator) { mutableStateOf(initialLocator == null) }
-    var isPagerInitialized by isPagerInitializedState
     val paginatedExplicitNavigationEpochState = remember(epubBook) { mutableLongStateOf(0L) }
     var paginatedExplicitNavigationEpoch by paginatedExplicitNavigationEpochState
     val paginatedExplicitNavigationAnchorState = remember(epubBook) { mutableStateOf<Locator?>(null) }
@@ -710,7 +708,6 @@ internal fun EpubReaderHost(
     val liveSpeech = ttsController.ttsState.readerPlayback()
     val ttsState by remember(liveSpeech, isNativeVerticalMode) { readerSpeechState(liveSpeech, isNativeVerticalMode) }
 
-    val bookProgress = remember(chapters) { EpubBookProgress(chapters) }
     val totalBookLengthChars = bookProgress.total
 
     val bookmarkIndex = remember(annotations, paginator) {
@@ -1101,58 +1098,19 @@ internal fun EpubReaderHost(
         browseAway()
     }
 
-    suspend fun saveResolvedLocatorPosition(locator: Locator, sourceCfi: String?) {
-        val producer = paginator
-        val exactOffset = locatorConverter.getTextOffset(epubBook, locator) ?: 0
-        if (producer !== paginator || !landing.accepting) return
-        lastKnownLocator = locator
-        val progress = bookProgress.locator(locator.chapterIndex, exactOffset)
+    suspend fun saveResolvedLocatorPosition(locator: Locator, sourceCfi: String?) =
+        bookPosition.resolve(layoutSession, locator, sourceCfi) { locatorConverter.getTextOffset(epubBook, locator) }
 
-        Timber.tag("TTS_LOCATE")
-            .d("Saving resolved locator position. chapter=${locator.chapterIndex}, block=${locator.blockIndex}, progress=$progress")
-        emitReadingPosition(locator, sourceCfi, progress)
-    }
-
-    /**
-     * Persists the last confirmed locator before the reader leaves the foreground.
-     */
     fun flushInMemoryReadingPosition(reason: String) {
-        val locator = if (isNativeVerticalMode) currentNativeVerticalLocator() else lastKnownLocator
-        val pending = positionWrites.pendingFlush(locator)
-        if (pending == null) {
-            Timber.tag("EpubPosition").d(
-                "flush_skip reason=$reason locator=${locator ?: "none"} persisted=${positionWrites.lastLocator ?: "none"}"
-            )
-            return
-        }
-
-        val progress = bookProgress.locator(pending.locator.chapterIndex, pending.locator.charOffset)
-        Timber.tag("EpubPosition").d(
-            "flush reason=$reason locator=$locator progress=$progress"
-        )
-        emitReadingPosition(pending.locator, pending.cfi, progress)
+        val point = if (isNativeVerticalMode) currentNativeVerticalLocator() else lastKnownLocator
+        bookPosition.flush(layoutSession, point, reason)
     }
 
-    /**
-     * Persists the paginated surface's current spread, resolving its locator and character
-     * progress from the paginator. Returns false when the paginator cannot answer, so the caller
-     * can fall back to the in-memory flush instead of inventing a position.
-     */
-    fun savePaginatedPositionAt(spreadIndex: Int, spreadPageCount: Int): Boolean {
-        val position = bookProgress.pagedPosition(
-            paginator as? BookPaginator, spreadToBookPage(spreadIndex), pageWaitState == PageWait.NONE && spreadIndex == spreadPageCount - 1
+    fun savePaginatedPositionAt(spreadIndex: Int, spreadPageCount: Int): Boolean =
+        bookPosition.savePage(
+            layoutSession, spreadToBookPage(spreadIndex),
+            lastSpread = pageWaitState == PageWait.NONE && spreadIndex == spreadPageCount - 1,
         )
-        if (position?.percent == null) {
-            Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).w("save_failed spread=$spreadIndex locator=${position?.locator}")
-            return false
-        }
-        lastKnownLocator = position.locator
-        Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
-            "save_position page=$spreadIndex locator=${position.locator} progress=${position.percent}"
-        )
-        emitReadingPosition(position.locator, null, position.percent)
-        return true
-    }
 
     suspend fun captureLiveReadingPosition(reason: String) {
         annotations.capture()
@@ -1850,14 +1808,13 @@ internal fun EpubReaderHost(
                 spreadCount = { paginatedPagerState.pageCount },
             )
             delay(16)
+            if (!target.current || bookPaginator !== paginator) return@LaunchedEffect
             bookPaginator?.onUserScrolledTo(destination.bookPage)
             paginatedPagerState.scrollToPage(destination.spread)
 
             delay(100)
-            if (target.complete(bookPaginator?.getLocatorForPage(currentSpreadFirstBookPage()))) {
-                lastKnownLocator = target.locator
-            }
-            isPagerInitialized = true
+            val head = bookPaginator?.getLocatorForPage(currentSpreadFirstBookPage())
+            if (!layoutSession.finishRestore(target, head, bookPosition)) return@LaunchedEffect
             Timber.tag(EpubSpreadBlinkTag).d(
                 "open_veil_off spread=${paginatedPagerState.currentPage} spreadCount=${paginatedPagerState.pageCount} twoPage=$isTwoPageSpread"
             )
@@ -2071,7 +2028,7 @@ internal fun EpubReaderHost(
             when {
                 position == null -> Timber.w("No location available on reader exit")
                 position.percent == null -> saveResolvedLocatorPosition(position.locator, null)
-                else -> emitReadingPosition(position.locator, null, position.percent)
+                else -> bookPosition.emit(layoutSession, position.locator, null, position.percent)
             }
         }
     }
@@ -2499,7 +2456,7 @@ internal fun EpubReaderHost(
         currentChapterIndexState = currentChapterIndexState,
         highlightPalette = highlightPalette,
         currentRenderModeState = currentRenderModeState,
-        isPagerInitializedState = isPagerInitializedState,
+        layoutSession = layoutSession,
         lastKnownLocatorState = lastKnownLocatorState,
         nativeVerticalCurrentPageState = nativeVerticalCurrentPageState,
         nativeVerticalLocationState = nativeVerticalLocationState,
@@ -2507,7 +2464,6 @@ internal fun EpubReaderHost(
         nativeVerticalTotalPagesState = nativeVerticalTotalPagesState,
         paginatedExplicitNavigationAnchorState = paginatedExplicitNavigationAnchorState,
         paginatedExplicitNavigationEpochState = paginatedExplicitNavigationEpochState,
-        paginatorState = paginatorState,
         showBarsState = showBarsState,
     )
 
@@ -2577,7 +2533,6 @@ internal fun EpubReaderHost(
                 Modifier.background(effectiveBg).then(activeTextureModifier), overviewCaption)
         }
         renderState.EpubReaderRenderSurfaces(
-            landing = landing,
             activeTextureAlpha = activeTextureAlpha,
             activeTextureId = activeTextureId,
             bookId = bookId,
@@ -3315,11 +3270,9 @@ internal fun EpubReaderHost(
                                     val chapter = currentChapterIndex
                                     val locator = verticalScrollRequests.nativeEntry?.position
                                         ?: currentNativeVerticalLocator() ?: lastKnownLocator
-                                    landing.leave(locator)
+                                    layoutSession.leave(locator, enteringPager = true)
                                     lastKnownLocator = locator
                                     navigation.chapterToLoadOnSwitch = locator?.chapterIndex ?: chapter
-                                    paginator = null
-                                    isPagerInitialized = false
                                     currentRenderMode = RenderMode.PAGINATED
                                     onRenderModeChange(RenderMode.PAGINATED)
                                 }
@@ -3333,7 +3286,7 @@ internal fun EpubReaderHost(
                                     lastKnownLocator = verticalScrollRequests.prepareNativeEntry(
                                         chapter, position, lastKnownLocator
                                     )
-                                    landing.leave(lastKnownLocator)
+                                    layoutSession.leave(lastKnownLocator)
                                     scrollSession.stop()
                                     currentRenderMode = RenderMode.VERTICAL_SCROLL
                                     onRenderModeChange(RenderMode.VERTICAL_SCROLL)
