@@ -693,6 +693,47 @@ class MainViewModelTest {
     }
 
     @Test
+    fun repeatedReaderOpensReachTheParserWithoutANavigationCollector() = runTest(testDispatcher) {
+        val row = recentFile("repeated")
+        val path = requireNotNull(row.uriString)
+        val uri = mockUri(path)
+        val resolver = mockk<ContentResolver>()
+        every { mockApplication.contentResolver } returns resolver
+        every { resolver.query(uri, null, null, null, null) } returns null
+        mockkStatic(Uri::class)
+        every { Uri.parse(path) } returns uri
+        coEvery { anyConstructed<RecentFilesRepository>().getFileByBookId(row.bookId) } returns row
+        coEvery { anyConstructed<RecentFilesRepository>().getFileForReading(row.bookId) } returns null
+        mockkConstructor(ReflowBookOpener::class)
+        // Stop at parsing, before any real file or metadata writes.
+        var attempts = 0
+        coEvery { anyConstructed<ReflowBookOpener>().open(FileType.EPUB, row.bookId, any(), uri) } answers {
+            attempts++
+            throw java.io.IOException("Synthetic unreadable EPUB")
+        }
+        val reader = TestMainViewModel(mockApplication)
+        try {
+            // The old unconsumed channel suspended open 65 before reaching the parser.
+            repeat(70) {
+                reader.openTtsNotificationTarget(row.bookId, null, null, null, null)
+                runCurrent()
+                assertEquals(it + 1, attempts)
+            }
+        } finally {
+            reader.clearForTest()
+        }
+    }
+
+    @Test
+    fun startupAndReaderCloseLeaveTheOldReviewCounterUntouched() = runTest(testDispatcher) {
+        viewModel.clearSelectedFile()
+        runCurrent()
+        verify(exactly = 0) { mockPrefs.getInt("app_open_count", any()) }
+        verify(exactly = 0) { mockEditor.putInt("app_open_count", any()) }
+        verify(exactly = 0) { mockEditor.remove("app_open_count") }
+    }
+
+    @Test
     fun `temporary external pdf opens directly without importing or adding to library`() = runTest(testDispatcher) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}

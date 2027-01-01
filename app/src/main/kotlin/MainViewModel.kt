@@ -121,7 +121,6 @@ import io.github.fpqc.doxa.shared.withSyncedFolderLocalSync
 import io.github.fpqc.doxa.shared.AppAction as SharedAppAction
 import io.github.fpqc.doxa.shared.LibraryAction as SharedLibraryAction
 import io.github.fpqc.doxa.shared.LibraryTagPolicy
-import io.github.fpqc.doxa.shared.NavigationEvent
 import io.github.fpqc.doxa.shared.reduce
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -203,9 +202,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
     private val importMutex = Mutex()
     private val epubRecoveryMutex = Mutex()
-    private val _navigationEvent = Channel<NavigationEvent>(Channel.BUFFERED)
-    @Suppress("unused")
-    val navigationEvent = _navigationEvent.receiveAsFlow()
     private val _temporaryExternalOpenFinished = Channel<Unit>(Channel.BUFFERED)
     val temporaryExternalOpenFinished = _temporaryExternalOpenFinished.receiveAsFlow()
     private var bannerDismissJob: Job? = null
@@ -511,7 +507,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     if (!lookup.isCurrent()) return@launch
                     // openBook checks the latest tab setting, clears the old book
                     // and persists the new session only after its row has loaded.
-                    openBook(uri, bookId, item.type, item.displayName, suppressNavigation = true)
+                    openBook(uri, bookId, item.type, item.displayName)
                 }
             }
         }
@@ -974,10 +970,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private val _reviewRequestEvent = Channel<Unit>(Channel.BUFFERED)
-    val reviewRequestEvent = _reviewRequestEvent.receiveAsFlow()
-    private var hasRequestedReviewInThisSession = false
-
     suspend fun loadPageLayout(bookId: String, totalPdfPages: Int): List<VirtualPage> {
         return pageLayoutRepository.loadLayout(bookId, totalPdfPages)
     }
@@ -1171,8 +1163,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 prefs.edit { putBoolean(KEY_DEFAULT_TAGS_SEEDED, true) }
             }
         }
-        val currentOpenCount = prefs.getInt(KEY_APP_OPEN_COUNT, 0)
-        prefs.edit { putInt(KEY_APP_OPEN_COUNT, currentOpenCount + 1) }
 
         viewModelScope.launch {
             _internalState
@@ -1945,14 +1935,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     open fun clearSelectedFile() {
         Timber.i("clearSelectedFile called.")
-
-        val appOpenCount = prefs.getInt(KEY_APP_OPEN_COUNT, 0)
-        if (!hasRequestedReviewInThisSession && appOpenCount >= 3) {
-            viewModelScope.launch {
-                _reviewRequestEvent.send(Unit)
-                hasRequestedReviewInThisSession = true
-            }
-        }
 
         val closingBookId = _internalState.value.selectedBookId
         val closingUri = _internalState.value.run { selectedPdfUri ?: selectedEpubUri }
@@ -3300,11 +3282,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     isRecent = true,
                     sourceFolderUri = null
                 )
-
-                if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
-                Timber.tag("FileSwitch").d("PDF state updated, emitting navigation event")
-                _navigationEvent.send(NavigationEvent("pdf_viewer", bookId, uri.toString()))
-
             } else if (type in EPUB_READER_FILE_TYPES) {
                 try {
                     val epubBook = reflowOpener.open(type, bookId, effectiveItem.displayName, uri)
@@ -3338,10 +3315,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         isRecent = true,
                         sourceFolderUri = null
                     )
-
-                    if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
-                    Timber.tag("FileSwitch").d("EPUB state updated, emitting navigation event")
-                    _navigationEvent.send(NavigationEvent("epub_reader", bookId, uri.toString()))
                 } catch (cancel: CancellationException) {
                     throw cancel
                 } catch (e: Exception) {
@@ -3478,7 +3451,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         bookId: String,
         type: FileType,
         originalDisplayName: String? = null,
-        suppressNavigation: Boolean = false,
         bundleResult: CalibreBundleResult? = null,
         initialPageOverride: Int? = null,
         isInitialPageExplicit: Boolean = false,
@@ -3492,7 +3464,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         // before passing the URI to reader state, diagnostics or recent-file writes.
         if (uri.scheme == "opds-pse" && uri.isHierarchical && uri.getQueryParameter("url") != null) {
             prepareStream({ vault, dao -> vault.upgrade(dao, bookId, uri) }) { secured ->
-                openBook(secured, bookId, type, originalDisplayName, suppressNavigation, bundleResult,
+                openBook(secured, bookId, type, originalDisplayName, bundleResult,
                     initialPageOverride, isInitialPageExplicit, initialLocatorOverride, initialCfiOverride,
                     preserveTtsOnOpen, persistToLibrary, librarySearchDeepLink)
             }
@@ -3594,14 +3566,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                         bundleResult = bundleResult
                     )
                 }
-
-                if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
-                if (!suppressNavigation) {
-                    Timber.tag("FileSwitch").d("PDF state updated, emitting navigation event")
-                    _navigationEvent.send(NavigationEvent("pdf_viewer", bookId, uri.toString()))
-                } else {
-                    Timber.tag("FileSwitch").d("PDF state updated, suppressing navigation event for smooth transition")
-                }
             } else if (type in EPUB_READER_FILE_TYPES) {
                 val recentItem = bookStore.getFileForReading(bookId)
                 if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
@@ -3630,11 +3594,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 ReaderPerfLog.d("FileOpen ready bookId=$bookId type=$type elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
                 if (persistToLibrary) {
                     persistReaderSession(bookId, type)
-                }
-
-                if (!suppressNavigation) {
-                    Timber.tag("FileSwitch").d("EPUB state updated, emitting navigation event")
-                    _navigationEvent.send(NavigationEvent("epub_reader", bookId, uri.toString()))
                 }
 
                 if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
@@ -4466,7 +4425,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     fun deleteCustomAppTheme(themeId: String) = changeAppearance(SharedAppAction.CustomAppThemeDeleted(themeId))
 
     companion object {
-        private const val KEY_APP_OPEN_COUNT = "app_open_count"
         internal const val KEY_SYNCED_FOLDER_URI = "synced_folder_uri"
         internal const val KEY_LAST_FOLDER_SCAN_TIME = "last_folder_scan_time"
         internal const val KEY_PINNED_HOME = "pinned_home_books"
