@@ -185,7 +185,7 @@ except (IndexError, ValueError, struct.error) as error:
     fail([f"could not parse {class_path}: {error}"])
 
 source = SOURCE.read_text(encoding="utf-8")
-state_start = source.find("private class PdfViewerSurfaceState {")
+state_start = source.find("private class PdfViewerSurfaceState(scope: CoroutineScope) {")
 state_end = source.find("private class PdfViewerMutableValue", state_start)
 if state_start < 0 or state_end < 0:
     fail(["could not locate PdfViewerSurfaceState boundaries"])
@@ -205,6 +205,14 @@ chrome_start = source.find(
 if viewport_start < 0 or chrome_start < 0:
     fail(["could not locate document/chrome composable boundaries"])
 viewport_source = source[viewport_start:chrome_start]
+# Pagination deliberately blocks a turn while scrubbing. Vertical drag and
+# status clearance depend on bar visibility. Allow only these existing reads.
+for allowed_read in (
+    "!surfaceState.pdfSliderChromeVisible &&",
+    "slider=${surfaceState.pdfSliderChromeVisible}",
+    "val verticalShowBars by surfaceState.showBars",
+):
+    viewport_source = viewport_source.replace(allowed_read, "", 1)
 for toolbar_name in (
     "showBars",
     "showStandardBars",
@@ -232,7 +240,11 @@ entry_names = (
     "PdfViewerChromeMusicianAndIndicators",
     "PdfViewerChromeNavigation",
     "PdfViewerChromeBottomAndEditing",
-    "PdfViewerChromeTts",
+    "PdfSpeechReturn",
+    "PdfZoomIndicator",
+    "PdfTextDockLayer",
+    "PdfSpeechOverlay",
+    "PdfAutoScrollOverlay",
     "PdfViewerPaginationPage",
     "PdfViewerReaderSurface",
 )
@@ -250,7 +262,7 @@ for name in entry_names:
 lambda_methods = [
     method
     for method in methods
-    if method.name.startswith("PdfViewer") and "$lambda$" in method.name
+    if method.name.startswith(("PdfViewer", *entry_names)) and "$lambda$" in method.name
 ]
 for method in lambda_methods:
     slots = descriptor_parameter_slots(method.descriptor)

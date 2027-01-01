@@ -247,6 +247,7 @@ import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
 import io.github.fpqc.doxa.cardTitle
 import io.github.fpqc.doxa.epubreader.AutoScrollControls
+import io.github.fpqc.doxa.epubreader.EpubAutoScrollSession
 import io.github.fpqc.doxa.epubreader.DictionarySettingsDialog
 import io.github.fpqc.doxa.epubreader.ExternalDictionaryHelper
 import io.github.fpqc.doxa.epubreader.SystemUiMode
@@ -555,7 +556,7 @@ fun PdfViewerScreen(
     val toolSettings by annotationSettingsRepo.settings.collectAsStateWithLifecycle()
     val ttsController = ttsControllerOverride ?: rememberTtsController()
     val ttsState by ttsController.ttsState.readerPlayback()
-    val surfaceState = remember { PdfViewerSurfaceState() }
+    val surfaceState = remember(coroutineScope) { PdfViewerSurfaceState(coroutineScope) }
     val documentSetup = remember(
         uiState,
         pdfUri,
@@ -868,8 +869,6 @@ private fun PdfViewerScreenContent(
     val bookId = surfaceState.bookId
     val view = surfaceState.view
     var initialScrollDone by surfaceState.initialScrollDone
-    var isAutoScrollModeActive by surfaceState.isAutoScrollModeActive
-    var isAutoScrollPlaying by surfaceState.isAutoScrollPlaying
     var isMusicianMode by surfaceState.isMusicianMode
     val isTtsPlaybackForThisPane = surfaceState.isTtsPlaybackForThisPane
     var currentTtsMode by surfaceState.currentTtsMode
@@ -1768,9 +1767,9 @@ private fun PdfViewerScreenContent(
     val onSingleTapStable = remember {
         tap@{
             if (surfaceState.selectionDismissal.dismiss()) return@tap
-            if (isAutoScrollModeActive) {
-                isAutoScrollPlaying = !isAutoScrollPlaying
-                Timber.d("PDF Auto-scroll toggled via tap: $isAutoScrollPlaying")
+            if (surfaceState.autoScroll.active) {
+                surfaceState.autoScroll.toggle()
+                Timber.d("PDF Auto-scroll toggled via tap: ${surfaceState.autoScroll.playing}")
             }
 
             if (selectedTextBoxId != null) {
@@ -1780,7 +1779,7 @@ private fun PdfViewerScreenContent(
                 }
                 selectedTextBoxId = null
             } else {
-                if (!(isMusicianMode && isAutoScrollModeActive))  {
+                if (!(isMusicianMode && surfaceState.autoScroll.active))  {
                     val showBarsBeforeTap = showBars
                     showBars = !showBars
                     Timber.tag("PdfToolbarTrace").d(
@@ -3521,7 +3520,7 @@ private fun PdfViewerScreenContent(
             MobilePdfReaderBackState(
                 passwordPromptVisible = showPasswordDialog,
                 visualOptionsVisible = showVisualOptionsSheet,
-                autoScrollActive = isAutoScrollModeActive,
+                autoScrollActive = surfaceState.autoScroll.active,
                 drawerOpen = drawerState.isOpen,
                 richTextEditing = isEditMode,
                 aiHubVisible = showAiHubSheet,
@@ -3540,8 +3539,7 @@ private fun PdfViewerScreenContent(
             MobilePdfReaderBackAction.EXIT_PASSWORD_PROMPT -> onNavigateBack()
             MobilePdfReaderBackAction.CLOSE_VISUAL_OPTIONS -> showVisualOptionsSheet = false
             MobilePdfReaderBackAction.STOP_AUTO_SCROLL -> {
-                isAutoScrollModeActive = false
-                isAutoScrollPlaying = false
+                surfaceState.autoScroll.stop()
                 showBars = true
             }
             MobilePdfReaderBackAction.CLOSE_DRAWER -> coroutineScope.launch { drawerState.close() }
@@ -4805,10 +4803,6 @@ private fun PdfViewerDocumentSetup(
         )
     }
 
-    var isAutoScrollModeActive by remember { mutableStateOf(false) }
-    var isAutoScrollPlaying by remember { mutableStateOf(false) }
-    var isAutoScrollTempPaused by remember { mutableStateOf(false) }
-    val autoScrollResumeJob = remember { mutableStateOf<Job?>(null) }
     var isAutoScrollCollapsed by remember { mutableStateOf(false) }
     var ttsOverlaySize by remember(context) { mutableStateOf(loadReaderTtsOverlaySize(context)) }
 
@@ -4845,26 +4839,6 @@ private fun PdfViewerDocumentSetup(
     var selectedDictPackage by remember { mutableStateOf(loadExternalDictPackage(context)) }
     var selectedTranslatePackage by remember { mutableStateOf(loadExternalTranslatePackage(context)) }
     var selectedSearchPackage by remember { mutableStateOf(loadExternalSearchPackage(context)) }
-
-    fun triggerAutoScrollTempPause(durationMs: Long) {
-        if (!isAutoScrollModeActive || !isAutoScrollPlaying) return
-        autoScrollResumeJob.value?.cancel()
-        isAutoScrollTempPaused = true
-        autoScrollResumeJob.value = coroutineScope.launch {
-            delay(durationMs)
-            if (isActive && isAutoScrollModeActive && isAutoScrollPlaying) {
-                isAutoScrollTempPaused = false
-            }
-        }
-    }
-
-    val onAutoScrollInteraction = remember {
-        {
-            if (isAutoScrollPlaying) {
-                triggerAutoScrollTempPause(300L)
-            }
-        }
-    }
 
     var paginationDraggingBoxId by remember { mutableStateOf<String?>(null) }
 
@@ -5532,10 +5506,6 @@ private fun PdfViewerDocumentSetup(
     surfaceState.initialScrollDone = pdfViewerMutableValue({ initialScrollDone }, { initialScrollDone = it })
     surfaceState.reflowBookId = reflowBookId
     surfaceState.hasReflowFile = hasReflowFile
-    surfaceState.isAutoScrollModeActive = pdfViewerMutableValue({ isAutoScrollModeActive }, { isAutoScrollModeActive = it })
-    surfaceState.isAutoScrollPlaying = pdfViewerMutableValue({ isAutoScrollPlaying }, { isAutoScrollPlaying = it })
-    surfaceState.isAutoScrollTempPaused = pdfViewerMutableValue({ isAutoScrollTempPaused }, { isAutoScrollTempPaused = it })
-    surfaceState.autoScrollResumeJob = autoScrollResumeJob
     surfaceState.isAutoScrollCollapsed = pdfViewerMutableValue({ isAutoScrollCollapsed }, { isAutoScrollCollapsed = it })
     surfaceState.ttsOverlaySize = pdfViewerMutableValue({ ttsOverlaySize }, { ttsOverlaySize = it })
     surfaceState.isMusicianMode = pdfViewerMutableValue({ isMusicianMode }, { isMusicianMode = it })
@@ -5554,8 +5524,6 @@ private fun PdfViewerDocumentSetup(
     surfaceState.selectedDictPackage = pdfViewerMutableValue({ selectedDictPackage }, { selectedDictPackage = it })
     surfaceState.selectedTranslatePackage = pdfViewerMutableValue({ selectedTranslatePackage }, { selectedTranslatePackage = it })
     surfaceState.selectedSearchPackage = pdfViewerMutableValue({ selectedSearchPackage }, { selectedSearchPackage = it })
-    surfaceState.triggerAutoScrollTempPause = { durationMs -> triggerAutoScrollTempPause(durationMs) }
-    surfaceState.onAutoScrollInteraction = onAutoScrollInteraction
     surfaceState.paginationDraggingBoxId = pdfViewerMutableValue({ paginationDraggingBoxId }, { paginationDraggingBoxId = it })
     surfaceState.showBanner = PdfViewerBanner { message, isError, isPersistent -> showBanner(message, isError, isPersistent) }
     surfaceState.showZoomIndicator = pdfViewerMutableValue({ showZoomIndicator }, { showZoomIndicator = it })
@@ -5726,7 +5694,8 @@ internal class PdfViewerTextBoxSurfaceState {
  * ownership semantics.
  */
 @Stable
-private class PdfViewerSurfaceState {
+private class PdfViewerSurfaceState(scope: CoroutineScope) {
+    val autoScroll = EpubAutoScrollSession(scope)
     val pageScrub = PdfPageScrub()
     var richTextController: RichTextController? = null
     val selectedTool: androidx.compose.runtime.MutableState<InkType> = mutableStateOf(InkType.PEN)
@@ -5881,7 +5850,6 @@ private class PdfViewerSurfaceState {
     val zoomResets = PdfZoomResets()
     lateinit var lockedState: PdfViewerMutableValue<Triple<Float, Float, Float>?>
     lateinit var isStylusOnlyMode: PdfViewerMutableValue<Boolean>
-    lateinit var isAutoScrollPlaying: PdfViewerMutableValue<Boolean>
     lateinit var isBubbleZoomModeActive: PdfViewerMutableValue<Boolean>
     lateinit var useOnlineDictionary: PdfViewerMutableValue<Boolean>
     lateinit var clickedLinkUrl: PdfViewerMutableValue<String?>
@@ -5903,13 +5871,9 @@ private class PdfViewerSurfaceState {
     lateinit var onLinkClickedStable: (String) -> Unit
     lateinit var onInternalLinkNavStable: (Int) -> Unit
     lateinit var onBookmarkClickStable: (Int) -> Unit
-    lateinit var onAutoScrollInteraction: () -> Unit
     lateinit var visibleUserHighlights: List<PdfUserHighlight>
-    lateinit var isAutoScrollTempPaused: PdfViewerMutableValue<Boolean>
     lateinit var autoScrollSpeed: PdfViewerMutableValue<Float>
     lateinit var isMusicianMode: PdfViewerMutableValue<Boolean>
-    lateinit var isAutoScrollModeActive: PdfViewerMutableValue<Boolean>
-    lateinit var autoScrollResumeJob: androidx.compose.runtime.MutableState<Job?>
     var bubbleZoomDownloadProgress: Float? = null
     lateinit var systemUiMode: PdfViewerMutableValue<SystemUiMode>
     var navBarHeight: androidx.compose.runtime.MutableState<Int> = mutableStateOf(0)
@@ -5991,7 +5955,6 @@ private class PdfViewerSurfaceState {
     lateinit var updateMinSpeed: (Float) -> Unit
     lateinit var updateMaxSpeed: (Float) -> Unit
     lateinit var onToggleAutoScrollMode: (Boolean) -> Unit
-    lateinit var triggerAutoScrollTempPause: (Long) -> Unit
     lateinit var paginationDisplayPageForPagerPage: (Int) -> Int
     lateinit var scrollPaginationToDisplayPage: PdfViewerSuspendPageAction
     lateinit var animatePaginationToDisplayPage: PdfViewerSuspendPageAction
@@ -6276,7 +6239,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     var showPageNumberOverlay by surfaceState.showPageNumberOverlay
     var lockedState by surfaceState.lockedState
     var isStylusOnlyMode by surfaceState.isStylusOnlyMode
-    var isAutoScrollPlaying by surfaceState.isAutoScrollPlaying
     var isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
     val undoStack = surfaceState.undoStack
     val redoStack = surfaceState.redoStack
@@ -6291,9 +6253,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val onInternalLinkNavStable = surfaceState.onInternalLinkNavStable
     val onBookmarkClickStable = surfaceState.onBookmarkClickStable
     val visibleTextBoxes = textBoxSurfaceData.all
-    val onAutoScrollInteraction = surfaceState.onAutoScrollInteraction
     val visibleUserHighlights = surfaceState.visibleUserHighlights
-    var isAutoScrollTempPaused by surfaceState.isAutoScrollTempPaused
     var autoScrollSpeed by surfaceState.autoScrollSpeed
     val onSingleTapStable = surfaceState.onSingleTapStable
     val paginationDisplayPageForPagerPage = surfaceState.paginationDisplayPageForPagerPage
@@ -7055,10 +7015,10 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                         textBoxes[idx] = oldBox.copy(identity = oldBox.identity.afterEdit(), pageIndex = newPageIndex, relativeBounds = newBounds)
                                     }
                                 },
-                                isAutoScrollPlaying = isAutoScrollPlaying,
-                                isAutoScrollTempPaused = isAutoScrollTempPaused,
+                                isAutoScrollPlaying = surfaceState.autoScroll.playing,
+                                isAutoScrollTempPaused = surfaceState.autoScroll.temporarilyPaused,
                                 autoScrollSpeed = autoScrollSpeed * 0.5f,
-                                onInteractionListener = onAutoScrollInteraction,
+                                onInteractionListener = { surfaceState.autoScroll.pauseTemporarily(300L) },
                                 lockedState = lockedState,
                                 showPageGap = showVerticalPageGap,
                                 showPageNumberOverlay = showPageNumberOverlay,
@@ -7154,13 +7114,11 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val coroutineScope = surfaceState.coroutineScope
         var totalPages by surfaceState.totalPages
         var isMusicianMode by surfaceState.isMusicianMode
-        var isAutoScrollModeActive by surfaceState.isAutoScrollModeActive
         val bubbleZoomDownloadProgress = surfaceState.bubbleZoomDownloadProgress
-        val triggerAutoScrollTempPause = surfaceState.triggerAutoScrollTempPause
     val boxMaxWidthFloat = constraints.maxWidth.toFloat()
     val boxMaxHeightFloat = constraints.maxHeight.toFloat()
 
-    if (isMusicianMode && isAutoScrollModeActive) {
+    if (isMusicianMode && surfaceState.autoScroll.active) {
         @Suppress("UnusedVariable", "Unused") val density = LocalDensity.current
 
         var leftPulseTrigger by remember { mutableLongStateOf(0L) }
@@ -7207,7 +7165,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                         leftHoldProgress = 0f
                                         isLongPress = true
                                         leftPulseTrigger = System.currentTimeMillis()
-                                        triggerAutoScrollTempPause(1000L)
+                                        surfaceState.autoScroll.pauseTemporarily(1000L)
 
                                         coroutineScope.launch {
                                             verticalReaderState.scrollToTop()
@@ -7227,7 +7185,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                 up.consume()
                                 Timber.tag("MusicianMode").d("Left region tapped")
                                 leftPulseTrigger = System.currentTimeMillis()
-                                triggerAutoScrollTempPause(600L)
+                                surfaceState.autoScroll.pauseTemporarily(600L)
                                 coroutineScope.launch {
                                     verticalReaderState.scrollBy(-scrollAmount)
                                 }
@@ -7274,7 +7232,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                         rightHoldProgress = 0f
                                         isLongPress = true
                                         rightPulseTrigger = System.currentTimeMillis()
-                                        triggerAutoScrollTempPause(1000L)
+                                        surfaceState.autoScroll.pauseTemporarily(1000L)
 
                                         coroutineScope.launch {
                                             verticalReaderState.scrollToBottom()
@@ -7294,7 +7252,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                 up.consume()
                                 Timber.tag("MusicianMode").d("Right region tapped")
                                 rightPulseTrigger = System.currentTimeMillis()
-                                triggerAutoScrollTempPause(600L)
+                                surfaceState.autoScroll.pauseTemporarily(600L)
                                 coroutineScope.launch {
                                     verticalReaderState.scrollBy(scrollAmount)
                                 }
@@ -7445,11 +7403,9 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         var virtualPages by surfaceState.virtualPages
         var searchHighlightMode by surfaceState.searchHighlightMode
         var showAllTextHighlights by surfaceState.showAllTextHighlights
-        var isAutoScrollPlaying by surfaceState.isAutoScrollPlaying
         val undoStack = surfaceState.undoStack
         val redoStack = surfaceState.redoStack
         var isMusicianMode by surfaceState.isMusicianMode
-        var isAutoScrollModeActive by surfaceState.isAutoScrollModeActive
         var systemUiMode by surfaceState.systemUiMode
         val navBarHeight = surfaceState.navBarHeight.value
         val pageScrub = surfaceState.pageScrub
@@ -7877,8 +7833,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         },
         onStartAutoScroll = {
             if (ownsPaneGlobals) {
-                isAutoScrollModeActive = true
-                isAutoScrollPlaying = true
+                surfaceState.autoScroll.start()
                 showBars = !isMusicianMode
             }
         },
@@ -9623,12 +9578,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAutoSc
     val context = surfaceState.context
     val verticalReaderState = surfaceState.verticalReaderState
     val coroutineScope = surfaceState.coroutineScope
-    var isAutoScrollPlaying by surfaceState.isAutoScrollPlaying
-    var isAutoScrollTempPaused by surfaceState.isAutoScrollTempPaused
     var autoScrollSpeed by surfaceState.autoScrollSpeed
     var isMusicianMode by surfaceState.isMusicianMode
-    var isAutoScrollModeActive by surfaceState.isAutoScrollModeActive
-    val autoScrollResumeJob = surfaceState.autoScrollResumeJob
     var showBars by surfaceState.showBars
     var isAutoScrollCollapsed by surfaceState.isAutoScrollCollapsed
     var autoScrollMinSpeed by surfaceState.autoScrollMinSpeed
@@ -9639,9 +9590,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAutoSc
     val updateMinSpeed = surfaceState.updateMinSpeed
     val updateMaxSpeed = surfaceState.updateMaxSpeed
     val onToggleAutoScrollMode = surfaceState.onToggleAutoScrollMode
-    val triggerAutoScrollTempPause = surfaceState.triggerAutoScrollTempPause
-
-    val isAutoScrollControlsVisible = isAutoScrollModeActive
 
     val alignmentBias by animateFloatAsState(
         targetValue = if (isAutoScrollCollapsed) 1f else 0f,
@@ -9649,7 +9597,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAutoSc
     )
 
     AnimatedVisibility(
-        visible = isAutoScrollControlsVisible,
+        visible = surfaceState.autoScroll.active,
         enter = pdfPlaybackEnter,
         exit = pdfPlaybackExit,
         modifier = Modifier
@@ -9658,18 +9606,9 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAutoSc
             .padding(horizontal = 16.dp)
     ) {
         AutoScrollControls(
-            isPlaying = isAutoScrollPlaying,
-            isTempPaused = isAutoScrollTempPaused,
-            onPlayPauseToggle = {
-                if (isAutoScrollPlaying) {
-                    isAutoScrollPlaying = false
-                    isAutoScrollTempPaused = false
-                    autoScrollResumeJob.value?.cancel()
-                } else {
-                    isAutoScrollPlaying = true
-                    isAutoScrollTempPaused = false
-                }
-            },
+            isPlaying = surfaceState.autoScroll.playing,
+            isTempPaused = surfaceState.autoScroll.temporarilyPaused,
+            onPlayPauseToggle = surfaceState.autoScroll::toggle,
             speed = autoScrollSpeed,
             minSpeed = autoScrollMinSpeed,
             maxSpeed = autoScrollMaxSpeed,
@@ -9707,8 +9646,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAutoSc
                 }
             },
             onClose = {
-                isAutoScrollModeActive = false
-                isAutoScrollPlaying = false
+                surfaceState.autoScroll.stop()
                 showBars = true
             },
             isCollapsed = isAutoScrollCollapsed,
@@ -9731,9 +9669,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAutoSc
             isLocalMode = isAutoScrollLocal,
             onLocalModeToggle = onToggleAutoScrollMode,
             onScrollToTop = {
-                if (isAutoScrollPlaying) {
-                    triggerAutoScrollTempPause(1000L)
-                }
+                surfaceState.autoScroll.pauseTemporarily(1000L)
                 coroutineScope.launch {
                     verticalReaderState.scrollToTop()
                 }
@@ -9851,7 +9787,6 @@ private fun PdfViewerPaginationPage(
     var showPageNumberOverlay by surfaceState.showPageNumberOverlay
     var lockedState by surfaceState.lockedState
     var isStylusOnlyMode by surfaceState.isStylusOnlyMode
-    var isAutoScrollPlaying by surfaceState.isAutoScrollPlaying
     var isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
     var clickedLinkUrl by surfaceState.clickedLinkUrl
     val undoStack = surfaceState.undoStack
@@ -10815,7 +10750,7 @@ private fun PdfViewerPaginationPage(
         richTextController = richTextController,
         isStylusOnlyMode = isStylusOnlyMode,
         stylusButtonHovering = stylusButtonHovering,
-        isAutoScrollPlaying = isAutoScrollPlaying,
+        isAutoScrollPlaying = surfaceState.autoScroll.playing,
         isHighlighterSnapEnabled = isHighlighterSnapEnabled,
         isEditMode = isDrawingActive,
         textBoxes = visibleTextBoxesByPage[pageIndex].orEmpty(),

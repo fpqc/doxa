@@ -60,4 +60,19 @@ class EpubAutoScrollSessionTest {
         assertTrue(session.active)
         assertFalse(session.playing)
     }
+
+    @Test fun explicitStartReplacesTemporaryPauseAndItsDeadline() = runTest {
+        val session = EpubAutoScrollSession(this)
+        session.start()
+        session.pauseTemporarily(300)
+        advanceTimeBy(100)
+        session.start()
+        assertTrue(session.scrolling)
+        session.pauseTemporarily(600)
+        advanceTimeBy(201)
+        assertTrue(session.temporarilyPaused)
+        advanceTimeBy(399)
+        runCurrent()
+        assertTrue(session.scrolling)
+    }
 }
