@@ -26,6 +26,48 @@ class EpubSpeechBindingTest {
         ReaderSpeechRequests.interruptedBook = previousInterruption
     }
 
+    @Test fun legacyTitleOnlyAdoptsControlsWithoutRestoringAnIdentifiedHold() {
+        controls = true
+        binding.attach()
+        binding.detach()
+        state = state.copy(bookId = null, bookTitle = "Old", isPlaying = false, chapterIndex = 0)
+        controls = false
+        binding.attach()
+        assertEquals(SyncPhase.Inactive, controller.state.phase)
+        binding.reconcile(state, "Other")
+        assertEquals(SyncPhase.Inactive, controller.state.phase)
+        binding.reconcile(state, "Old")
+        assertEquals(SyncPhase.Paused, controller.state.phase)
+        assertEquals(listOf(SyncAction.Silence), actions)
+    }
+
+    @Test fun openingAndClosingOnceKeepsOneResumeAcrossObserverAndEffect() {
+        controls = true
+        binding.attach()
+        binding.attach()
+        binding.reconcile(state, "Title")
+        controls = false
+        binding.reconcile(state, "Title")
+        binding.reconcile(state, "Title")
+        assertEquals(listOf(SyncAction.Silence, SyncAction.Resume), actions)
+    }
+
+    @Test fun detachedCallbacksCannotRestartOrRetargetTheReader() {
+        binding.attach()
+        binding.detach()
+        val afterExit = controller.state
+        controls = true
+        binding.reconcile(state, "Book")
+        binding.pause()
+        binding.stop()
+        binding.interruption(true)
+        binding.ready(ReaderSpeechRequests.current())
+        assertFalse(binding.externalPlay())
+        assertFalse(binding.suppressPlayback)
+        assertEquals(afterExit, controller.state)
+        assertTrue(actions.isEmpty())
+    }
+
     @Test
     fun inactiveScreenDoesNotClaimTheSessionOrHandlePlay() {
         active = false

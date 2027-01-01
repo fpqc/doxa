@@ -124,7 +124,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.util.UnstableApi
@@ -1213,70 +1212,14 @@ internal fun EpubReaderHost(
         scrollSession.stop()
     }
 
-    fun applySync(event: SyncEvent) {
-        val actions = syncController.dispatch(event)
-        for (action in actions) when (action) {
-            SyncAction.Silence -> {
-                ReaderSpeechRequests.invalidate()
-                ttsController.syncTransport(bookId, play = false)
-            }
-            SyncAction.Resume -> ttsController.syncTransport(bookId, play = true)
-            SyncAction.ShowPlayHint -> Toast.makeText(context, R.string.tts_sync_play_hint, Toast.LENGTH_SHORT).show()
-            SyncAction.CloseControls -> enterSyncedReading()
-            is SyncAction.Load -> syncController.loadForReader(
-                action = action,
-                scope = scope,
-                startPage = ::startNativeSpeech,
-                startPassage = { passage ->
-                    startTtsFromSelectionPaginated(
-                        passage.cfi, passage.offset, passage.chapter, passage.wholeChunk, retarget = true,
-                    )
-                }
-            )
-        }
-    }
-
-    val latestApplySync by rememberSpeechCallback(::applySync)
-    val latestVisiblePosition by rememberSpeechCallback(::visibleSpeechPosition)
-    val latestReaderVisible by rememberSpeechCallback(::readerVisible)
-    DisposableEffect(syncLifecycle, bookId, syncSpeechOnTurn) {
-        val binding = EpubSpeechBinding(
-            bookId = bookId,
-            controller = syncController,
-            permission = permissionStart,
-            active = { syncSpeechOnTurn && latestReaderVisible() },
-            controlsVisible = ::controlsVisible,
-            position = { latestVisiblePosition() },
-            playback = { ttsController.ttsState.value },
-            send = { latestApplySync(it) },
+    val applySync = rememberEpubSyncCommands(
+        bookId, epubBook.title, syncController, permissionStart, speechFollow.syncState,
+        syncLifecycle, ttsController, speechState, ::readerVisible, ::controlsVisible,
+        ::visibleSpeechPosition, ::enterSyncedReading, ::startNativeSpeech,
+    ) { passage ->
+        startTtsFromSelectionPaginated(
+            passage.cfi, passage.offset, passage.chapter, passage.wholeChunk, retarget = true,
         )
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> binding.attach()
-                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> binding.detach()
-                else -> Unit
-            }
-        }
-        syncLifecycle.addObserver(observer)
-        binding.attach()
-        onDispose {
-            syncLifecycle.removeObserver(observer)
-            binding.detach()
-            if (syncSpeechOnTurn) syncController.dispatch(SyncEvent.Detach)
-            permissionStart.clear()
-        }
-    }
-
-    LaunchedEffect(controlsVisible(), syncSpeechOnTurn, bookId, ttsState.playbackSource, ttsState.bookId, ttsState.sessionEndedByStop) {
-        if (syncSpeechOnTurn && readerVisible()) {
-            if (isActiveReaderTtsForCurrentBook() && !ttsState.sessionEndedByStop && !ttsState.sessionFinished)
-                applySync(SyncEvent.Adopt(ttsState.isPlaying || ttsState.isLoading))
-            if (controlsVisible()) {
-                applySync(SyncEvent.Open(visibleSpeechPosition()))
-            } else {
-                if (readerVisible() && !controlsVisible()) applySync(SyncEvent.Close(visibleSpeechPosition()))
-            }
-        }
     }
 
     fun beginSpeechTurn(): Long {
@@ -2880,7 +2823,7 @@ internal fun EpubReaderHost(
                     floatingPageInfo, pageInfoBarHeight, epubSliderChromeVisible, markerInset,
                     narration, epubBook.mediaOverlays.narrator, speechReturn,
                     onSyncChange = changePageSync,
-                    applySync = ::applySync,
+                    applySync = applySync,
                     openSettings = { sheets.open(EpubSheet.Speech) },
                 )
 
