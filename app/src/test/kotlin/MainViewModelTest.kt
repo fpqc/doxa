@@ -1495,6 +1495,20 @@ class MainViewModelTest {
     }
 
     @Test
+    fun `appearance restores legacy dimming and prefers an explicit seed over dynamic color`() {
+        every { mockPrefs.getFloat("app_text_dim_factor", 1f) } returns 0.8f
+        every { mockPrefs.getFloat("app_text_dim_factor_dark", 0.8f) } returns 0.5f
+        every { mockPrefs.getBoolean("app_dynamic_color", false) } returns true
+        assertEquals(null, mockPrefs.readAppAppearance().seedColor)
+        every { mockPrefs.contains("app_seed_color") } returns true
+        every { mockPrefs.getInt("app_seed_color", 0) } returns Color.Red.toArgb()
+        val restored = mockPrefs.readAppAppearance()
+        assertEquals(Color.Red, restored.seedColor)
+        assertEquals(0.8f, restored.textDimFactorLight)
+        assertEquals(0.5f, restored.textDimFactorDark)
+    }
+
+    @Test
     fun `app appearance settings persist contrast brightness seed and custom themes`() = runTest(testDispatcher) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}

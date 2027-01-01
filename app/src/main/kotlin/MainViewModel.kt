@@ -36,7 +36,6 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.annotation.OptIn
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
@@ -135,7 +134,6 @@ import io.github.fpqc.doxa.shared.withSyncedFolder
 import io.github.fpqc.doxa.shared.withoutSyncedFolder
 import io.github.fpqc.doxa.shared.withSyncedFolderFileTypes
 import io.github.fpqc.doxa.shared.withSyncedFolderLocalSync
-import io.github.fpqc.doxa.shared.DoxaThemeSeed
 import io.github.fpqc.doxa.shared.AppAction as SharedAppAction
 import io.github.fpqc.doxa.shared.LibraryAction as SharedLibraryAction
 import io.github.fpqc.doxa.shared.LibraryTagPolicy
@@ -170,7 +168,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.ExperimentalSerializationApi
 import org.json.JSONArray
-import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
 import java.util.UUID
@@ -364,23 +361,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             useStrictFileFilter = prefs.getBoolean(KEY_USE_STRICT_FILE_FILTER, false),
             usePdfFileNameAsDisplayName = prefs.getBoolean(KEY_USE_PDF_FILE_NAME_AS_DISPLAY_NAME, false),
             isScreenCaptureProtectionEnabled = prefs.getBoolean(KEY_SCREEN_CAPTURE_PROTECTION, false),
-            appAppearance = AppAppearanceState(
-                themeMode = try {
-                    AppThemeMode.valueOf(prefs.getString(KEY_APP_THEME_MODE, AppThemeMode.SYSTEM.name) ?: AppThemeMode.SYSTEM.name)
-                } catch (_: Exception) { AppThemeMode.SYSTEM },
-                contrastOption = try {
-                    AppContrastOption.valueOf(prefs.getString(KEY_APP_CONTRAST_OPTION, AppContrastOption.STANDARD.name) ?: AppContrastOption.STANDARD.name)
-                } catch (_: Exception) { AppContrastOption.STANDARD },
-                textDimFactorLight = prefs.getFloat(KEY_APP_TEXT_DIM_FACTOR_LIGHT, prefs.getFloat(KEY_APP_TEXT_DIM_FACTOR, 1.0f)),
-                textDimFactorDark = prefs.getFloat(KEY_APP_TEXT_DIM_FACTOR_DARK, prefs.getFloat(KEY_APP_TEXT_DIM_FACTOR, 1.0f)),
-                seedColor = when {
-                    prefs.contains(KEY_APP_SEED_COLOR) -> androidx.compose.ui.graphics.Color(prefs.getInt(KEY_APP_SEED_COLOR, 0))
-                    prefs.getBoolean(KEY_APP_DYNAMIC_COLOR, false) -> null
-                    else -> DoxaThemeSeed
-                },
-                fontPreference = loadAppFontPreference(prefs),
-                customThemes = loadCustomAppThemes(prefs),
-            )
+            appAppearance = prefs.readAppAppearance(),
         )
     )
 
@@ -494,10 +475,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             libraryState = libraryState.reduce(SharedLibraryAction.SelectionCleared),
             contextualActionItems = emptySet(),
         )
-    }
-
-    private fun ReaderScreenState.withSharedAppAction(action: SharedAppAction): ReaderScreenState {
-        return copy(appAppearance = appAppearance.reduce(action))
     }
 
     fun setTabsEnabled(enabled: Boolean) {
@@ -5288,120 +5265,19 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         _internalState.update { it.copy(isScreenCaptureProtectionEnabled = enabled) }
     }
 
-    private fun loadCustomAppThemes(prefs: SharedPreferences): List<CustomAppTheme> {
-        val jsonString = prefs.getString(KEY_CUSTOM_APP_THEMES, "[]") ?: "[]"
-        val themes = mutableListOf<CustomAppTheme>()
-        try {
-            val jsonArray = JSONArray(jsonString)
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                themes.add(
-                    CustomAppTheme(
-                        id = obj.getString("id"),
-                        name = obj.getString("name"),
-                        seedColor = androidx.compose.ui.graphics.Color(obj.getInt("seedColor"))
-                    )
-                )
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to parse custom app themes")
-        }
-        return themes
+    private fun changeAppearance(action: SharedAppAction) {
+        val state = _internalState.updateAndGet { it.copy(appAppearance = it.appAppearance.reduce(action)) }
+        prefs.saveAppearanceChange(action, state.appAppearance)
     }
 
-    private fun loadAppFontPreference(prefs: SharedPreferences): AppFontPreference {
-        val kind = try {
-            AppFontPreferenceKind.valueOf(
-                prefs.getString(KEY_APP_FONT_KIND, AppFontPreferenceKind.SYSTEM.name)
-                    ?: AppFontPreferenceKind.SYSTEM.name
-            )
-        } catch (_: Exception) {
-            AppFontPreferenceKind.SYSTEM
-        }
-        return AppFontPreference(
-            kind = kind,
-            customFontId = prefs.getString(KEY_APP_FONT_CUSTOM_ID, null)
-        ).sanitized()
-    }
-
-    fun setAppFontPreference(preference: AppFontPreference) {
-        val sanitized = preference.sanitized()
-        _internalState.update { it.withSharedAppAction(SharedAppAction.AppFontPreferenceChanged(sanitized)) }
-        prefs.edit {
-            putString(KEY_APP_FONT_KIND, sanitized.kind.name)
-            if (sanitized.customFontId == null) {
-                remove(KEY_APP_FONT_CUSTOM_ID)
-            } else {
-                putString(KEY_APP_FONT_CUSTOM_ID, sanitized.customFontId)
-            }
-        }
-    }
-
-    fun setAppThemeMode(mode: AppThemeMode) {
-        _internalState.update { it.withSharedAppAction(SharedAppAction.AppThemeChanged(mode)) }
-        prefs.edit { putString(KEY_APP_THEME_MODE, mode.name) }
-    }
-
-    fun setAppContrastOption(option: AppContrastOption) {
-        _internalState.update { it.withSharedAppAction(SharedAppAction.AppContrastChanged(option)) }
-        prefs.edit { putString(KEY_APP_CONTRAST_OPTION, option.name) }
-    }
-
-    fun setAppTextDimFactorLight(factor: Float) {
-        _internalState.update { it.withSharedAppAction(SharedAppAction.AppTextDimFactorLightChanged(factor)) }
-        prefs.edit { putFloat(KEY_APP_TEXT_DIM_FACTOR_LIGHT, _internalState.value.appTextDimFactorLight) }
-    }
-
-    fun setAppTextDimFactorDark(factor: Float) {
-        _internalState.update { it.withSharedAppAction(SharedAppAction.AppTextDimFactorDarkChanged(factor)) }
-        prefs.edit { putFloat(KEY_APP_TEXT_DIM_FACTOR_DARK, _internalState.value.appTextDimFactorDark) }
-    }
-
-    fun setAppSeedColor(color: androidx.compose.ui.graphics.Color?) {
-        _internalState.update { it.withSharedAppAction(SharedAppAction.AppSeedColorChanged(color)) }
-        prefs.edit {
-            if (color == null) {
-                putBoolean(KEY_APP_DYNAMIC_COLOR, true)
-                remove(KEY_APP_SEED_COLOR)
-            } else {
-                putInt(KEY_APP_SEED_COLOR, (color).toArgb())
-            }
-        }
-    }
-
-    fun addCustomAppTheme(theme: CustomAppTheme) {
-        _internalState.update { it.withSharedAppAction(SharedAppAction.CustomAppThemeAdded(theme)) }
-        val current = _internalState.value.customAppThemes
-        saveCustomAppThemes(current)
-        prefs.edit { putInt(KEY_APP_SEED_COLOR, theme.seedColor.toArgb()) }
-    }
-
-    fun deleteCustomAppTheme(themeId: String) {
-        _internalState.update { it.withSharedAppAction(SharedAppAction.CustomAppThemeDeleted(themeId)) }
-        val current = _internalState.value.customAppThemes
-        saveCustomAppThemes(current)
-        prefs.edit {
-            val seed = _internalState.value.appSeedColor
-            if (seed == null) {
-                remove(KEY_APP_SEED_COLOR)
-            } else {
-                putInt(KEY_APP_SEED_COLOR, seed.toArgb())
-            }
-        }
-    }
-
-    private fun saveCustomAppThemes(themes: List<CustomAppTheme>) {
-        val jsonArray = JSONArray()
-        themes.forEach { theme ->
-            val obj = JSONObject().apply {
-                put("id", theme.id)
-                put("name", theme.name)
-                put("seedColor", (theme.seedColor).toArgb())
-            }
-            jsonArray.put(obj)
-        }
-        prefs.edit { putString(KEY_CUSTOM_APP_THEMES, jsonArray.toString()) }
-    }
+    fun setAppFontPreference(preference: AppFontPreference) = changeAppearance(SharedAppAction.AppFontPreferenceChanged(preference))
+    fun setAppThemeMode(mode: AppThemeMode) = changeAppearance(SharedAppAction.AppThemeChanged(mode))
+    fun setAppContrastOption(option: AppContrastOption) = changeAppearance(SharedAppAction.AppContrastChanged(option))
+    fun setAppTextDimFactorLight(factor: Float) = changeAppearance(SharedAppAction.AppTextDimFactorLightChanged(factor))
+    fun setAppTextDimFactorDark(factor: Float) = changeAppearance(SharedAppAction.AppTextDimFactorDarkChanged(factor))
+    fun setAppSeedColor(color: androidx.compose.ui.graphics.Color?) = changeAppearance(SharedAppAction.AppSeedColorChanged(color))
+    fun addCustomAppTheme(theme: CustomAppTheme) = changeAppearance(SharedAppAction.CustomAppThemeAdded(theme))
+    fun deleteCustomAppTheme(themeId: String) = changeAppearance(SharedAppAction.CustomAppThemeDeleted(themeId))
 
     suspend fun detectComicPanels(bitmap: Bitmap, context: Context) = comics.detectComicPanels(bitmap, context)
 
@@ -5437,16 +5313,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         private const val KEY_USE_PDF_FILE_NAME_AS_DISPLAY_NAME = "use_pdf_file_name_as_display_name"
         private const val KEY_PDF_SPLIT_WORKSPACE = "pdf_split_workspace"
         private const val KEY_SCREEN_CAPTURE_PROTECTION = "screen_capture_protection_enabled"
-        private const val KEY_APP_THEME_MODE = "app_theme_mode"
-        private const val KEY_APP_CONTRAST_OPTION = "app_contrast_option"
-        private const val KEY_APP_DYNAMIC_COLOR = "app_dynamic_color"
-        private const val KEY_APP_SEED_COLOR = "app_seed_color"
-        private const val KEY_APP_TEXT_DIM_FACTOR = "app_text_dim_factor"
-        private const val KEY_APP_TEXT_DIM_FACTOR_LIGHT = "app_text_dim_factor_light"
-        private const val KEY_APP_TEXT_DIM_FACTOR_DARK = "app_text_dim_factor_dark"
-        private const val KEY_APP_FONT_KIND = "app_font_kind"
-        private const val KEY_APP_FONT_CUSTOM_ID = "app_font_custom_id"
-        private const val KEY_CUSTOM_APP_THEMES = "custom_app_themes"
+
 
 
         /** Cache-dir prefix of an OPDS stream extraction; must match the creation sites. */
