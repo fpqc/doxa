@@ -56,7 +56,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -522,9 +521,10 @@ internal fun NativeVerticalReaderScreen(
                 manualSpeechScroll = false
             }
         }
-        val chapterLayoutMap = remember(paginator) { mutableStateMapOf<Int, LayoutCoordinates>() }
-        val flowItemLayoutMap = remember(paginator) { mutableStateMapOf<String, LayoutCoordinates>() }
         val flow = rememberVerticalChapters(book, paginator, listState)
+        val placement = remember(flow, selectionState) {
+            VerticalPlacement(flow, listState, blockLayoutMap) { rootWindowBounds }
+        }
         val scrollIndex = flow.scrollIndex
         val flowItems = scrollIndex.items
         val searchStartChapter = remember(searchJump) {
@@ -544,88 +544,7 @@ internal fun NativeVerticalReaderScreen(
                             it.intersects(ttsHighlightInfo.blockCfi, ttsHighlightInfo.startAbs, ttsHighlightInfo.length)
                     }) return true
             }
-            flow.ensurePlaceholders()
-            if (flow.chapters?.getOrNull(locator.chapterIndex)?.isLoaded != true) {
-                flow.loadChapter(locator.chapterIndex, reason = "locator")
-                withFrameNanos { }
-            }
-            val chapters = flow.chapters ?: return false
-            val currentFlowItems = flow.scrollIndex.itemsFor(chapters)
-            val targetIndex = findNativeVerticalFlowItemIndexForLocator(
-                items = currentFlowItems,
-                chapters = chapters,
-                locator = locator
-            ) ?: return false
-            // LazyColumn can reuse an attached layout for another block. Only
-            // trust cached coordinates while the target key is on screen.
-            val targetKey = currentFlowItems[targetIndex].key
-            val visible = listState.layoutInfo.visibleItemsInfo.any { it.key == targetKey }
-            val exactDelta = if (!visible) null else resolveNativeVerticalScrollDeltaForLocator(
-                rootWindowBounds = rootWindowBounds,
-                chapterLayoutMap = chapterLayoutMap,
-                targetItemKey = targetKey,
-                flowItemLayoutMap = flowItemLayoutMap,
-                blockLayoutMap = blockLayoutMap,
-                chapters = chapters,
-                locator = locator,
-                allowChapterFallback = false
-            )
-            if (exactDelta != null) {
-                val scrollDelta = if (keepVisible) {
-                    nativeVerticalCenteredScrollDelta(
-                        targetOffsetInViewport = exactDelta,
-                        viewportHeight = rootWindowBounds.height
-                    )
-                } else {
-                    exactDelta
-                }
-                if (abs(scrollDelta) > 1f) {
-                    if (animate) {
-                        listState.animateScrollBy(scrollDelta)
-                    } else {
-                        listState.scrollBy(scrollDelta)
-                    }
-                }
-                if (keepVisible || abs(exactDelta) > 1f) return true
-            }
-
-            if (animate) {
-                listState.animateScrollToItem(targetIndex)
-            } else {
-                listState.scrollToItem(targetIndex)
-            }
-            repeat(4) {
-                withFrameNanos { }
-                val refinedDelta = resolveNativeVerticalScrollDeltaForLocator(
-                    rootWindowBounds = rootWindowBounds,
-                    chapterLayoutMap = chapterLayoutMap,
-                    targetItemKey = targetKey,
-                    flowItemLayoutMap = flowItemLayoutMap,
-                    blockLayoutMap = blockLayoutMap,
-                    chapters = chapters,
-                    locator = locator,
-                    allowChapterFallback = false
-                )
-                if (refinedDelta != null) {
-                    val scrollDelta = if (keepVisible) {
-                        nativeVerticalCenteredScrollDelta(
-                            targetOffsetInViewport = refinedDelta,
-                            viewportHeight = rootWindowBounds.height
-                        )
-                    } else {
-                        refinedDelta
-                    }
-                    if (abs(scrollDelta) > 1f) {
-                        if (animate) {
-                            listState.animateScrollBy(scrollDelta)
-                        } else {
-                            listState.scrollBy(scrollDelta)
-                        }
-                    }
-                    return true
-                }
-            }
-            return true
+            return placement.seek(locator, animate, keepVisible)
         }
 
         fun visibleLines() = nativeSpeechLinesInViewport(rootWindowBounds, blockLayoutMap)
@@ -778,43 +697,7 @@ internal fun NativeVerticalReaderScreen(
         LaunchedEffect(searchJump, flow.didInitialScroll, rootWindowBounds, scrollRequestLocatorAnimated) {
             val jump = searchJump ?: return@LaunchedEffect
             if (!flow.didInitialScroll || rootWindowBounds == Rect.Zero) return@LaunchedEffect
-            val target = jump.target
-            if (!flow.loadChapter(target.chapterIndex, reason = "search")) {
-                jump.cancel()
-                return@LaunchedEffect
-            }
-            val chapters = flow.chapters.orEmpty()
-            if (chapters.getOrNull(target.chapterIndex)?.blocks.isNullOrEmpty()) {
-                jump.cancel()
-                return@LaunchedEffect
-            }
-            // A chapter replacing its placeholder changes every subsequent lazy index.
-            // Reuse the renderer list and track the selected block by its stable key.
-            val items = snapshotFlow { flow.items }.first { current ->
-                current.any { it.chapterIndex == target.chapterIndex && it.block != null }
-            }
-            val index = findNativeVerticalFlowItemIndexForLocator(items, chapters, target)
-                ?: return@LaunchedEffect jump.cancel()
-            val key = items[index].key
-            var cachedIndex = index
-            val landed = listState.seekSearchLine(
-                viewportHeight = rootWindowBounds.height,
-                animated = scrollRequestLocatorAnimated,
-                targetIndex = {
-                    val current = flow.items
-                    if (current.getOrNull(cachedIndex)?.key != key) {
-                        cachedIndex = current.indexOfFirst { it.key == key }
-                    }
-                    cachedIndex
-                },
-                hasBlock = { flow.items.getOrNull(it)?.block != null },
-                lineOffset = {
-                    resolveNativeVerticalScrollDeltaForLocator(
-                        rootWindowBounds, chapterLayoutMap, key, flowItemLayoutMap,
-                        blockLayoutMap, chapters, target, allowChapterFallback = false
-                    )
-                }
-            )
+            val landed = placement.search(jump.target, scrollRequestLocatorAnimated)
             if (landed) jump.finish() else jump.cancel()
         }
 
@@ -1007,10 +890,7 @@ internal fun NativeVerticalReaderScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(spacerHeight)
-                                    .onGloballyPositioned { coords ->
-                                        flowItemLayoutMap[item.key] = coords
-                                        chapterLayoutMap[chapterIndex] = coords
-                                    }
+                                    .then(placement.track(item.key))
                             )
                         } else {
                             val displayBlock = remember(block, isDarkTheme, effectiveBg, effectiveText) {
@@ -1044,12 +924,7 @@ internal fun NativeVerticalReaderScreen(
                                     .fillMaxWidth()
                                     .padding(horizontal = horizontalPadding)
                                     .background(effectiveBg)
-                                    .onGloballyPositioned { coords ->
-                                        flowItemLayoutMap[item.key] = coords
-                                        if (item.blockOrdinal <= 0) {
-                                            chapterLayoutMap[chapterIndex] = coords
-                                        }
-                                    }
+                                    .then(placement.track(item.key))
                                     .pointerInput(chapterIndex, item.blockOrdinal) {
                                         detectTapGestures(onTap = onGeneralTapCallback)
                                     }

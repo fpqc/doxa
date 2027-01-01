@@ -40,7 +40,7 @@ internal fun TrackVerticalProgress(
                 rootWindowBounds = rootWindowBounds,
                 blockLayoutMap = blockLayoutMap
             ) ?: scrollIndex.items.getOrNull(sample.firstVisiblePageIndex)
-                ?.let { locatorForNativeVerticalFlowItem(it) }
+                ?.let(::nativeVerticalNavigationTargetForItem)
             val visibleTextRanges = resolveNativeVerticalVisibleTextRanges(
                 rootWindowBounds = rootWindowBounds,
                 blockLayoutMap = blockLayoutMap
