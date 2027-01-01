@@ -186,6 +186,8 @@ class PdfTextRepository(private val context: Context) {
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.tag(TAG).e(e, "Native extraction failed for page $pageIndex")
             }
@@ -262,6 +264,8 @@ class PdfTextRepository(private val context: Context) {
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.tag(TAG).e(e, "ReaderDocument extraction failed for page $pageIndex")
             }

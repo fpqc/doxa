@@ -10,6 +10,47 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PdfiumEngineProviderTest {
+    @Test
+    fun `cancelled indexer waits for foreground PDFium work then closes once`() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val events = mutableListOf<String>()
+        val foreground = launch(start = CoroutineStart.UNDISPATCHED) {
+            PdfiumEngineProvider.withPdfium {
+                release.await()
+                events += "released"
+            }
+        }
+        val indexer = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                closeIndexedPdf { events += "closed" }
+            }
+        }
+        indexer.cancel()
+        testScheduler.runCurrent()
+        assertEquals(emptyList<String>(), events)
+        release.complete(Unit)
+        foreground.join()
+        indexer.join()
+        assertEquals(listOf("released", "closed"), events)
+    }
+
+    @Test
+    fun `cancellation stops indexing before subsequent pages and final progress`() = runTest {
+        val visited = mutableListOf<Int>()
+        val progress = mutableListOf<Float>()
+        val job = launch {
+            indexMissingPages(setOf(1, 7), 3, { progress += it }) {
+                visited += it
+                throw kotlinx.coroutines.CancellationException()
+            }
+        }
+        job.join()
+        assertEquals(listOf(0), visited)
+        assertEquals(listOf(1f / 3), progress)
+    }
+
 
     @Test
     fun `withPdfium is reentrant for nested work on the same coroutine`() = runTest {

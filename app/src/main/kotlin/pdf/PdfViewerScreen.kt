@@ -386,7 +386,6 @@ import io.github.fpqc.doxa.tts.rememberTtsController
 import io.github.fpqc.doxa.tts.saveReaderTtsOverlaySize
 import io.github.fpqc.doxa.tts.splitTextIntoChunks
 import io.github.fpqc.doxa.withTtsReplacements
-import io.legere.pdfiumandroid.suspend.PdfDocumentKt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -3846,114 +3845,51 @@ private fun PdfViewerScreenContent(
     var searchHighlightTarget by remember { mutableStateOf<SearchResult?>(null) }
 
 
-    LaunchedEffect(effectivePdfUri, currentBookId, totalPages) {
-        if (currentBookId == null || totalPages == 0) return@LaunchedEffect
-        if (isBackgroundIndexing && backgroundIndexingProgress > 0f) return@LaunchedEffect
-        val selectedDocumentType = effectiveFileType
-        if (selectedDocumentType != FileType.PDF && selectedDocumentType != FileType.PPTX) return@LaunchedEffect
-        // Nothing can open without a core, so there is no document to index.
-        val indexingCore = pdfiumCore ?: return@LaunchedEffect
-
-        withContext(Dispatchers.IO) {
-            isBackgroundIndexing = true
-            var bgPfd: ParcelFileDescriptor? = null
-            var bgDoc: PdfDocumentKt? = null
-            var genericDoc: ReaderDocument? = null
-
-            try {
-                val existingPages = pdfTextRepository.getIndexedPages(currentBookId!!)
-                val initialIndexedCount = existingPages.size
-
-                if (existingPages.size >= totalPages) {
-                    Timber.d("Indexer: All pages already indexed.")
-                    isBackgroundIndexing = false
-                    backgroundIndexingProgress = 1f
+    val indexingOwner = remember { mutableStateOf<Any?>(null) }
+    LaunchedEffect(effectivePdfUri, currentBookId, totalPages, pdfiumCore, effectiveFileType) {
+        val owner = Any()
+        indexingOwner.value = owner
+        isBackgroundIndexing = false
+        backgroundIndexingProgress = 0f
+        val bookId = currentBookId ?: return@LaunchedEffect
+        val pageCount = totalPages
+        val type = effectiveFileType
+        if (pageCount <= 0 || (type != FileType.PDF && type != FileType.PPTX)) return@LaunchedEffect
+        val core = pdfiumCore ?: return@LaunchedEffect
+        val progress: (Float) -> Unit = { if (indexingOwner.value === owner) backgroundIndexingProgress = it }
+        isBackgroundIndexing = true
+        try {
+            withContext(Dispatchers.IO) {
+                val existing = pdfTextRepository.getIndexedPages(bookId)
+                if ((0 until pageCount).all { it in existing }) {
+                    progress(1f)
                     return@withContext
                 }
-
-                Timber.d(
-                    "Indexer: Starting background indexing for ${totalPages - existingPages.size} pages."
-                )
-
-                val pagesToIndex = (0 until totalPages).filter { !existingPages.contains(it) }
-                val totalToDo = pagesToIndex.size
-                var completed = 0
-
-                if (selectedDocumentType == FileType.PDF) {
-                    bgPfd = context.contentResolver.openFileDescriptor(effectivePdfUri, "r")
-                    val openedBgPfd = bgPfd
-                    if (openedBgPfd == null) return@withContext
-                    bgDoc = PdfiumEngineProvider.withPdfium {
-                        indexingCore.newDocument(openedBgPfd, documentPassword)
-                    }
-
-                    for (pageIndex in pagesToIndex) {
-                        if (!isActive) break
-                        PdfiumEngineProvider.awaitBackgroundPdfiumTurn()
-
+                if (type == FileType.PDF) {
+                    context.contentResolver.openFileDescriptor(effectivePdfUri, "r")?.use { descriptor ->
+                        val doc = PdfiumEngineProvider.withPdfium { core.newDocument(descriptor, documentPassword) }
                         try {
-                            pdfTextRepository.indexPage(
-                                bookId = currentBookId!!,
-                                document = bgDoc,
-                                pageIndex = pageIndex,
-                                )
-                        } catch (e: Exception) {
-                            Timber.e(e, "Indexer: Failed on page $pageIndex")
-                        }
-
-                        completed++
-                        if (completed % 5 == 0 || completed == totalToDo) {
-                            val totalIndexedSoFar = initialIndexedCount + completed
-                            backgroundIndexingProgress =
-                                totalIndexedSoFar.toFloat() / totalPages.toFloat()
+                            indexMissingPages(existing, pageCount, progress) { page ->
+                                pdfTextRepository.indexPage(bookId, doc, page)
+                            }
+                        } finally {
+                            closeIndexedPdf { doc.close() }
                         }
                     }
                 } else {
-                    val openedGenericDoc = DocumentFactory.loadDocument(
-                        context = context,
-                        uri = effectivePdfUri,
-                        type = selectedDocumentType,
-                        password = null,
-                        pdfiumCore = indexingCore
-                    )
-                    genericDoc = openedGenericDoc
-
-                    for (pageIndex in pagesToIndex) {
-                        if (!isActive) break
-                        PdfiumEngineProvider.awaitBackgroundPdfiumTurn()
-
-                        try {
-                            pdfTextRepository.indexReaderPage(
-                                bookId = currentBookId!!,
-                                document = openedGenericDoc,
-                                pageIndex = pageIndex,
-                            )
-                        } catch (e: Exception) {
-                            Timber.e(e, "Indexer: Failed on page $pageIndex")
-                        }
-
-                        completed++
-                        if (completed % 5 == 0 || completed == totalToDo) {
-                            val totalIndexedSoFar = initialIndexedCount + completed
-                            backgroundIndexingProgress =
-                                totalIndexedSoFar.toFloat() / totalPages.toFloat()
+                    DocumentFactory.loadDocument(context, effectivePdfUri, type, null, core).use { doc ->
+                        indexMissingPages(existing, pageCount, progress) { page ->
+                            pdfTextRepository.indexReaderPage(bookId, doc, page)
                         }
                     }
                 }
-            } catch (e: Exception) {
-                Timber.e(e, "Indexer: Fatal error")
-            } finally {
-                try {
-                    PdfiumEngineProvider.withPdfium {
-                        bgDoc?.close()
-                    }
-                    genericDoc?.close()
-                    bgPfd?.close()
-                } catch (e: Exception) {
-                    Timber.e(e, "Indexer: Cleanup failed")
-                }
-                isBackgroundIndexing = false
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.e(e, "Indexer: Fatal error")
+        } finally {
+            if (indexingOwner.value === owner) isBackgroundIndexing = false
         }
     }
 
