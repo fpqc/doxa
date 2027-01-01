@@ -225,7 +225,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private var bannerDismissGeneration = 0L
     private var externalOpenedBookId: String? = null
     private var temporaryExternalSessionBookId: String? = null
-    private var startedActivityCountForFlush = 0
     private val readerWrites = ReaderStateWrites(viewModelScope)
     private val readerMetadata = ReaderMetadataFlushes(
         viewModelScope, { sftp?.client?.dirty(it) }, ::flushFolderMetadata
@@ -2175,29 +2174,31 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     /** Flush local sidecars when the last activity stops. */
     private fun installReadingPositionFlushOnBackground() {
         val application = getApplication<Application>() as? Application ?: return
-        application.registerActivityLifecycleCallbacks(
-            object : Application.ActivityLifecycleCallbacks {
-                override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-                override fun onActivityStarted(activity: Activity) {
-                    startedActivityCountForFlush++
-                }
+        val callbacks = object : Application.ActivityLifecycleCallbacks {
+            private var started = 0
 
-                override fun onActivityResumed(activity: Activity) = Unit
-                override fun onActivityPaused(activity: Activity) = Unit
-                override fun onActivityStopped(activity: Activity) {
-                    startedActivityCountForFlush--
-                    if (startedActivityCountForFlush > 0) return
-                    startedActivityCountForFlush = 0
-                    viewModelScope.launch(Dispatchers.IO) {
-                        readerMetadata.flush(reason = "app_background")
-                        sftp?.client?.leave()
-                    }
-                }
-
-                override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-                override fun onActivityDestroyed(activity: Activity) = Unit
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) {
+                started++
             }
-        )
+
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) {
+                started--
+                if (started > 0) return
+                started = 0
+                viewModelScope.launch(Dispatchers.IO) {
+                    readerMetadata.flush(reason = "app_background")
+                    sftp?.client?.leave()
+                }
+            }
+
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        }
+        application.registerActivityLifecycleCallbacks(callbacks)
+        addCloseable(AutoCloseable { application.unregisterActivityLifecycleCallbacks(callbacks) })
     }
 
     suspend fun onPdfSidecarsCommitted(bookId: String, reason: String, immediate: Boolean) {

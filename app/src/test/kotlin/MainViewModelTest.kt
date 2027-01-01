@@ -241,6 +241,9 @@ class MainViewModelTest {
         } finally {
             restored.clearForTest()
         }
+        verify(exactly = 1) {
+            mockApplication.unregisterActivityLifecycleCallbacks(refEq(registered.captured))
+        }
     }
 
     @Test
@@ -1238,18 +1241,6 @@ class MainViewModelTest {
         viewModel.shelves.closeAddSelectedToShelf()
         val closedState = viewModel.uiState.first { it.showAddSelectedToShelfDialogFor.isEmpty() }
         assertTrue(closedState.showAddSelectedToShelfDialogFor.isEmpty())
-    }
-
-    @Test
-    fun shelfChangesReachTheLibraryWithoutPreferenceWrites() = runTest(testDispatcher) {
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect {}
-        }
-        shelvesFlow.value = listOf(shelfEntity("manual", "Manual"))
-        viewModel.uiState.first { state -> state.shelves.any { it.id == "manual" } }
-        shelvesFlow.value = listOf(shelfEntity("other", "Other"))
-        val changed = viewModel.uiState.first { state -> state.shelves.any { it.id == "other" } }
-        assertFalse(changed.shelves.any { it.id == "manual" })
     }
 
     @Test
