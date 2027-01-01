@@ -17,6 +17,7 @@ internal class PendingReaderOpens(private val reader: MutableStateFlow<ReaderScr
     inner class Request internal constructor(
         val textTab: String?,
         private val importing: Boolean = false,
+        internal val switching: Boolean = false,
     ) {
         private val session = reader.value.readerOpenId
 
@@ -52,8 +53,19 @@ internal class PendingReaderOpens(private val reader: MutableStateFlow<ReaderScr
 
     @MainThread
     fun begin(textTab: String? = null): Request {
-        latest?.finishImport()
+        if (latest?.switching == true && latest?.isCurrent() == true) {
+            reader.update { it.copy(isLoading = it.readerSession.isLoading) }
+        } else {
+            latest?.finishImport()
+        }
         return Request(textTab).also { latest = it }
+    }
+
+    @MainThread
+    fun reserveSwitch(): Request {
+        latest?.finishImport()
+        reader.update { it.reserveReaderOpen() }
+        return Request(textTab = null, switching = true).also { latest = it }
     }
 
     @MainThread

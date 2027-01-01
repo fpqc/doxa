@@ -51,11 +51,9 @@ import io.github.fpqc.doxa.data.TagEntity
 import io.github.fpqc.doxa.data.effectiveReadingPositionModifiedTimestamp
 import io.github.fpqc.doxa.data.getUri
 import io.github.fpqc.doxa.epub.CalibreBundleExtractor
-import io.github.fpqc.doxa.epub.CalibreBundleResult
 import io.github.fpqc.doxa.epub.ImportedFileCache
 import io.github.fpqc.doxa.search.LibraryContentSearch
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
-import io.github.fpqc.doxa.epub.hasReadableExtractedContent
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.shared.search.SharedGlobalSearchHit
 import io.github.fpqc.doxa.paginatedreader.data.BookProcessingWorker
@@ -78,17 +76,14 @@ import io.github.fpqc.doxa.shared.SharedLibraryEditor
 import io.github.fpqc.doxa.shared.SharedImportOutcomeCounts
 import io.github.fpqc.doxa.shared.SharedImportPlanner
 import io.github.fpqc.doxa.shared.MobileStartupBehavior
-import io.github.fpqc.doxa.shared.mobileStartupBehaviorAllowsReaderRestore
 import io.github.fpqc.doxa.shared.MobileImportOutcome
 import io.github.fpqc.doxa.shared.record
 import io.github.fpqc.doxa.shared.MobileExternalFileCloseAction
 import io.github.fpqc.doxa.shared.mobileExternalFileCloseAction
-import io.github.fpqc.doxa.shared.MobileReaderSessionRestoreAction
 import io.github.fpqc.doxa.shared.MAX_OPEN_TABS_PER_KIND
 import io.github.fpqc.doxa.shared.ReaderTabKind
 import io.github.fpqc.doxa.shared.isDerivedReflowBookId
 import io.github.fpqc.doxa.shared.readerTabKind
-import io.github.fpqc.doxa.shared.AppReaderSessionAction
 import io.github.fpqc.doxa.shared.PdfSplitOrientation
 import io.github.fpqc.doxa.shared.PdfSplitPane
 import io.github.fpqc.doxa.shared.PdfSplitWorkspaceAction
@@ -115,8 +110,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import timber.log.Timber
@@ -141,7 +134,6 @@ private data class FolderBookLocation(
 open class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext: Context = application.applicationContext
     private val appGraph = AndroidAppGraph(appContext)
-    private val reflowOpener = ReflowBookOpener(appContext, appGraph)
     private val bookStore = appGraph.bookStore
     private val folderMirrorStore = appGraph.folderMirrorStore
     private val bookArtifactStore = appGraph.bookArtifactStore
@@ -165,7 +157,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val libraryMutationController by lazy {
         appGraph.libraryMutationController()
     }
-    private val epubRecoveryMutex = Mutex()
     private val _temporaryExternalOpenFinished = Channel<Unit>(Channel.BUFFERED)
     val temporaryExternalOpenFinished = _temporaryExternalOpenFinished.receiveAsFlow()
     private var externalOpenedBookId: String? = null
@@ -455,7 +446,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         when (kind) {
             ReaderTabKind.FIXED_LAYOUT -> {
                 prefs.persistTabState(tabState)
-                persistReaderSession(bookId, item.type)
                 switchFixedLayoutTab(uri, bookId, item, tabState)
             }
             ReaderTabKind.TEXT -> {
@@ -470,7 +460,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     if (!lookup.isCurrent()) return@launch
                     // openBook checks the latest tab setting, clears the old book
                     // and persists the new session only after its row has loaded.
-                    openBook(uri, bookId, item.type, item.displayName)
+                    openBook(ReaderOpenTarget(uri, bookId, item.type, item.displayName))
                 }
             }
         }
@@ -487,7 +477,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         item: RecentFileItem,
         tabState: AppTabState,
     ) {
-        openSummaryDocument(item, uri, tabState)
+        documents.openSummary(item, uri, tabState)
 
         viewModelScope.launch {
             intake.record(
@@ -510,25 +500,11 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     suspend fun getRecentFileSnapshot(bookId: String): RecentFileItem? =
         runCatching { bookStore.getFileByBookId(bookId) }.getOrNull()
 
-    /** Summary rows omit both sidecars. The reader still guards against local edits (#556). */
-    private fun openSummaryDocument(item: RecentFileItem, uri: Uri, tabs: AppTabState? = null) {
-        val openingId = _internalState.updateAndGet { state ->
-            state.openFixedDocument(item, uri, tabs = tabs ?: state.tabState)
-        }.fixedDocumentOpenId
-        backfillReaderSidecarSnapshot(openingId, uri, item.bookId)
-    }
-
-    private fun backfillReaderSidecarSnapshot(openingId: Long, uri: Uri, bookId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val full = runCatching { bookStore.getFileByBookId(bookId) }.getOrNull() ?: return@launch
-            _internalState.update { it.withFixedSidecars(openingId, uri, full) }
-        }
-    }
-
     internal val folders = LibraryFolders(
         appContext, prefs, viewModelScope, _internalState, bookStore, folderMirrorStore, ::cleanupBookDataLocally,
     )
-    private val pendingOpens = PendingReaderOpens(_internalState)
+    private val documents = ReaderDocuments(appContext, prefs, appGraph, intake, viewModelScope, _internalState)
+    private val pendingOpens = documents.pending
     private val listenNotification = ListenNotificationTarget(_internalState)
     private val pdfWorkspace = PdfWorkspace(_internalState, prefs)
 
@@ -551,8 +527,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun closeUnavailablePdfReaderSession() {
-        pendingOpens.close()
-        clearPersistedReaderSession()
+        documents.close()
     }
 
     /** Opens a second library PDF beside the currently selected PDF. */
@@ -603,8 +578,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun activatePdfPane(item: RecentFileItem) {
         val uri = item.getUri() ?: return
-        persistReaderSession(item.bookId, item.type)
-        openSummaryDocument(item, uri)
+        documents.openSummary(item, uri)
     }
 
     fun openTagSelection(bookIds: Set<String>) {
@@ -749,7 +723,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
         prepareStream({ vault, dao ->
             vault.fromCatalog(dao, OpdsStreamReference(bookId, pageCount, urlTemplate, catalogId))
-        }) { uri -> openBook(uri, bookId, FileType.CBZ, title) }
+        }) { uri -> openBook(ReaderOpenTarget(uri, bookId, FileType.CBZ, title)) }
     }
 
     private fun prepareStream(
@@ -928,20 +902,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
 
     }
 
-    private fun persistReaderSession(bookId: String, type: FileType) {
-        prefs.edit {
-            putString(KEY_LAST_OPEN_BOOK_ID, bookId)
-            putString(KEY_LAST_OPEN_FILE_TYPE, type.name)
-        }
-    }
-
-    private fun clearPersistedReaderSession() {
-        prefs.edit {
-            remove(KEY_LAST_OPEN_BOOK_ID)
-            remove(KEY_LAST_OPEN_FILE_TYPE)
-        }
-    }
-
     private fun pendingExternalFileRemovals(): List<PendingExternalFileRemoval> {
         return prefs.getStringSet(KEY_PENDING_EXTERNAL_FILE_REMOVALS, emptySet())
             .orEmpty()
@@ -982,9 +942,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         if (removals.isEmpty()) return
 
         val pendingBookIds = removals.mapTo(mutableSetOf()) { it.bookId }
-        if (prefs.getString(KEY_LAST_OPEN_BOOK_ID, null) in pendingBookIds) {
-            clearPersistedReaderSession()
-        }
+        documents.forgetRemoved(pendingBookIds)
 
         viewModelScope.launch {
             removals.forEach { removal ->
@@ -1030,151 +988,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun restoreReaderSessionIfNeeded() {
-        val currentState = _internalState.value
-        // The persisted session is left untouched when startup should stop at the library, so
-        // choosing "open last book" later still resumes what was being read.
-        if (!mobileStartupBehaviorAllowsReaderRestore(currentState.startupBehavior)) {
-            return
-        }
-        val readerSession = readerSessionState(currentState)
-        if (!readerSession.canRestorePersistedReader || currentState.selectedPdfUri != null || currentState.selectedEpubUri != null) {
-            return
-        }
-
-        val persistedTypeName = prefs.getString(KEY_LAST_OPEN_FILE_TYPE, null)
-        val restoreBookId = prefs.getString(KEY_LAST_OPEN_BOOK_ID, null) ?: return
-
-        viewModelScope.launch {
-            val startup = pendingOpens.startup
-            if (!startup.isCurrent()) return@launch
-            val item = bookStore.getFileForReading(restoreBookId)
-            if (!startup.isCurrent() || !_internalState.value.canStartReaderRestore(currentState.readerOpenId)) return@launch
-            val restoreUri = item?.getUri()
-            val restoreAction = androidReaderSessionRestoreAction(
-                restoreBookId,
-                persistedTypeName,
-                pendingExternalFileRemovals().mapTo(mutableSetOf()) { it.bookId },
-                item,
-                restoreUri,
-            )
-            when (restoreAction) {
-                MobileReaderSessionRestoreAction.NONE -> return@launch
-                MobileReaderSessionRestoreAction.CLEAR_PERSISTED_SESSION -> {
-                    Timber.tag("ReaderRestore")
-                        .w("Skipping stale or unavailable restore for bookId=$restoreBookId.")
-                    clearPersistedReaderSession()
-                    return@launch
-                }
-                MobileReaderSessionRestoreAction.RESTORE -> Unit
-            }
-            checkNotNull(item)
-            checkNotNull(restoreUri)
-
-            when {
-                item.type in PDF_VIEWER_FILE_TYPES -> {
-                    _internalState.startReaderRestore(currentState.readerOpenId, item, restoreUri) ?: return@launch
-                    persistReaderSession(item.bookId, item.type)
-                    Timber.tag("ReaderRestore").i("Restored reader session for ${item.bookId} (${item.type}).")
-                }
-                item.type in EPUB_READER_FILE_TYPES -> {
-                    val resume = io.github.fpqc.doxa.tts.TaskRemovalResume.take(appContext, item) ?: SourceResume.read(item)
-
-                    val request = _internalState.startReaderRestore(
-                        currentState.readerOpenId, item, restoreUri, resume,
-                    ) ?: return@launch
-
-                    runCatching {
-                        reflowOpener.open(item.type, item.bookId, item.displayName, restoreUri)
-                    }.onSuccess { restoredBook ->
-                        if (!_internalState.value.isCurrentOpen(request, item.bookId)) return@launch
-                        _internalState.update { it.completeReflowOpen(request, item.bookId, restoredBook) }
-                        persistReaderSession(item.bookId, item.type)
-                        Timber.tag("ReaderRestore").i("Restored reader session for ${item.bookId} (${item.type}).")
-                    }.onFailure { error ->
-                        if (error is CancellationException) throw error
-                        if (!_internalState.value.isCurrentOpen(request, item.bookId)) return@launch
-                        Timber.tag("ReaderRestore").e(error, "Failed to restore EPUB-like session for ${item.bookId}")
-                        clearPersistedReaderSession()
-                        _internalState.update { state ->
-                            if (!state.isCurrentOpen(request, item.bookId)) {
-                                state
-                            } else {
-                                state.failAndCloseDocument(
-                                    item.bookId, appContext.getString(R.string.error_load_file, error.message),
-                                )
-                            }
-                        }
-                    }
-                }
-                else -> {
-                    clearPersistedReaderSession()
-                }
-            }
-        }
+        documents.restore(::pendingExternalFileRemovals)
     }
 
-    fun recoverSelectedEpubContent() {
-        val state = _internalState.value
-        val bookId = state.selectedBookId ?: return
-        val uri = state.selectedEpubUri ?: return
-        val type = state.selectedFileType ?: return
-
-        if (type !in EPUB_READER_FILE_TYPES) return
-
-        val displayName = state.selectedEpubBook?.fileName
-            ?: state.selectedEpubBook?.title
-            ?: getFileNameFromUri(uri, appContext)
-            ?: "unknown_book"
-
-        viewModelScope.launch {
-            epubRecoveryMutex.withLock {
-                val latestState = _internalState.value
-                if (!latestState.isCurrentOpen(state.readerOpenId, bookId) || latestState.selectedEpubUri != uri) {
-                    return@withLock
-                }
-                if (latestState.selectedEpubBook?.hasReadableExtractedContent() == true) {
-                    return@withLock
-                }
-
-                val request = _internalState.startReaderRecovery(state.readerOpenId, bookId, type, uri)
-                    ?: return@withLock
-
-                runCatching {
-                    val item = bookStore.getFileByBookId(bookId)
-                    reflowOpener.open(
-                        type = item?.type ?: type,
-                        bookId = bookId,
-                        displayName = item?.displayName ?: displayName,
-                        uri = uri
-                    )
-                }.onSuccess { restoredBook ->
-                    _internalState.update {
-                        if (it.isCurrentOpen(request, bookId) && it.selectedEpubUri == uri) {
-                            markReaderSessionReady(it, bookId)
-                                .copy(selectedEpubBook = restoredBook)
-                        } else {
-                            it
-                        }
-                    }
-                    Timber.tag("EpubRecovery").i("Recovered missing extracted content for $bookId")
-                }.onFailure { error ->
-                    if (error is CancellationException) throw error
-                    Timber.tag("EpubRecovery").e(error, "Failed to recover missing extracted content for $bookId")
-                    _internalState.update {
-                        if (it.isCurrentOpen(request, bookId) && it.selectedEpubUri == uri) {
-                            markReaderSessionFailed(
-                                it,
-                                bookId,
-                                appContext.getString(R.string.error_load_file, error.message),
-                            )
-                        } else {
-                            it
-                        }
-                    }
-                }
-            }
-        }
-    }
+    fun recoverSelectedEpubContent() = documents.recoverSelectedEpubContent()
 
     private val fontsRepository = appGraph.fontsRepository
 
@@ -1634,10 +1451,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 "book=${cloudFolderSafeId(closingBookId)} source=${cloudFolderSafeUri(closingUri)}",
         )
 
-        pendingOpens.close()
-        if (!isTemporaryExternalSession) {
-            clearPersistedReaderSession()
-        }
+        documents.close(temporary = isTemporaryExternalSession)
 
         var removesExternalFileOnClose = false
         if (closingBookId != null && (closingBookId == externalOpenedBookId || isTemporaryExternalSession)) {
@@ -1964,7 +1778,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 val item = request.resolve({ bookStore.getFileByUri(uri.toString()) }) {
                     _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_recent_item_not_found)) }
                 } ?: return@launch
-                openBook(uri, item.bookId, item.type, item.displayName)
+                openBook(ReaderOpenTarget(uri, item.bookId, item.type, item.displayName))
             }
         } else {
             Timber.i("Importing new file: $uri")
@@ -2003,7 +1817,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
 
-            openBook(
+            openBook(ReaderOpenTarget(
                 uri = uri,
                 bookId = item.bookId,
                 type = item.type,
@@ -2013,7 +1827,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 initialLocatorOverride = initialLocator,
                 initialCfiOverride = sourceCfi?.takeIf { it.isNotBlank() },
                 preserveTtsOnOpen = true
-            )
+            ))
         }
     }
 
@@ -2057,10 +1871,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                                 isTemporaryExternalIntent = false,
                             )
                         }
-                        openBook(
+                        openBook(ReaderOpenTarget(
                             result.internalUri, bookId = result.bookId, type = result.type,
                             originalDisplayName = displayName, bundleResult = result.bundleResult,
-                        )
+                        ))
                     }
                     return@launch
                 }
@@ -2108,13 +1922,13 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     importedCopyUriString = null,
                     isTemporaryExternalIntent = true,
                 )
-                openBook(
+                openBook(ReaderOpenTarget(
                     uri = externalUri,
                     bookId = bookId,
                     type = type,
                     originalDisplayName = displayName ?: "Temporary File",
                     persistToLibrary = false,
-                )
+                ))
             }
         }
     }
@@ -2151,102 +1965,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     private val reflowRequests = PdfReflowRequests(viewModelScope)
     val reflowWorkInfo: StateFlow<WorkInfo?> = reflowRequests.workInfo
 
-    fun switchToFileSeamlessly(item: RecentFileItem, syncPosition: Int?) {
-        viewModelScope.launch {
-            Timber.tag("FileSwitch")
-                .d("Starting seamless switch to ${item.bookId}, position: $syncPosition")
-
-            // Keep the old page visible until the replacement is ready.
-            var request = _internalState.updateAndGet { it.reserveReaderOpen() }.readerOpenId
-            // Callers hand us summary-projected items, which never carry
-            // bookmarks/highlights; pull the full row so the seamlessly
-            // opened reader starts with its saved state.
-            val effectiveItem = runCatching {
-                bookStore.getFileByBookId(item.bookId)
-            }.getOrElse { if (it is CancellationException) throw it else null } ?: item
-            if (_internalState.value.readerOpenId != request) return@launch
-
-            _internalState.update { it.copy(isLoading = true, errorMessage = null) }
-
-            val uri = effectiveItem.getUri() ?: run {
-                _internalState.update {
-                    it.copy(
-                        isLoading = false, errorMessage = appContext.getString(R.string.error_file_location_not_found)
-                    )
-                }
-                return@launch
-            }
-
-            val type = effectiveItem.type
-            val bookId = effectiveItem.bookId
-
-            if (type in PDF_VIEWER_FILE_TYPES) {
-                val layout = pageLayoutRepository.getLayoutOrNull(bookId)
-                if (_internalState.value.readerOpenId != request) return@launch
-                val page = io.github.fpqc.doxa.pdf.displayPageForText(layout, syncPosition, effectiveItem.lastPage)
-                persistReaderSession(bookId, type)
-                request = _internalState.updateAndGet { state ->
-                    state.openFixedDocument(
-                        effectiveItem, uri, page = page, explicit = true, bookmarks = effectiveItem.bookmarksJson,
-                    )
-                }.readerOpenId
-
-                delay(50)
-                if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
-
-                intake.record(
-                    uri,
-                    type,
-                    bookId,
-                    customDisplayName = effectiveItem.displayName,
-                    isRecent = true,
-                    sourceFolderUri = null
-                )
-            } else if (type in EPUB_READER_FILE_TYPES) {
-                try {
-                    val epubBook = reflowOpener.open(type, bookId, effectiveItem.displayName, uri)
-                    if (_internalState.value.readerOpenId != request) return@launch
-                    persistReaderSession(bookId, type)
-                    request = _internalState.updateAndGet { state ->
-                        state.openReflowDocument(effectiveItem, uri, epubBook, syncPosition)
-                    }.readerOpenId
-
-                    delay(50)
-                    if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
-
-                    intake.record(
-                        uri,
-                        type,
-                        bookId,
-                        epubBook,
-                        effectiveItem.displayName,
-                        isRecent = true,
-                        sourceFolderUri = null
-                    )
-                } catch (cancel: CancellationException) {
-                    throw cancel
-                } catch (e: Exception) {
-                    if (_internalState.value.readerOpenId != request) return@launch
-                    Timber.e(e, "Failed to switch seamlessly to $type book: $bookId")
-                    _internalState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = appContext.getString(R.string.error_load_file, e.message),
-                            readerSession = it.readerSession.reduce(AppReaderSessionAction.SeamlessSwitchFailed)
-                        )
-                    }
-                }
-            } else {
-                _internalState.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = appContext.getString(R.string.error_unsupported_file_type),
-                        readerSession = it.readerSession.reduce(AppReaderSessionAction.SeamlessSwitchFailed)
-                    )
-                }
-            }
-        }
-    }
+    fun switchToFileSeamlessly(item: RecentFileItem, syncPosition: Int?) =
+        documents.switchToFileSeamlessly(item, syncPosition)
 
     fun generateAndImportReflowFile(
         pdfBookId: String,
@@ -2307,158 +2027,24 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun openBook(
-        uri: Uri,
-        bookId: String,
-        type: FileType,
-        originalDisplayName: String? = null,
-        bundleResult: CalibreBundleResult? = null,
-        initialPageOverride: Int? = null,
-        isInitialPageExplicit: Boolean = false,
-        initialLocatorOverride: Locator? = null,
-        initialCfiOverride: String? = null,
-        preserveTtsOnOpen: Boolean = false,
-        persistToLibrary: Boolean = true,
-        librarySearchDeepLink: SharedLibrarySearchDeepLink? = null
-    ) {
-        // A startup snapshot can still contain the pre-upgrade URL. Resolve it
-        // before passing the URI to reader state, diagnostics or recent-file writes.
+    private fun openBook(target: ReaderOpenTarget) {
+        val uri = target.uri
+        val bookId = target.bookId
+        // Resolve old OPDS URLs before publishing reader state, diagnostics or recent-file writes.
         if (uri.scheme == "opds-pse" && uri.isHierarchical && uri.getQueryParameter("url") != null) {
             prepareStream({ vault, dao -> vault.upgrade(dao, bookId, uri) }) { secured ->
-                openBook(secured, bookId, type, originalDisplayName, bundleResult,
-                    initialPageOverride, isInitialPageExplicit, initialLocatorOverride, initialCfiOverride,
-                    preserveTtsOnOpen, persistToLibrary, librarySearchDeepLink)
+                openBook(target.copy(uri = secured))
             }
             return
         }
-        val openBookStartTime = System.currentTimeMillis()
-        ReaderPerfLog.d("FileOpen start bookId=$bookId type=$type")
-        Timber.tag("FileOpenPerf")
-            .d("[$bookId] openBook START | type=$type | displayName=$originalDisplayName")
-        if (type in PDF_VIEWER_FILE_TYPES) {
-            Timber.tag(PDF_RENAME_TRACE_TAG).i(
-                "viewModel.openBook.start bookId=$bookId type=$type uri=$uri " +
-                    "originalDisplayName=$originalDisplayName selectedBookId=${_internalState.value.selectedBookId} " +
-                    "usePdfFileName=${_internalState.value.usePdfFileNameAsDisplayName}"
-            )
-        }
-
         // Derived reflow views reopen from their PDF and never own a tab.
         val tabs = _internalState.value.tabState
-        val tabKind = type.readerTabKind()
+        val tabKind = target.type.readerTabKind()
         if (tabs.isEnabled && tabKind != null && !bookId.isDerivedReflowBookId()) {
             val admission = tabs.forTabAction(uiState.value.rawLibraryFiles)
             applyTabState(admission.open(tabKind, bookId) ?: return showTabLimit())
         }
-
-        viewModelScope.launch {
-            val request = _internalState.updateAndGet { state ->
-                state.beginDocument(
-                    bookId, type, uri,
-                    locator = initialLocatorOverride,
-                    cfi = initialCfiOverride,
-                    page = initialPageOverride,
-                    explicit = isInitialPageExplicit,
-                    fromSpeech = preserveTtsOnOpen,
-                    temporary = !persistToLibrary,
-                    search = librarySearchDeepLink,
-                )
-            }.readerOpenId
-
-            if (type in PDF_VIEWER_FILE_TYPES) {
-                val recentItem = bookStore.getFileByBookId(bookId)
-                if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
-                Timber.tag(PDF_RENAME_TRACE_TAG).i(
-                    "viewModel.openBook.pdfBranch bookId=$bookId uri=$uri " +
-                        "dbDisplayName=${recentItem?.displayName} dbTitle=${recentItem?.title} " +
-                        "dbCustomName=${recentItem?.customName} dbType=${recentItem?.type} " +
-                        "initialPage=${initialPageOverride ?: recentItem?.lastPage} persistToLibrary=$persistToLibrary"
-                )
-
-                Timber.tag("FileOpenPerf")
-                    .d("[$bookId] Branch: PDF | elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
-                _internalState.update { state ->
-                    markReaderSessionReady(state, bookId).copy(
-                        selectedPdfUri = uri,
-                        initialPageInBook = initialPageOverride ?: recentItem?.lastPage,
-                        initialPageInBookIsExplicit = isInitialPageExplicit,
-                        isOpeningFromTtsNotification = preserveTtsOnOpen,
-                        initialBookmarksJson = recentItem?.bookmarksJson,
-                    )
-                }
-                ReaderPerfLog.d("FileOpen ready bookId=$bookId type=$type elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
-                if (persistToLibrary) {
-                    persistReaderSession(bookId, type)
-                    intake.record(
-                        uri,
-                        type,
-                        bookId,
-                        customDisplayName = originalDisplayName,
-                        isRecent = true,
-                        sourceFolderUri = null,
-                        bundleResult = bundleResult
-                    )
-                }
-            } else if (type in EPUB_READER_FILE_TYPES) {
-                val recentItem = bookStore.getFileForReading(bookId)
-                if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
-                Timber.tag("FileOpenPerf")
-                    .d("[$bookId] Branch: ${type.name} | elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
-                val fromSpeech = io.github.fpqc.doxa.tts.TaskRemovalResume.take(appContext, recentItem)
-                val resume = (fromSpeech ?: SourceResume.read(recentItem)).takeIf { initialLocatorOverride == null }
-                val locator = initialLocatorOverride ?: resume?.locator
-                val cfi = initialCfiOverride ?: resume?.cfi
-                logCloudSyncTrace {
-                    "android.reader.open_epub_position book=$bookId " +
-                        "overrideLocator=$initialLocatorOverride overrideCfi=${initialCfiOverride.cloudSyncPreview()} " +
-                        (recentItem?.cloudSyncTraceSummary("recent") ?: "recent=null") +
-                        " chosenLocator=$locator chosenCfi=${cfi.cloudSyncPreview()}"
-                }
-
-                _internalState.update {
-                    it.copy(
-                        selectedEpubUri = uri,
-                        initialLocator = locator,
-                        initialCfi = cfi,
-                        initialBookmarksJson = recentItem?.bookmarksJson,
-                        initialHighlightsJson = recentItem?.highlightsJson,
-                    )
-                }
-                ReaderPerfLog.d("FileOpen ready bookId=$bookId type=$type elapsed=${System.currentTimeMillis() - openBookStartTime}ms")
-                if (persistToLibrary) {
-                    persistReaderSession(bookId, type)
-                }
-
-                if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
-                try {
-                    val book = reflowOpener.open(type, bookId, originalDisplayName, uri)
-                    if (!_internalState.value.isCurrentOpen(request, bookId)) return@launch
-                    if (persistToLibrary) {
-                        intake.record(
-                            uri, type, bookId, book, originalDisplayName,
-                            isRecent = true, sourceFolderUri = null, bundleResult = bundleResult
-                        )
-                    }
-                    _internalState.update { it.completeReflowOpen(request, bookId, book) }
-                    Timber.tag("FileOpenPerf").d("[$bookId] $type complete in ${System.currentTimeMillis() - openBookStartTime}ms")
-                } catch (cancel: CancellationException) {
-                    throw cancel
-                } catch (error: Exception) {
-                    Timber.e(error, "Error opening $type for $bookId")
-                    val message = when (type) {
-                        FileType.EPUB -> R.string.error_load_epub
-                        FileType.MOBI -> R.string.error_load_mobi
-                        FileType.FB2 -> R.string.error_load_fb2
-                        else -> R.string.error_load_file
-                    }
-                    _internalState.update { it.failReflowOpen(request, bookId, appContext.getString(message, error.message)) }
-                }
-            } else {
-                _internalState.update { state ->
-                    state.failAndCloseDocument(bookId, appContext.getString(R.string.error_unsupported_file_type))
-                }
-            }
-        }
+        documents.open(target)
     }
 
     fun setRenderMode(newMode: RenderMode) {
@@ -2588,7 +2174,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         if (item.sourceFolderUri == null || item.uriString == null) {
             val uri = if (item.isAvailable) item.getUri() else null
             if (uri == null) return showMissingLocation()
-            openBook(uri, item.bookId, item.type, item.displayName)
+            openBook(ReaderOpenTarget(uri, item.bookId, item.type, item.displayName))
             return
         }
         viewModelScope.launch {
@@ -2605,7 +2191,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     showMissingLocation()
                 }
                 !item.isAvailable -> showMissingLocation()
-                else -> openBook(location.uri, item.bookId, item.type, item.displayName)
+                else -> openBook(ReaderOpenTarget(location.uri, item.bookId, item.type, item.displayName))
             }
         }
     }
@@ -2647,7 +2233,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         if (item.type in PDF_VIEWER_FILE_TYPES) {
             // PPTX indexes slides on the chapter axis; PDF pages follow slide order.
             val targetPage = libraryHitPdfTargetPage(hit, recent?.lastPage)
-            openBook(
+            openBook(ReaderOpenTarget(
                 uri,
                 item.bookId,
                 item.type,
@@ -2660,10 +2246,10 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     hit = hit,
                     pdfOriginPage = recent?.lastPage,
                 ),
-            )
+            ))
         } else if (item.type in EPUB_READER_FILE_TYPES) {
             val chapter = libraryHitEpubTargetChapter(hit, SourceResume.read(recent)?.locator?.chapterIndex)
-            openBook(
+            openBook(ReaderOpenTarget(
                 uri,
                 item.bookId,
                 item.type,
@@ -2680,7 +2266,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                     hit = hit,
                     epubOrigin = libraryHitEpubOrigin(recent),
                 ),
-            )
+            ))
         } else {
             onRecentFileClicked(item)
         }
@@ -3056,8 +2642,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         internal const val KEY_LAST_FOLDER_SCAN_TIME = "last_folder_scan_time"
         internal const val KEY_PINNED_HOME = "pinned_home_books"
         internal const val KEY_PINNED_LIBRARY = "pinned_library_books"
-        private const val KEY_LAST_OPEN_BOOK_ID = "last_open_book_id"
-        private const val KEY_LAST_OPEN_FILE_TYPE = "last_open_file_type"
         private const val KEY_EXTERNAL_FILE_BEHAVIOR = "external_file_behavior"
         private const val KEY_STARTUP_BEHAVIOR = "startup_behavior"
         private const val EXTERNAL_FILE_BEHAVIOR_ASK = "ASK"

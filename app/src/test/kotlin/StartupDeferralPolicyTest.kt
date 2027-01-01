@@ -14,7 +14,7 @@ class StartupDeferralPolicyTest {
     @Test
     fun `workmanager init stays off init critical path`() {
         val source = readMainViewModelSource()
-        val initBody = source.substringAfter("init {").substringBefore("private fun persistReaderSession")
+        val initBody = source.substringAfter("init {").substringBefore("\n    }")
         assertTrue(initBody.contains("viewModelScope.launch(Dispatchers.IO)"))
         assertTrue(initBody.contains("SafeWorkManager.cancelUniqueWork"))
         assertTrue(initBody.contains("SafeWorkManager.pruneWork"))
@@ -35,7 +35,7 @@ class StartupDeferralPolicyTest {
     @Test
     fun `folder sync sweep and session restore wait for first paint`() {
         val source = readMainViewModelSource()
-        val initBody = source.substringAfter("init {").substringBefore("private fun persistReaderSession")
+        val initBody = source.substringAfter("init {").substringBefore("\n    }")
         assertTrue(initBody.contains("launchPostLibraryReady"))
         assertTrue(initBody.contains("folders.scanOnStartup()"))
         assertTrue(initBody.contains("sweepOrphanedCache()"))
