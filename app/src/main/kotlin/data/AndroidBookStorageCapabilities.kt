@@ -61,6 +61,8 @@ interface AndroidBookStore {
     suspend fun makeBookAvailable(bookId: String, internalUri: Uri)
     suspend fun markAsNotRecent(bookIds: List<String>)
     suspend fun markAsDeleted(bookIds: List<String>)
+    /** Retire only the observed, unavailable local row after its cloud generation was removed. */
+    suspend fun retireCloudRow(expected: RecentFileItem): Boolean
     suspend fun deleteFilePermanently(bookIds: List<String>)
 }
 

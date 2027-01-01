@@ -926,6 +926,23 @@ class RecentFilesRepository(
         }
     }
 
+    override suspend fun retireCloudRow(expected: RecentFileItem): Boolean = withContext(Dispatchers.IO) {
+        if (expected.isAvailable || expected.isDeleted || expected.sourceFolderUri != null) return@withContext false
+        // A backup restore may have left the old private URI on an unavailable row. Never unlink
+        // that path, or a fresh URI attached by a concurrent import, as part of cloud retirement.
+        if (expected.uriString != null &&
+            AndroidBackupRestoreCoordinator.privateOriginal(context.filesDir, expected.uriString)?.exists() != false
+        ) return@withContext false
+        val removed = database.withTransaction {
+            val current = recentFileDao.getFileByBookId(expected.bookId) ?: return@withTransaction null
+            if (current.toRecentFileItem() != expected) return@withTransaction null
+            recentFileDao.deleteFilePermanently(listOf(current.bookId))
+            current
+        } ?: return@withContext false
+        cleanupLocalBookArtifacts(removed, "cloud retirement")
+        true
+    }
+
     override suspend fun deleteFilePermanently(bookIds: List<String>) = withContext(Dispatchers.IO) {
         if (bookIds.isEmpty()) return@withContext
 

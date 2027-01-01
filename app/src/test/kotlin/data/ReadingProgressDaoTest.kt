@@ -353,6 +353,50 @@ class ReadingProgressDaoTest {
     }
 
     @Test
+    fun cloudRetirementKeepsAnOriginalRestoredDuringConfirmation() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val repository = RecentFilesRepository(context, db)
+        val dir = context.filesDir.resolve("books").apply { mkdirs() }
+        val file = kotlin.io.path.createTempFile(dir.toPath(), "restored-", ".epub").toFile()
+        val missing = file.resolveSibling("missing-" + file.name)
+        try {
+            file.writeText("restored")
+            val before = book().copy(
+                uriString = Uri.fromFile(missing).toString(), isAvailable = false, bookmarks = "saved",
+            )
+            books.insertOrUpdateFile(before)
+            val observed = requireNotNull(repository.getFileByBookId(before.bookId))
+            val position = progressEntity(2, "/4/2", 52f, 3_000L)
+            progress.upsert(position)
+            check(repository.restoreMissingOriginal(observed, Uri.fromFile(file)))
+            check(!repository.retireCloudRow(observed))
+            assertEquals(
+                before.copy(uriString = Uri.fromFile(file).toString(), isAvailable = true),
+                books.getFileByBookId(before.bookId),
+            )
+            assertEquals("restored", file.readText())
+            assertEquals(position, progress.getByBookId(before.bookId))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun cloudRetirementRequiresTheReviewedDetachedRow() = runTest {
+        val repository = RecentFilesRepository(RuntimeEnvironment.getApplication(), db)
+        val original = book()
+        books.insertOrUpdateFile(original)
+        val observed = requireNotNull(repository.getFileByBookId(original.bookId))
+        check(!repository.retireCloudRow(observed))
+        check(repository.detachDownload(original.bookId, requireNotNull(original.uriString)))
+        val expected = observed.copy(isAvailable = false, uriString = null)
+        check(!repository.retireCloudRow(expected.copy(lastModifiedTimestamp = 0L)))
+        check(repository.retireCloudRow(expected))
+        assertNull(books.getFileByBookId(original.bookId))
+        check(!repository.retireCloudRow(expected))
+    }
+
+    @Test
     fun `deleting a book cascades to its progress row`() = runTest {
         books.insertOrUpdateFile(book())
         progress.upsert(progressEntity(chapter = 3, cfi = "/3/0:0", percent = 40f, timestamp = 3_000L))

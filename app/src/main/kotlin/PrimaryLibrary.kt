@@ -1246,8 +1246,10 @@ internal class PrimaryLibrary(
     // Membership says nothing about ownership of the source file. Only unlink direct,
     // regular children of the private books directory. Never unlink an external URI.
     private data class LocalCopy(val managed: File?)
-    private suspend fun localCopy(row: RecentFileItem, r: EntryRecord): LocalCopy? {
-        val db = store.getFileByBookId(row.bookId)
+    private suspend fun localCopy(row: RecentFileItem, r: EntryRecord): LocalCopy? =
+        localCopy(row, r, store.getFileByBookId(row.bookId))
+
+    private suspend fun localCopy(row: RecentFileItem, r: EntryRecord, db: RecentFileItem?): LocalCopy? {
         if (!row.isAvailable) { check(db?.isAvailable != true); return null }
         if (db == null || !db.isAvailable || db.uriString != row.uriString)
             throw SetupFailure(cloudText(R.string.cl_lib_the_local_copy_moved_or_is_no_longer))
@@ -1337,7 +1339,9 @@ internal class PrimaryLibrary(
         val (row, r, plan) = item
         if (provider !== manager.provider || !canManageLibrary || record(row.bookId) != r ||
             provider.cleanRevision() != plan.scope.getValue("expectedRevision").jsonPrimitive.long) changedDeletion()
-        val file=localCopy(row,r)
+        // A local import can restore a missing original while the helper is working.
+        val observed = store.getFileByBookId(row.bookId)
+        val file = localCopy(row, r, observed)
         if (file != null && file.managed == null)
             throw SetupFailure(cloudText(R.string.cl_lib_remove_download_first_the_original_outside_doxa_will))
         if (provider !== manager.provider || !canManageLibrary) changedDeletion()
@@ -1351,8 +1355,11 @@ internal class PrimaryLibrary(
         check(result in setOf("complete","removalPending"))
         if (provider !== manager.provider) changedDeletion()
         if (gated) check(prefs.edit().remove(pref("approvedDeletion")).commit())
-        if(file!=null) detach(row,file)
-        store.deleteFilePermanently(listOf(row.bookId))
+        if (file != null) detach(row, file)
+        if (observed != null) {
+            val expected = if (file == null) observed else observed.copy(isAvailable = false, uriString = null)
+            store.retireCloudRow(expected)
+        }
         reading.erase(r)
         val before=requireNotNull(index)
         val hash=r.scope.bookHash
