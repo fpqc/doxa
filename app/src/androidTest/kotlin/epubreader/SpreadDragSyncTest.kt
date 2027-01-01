@@ -168,7 +168,7 @@ class SpreadDragSyncTest {
 
     // Only partial drags on page zero. No publication, audio service or saved settings.
     private fun renderState() = EpubRenderState(
-        mutableStateOf(ReaderBookReplacementPreferences()), mutableStateOf(0),
+        mutableStateOf(ReaderBookReplacementPreferences()), androidx.compose.runtime.mutableIntStateOf(0),
         EpubHighlightPalette(emptyList()) {}, mutableStateOf(RenderMode.PAGINATED),
         EpubLayoutSession(SourceLanding(null), null), mutableStateOf(null),
         mutableStateOf(0), mutableStateOf(null), mutableStateOf(0f), mutableStateOf(0),

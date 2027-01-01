@@ -38,7 +38,7 @@ import kotlinx.coroutines.CoroutineScope
 /** One capture for the reader state passed through the drawer and scaffold content lambdas. */
 internal class EpubRenderState(
     val bookReplacementPreferencesState: State<ReaderBookReplacementPreferences>,
-    val currentChapterIndexState: MutableState<Int>,
+    val currentChapterIndexState: androidx.compose.runtime.MutableIntState,
     val highlightPalette: EpubHighlightPalette,
     val currentRenderModeState: MutableState<RenderMode>,
     val layoutSession: EpubLayoutSession,

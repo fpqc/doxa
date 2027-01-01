@@ -1,5 +1,18 @@
 package io.github.fpqc.doxa.epubreader
 
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.saveable.rememberSaveable
+import io.github.fpqc.doxa.epub.EpubBook
+import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
@@ -18,10 +31,10 @@ private const val TAG_STABLE_PAGE_NAV = "StablePageNav"
 /** Translate between visible spreads, physical pages and source locations at dispatch time.
  * A layout can grow while a navigation request is waiting for the target. */
 internal class EpubViewport(
-    state: EpubRenderState,
+    val state: EpubRenderState,
     val verticalScrollRequests: EpubReaderVerticalScrollRequests,
     val paginatedPagerState: PagerState,
-    private val paginatedJump: PaginatedJump,
+    val paginatedJump: PaginatedJump,
     private val canonicalSpreads: ReadingSpreads,
     val isTwoPageSpread: Boolean,
     section: MutableState<Pair<Int, SourcePoint>?>,
@@ -205,4 +218,88 @@ internal class EpubViewport(
             }
         }
     }
+}
+
+/** Keep the pager across spread changes. Replace its jump controller when the
+ * spread mapping changes, and retire pending movement with the attached layout. */
+@Composable
+internal fun rememberEpubViewport(
+    bookId: String,
+    epubBook: EpubBook,
+    bookPosition: EpubBookPosition,
+    layoutSession: EpubLayoutSession,
+    renderMode: RenderMode,
+    spreadMode: ReaderPageSpreadMode,
+    replacements: EpubReplacementRules,
+    highlightPalette: EpubHighlightPalette,
+    navigation: EpubReaderNavigationState,
+    slider: EpubSliderState,
+    animationsEnabled: Boolean,
+): EpubViewport {
+    val paginator by layoutSession.paginatorState
+    val currentRenderModeState = remember(renderMode) { mutableStateOf(renderMode) }
+    val currentRenderMode by currentRenderModeState
+    DisposableEffect(navigation, bookId, currentRenderMode) {
+        onDispose { navigation.moves.cancel() }
+    }
+    DisposableEffect(paginator) {
+        // A TOC request can be waiting for the first paginator to attach.
+        val attached = paginator
+        onDispose { if (attached != null) navigation.moves.cancel() }
+    }
+    val isNativeVerticalMode = currentRenderMode == RenderMode.VERTICAL_SCROLL
+    val currentChapterIndexState = rememberSaveable(epubBook.title) {
+        mutableIntStateOf(
+            bookPosition.locator.value?.chapterIndex?.coerceIn(0, epubBook.chapters.lastIndex.coerceAtLeast(0)) ?: 0
+        )
+    }
+    // Two-page split view (global Visual Options toggle, paginated mode only):
+    // the pager speaks spreads while BookPaginator speaks book pages. The
+    // helpers below are the only spread<->book boundary; everything else stays
+    // in book-page space. Mirrors shared ReaderSpreadLayout semantics.
+    val isTwoPageSpread = spreadMode.forReaderWindow() == ReaderPageSpreadMode.TWO_PAGE &&
+        currentRenderMode == RenderMode.PAGINATED
+    val currentSpread = rememberUpdatedState(isTwoPageSpread)
+    val paginatedPagerState = rememberPagerState(pageCount = {
+        (paginator as? BookPaginator)?.let { it.spreads.spreadCount(it.totalPageCount, currentSpread.value) } ?: 0
+    })
+    val paginatedJump = remember(paginatedPagerState, bookId, isTwoPageSpread, animationsEnabled) {
+        PaginatedJump(paginatedPagerState, animationsEnabled) { slider.followingPreview }
+    }
+    val canonicalSpreads = remember { ReadingSpreads() }
+    val paginatedExplicitNavigationEpochState = remember(epubBook) { mutableLongStateOf(0L) }
+    val paginatedExplicitNavigationAnchorState = remember(epubBook) { mutableStateOf<Locator?>(null) }
+
+    val nativeVerticalCurrentPageState = rememberSaveable(epubBook.title) { mutableIntStateOf(0) }
+    val nativeVerticalTotalPagesState = remember { mutableIntStateOf(0) }
+    val nativeVerticalProgressState = remember { mutableFloatStateOf(0f) }
+    val nativeVerticalLocationState = remember { mutableStateOf<NativeVerticalLocation?>(null) }
+    var nativeVerticalLocation by nativeVerticalLocationState
+    val verticalScrollRequests = rememberEpubReaderVerticalScrollRequests()
+
+    val renderState = EpubRenderState(
+        bookReplacementPreferencesState = replacements.text,
+        currentChapterIndexState = currentChapterIndexState,
+        highlightPalette = highlightPalette,
+        currentRenderModeState = currentRenderModeState,
+        layoutSession = layoutSession,
+        lastKnownLocatorState = bookPosition.locator,
+        nativeVerticalCurrentPageState = nativeVerticalCurrentPageState,
+        nativeVerticalLocationState = nativeVerticalLocationState,
+        nativeVerticalProgressState = nativeVerticalProgressState,
+        nativeVerticalTotalPagesState = nativeVerticalTotalPagesState,
+        paginatedExplicitNavigationAnchorState = paginatedExplicitNavigationAnchorState,
+        paginatedExplicitNavigationEpochState = paginatedExplicitNavigationEpochState,
+        showBarsState = remember { mutableStateOf(false) },
+    )
+
+    val section = remember(paginator, currentRenderMode) { mutableStateOf<Pair<Int, SourcePoint>?>(null) }
+    LaunchedEffect(isNativeVerticalMode) {
+        if (!isNativeVerticalMode) nativeVerticalLocation = null
+    }
+
+    return EpubViewport(
+        renderState, verticalScrollRequests, paginatedPagerState, paginatedJump,
+        canonicalSpreads, isTwoPageSpread, section,
+    )
 }

@@ -31,7 +31,6 @@ import io.github.fpqc.doxa.PlaybackHost
 import io.github.fpqc.doxa.paginatedreader.data.CapturedPosition
 import io.github.fpqc.doxa.SourceResume
 import io.github.fpqc.doxa.tts.ReaderSpeechRequests
-import kotlinx.serialization.ExperimentalSerializationApi
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -54,7 +53,6 @@ import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -63,24 +61,20 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.serialization.ExperimentalSerializationApi
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import io.github.fpqc.doxa.epub.SourcePoint
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -112,7 +106,6 @@ import io.github.fpqc.doxa.shared.ui.SharedMobileReaderLoadingIndicator
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.LocatorConverter
-import io.github.fpqc.doxa.paginatedreader.NativeVerticalLocation
 import io.github.fpqc.doxa.paginatedreader.data.BookCacheDatabase
 import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
 import kotlinx.coroutines.flow.first
@@ -132,9 +125,6 @@ import io.github.fpqc.doxa.shared.ui.SharedMobileEpubLoading
 import io.github.fpqc.doxa.shared.reader.MobileEpubReaderBackAction
 import io.github.fpqc.doxa.shared.reader.selectMobileEpubReaderBackAction
 import timber.log.Timber
-import kotlin.math.max
-
-
 
 @Composable
 internal fun EpubReaderScreen(
@@ -323,7 +313,6 @@ internal fun EpubReaderHost(
     val bookId = readerCacheBookId
     val sheets = remember(bookId) { EpubReaderSheets() }
 
-
     val locatorConverter = remember(context, readerCacheBookId) {
         LocatorConverter(
             bookCacheDao = BookCacheDatabase.getDatabase(context).bookCacheDao(),
@@ -364,8 +353,6 @@ internal fun EpubReaderHost(
     )
     val userHighlights = annotations.highlights
 
-
-
     val autoScroll = rememberEpubReaderAutoScrollSpeedState(context, bookId)
 
     val highlightPalette = remember(context) { EpubHighlightPalette(context) }
@@ -375,17 +362,25 @@ internal fun EpubReaderHost(
     val onTranslateLookup = ai.lookups::translate
     val onSearchLookup = ai.lookups::search
 
-    val currentRenderModeState = remember(renderMode) { mutableStateOf(renderMode) }
-    val currentRenderMode by currentRenderModeState
-    DisposableEffect(navigation, readerCacheBookId, currentRenderMode) {
-        onDispose { navigation.moves.cancel() }
-    }
-    DisposableEffect(paginator) {
-        // A TOC request can be waiting for the first paginator to attach.
-        val attached = paginator
-        onDispose { if (attached != null) navigation.moves.cancel() }
-    }
+    val replacements = remember(context, bookId) { EpubReplacementRules(context, bookId) }
+    val viewport = rememberEpubViewport(
+        bookId, epubBook, bookPosition, layoutSession, renderMode, prefs.pageSpreadMode,
+        replacements, highlightPalette, navigation, slider, motionPolicy.animationsEnabled,
+    )
+    val renderState = viewport.state
+    val currentRenderMode by renderState.currentRenderModeState
     val isNativeVerticalMode = currentRenderMode == RenderMode.VERTICAL_SCROLL
+    val isTwoPageSpread = viewport.isTwoPageSpread
+    val paginatedPagerState = viewport.paginatedPagerState
+    val paginatedJump = viewport.paginatedJump
+    val verticalScrollRequests = viewport.verticalScrollRequests
+    val currentChapterIndexState = renderState.currentChapterIndexState
+    val currentChapterIndex by currentChapterIndexState
+    val nativeVerticalLocationState = renderState.nativeVerticalLocationState
+    val nativeVerticalLocation by nativeVerticalLocationState
+    val nativeVerticalTotalPagesState = renderState.nativeVerticalTotalPagesState
+    val nativeVerticalTotalPages by nativeVerticalTotalPagesState
+    val nativeVerticalCurrentPage by renderState.nativeVerticalCurrentPageState
     val jumpTrail = remember(readerCacheBookId) { EpubJumpTrail() }
     val lastKnownLocatorState = bookPosition.locator
     var lastKnownLocator by lastKnownLocatorState
@@ -415,10 +410,6 @@ internal fun EpubReaderHost(
     val speechFollow = remember(context, bookId) { EpubSpeechFollow(loadReadAloudSync(context), savedViewport) }
     val syncSpeechOnTurn by speechFollow.syncState
 
-    // Declared before the searcher: search must scan the text the reader
-    // actually renders, replacements included, or every occurrence ordinal
-    // after a replaced phrase points at a neighbouring hit.
-    val replacements = remember(context, bookId) { EpubReplacementRules(context, bookId) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val openChapters: () -> Unit = {
         scope.launch {
@@ -428,7 +419,7 @@ internal fun EpubReaderHost(
     // A reflowed PDF is a reading mode of a fixed-layout document, not a book of its own: neither
     // the drawer nor the tab strip may offer or own a text tab while one is open.
     val reflowSession = uiState.selectedBookId?.isDerivedReflowBookId() == true
-    val showBarsState = remember { mutableStateOf(false) }
+    val showBarsState = renderState.showBarsState
     var showBars by showBarsState
     val chapters = remember(epubBook.chapters) { epubBook.chapters }
 
@@ -441,33 +432,9 @@ internal fun EpubReaderHost(
         drawerImages.rememberImageSave(drawerState.isOpen, prefs.hideImages)
     }
 
-    val currentChapterIndexState = rememberSaveable(epubBook.title) {
-        mutableIntStateOf(
-            initialLocator?.chapterIndex?.coerceIn(0, max(0, chapters.size - 1)) ?: 0
-        )
-    }
-    var currentChapterIndex by currentChapterIndexState
-
     LaunchedEffect(jumpTrail, chapters.size) {
         jumpTrail.prune(chapters.size)
     }
-
-    // Two-page split view (global Visual Options toggle, paginated mode only):
-    // the pager speaks spreads while BookPaginator speaks book pages. The
-    // helpers below are the only spread<->book boundary; everything else stays
-    // in book-page space. Mirrors shared ReaderSpreadLayout semantics.
-    val isTwoPageSpread = prefs.pageSpreadMode.forReaderWindow() == ReaderPageSpreadMode.TWO_PAGE &&
-        currentRenderMode == RenderMode.PAGINATED
-    val currentSpread = rememberUpdatedState(isTwoPageSpread)
-    val paginatedPagerState = rememberPagerState(pageCount = {
-        (paginator as? BookPaginator)?.let { it.spreads.spreadCount(it.totalPageCount, currentSpread.value) } ?: 0
-    })
-    val paginatedJump = remember(paginatedPagerState, readerCacheBookId, isTwoPageSpread, motionPolicy.animationsEnabled) {
-        PaginatedJump(paginatedPagerState, motionPolicy.animationsEnabled) { slider.followingPreview }
-    }
-    val canonicalSpreads = remember { io.github.fpqc.doxa.paginatedreader.ReadingSpreads() }
-    val paginatedExplicitNavigationEpochState = remember(epubBook) { mutableLongStateOf(0L) }
-    val paginatedExplicitNavigationAnchorState = remember(epubBook) { mutableStateOf<Locator?>(null) }
 
     val ttsController = viewModel.ttsController
     val liveSpeech = ttsController.ttsState.readerPlayback()
@@ -479,8 +446,6 @@ internal fun EpubReaderHost(
     val speechState = remember(liveSpeech, isNativeVerticalMode) { readerSpeechState(liveSpeech, isNativeVerticalMode) }
     val ttsState by speechState
 
-
-
     LaunchedEffect(Unit) {
         Timber.tag("POS_DIAG").d("Reader Opening: initialLocator=$initialLocator, initialCfi=$initialCfi")
         Timber.tag(TAG_EPUB_PAGINATED_OPEN_DIAG).d(
@@ -489,37 +454,6 @@ internal fun EpubReaderHost(
     }
 
     val density = LocalDensity.current
-
-    val nativeVerticalCurrentPageState = rememberSaveable(epubBook.title) { mutableIntStateOf(0) }
-    var nativeVerticalCurrentPage by nativeVerticalCurrentPageState
-    val nativeVerticalTotalPagesState = remember { mutableIntStateOf(0) }
-    var nativeVerticalTotalPages by nativeVerticalTotalPagesState
-    val nativeVerticalProgressState = remember { mutableFloatStateOf(0f) }
-    val nativeVerticalLocationState = remember { mutableStateOf<NativeVerticalLocation?>(null) }
-    var nativeVerticalLocation by nativeVerticalLocationState
-    val verticalScrollRequests = rememberEpubReaderVerticalScrollRequests()
-
-    val renderState = EpubRenderState(
-        bookReplacementPreferencesState = replacements.text,
-        currentChapterIndexState = currentChapterIndexState,
-        highlightPalette = highlightPalette,
-        currentRenderModeState = currentRenderModeState,
-        layoutSession = layoutSession,
-        lastKnownLocatorState = lastKnownLocatorState,
-        nativeVerticalCurrentPageState = nativeVerticalCurrentPageState,
-        nativeVerticalLocationState = nativeVerticalLocationState,
-        nativeVerticalProgressState = nativeVerticalProgressState,
-        nativeVerticalTotalPagesState = nativeVerticalTotalPagesState,
-        paginatedExplicitNavigationAnchorState = paginatedExplicitNavigationAnchorState,
-        paginatedExplicitNavigationEpochState = paginatedExplicitNavigationEpochState,
-        showBarsState = showBarsState,
-    )
-
-    val section = remember(paginator, currentRenderMode) { mutableStateOf<Pair<Int, SourcePoint>?>(null) }
-    val viewport = EpubViewport(
-        renderState, verticalScrollRequests, paginatedPagerState, paginatedJump,
-        canonicalSpreads, isTwoPageSpread, section,
-    )
 
     val placement = rememberBookmarkPlacement(context, annotations, epubBook, locatorConverter, viewport)
     val bookmarkIndex = placement.index
@@ -581,10 +515,6 @@ internal fun EpubReaderHost(
     renderState.ApplyRendererSwitch(viewport, navigation, scrollSession, readerExit, onRenderModeChange)
     val epubSliderChromeVisible = (showBars || rsvpPages != null) &&
         (isEpubSliderReady || countingProgress != null) && (pageOverviewOpen || !navigation.showFormatAdjustmentBars)
-    LaunchedEffect(isNativeVerticalMode) {
-        if (!isNativeVerticalMode) nativeVerticalLocation = null
-    }
-
     val isMusicianModeState = remember { mutableStateOf(loadMusicianMode(context)) }
     val isMusicianMode by isMusicianModeState
 
@@ -594,7 +524,7 @@ internal fun EpubReaderHost(
     val texture = paper.rememberTexture()
     val activeTextureModifier = texture?.modifier ?: Modifier
 
-    val currentChapterInPaginatedMode by remember(isTwoPageSpread, currentRenderModeState, paginatorState, paginatedPagerState) {
+    val currentChapterInPaginatedMode by remember(isTwoPageSpread, renderState.currentRenderModeState, paginatorState, paginatedPagerState) {
         derivedStateOf {
             if (currentRenderMode == RenderMode.PAGINATED) {
                 (paginator as? BookPaginator)?.findChapterIndexForPage(viewport.currentSpreadFirstBookPage())
@@ -1178,7 +1108,6 @@ internal fun EpubReaderHost(
                 }
             }
             val effectiveTopPadding = stableChromeTopPadding
-
 
             Box(
                 modifier = Modifier

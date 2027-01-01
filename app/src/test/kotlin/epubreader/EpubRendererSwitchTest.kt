@@ -21,7 +21,7 @@ class EpubRendererSwitchTest {
     private fun render(initial: Locator?, layout: EpubLayoutSession): EpubRenderState {
         val mode = mutableStateOf(RenderMode.PAGINATED)
         val locator = mutableStateOf(initial)
-        val chapter = mutableStateOf(0)
+        val chapter = androidx.compose.runtime.mutableIntStateOf(0)
         return mockk {
             every { layoutSession } returns layout
             every { currentRenderModeState } returns mode
