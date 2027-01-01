@@ -86,7 +86,7 @@ class EpubReaderPositionDurabilityTest {
     }
 
     private fun readEpubReaderScreenSource(): String =
-        readSource("epubreader/EpubReaderScreen.kt")
+        readSource("epubreader/EpubReaderScreen.kt") + readSource("epubreader/EpubReaderFrame.kt")
 
     private fun readVerticalSurfaceSource(): String =
         readSource("epubreader/EpubVerticalSurface.kt")
