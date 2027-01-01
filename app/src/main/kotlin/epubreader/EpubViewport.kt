@@ -26,14 +26,23 @@ internal class EpubViewport(
     private val isTwoPageSpread: Boolean,
     section: MutableState<Pair<Int, SourcePoint>?>,
 ) {
-    private val paginator by state.layoutSession.paginatorState
-    private val currentRenderMode by state.currentRenderModeState
+    val paginator by state.layoutSession.paginatorState
+    val currentRenderMode by state.currentRenderModeState
+    var showBars by state.showBarsState
+    val nativeVerticalTotalPages by state.nativeVerticalTotalPagesState
     private val nativeVerticalLocation by state.nativeVerticalLocationState
     private val nativeVerticalCurrentPage by state.nativeVerticalCurrentPageState
     private var lastKnownLocator by state.lastKnownLocatorState
     private var currentChapterIndex by state.currentChapterIndexState
     private var paginatedExplicitNavigationEpoch by state.paginatedExplicitNavigationEpochState
     private var paginatedExplicitNavigationAnchor by state.paginatedExplicitNavigationAnchorState
+
+    fun overviewPosition(spread: Int): OverviewPagePosition? {
+        val book = paginator as? BookPaginator ?: return null
+        val page = spreadToBookPage(spread)
+        val chapter = book.findChapterIndexForPage(page) ?: return null
+        return OverviewPagePosition(chapter, page - (book.chapterStartPageIndices[chapter] ?: return null))
+    }
 
     fun spreads() = (paginator as? BookPaginator)?.spreads ?: canonicalSpreads
     fun totalBookPageCount(): Int = (paginator as? BookPaginator)?.totalPageCount ?: 0
@@ -50,6 +59,19 @@ internal class EpubViewport(
             ?: lastKnownLocator?.takeIf { pageChapterIndex == null || it.chapterIndex == pageChapterIndex }
             ?: bookPaginator?.getLocatorForPage(nativeVerticalCurrentPage)
     }
+
+    fun scrollToVerticalStart(chapter: Int, page: Int?) {
+        if (page == null) {
+            requestNativeVerticalLocatorScroll(Locator(chapter, 0, 0), fallbackChapterIndex = chapter)
+            return
+        }
+        // A locator may point into a block that has not been materialised yet.
+        verticalScrollRequests.nativeVerticalLocatorScrollRequest = null
+        verticalScrollRequests.nativeVerticalScrollRequest = page
+        currentChapterIndex = chapter
+    }
+
+    fun verticalChapter() = currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex
 
     var sectionJump by section
     fun requestNativeVerticalLocatorScroll(

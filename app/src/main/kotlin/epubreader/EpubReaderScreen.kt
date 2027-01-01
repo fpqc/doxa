@@ -155,7 +155,6 @@ import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.saveEpubRightToLeftPagination
 import io.github.fpqc.doxa.saveTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
-import io.github.fpqc.doxa.shared.ReaderLocator as SharedReaderLocator
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -165,11 +164,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.protobuf.ProtoBuf
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderDrawer
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderScaffold
@@ -191,7 +188,6 @@ import java.io.File
 import kotlin.math.max
 
 
-private const val TAG_LINK_NAV = "LINK_NAV"
 
 @Composable
 internal fun EpubReaderScreen(
@@ -684,65 +680,11 @@ internal fun EpubReaderHost(
     }
     // The modal formatting drawer covers the overview without changing its geometry.
     val pageOverviewOpen = currentRenderMode == RenderMode.PAGINATED && showBars
-    val overviewLayout = remember(paginator, isTwoPageSpread) { Any() }
-    var visitOrigin by remember(readerCacheBookId) { mutableStateOf<EpubOverviewOrigin?>(null) }
-    val overviewReturn = visitOrigin?.marker
-    fun overviewPosition(spread: Int): OverviewPagePosition? {
-        val book = paginator as? BookPaginator ?: return null
-        val page = viewport.spreadToBookPage(spread)
-        val chapter = book.findChapterIndexForPage(page) ?: return null
-        return OverviewPagePosition(chapter, page - (book.chapterStartPageIndices[chapter] ?: return null))
-    }
-    val historyVisit = remember(readerCacheBookId, paginator, currentRenderMode, isTwoPageSpread) {
-        EpubReturnVisit()
-    }
-    val verticalPreview = if (isNativeVerticalMode && showBars) {
-        val page = nativeVerticalLocation?.compatPageIndex ?: nativeVerticalCurrentPage
-        remember(readerCacheBookId, paginator, page) { EpubOverviewReturn(OverviewPagePosition(0, page)) }
-    } else null
-    fun setSliderJumpOrigin(origin: EpubOverviewReturn, searchAnchor: Locator? = null) {
-        historyVisit.dismiss()
-        visitOrigin = origin.jumpOrigin(overviewLayout, searchAnchor)
-    }
-    val useSliderReturn = currentRenderMode == RenderMode.PAGINATED
-    // A touch interrupting a fling updates settledPage. Only thumbnail and jump
-    // consumers need that position, so keep the read out of the reader host.
-    val visiblePageReturn by remember(
-        readerCacheBookId, paginator, paginatedPagerState, isTwoPageSpread, useSliderReturn, isPagerInitialized
-    ) {
-        val position = derivedStateOf {
-            if (useSliderReturn && isPagerInitialized) overviewPosition(paginatedPagerState.settledPage) else null
-        }
-        derivedStateOf { position.value?.let(::EpubOverviewReturn) }
-    }
-    LaunchedEffect(pageOverviewOpen, visitOrigin, searchState.isSearchActive, overviewLayout, paginatedPagerState, footerReady) {
-        if (searchState.isSearchActive) return@LaunchedEffect
-        if (!pageOverviewOpen) {
-            // Accepting a page ends this visit. Full-screen search previews retain
-            // their own origin in EpubSearchSession until the reader turns a page.
-            visitOrigin = null
-        } else if (footerReady && visitOrigin == null) {
-            val origin = snapshotFlow {
-                visiblePageReturn?.takeIf {
-                    !paginatedPagerState.isScrollInProgress && paginatedPagerState.currentPage == paginatedPagerState.settledPage
-                }
-            }.first { it != null } ?: return@LaunchedEffect
-            val page = viewport.spreadToBookPage(paginatedPagerState.settledPage)
-            visitOrigin = EpubOverviewOrigin(origin, overviewLayout, (paginator as? BookPaginator)?.getLocatorForPage(page))
-        }
-    }
-    val returnBookPage = visitOrigin?.takeIf { footerReady }?.let { origin ->
-        if (origin.needsResolution(overviewLayout)) {
-            androidx.compose.runtime.key(origin, overviewLayout) {
-                produceState<Int?>(null) {
-                    value = origin.resolve(paginator as? BookPaginator)
-                }.value
-            }
-        } else {
-            val position = origin.marker.position
-            (paginator as? BookPaginator)?.chapterStartPageIndices?.get(position.chapter)?.plus(position.offset)
-        }
-    }
+    val visit = rememberEpubOverviewVisit(
+        readerCacheBookId, viewport, paginatedPagerState, isTwoPageSpread, isPagerInitialized,
+        if (isNativeVerticalMode && showBars) nativeVerticalLocation?.compatPageIndex ?: nativeVerticalCurrentPage else null,
+    )
+    val returnBookPage = visit.returnPage(pageOverviewOpen, searchState.isSearchActive, footerReady)
     val countingProgress = (paginator as? BookPaginator)?.paginationProgress.takeIf { pageWaitState == PageWait.COUNTING }
     val rsvpBook = paginator as? BookPaginator
     val rsvpSession = rememberReaderRsvp(readerCacheBookId, rsvpBook)
@@ -868,7 +810,7 @@ internal fun EpubReaderHost(
         browseAway()
     }
     fun manualBrowse() {
-        if (!pageOverviewOpen) historyVisit.dismiss()
+        if (!pageOverviewOpen) visit.historyVisit.dismiss()
         takeViewport()
     }
     val latestBrowseAway by rememberSpeechCallback(::manualBrowse)
@@ -1592,16 +1534,16 @@ internal fun EpubReaderHost(
 
     val bookmarkLimit = overviewBookmarkLimit(configuration.smallestScreenWidthDp)
     val epubJumpHistory = jumpTrail.history
-    val historyReturn = historyVisit.marker(epubJumpHistory,
+    val historyReturn = visit.historyVisit.marker(epubJumpHistory,
         if (isNativeVerticalMode) nativeVerticalTotalPages else viewport.totalBookPageCount())
     // Wait for the jump itself before expiring on the next full-size turn (including playback).
-    LaunchedEffect(historyReturn, epubJumpHistory, pageOverviewOpen, isNativeVerticalMode, historyVisit) {
+    LaunchedEffect(historyReturn, epubJumpHistory, pageOverviewOpen, isNativeVerticalMode, visit.historyVisit) {
         if (historyReturn == null || pageOverviewOpen || isNativeVerticalMode) return@LaunchedEffect
         val page = epubJumpHistory.locators.getOrNull(epubJumpHistory.cursor)?.pageIndex ?: return@LaunchedEffect
         val destination = viewport.bookPageToSpread(page)
         snapshotFlow { paginatedPagerState.settledPage }.first { it == destination }
         snapshotFlow { paginatedPagerState.settledPage }.first { it != destination }
-        historyVisit.dismiss()
+        visit.historyVisit.dismiss()
     }
     val sliderOrigin = historyReturn?.pageIndex ?: returnBookPage.takeIf { pageOverviewOpen }
     // Only a visible preview can consume one of the quick bookmark slots.
@@ -1684,102 +1626,13 @@ internal fun EpubReaderHost(
         }
     }
 
-    fun chapterStartJumpLocator(chapterIndex: Int): SharedReaderLocator {
-        return SharedReaderLocator(
-            chapterIndex = chapterIndex,
-            href = chapters.getOrNull(chapterIndex)?.absPath,
-            cfi = "android-chapter"
-        )
-    }
-
-    fun fragmentJumpLocator(chapterIndex: Int, fragment: String?, href: String? = null): SharedReaderLocator {
-        return SharedReaderLocator(
-            chapterIndex = chapterIndex,
-            href = href ?: chapters.getOrNull(chapterIndex)?.absPath,
-            cfi = fragment?.let { "android-fragment:$it" } ?: "android-chapter"
-        )
-    }
-
-    fun jumpPreview(page: Int): EpubOverviewReturn? {
-        if (isNativeVerticalMode) return verticalPreview?.takeIf { it.position.offset == page }
-        val position = overviewPosition(viewport.bookPageToSpread(page))
-        return visiblePageReturn?.takeIf { it.position == position }
-            ?: overviewReturn?.takeIf { it.position == position }
-    }
-
-    fun recordEpubJump(
-        target: SharedReaderLocator?,
-        currentLocator: SharedReaderLocator? = viewport.currentEpubJumpLocator()
-    ) {
-        if (target != null && target != currentLocator) browseAway()
-        jumpTrail.record(currentLocator, target, chapters.size, historyVisit, ::jumpPreview)
-    }
-
-    fun navigateToDrawerItem(index: Int, image: EpubReaderImageReference? = null) {
-        navigation.moves.launch(scope) {
-            resolve { drawerState.close() }
-            val mode = currentRenderMode
-            val paged = mode == RenderMode.PAGINATED
-            val book = paginator as? BookPaginator
-            if (image == null && paged && book?.findChapterIndexForPage(viewport.currentSpreadFirstBookPage()) == index) return@launch
-            if (image != null && !paged) {
-                recordEpubJump(chapterStartJumpLocator(index))
-                clearPendingTtsRelocationState("sidebar_image_vertical")
-            }
-            if (paged && book != null) beginToc()
-            val target = resolve {
-                if (image == null) book?.drawerChapter(index, mode) else book?.drawerImage(image, mode)
-            }
-            if (mode != currentRenderMode || (book != null && book !== paginator)) return@launch
-            if (image != null && !paged) {
-                viewport.land(this, mode, index, target?.page, target?.locator)
-            } else if (target != null) {
-                val origin = visiblePageReturn
-                when {
-                    image == null && paged && origin != null -> setSliderJumpOrigin(origin)
-                    target.chapterStart -> recordEpubJump(chapterStartJumpLocator(index).copy(pageIndex = target.page))
-                    else -> viewport.paginatedJumpLocatorForPage(target.page, target.locator, allowPageFallback = true)
-                        ?.let { recordEpubJump(it) }
-                }
-                viewport.land(this, mode, index, target.page, target.locator, target.chapterStart)
-            }
-            if (image != null || target != null) showBars = paged && image == null
-        }
-    }
-
-    fun navigateToEpubJumpLocator(locator: SharedReaderLocator, keepOverview: Boolean = false) =
-        navigation.moves.launch(scope) {
-            val jump = EpubHistoryJump(locator, chapters.lastIndex, paginator as? BookPaginator) { chapter, cfi ->
-                locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi)
-            }
-            val chapterIndex = jump.chapter
-            when (val mode = currentRenderMode) {
-                RenderMode.VERTICAL_SCROLL -> {
-                    clearPendingTtsRelocationState("epub_jump_history")
-                    val landing = resolve { jump.nativeVertical(nativeVerticalTotalPages) }
-                    viewport.land(this, mode, chapterIndex, landing.page, landing.locator)
-                }
-
-                RenderMode.PAGINATED -> {
-                    val pageCount = viewport.totalBookPageCount()
-                    navigation.navigatingToPosition {
-                        val landing = resolve { jump.paginated(pageCount) }
-                        if (landing != null) viewport.land(this, mode, chapterIndex, landing.page, landing.locator, landing.chapterStart)
-                    }
-                }
-            }
-            if (!keepOverview && showBars) showBars = false
-        }
-
-    fun followJumpMarker(marker: SharedReaderLocator) {
-        val target = jumpTrail.follow(
-            marker, viewport.currentEpubJumpLocator(), chapters.size, historyVisit, ::jumpPreview
-        ) ?: return
-        navigateToEpubJumpLocator(target)
-    }
+    val jumps = EpubBookJumps(
+        scope, epubBook, locatorConverter, navigation, drawerState, viewport,
+        jumpTrail, visit, ::browseAway, ::clearPendingTtsRelocationState,
+    )
 
     fun openBookSearch() {
-        search.open(viewport.currentEpubJumpLocator(), visiblePageReturn)
+        search.open(viewport.currentEpubJumpLocator(), visit.visiblePageReturn)
         showBars = true
         navigation.showFormatAdjustmentBars = false
     }
@@ -1798,16 +1651,16 @@ internal fun EpubReaderHost(
         val moved = currentRenderMode != RenderMode.PAGINATED || origin?.pageIndex?.let {
             paginatedPagerState.isScrollInProgress || viewport.bookPageToSpread(it) != paginatedPagerState.currentPage
         } ?: search.previewed
-        val action = search.leave(collapse, moved) { navigateToEpubJumpLocator(it, keepOverview = true) }
+        val action = search.leave(collapse, moved) { jumps.navigateToEpubJumpLocator(it, keepOverview = true) }
         if (action == EpubSearchSession.Exit.CLOSE) showBars = true
     }
 
     fun keepSearchResult(index: Int) = search.keep(
-        index, useSliderReturn,
-        position = { overviewPosition(paginatedPagerState.currentPage) },
+        index, visit.useSliderReturn,
+        position = { viewport.overviewPosition(paginatedPagerState.currentPage) },
         current = viewport::currentEpubJumpLocator,
-        saveSlider = ::setSliderJumpOrigin,
-        record = ::recordEpubJump,
+        saveSlider = visit::setSliderJumpOrigin,
+        record = jumps::recordEpubJump,
     ) {
         finishSearchJump()
     }
@@ -1849,8 +1702,8 @@ internal fun EpubReaderHost(
             restore = quoteMigration::restore,
             consume = viewModel::consumeLibrarySearchDeepLink,
         ) { back ->
-            if (back != null) recordEpubJump(chapterStartJumpLocator(back.chapter), currentLocator = back.origin)
-            search.openLibrarySearch(deepLink, viewport.currentEpubJumpLocator(), visiblePageReturn)
+            if (back != null) jumps.recordEpubJump(jumps.chapterStartJumpLocator(back.chapter), currentLocator = back.origin)
+            search.openLibrarySearch(deepLink, viewport.currentEpubJumpLocator(), visit.visiblePageReturn)
             showBars = true
         }
     }
@@ -1900,75 +1753,6 @@ internal fun EpubReaderHost(
                 triggerSaveAndExit()
             }
         }
-    }
-
-    /** Paginator, waiting briefly for the paginated renderer to finish building one. */
-    suspend fun awaitBookPaginator(): BookPaginator? {
-        (paginator as? BookPaginator)?.let { return it }
-        return withTimeoutOrNull(5_000) {
-            snapshotFlow { paginator }.filterIsInstance<BookPaginator>().first()
-        }
-    }
-
-    fun navigateToSaved(jump: EpubSavedJump) {
-        navigation.moves.launch(scope) {
-            resolve { drawerState.close() }
-            val mode = currentRenderMode
-            recordEpubJump(jump.history)
-            val paged = mode == RenderMode.PAGINATED
-            navigation.navigatingToPosition(paged) {
-                val book = paginator as? BookPaginator
-                val target = resolve {
-                    jump.resolve(mode, book) { chapter, cfi ->
-                        locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi)
-                    }
-                }
-                if (mode != currentRenderMode || (book != null && book !== paginator)) return@launch
-                if (target != null) viewport.land(this, mode, jump.chapter, target.page, target.locator, target.chapterStart)
-                if (paged && showBars) showBars = false
-            }
-        }
-    }
-
-    suspend fun EpubViewportMoves.Request.jumpToTocRow(tocIndex: Int): Boolean {
-        val jump = epubBook.tocJump(tocIndex) ?: return false
-        val chapterIndex = jump.chapter
-        val fragmentId = jump.row.fragmentId
-        val targetPath = jump.row.absolutePath
-        val origin = viewport.currentEpubJumpLocator()
-        val returnPage = visiblePageReturn
-        val book = resolve { awaitBookPaginator() } ?: return false
-        val anchor = resolve { jump.anchor(book) }
-        if (book !== paginator) return false
-        val mode = currentRenderMode
-        val paged = mode == RenderMode.PAGINATED
-        if (paged) beginToc()
-        val landing = resolve { jump.landing(book, mode, anchor) }
-        if (book !== paginator || mode != currentRenderMode) return false
-        if (landing == null) {
-            Timber.tag("TOC_NAV_DEBUG").w("No reachable page for TOC row '%s'", jump.row.label)
-            return false
-        }
-        val targetPage = landing.page
-        fun recordTarget() = recordEpubJump(
-            anchor.exact?.toEpubJumpLocator(targetPage)
-                ?: fragmentJumpLocator(chapterIndex, fragmentId, targetPath).copy(pageIndex = targetPage),
-            currentLocator = origin
-        )
-        if (paged) {
-            val scrolled = viewport.land(this, mode, chapterIndex, targetPage, landing.locator, chapterStart = fragmentId == null)
-            if (!scrolled || paginator !== book) return false
-            viewport.sectionJump = anchor.marker?.let { viewport.spreadToBookPage(viewport.bookPageToSpread(targetPage)) to it }
-            if (returnPage != null) setSliderJumpOrigin(returnPage) else recordTarget()
-            Timber.tag(TAG_LINK_NAV)
-                .d("[CHAPTER-NAV] source=TOC_ENTRY_PAGINATED, from=$currentChapterIndex, to=$chapterIndex, page=$targetPage, anchor='$fragmentId', path='$targetPath'")
-        } else {
-            recordTarget()
-            viewport.land(this, mode, chapterIndex, targetPage, landing.locator)
-            // A short document may not scroll at all. Keep the chosen marker until browsing.
-            viewport.sectionJump = anchor.marker?.let { targetPage to it }
-        }
-        return true
     }
 
     io.github.fpqc.doxa.ReadAloudSurface(ttsState.isPlaying && isActiveReaderTtsForCurrentBook())
@@ -2077,18 +1861,18 @@ internal fun EpubReaderHost(
                 narration?.active != true && !ttsState.sessionFinished && !ttsState.sessionEndedByStop,
             mediaOverlayFragment = narration?.projection?.fragment,
             viewport = viewport,
-            recordEpubJump = ::recordEpubJump,
+            recordEpubJump = jumps::recordEpubJump,
             overviewChrome = overviewChrome,
             paginatedJump = paginatedJump,
-            verticalPreview = verticalPreview,
+            verticalPreview = visit.verticalPreview,
             captureOverviewPage = { spread ->
                 val page = when {
                     pageWaitState != PageWait.NONE -> null
                     // A slider seek reports a settled page even while the finger is moving.
                     // Capture only the landing and keep the original return marker below.
                     !slider.followingPreview && !paginatedPagerState.isScrollInProgress &&
-                        spread == paginatedPagerState.settledPage && visiblePageReturn != null -> visiblePageReturn
-                    pageOverviewOpen && returnBookPage != null && spread == viewport.bookPageToSpread(returnBookPage) -> overviewReturn
+                        spread == paginatedPagerState.settledPage && visit.visiblePageReturn != null -> visit.visiblePageReturn
+                    pageOverviewOpen && returnBookPage != null && spread == viewport.bookPageToSpread(returnBookPage) -> visit.overviewReturn
                     else -> null
                 }
                 androidx.compose.runtime.key(page) { page?.capture() ?: Modifier }
@@ -2164,20 +1948,17 @@ internal fun EpubReaderHost(
                 },
                 onTextTabClosed = { tabBookId -> viewModel.closeTab(tabBookId) },
                 onNewTextTab = { sheets.open(EpubSheet.NewTab) },
-                onNavigateToImage = { navigateToDrawerItem(it.chapterIndex, it) },
+                onNavigateToImage = { jumps.navigateToDrawerItem(it.chapterIndex, it) },
                 onDownloadImage = { image ->
                     pendingImageDownload = image
                     imageSaveLauncher.launch(image.suggestedDownloadFileName())
                 },
                 onNavigateToTocEntry = { tocIndex, _ ->
-                    navigation.moves.launch(scope) {
-                        resolve { drawerState.close() }
-                        if (jumpToTocRow(tocIndex)) showBars = currentRenderMode == RenderMode.PAGINATED
-                    }
+                    jumps.navigateToToc(tocIndex)
                 },
-                onNavigateToChapter = { navigateToDrawerItem(it) },
-                onNavigateToBookmark = { navigateToSaved(EpubSavedJump(it)) },
-                onNavigateToHighlight = { navigateToSaved(EpubSavedJump(it)) },
+                onNavigateToChapter = { jumps.navigateToDrawerItem(it) },
+                onNavigateToBookmark = { jumps.navigateToSaved(EpubSavedJump(it)) },
+                onNavigateToHighlight = { jumps.navigateToSaved(EpubSavedJump(it)) },
                 onDeleteBookmark = bookmarkIndex::delete,
                 onRenameBookmark = bookmarkIndex::rename,
                 onDeleteHighlight = { highlightToDelete ->
@@ -2257,7 +2038,7 @@ internal fun EpubReaderHost(
                 currentJumpLocator = { viewport.currentEpubJumpLocator() },
                 onDestinationResolved = { destination, currentOrigin, targetPage, jumpTarget ->
                     lastKnownLocator = destination
-                    recordEpubJump(jumpTarget, currentOrigin)
+                    jumps.recordEpubJump(jumpTarget, currentOrigin)
                 },
                 scrollToNativeLocator = { locator, fallbackPage, fallbackChapterIndex ->
                     viewport.requestNativeVerticalLocatorScroll(
@@ -2272,12 +2053,12 @@ internal fun EpubReaderHost(
                 rsvpPages = rsvpPages,
                 progress = countingProgress,
                 returnPage = sliderOrigin,
-                returnImage = if (historyReturn != null) historyVisit.preview(historyReturn)?.thumbnail
-                    else overviewReturn?.thumbnail.takeIf { pageOverviewOpen },
+                returnImage = if (historyReturn != null) visit.historyVisit.preview(historyReturn)?.thumbnail
+                    else visit.overviewReturn?.thumbnail.takeIf { pageOverviewOpen },
                 onOverviewBookmark = { page ->
                     when {
                         historyReturn == null || page != historyReturn.pageIndex -> searchActions.overviewJump(page)
-                        else -> followJumpMarker(historyReturn)
+                        else -> jumps.followJumpMarker(historyReturn)
                     }
                 },
                 bookmarkPages = if (currentRenderMode == RenderMode.PAGINATED) recentBookmarkPages else emptyList(),
@@ -2304,7 +2085,7 @@ internal fun EpubReaderHost(
                 modifier = Modifier.align(Alignment.BottomCenter)
                     .onSizeChanged { search.sliderHeightPx = it.height },
                 currentJumpLocator = { viewport.currentEpubJumpLocator() },
-                recordJump = { target, origin -> recordEpubJump(target, origin) },
+                recordJump = jumps::recordEpubJump,
                 jumpTargetForPage = { page -> viewport.sliderJumpTargetForPage(page) },
                 scrollNativeProgress = { progress -> takeViewport(); viewport.requestNativeVerticalProgressScroll(progress) },
                 jumpToOverviewSpread = { spread ->
@@ -2663,31 +2444,7 @@ internal fun EpubReaderHost(
                     showBarsState, isMusicianModeState, navigation,
                     onScrollToTop = {
                         scrollSession.pauseTemporarily(1000L)
-                        navigation.moves.launch(scope) {
-                            if (isNativeVerticalMode) {
-                                activeSection?.marker?.entry?.let { entry ->
-                                    val row = epubBook.tableOfContents.indexOf(entry)
-                                    if (row >= 0 && jumpToTocRow(row)) return@launch
-                                }
-                                val chapterIndex = viewport.currentNativeVerticalLocator()?.chapterIndex ?: currentChapterIndex
-                                val chapterStartPage = resolve {
-                                    (paginator as? BookPaginator)?.findStableSpineStartPage(chapterIndex)
-                                }
-                                if (chapterStartPage != null) {
-                                    // A page request is the reliable path: the native reader resolves it
-                                    // against the rendered flow, while a locator request silently fails
-                                    // when the exact block has not been materialised yet.
-                                    verticalScrollRequests.nativeVerticalLocatorScrollRequest = null
-                                    verticalScrollRequests.nativeVerticalScrollRequest = chapterStartPage
-                                    currentChapterIndex = chapterIndex
-                                } else {
-                                    viewport.requestNativeVerticalLocatorScroll(
-                                        locator = Locator(chapterIndex, 0, 0),
-                                        fallbackChapterIndex = chapterIndex
-                                    )
-                                }
-                            }
-                        }
+                        jumps.toSectionStart(activeSection?.marker?.entry?.let(epubBook.tableOfContents::indexOf))
                     },
                 )
 
