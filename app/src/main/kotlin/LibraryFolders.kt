@@ -139,9 +139,8 @@ internal class LibraryFolders(
 
             val currentFolders = editSyncedFolders { it.withoutSyncedFolder(folder.uriString) }
 
-            val filesToRemove = bookStore.getFilesBySourceFolder(folder.uriString)
-            folderMirrorStore.deleteFilesBySourceFolder(folder.uriString)
-            filesToRemove.forEach { search.remove(it.bookId) }
+            val retired = folderMirrorStore.deleteFilesBySourceFolder(folder.uriString)
+            retired.forEach { search.remove(it) }
             try {
                 appContext.contentResolver.releasePersistableUriPermission(
                     folder.uriString.toUri(),

@@ -40,6 +40,21 @@ class ReadingProgressDaoTest {
     }
 
     @Test
+    fun unlinkReturnsOnlyBooksStillOwnedByThatFolder() = runTest {
+        val repository = RecentFilesRepository(RuntimeEnvironment.getApplication(), db)
+        val root = "content://one"
+        val first = book().copy(bookId = "local_first.epub", sourceFolderUri = root)
+        val second = book().copy(bookId = "local_second.epub", sourceFolderUri = root)
+        books.insertOrUpdateFiles(listOf(first, second))
+        val moved = first.copy(sourceFolderUri = "content://two", uriString = "content://two/first")
+        books.insertOrUpdateFile(moved)
+        assertEquals(listOf(second.bookId), repository.deleteFilesBySourceFolder(root))
+        assertEquals(moved, books.getFileByBookId(first.bookId))
+        assertNull(books.getFileByBookId(second.bookId))
+        assertEquals(emptyList<String>(), repository.deleteFilesBySourceFolder(root))
+    }
+
+    @Test
     fun staleFolderCleanupPreservesReplacementRowsAndPrivateBytes() = runTest {
         val context = RuntimeEnvironment.getApplication()
         val repository = RecentFilesRepository(context, db)

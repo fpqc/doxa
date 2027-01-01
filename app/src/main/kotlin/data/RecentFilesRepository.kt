@@ -701,30 +701,38 @@ class RecentFilesRepository(
                 if (matches.isNotEmpty()) recentFileDao.deleteFilePermanently(matches.map { it.bookId })
                 matches
             }
-            // Never unlink source bytes. Exclude replacements published after the row commit
-            // while clearing the ID-keyed sidecars. Bound the time other writers must wait.
-            if (removed.isNotEmpty()) database.withTransaction {
-                for (item in removed) {
+            retired.addAll(cleanupRetiredFolderBooks(removed))
+        }
+        retired
+    }
+
+    override suspend fun deleteFilesBySourceFolder(folderUriString: String): List<String> = withContext(Dispatchers.IO) {
+        val start = ReaderPerfLog.nowNanos()
+        val removed = database.withTransaction {
+            val current = recentFileDao.getFilesBySourceFolder(folderUriString)
+            recentFileDao.deleteFilesBySourceFolder(folderUriString)
+            current
+        }
+        ReaderPerfLog.i(
+            "FolderRemove db delete books=${removed.size} elapsed=${ReaderPerfLog.elapsedMs(start)}ms folder=$folderUriString"
+        )
+        cleanupRetiredFolderBooks(removed)
+    }
+
+    // Never unlink source bytes. Exclude replacements published after the row commit
+    // while clearing the ID-keyed sidecars. Bound the time other writers must wait.
+    private suspend fun cleanupRetiredFolderBooks(removed: List<RecentFileEntity>): List<String> {
+        val retired = mutableListOf<String>()
+        for (batch in removed.chunked(64)) {
+            database.withTransaction {
+                for (item in batch) {
                     if (recentFileDao.getFileByBookId(item.bookId) != null) continue
                     cleanupLocalBookArtifacts(item, "retired folder row")
                     retired.add(item.bookId)
                 }
             }
         }
-        retired
-    }
-
-    override suspend fun deleteFilesBySourceFolder(folderUriString: String) = withContext(Dispatchers.IO) {
-        val start = ReaderPerfLog.nowNanos()
-        val filesToRemove = recentFileDao.getFilesBySourceFolder(folderUriString)
-        recentFileDao.deleteFilesBySourceFolder(folderUriString)
-        ReaderPerfLog.i(
-            "FolderRemove db delete books=${filesToRemove.size} elapsed=${ReaderPerfLog.elapsedMs(start)}ms folder=$folderUriString"
-        )
-
-        filesToRemove.forEach { item ->
-            cleanupLocalBookArtifacts(item, "detached folder book")
-        }
+        return retired
     }
 
     override suspend fun getBookIdByUri(uriString: String): String? = withContext(Dispatchers.IO) {

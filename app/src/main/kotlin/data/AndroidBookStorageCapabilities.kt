@@ -74,7 +74,7 @@ interface AndroidFolderMirrorStore {
     /** Returns true only after the merged sidecar has been written and read back successfully. */
     suspend fun syncLocalAnnotationsToFolder(bookId: String): Boolean
     suspend fun importAnnotationBundle(bookId: String, jsonString: String, lastModifiedTimestamp: Long? = null)
-    suspend fun deleteFilesBySourceFolder(folderUriString: String)
+    suspend fun deleteFilesBySourceFolder(folderUriString: String): List<String>
     /** A delayed scan or filter may retire only the folder copies it observed. */
     suspend fun retireFolderBooks(folderUriString: String, expected: List<RecentFileItem>): List<String>
     suspend fun getFolderBooksNeedingTextMetadata(
