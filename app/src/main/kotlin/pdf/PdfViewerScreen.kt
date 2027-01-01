@@ -956,15 +956,17 @@ private fun PdfViewerScreenContent(
         "focused=$isPaneFocused ownsGlobals=$ownsPaneGlobals"
     val currentDiagPaneContext by rememberUpdatedState(diagPaneContext)
 
-    val previousDiagScale = remember { mutableFloatStateOf(Float.NaN) }
-    LaunchedEffect(currentActiveScale) {
-        val previous = previousDiagScale.floatValue
-        previousDiagScale.floatValue = currentActiveScale
-        if (previous.isNaN() || abs(previous - currentActiveScale) > 0.01f) {
-            pdfSplitZoomDiag(
-                "cam.scale pane=${surfaceState.paneBookId ?: "solo"} session=${surfaceState.paneSessionId} " +
-                    "scale=${currentActiveScale.diagF()} previous=${if (previous.isNaN()) "init" else previous.diagF()}"
-            )
+    if (BuildConfig.DEBUG) {
+        val previousDiagScale = remember { mutableFloatStateOf(Float.NaN) }
+        LaunchedEffect(currentActiveScale) {
+            val previous = previousDiagScale.floatValue
+            previousDiagScale.floatValue = currentActiveScale
+            if (previous.isNaN() || abs(previous - currentActiveScale) > 0.01f) {
+                pdfSplitZoomDiag(
+                    "cam.scale pane=${surfaceState.paneBookId ?: "solo"} session=${surfaceState.paneSessionId} " +
+                        "scale=${currentActiveScale.diagF()} previous=${if (previous.isNaN()) "init" else previous.diagF()}"
+                )
+            }
         }
     }
 
@@ -1977,8 +1979,10 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    LaunchedEffect(pagerState.currentPage) {
-        Timber.d("Pager state changed: pagerState.currentPage is now ${pagerState.currentPage}")
+    if (BuildConfig.DEBUG) {
+        LaunchedEffect(pagerState.currentPage) {
+            Timber.d("Pager state changed: pagerState.currentPage is now ${pagerState.currentPage}")
+        }
     }
 
     LaunchedEffect(displayMode) {
