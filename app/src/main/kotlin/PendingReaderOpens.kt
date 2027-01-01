@@ -15,6 +15,16 @@ internal class PendingReaderOpens(private val reader: StateFlow<ReaderScreenStat
 
         @MainThread
         fun isCurrent(): Boolean = latest === this && reader.value.readerOpenId == session
+
+        /** A late lookup may neither open an old book nor report an error for it. */
+        @MainThread
+        suspend inline fun <T : Any> resolve(load: () -> T?, missing: () -> Unit): T? {
+            if (!isCurrent()) return null
+            val result = load()
+            if (!isCurrent()) return null
+            if (result == null) missing()
+            return result
+        }
     }
 
     @MainThread

@@ -598,6 +598,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private val pendingOpens = PendingReaderOpens(_internalState)
+    private val listenNotification = ListenNotificationTarget(_internalState)
     private val pdfWorkspace = PdfWorkspace(_internalState, prefs)
 
     private suspend fun reconcilePdfSplitWorkspace(libraryFiles: List<RecentFileItem>) {
@@ -931,17 +932,21 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         prepare: suspend (OpdsStreamVault, RecentFileDao) -> Uri,
         open: (Uri) -> Unit
     ) {
+        val request = pendingOpens.begin()
         viewModelScope.launch {
-            val secured = try {
-                withContext(Dispatchers.IO) {
-                    prepare(OpdsStreamVault(appContext), AppDatabase.getDatabase(appContext).recentFileDao())
+            val secured = request.resolve({
+                try {
+                    withContext(Dispatchers.IO) {
+                        prepare(OpdsStreamVault(appContext), AppDatabase.getDatabase(appContext).recentFileDao())
+                    }
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    null
                 }
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
+            }) {
                 showBanner("Couldn’t save this stream securely. Check device storage and the original OPDS catalog.", true)
-                return@launch
-            }
+            } ?: return@launch
             open(secured)
         }
     }
@@ -2989,14 +2994,13 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         chapterIndex: Int?,
         pageIndex: Int?
     ) {
+        val request = pendingOpens.begin()
         viewModelScope.launch {
-            val item = bookStore.getFileByBookId(bookId)
-            if (item == null) {
+            val item = request.resolve({ bookStore.getFileByBookId(bookId) }) {
                 _internalState.update {
                     it.copy(errorMessage = appContext.getString(R.string.error_recent_item_not_found))
                 }
-                return@launch
-            }
+            } ?: return@launch
 
             val uri = item.getUri()
             if (uri == null) {
@@ -3035,28 +3039,13 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
      */
     fun openAudiobookTtsNotificationTarget(bookId: String) {
         viewModelScope.launch {
-            val item = bookStore.getFileByBookId(bookId)
-            if (item == null) {
-                _internalState.update {
-                    it.copy(errorMessage = appContext.getString(R.string.error_recent_item_not_found))
-                }
-                return@launch
-            }
-            _internalState.update {
-                it.copy(pendingAudiobookTtsPlayerTarget = item)
+            listenNotification.open(bookId, bookStore::getFileByBookId) {
+                appContext.getString(R.string.error_recent_item_not_found)
             }
         }
     }
 
-    fun dismissAudiobookTtsPlayerTarget(bookId: String) {
-        _internalState.update { current ->
-            if (current.pendingAudiobookTtsPlayerTarget?.bookId == bookId) {
-                current.copy(pendingAudiobookTtsPlayerTarget = null)
-            } else {
-                current
-            }
-        }
-    }
+    fun dismissAudiobookTtsPlayerTarget(bookId: String) = listenNotification.dismiss(bookId)
 
     private fun importExternalFile(
         externalUri: Uri,

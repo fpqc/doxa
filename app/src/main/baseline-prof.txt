@@ -13911,7 +13911,6 @@ SPLio/github/fpqc/doxa/MainViewModel;->buildDefaultTags()Ljava/util/List;
 SPLio/github/fpqc/doxa/MainViewModel;->cleanupPendingExternalFileRemovals()V
 SPLio/github/fpqc/doxa/MainViewModel;->getCustomFonts()Lkotlinx/coroutines/flow/StateFlow;
 SPLio/github/fpqc/doxa/MainViewModel;->getLibraryFlow()Lkotlinx/coroutines/flow/Flow;
-SPLio/github/fpqc/doxa/MainViewModel;->getReviewRequestEvent()Lkotlinx/coroutines/flow/Flow;
 SPLio/github/fpqc/doxa/MainViewModel;->getStartupGatePassed()Lkotlinx/coroutines/flow/StateFlow;
 SPLio/github/fpqc/doxa/MainViewModel;->getTemporaryExternalOpenFinished()Lkotlinx/coroutines/flow/Flow;
 SPLio/github/fpqc/doxa/MainViewModel;->getTtsController()Lio/github/fpqc/doxa/tts/TtsController;
