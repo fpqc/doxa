@@ -271,8 +271,6 @@ internal fun NativeVerticalReaderScreen(
         bookReplacementPreferences.signatureForFile(bookReplacementFileId)
     }
     var rootWindowBounds by remember { mutableStateOf(Rect.Zero) }
-    var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val hapticFeedback = LocalHapticFeedback.current
 
     BoxWithConstraints(
         modifier = modifier
@@ -476,7 +474,9 @@ internal fun NativeVerticalReaderScreen(
 
         val taps = rememberEbookTaps(onTap)
         val listState = rememberLazyListState()
-        val blockLayoutMap = remember(paginator) { ReactiveBlockMap() }
+        val rootCoords = remember(paginator) { mutableStateOf<LayoutCoordinates?>(null) }
+        val selectionState = rememberVerticalSelection(bookId, book, paginator)
+        val blockLayoutMap = selectionState.layouts
         val interruptSearch by rememberUpdatedState(onSearchDrag)
         LaunchedEffect(listState, link) {
             listState.interactionSource.interactions.collect { interaction ->
@@ -875,14 +875,6 @@ internal fun NativeVerticalReaderScreen(
         val searchHighlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
         val ttsHighlightColor = if (rsvp != null) SharedPlaybackFragment.wordColor
             else MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f)
-        var activeSelection by remember { mutableStateOf<PaginatedSelection?>(null) }
-        // Resolved highlights of the block the active selection starts in, published by that block.
-        // The selection menu lives outside the flow items, so it cannot resolve placement itself;
-        // without this it cannot tell an already-highlighted word from a plain one. See the same
-        // mechanism in PaginatedReaderContent.
-        val selectionBlockHighlights =
-            remember { mutableStateOf<PaginatedPageHighlights?>(null) }
-        val handleDrags = remember { SelectionHandleDrags() }
         var showExternalLinkDialog by remember { mutableStateOf<String?>(null) }
         val imageLoader = context.imageLoader
 
@@ -930,10 +922,10 @@ internal fun NativeVerticalReaderScreen(
         Box(
             modifier = Modifier
                 .nativeVerticalViewport(verticalPadding) { coords ->
-                    rootCoords = coords
+                    rootCoords.value = coords
                     rootWindowBounds = Rect(coords.positionInWindow(), coords.size.toSize())
                 }
-                .then(handleDrags.magnifierModifier())
+                .then(selectionState.drags.magnifierModifier())
         ) {
             if (flow.isFlowLoading || renderedFlowChapters == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -954,7 +946,7 @@ internal fun NativeVerticalReaderScreen(
                         val chapterIndex = item.chapterIndex
                         val block = item.block
                         val onGeneralTapCallback: (Offset) -> Unit = { offset ->
-                            activeSelection = null
+                            selectionState.active = null
                             taps.tap(offset)
                         }
                         val onLinkClickCallback: (String) -> Unit = { href ->
@@ -1039,11 +1031,11 @@ internal fun NativeVerticalReaderScreen(
                                 highlights = userHighlights,
                                 chapterTextIndex = chapterTextIndex
                             )
-                            val selectionStartsHere = activeSelection?.startPageIndex == chapterIndex &&
-                                itemTextBlocks.any { it.blockIndex == activeSelection?.startBlockIndex }
-                            LaunchedEffect(pageUserHighlights, selectionStartsHere) {
+                            val selectionStartsHere = selectionState.active?.startPageIndex == chapterIndex &&
+                                itemTextBlocks.any { it.blockIndex == selectionState.active?.startBlockIndex }
+                            LaunchedEffect(selectionState, pageUserHighlights, selectionStartsHere) {
                                 if (selectionStartsHere) {
-                                    selectionBlockHighlights.value = pageUserHighlights
+                                    selectionState.publish(chapterIndex, pageUserHighlights)
                                 }
                             }
 
@@ -1077,20 +1069,20 @@ internal fun NativeVerticalReaderScreen(
                                     onLinkClickCallback = onLinkClickCallback,
                                     onGeneralTapCallback = onGeneralTapCallback,
                                     pageHighlights = pageUserHighlights,
-                                    activeSelection = activeSelection,
+                                    activeSelection = selectionState.active,
                                     onSelectionChange = { selection ->
                                         val seek = syncTarget
                                         if (selection != null && rsvp != null) {
-                                            activeSelection = null
+                                            selectionState.active = null
                                             rsvp.select(selection, chapterIndex)
                                         } else if (selection != null && seek != null) {
-                                            activeSelection = null
+                                            selectionState.active = null
                                             seek(selection.startBaseCfi, selection.startBlockCharOffset + selection.startOffset, chapterIndex)
-                                        } else activeSelection = selection
+                                        } else selectionState.active = selection
                                     },
                                     onHighlightClick = { highlight, _ ->
                                         onNoteRequested(highlight)
-                                        activeSelection = null
+                                        selectionState.active = null
                                     },
                                     isDarkTheme = isDarkTheme,
                                     themeBackgroundColor = effectiveBg,
@@ -1110,315 +1102,21 @@ internal fun NativeVerticalReaderScreen(
                 }
             }
 
-            if (activeSelection != null) {
-                val sel = activeSelection!!
-                @Suppress("UNUSED_VARIABLE") val selectionLayoutTick = blockLayoutMap.tick
-                val selectedBlocks = visibleSelectedBlocks(blockLayoutMap, sel)
-
-                LaunchedEffect(sel) {
-                    listOf(true, false).forEach { isStart ->
-                        val page = if (isStart) sel.startPageIndex else sel.endPageIndex
-                        val cfi = if (isStart) sel.startBaseCfi else sel.endBaseCfi
-                        val blockAbs = if (isStart) sel.startBlockCharOffset else sel.endBlockCharOffset
-                        val layout = findSelectionLayout(blockLayoutMap, cfi, page, blockAbs)
-                        Timber.tag(TAG_READER_INTERACTION_DIAG).d(
-                            "selection_handle surface=native_vertical edge=${if (isStart) "start" else "end"} " +
-                                "page=$page currentVisiblePages=${selectedBlocks.size} cfiHash=${cfi.hashCode()} " +
-                                "blockAbs=$blockAbs layoutFound=${layout != null} attached=${layout?.second?.isAttached} " +
-                                "rootAttached=${rootCoords?.isAttached} locale=${context.resources.configuration.locales[0]} " +
-                                "layoutDirection=${context.resources.configuration.layoutDirection}"
-                        )
-                    }
-                }
-
-                if (!handleDrags.dragging && selectedBlocks.isNotEmpty()) {
-                    val handleSizePx = with(density) { 36.dp.toPx() }
-                    val menuAnchorRect = selectionWindowBounds(sel, selectedBlocks, handleSizePx)
-                    val highlightUnderSelection = remember(sel, selectionBlockHighlights.value) {
-                        if (sel.startBlockIndex == sel.endBlockIndex) {
-                            selectionBlockHighlights.value?.highlightCovering(
-                                blockIndex = sel.startBlockIndex,
-                                start = sel.startOffset,
-                                end = sel.endOffset
-                            )
-                        } else {
-                            null
-                        }
-                    }
-                    Popup(
-                        popupPositionProvider = remember(menuAnchorRect, density) {
-                            SmartPopupPositionProvider(menuAnchorRect, density)
-                        },
-                        onDismissRequest = { activeSelection = null },
-                        properties = PopupProperties(dismissOnClickOutside = false)
-                    ) {
-                        PaginatedTextSelectionMenu(
-                            onCopy = {
-                                val copied = copyPlainTextToClipboard(
-                                    context = context,
-                                    label = context.getString(R.string.clip_label_copied_text),
-                                    text = sel.text
-                                )
-                                if (!copied) {
-                                    Toast.makeText(context, context.getString(R.string.error_copy_to_clipboard), Toast.LENGTH_SHORT).show()
-                                }
-                                activeSelection = null
-                            },
-                            onSelectAll = null,
-                            onDictionary = {
-                                onWordSelectedForAiDefinition(sel.text)
-                                activeSelection = null
-                            },
-                            onTranslate = {
-                                onTranslate(sel.text)
-                                activeSelection = null
-                            },
-                            onSearch = {
-                                onSearch(sel.text)
-                                activeSelection = null
-                            },
-                            onHighlight = { color, style ->
-                                val existingHighlight = highlightUnderSelection
-                                if (existingHighlight != null) {
-                                    Timber.tag(TAG_PAGINATED_HIGHLIGHT_DIAG).d(
-                                        "recolor_request source=native_vertical_highlight_menu colorArgb=$color " +
-                                            "highlightId=${existingHighlight.id} style=${style.id} " +
-                                            "textLen=${sel.text.length} text='${highlightDiagSnippet(sel.text)}'"
-                                    )
-                                    onHighlightRecolored(existingHighlight.id, color, style)
-                                    activeSelection = null
-                                    return@PaginatedTextSelectionMenu
-                                }
-                                val placement = sel.toHighlightPlacement(
-                                    chapterIndex = sel.startPageIndex,
-                                    chapterTextIndex = chapterHighlightIndexes.forChapter(sel.startPageIndex)
-                                )
-                                val finalCfi = placement.cfi
-                                val locator = placement.locator
-                                Timber.tag(TAG_PAGINATED_HIGHLIGHT_DIAG).d(
-                                    "create_request source=native_vertical_highlight_menu colorArgb=$color " +
-                                        "savedCfi=$finalCfi " +
-                                        "startPage=${sel.startPageIndex} endPage=${sel.endPageIndex} " +
-                                        "startBlockIndex=${sel.startBlockIndex} endBlockIndex=${sel.endBlockIndex} " +
-                                        "localOffsets=${sel.startOffset}..${sel.endOffset} " +
-                                                                                                                        "textLen=${sel.text.length} text='${highlightDiagSnippet(sel.text)}'"
-                                )
-                                Timber.tag(TAG_ANDROID_HIGHLIGHT_RENDER_DIAG).d(
-                                    "create_request surface=native_vertical action=highlight colorArgb=$color " +
-                                        "savedCfi=$finalCfi " +
-                                        "startPage=${sel.startPageIndex} endPage=${sel.endPageIndex} " +
-                                        "startBlockIndex=${sel.startBlockIndex} endBlockIndex=${sel.endBlockIndex} " +
-                                        "localOffsets=${sel.startOffset}..${sel.endOffset} " +
-                                                                                                                        "locator=${locator} textLen=${sel.text.length} text='${highlightDiagSnippet(sel.text)}'"
-                                )
-                                onHighlightCreated(finalCfi, sel.text, color.toString(), locator, style)
-                                activeSelection = null
-                            },
-                            onNote = { style ->
-                                onNoteRequested(null)
-                                val placement = sel.toHighlightPlacement(
-                                    chapterIndex = sel.startPageIndex,
-                                    chapterTextIndex = chapterHighlightIndexes.forChapter(sel.startPageIndex)
-                                )
-                                val finalCfi = placement.cfi
-                                val locator = placement.locator
-                                Timber.tag(TAG_PAGINATED_HIGHLIGHT_DIAG).d(
-                                    "create_request source=native_vertical_note_menu color=${HighlightColor.YELLOW.id} " +
-                                        "savedCfi=$finalCfi " +
-                                        "startPage=${sel.startPageIndex} endPage=${sel.endPageIndex} " +
-                                        "startBlockIndex=${sel.startBlockIndex} endBlockIndex=${sel.endBlockIndex} " +
-                                        "localOffsets=${sel.startOffset}..${sel.endOffset} " +
-                                                                                                                        "textLen=${sel.text.length} text='${highlightDiagSnippet(sel.text)}'"
-                                )
-                                Timber.tag(TAG_ANDROID_HIGHLIGHT_RENDER_DIAG).d(
-                                    "create_request surface=native_vertical action=note color=${HighlightColor.YELLOW.id} " +
-                                        "savedCfi=$finalCfi " +
-                                        "startPage=${sel.startPageIndex} endPage=${sel.endPageIndex} " +
-                                        "startBlockIndex=${sel.startBlockIndex} endBlockIndex=${sel.endBlockIndex} " +
-                                        "localOffsets=${sel.startOffset}..${sel.endOffset} " +
-                                                                                                                        "locator=${locator} textLen=${sel.text.length} text='${highlightDiagSnippet(sel.text)}'"
-                                )
-                                onHighlightCreated(finalCfi, sel.text, (activeHighlightPalette.firstOrNull() ?: HighlightColor.YELLOW.color.toArgb()).toString(), locator, style)
-                                activeSelection = null
-                            },
-                            onTts = {
-                                val startAbs = sel.startOffset + sel.startBlockCharOffset
-                                onStartTtsFromSelection(sel.startBaseCfi, startAbs, sel.startPageIndex)
-                                activeSelection = null
-                            },
-                            onDelete = null,
-                            activeHighlightPalette = activeHighlightPalette,
-                            onOpenPaletteManager = onOpenPaletteManager,
-                            selectedColorArgb = highlightUnderSelection?.effectiveArgb,
-                            selectedStyle = highlightUnderSelection?.style
-                        )
-                    }
-                }
-
-                val latestActiveSelection by rememberUpdatedState(activeSelection)
-                val updateSelection: (Offset, SelectionHandle, Boolean) -> SelectionHandle =
-                    updateSelection@ { windowPos, currentDragHandle, withHaptic ->
-                        val currentSelection = latestActiveSelection ?: return@updateSelection currentDragHandle
-                        val attachedBlocks = attachedSelectionBlocks(blockLayoutMap)
-                        val updated = updatedSelectionForHandleDrag(
-                            selection = currentSelection,
-                            windowPos = windowPos,
-                            currentDragHandle = currentDragHandle,
-                            attachedBlocks = attachedBlocks,
-                            blockLayoutMap = blockLayoutMap
-                        )
-                        if (updated != null) {
-                            if (withHaptic) {
-                                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
-                            activeSelection = updated.first
-                            updated.second
-                        } else {
-                            currentDragHandle
-                        }
-                    }
-
-                val latestUpdateSelection by rememberUpdatedState(updateSelection)
-
-                val activeDrag = handleDrags.current
-                LaunchedEffect(activeDrag, listState) {
-                    val drag = activeDrag ?: return@LaunchedEffect
-                    while (handleDrags.current === drag && isActive) {
-                        val delta = drag.scrollDelta
-                        if (abs(delta) > 0.5f) {
-                            listState.scrollBy(delta)
-                            withFrameNanos { }
-                            handleDrags.afterScroll(drag) { target, handle ->
-                                latestUpdateSelection(target, handle, false)
-                            }
-                        } else {
-                            withFrameNanos { }
-                        }
-                    }
-                }
-
-                Box(
-                    modifier = Modifier.matchParentSize(),
-                    contentAlignment = ReaderSelectionHandleOverlayAlignment
-                ) {
-                    listOf(SelectionHandle.START, SelectionHandle.END).forEach { handleType ->
-                    val isStart = handleType == SelectionHandle.START
-                    var handleCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-
-                    Box(
-                        modifier = Modifier
-                            .zIndex(8f)
-                            .graphicsLayer {
-                                @Suppress("UNUSED_VARIABLE") val tick = blockLayoutMap.tick
-                                val pos = selectionHandleRootPosition(
-                                    selection = sel,
-                                    isStart = isStart,
-                                    blockLayoutMap = blockLayoutMap,
-                                    rootCoords = rootCoords
-                                )
-                                val activeHandle = handleDrags.current?.handle
-                                val shouldShowHandle = activeHandle == null || activeHandle == handleType
-
-                                if (pos.isSpecified && shouldShowHandle) {
-                                    translationX = pos.x - 18.dp.toPx()
-                                    translationY = pos.y
-                                    alpha = 1f
-                                } else {
-                                    alpha = 0f
-                                }
-                            }
-                            .size(36.dp)
-                            .onGloballyPositioned { handleCoords = it }
-                            .pointerInput(handleType, listState) {
-                                awaitEachGesture {
-                                    var downPointerRoot = Offset.Unspecified
-                                    var downHandleAnchorRoot = Offset.Unspecified
-                                    trackSelectionHandle(handleDrags, handleType, exclusive = true, onDown = { position ->
-                                        if (
-                                            handleCoords != null &&
-                                            rootCoords != null &&
-                                            handleCoords!!.isAttached &&
-                                            rootCoords!!.isAttached
-                                        ) {
-                                            try {
-                                                val pointerWindow = handleCoords!!.localToWindow(position)
-                                                downPointerRoot = rootCoords!!.windowToLocal(pointerWindow)
-                                                downHandleAnchorRoot = latestActiveSelection?.let { currentSelection ->
-                                                    selectionHandleRootPosition(
-                                                        selection = currentSelection,
-                                                        isStart = isStart,
-                                                        blockLayoutMap = blockLayoutMap,
-                                                        rootCoords = rootCoords
-                                                    )
-                                                } ?: Offset.Unspecified
-                                            } catch (_: Exception) {
-                                                downPointerRoot = Offset.Unspecified
-                                                downHandleAnchorRoot = Offset.Unspecified
-                                            }
-                                        }
-                                    }) { drag, position ->
-                                        if (
-                                            handleCoords != null &&
-                                            rootCoords != null &&
-                                            handleCoords!!.isAttached &&
-                                            rootCoords!!.isAttached
-                                        ) {
-                                            try {
-                                                val pointerWindow = handleCoords!!.localToWindow(position)
-                                                val pointerRoot = rootCoords!!.windowToLocal(pointerWindow)
-                                                val edgeSize = 64.dp.toPx()
-                                                val maxScrollStep = 28.dp.toPx()
-                                                val rootHeight = rootCoords!!.size.height.toFloat()
-                                                val edgeScrollDelta = when {
-                                                    pointerRoot.y < edgeSize ->
-                                                        -(((edgeSize - pointerRoot.y) / edgeSize) * maxScrollStep)
-                                                            .coerceIn(2.dp.toPx(), maxScrollStep)
-                                                    pointerRoot.y > rootHeight - edgeSize ->
-                                                        (((pointerRoot.y - (rootHeight - edgeSize)) / edgeSize) * maxScrollStep)
-                                                            .coerceIn(2.dp.toPx(), maxScrollStep)
-                                                    else -> 0f
-                                                }
-
-                                                val targetRootPos = if (
-                                                    downPointerRoot.isSpecified &&
-                                                    downHandleAnchorRoot.isSpecified
-                                                ) {
-                                                    downHandleAnchorRoot + (pointerRoot - downPointerRoot)
-                                                } else {
-                                                    pointerRoot
-                                                }
-
-                                                val textHitRootPos = targetRootPos.copy(
-                                                    y = targetRootPos.y - 2.dp.toPx()
-                                                )
-                                                val targetWindowPos = rootCoords!!.localToWindow(textHitRootPos)
-                                                drag.move(targetRootPos, targetWindowPos, edgeScrollDelta) { target, handle ->
-                                                    latestUpdateSelection(target, handle, true)
-                                                }
-                                            } catch (_: Exception) {
-                                                // Ignore detachment during fast scroll/drag handoff.
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                        contentAlignment = Alignment.TopCenter
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.teardrop),
-                            contentDescription = if (isStart) "Start handle" else "End handle",
-                            modifier = Modifier
-                                .size(36.dp)
-                                .graphicsLayer {
-                                    rotationZ = if (isStart) 30f else -30f
-                                    transformOrigin = TransformOrigin(0.5f, 0f)
-                                },
-                            tint = Color(0xFF1976D2)
-                        )
-                    }
-                    }
-                }
-            }
+            VerticalSelectionOverlay(
+                state = selectionState,
+                root = rootCoords,
+                listState = listState,
+                onWordSelectedForAiDefinition = onWordSelectedForAiDefinition,
+                onTranslate = onTranslate,
+                onSearch = onSearch,
+                onStartTtsFromSelection = onStartTtsFromSelection,
+                onNoteRequested = onNoteRequested,
+                onHighlightCreated = onHighlightCreated,
+                onHighlightRecolored = onHighlightRecolored,
+                activeHighlightPalette = activeHighlightPalette,
+                onOpenPaletteManager = onOpenPaletteManager,
+                chapterHighlightIndexes = chapterHighlightIndexes,
+            )
 
         }
     }
