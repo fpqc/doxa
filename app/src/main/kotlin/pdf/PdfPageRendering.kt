@@ -1091,6 +1091,7 @@ internal fun PdfPageRenderer(
     onTextBoxDragStart: (PdfTextBox, Offset, Offset) -> Unit,
     onTextBoxDrag: (Offset) -> Unit,
     onTextBoxDragEnd: () -> Unit,
+    onTextBoxDragCancel: () -> Unit,
     onDragPageTurn: (Int) -> Unit,
     draggingBoxId: String? = null,
     onPaletteClick: (() -> Unit)? = null,
@@ -1218,7 +1219,7 @@ internal fun PdfPageRenderer(
                 staticData, selectionData, annotationsProvider, drawingState, scale, uiScale, offset,
                 isVerticalScroll, isEditMode, selectedTool, richTextController, textBoxes,
                 selectedTextBoxId, onTextBoxChange, onTextBoxSelect, onTextBoxMenuAction, textBoxState,
-                onTextBoxDragStart, onTextBoxDrag, onTextBoxDragEnd, onDragPageTurn, draggingBoxId,
+                onTextBoxDragStart, onTextBoxDrag, onTextBoxDragEnd, onTextBoxDragCancel, onDragPageTurn, draggingBoxId,
             )
             PdfPageIndicator(
                 staticData, selectionData, totalPages, density, showPageNumberOverlay,
@@ -1285,6 +1286,7 @@ private fun PdfPageInkAndText(
     onTextBoxDragStart: (PdfTextBox, Offset, Offset) -> Unit,
     onTextBoxDrag: (Offset) -> Unit,
     onTextBoxDragEnd: () -> Unit,
+    onTextBoxDragCancel: () -> Unit,
     onDragPageTurn: (Int) -> Unit,
     draggingBoxId: String?,
 ) {
@@ -1424,7 +1426,7 @@ private fun PdfPageInkAndText(
                     pendingSelection = if (box.id == selectedTextBoxId) textBoxState.pendingFor(box.id) else null,
                     onDragCancel = {
                         Timber.tag("PdfTextBoxDebug").d("PdfPageRenderer onDragCancel [ID: ${box.id}]")
-                        onTextBoxDragEnd()
+                        onTextBoxDragCancel()
                     },
                     modifier = Modifier
                         .zIndex(10f)
