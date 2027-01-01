@@ -159,6 +159,26 @@ class AudiobookNotificationTest {
             main { listen.togglePlay() }
             waitFor { listen.state.value.isPlaying && listen.state.value.positionMs > pausedAt && notificationController() != null }
 
+            // A passive open cannot replace the playlist. An explicit card tap starts
+            // the second book at its own saved position and speed, preserving the first.
+            val other = request.copy(
+                bookId = UUID.randomUUID().toString(), filePath = tracks.last().path,
+                title = "Second book", positionMs = 6500L, speed = 1.25f,
+            )
+            lateinit var opening: kotlinx.coroutines.Job
+            main { opening = listen.connect(other) }
+            runBlocking { opening.join() }
+            val before = listen.state.value.positionMs
+            waitFor { listen.state.value.positionMs > before }
+            check(listen.state.value.run { bookId == id && isPlaying && speed == 1f })
+            main { listen.connect(other, autoStart = true) }
+            waitFor {
+                listen.state.value.run {
+                    bookId == other.bookId && isPlaying && positionMs >= 6500L && speed == 1.25f
+                }
+            }
+            waitFor { runBlocking { (dao.findById(id)?.audiobook?.positionMs ?: 0L) > pausedAt } }
+
             // Explicit stop still clears the playlist and timer.
             main { listen.toggleSleepTimer(5) }
             waitFor { listen.state.value.sleepTimerRemainingMs > 0L }

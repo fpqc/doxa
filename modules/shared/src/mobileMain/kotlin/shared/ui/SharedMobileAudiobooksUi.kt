@@ -306,7 +306,7 @@ fun SharedMobileAudiobooksSection(
     playback: SharedAudiobookPlaybackState,
     ttsItems: List<SharedTtsListenItem>,
     ttsPlayback: SharedBookTtsListenState,
-    onOpenPlayer: (SharedAudiobook) -> Unit,
+    onPlayAudiobook: (SharedAudiobook) -> Unit,
     onOpenTtsPlayer: (SharedTtsListenItem, Boolean) -> Unit,
     onAddAudiobook: () -> Unit,
     modifier: Modifier = Modifier,
@@ -316,11 +316,6 @@ fun SharedMobileAudiobooksSection(
      * legacy open-and-start for hosts that have not split the two yet.
      */
     onPlayTtsPlayer: (SharedTtsListenItem) -> Unit = { item -> onOpenTtsPlayer(item, true) },
-    /**
-     * Explicit play-button tap on an imported-audiobook row. Same contract as
-     * [onPlayTtsPlayer]: card taps open, play buttons start.
-     */
-    onPlayAudiobook: (SharedAudiobook) -> Unit = onOpenPlayer,
 ) {
     var source by remember { mutableStateOf(ListenSource.ALL) }
     var status by remember { mutableStateOf(SharedAudiobookStatus.ALL) }
@@ -467,7 +462,7 @@ fun SharedMobileAudiobooksSection(
                             SharedMobileAudiobookContinueCard(
                                 audiobook = book,
                                 isActive = book.bookId == playback.bookId,
-                                onOpen = { onOpenPlayer(book) },
+                                onOpen = { onPlayAudiobook(book) },
                                 modifier = Modifier.padding(horizontal = 20.dp),
                             )
                         }
@@ -506,8 +501,8 @@ fun SharedMobileAudiobooksSection(
                                 audiobook = book,
                                 isActive = rowActive,
                                 isPlaying = rowActive && playback.isPlaying,
-                                onOpen = { onOpenPlayer(book) },
-                                onPlay = { if (rowActive) onOpenPlayer(book) else onPlayAudiobook(book) },
+                                onOpen = { onPlayAudiobook(book) },
+                                onPlay = { onPlayAudiobook(book) },
                                 modifier = Modifier.padding(horizontal = 20.dp),
                             )
                         }

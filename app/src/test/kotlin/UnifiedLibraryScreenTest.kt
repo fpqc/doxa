@@ -248,19 +248,6 @@ class UnifiedLibraryScreenTest {
     }
 
     @Test
-    fun activeGeneratedAudiobookIsExpandedWithoutRestartingPlayback() {
-        val active = TtsPlaybackManager.TtsState(
-            bookId = "book-1",
-            playbackSource = "AUDIOBOOK_TTS",
-            isPlaying = true
-        )
-
-        assertFalse(shouldAutoStartTtsAudiobook("book-1", active))
-        assertTrue(shouldAutoStartTtsAudiobook("book-2", active))
-        assertTrue(shouldAutoStartTtsAudiobook("book-1", active.copy(playbackSource = "READER")))
-    }
-
-    @Test
     fun voiceChangeRestartsOnlyMatchingLiveTtsSessions() {
         fun restart(
             source: SharedListenAudioSource = SharedListenAudioSource.TTS,

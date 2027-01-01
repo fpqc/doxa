@@ -84,14 +84,6 @@ internal fun libraryImportMimeTypes(strict: Boolean, audiobooksOnly: Boolean): A
     return if (audiobooksOnly) audio else (MainViewModel.SUPPORTED_MIME_TYPES + audio).distinct().toTypedArray()
 }
 
-@androidx.annotation.OptIn(UnstableApi::class)
-internal fun shouldAutoStartTtsAudiobook(
-    requestedBookId: String?,
-    playback: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
-): Boolean = requestedBookId == null ||
-    playback.playbackSource != "AUDIOBOOK_TTS" ||
-    playback.bookId != requestedBookId
-
 @Composable
 internal fun ShelfDraftLifetime(
     navController: NavHostController,
@@ -794,18 +786,6 @@ fun UnifiedLibraryScreen(
                                         isLoading = ttsPlayback.isLoading,
                                     ),
                                     activeItemId = activeListeningItemId,
-                                    onAudiobookClick = { item ->
-                                        val shouldStart = item.isTts &&
-                                                shouldAutoStartTtsAudiobook(item.sourceBook?.bookId, ttsPlayback)
-
-                                        if (shouldStart) {
-                                            viewModel.ttsController.connect()
-                                        }
-
-                                        audiobookPlayerItem =
-                                            if (item.isTts && !shouldStart) item.copy(autoStart = false)
-                                            else item
-                                    },
                                     onListenWithTtsClick = { book ->
                                         // Card tap only opens the player. Playback starts from
                                         // a play button (row or sheet), never from opening.
@@ -824,7 +804,10 @@ fun UnifiedLibraryScreen(
                                             .copy(autoStart = true)
                                     },
                                     onPlayAudiobookClick = { item ->
-                                        audiobookPlayerItem = item.copy(autoStart = true)
+                                        item.playbackRequest?.let { request ->
+                                            audiobookController.connect(request, autoStart = true)
+                                            audiobookPlayerItem = item
+                                        }
                                     },
                                     onAddAudiobookClick = {
                                         showAudiobookAddSheet = true

@@ -43,7 +43,7 @@ class SharedMobileAudiobooksSectionTest {
                     playback = SharedAudiobookPlaybackState(bookId = "active"),
                     ttsItems = emptyList(),
                     ttsPlayback = SharedBookTtsListenState(),
-                    onOpenPlayer = {},
+                    onPlayAudiobook = {},
                     onOpenTtsPlayer = { _, _ -> },
                     onAddAudiobook = {},
                 )
@@ -72,7 +72,7 @@ class SharedMobileAudiobooksSectionTest {
                     playback = SharedAudiobookPlaybackState(),
                     ttsItems = listOf(SharedTtsListenItem(book, null)),
                     ttsPlayback = SharedBookTtsListenState(),
-                    onOpenPlayer = {},
+                    onPlayAudiobook = {},
                     onOpenTtsPlayer = { _, autoStart -> opened += autoStart },
                     onPlayTtsPlayer = { item -> played = item.book.id },
                     onAddAudiobook = {},
@@ -92,7 +92,7 @@ class SharedMobileAudiobooksSectionTest {
     }
 
     @Test
-    fun audiobookRowCardTapOpensWithoutStartingAndPlayButtonStarts() {
+    fun importedCardAndPlayButtonEachStartOnce() {
         val audiobook = SharedAudiobook(
             bookId = "imported",
             filePath = "/books/imported.m4b",
@@ -103,8 +103,7 @@ class SharedMobileAudiobooksSectionTest {
             addedAt = 1,
             lastListenedAt = 0L,
         )
-        var opened = 0
-        var played: String? = null
+        val played = mutableListOf<String>()
         composeTestRule.setContent {
             MaterialTheme {
                 SharedMobileAudiobooksSection(
@@ -112,8 +111,7 @@ class SharedMobileAudiobooksSectionTest {
                     playback = SharedAudiobookPlaybackState(),
                     ttsItems = emptyList(),
                     ttsPlayback = SharedBookTtsListenState(),
-                    onOpenPlayer = { opened += 1 },
-                    onPlayAudiobook = { book -> played = book.bookId },
+                    onPlayAudiobook = { book -> played += book.bookId },
                     onOpenTtsPlayer = { _, _ -> },
                     onAddAudiobook = {},
                 )
@@ -121,12 +119,10 @@ class SharedMobileAudiobooksSectionTest {
         }
 
         composeTestRule.onNodeWithTag("ListenLibraryRow-imported").performClick()
-        assertTrue(opened == 1)
-        assertTrue(played == null)
+        assertTrue(played == listOf("imported"))
 
         composeTestRule.onNodeWithTag("ListenLibraryRowPlay-imported").performClick()
-        assertTrue(played == "imported")
-        assertTrue(opened == 1)
+        assertTrue(played == listOf("imported", "imported"))
     }
 
     @Test

@@ -1005,10 +1005,6 @@ fun SharedMobileUnifiedLibraryScreen(
                     ttsItems = ttsItems,
                     ttsPlayback = ttsListenState,
                     onAddAudiobook = { showAudiobookAddSheet = true },
-                    onOpenPlayer = { book ->
-                        playerBook = book
-                        showPlayerSheet = true
-                    },
                     onPlayAudiobook = { book ->
                         onPlayAudiobook(book)
                         playerBook = book

@@ -271,6 +271,19 @@ class AudiobookPlaybackService : MediaSessionService(), Player.Listener {
         // A bookmark or chapter jump while paused does not change isPlaying.
         // Save the resolved part immediately instead of waiting for the next periodic tick.
         if (reason == Player.DISCONTINUITY_REASON_SEEK) scope.launch { persistPosition() }
+        // A playing playlist can be replaced without a pause event. Save the
+        // outgoing cursor before another callback starts reporting the new book.
+        if (reason == Player.DISCONTINUITY_REASON_REMOVE && newPosition.mediaItem != null) {
+            val previous = oldPosition.mediaItem ?: return
+            if (previous.mediaId == newPosition.mediaItem?.mediaId) return
+            val partId = previous.mediaMetadata.extras?.getString(EXTRA_AUDIOBOOK_PART_ID) ?: return
+            val speed = player.playbackParameters.speed
+            scope.launch {
+                database.audiobookDao().updatePartPlayback(
+                    previous.mediaId, partId, oldPosition.positionMs.coerceAtLeast(0L), speed, System.currentTimeMillis(),
+                )
+            }
+        }
     }
 
     override fun onPlaybackStateChanged(playbackState: Int) {
@@ -375,11 +388,21 @@ class AudiobookController(context: Context) : Player.Listener {
 
     fun connect(book: AudiobookPlaybackRequest, autoStart: Boolean = false): Job {
         if (autoStart) PlaybackHandoff.claim(PlaybackHost.LISTEN)
-        yielded = false
         connectSession()
         return opening.select(
             book.bookId,
-            load = { controller?.let { loadIfNeeded(it, book) } },
+            load = {
+                val player = controller
+                val previous = player?.currentMediaItem?.mediaId
+                val switching = previous != null && previous != book.bookId
+                // Media3 preserves playWhenReady across setMediaItems. A passive preview
+                // must not replace a different playlist, even when paused or buffering.
+                if (player != null && (autoStart || !switching)) {
+                    yielded = false
+                    if (switching && sleepCountdownJob != null) toggleSleepTimer()
+                    loadIfNeeded(player, book)
+                }
+            },
             autoPlay = if (!autoStart) null else ({
                 val player = controller
                 if (player != null && player.currentMediaItem?.mediaId == book.bookId && !player.playWhenReady) {

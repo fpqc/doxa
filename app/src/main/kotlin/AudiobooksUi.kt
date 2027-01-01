@@ -318,11 +318,10 @@ internal fun AudiobooksLibrarySection(
     playback: io.github.fpqc.doxa.shared.SharedAudiobookPlaybackState,
     ttsPlayback: io.github.fpqc.doxa.shared.SharedBookTtsListenState,
     activeItemId: String?,
-    onAudiobookClick: (AudiobookUiItem) -> Unit,
+    onPlayAudiobookClick: (AudiobookUiItem) -> Unit,
     onListenWithTtsClick: (RecentFileItem) -> Unit,
     onAddAudiobookClick: () -> Unit,
     onPlayTtsClick: (RecentFileItem) -> Unit = onListenWithTtsClick,
-    onPlayAudiobookClick: (AudiobookUiItem) -> Unit = onAudiobookClick,
 ) {
     val adapterLibraryBooksById = remember(libraryBooks) { libraryBooks.associateBy(RecentFileItem::bookId) }
     val sharedAudiobooks = remember(audiobooks) {
@@ -354,11 +353,6 @@ internal fun AudiobooksLibrarySection(
         playback = playback,
         ttsItems = sharedTtsItems,
         ttsPlayback = ttsPlayback,
-        onOpenPlayer = { sharedBook ->
-            audiobooks.firstOrNull { it.audiobook.bookId == sharedBook.bookId }
-                ?.toUiItem()
-                ?.let(onAudiobookClick)
-        },
         onPlayAudiobook = { sharedBook ->
             audiobooks.firstOrNull { it.audiobook.bookId == sharedBook.bookId }
                 ?.toUiItem()
@@ -559,29 +553,26 @@ internal fun AudiobookAddSheet(
     val context = LocalContext.current
     var customSleepTimers by remember(context) { mutableStateOf(loadCustomSleepTimerMinutes(context)) }
     val playback by controller.state.collectAsStateWithLifecycle()
-    val request = item.playbackRequest
-    // The sheet owns only this selection. Dismissal leaves the app's binding, timer and audio alone.
-    DisposableEffect(controller, item.id, item.autoStart) {
-        val opening = request?.let { controller.connect(it, autoStart = item.autoStart) }
-        onDispose { opening?.cancel() }
-    }
+    val request = item.playbackRequest ?: return
+    // Only a library tap starts imported audio. Expanding or recreating
+    // this sheet must not issue another command against the active player.
     val storedBook = remember(item) {
         item.sharedAudiobook ?: io.github.fpqc.doxa.shared.SharedAudiobook(
             bookId = item.id,
-            filePath = request?.filePath.orEmpty(),
+            filePath = request.filePath,
             format = item.chapter,
             title = item.title,
             author = item.author,
-            album = request?.album,
+            album = request.album,
             narrator = item.narrator,
-            durationMs = request?.durationMs ?: 0L,
-            positionMs = request?.positionMs ?: 0L,
-            playbackSpeed = request?.speed ?: 1f,
+            durationMs = request.durationMs,
+            positionMs = request.positionMs,
+            playbackSpeed = request.speed,
             coverPath = item.coverPath,
             addedAt = item.addedAt,
             lastListenedAt = item.lastListenedAt,
-            parts = request?.parts.orEmpty(),
-            chapters = request?.chapters.orEmpty(),
+            parts = request.parts,
+            chapters = request.chapters,
         )
     }
     val bookmarks = rememberAudiobookBookmarks(item.id, storedBook.effectiveParts)
