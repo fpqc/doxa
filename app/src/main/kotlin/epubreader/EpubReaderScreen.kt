@@ -1078,20 +1078,7 @@ internal fun EpubReaderHost(
         }
     }
 
-    fun isActiveReaderTtsForCurrentBook(): Boolean {
-        val isReaderSession = ttsState.playbackSource == "READER"
-        val hasReaderSessionState =
-            ttsState.isPlaying ||
-                ttsState.isLoading ||
-                ttsState.sessionFinished ||
-                ttsState.chapterIndex != null ||
-                !ttsState.currentWordSourceCfi.isNullOrBlank() ||
-                !ttsState.sourceCfi.isNullOrBlank() ||
-                !ttsState.currentText.isNullOrBlank()
-        val isSameBook = ttsState.bookId?.let { it == bookId }
-            ?: (ttsState.bookTitle == null || ttsState.bookTitle == epubBook.title)
-        return isReaderSession && hasReaderSessionState && isSameBook
-    }
+    fun isActiveReaderTtsForCurrentBook(): Boolean = ttsState.isReaderSpeechFor(bookId, epubBook.title)
 
     fun activeSpeechSource(): Int? = ttsState.chapterIndex ?: pendingSpeechSource
 
@@ -1226,97 +1213,55 @@ internal fun EpubReaderHost(
         }
     }
 
+    suspend fun activeSpeechPosition(): EpubSpeechPosition? {
+        val speech = liveSpeech.value
+        if (!speech.isReaderSpeechFor(bookId, epubBook.title)) return null
+        return speech.resolveEpubSpeechPosition(pendingSpeechSource) { chapter, cfi ->
+            locatorConverter.getLocatorFromCfi(epubBook, chapter, cfi)
+        }
+    }
+
     suspend fun saveActiveTtsPosition(reason: String): Boolean {
-        if (!isActiveReaderTtsForCurrentBook()) return false
-
-        val chapterIndex = activeSpeechSource() ?: return false
-        val sourceCfi = (ttsState.currentWordSourceCfi ?: ttsState.sourceCfi)?.takeIf { it.isNotBlank() } ?: return false
-        val sourceOffset = liveSpeech.value.currentWordStartOffset.takeIf { it >= 0 }
-            ?: ttsState.startOffsetInSource.takeIf { it >= 0 }
-        val locator = locatorConverter.getLocatorFromCfi(epubBook, chapterIndex, sourceCfi)
-            ?.let { baseLocator ->
-                sourceOffset?.let { baseLocator.copy(charOffset = it) } ?: baseLocator
-            }
-            ?: return false
-
-        logTtsChapterDiag("Persisting active TTS position. reason=$reason chapter=$chapterIndex cfi=${sourceCfi.take(48)} sourceOffset=$sourceOffset")
-        saveResolvedLocatorPosition(locator, sourceCfi)
+        val position = activeSpeechPosition() ?: return false
+        logTtsChapterDiag("Persisting active TTS position. reason=$reason chapter=${position.chapter} cfi=${position.cfi.take(48)} sourceOffset=${position.offset}")
+        saveResolvedLocatorPosition(position.locator, position.cfi)
         return true
     }
 
     suspend fun navigateToActiveTtsPosition(reason: String): Boolean {
-        if (!isActiveReaderTtsForCurrentBook()) {
-            logTtsChapterDiag("navigateToActiveTtsPosition aborted: inactive reader TTS. reason=$reason")
+        val position = activeSpeechPosition() ?: run {
+            logTtsChapterDiag("navigateToActiveTtsPosition aborted: no resolved speech position. reason=$reason")
             return false
         }
+        saveResolvedLocatorPosition(position.locator, position.cfi)
+        logTtsChapterDiag("Navigating to active TTS position. reason=$reason targetChapter=${position.chapter} sourceOffset=${position.offset}")
 
-        val chapterIndex = activeSpeechSource() ?: run {
-            logTtsChapterDiag("navigateToActiveTtsPosition aborted: no active TTS chapter. reason=$reason")
+        val mode = currentRenderMode
+        if (mode == RenderMode.PAGINATED && !isPagerInitialized) {
+            logTtsChapterDiag("Paginated locate aborted: pager not initialized. reason=$reason")
             return false
         }
-        val sourceCfi = (ttsState.currentWordSourceCfi ?: ttsState.sourceCfi)?.takeIf { it.isNotBlank() } ?: run {
-            logTtsChapterDiag("navigateToActiveTtsPosition aborted: no active source CFI. reason=$reason")
+        val book = paginator as? BookPaginator ?: run {
+            logTtsChapterDiag("$mode locate aborted: paginator unavailable. reason=$reason")
             return false
         }
-        val sourceOffset =
-            liveSpeech.value.currentWordStartOffset.takeIf { it >= 0 }
-                ?: ttsState.startOffsetInSource.takeIf { it >= 0 }
-        val locator = locatorConverter.getLocatorFromCfi(epubBook, chapterIndex, sourceCfi)?.let { baseLocator ->
-            sourceOffset?.let { baseLocator.copy(charOffset = it) } ?: baseLocator
-        } ?: run {
-            logTtsChapterDiag("navigateToActiveTtsPosition aborted: locator conversion failed. reason=$reason chapter=$chapterIndex cfi=${sourceCfi.take(48)}")
-            return false
-        }
-
-        saveResolvedLocatorPosition(locator, sourceCfi)
-        logTtsChapterDiag("Navigating to active TTS position. reason=$reason targetChapter=$chapterIndex sourceOffset=$sourceOffset")
-
-        when (currentRenderMode) {
-            RenderMode.VERTICAL_SCROLL -> {
-                val bookPaginator = paginator as? BookPaginator ?: run {
-                    logTtsChapterDiag("Native vertical locate aborted: paginator unavailable. reason=$reason")
-                    return false
-                }
-                val pageIndex =
-                    bookPaginator.findStablePageForLocator(locator)
-                        ?: bookPaginator.findStableSpineStartPage(chapterIndex) ?: run {
-                            logTtsChapterDiag("Native vertical locate aborted: page lookup failed. reason=$reason chapter=$chapterIndex")
-                            return false
-                        }
-                logTtsChapterDiag("Native vertical locate scrolling to page=$pageIndex. reason=$reason")
-                navigation.navigatingToPosition {
-                    requestNativeVerticalLocatorScroll(
-                        locator = locator,
-                        fallbackPage = pageIndex,
-                        fallbackChapterIndex = chapterIndex
-                    )
-                }
-                return true
+        val page = book.findStablePageForLocator(position.locator)
+            ?: book.findStableSpineStartPage(position.chapter) ?: run {
+                logTtsChapterDiag("$mode locate aborted: page lookup failed. reason=$reason chapter=${position.chapter}")
+                return false
             }
-
-            RenderMode.PAGINATED -> {
-                if (!isPagerInitialized) {
-                    logTtsChapterDiag("Paginated locate aborted: pager not initialized. reason=$reason")
-                    return false
-                }
-                val bookPaginator = paginator as? BookPaginator ?: run {
-                    logTtsChapterDiag("Paginated locate aborted: paginator unavailable. reason=$reason")
-                    return false
-                }
-                val pageIndex =
-                    bookPaginator.findStablePageForLocator(locator)
-                        ?: bookPaginator.findStableSpineStartPage(chapterIndex) ?: run {
-                            logTtsChapterDiag("Paginated locate aborted: page lookup failed. reason=$reason chapter=$chapterIndex")
-                            return false
-                        }
-
-                logTtsChapterDiag("Paginated locate scrolling to page=$pageIndex. reason=$reason")
-                navigation.navigatingToPosition {
-                    paginatedPagerState.scrollToPage(bookPageToSpread(pageIndex))
-                }
-                return true
+        logTtsChapterDiag("$mode locate scrolling to page=$page. reason=$reason")
+        navigation.navigatingToPosition {
+            when (mode) {
+                RenderMode.VERTICAL_SCROLL -> requestNativeVerticalLocatorScroll(
+                    locator = position.locator,
+                    fallbackPage = page,
+                    fallbackChapterIndex = position.chapter
+                )
+                RenderMode.PAGINATED -> paginatedPagerState.scrollToPage(bookPageToSpread(page))
             }
         }
+        return true
     }
 
     val onHighlightColorChange: (UserHighlight, Int) -> Unit = { targetHighlight, newColorArgb ->
