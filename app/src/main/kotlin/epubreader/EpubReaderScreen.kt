@@ -230,6 +230,7 @@ import io.github.fpqc.doxa.shared.ui.SharedReaderEpubTopBarHeight
 import io.github.fpqc.doxa.shared.ui.SharedReaderTabStripHeight
 import io.github.fpqc.doxa.paginatedreader.OverviewChrome
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubMediaOverlayBottomPadding
+import io.github.fpqc.doxa.shared.ui.sharedEpubOverlayPadding
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubPageInfoBarContentHeight
 import io.github.fpqc.doxa.shared.ui.sharedMobileEpubPageInfoCornerClearance
 import io.github.fpqc.doxa.shared.SharedNowListeningBarState
@@ -4102,7 +4103,7 @@ internal fun EpubReaderHost(
                 }
 
                 val autoScrollPadding = rememberAnimatedDpState(
-                    targetValue = if (showBars) (bottomChromePadding + 16.dp) else 32.dp,
+                    targetValue = sharedEpubOverlayPadding(bottomChromePadding, showBars),
                     durationMillis = motionPolicy.durationMillis(200),
                 )
 
@@ -4112,31 +4113,19 @@ internal fun EpubReaderHost(
                     label = "AutoScrollAlignAnimation"
                 )
 
+                val pageInfoReserve = if (showBars && floatingPageInfo && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) {
+                    pageInfoBarHeight
+                } else 0.dp
                 val ttsOverlayPadding = rememberAnimatedDpState(
-                    targetValue = if (showBars) bottomChromePadding + 16.dp +
-                        (if (epubSliderChromeVisible) {
-                            SharedEpubSliderRowHeight + markerInset
-                        } else 0.dp) +
-                        (if (floatingPageInfo && prefs.pageInfoPosition == PageInfoPosition.BOTTOM) pageInfoBarHeight else 0.dp)
-                    else 32.dp,
+                    targetValue = sharedEpubOverlayPadding(
+                        bottomChromePadding, showBars,
+                        sliderReserve = if (showBars && epubSliderChromeVisible) SharedEpubSliderRowHeight + markerInset else 0.dp,
+                        pageInfoReserve = pageInfoReserve,
+                    ),
                     durationMillis = motionPolicy.durationMillis(200),
                 )
-
                 val mediaOverlayBottomPadding = rememberAnimatedDpState(
-                    targetValue = sharedMobileEpubMediaOverlayBottomPadding(
-                        bottomChromePadding = bottomChromePadding,
-                        // Same condition the page info bar itself uses to sit at the bottom, so the
-                        // reserve and the thing it reserves for can never disagree.
-                        pageInfoReserve = if (
-                            floatingPageInfo && prefs.pageInfoPosition == PageInfoPosition.BOTTOM && showBars
-                        ) {
-                            pageInfoBarHeight
-                        } else {
-                            0.dp
-                        },
-                        jumpBarVisible = false,
-                        chromeVisible = showBars
-                    ),
+                    targetValue = sharedMobileEpubMediaOverlayBottomPadding(bottomChromePadding, pageInfoReserve, chromeVisible = showBars),
                     durationMillis = motionPolicy.durationMillis(200),
                 )
 

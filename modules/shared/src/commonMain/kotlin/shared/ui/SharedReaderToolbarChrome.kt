@@ -420,6 +420,18 @@ private val SharedReaderNarrationBarHiddenBottomPadding = 32.dp
 fun sharedMobileEpubBottomChromePadding(bottomInset: Dp): Dp =
     SharedReaderEpubBottomBarHeight + bottomInset
 
+/** Auto-scroll clears the toolbar. Speech also clears the visible slider and page readout. */
+fun sharedEpubOverlayPadding(
+    bottomChromePadding: Dp,
+    chromeVisible: Boolean,
+    sliderReserve: Dp = 0.dp,
+    pageInfoReserve: Dp = 0.dp,
+): Dp = if (chromeVisible) {
+    bottomChromePadding + SharedReaderNarrationBarGap + sliderReserve + pageInfoReserve
+} else {
+    SharedReaderNarrationBarHiddenBottomPadding
+}
+
 /**
  * Bottom padding for the media overlay control card, so it floats clear of the whole bottom stack.
  *

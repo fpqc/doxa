@@ -6,6 +6,16 @@ import kotlin.test.assertEquals
 
 class SharedReaderSliderStackTest {
     @Test
+    fun overlayReservesDisappearTogetherWhenChromeHides() {
+        assertEquals(81.dp, sharedEpubOverlayPadding(65.dp, true))
+        assertEquals(153.dp, sharedEpubOverlayPadding(65.dp, true, 72.dp))
+        assertEquals(177.dp, sharedEpubOverlayPadding(65.dp, true, 72.dp, 24.dp))
+        assertEquals(32.dp, sharedEpubOverlayPadding(65.dp, false, 72.dp, 24.dp))
+        assertEquals(105.dp, sharedEpubOverlayPadding(65.dp, true, pageInfoReserve = 24.dp))
+    }
+
+
+    @Test
     fun epubSliderSitsAboveJumpBar() {
         val bottomChrome = sharedMobileEpubBottomChromePadding(20.dp)
         assertEquals(65.dp, bottomChrome)
