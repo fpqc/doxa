@@ -1,8 +1,8 @@
 package io.github.fpqc.doxa.shared
 
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayClip
-import io.github.fpqc.doxa.shared.reader.SharedSemanticDomElement
-import io.github.fpqc.doxa.shared.reader.SharedSemanticHtmlDocument
+import io.github.fpqc.doxa.shared.reader.TranscriptElement
+import io.github.fpqc.doxa.shared.reader.parseTranscriptElements
 
 /**
  * Which transcript chunks one narration clip covers, as absolute chunk indices.
@@ -164,19 +164,19 @@ internal fun normalizeOverlayTranscriptText(value: String): String {
 /** `id` -> normalized element text for one chapter document, or null. */
 private fun indexOverlayTranscriptElements(html: String?): Map<String, String>? {
     if (html.isNullOrBlank()) return null
-    val tree = SharedSemanticHtmlDocument.parse(html) ?: return null
+    val tree = parseTranscriptElements(html)
     val index = LinkedHashMap<String, String>()
-    val stack = ArrayDeque<SharedSemanticDomElement>()
-    stack.addLast(tree.root)
+    val stack = ArrayDeque<TranscriptElement>()
+    stack.addLast(tree)
     while (stack.isNotEmpty()) {
         val element = stack.removeLast()
-        element.elementId()?.takeIf(String::isNotBlank)?.let { id ->
+        element.id?.let { id ->
             if (!index.containsKey(id)) {
                 index[id] = normalizeOverlayTranscriptText(element.elementTextContent())
             }
         }
         for (i in element.children.size - 1 downTo 0) {
-            (element.children[i] as? SharedSemanticDomElement)?.let(stack::addLast)
+            (element.children[i] as? TranscriptElement)?.let(stack::addLast)
         }
     }
     return index

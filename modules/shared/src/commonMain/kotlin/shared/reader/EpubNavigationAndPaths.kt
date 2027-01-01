@@ -97,11 +97,3 @@ private fun epubCodePointToString(codePoint: Int): String {
     val value = codePoint - 0x10000
     return charArrayOf(((value ushr 10) + 0xD800).toChar(), ((value and 0x3FF) + 0xDC00).toChar()).concatToString()
 }
-
-internal fun String.normalizeEpubWhitespace(): String {
-    return replace('\u0000', ' ')
-        .replace(Regex("[ \\t\\x0B\\f\\r]+"), " ")
-        .replace(Regex(" *\\n *"), "\n")
-        .replace(Regex("\\n{3,}"), "\n\n")
-        .trim()
-}

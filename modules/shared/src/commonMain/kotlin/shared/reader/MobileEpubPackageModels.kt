@@ -150,6 +150,7 @@ internal fun String.isMobileEpubUnlistedSection(): Boolean {
         .any { it.lowercase() in mobileEpubUnlistedChapterClasses }
 }
 
+private val SharedReaderClassSplitRegex = Regex("\\s+")
 private val MobileEpubHeadingElementNames = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 
 fun filteredMobileEpubTocRows(

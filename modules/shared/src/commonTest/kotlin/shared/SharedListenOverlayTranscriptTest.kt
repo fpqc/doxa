@@ -30,6 +30,22 @@ class SharedListenOverlayTranscriptTest {
     """.trimIndent()
 
     @Test
+    fun nestedAnchorsKeepDecodedTextAndPreferFirstOccurrence() {
+        val html = """
+            <p id="intro">Opening</p>
+            <p xml:id="verse"><b>One</b> &amp; <i>two</i><!-- skip --></p>
+            <p id="verse">Wrong duplicate</p>
+            <p id="tail"><![CDATA[Final words]]></p>
+        """.trimIndent()
+        val clips = listOf(clip(0, "verse"), clip(1, "tail"))
+        val chunks = listOf("Opening", "One & two", "Wrong duplicate", "Final words")
+        assertEquals(
+            listOf(SharedOverlayClipChunkSpan(1, 1), SharedOverlayClipChunkSpan(3, 3)),
+            sharedOverlayClipChunkSpans(clips, { html }, chunks),
+        )
+    }
+
+    @Test
     fun `one clip per line anchors one to one like the reader`() {
         val clips = (1..4).map { clip(it - 1, "l$it") }
         val chunks = listOf(
