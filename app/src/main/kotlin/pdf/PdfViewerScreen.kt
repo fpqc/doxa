@@ -860,7 +860,6 @@ private fun PdfViewerScreenContent(
     var documentPassword by surfaceState.documentPassword
     var isPrintBlockedForPasswordProtectedPdf by surfaceState.isPrintBlockedForPasswordProtectedPdf
     val activeTabBookId = surfaceState.activeTabBookId
-    val isPdfTabStripVisible = surfaceState.isPdfTabStripVisible.value
     val originalFileName = surfaceState.originalFileName
     var documentMetadataTitle by surfaceState.documentMetadataTitle
     val activeLibraryItem = surfaceState.activeLibraryItem
@@ -897,11 +896,9 @@ private fun PdfViewerScreenContent(
     val showStandardBars = showBars && !isEditMode
     val showTopBar = showStandardBars && isTopToolbarEnabled
     val showBottomBar = showStandardBars && isBottomToolbarEnabled
-    val dockHeightPx = surfaceState.dockHeightPx.value
     val density = surfaceState.density.value
     val searchState = surfaceState.searchState
     var errorMessage by surfaceState.errorMessage
-    val selectedTool = surfaceState.selectedTool.value
     val pdfTextRepository = surfaceState.pdfTextRepository
     val annotationRepository = surfaceState.annotationRepository
     val textBoxRepository = surfaceState.textBoxRepository
@@ -7385,7 +7382,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val richTextController = surfaceState.richTextController
         val density = surfaceState.density.value
         val searchState = surfaceState.searchState
-        val activeTheme = surfaceState.activeTheme.value
         val pdfSliderChromeVisible = surfaceState.pdfSliderChromeVisible
         val pdfSpreadSettings = surfaceState.pdfSpreadSettings
         val ownsPaneGlobals = surfaceState.ownsPaneGlobals
@@ -9797,7 +9793,6 @@ private fun PdfViewerPaginationPage(
     var isEditMode by surfaceState.isEditMode
     val startTtsWithPermissionCheck = surfaceState.startTtsWithPermissionCheck
     val onBookmarkClick = surfaceState.onBookmarkClick
-    val currentPage = surfaceState.currentPage
     val activeDocumentRenderKey = surfaceState.activeDocumentRenderKey
     val isHighlighterSnapEnabled = surfaceState.isHighlighterSnapEnabled
     var pdfDocument by surfaceState.pdfDocument
