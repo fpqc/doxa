@@ -44,7 +44,6 @@ import androidx.compose.animation.core.tween
 import io.github.fpqc.doxa.shared.ui.LocalPageTurnStyle
 import io.github.fpqc.doxa.shared.ui.PageTurnStyle
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -84,13 +83,7 @@ import androidx.compose.runtime.snapshotFlow
 import io.github.fpqc.doxa.epub.SourcePoint
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageShader
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -105,10 +98,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.util.UnstableApi
-import io.github.fpqc.doxa.shared.EInkAppearance
-import io.github.fpqc.doxa.shared.LocalEInkDisplay
-import io.github.fpqc.doxa.shared.toEInkGrey
-import io.github.fpqc.doxa.BuiltInThemes
 import io.github.fpqc.doxa.MainViewModel
 import io.github.fpqc.doxa.R
 import io.github.fpqc.doxa.cardTitle
@@ -116,13 +105,10 @@ import io.github.fpqc.doxa.shared.isDerivedReflowBookId
 import io.github.fpqc.doxa.ReaderBrightnessEffect
 import io.github.fpqc.doxa.ReaderScreenOrientationEffect
 import io.github.fpqc.doxa.RenderMode
-import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
-import io.github.fpqc.doxa.shared.ui.DebugMarketingThemeState
 import io.github.fpqc.doxa.data.CustomFontEntity
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.ReaderDocuments
 import io.github.fpqc.doxa.shared.ui.SharedMobileReaderLoadingIndicator
-import io.github.fpqc.doxa.loadReaderTextureBitmap
 import io.github.fpqc.doxa.paginatedreader.BookPaginator
 import io.github.fpqc.doxa.paginatedreader.Locator
 import io.github.fpqc.doxa.paginatedreader.LocatorConverter
@@ -602,56 +588,10 @@ internal fun EpubReaderHost(
     val isMusicianModeState = remember { mutableStateOf(loadMusicianMode(context)) }
     val isMusicianMode by isMusicianModeState
 
-
-    val theme = styles.theme
-    val debugMarketingThemeEnabled by DebugMarketingThemeState.enabled.collectAsStateWithLifecycle()
-    val activeTheme = remember(displayedStyle.themeId, theme.custom, debugMarketingThemeEnabled) {
-        if (debugMarketingThemeEnabled) {
-            DebugMarketingTheme.readerTheme
-        } else {
-            BuiltInThemes.find { it.id == displayedStyle.themeId }
-                ?: theme.custom.find { it.id == displayedStyle.themeId }
-                ?: BuiltInThemes[0]
-        }
-    }
-
-    val systemIsDark = isSystemInDarkTheme()
-    val eInkProfile = LocalEInkDisplay.current
-    val eInkInk = eInkProfile.appearance == EInkAppearance.INK
-    // An explicit reader theme is the reader's choice and is mapped, not replaced. The
-    // "system" theme has no colour of its own, so paper/ink decides its polarity.
-    val isDarkTheme = when {
-        eInkProfile.enabled && activeTheme.id == "system" -> eInkInk
-        else -> if (activeTheme.id == "system") systemIsDark else activeTheme.isDark
-    }
-
-    val effectiveBg = remember(activeTheme, activeTheme.id, systemIsDark, eInkProfile) {
-        val saved = if (activeTheme.id == "system") {
-            if (isDarkTheme) Color(0xFF000000) else Color(0xFFFFFFFF)
-        } else activeTheme.backgroundColor
-        if (eInkProfile.monochromeContent) saved.toEInkGrey() else saved
-    }
-    val effectiveText = remember(activeTheme, activeTheme.id, systemIsDark, eInkProfile) {
-        val saved = if (activeTheme.id == "system") {
-            systemEpubInk(isDarkTheme, eInkProfile.enabled)
-        } else activeTheme.textColor
-        if (eInkProfile.monochromeContent) saved.toEInkGrey() else saved
-    }
-    // A texture is extra dithering and ghosting on this panel, not paper feel.
-    val activeTextureId = if (eInkProfile.enabled) null else activeTheme.textureId
-    val activeTextureAlpha = if (eInkProfile.enabled) 0f else 1f - displayedStyle.transparency
-    val activeTextureBitmap = remember(activeTextureId) {
-        loadReaderTextureBitmap(context, activeTextureId)
-    }
-    val activeTextureModifier = activeTextureBitmap?.let { bitmap ->
-        Modifier.drawBehind {
-            drawRect(
-                brush = ShaderBrush(ImageShader(bitmap, TileMode.Repeated, TileMode.Repeated)),
-                blendMode = BlendMode.SrcOver,
-                alpha = activeTextureAlpha.coerceIn(0f, 1f)
-            )
-        }
-    } ?: Modifier
+    val paper = rememberEpubPaper(displayedStyle, styles.theme.custom)
+    val effectiveBg = paper.background
+    val effectiveText = paper.ink
+    val activeTextureModifier = paper.textureModifier()
 
     val currentChapterInPaginatedMode by remember(isTwoPageSpread, currentRenderModeState, paginatorState, paginatedPagerState) {
         derivedStateOf {
@@ -1051,13 +991,13 @@ internal fun EpubReaderHost(
     // Keep the render callbacks out of the already large scaffold content method.
     val renderSurfaces: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { paperInset ->
         val overviewChrome = remember(abovePaper, belowPaper, captionCenter, paperInset, effectiveBg,
-            activeTextureBitmap, activeTextureAlpha, overviewCaption) {
+            activeTextureModifier, overviewCaption) {
             OverviewChrome(abovePaper, belowPaper, captionCenter, paperInset,
                 Modifier.background(effectiveBg).then(activeTextureModifier), overviewCaption)
         }
         renderState.EpubReaderRenderSurfaces(
-            activeTextureAlpha = activeTextureAlpha,
-            activeTextureId = activeTextureId,
+            activeTextureAlpha = paper.textureAlpha,
+            activeTextureId = paper.textureId,
             bookId = bookId,
             chapters = chapters,
             containerFocusRequester = containerFocusRequester,
@@ -1079,7 +1019,7 @@ internal fun EpubReaderHost(
             paginatedPagerState = paginatedPagerState,
             userHighlights = userHighlights,
             epubBook = epubBook,
-            isDarkTheme = isDarkTheme,
+            isDarkTheme = paper.dark,
             currentChapterInPaginatedMode = { currentChapterInPaginatedMode },
             ttsState = ttsState, liveSpeech = liveSpeech,
             highlightWords = highlightWords && isActiveReaderTtsForCurrentBook() &&
@@ -1280,7 +1220,7 @@ internal fun EpubReaderHost(
                 VerticalReadout(
                     readout, renderState, viewport, chapters, activeSection, bookProgress,
                     prefs.pageInfoPosition, topBarVisible, textTabStrip != null, bottomChromePadding,
-                    motionPolicy.reduceMotion, effectiveText, effectiveBg, isDarkTheme, activeTextureModifier,
+                    motionPolicy.reduceMotion, effectiveText, effectiveBg, paper.dark, activeTextureModifier,
                 )
 
                 if (isMusicianMode && scrollSession.active) {
