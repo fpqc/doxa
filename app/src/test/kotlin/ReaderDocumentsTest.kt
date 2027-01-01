@@ -85,10 +85,14 @@ class ReaderDocumentsTest {
         }
         val older = target(2)
         val newer = target(7)
-        reader.open(older)
+        val publication = reader.prepareOpen(older)
+        runCurrent()
+        assertFalse(publication.isActive)
+        coVerify(exactly = 0) { store.getFileByBookId(any()) }
+        publication.start()
         runCurrent()
         val losingId = state.value.readerOpenId
-        reader.open(newer)
+        reader.prepareOpen(newer).start()
         runCurrent()
         second.complete(row.copy(bookmarksJson = "winner"))
         runCurrent()
@@ -108,7 +112,7 @@ class ReaderDocumentsTest {
         val reader = documents()
         val first = CompletableDeferred<RecentFileItem?>()
         coEvery { store.getFileByBookId("id") } coAnswers { first.await() }
-        reader.open(ReaderOpenTarget(uri, "id", FileType.PDF))
+        reader.prepareOpen(ReaderOpenTarget(uri, "id", FileType.PDF)).start()
         runCurrent()
         reader.close(temporary = true)
         val closed = state.value

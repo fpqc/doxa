@@ -37,7 +37,9 @@ import io.github.fpqc.doxa.shared.reduce
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -118,7 +120,8 @@ internal class ReaderDocuments(
         }
     }
 
-    fun open(target: ReaderOpenTarget): Unit = with(target) {
+    /** Register any private-copy cleanup barrier before the reader can publish the document. */
+    fun prepareOpen(target: ReaderOpenTarget): Job = with(target) {
         val openBookStartTime = System.currentTimeMillis()
         ReaderPerfLog.d("FileOpen start bookId=$bookId type=$type")
         Timber.tag("FileOpenPerf")
@@ -132,7 +135,7 @@ internal class ReaderDocuments(
         }
 
         val lookup = pending.begin()
-        scope.launch {
+        scope.launch(start = CoroutineStart.LAZY) {
             if (!lookup.isCurrent()) return@launch
             val request = reader.updateAndGet { state ->
                 state.beginDocument(

@@ -4,7 +4,11 @@ import android.content.SharedPreferences
 import io.github.fpqc.doxa.data.AndroidBookStore
 import io.github.fpqc.doxa.search.LibraryContentSearch
 import io.mockk.*
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -21,6 +25,7 @@ class ExternalDocumentsTest {
     private val index = mockk<LibraryContentSearch>(relaxUnitFun = true)
     private val documents = mockk<ReaderDocuments>(relaxUnitFun = true)
     private val state = MutableStateFlow(ReaderScreenState())
+    private val published = Job().apply { complete() }
     private val copy = "file:///private/books/copy.epub"
     private val id = "same-content"
     private val key = "pending_external_file_removals"
@@ -37,6 +42,68 @@ class ExternalDocumentsTest {
 
     private fun TestScope.external() = ExternalDocuments(this, prefs, state, store, index, documents)
 
+    @Test fun discardingVisiblePdfWaitsForTheLateLibraryRow() = runTest {
+        val files = external()
+        val finishIntake = CompletableDeferred<Unit>()
+        var row = false
+        val writer = launch {
+            finishIntake.await()
+            row = true
+        }
+        files.imported(id, copy, writer)
+        coEvery { store.retireExternalCopy(id, copy) } answers {
+            assertTrue(row)
+            row = false
+            true
+        }
+        files.close(id, copy)
+        files.answer(checkNotNull(state.value.externalCopyPrompt), keep = false, dontAskAgain = false)
+        runCurrent()
+        assertTrue(entries.isNotEmpty())
+        coVerify(exactly = 0) { store.retireExternalCopy(any(), any()) }
+        finishIntake.complete(Unit)
+        runCurrent()
+        coVerify(exactly = 1) { store.retireExternalCopy(id, copy) }
+        assertFalse(row)
+        assertTrue(entries.isEmpty())
+    }
+
+    @Test fun reimportAndAutomaticDiscardWaitForCancellationOfTheOriginalWriter() = runTest {
+        behavior = "DELETE"
+        val files = external()
+        val writer = Job()
+        files.imported(id, copy, writer)
+        coEvery { store.retireExternalCopy(id, copy) } returns true
+        files.close(id, copy)
+        val reimport = async { files.beforeReimport(id) }
+        runCurrent()
+        assertFalse(reimport.isCompleted)
+        coVerify(exactly = 0) { store.retireExternalCopy(any(), any()) }
+        writer.cancel()
+        assertTrue(reimport.await())
+        runCurrent()
+        coVerify(exactly = 1) { store.retireExternalCopy(id, copy) }
+    }
+
+    @Test fun pendingPublicationDoesNotBlockRetirementOfAnotherCopy() = runTest {
+        behavior = "DELETE"
+        val files = external()
+        val writer = Job()
+        files.imported(id, copy, writer)
+        coEvery { store.retireExternalCopy(any(), any()) } returns true
+        files.close(id, copy)
+        runCurrent()
+        val other = "file:///private/books/other.pdf"
+        files.imported("other", other, published)
+        files.close("other", other)
+        runCurrent()
+        coVerify(exactly = 1) { store.retireExternalCopy("other", other) }
+        assertEquals(listOf(PendingExternalFileRemoval(id, copy)), files.pending())
+        writer.complete()
+        runCurrent()
+        assertTrue(entries.isEmpty())
+    }
+
     @Test fun temporaryAndExistingCopiesNeverDeleteTheOriginal() = runTest {
         behavior = "DELETE"
         val files = external()
@@ -52,7 +119,7 @@ class ExternalDocumentsTest {
 
     @Test fun promptRemembersExactImportedCopyAndRejectsStaleAnswer() = runTest {
         val files = external()
-        files.imported(id, copy)
+        files.imported(id, copy, published)
         assertFalse(files.close(id, copy))
         val first = checkNotNull(state.value.externalCopyPrompt)
         assertEquals(id, first.copy.bookId)
@@ -62,7 +129,7 @@ class ExternalDocumentsTest {
         runCurrent()
         verify { store wasNot Called }
         verify(exactly = 0) { editor.putString(any(), any()) }
-        files.imported(id, copy)
+        files.imported(id, copy, published)
         files.close(id, copy)
         coEvery { store.retireExternalCopy(id, copy) } returns true
         val second = checkNotNull(state.value.externalCopyPrompt)
@@ -81,7 +148,7 @@ class ExternalDocumentsTest {
     @Test fun startupRetriesFailedDeletionAndRefusesUnknownOrReplacedTargets() = runTest {
         behavior = "DELETE"
         val original = external()
-        original.imported(id, copy)
+        original.imported(id, copy, published)
         entries += "legacy"
         coEvery { store.retireExternalCopy(id, copy) } throws java.io.IOException("busy") andThen false
         val restarted = external()
@@ -100,7 +167,7 @@ class ExternalDocumentsTest {
     @Test fun permanentPolicyAppliesOnlyToTheImportedUri() = runTest {
         behavior = "DELETE"
         val files = external()
-        files.imported(id, copy)
+        files.imported(id, copy, published)
         assertFalse(files.close(id, "file:///private/books/replacement.epub"))
         runCurrent()
         verify { store wasNot Called }
@@ -109,7 +176,7 @@ class ExternalDocumentsTest {
     @Test fun startupAndReimportShareOneRemovalOfTheSameCopy() = runTest {
         behavior = "DELETE"
         val files = external()
-        files.imported(id, copy)
+        files.imported(id, copy, published)
         coEvery { store.retireExternalCopy(id, copy) } returns true
         files.recover()
         files.beforeReimport(id)
@@ -122,7 +189,7 @@ class ExternalDocumentsTest {
     @Test fun failedCleanupDoesNotLetReimportAdoptAnAboutToBeDeletedUri() = runTest {
         behavior = "DELETE"
         val files = external()
-        files.imported(id, copy)
+        files.imported(id, copy, published)
         coEvery { store.retireExternalCopy(id, copy) } throws java.io.IOException("busy") andThen true
         assertFalse(files.beforeReimport(id))
         assertEquals(listOf(PendingExternalFileRemoval(id, copy)), files.pending())
@@ -133,7 +200,7 @@ class ExternalDocumentsTest {
     @Test fun startupForgetsPersistedSessionOnlyAfterSuccessfulRemoval() = runTest {
         behavior = "DELETE"
         val files = external()
-        files.imported(id, copy)
+        files.imported(id, copy, published)
         coEvery { store.retireExternalCopy(id, copy) } returns true
         files.recover()
         runCurrent()
@@ -143,7 +210,7 @@ class ExternalDocumentsTest {
     @Test fun keepCancelsAQueuedStartupReplay() = runTest {
         behavior = "DELETE"
         val files = external()
-        files.imported(id, copy)
+        files.imported(id, copy, published)
         files.recover()
         behavior = "KEEP"
         assertFalse(files.close(id, copy))

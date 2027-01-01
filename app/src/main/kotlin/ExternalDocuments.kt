@@ -7,8 +7,10 @@ import io.github.fpqc.doxa.search.LibraryContentSearch
 import io.github.fpqc.doxa.shared.MobileExternalFileCloseAction
 import io.github.fpqc.doxa.shared.mobileExternalFileCloseAction
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -35,11 +37,14 @@ internal class ExternalDocuments(
     private var directId: String? = null
     private var imported: PendingExternalFileRemoval? = null
     private val cleanup = Mutex()
+    private val publishing = ConcurrentHashMap<PendingExternalFileRemoval, Job>()
 
     fun temporary(): String = "temporary-${UUID.randomUUID()}".also { directId = it }
 
-    fun imported(bookId: String, uri: String) {
+    fun imported(bookId: String, uri: String, publication: Job) {
         val copy = PendingExternalFileRemoval(bookId, uri)
+        publishing[copy] = publication
+        publication.invokeOnCompletion { publishing.remove(copy, publication) }
         imported = copy
         if (prefs.externalFileBehavior() == "DELETE") remember(copy)
     }
@@ -118,7 +123,14 @@ internal class ExternalDocuments(
         }
     }
 
-    private suspend fun retire(copy: PendingExternalFileRemoval): Boolean = cleanup.withLock {
+    private suspend fun retire(copy: PendingExternalFileRemoval): Boolean {
+        // A PDF becomes readable before intake finishes. A missing row is safe for crash
+        // recovery only after that writer can no longer publish a row for the discarded file.
+        publishing[copy]?.join()
+        return retirePublished(copy)
+    }
+
+    private suspend fun retirePublished(copy: PendingExternalFileRemoval): Boolean = cleanup.withLock {
         if (copy !in pending()) return@withLock false
         val removed = try {
             // ID-only legacy entries cannot distinguish a replacement with identical bytes.

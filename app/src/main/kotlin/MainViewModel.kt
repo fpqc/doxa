@@ -1370,8 +1370,9 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             }
             applyTabState(next)
         }
-        if (externalCopy) externalDocuments.imported(bookId, uri.toString())
-        documents.open(target)
+        val publication = documents.prepareOpen(target)
+        if (externalCopy) externalDocuments.imported(bookId, uri.toString(), publication)
+        publication.start()
         return true
     }
 
