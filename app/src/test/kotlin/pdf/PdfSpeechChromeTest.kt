@@ -1,5 +1,7 @@
 package io.github.fpqc.doxa.pdf
 
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshots.SnapshotStateObserver
 import io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -7,22 +9,6 @@ import org.junit.Test
 class PdfSpeechChromeTest {
     private val chrome = PdfSpeechChrome()
     private val reading = TtsState(bookId = "a", playbackSource = "READER", currentText = "first", isPlaying = true)
-
-    private class PdfSpeechChrome {
-        var sessionActive = false
-        var playingOrLoading = false
-        fun update(ttsState: TtsState, isTtsPlaybackForThisPane: Boolean, isAutoPagingForTts: Boolean) {
-            val isTtsSessionActive =
-                ((ttsState.currentText != null || ttsState.isLoading) &&
-                    ttsState.playbackSource == "READER" &&
-                    isTtsPlaybackForThisPane) ||
-                    (isAutoPagingForTts && isTtsPlaybackForThisPane)
-            val isTtsPlayingOrLoading = isTtsPlaybackForThisPane &&
-                (ttsState.isPlaying || ttsState.isLoading || isAutoPagingForTts)
-            sessionActive = isTtsSessionActive
-            playingOrLoading = isTtsPlayingOrLoading
-        }
-    }
 
     @Test fun pausedReadingKeepsControlsAndAutoPagingBridgesAnUtteranceGap() {
         chrome.update(reading.copy(isPlaying = false), true, false)
@@ -43,5 +29,41 @@ class PdfSpeechChromeTest {
         chrome.update(reading.copy(playbackSource = "OTHER"), true, false)
         assertEquals(false, chrome.sessionActive)
         assertEquals(true, chrome.playingOrLoading)
+    }
+
+    @Test fun onlyTheLiveOverlayObservesWordTicksButPausedSessionExitStillUpdatesNavigation() {
+        chrome.update(reading, true, false)
+        val invalid = mutableSetOf<String>()
+        val observer = SnapshotStateObserver { it() }
+        Snapshot.sendApplyNotifications()
+        observer.start()
+        try {
+            observer.observeReads("overlay", { invalid.add(it) }) { chrome.playback }
+            observer.observeReads("navigation", { invalid.add(it) }) {
+                chrome.sessionActive
+                chrome.playingOrLoading
+            }
+            observer.observeReads("settings", { invalid.add(it) }) { chrome.speakerId }
+            chrome.update(reading.copy(currentWordStartOffset = 5), true, false)
+            Snapshot.sendApplyNotifications()
+            assertEquals(setOf("overlay"), invalid)
+            chrome.update(reading.copy(speakerId = "second"), true, false)
+            Snapshot.sendApplyNotifications()
+            assertEquals(setOf("overlay", "settings"), invalid)
+            assertEquals("second", chrome.speakerId)
+
+            val paused = reading.copy(isPlaying = false)
+            chrome.update(paused, true, false)
+            Snapshot.sendApplyNotifications()
+            observer.clear()
+            invalid.clear()
+            observer.observeReads("navigation", { invalid.add(it) }) { chrome.sessionActive }
+            chrome.update(paused.copy(currentText = null), true, false)
+            Snapshot.sendApplyNotifications()
+            assertEquals(setOf("navigation"), invalid)
+        } finally {
+            observer.stop()
+            observer.clear()
+        }
     }
 }

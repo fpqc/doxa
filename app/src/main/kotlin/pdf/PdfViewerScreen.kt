@@ -3543,14 +3543,8 @@ private fun PdfViewerScreenContent(
         }
     }
 
-    val isTtsSessionActive =
-        ((ttsState.currentText != null || ttsState.isLoading) &&
-            ttsState.playbackSource == "READER" &&
-            isTtsPlaybackForThisPane) ||
-            (isAutoPagingForTts && isTtsPlaybackForThisPane)
-    io.github.fpqc.doxa.ReadAloudSurface(isTtsSessionActive && ttsState.isPlaying)
-    val isTtsPlayingOrLoading = isTtsPlaybackForThisPane &&
-        (ttsState.isPlaying || ttsState.isLoading || isAutoPagingForTts)
+    surfaceState.speech.update(ttsState, isTtsPlaybackForThisPane, isAutoPagingForTts)
+    io.github.fpqc.doxa.ReadAloudSurface(surfaceState.speech.sessionActive && ttsState.isPlaying)
 
     val onInternalLinkNav: (Int) -> Unit = { targetPage ->
         pdfPageToDisplayPage(targetPage)?.let { targetDisplayPage ->
@@ -3727,13 +3721,10 @@ private fun PdfViewerScreenContent(
         surfaceState.pdfSliderChromeVisible = pdfSliderChromeVisible
         surfaceState.ownsPaneGlobals = ownsPaneGlobals
         surfaceState.drawerState = drawerState
-        surfaceState.ttsState = ttsState
         surfaceState.ttsController = ttsController
-        surfaceState.isTtsPlayingOrLoading = isTtsPlayingOrLoading
         surfaceState.context = context
         surfaceState.coroutineScope = coroutineScope
         surfaceState.keyboardController = keyboardController
-        surfaceState.isTtsSessionActive = isTtsSessionActive
         surfaceState.startTtsWithPermissionCheck = startTtsWithPermissionCheck
         surfaceState.isSplitPane = isSplitPane
         surfaceState.onOpenSplit = onOpenSplit
@@ -3844,14 +3835,13 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
     val activeTheme = surfaceState.activeTheme.value
     val ownsPaneGlobals = surfaceState.ownsPaneGlobals
     val drawerState = surfaceState.drawerState
-    val ttsState = surfaceState.ttsState
     val bookId = surfaceState.bookId
     val ttsController = surfaceState.ttsController
     val context = surfaceState.context
     val totalDisplayPages = surfaceState.totalDisplayPages
     val verticalReaderState = surfaceState.verticalReaderState
     val coroutineScope = surfaceState.coroutineScope
-    val isTtsSessionActive = surfaceState.isTtsSessionActive
+    val isTtsSessionActive = surfaceState.speech.sessionActive
     val hiddenTools = surfaceState.hiddenTools
     val toolOrder = surfaceState.toolOrder
     val bottomTools = surfaceState.bottomTools
@@ -4352,7 +4342,7 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
                 saveTtsMode(context, newMode)
                 ttsController.changeTtsMode(newMode.name)
             },
-            currentSpeakerId = ttsState.speakerId,
+            currentSpeakerId = surfaceState.speech.speakerId,
             onSpeakerChange = { newSpeaker ->
                 ttsController.changeSpeaker(newSpeaker)
             },
@@ -4977,7 +4967,6 @@ private fun PdfViewerDocumentSetup(
     var showTtsControlsSheet by remember { mutableStateOf(false) }
     var isKeepScreenOn by remember { mutableStateOf(loadKeepScreenOn(context)) }
     val isTtsPlaybackForThisPane = !isSplitPane || (ownsPaneGlobals && ttsState.bookId == bookId)
-    ttsState.currentText
     var currentTtsMode by remember {
         mutableStateOf(
             io.github.fpqc.doxa.tts.loadTtsMode(context).let {
@@ -5908,12 +5897,9 @@ private class PdfViewerSurfaceState {
     // TTS and page-mapping values must be Compose-observable: several consumer scopes
     // read them as plain `val` snapshots, so a non-observable field would freeze those
     // snapshots until an unrelated recomposition (overlay/toolbar staleness bugs).
-    var ttsState: TtsPlaybackManager.TtsState by androidx.compose.runtime.mutableStateOf(
-        TtsPlaybackManager.TtsState()
-    )
+    val speech = PdfSpeechChrome()
     lateinit var bookId: String
     lateinit var ttsController: TtsController
-    var isTtsPlayingOrLoading: Boolean by androidx.compose.runtime.mutableStateOf(false)
     lateinit var context: Context
     var totalDisplayPages: Int by androidx.compose.runtime.mutableStateOf(0)
     lateinit var pagerState: androidx.compose.foundation.pager.PagerState
@@ -5922,7 +5908,6 @@ private class PdfViewerSurfaceState {
     lateinit var coroutineScope: CoroutineScope
     lateinit var isEditMode: PdfViewerMutableValue<Boolean>
     var keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController? = null
-    var isTtsSessionActive: Boolean = false
     lateinit var startTtsWithPermissionCheck: (Int?, Int?) -> Unit
     var isSplitPane: Boolean = false
     var paneSessionId: Long = 0L
@@ -6376,7 +6361,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val searchState = surfaceState.searchState
     val activeTheme = surfaceState.activeTheme.value
     val pdfSpreadSettings = surfaceState.pdfSpreadSettings
-    val isTtsPlayingOrLoading = surfaceState.isTtsPlayingOrLoading
+    val isTtsPlayingOrLoading = surfaceState.speech.playingOrLoading
     val totalDisplayPages = surfaceState.totalDisplayPages
     val pagerState = surfaceState.pagerState
     val verticalReaderState = surfaceState.verticalReaderState
@@ -7544,10 +7529,9 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val pdfSpreadSettings = surfaceState.pdfSpreadSettings
         val ownsPaneGlobals = surfaceState.ownsPaneGlobals
         val drawerState = surfaceState.drawerState
-        val ttsState = surfaceState.ttsState
         val bookId = surfaceState.bookId
         val ttsController = surfaceState.ttsController
-        val isTtsPlayingOrLoading = surfaceState.isTtsPlayingOrLoading
+        val isTtsPlayingOrLoading = surfaceState.speech.playingOrLoading
         val context = surfaceState.context
         val totalDisplayPages = surfaceState.totalDisplayPages
         val pagerState = surfaceState.pagerState
@@ -7556,7 +7540,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val coroutineScope = surfaceState.coroutineScope
         var isEditMode by surfaceState.isEditMode
         val keyboardController = surfaceState.keyboardController
-        val isTtsSessionActive = surfaceState.isTtsSessionActive
+        val isTtsSessionActive = surfaceState.speech.sessionActive
         val startTtsWithPermissionCheck = surfaceState.startTtsWithPermissionCheck
         val isSplitPane = surfaceState.isSplitPane
         val onOpenSplit = surfaceState.onOpenSplit
@@ -7807,8 +7791,10 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             showShareDialog = false
             showCustomizeToolsSheet = false
             pendingSaveMode = null
+            // Decide once at focus loss. Word updates must never restart the drawer close.
+            val stopSpeech = surfaceState.speech.playback.bookId == bookId
             drawerState.close()
-            if (ttsState.bookId == bookId) ttsController.stop()
+            if (stopSpeech) ttsController.stop()
             showBars = false
         }
     }
@@ -8326,12 +8312,12 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val density = surfaceState.density.value
         val searchState = surfaceState.searchState
         val ownsPaneGlobals = surfaceState.ownsPaneGlobals
-        val isTtsPlayingOrLoading = surfaceState.isTtsPlayingOrLoading
+        val isTtsPlayingOrLoading = surfaceState.speech.playingOrLoading
         val context = surfaceState.context
         var isPageSliderVisible by surfaceState.isPageSliderVisible
         val coroutineScope = surfaceState.coroutineScope
         var isEditMode by surfaceState.isEditMode
-        val isTtsSessionActive = surfaceState.isTtsSessionActive
+        val isTtsSessionActive = surfaceState.speech.sessionActive
         val statusBarHeightDp = surfaceState.statusBarHeightDp.value
         val hiddenTools = surfaceState.hiddenTools
         val toolOrder = surfaceState.toolOrder
@@ -9099,14 +9085,13 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val selectedTool = surfaceState.selectedTool.value
         val density = surfaceState.density.value
         val ownsPaneGlobals = surfaceState.ownsPaneGlobals
-        val ttsState = surfaceState.ttsState
         val ttsController = surfaceState.ttsController
         val context = surfaceState.context
         val pagerState = surfaceState.pagerState
         val verticalReaderState = surfaceState.verticalReaderState
         val coroutineScope = surfaceState.coroutineScope
         var isEditMode by surfaceState.isEditMode
-        val isTtsSessionActive = surfaceState.isTtsSessionActive
+        val isTtsSessionActive = surfaceState.speech.sessionActive
         val viewModel = surfaceState.viewModel
         var displayMode by surfaceState.displayMode
         val textBoxes = surfaceState.textBoxes
@@ -9761,7 +9746,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     ) {
         TtsOverlayControls(
             ttsController = ttsController,
-            ttsState = ttsState,
+            ttsState = surfaceState.speech.playback,
             currentTtsMode = currentTtsMode,
             overlaySize = ttsOverlaySize,
             onOverlaySizeChange = { newSize ->
