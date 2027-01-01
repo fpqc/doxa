@@ -13,12 +13,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -27,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import coil3.imageLoader
 import io.github.fpqc.doxa.epubreader.UserHighlight
 import io.github.fpqc.doxa.shared.reader.SharedPlaybackFragment
-import kotlinx.coroutines.flow.first
 
 @Composable
 internal fun VerticalItem(
@@ -118,7 +115,8 @@ internal fun VerticalItem(
             .padding(horizontal = horizontalPadding)
             .background(effectiveBg)
             .then(placement.track(item.key))
-            .pointerInput(chapterIndex, item.blockOrdinal) {
+            // Reflow can replace the selection owner without changing the lazy item key.
+            .pointerInput(selectionState, taps, chapterIndex, item.blockOrdinal) {
                 detectTapGestures(onTap = onGeneralTapCallback)
             }
     ) {
