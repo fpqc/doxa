@@ -410,6 +410,7 @@ internal fun PdfVerticalReader(
     onTextBoxMenuAction: (PdfTextBoxMenuAction) -> Unit = {},
     onTextBoxParagraphUiStateChanged: (RichParagraphUiState, TextRange) -> Unit = { _, _ -> },
     textBoxPendingSelection: TextBoxPendingSelection? = null,
+    onTextBoxSelectionApplied: (Long) -> Unit,
     /**
      * Currently retired page editor: taps in TEXT mode create a text box at
      * the tap instead of focusing page rich text. Relative 0..1 coords.
@@ -3096,6 +3097,7 @@ internal fun PdfVerticalReader(
                                     onTextBoxMenuAction = onTextBoxMenuAction,
                                     onTextBoxParagraphUiStateChanged = onTextBoxParagraphUiStateChanged,
                                     textBoxPendingSelection = textBoxPendingSelection,
+                                    onTextBoxSelectionApplied = onTextBoxSelectionApplied,
                                     userHighlights = effectiveUserHighlightsByPage[page.index].orEmpty(),
                                     onHighlightAdd = onHighlightAdd,
                                     onHighlightUpdate = onHighlightUpdate,

@@ -296,19 +296,13 @@ import io.github.fpqc.doxa.saveTtsReplacementPreferences
 import io.github.fpqc.doxa.scaledToCanvasLimit
 import io.github.fpqc.doxa.shared.ReaderTtsReplacementPreferences
 import io.github.fpqc.doxa.shared.HighlightStyle
-import androidx.compose.ui.text.TextRange
 import io.github.fpqc.doxa.shared.pdf.PdfPageBounds
 import io.github.fpqc.doxa.shared.pdf.PdfSpreadLayout
 import io.github.fpqc.doxa.shared.pdf.isSharedPdfTextBoxTapHit
 import io.github.fpqc.doxa.shared.pdf.SharedPdfRichDocument
 import io.github.fpqc.doxa.shared.pdf.SharedPdfRichListType
 import io.github.fpqc.doxa.shared.pdf.sharedPdfRichPagesToTextBoxes
-import io.github.fpqc.doxa.shared.pdf.SharedPdfRichTextAlign
-import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxAnnotatedString
 import io.github.fpqc.doxa.shared.pdf.sharedPdfTextBoxDockState
-import io.github.fpqc.doxa.shared.pdf.sharedPdfToggleTextBoxList
-import io.github.fpqc.doxa.shared.pdf.sharedPdfSetTextBoxAlignmentState
-import io.github.fpqc.doxa.shared.pdf.trimmedRichParagraphs
 import io.github.fpqc.doxa.shared.pdf.PdfReverseColorMode
 import io.github.fpqc.doxa.shared.pdf.PdfNavigationReason
 import io.github.fpqc.doxa.shared.pdf.RealisticPdfPageTurnAnimationSpec
@@ -5527,7 +5521,12 @@ private fun PdfViewerDocumentSetup(
     surfaceState.totalPages = pdfViewerMutableValue({ totalPages }, { totalPages = it })
     surfaceState.currentPageScale = pdfViewerMutableValue({ currentPageScale }, { currentPageScale = it })
     surfaceState.textBoxes = textBoxes
-    surfaceState.selectedTextBoxId = pdfViewerMutableValue({ selectedTextBoxId }, { selectedTextBoxId = it })
+    val textBoxState = remember(effectivePdfUri, paneBookId) { PdfViewerTextBoxSurfaceState() }
+    surfaceState.textBoxSurfaceState = textBoxState
+    surfaceState.selectedTextBoxId = pdfViewerMutableValue({ selectedTextBoxId }, { id ->
+        if (id != selectedTextBoxId) textBoxState.clearSelection()
+        selectedTextBoxId = id
+    })
     surfaceState.userHighlights = userHighlights
     surfaceState.drawingState = drawingState
     surfaceState.pdfiumCore = pdfiumCore
@@ -5579,16 +5578,6 @@ private data class PdfViewerPaginationPageState(
  * Keeping the complete list and its page index together ensures that a text edit publishes one
  * consistent snapshot to both vertical scrolling and pagination surfaces.
  */
-internal data class PdfViewerTextBoxSurfaceData(
-    val all: List<PdfTextBox> = emptyList(),
-    val byPage: Map<Int, List<PdfTextBox>> = emptyMap(),
-)
-
-/** Compose-observable holder for the text-box snapshots shared by the PDF surfaces. */
-internal class PdfViewerTextBoxSurfaceState {
-    val data = mutableStateOf(PdfViewerTextBoxSurfaceData())
-}
-
 /**
  * Stable bridge between the reader's stateful screen and the extracted PDF surface.
  *
@@ -5688,13 +5677,6 @@ private class PdfViewerSurfaceState(scope: CoroutineScope) {
     var dynamicBeyondViewportPageCount: Int by androidx.compose.runtime.mutableStateOf(0)
     lateinit var textBoxes: androidx.compose.runtime.snapshots.SnapshotStateList<PdfTextBox>
     lateinit var paginationDraggingBoxId: PdfViewerMutableValue<String?>
-    var textBoxSelection: TextRange by androidx.compose.runtime.mutableStateOf(TextRange.Zero)
-    var textBoxSelectionBoxId: String? by androidx.compose.runtime.mutableStateOf(null)
-    // One-shot post-toggle cursor (see TextBoxPendingSelection): consumed
-    // once by the field, so it can never go stale and yank the cursor.
-    // textBoxSelection above remains the toggle INPUT (last-known cursor).
-    var textBoxPendingSelection: TextBoxPendingSelection? by androidx.compose.runtime.mutableStateOf(null)
-    var textBoxPendingSelectionToken: Long by androidx.compose.runtime.mutableStateOf(0L)
     var isDrawingActive: Boolean by androidx.compose.runtime.mutableStateOf(false)
     lateinit var viewConfiguration: androidx.compose.ui.platform.ViewConfiguration
     lateinit var currentActiveScale: PdfViewerMutableValue<Float>
@@ -5704,7 +5686,7 @@ private class PdfViewerSurfaceState(scope: CoroutineScope) {
     var visibleUserHighlightsByPage: Map<Int, List<PdfUserHighlight>> by androidx.compose.runtime.mutableStateOf(
         emptyMap()
     )
-    val textBoxSurfaceState = PdfViewerTextBoxSurfaceState()
+    lateinit var textBoxSurfaceState: PdfViewerTextBoxSurfaceState
     lateinit var onDictionaryLookupStable: (String) -> Unit
     lateinit var onTranslateTextStable: (String) -> Unit
     lateinit var onSearchTextStable: (String) -> Unit
@@ -5936,74 +5918,6 @@ private fun <T> pdfViewerMutableValue(
     getter: () -> T,
     setter: (T) -> Unit,
 ): PdfViewerMutableValue<T> = PdfViewerMutableValue(getter, setter)
-
-/**
- * Text-box paragraph ops (Android benchmark, shared-first): same L/C/R +
- * BULLET/NUMBERED semantics as page rich text, applied to the selected box
- * using its last-known cursor selection (falls back to end-of-text).
- *
- * Alignment is a pure paragraph-state update (no text change, no ZWSP
- * anchor): the annotated round-trip cannot represent alignment on empty
- * text and would silently drop it.
- */
-private fun applyTextBoxAlignment(
-    textBoxes: androidx.compose.runtime.snapshots.SnapshotStateList<PdfTextBox>,
-    selectedTextBoxId: String?,
-    surfaceState: PdfViewerSurfaceState,
-    align: SharedPdfRichTextAlign,
-) {
-    val box = textBoxes.find { it.id == selectedTextBoxId } ?: return
-    val selection = if (surfaceState.textBoxSelectionBoxId == box.id) {
-        surfaceState.textBoxSelection
-    } else {
-        TextRange(box.text.length)
-    }
-    val paragraphs = sharedPdfSetTextBoxAlignmentState(box.text, box.paragraphs, selection, align)
-    Timber.tag(TEXT_BOX_TRACE_TAG).d(
-        "dock_align id=${box.id} align=$align sel=$selection textLen=${box.text.length} " +
-            "parasIn=${pdfTextBoxTraceParagraphs(box.paragraphs)} " +
-            "parasOut=${pdfTextBoxTraceParagraphs(paragraphs)}"
-    )
-    val idx = textBoxes.indexOfFirst { it.id == box.id }
-    if (idx != -1) textBoxes[idx] = box.copy(identity = box.identity.afterEdit(), paragraphs = paragraphs)
-}
-
-private fun applyTextBoxListType(
-    textBoxes: androidx.compose.runtime.snapshots.SnapshotStateList<PdfTextBox>,
-    selectedTextBoxId: String?,
-    surfaceState: PdfViewerSurfaceState,
-    type: io.github.fpqc.doxa.shared.pdf.SharedPdfRichListType,
-) {
-    val box = textBoxes.find { it.id == selectedTextBoxId } ?: return
-    val selection = if (surfaceState.textBoxSelectionBoxId == box.id) {
-        surfaceState.textBoxSelection
-    } else {
-        TextRange(box.text.length)
-    }
-    val annotated = sharedPdfTextBoxAnnotatedString(box.text, box.paragraphs)
-    val result = sharedPdfToggleTextBoxList(annotated, selection, type)
-    surfaceState.textBoxPendingSelectionToken += 1
-    val token = surfaceState.textBoxPendingSelectionToken
-    Timber.tag(TEXT_BOX_TRACE_TAG).d(
-        "dock_list id=${box.id} type=$type selIn=$selection " +
-            "textIn=${pdfTextBoxTraceText(box.text)} textOut=${pdfTextBoxTraceText(result.text)} " +
-            "selOut=${result.selection} parasOut=${pdfTextBoxTraceParagraphs(result.paragraphs)} " +
-            "token=$token"
-    )
-    val idx = textBoxes.indexOfFirst { it.id == box.id }
-    if (idx != -1) {
-        textBoxes[idx] = box.copy(identity = box.identity.afterEdit(),
-            text = result.text,
-            paragraphs = result.paragraphs.trimmedRichParagraphs()
-        )
-        // Forward the post-toggle cursor (shifted past inserted markers)
-        // as a one-shot token. The live mirror below stays the toggle
-        // INPUT for the next tap — it is never fed back into the field.
-        surfaceState.textBoxPendingSelection = TextBoxPendingSelection(result.selection, token)
-        surfaceState.textBoxSelection = result.selection
-        surfaceState.textBoxSelectionBoxId = box.id
-    }
-}
 
 // Deliberately non-inline: the bounded calls above compile to small capture
 // methods instead of inlining every bridge write into PdfViewerScreenContent.
@@ -6873,18 +6787,16 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                     )
                                     if (idx != -1) textBoxes[idx] = updatedBox.copy(identity = textBoxes[idx].identity.afterEdit())
                                 },
+                                onTextBoxSelectionApplied = surfaceState.textBoxSurfaceState::acknowledge,
                                 onTextBoxMenuAction = surfaceState.onTextBoxMenuAction,
                                 onTextBoxParagraphUiStateChanged = { state, selection ->
-                                    surfaceState.textBoxSelection = selection
-                                    surfaceState.textBoxSelectionBoxId = selectedTextBoxId
+                                    surfaceState.textBoxSurfaceState.reportSelection(selectedTextBoxId, selection)
                                     Timber.tag(TEXT_BOX_TRACE_TAG).d(
                                         "mirror_write path=vertical boxId=$selectedTextBoxId " +
                                             "state=${pdfTextBoxTraceDockState(state)} sel=$selection"
                                     )
                                 },
-                                textBoxPendingSelection = surfaceState.textBoxPendingSelection?.takeIf {
-                                    surfaceState.textBoxSelectionBoxId == selectedTextBoxId
-                                },
+                                textBoxPendingSelection = surfaceState.textBoxSurfaceState.pendingFor(selectedTextBoxId),
                                 onTextBoxCreateAt = surfaceState.onTextBoxCreateAt,
                                 onTextBoxSelect = { id ->
                                     Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
@@ -9360,50 +9272,19 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfTextDo
                 spinEnabled = !isTextDockDragging,
                 // Page rich text is retired: the paragraph row belongs to the
                 // selected text box only; hidden when nothing is selected.
-                paragraphState = if (selectedTextBoxId != null) {
-                    val box = textBoxes.find { it.id == selectedTextBoxId }
-                    if (box == null) {
-                        null
-                    } else {
-                        val selection = if (surfaceState.textBoxSelectionBoxId == box.id) {
-                            surfaceState.textBoxSelection
-                        } else {
-                            TextRange(box.text.length)
-                        }
-                        sharedPdfTextBoxDockState(box.text, box.paragraphs, selection)
+                paragraphState = selectedTextBoxId?.let { id ->
+                    textBoxes.find { it.id == id }?.let { box ->
+                        sharedPdfTextBoxDockState(box.text, box.paragraphs, surfaceState.textBoxSurfaceState.selectionFor(box))
                     }
-                } else {
-                    null
                 },
                 onNumberedListClick = {
-                    if (selectedTextBoxId != null) {
-                        applyTextBoxListType(
-                            textBoxes = textBoxes,
-                            selectedTextBoxId = selectedTextBoxId,
-                            surfaceState = surfaceState,
-                            type = SharedPdfRichListType.NUMBERED
-                        )
-                    }
+                    surfaceState.textBoxSurfaceState.applyTextBoxListType(textBoxes, selectedTextBoxId, SharedPdfRichListType.NUMBERED)
                 },
                 onBulletedListClick = {
-                    if (selectedTextBoxId != null) {
-                        applyTextBoxListType(
-                            textBoxes = textBoxes,
-                            selectedTextBoxId = selectedTextBoxId,
-                            surfaceState = surfaceState,
-                            type = SharedPdfRichListType.BULLET
-                        )
-                    }
+                    surfaceState.textBoxSurfaceState.applyTextBoxListType(textBoxes, selectedTextBoxId, SharedPdfRichListType.BULLET)
                 },
                 onAlignmentSelected = { align ->
-                    if (selectedTextBoxId != null) {
-                        applyTextBoxAlignment(
-                            textBoxes = textBoxes,
-                            selectedTextBoxId = selectedTextBoxId,
-                            surfaceState = surfaceState,
-                            align = align
-                        )
-                    }
+                    surfaceState.textBoxSurfaceState.applyTextBoxAlignment(textBoxes, selectedTextBoxId, align)
                 },
                 // Page editor retired: boxes are created by tapping the page.
                 showInsertTextBox = false,
@@ -10634,18 +10515,16 @@ private fun PdfViewerPaginationPage(
             pdfRichLayoutDiag("exit.path=textBoxSelect path=pagination id=$id")
             richTextController?.clearSelection()
         },
+        onTextBoxSelectionApplied = surfaceState.textBoxSurfaceState::acknowledge,
         onTextBoxMenuAction = surfaceState.onTextBoxMenuAction,
         onTextBoxParagraphUiStateChanged = { state, selection ->
-            surfaceState.textBoxSelection = selection
-            surfaceState.textBoxSelectionBoxId = selectedTextBoxId
+            surfaceState.textBoxSurfaceState.reportSelection(selectedTextBoxId, selection)
             Timber.tag(TEXT_BOX_TRACE_TAG).d(
                 "mirror_write path=pagination boxId=$selectedTextBoxId " +
                     "state=${pdfTextBoxTraceDockState(state)} sel=$selection"
             )
         },
-        textBoxPendingSelection = surfaceState.textBoxPendingSelection?.takeIf {
-            surfaceState.textBoxSelectionBoxId == selectedTextBoxId
-        },
+        textBoxPendingSelection = surfaceState.textBoxSurfaceState.pendingFor(selectedTextBoxId),
         draggingBoxId = paginationDraggingBoxId,
         onTextBoxDragStart = { box, _, _ ->
             Timber.tag("PdfTextBoxDebug").d("Pagination onTextBoxDragStart [ID: ${box.id}] initialized")

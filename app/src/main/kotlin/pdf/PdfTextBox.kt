@@ -271,6 +271,7 @@ fun ResizableTextBox(
     // pre-toggle offset. Never the live mirror — see
     // TextBoxPendingSelection.
     pendingSelection: TextBoxPendingSelection? = null,
+    onSelectionApplied: (Long) -> Unit = {},
     // Compact box menu (delete / duplicate / lock). Null hides the menu
     // (e.g. the pagination drag preview where actions make no sense).
     onTextBoxMenuAction: ((PdfTextBoxMenuAction) -> Unit)? = null,
@@ -360,8 +361,8 @@ fun ResizableTextBox(
     //    parent always holds our synchronous echoes.
     // Span-only mismatches (IME autocorrect underlines) rebuild the
     // annotated string but keep the current cursor and composition.
-    var consumedSelectionToken by remember(box.id) { mutableStateOf(-1L) }
-    LaunchedEffect(box.id, externalAnnotated, pendingSelection, box.paragraphs, isTextFieldFocused) {
+    var consumedSelectionToken by remember(box.id, onSelectionApplied) { mutableStateOf(-1L) }
+    LaunchedEffect(box.id, onSelectionApplied, externalAnnotated, pendingSelection, box.paragraphs, isTextFieldFocused) {
         val current = fieldValue
         val token = pendingSelection?.takeIf { it.token != consumedSelectionToken }
         if (token != null) {
@@ -377,6 +378,7 @@ fun ResizableTextBox(
             fieldValue = TextFieldValue(externalAnnotated, wanted, null)
             fieldParagraphs = box.paragraphs.trimmedRichParagraphs()
             consumedSelectionToken = token.token
+            onSelectionApplied(token.token)
             return@LaunchedEffect
         }
         val textChanged = current.text != externalAnnotated.text

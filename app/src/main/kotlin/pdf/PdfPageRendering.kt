@@ -1092,6 +1092,7 @@ internal fun PdfPageRenderer(
     // One-shot post-toggle cursor for the selected box (see
     // TextBoxPendingSelection). Null = keep field cursor.
     textBoxPendingSelection: TextBoxPendingSelection? = null,
+    onTextBoxSelectionApplied: (Long) -> Unit,
     onTextBoxDragStart: (PdfTextBox, Offset, Offset) -> Unit,
     onTextBoxDrag: (Offset) -> Unit,
     onTextBoxDragEnd: () -> Unit,
@@ -1375,6 +1376,7 @@ internal fun PdfPageRenderer(
                                     onTextBoxParagraphUiStateChanged(state, selection)
                                 }
                             },
+                            onSelectionApplied = onTextBoxSelectionApplied,
                             pendingSelection = textBoxPendingSelection?.takeIf {
                                 box.id == selectedTextBoxId
                             },
