@@ -9,7 +9,6 @@ import io.github.fpqc.doxa.shared.pdf.pdfDoubleTapTargetScale
 import android.graphics.Rect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -22,12 +21,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import timber.log.Timber
-import kotlin.math.max
-import kotlin.math.min
 
 @Composable
 internal fun Modifier.pdfTapInput(
@@ -58,7 +53,7 @@ internal fun Modifier.pdfTapInput(
     onDoubleTapDragZoomStart: ((Offset) -> Unit)?,
     onDoubleTapDragZoom: ((Offset, Float) -> Unit)?,
     onDoubleTapDragZoomEnd: (() -> Unit)?,
-    pdfPageIndex: Int,
+    pdfPageIndex: Int?,
     centeringOffsetXState: State<Float>,
     centeringOffsetYState: State<Float>,
     words: PdfPageWordSelection,
@@ -153,222 +148,108 @@ internal fun Modifier.pdfTapInput(
             canHandleQuickDoubleTap = { canZoomByDoubleTap() },
             consumeSingleTap = true,
             onTap = tapDetector@{ tapOffset ->
-            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                "page.onTap page=$pageIndex vertical=$isVerticalScroll offset=$tapOffset"
-            )
-            if (selectionDismissal.dismiss()) return@tapDetector
-            if (currentOnPreSingleTap?.invoke(tapOffset) == true) {
                 Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                    "page.onTap.preSingleTapConsumed page=$pageIndex vertical=$isVerticalScroll"
+                    "page.onTap page=$pageIndex vertical=$isVerticalScroll offset=$tapOffset"
                 )
-                return@tapDetector
-            }
-
-            val tapInContentCoords = latestScreenToContentCoordinates(tapOffset)
-            val tapXInBitmap = tapInContentCoords.x
-            val tapYInBitmap = tapInContentCoords.y
-            val isWithinContentBounds =
-                tapXInBitmap in 0f..raster.actualBitmapWidthPx.toFloat() &&
-                    tapYInBitmap in 0f..raster.actualBitmapHeightPx.toFloat()
-
-            if (!isWithinContentBounds) {
-                Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                    "page.onTap.outsideContent page=$pageIndex vertical=$isVerticalScroll " +
-                        "bitmapTap=(${tapXInBitmap.toInt()},${tapYInBitmap.toInt()})"
-                )
-                currentOnSingleTap(tapOffset)
-                return@tapDetector
-            }
-
-            Timber.tag("BubbleZoom").d("Tap inside bounds. modeActive=$currentBubbleZoomModeActive, detectedBubbles=${currentDetectedBubbles.size}, tapPos=($tapXInBitmap, $tapYInBitmap)")
-
-            if (currentOnRichTextTap?.invoke(
-                    pageIndex,
-                    tapXInBitmap,
-                    tapYInBitmap,
-                    raster.actualBitmapWidthPx.toFloat(),
-                    raster.actualBitmapHeightPx.toFloat()
-                ) == true
-            ) {
-                return@tapDetector
-            }
-
-            if (currentBubbleZoomModeActive && currentDetectedBubbles.isNotEmpty()) {
-                val tappedBubbleIndex = currentDetectedBubbles.indexOfFirst { bubble ->
-                    isTapInsideBubble(
-                        bubble = bubble,
-                        tapX = tapXInBitmap,
-                        tapY = tapYInBitmap,
-                        hitSlopPx = bubbleTapSlopPx
+                if (selectionDismissal.dismiss()) return@tapDetector
+                if (currentOnPreSingleTap?.invoke(tapOffset) == true) {
+                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
+                        "page.onTap.preSingleTapConsumed page=$pageIndex vertical=$isVerticalScroll"
                     )
-                }
-
-                Timber.tag("BubbleZoom").d("Tapped bubble index: $tappedBubbleIndex (expandedIndex=$currentExpandedBubbleIndex)")
-
-                if (tappedBubbleIndex != -1) {
-                    bubbles.expandedBubbleIndex = if (currentExpandedBubbleIndex == tappedBubbleIndex) {
-                        -1
-                    } else {
-                        tappedBubbleIndex
-                    }
-                    return@tapDetector
-                } else if (currentExpandedBubbleIndex != -1) {
-                    bubbles.expandedBubbleIndex = -1
                     return@tapDetector
                 }
-            }
 
-            coroutineScope.launch {
-                val nativeResult = withContext(Dispatchers.IO) {
-                    try {
-                        pdfDocumentItem.openPage(pdfPageIndex)?.use { page ->
-                            val nativeTap = (page as? PdfPageWrapper)?.resolveNativeTap(
-                                documentWrapper = pdfDocumentItem as? PdfDocumentWrapper,
-                                bitmapWidthPx = raster.actualBitmapWidthPx,
-                                bitmapHeightPx = raster.actualBitmapHeightPx,
-                                pageRotation = raster.currentPageRotation,
-                                deviceX = tapInContentCoords.x.toInt(),
-                                deviceY = tapInContentCoords.y.toInt()
-                            ) ?: return@withContext 0
+                val tapInContentCoords = latestScreenToContentCoordinates(tapOffset)
+                val tapXInBitmap = tapInContentCoords.x
+                val tapYInBitmap = tapInContentCoords.y
+                val isWithinContentBounds =
+                    tapXInBitmap in 0f..raster.actualBitmapWidthPx.toFloat() &&
+                        tapYInBitmap in 0f..raster.actualBitmapHeightPx.toFloat()
 
-                            if (!nativeTap.resolvedNativePointer) {
-                                Timber.tag("PdfInteraction").e("Could not find native pointer for page $pdfPageIndex")
-                                return@withContext 0
-                            }
+                if (!isWithinContentBounds) {
+                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
+                        "page.onTap.outsideContent page=$pageIndex vertical=$isVerticalScroll " +
+                            "bitmapTap=(${tapXInBitmap.toInt()},${tapYInBitmap.toInt()})"
+                    )
+                    currentOnSingleTap(tapOffset)
+                    return@tapDetector
+                }
 
-                            if (nativeTap.linkInfo != null) {
-                                Timber.tag("PdfLinkDiagnostic").i(">>> Native Link Info Extracted: ${nativeTap.linkInfo}")
-                                if (nativeTap.linkInfo.startsWith("URI:")) {
-                                    val url = nativeTap.linkInfo.substringAfter("URI:")
-                                    withContext(Dispatchers.Main) { onLinkClicked(url) }
-                                    return@withContext 1
-                                } else if (nativeTap.linkInfo.startsWith("PAGE:")) {
-                                    val targetPage = nativeTap.linkInfo.substringAfter("PAGE:").toIntOrNull()
-                                    if (targetPage != null && targetPage >= 0) {
-                                        withContext(Dispatchers.Main) { onInternalLinkClicked(targetPage) }
-                                        return@withContext 1
-                                    }
-                                }
-                            }
+                Timber.tag("BubbleZoom").d("Tap inside bounds. modeActive=$currentBubbleZoomModeActive, detectedBubbles=${currentDetectedBubbles.size}, tapPos=($tapXInBitmap, $tapYInBitmap)")
 
-                            if (nativeTap.clickHandled) {
-                                return@withContext 2
-                            }
-                            return@withContext 0
-                        } ?: 0
-                    } catch (e: Exception) {
-                        Timber.tag("PdfInteraction").e(e, "Interaction error")
-                        0
+                if (currentOnRichTextTap?.invoke(
+                        pageIndex,
+                        tapXInBitmap,
+                        tapYInBitmap,
+                        raster.actualBitmapWidthPx.toFloat(),
+                        raster.actualBitmapHeightPx.toFloat()
+                    ) == true
+                ) {
+                    return@tapDetector
+                }
+
+                if (currentBubbleZoomModeActive && currentDetectedBubbles.isNotEmpty()) {
+                    val tappedBubbleIndex = currentDetectedBubbles.indexOfFirst { bubble ->
+                        isTapInsideBubble(
+                            bubble = bubble,
+                            tapX = tapXInBitmap,
+                            tapY = tapYInBitmap,
+                            hitSlopPx = bubbleTapSlopPx
+                        )
+                    }
+
+                    Timber.tag("BubbleZoom").d("Tapped bubble index: $tappedBubbleIndex (expandedIndex=$currentExpandedBubbleIndex)")
+
+                    if (tappedBubbleIndex != -1) {
+                        bubbles.expandedBubbleIndex = if (currentExpandedBubbleIndex == tappedBubbleIndex) {
+                            -1
+                        } else {
+                            tappedBubbleIndex
+                        }
+                        return@tapDetector
+                    } else if (currentExpandedBubbleIndex != -1) {
+                        bubbles.expandedBubbleIndex = -1
+                        return@tapDetector
                     }
                 }
 
-                if (nativeResult == 2) {
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                        "page.onTap.nativeAction page=$pageIndex vertical=$isVerticalScroll"
+                coroutineScope.launch {
+                    val native = pdfDocumentItem.lookupPdfNativeTap(
+                        pdfPageIndex, raster.actualBitmapWidthPx, raster.actualBitmapHeightPx,
+                        raster.currentPageRotation, tapInContentCoords,
                     )
-                    Timber.tag("PdfInteraction").i("Action detected. Refreshing page.")
-                    raster.tiles = emptyList()
-                    raster.bitmapState = null
-                    raster.isLoadingPage = true
-                    raster.currentRenderedPageId = "ACTION_${System.currentTimeMillis()}"
-                    return@launch
-                } else if (nativeResult == 1) {
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                        "page.onTap.nativeLink page=$pageIndex vertical=$isVerticalScroll"
+                    val hit = resolvePdfTapHit(
+                        point = tapInContentCoords,
+                        native = native,
+                        annotations = marks.standardAnnotScreenRects,
+                        highlights = userHighlightScreenRects,
+                        links = pageLinks,
+                        annotationTolerance = with(density) { 24.dp.toPx() } / latestInputScale,
+                        highlightTolerance = with(density) { 16.dp.toPx() } / latestInputScale,
                     )
-                    return@launch
-                }
-
-                val annotHitTolerance = with(density) { 24.dp.toPx() } / latestInputScale
-                val hitTolerance = with(density) { 16.dp.toPx() } / latestInputScale
-
-                Timber.d("detectTapGestures: Tap at bitmap coords (${tapXInBitmap.toInt()}, ${tapYInBitmap.toInt()})")
-
-                var tappedRect: Rect? = null
-                val hitHighlightPair = userHighlightScreenRects.findLast { pair ->
-                    val hit = pair.second.find { r ->
-                        val hitLeft = r.left - hitTolerance
-                        val hitTop = r.top - hitTolerance
-                        val hitRight = r.right + hitTolerance
-                        val hitBottom = r.bottom + hitTolerance
-
-                        tapXInBitmap in hitLeft..hitRight && tapYInBitmap >= hitTop && tapYInBitmap <= hitBottom
+                    when (hit) {
+                        is PdfTapHit.Destination -> onInternalLinkClicked(hit.page)
+                        is PdfTapHit.Url -> onLinkClicked(hit.value)
+                        PdfTapHit.Refresh -> {
+                            raster.tiles = emptyList()
+                            raster.bitmapState = null
+                            raster.isLoadingPage = true
+                            raster.currentRenderedPageId = "ACTION_${System.currentTimeMillis()}"
+                        }
+                        is PdfTapHit.Comment -> words.customMenuState = CustomPdfMenuState(
+                            selectedText = hit.annotation.contents ?: "No comment",
+                            anchorRect = hit.anchor,
+                            charRange = -1 to -1,
+                            isComment = true,
+                            author = hit.annotation.author,
+                            annotation = hit.annotation,
+                        )
+                        is PdfTapHit.Note -> onNoteRequested(hit.id)
+                        PdfTapHit.Consumed -> Unit
+                        PdfTapHit.Background -> currentOnSingleTap(tapOffset)
                     }
-                    if (hit != null) {
-                        tappedRect = hit
-                        true
-                    } else false
                 }
-
-                val standardHit = marks.standardAnnotScreenRects.findLast { (annot, screenRect) ->
-                    if (annot.subtype == 2) return@findLast false
-
-                    val left = min(screenRect.left, screenRect.right)
-                    val right = max(screenRect.left, screenRect.right)
-                    val top = min(screenRect.top, screenRect.bottom)
-                    val bottom = max(screenRect.top, screenRect.bottom)
-
-                    val inflatedHitBox = Rect(
-                        (left - annotHitTolerance).toInt(),
-                        (top - annotHitTolerance).toInt(),
-                        (right + annotHitTolerance).toInt(),
-                        (bottom + annotHitTolerance).toInt()
-                    )
-
-                    inflatedHitBox.contains(tapInContentCoords.x.toInt(), tapInContentCoords.y.toInt())
-                }
-
-                if (standardHit != null) {
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                        "page.onTap.annotationHit page=$pageIndex vertical=$isVerticalScroll"
-                    )
-                    val (annot, screenRect) = standardHit
-                    words.customMenuState = CustomPdfMenuState(
-                        selectedText = annot.contents ?: "No comment",
-                        anchorRect = screenRect,
-                        charRange = Pair(-1, -1),
-                        isComment = true,
-                        author = annot.author,
-                        annotation = annot
-                    )
-                    return@launch
-                }
-
-                if (hitHighlightPair != null && tappedRect != null) {
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                        "page.onTap.highlightHit page=$pageIndex vertical=$isVerticalScroll"
-                    )
-                    val hitHighlight = hitHighlightPair.first
-                    onNoteRequested(hitHighlight.id)
-                    return@launch
-                }
-
-                val clickedLink = pageLinks.firstOrNull { link ->
-                    link.tapBounds.contains(tapXInBitmap.toInt(), tapYInBitmap.toInt())
-                }
-
-                if (clickedLink != null) {
-                    val destinationPage = clickedLink.destPageIdx
-                    val externalUrl = clickedLink.url
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                        "page.onTap.fallbackLink page=$pageIndex vertical=$isVerticalScroll " +
-                            "dest=$destinationPage url=${externalUrl != null}"
-                    )
-                    Timber.d("PdfPageComposable: Fallback pageLinks intercepted click.")
-                    if (destinationPage != null && destinationPage >= 0) {
-                        onInternalLinkClicked(destinationPage)
-                    } else if (externalUrl != null) {
-                        onLinkClicked(externalUrl)
-                    }
-                    return@launch
-                }
-
-                Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                    "page.onTap.singleTap page=$pageIndex vertical=$isVerticalScroll"
-                )
-                currentOnSingleTap(tapOffset)
-            }
-        },
+            },
             onQuickDoubleTap = quickDoubleTap@{ tapOffset ->
             pdfZoomDiagnostic(
                 "page=$pageIndex quickDoubleTap received vertical=$isVerticalScroll " +

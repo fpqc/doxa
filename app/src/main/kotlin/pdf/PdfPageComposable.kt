@@ -708,7 +708,7 @@ internal fun PdfPageComposable(
                 onDoubleTapDragZoomStart = onDoubleTapDragZoomStart,
                 onDoubleTapDragZoom = onDoubleTapDragZoom,
                 onDoubleTapDragZoomEnd = onDoubleTapDragZoomEnd,
-                pdfPageIndex = pdfPageIndex,
+                pdfPageIndex = if (isPdfPage) pdfPageIndex else null,
                 centeringOffsetXState = centeringOffsetXState,
                 centeringOffsetYState = centeringOffsetYState,
                 words = words,
