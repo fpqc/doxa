@@ -102,34 +102,7 @@ fun rememberChapterHighlightIndexes(
 
     LaunchedEffect(Unit) {
         try {
-            snapshotFlow {
-                highlights.mapNotNull { it.locator.chapterIndex ?: it.chapterIndex }.distinct().sorted()
-            }.collect { chapters ->
-                for (chapterIndex in chapters) {
-                    val existing = indexes.forChapter(chapterIndex)
-                    if (existing != null) {
-                        // A chapter that is already indexed still has to repair its highlights. The index is
-                        // built once, but highlights arrive one at a time — including while the reader is
-                        // open — and a highlight added after the build has never been through the resolver.
-                        repair(currentHighlights, existing, chapterIndex, currentOnRepaired)
-                        continue
-                    }
-
-                    // Wait for the blocks rather than deciding they are unavailable. See [awaitChapterBlocks].
-                    val blocks = awaitChapterBlocks(chapterIndex, currentBlocks) ?: continue
-
-                    val index = EpubChapterTextIndex.of(chapterIndex, blocks.toSemanticTextBlocks())
-                    if (index == null) {
-                        logHighlightTrace(
-                            "chapter_index_unusable chapter=$chapterIndex blocks=${blocks.size} indexed=0"
-                        )
-                        continue
-                    }
-                    indexes.index(chapterIndex, index)
-                    logHighlightTrace("chapter_index chapter=$chapterIndex blocks=${blocks.size} indexed=1")
-                    repair(currentHighlights, index, chapterIndex, currentOnRepaired)
-                }
-            }
+            indexes.reconcile({ currentHighlights }, { currentBlocks(it) }) { currentOnRepaired(it) }
         } catch (t: Throwable) {
             logHighlightTrace("chapter_index_effect ended=${t::class.simpleName}")
             // Cancellation is how a composition announces it is done, so it is reported and then passed
@@ -139,6 +112,71 @@ fun rememberChapterHighlightIndexes(
         }
     }
     return indexes
+}
+
+internal suspend fun ChapterHighlightIndexes.reconcile(
+    currentHighlights: () -> List<UserHighlight>,
+    currentBlocks: suspend (Int) -> List<TextContentBlock>?,
+    currentOnRepaired: (List<UserHighlight>) -> Unit,
+) {
+    var previous = emptyMap<Int, Set<String>>()
+    snapshotFlow {
+        val chapters = mutableMapOf<Int, MutableSet<String>>()
+        for (highlight in currentHighlights()) {
+            val chapter = highlight.locator.chapterIndex ?: highlight.chapterIndex
+            val missing = chapters.getOrPut(chapter) { mutableSetOf() }
+            if (highlight.textOnly()) missing.add(highlight.id)
+        }
+        chapters
+    }.collect { pending ->
+        val prior = previous
+        previous = pending
+        // Preserve the original reconciliation when the set of chapters changes. Within
+        // an indexed chapter only new text-only arrivals may trigger another repair.
+        if (pending.keys == prior.keys) {
+            for ((chapter, ids) in pending) {
+                val added = ids - prior.getValue(chapter)
+                if (added.isEmpty()) continue
+                val index = forChapter(chapter) ?: continue
+                val batch = currentHighlights().filter { mark ->
+                    if (mark.id !in added || mark.chapterIndex != chapter || !mark.textOnly()) return@filter false
+                    val quote = mark.locator.textQuote?.takeIf { it.isNotBlank() } ?: mark.text
+                    index.locateAll(quote).size == 1
+                }
+                if (batch.isNotEmpty()) repair(batch, index, chapter, currentOnRepaired)
+            }
+            return@collect
+        }
+        for (chapterIndex in pending.keys.sorted()) {
+            val existing = forChapter(chapterIndex)
+            if (existing != null) {
+                // A chapter that is already indexed still has to repair its highlights. The index is
+                // built once, but highlights arrive one at a time — including while the reader is
+                // open — and a highlight added after the build has never been through the resolver.
+                repair(currentHighlights(), existing, chapterIndex, currentOnRepaired)
+                continue
+            }
+
+            // Wait for the blocks rather than deciding they are unavailable. See [awaitChapterBlocks].
+            val blocks = awaitChapterBlocks(chapterIndex, currentBlocks) ?: continue
+
+            val index = EpubChapterTextIndex.of(chapterIndex, blocks.toSemanticTextBlocks())
+            if (index == null) {
+                logHighlightTrace(
+                    "chapter_index_unusable chapter=$chapterIndex blocks=${blocks.size} indexed=0"
+                )
+                continue
+            }
+            this@reconcile.index(chapterIndex, index)
+            logHighlightTrace("chapter_index chapter=$chapterIndex blocks=${blocks.size} indexed=1")
+            repair(currentHighlights(), index, chapterIndex, currentOnRepaired)
+        }
+    }
+}
+
+private fun UserHighlight.textOnly() = locator.run {
+    cfi.isNullOrBlank() && pageIndex == null && startOffset == null && endOffset == null &&
+        blockIndex == null && charOffset == null
 }
 
 /**
