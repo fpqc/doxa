@@ -134,6 +134,26 @@ class AndroidMediaOverlayPlaybackInstrumentedTest {
         assertTrue("playback did not start at the requested clip", started)
     }
 
+    @Test
+    fun releaseBeforePostedContinuationDoesNotStartAnotherChapter() {
+        val document = parseSharedMediaOverlayXml(smilBody(), "OEBPS/mo/chapter1.smil", spineItemIndex = 0)!!
+        val plan = sharedMediaOverlayPlaybackPlan(document)
+        val engine = startEngine()
+        val last = plan.entries.lastIndex
+        engine.play(request(plan.entries, startPlaybackIndex = last).copy(playWhenReady = false))
+        assertTrue("last clip did not load", awaitClipIndex(engine, last))
+
+        var continuations = 0
+        instrumentation.runOnMainSync {
+            engine.onChapterFinished = { continuations++ }
+            engine.skipNext()
+            assertTrue("skipping the final clip should finish the chapter", !engineState(engine).hasBook)
+            engine.release()
+        }
+        instrumentation.waitForIdleSync()
+        assertEquals("a disposed reader must not advance the chapter", 0, continuations)
+    }
+
     private fun startEngine(): AndroidSharedMediaOverlayPlayback {
         val created = AndroidSharedMediaOverlayPlayback(context)
         created.attachBook(epubFile)

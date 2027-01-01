@@ -23,15 +23,7 @@ import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayPlaybackRequest
 import io.github.fpqc.doxa.shared.reader.audioRuns
 import io.github.fpqc.doxa.shared.reader.playbackIndexOfSourceClip
 import io.github.fpqc.doxa.shared.reader.runIndexOf
-import com.google.common.util.concurrent.ListenableFuture
 import timber.log.Timber
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import java.io.File
 
 /**
@@ -72,14 +64,18 @@ class AndroidSharedMediaOverlayPlayback(
 ) : SharedMediaOverlayPlaybackBase() {
 
     private val appContext = context.applicationContext
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var future: ListenableFuture<MediaController>? = null
+    private val loads = NarrationLoads()
     private var controller: MediaController? = null
-    private var pendingRequest: SharedMediaOverlayPlaybackRequest? = null
-    /** The book currently attached to the service, so a reconnect does not re-attach. */
-    private var attachedFile: File? = null
-    private var positionPollJob: Job? = null
+    private var loaded: NarrationLoads.Load? = null
+    private val hasActiveLoad: Boolean get() = !released && loaded != null && loaded === loads.current
+
+    // Listen can prepare a chapter on IO. Build, drive and release Media3 on the same looper.
+    private val commands = NarrationCommands(
+        isMain = { Looper.myLooper() === mainHandler.looper },
+        post = { mainHandler.post(it) },
+    )
+
     /**
      * The runs of the loaded chapter, in player order: player index == index here.
      *
@@ -110,10 +106,12 @@ class AndroidSharedMediaOverlayPlayback(
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (!hasActiveLoad) return
             publish { it.copy(isPlaying = isPlaying, isLoading = false) }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (!hasActiveLoad) return
             when (playbackState) {
                 Player.STATE_ENDED -> publishFinished()
                 Player.STATE_READY -> publish { it.copy(isLoading = false) }
@@ -134,6 +132,7 @@ class AndroidSharedMediaOverlayPlayback(
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            if (!hasActiveLoad) return
             // The state carries only the error's name for the bar; the stack is what says whether the
             // archive, a clip's bounds or the decode is at fault, and a report of "it stopped" cannot
             // distinguish them.
@@ -155,6 +154,7 @@ class AndroidSharedMediaOverlayPlayback(
      * handle across would leave two open for one file. Set before [play]; null means "the last book
      * this controller attached", which is what makes a reconnection mid-chapter keep working.
      */
+    @Volatile
     var bookFile: File? = null
         private set
 
@@ -163,13 +163,15 @@ class AndroidSharedMediaOverlayPlayback(
     }
 
     final override fun play(request: SharedMediaOverlayPlaybackRequest) {
-        pendingRequest = request
-        val connected = controller
-        if (connected != null) {
-            attachBookThenLoad(connected, request)
-            return
+        if (released) return
+        val load = loads.issue(request, bookFile)
+        commands.dispatch {
+            if (released || !loads.begin(load)) return@dispatch
+            loaded = null
+            mainHandler.removeCallbacks(positionPoll)
+            val connected = controller
+            if (connected != null) attachBookThenLoad(connected, load) else connect()
         }
-        connect()
     }
 
     /**
@@ -181,10 +183,10 @@ class AndroidSharedMediaOverlayPlayback(
      * replace that with the player's generic source error a moment later, and it would leave the
      * archive in a half-known state — the attach is what makes the audio reachable at all.
      */
-    private fun attachBookThenLoad(controller: MediaController, request: SharedMediaOverlayPlaybackRequest) {
-        val file = bookFile
-        if (file == null || attachedFile == file) {
-            load(controller, request)
+    private fun attachBookThenLoad(controller: MediaController, next: NarrationLoads.Load) {
+        val file = next.file
+        if (file == null || !loads.needsAttachment(next)) {
+            load(controller, next)
             return
         }
         val args = Bundle().apply {
@@ -201,28 +203,27 @@ class AndroidSharedMediaOverlayPlayback(
             }
             // Not marked attached on failure, so the next play tries again instead of streaming
             // from a book the service never opened.
-            attachedFile = if (failure == null) file else null
+            if (released || !loads.finishAttachment(next, failure == null)) return@addListener
             if (failure != null) {
                 publish { it.copy(isLoading = false, error = failure) }
                 return@addListener
             }
-            load(controller, request)
+            load(controller, next)
         }, ContextCompat.getMainExecutor(appContext))
     }
 
     private fun connect() {
-        if (controller != null || future != null) return
+        if (controller != null || loads.connecting) return
         val token = SessionToken(appContext, ComponentName(appContext, MediaOverlayPlaybackService::class.java))
         val building = MediaController.Builder(appContext, token).buildAsync()
-        future = building
+        loads.binding(building)
         building.addListener({
             runCatching { building.get() }
                 .onSuccess { connected ->
-                    if (future !== building) {
+                    if (!loads.finishBinding(building) || released) {
                         connected.release()
                         return@onSuccess
                     }
-                    future = null
                     controller = connected
                     connected.addListener(listener)
                     // Attach first, even on a first play. The player's data source factory reads the
@@ -231,11 +232,10 @@ class AndroidSharedMediaOverlayPlayback(
                     // fallback is `DefaultHttpDataSource`, whose failure is "unknown protocol". That
                     // is a narration that never makes a sound, which is exactly what happened when
                     // this path called `load` directly.
-                    pendingRequest?.let { attachBookThenLoad(connected, it) }
-                    startPositionPoll()
+                    loads.current?.let { attachBookThenLoad(connected, it) }
                 }
                 .onFailure {
-                    future = null
+                    if (!loads.finishBinding(building) || released || loads.current == null) return@onFailure
                     publish { state -> state.copy(isLoading = false, error = it.message ?: "Playback unavailable") }
                 }
         }, ContextCompat.getMainExecutor(appContext))
@@ -252,8 +252,11 @@ class AndroidSharedMediaOverlayPlayback(
      * The start position is inside the clipped item, which is why it is `clipBegin - run.startMs` and
      * not the file time the plan reports.
      */
-    private fun load(controller: MediaController, request: SharedMediaOverlayPlaybackRequest) {
+    private fun load(controller: MediaController, next: NarrationLoads.Load) {
+        val request = next.request
         val resolvedStart = adopt(request) ?: return
+        // adopt invokes progress callbacks synchronously. A callback can stop or replace us.
+        if (released || next !== loads.current) return
         val runs = request.clips.audioRuns()
         this.runs = runs
         if (runs.isEmpty()) {
@@ -281,9 +284,12 @@ class AndroidSharedMediaOverlayPlayback(
                 "clipStart=$resolvedStart run=$startRunIndex offset=$startPositionMs " +
                 "runs=${runs.size} clips=${request.clips.size}"
         )
+        loaded = next
+        mainHandler.postDelayed(positionPoll, POSITION_POLL_INTERVAL_MS)
         publish { it.copy(isLoading = true) }
         runCatching {
             controller.setMediaItems(mediaItems, startRunIndex, startPositionMs)
+            controller.setPlaybackSpeed(state.value.speed)
             controller.prepare()
             if (request.playWhenReady) controller.play() else controller.pause()
         }.onFailure {
@@ -331,13 +337,11 @@ class AndroidSharedMediaOverlayPlayback(
      * so a 10 Hz poll is not a 10 Hz recomposition. A missed tick costs a slightly stale readout, never a
      * wrong fragment.
      */
-    private fun startPositionPoll() {
-        if (positionPollJob != null) return
-        positionPollJob = scope.launch {
-            while (isActive) {
-                delay(POSITION_POLL_INTERVAL_MS)
-                publishFromClock()
-            }
+    private val positionPoll = object : Runnable {
+        override fun run() {
+            val before = loaded ?: return
+            publishFromClock()
+            if (before === loaded && hasActiveLoad) mainHandler.postDelayed(this, POSITION_POLL_INTERVAL_MS)
         }
     }
 
@@ -348,6 +352,7 @@ class AndroidSharedMediaOverlayPlayback(
      * are the same question — "which line does this file position belong to" — so all three ask it here.
      */
     private fun publishFromClock() {
+        if (!hasActiveLoad) return
         val controller = controller ?: return
         // Until the player has applied this load's playlist, its clock still belongs to the chapter
         // before it. See [loadId].
@@ -394,7 +399,10 @@ class AndroidSharedMediaOverlayPlayback(
      * does between cases and a reader does between books.
      */
     override fun notifyChapterFinished(spineItemIndex: Int) {
-        mainHandler.post { onChapterFinished?.invoke(spineItemIndex) }
+        val finished = loads.current ?: return
+        mainHandler.post {
+            if (!released && loads.current === finished) onChapterFinished?.invoke(spineItemIndex)
+        }
     }
 
     // --- engine hooks -------------------------------------------------------------------------
@@ -445,7 +453,7 @@ class AndroidSharedMediaOverlayPlayback(
     }
 
     override fun onSpeedChanged(speed: Float) {
-        controller?.setPlaybackSpeed(speed)
+        commands.dispatch { controller?.setPlaybackSpeed(speed) }
     }
 
     override fun seekToClip(clipIndex: Int) {
@@ -462,7 +470,23 @@ class AndroidSharedMediaOverlayPlayback(
     private fun playbackIndexOfSourceClip(clipIndex: Int): Int =
         clips.playbackIndexOfSourceClip(clipIndex)
 
-    override fun onStopRequested() {
+    // publishFinished also calls onStopRequested before posting the next chapter. Keep its
+    // controller warm. Only explicit stop (including release) disposes the connection.
+    override fun stop() {
+        loads.invalidate()
+        super.stop()
+        commands.dispatch {
+            loads.stop()
+            val previous = controller ?: return@dispatch
+            controller = null
+            previous.removeListener(listener)
+            previous.release()
+        }
+    }
+
+    override fun onStopRequested() = commands.dispatch {
+        loaded = null
+        mainHandler.removeCallbacks(positionPoll)
         runs = emptyList()
         pendingClipStartMs = null
         lastPositionPublishUptimeMs = 0L
