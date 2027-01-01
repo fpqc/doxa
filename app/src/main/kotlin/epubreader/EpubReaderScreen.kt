@@ -151,7 +151,6 @@ import io.github.fpqc.doxa.shared.FileType
 import io.github.fpqc.doxa.SummaryCacheManager
 import io.github.fpqc.doxa.TtsSettingsSheet
 import io.github.fpqc.doxa.areReaderAiFeaturesEnabled
-import io.github.fpqc.doxa.shared.ReaderAiFeature as AiFeature
 import io.github.fpqc.doxa.shared.ui.animatedPadding
 import io.github.fpqc.doxa.shared.ui.rememberAnimatedDpState
 import io.github.fpqc.doxa.shared.ui.DebugMarketingTheme
@@ -236,32 +235,12 @@ import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private const val AUTO_SCROLL_USE_SLIDER_KEY = "auto_scroll_use_slider"
-private const val AUTO_SCROLL_MIN_SPEED_KEY = "auto_scroll_min_speed"
-private const val AUTO_SCROLL_MAX_SPEED_KEY = "auto_scroll_max_speed"
-private const val PAGE_TURN_ANIMATION_KEY = "page_turn_animation_enabled"
-private const val TTS_MODE_KEY = "tts_mode"
-
-private const val AUTO_SCROLL_IS_LOCAL_PREFIX = "auto_scroll_is_local_"
-private const val AUTO_SCROLL_LOCAL_SPEED_PREFIX = "auto_scroll_local_speed_"
-private const val AUTO_SCROLL_LOCAL_MIN_PREFIX = "auto_scroll_local_min_"
-private const val AUTO_SCROLL_LOCAL_MAX_PREFIX = "auto_scroll_local_max_"
-private const val MUSICIAN_MODE_KEY = "musician_mode_enabled"
-private const val KEEP_SCREEN_ON_KEY = "keep_screen_on_enabled"
-private const val HIDDEN_TOOLS_KEY = "hidden_reader_tools"
-private const val TOOL_ORDER_KEY = "reader_tool_order"
-private const val BOTTOM_TOOLS_KEY = "reader_bottom_tools"
-private const val HIDDEN_TOOLS_DEFAULTS_VERSION_KEY = "reader_hidden_tools_defaults_version"
-private const val HIDDEN_TOOLS_DEFAULTS_VERSION = 2
 private const val TTS_LOCATE_REASON_INITIAL_RESTORE = "initial_restore"
 private const val TTS_LOCATE_REASON_LIFECYCLE_RESUME = "lifecycle_resume"
 private const val TTS_LOCATE_REASON_OVERLAY = "overlay"
 
 private const val TAG_LINK_NAV = "LINK_NAV"
-private const val TAG_VERTICAL_JITTER = "EpubVerticalJitter"
 private const val TAG_STABLE_PAGE_NAV = "StablePageNav"
-private const val TAG_PAGINATED_HIGHLIGHT_DIAG = "PaginatedHighlightDiag"
-
 
 @Composable
 internal fun EpubReaderScreen(
@@ -638,14 +617,6 @@ internal fun EpubReaderHost(
     var syncSpeechOnTurn by remember(context, bookId) { mutableStateOf(loadReadAloudSync(context)) }
     var speechView by rememberSaveable(bookId) { mutableStateOf(SpeechViewport.Attached) }
 
-
-
-    val lastHighlightClickTimeState = remember { mutableLongStateOf(0L) }
-    var lastHighlightClickTime by lastHighlightClickTimeState
-    val lastScrollHideTimeState = remember { mutableLongStateOf(0L) }
-    var lastScrollHideTime by lastScrollHideTimeState
-
-
     val positionWrites = remember { EpubPositionWrites(initialLocator, initialCfi.takeIf { seed == null }) }
     val emitReadingPosition by rememberUpdatedState<(Locator, String?, Float) -> Unit>({ locator, cfi, progress ->
         if (landing.accepting) {
@@ -1021,7 +992,6 @@ internal fun EpubReaderHost(
     var showTtsSettingsSheet by remember { mutableStateOf(false) }
     var highlightSpeechSettings by remember { mutableStateOf(false) }
     var showBookReplacementsSheet by remember { mutableStateOf(false) }
-    var showTtsControlsSheet by remember { mutableStateOf(false) }
     var ttsReplacementPreferences by remember { mutableStateOf(loadTtsReplacementPreferences(context)) }
     val updateTtsReplacementPreferences: (ReaderTtsReplacementPreferences) -> Unit = { next ->
         ttsReplacementPreferences = next
@@ -2273,14 +2243,6 @@ internal fun EpubReaderHost(
             chapterIndex = chapterIndex,
             href = href ?: chapters.getOrNull(chapterIndex)?.absPath,
             cfi = fragment?.let { "android-fragment:$it" } ?: "android-chapter"
-        )
-    }
-
-    fun cfiJumpLocator(chapterIndex: Int, cfi: String, textQuote: String? = null): SharedReaderLocator {
-        return SharedReaderLocator(
-            chapterIndex = chapterIndex,
-            cfi = cfi,
-            textQuote = textQuote
         )
     }
 
