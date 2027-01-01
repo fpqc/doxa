@@ -217,6 +217,35 @@ class PdfPageInputStateTest {
     }
 
     @Test
+    fun delayedTapUsesCurrentHostCallbacksOnTheSameRaster() = runTest {
+        val raster = PdfPageRaster("a:PDF_0")
+        val words = PdfPageWordSelection()
+        val host = mutableStateOf("old")
+        val events = mutableListOf<String>()
+        lateinit var dispatch: (PdfTapHit, Offset) -> Unit
+        mount({
+            val current = host.value
+            dispatch = rememberPdfTapDispatch(
+                raster, words, { events += "$current page $it" }, { events += "$current url $it" },
+                { events += "$current note $it" }, { events += "$current background" }
+            )
+        }) { frame ->
+            val pending = dispatch
+            host.value = "new"
+            frame()
+            pending(PdfTapHit.Destination(4), Offset.Zero)
+            pending(PdfTapHit.Url("a"), Offset.Zero)
+            pending(PdfTapHit.Note("b"), Offset.Zero)
+            pending(PdfTapHit.Background, Offset.Zero)
+            pending(PdfTapHit.Consumed, Offset.Zero)
+            assertEquals(listOf("new page 4", "new url a", "new note b", "new background"), events)
+            raster.isLoadingPage = false
+            pending(PdfTapHit.Refresh, Offset.Zero)
+            assertTrue(raster.isLoadingPage)
+        }
+    }
+
+    @Test
     fun replacementCancelsPendingInputButBitmapResizeDoesNot() = runTest {
         val page = mutableStateOf(PdfPageRaster("a:PDF_0"))
         lateinit var scope: CoroutineScope

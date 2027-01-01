@@ -4,23 +4,15 @@ import androidx.compose.runtime.State
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.ViewConfiguration
 import kotlinx.coroutines.CoroutineScope
-import io.github.fpqc.doxa.shared.pdf.PDF_MAX_ZOOM_SCALE
-import io.github.fpqc.doxa.shared.pdf.pdfDoubleTapTargetScale
 import android.graphics.Rect
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -50,9 +42,6 @@ internal fun Modifier.pdfTapInput(
     onRichTextTap: ((pageIndex: Int, xInBitmapPx: Float, yInBitmapPx: Float, bitmapWidthPx: Float, bitmapHeightPx: Float) -> Boolean)?,
     onPreSingleTap: ((Offset) -> Boolean)?,
     onDoubleTap: ((Offset) -> Unit)?,
-    onDoubleTapDragZoomStart: ((Offset) -> Unit)?,
-    onDoubleTapDragZoom: ((Offset, Float) -> Unit)?,
-    onDoubleTapDragZoomEnd: (() -> Unit)?,
     pdfPageIndex: Int?,
     centeringOffsetXState: State<Float>,
     centeringOffsetYState: State<Float>,
@@ -70,17 +59,15 @@ internal fun Modifier.pdfTapInput(
     val currentOnRichTextTap by rememberUpdatedState(onRichTextTap)
     val currentOnPreSingleTap by rememberUpdatedState(onPreSingleTap)
     val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
-    val currentOnDoubleTapDragZoomStart by rememberUpdatedState(onDoubleTapDragZoomStart)
-    val currentOnDoubleTapDragZoom by rememberUpdatedState(onDoubleTapDragZoom)
-    val currentOnDoubleTapDragZoomEnd by rememberUpdatedState(onDoubleTapDragZoomEnd)
-    val latestScale by rememberUpdatedState(camera.scale)
-    val latestOffset by rememberUpdatedState(camera.offset)
+    val dispatch = rememberPdfTapDispatch(
+        raster, words, onInternalLinkClicked, onLinkClicked, onNoteRequested, onSingleTap
+    )
+    val latestReaderCoordinates by rememberUpdatedState(doubleTapReaderCoordinates)
+    val currentOnScaleChanged by rememberUpdatedState(onScaleChanged)
     val centeringOffsetX by centeringOffsetXState
     val centeringOffsetY by centeringOffsetYState
     val latestInputScale by rememberUpdatedState(inputScale)
     val latestScreenToContentCoordinates by rememberUpdatedState(screenToContentCoordinates)
-    val currentDetectedBubbles by rememberUpdatedState(bubbles.detectedBubbles)
-    val currentExpandedBubbleIndex by rememberUpdatedState(bubbles.expandedBubbleIndex)
     val currentBubbleZoomModeActive by rememberUpdatedState(isBubbleZoomModeActive)
     // A page replacement invalidates the detector. Renders within that page keep the same owner.
     return this.pointerInput(
@@ -116,110 +103,35 @@ internal fun Modifier.pdfTapInput(
             return@pointerInput
         }
 
-        val oneHandZoomDistancePx = with(density) {
-            PDF_ONE_HAND_ZOOM_DRAG_DISTANCE_FOR_DOUBLE_DP.dp.toPx()
-        }
-        var oneHandZoomStartScale = 1f
-        var oneHandZoomStartOffset = Offset.Zero
-
-        fun canZoomByDoubleTap(): Boolean {
-            return (isZoomEnabled && !isVerticalScroll && !isScrollLocked && raster.actualBitmapWidthPx > 0) ||
-                (isVerticalScroll && currentOnDoubleTap != null)
-        }
-
-        Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-            "page.detector.enabled page=$pageIndex vertical=$isVerticalScroll zoomEnabled=$isZoomEnabled " +
-                "scrollLocked=$isScrollLocked bitmap=${raster.actualBitmapWidthPx}x${raster.actualBitmapHeightPx} " +
-                "scale=$latestScale offset=$latestOffset hasDoubleTap=${currentOnDoubleTap != null} " +
-                "hasDragZoom=${currentOnDoubleTapDragZoom != null}"
-        )
-        pdfSplitZoomDiag(
-            "page.detectorEnabled page=$pageIndex vertical=$isVerticalScroll " +
-                "zoomEnabled=$isZoomEnabled scrollLocked=$isScrollLocked " +
-                "bitmap=${raster.actualBitmapWidthPx}x${raster.actualBitmapHeightPx} scale=${latestScale.diagF()} " +
-                "hasDoubleTap=${currentOnDoubleTap != null}"
-        )
+        val distance = with(density) { PDF_ONE_HAND_ZOOM_DRAG_DISTANCE_FOR_DOUBLE_DP.dp.toPx() }
+        var startScale = 1f
+        var startOffset = Offset.Zero
+        fun canZoomPage() = isZoomEnabled && !isVerticalScroll && !isScrollLocked && raster.actualBitmapWidthPx > 0
 
         detectPdfTapAndOneHandZoomGestures(
             viewConfiguration = viewConfiguration,
-            canStartOneHandZoom = {
-                isZoomEnabled && !isVerticalScroll && !isScrollLocked && raster.actualBitmapWidthPx > 0
-            },
-            canHandleQuickDoubleTap = { canZoomByDoubleTap() },
+            canStartOneHandZoom = { canZoomPage() },
+            canHandleQuickDoubleTap = { canZoomPage() || (isVerticalScroll && currentOnDoubleTap != null) },
             consumeSingleTap = true,
-            onTap = tapDetector@{ tapOffset ->
-                Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                    "page.onTap page=$pageIndex vertical=$isVerticalScroll offset=$tapOffset"
-                )
-                if (selectionDismissal.dismiss()) return@tapDetector
-                if (currentOnPreSingleTap?.invoke(tapOffset) == true) {
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                        "page.onTap.preSingleTapConsumed page=$pageIndex vertical=$isVerticalScroll"
-                    )
-                    return@tapDetector
+            onTap = tap@{ offset ->
+                if (selectionDismissal.dismiss() || currentOnPreSingleTap?.invoke(offset) == true) return@tap
+                val point = latestScreenToContentCoordinates(offset)
+                val width = raster.actualBitmapWidthPx.toFloat()
+                val height = raster.actualBitmapHeightPx.toFloat()
+                if (point.x !in 0f..width || point.y !in 0f..height) {
+                    currentOnSingleTap(offset)
+                    return@tap
                 }
-
-                val tapInContentCoords = latestScreenToContentCoordinates(tapOffset)
-                val tapXInBitmap = tapInContentCoords.x
-                val tapYInBitmap = tapInContentCoords.y
-                val isWithinContentBounds =
-                    tapXInBitmap in 0f..raster.actualBitmapWidthPx.toFloat() &&
-                        tapYInBitmap in 0f..raster.actualBitmapHeightPx.toFloat()
-
-                if (!isWithinContentBounds) {
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                        "page.onTap.outsideContent page=$pageIndex vertical=$isVerticalScroll " +
-                            "bitmapTap=(${tapXInBitmap.toInt()},${tapYInBitmap.toInt()})"
-                    )
-                    currentOnSingleTap(tapOffset)
-                    return@tapDetector
-                }
-
-                Timber.tag("BubbleZoom").d("Tap inside bounds. modeActive=$currentBubbleZoomModeActive, detectedBubbles=${currentDetectedBubbles.size}, tapPos=($tapXInBitmap, $tapYInBitmap)")
-
-                if (currentOnRichTextTap?.invoke(
-                        pageIndex,
-                        tapXInBitmap,
-                        tapYInBitmap,
-                        raster.actualBitmapWidthPx.toFloat(),
-                        raster.actualBitmapHeightPx.toFloat()
-                    ) == true
-                ) {
-                    return@tapDetector
-                }
-
-                if (currentBubbleZoomModeActive && currentDetectedBubbles.isNotEmpty()) {
-                    val tappedBubbleIndex = currentDetectedBubbles.indexOfFirst { bubble ->
-                        isTapInsideBubble(
-                            bubble = bubble,
-                            tapX = tapXInBitmap,
-                            tapY = tapYInBitmap,
-                            hitSlopPx = bubbleTapSlopPx
-                        )
-                    }
-
-                    Timber.tag("BubbleZoom").d("Tapped bubble index: $tappedBubbleIndex (expandedIndex=$currentExpandedBubbleIndex)")
-
-                    if (tappedBubbleIndex != -1) {
-                        bubbles.expandedBubbleIndex = if (currentExpandedBubbleIndex == tappedBubbleIndex) {
-                            -1
-                        } else {
-                            tappedBubbleIndex
-                        }
-                        return@tapDetector
-                    } else if (currentExpandedBubbleIndex != -1) {
-                        bubbles.expandedBubbleIndex = -1
-                        return@tapDetector
-                    }
-                }
+                if (currentOnRichTextTap?.invoke(pageIndex, point.x, point.y, width, height) == true) return@tap
+                if (currentBubbleZoomModeActive && bubbles.consumeTap(point, bubbleTapSlopPx)) return@tap
 
                 coroutineScope.launch {
                     val native = pdfDocumentItem.lookupPdfNativeTap(
                         pdfPageIndex, raster.actualBitmapWidthPx, raster.actualBitmapHeightPx,
-                        raster.currentPageRotation, tapInContentCoords,
+                        raster.currentPageRotation, point,
                     )
                     val hit = resolvePdfTapHit(
-                        point = tapInContentCoords,
+                        point = point,
                         native = native,
                         annotations = marks.standardAnnotScreenRects,
                         highlights = userHighlightScreenRects,
@@ -227,196 +139,93 @@ internal fun Modifier.pdfTapInput(
                         annotationTolerance = with(density) { 24.dp.toPx() } / latestInputScale,
                         highlightTolerance = with(density) { 16.dp.toPx() } / latestInputScale,
                     )
-                    when (hit) {
-                        is PdfTapHit.Destination -> onInternalLinkClicked(hit.page)
-                        is PdfTapHit.Url -> onLinkClicked(hit.value)
-                        PdfTapHit.Refresh -> {
-                            raster.tiles = emptyList()
-                            raster.bitmapState = null
-                            raster.isLoadingPage = true
-                            raster.currentRenderedPageId = "ACTION_${System.currentTimeMillis()}"
-                        }
-                        is PdfTapHit.Comment -> words.customMenuState = CustomPdfMenuState(
-                            selectedText = hit.annotation.contents ?: "No comment",
-                            anchorRect = hit.anchor,
-                            charRange = -1 to -1,
-                            isComment = true,
-                            author = hit.annotation.author,
-                            annotation = hit.annotation,
-                        )
-                        is PdfTapHit.Note -> onNoteRequested(hit.id)
-                        PdfTapHit.Consumed -> Unit
-                        PdfTapHit.Background -> currentOnSingleTap(tapOffset)
-                    }
+                    dispatch(hit, offset)
                 }
             },
-            onQuickDoubleTap = quickDoubleTap@{ tapOffset ->
-            pdfZoomDiagnostic(
-                "page=$pageIndex quickDoubleTap received vertical=$isVerticalScroll " +
-                    "local=$tapOffset canZoom=${canZoomByDoubleTap()} scale=$latestScale"
-            )
-            pdfSplitZoomDiag(
-                "page.quickDoubleTapReceived page=$pageIndex vertical=$isVerticalScroll " +
-                    "scale=${latestScale.diagF()} offset=$tapOffset"
-            )
-            if (!canZoomByDoubleTap()) {
-                Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                    "page.quickDoubleTap.blocked page=$pageIndex vertical=$isVerticalScroll " +
-                        "zoomEnabled=$isZoomEnabled scrollLocked=$isScrollLocked bitmapWidth=${raster.actualBitmapWidthPx}"
-                )
-                pdfSplitZoomDiag(
-                    "page.quickDoubleTapBlocked page=$pageIndex vertical=$isVerticalScroll " +
-                        "zoomEnabled=$isZoomEnabled scrollLocked=$isScrollLocked " +
-                        "bitmapWidth=${raster.actualBitmapWidthPx} hasDoubleTap=${currentOnDoubleTap != null}"
-                )
-                return@quickDoubleTap
-            }
-            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                "page.quickDoubleTap page=$pageIndex vertical=$isVerticalScroll offset=$tapOffset " +
-                    "scale=$latestScale"
-            )
-            if (isZoomEnabled && !isVerticalScroll && !isScrollLocked) {
-                if (raster.actualBitmapWidthPx == 0) return@quickDoubleTap
-                coroutineScope.launch {
-                    val startScale = latestScale
-                    val targetScale = pdfDoubleTapTargetScale(startScale)
-
-                    val startOffset = latestOffset
-                    val viewportSize = Size(size.width.toFloat(), size.height.toFloat())
-                    val contentSize = Size(
-                        raster.actualBitmapWidthPx.toFloat(),
-                        raster.actualBitmapHeightPx.toFloat()
-                    )
-                    val targetOffset = if (targetScale <= 1.1f) {
-                        Offset.Zero
-                    } else {
-                        centeredPdfCameraOffsetForScaleChange(
-                            previousScale = startScale,
-                            nextScale = targetScale,
-                            previousOffset = startOffset,
-                            pivot = tapOffset,
-                            viewportSize = viewportSize,
-                            contentSize = contentSize
-                        )
+            onQuickDoubleTap = { offset ->
+                if (canZoomPage()) {
+                    coroutineScope.launch {
+                        camera.zoomAtTap(motion, raster, size, offset) { currentOnScaleChanged(it) }
                     }
-
-                    try {
-                        motion.isTransforming = true
-                        Animatable(0f).animateTo(
-                            1f, animationSpec = tween(
-                                durationMillis = 300
-                            )
-                        ) {
-                            val progress = value
-                            camera.scale = androidx.compose.ui.util.lerp(
-                                startScale, targetScale, progress
-                            )
-                            camera.offset = androidx.compose.ui.geometry.lerp(
-                                startOffset, targetOffset, progress
-                            )
-                            onScaleChanged(camera.scale)
-                        }
-                        if (camera.scale <= 1.05f) {
-                            camera.scale = 1f
-                            camera.offset = Offset.Zero
-                            onScaleChanged(camera.scale)
-                        }
-                    } finally {
-                        motion.isTransforming = false
-                    }
+                } else if (isVerticalScroll) {
+                    currentOnDoubleTap?.invoke(motion.readerPivot(latestReaderCoordinates?.invoke(), offset))
                 }
-            } else if (isVerticalScroll && currentOnDoubleTap != null) {
-                // The vertical camera is expressed in reader-root coordinates, while this
-                // recognizer receives a point local to an individual page. `localToRoot`
-                // maps to the window root, which in split view also contains the split
-                // toolbar and the other pane; converting through the reader's own
-                // coordinates keeps the pivot inside the pane that owns the camera.
-                val readerOffset = doubleTapReaderCoordinates
-                    ?.invoke()
-                    ?.takeIf { it.isAttached }
-                    ?.let { readerCoords ->
-                        motion.layoutCoordinates?.let { pageCoords ->
-                            readerCoords.localPositionOf(pageCoords, tapOffset)
-                        }
-                    }
-                    ?: motion.layoutCoordinates?.localToRoot(tapOffset)
-                    ?: tapOffset
-                pdfZoomDiagnostic(
-                    "page=$pageIndex verticalDoubleTap forward local=$tapOffset root=$readerOffset " +
-                        "hasCoordinates=${motion.layoutCoordinates != null} hasReaderCoords=${doubleTapReaderCoordinates?.invoke() != null}"
-                )
-                currentOnDoubleTap!!(readerOffset)
-            }
-        },
-            onOneHandZoomHoldStart = { _ ->
-                Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                    "page.oneHandHoldStart page=$pageIndex vertical=$isVerticalScroll " +
-                        "scale=$latestScale offset=$latestOffset scrollLocked=$isScrollLocked"
-                )
+            },
+            // Only paginated pages can enter this detector's hold path. Vertical
+            // drag zoom belongs to the gesture detector on the whole reader.
+            onOneHandZoomHoldStart = {
                 camera.isOneHandZooming = true
-                if (isZoomEnabled && !isVerticalScroll && !isScrollLocked && raster.actualBitmapWidthPx > 0) {
-                    motion.cancelFling()
-                    oneHandZoomStartScale = latestScale
-                    oneHandZoomStartOffset = latestOffset
-                } else if (isVerticalScroll && !isScrollLocked) {
-                    currentOnDoubleTapDragZoomStart?.invoke(Offset(size.width / 2f, size.height / 2f))
-                }
+                motion.cancelFling()
+                startScale = camera.scale
+                startOffset = camera.offset
             },
-            onOneHandZoom = { _, totalDragY ->
-                if (isZoomEnabled && !isVerticalScroll && !isScrollLocked && raster.actualBitmapWidthPx > 0) {
-                    motion.isPaginationPageGestureActive = true
-                    val pivot = Offset(size.width / 2f, size.height / 2f)
-                    val newScale = pdfOneHandZoomScale(
-                        startScale = oneHandZoomStartScale,
-                        totalDragY = totalDragY,
-                        dragDistanceForDoublePx = oneHandZoomDistancePx,
-                        minScale = 1f,
-                        maxScale = PDF_MAX_ZOOM_SCALE
-                    )
-                    val viewportSize = Size(size.width.toFloat(), size.height.toFloat())
-                    val contentSize = Size(
-                        raster.actualBitmapWidthPx.toFloat(),
-                        raster.actualBitmapHeightPx.toFloat()
-                    )
-                    camera.scale = newScale
-                    camera.offset = centeredPdfCameraOffsetForScaleChange(
-                        previousScale = oneHandZoomStartScale,
-                        nextScale = newScale,
-                        previousOffset = oneHandZoomStartOffset,
-                        pivot = pivot,
-                        viewportSize = viewportSize,
-                        contentSize = contentSize
-                    )
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).v(
-                        "page.oneHandUpdate page=$pageIndex dragY=$totalDragY scale=$newScale offset=${camera.offset}"
-                    )
-                    onScaleChanged(camera.scale)
-                } else if (isVerticalScroll && !isScrollLocked) {
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).v(
-                        "page.oneHandUpdate.verticalForward page=$pageIndex dragY=$totalDragY"
-                    )
-                    currentOnDoubleTapDragZoom?.invoke(Offset(size.width / 2f, size.height / 2f), totalDragY)
-                }
+            onOneHandZoom = { _, drag ->
+                motion.isPaginationPageGestureActive = true
+                camera.dragZoom(raster, size, startScale, startOffset, drag, distance)
+                currentOnScaleChanged(camera.scale)
             },
-            onOneHandZoomEnd = { _ ->
-                Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).d(
-                    "page.oneHandEnd page=$pageIndex vertical=$isVerticalScroll scale=${camera.scale} offset=${camera.offset}"
-                )
-                if (isZoomEnabled && !isVerticalScroll && !isScrollLocked && raster.actualBitmapWidthPx > 0) {
+            onOneHandZoomEnd = {
+                try {
                     if (camera.scale > 1f && camera.scale < 1.05f) {
-                        pdfSplitZoomDiag(
-                            "page.snapBackToBase page=$pageIndex scale=${camera.scale.diagF()}"
-                        )
                         camera.scale = 1f
                         camera.offset = Offset.Zero
-                        onScaleChanged(camera.scale)
+                        currentOnScaleChanged(1f)
                     }
+                } finally {
                     motion.isPaginationPageGestureActive = false
-                } else if (isVerticalScroll && !isScrollLocked) {
-                    currentOnDoubleTapDragZoomEnd?.invoke()
+                    camera.isOneHandZooming = false
                 }
-                camera.isOneHandZooming = false
             }
         )
+    }
+}
+
+private fun PdfPageBubbles.consumeTap(point: Offset, hitSlop: Float): Boolean {
+    if (detectedBubbles.isEmpty()) return false
+    val hit = detectedBubbles.indexOfFirst {
+        isTapInsideBubble(bubble = it, tapX = point.x, tapY = point.y, hitSlopPx = hitSlop)
+    }
+    if (hit == -1 && expandedBubbleIndex == -1) return false
+    expandedBubbleIndex = if (hit == expandedBubbleIndex) -1 else hit
+    return true
+}
+
+// Lookup may suspend across a recomposition. The page and selection belong
+// to the raster scope, but the host actions must be read at dispatch time.
+@Composable
+internal fun rememberPdfTapDispatch(
+    raster: PdfPageRaster,
+    words: PdfPageWordSelection,
+    onInternalLinkClicked: (Int) -> Unit,
+    onLinkClicked: (String) -> Unit,
+    onNoteRequested: (String?) -> Unit,
+    onSingleTap: (Offset?) -> Unit
+): (PdfTapHit, Offset) -> Unit {
+    val destination by rememberUpdatedState(onInternalLinkClicked)
+    val url by rememberUpdatedState(onLinkClicked)
+    val note by rememberUpdatedState(onNoteRequested)
+    val background by rememberUpdatedState(onSingleTap)
+    return { hit, tapOffset ->
+        when (hit) {
+            is PdfTapHit.Destination -> destination(hit.page)
+            is PdfTapHit.Url -> url(hit.value)
+            PdfTapHit.Refresh -> {
+                raster.tiles = emptyList()
+                raster.bitmapState = null
+                raster.isLoadingPage = true
+                raster.currentRenderedPageId = "ACTION_${System.currentTimeMillis()}"
+            }
+            is PdfTapHit.Comment -> words.customMenuState = CustomPdfMenuState(
+                selectedText = hit.annotation.contents ?: "No comment",
+                anchorRect = hit.anchor,
+                charRange = -1 to -1,
+                isComment = true,
+                author = hit.annotation.author,
+                annotation = hit.annotation,
+            )
+            is PdfTapHit.Note -> note(hit.id)
+            PdfTapHit.Consumed -> Unit
+            PdfTapHit.Background -> background(tapOffset)
+        }
     }
 }
