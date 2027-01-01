@@ -3,6 +3,7 @@ package io.github.fpqc.doxa
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -51,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel as libraryViewModel
 import androidx.media3.common.util.UnstableApi
 import androidx.navigation.NavHostController
 import io.github.fpqc.doxa.data.RecentFileItem
@@ -192,7 +194,6 @@ fun UnifiedLibraryScreen(
     var showPermanentDeleteConfirmation by rememberSaveable { mutableStateOf(false) }
     var showSelectedBookInfo by rememberSaveable { mutableStateOf(false) }
     var selectedBookForInfo by remember { mutableStateOf<RecentFileItem?>(null) }
-    var pendingSaveOriginalItem by remember { mutableStateOf<RecentFileItem?>(null) }
     var showAnnotationExportFormatDialogFor by remember { mutableStateOf<RecentFileItem?>(null) }
     var showAudiobookAddSheet by rememberSaveable { mutableStateOf(false) }
     var audiobookPlayerItem by remember { mutableStateOf<AudiobookUiItem?>(null) }
@@ -290,24 +291,39 @@ fun UnifiedLibraryScreen(
             if (readerUris.isNotEmpty()) viewModel.onFilesSelected(readerUris)
         }
     }
-    val saveOriginalLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/octet-stream")
-    ) { destination ->
-        val item = pendingSaveOriginalItem
-        pendingSaveOriginalItem = null
-        if (destination != null && item?.uriString != null) {
-            viewModel.saveOriginalFile(item.uriString.toUri(), destination)
-        } else if (destination != null && item != null) {
-            sftp?.client?.export(item, destination)
+    val originals = libraryViewModel<LibraryOriginalPicker>()
+    originals.pending?.let { request ->
+        val registry = checkNotNull(LocalActivityResultRegistryOwner.current).activityResultRegistry
+        DisposableEffect(registry, originals, request) {
+            val launcher = originals.bind(registry, request, save = { source, destination ->
+                val uri = source.item.uriString
+                val client = sftp?.client
+                when {
+                    uri != null -> viewModel.saveOriginalFile(uri.toUri(), destination)
+                    client != null && source.stillMatches(client.record(source.item.bookId)?.scope) ->
+                        client.export(source.item, destination)
+                    else -> viewModel.showBanner(
+                        context.getString(R.string.cl_lib_library_access_changed_review_the_current_permission_and),
+                        isError = true,
+                    )
+                }
+            }, failed = { error ->
+                val message = if (error is ActivityNotFoundException) {
+                    context.getString(R.string.document_picker_unavailable)
+                } else {
+                    context.getString(R.string.error_saving_file, error.localizedMessage.orEmpty())
+                }
+                viewModel.showBanner(message, isError = true)
+            })
+            onDispose { launcher.unregister() }
         }
     }
     LibraryAnnotationPicker(viewModel)
 
-    fun launchDocumentPicker(onUnavailable: () -> Unit = {}, launch: () -> Unit) {
+    fun launchDocumentPicker(launch: () -> Unit) {
         try {
             launch()
         } catch (_: ActivityNotFoundException) {
-            onUnavailable()
             viewModel.showBanner(context.getString(R.string.document_picker_unavailable), isError = true)
         }
     }
@@ -646,10 +662,7 @@ fun UnifiedLibraryScreen(
                                         ?.takeIf { it.canExportOriginalFile() || sftp?.client?.record(it.bookId) != null }
                                         ?.let { item ->
                                             {
-                                                pendingSaveOriginalItem = item
-                                                launchDocumentPicker(
-                                                    onUnavailable = { pendingSaveOriginalItem = null }
-                                                ) { saveOriginalLauncher.launch(item.suggestedOriginalFileName()) }
+                                                originals.start(item, sftp?.client?.record(item.bookId)?.scope)
                                             }
                                         },
                                     onShare = selectedItems.singleOrNull()
