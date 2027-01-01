@@ -482,12 +482,11 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         Timber.tag("PdfTabSync").d("ViewModel: ActiveTab updated to $bookId ($kind). URI found: ${uri != null}")
 
         if (uri == null) {
+            pendingOpens.cancelTextTab()
             applyTabState(tabState)
             return
         }
 
-        prefs.persistTabState(tabState)
-        persistReaderSession(bookId, item.type)
         Timber.tag(PDF_RENAME_TRACE_TAG).i(
             "viewModel.switchTab bookId=$bookId type=${item.type} kind=$kind uri=$uri " +
                 "displayName=${item.displayName} title=${item.title} customName=${item.customName} " +
@@ -495,28 +494,25 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         )
 
         when (kind) {
-            ReaderTabKind.FIXED_LAYOUT -> switchFixedLayoutTab(uri, bookId, item, tabState)
-            // The reflow renderer reloads its document, so its tab switch is a reopen at the
-            // persisted position through the normal open path: extraction is cached per book, so
-            // this is the cheap operation, and the locator/Cfi restore is the library-open one.
-            ReaderTabKind.TEXT -> viewModelScope.launch {
-                // Page saves touch only reading_progress. A text tab reopens from recent_files,
-                // so publish the outgoing position once, after the queued capture has landed.
-                annotationWrites.drain()
-                readerWrites.awaitAll()
-                if (projectedState.selectedEpubBook != null) {
-                    projectedState.selectedBookId?.let { bookStore.mirrorReadingProgressToRecentFiles(it) }
+            ReaderTabKind.FIXED_LAYOUT -> {
+                prefs.persistTabState(tabState)
+                persistReaderSession(bookId, item.type)
+                switchFixedLayoutTab(uri, bookId, item, tabState)
+            }
+            ReaderTabKind.TEXT -> {
+                val lookup = pendingOpens.begin(textTab = bookId)
+                val outgoing = projectedState.selectedBookId.takeIf { projectedState.selectedEpubBook != null }
+                viewModelScope.launch {
+                    // Keep draining even if a later request wins. Page saves touch
+                    // reading_progress, while a tab reopen reads recent_files.
+                    annotationWrites.drain()
+                    readerWrites.awaitAll()
+                    if (outgoing != null) bookStore.mirrorReadingProgressToRecentFiles(outgoing)
+                    if (!lookup.isCurrent()) return@launch
+                    // openBook checks the latest tab setting, clears the old book
+                    // and persists the new session only after its row has loaded.
+                    openBook(uri, bookId, item.type, item.displayName, suppressNavigation = true)
                 }
-                // openBook uses the latest tab setting. A disable during capture must
-                // never bring back the tab groups from before that suspension.
-                _internalState.update { it.copy(selectedEpubBook = null) }
-                openBook(
-                    uri = uri,
-                    bookId = bookId,
-                    type = item.type,
-                    originalDisplayName = item.displayName,
-                    suppressNavigation = true,
-                )
             }
         }
     }
@@ -605,6 +601,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private val pendingOpens = PendingReaderOpens(_internalState)
     private val pdfWorkspace = PdfWorkspace(_internalState, prefs)
 
     private suspend fun reconcilePdfSplitWorkspace(libraryFiles: List<RecentFileItem>) {
@@ -874,6 +871,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
      * tab belonged to the reader on screen; from the library it would pull the user into a book.
      */
     private fun closeTab(bookId: String, openReplacement: Boolean) {
+        pendingOpens.cancelTextTab(bookId)
         sftp?.client?.leave(bookId)
         Timber.tag("PdfTabSync").i("ViewModel: closeTab called for $bookId (openReplacement=$openReplacement)")
         val currentState = _internalState.value
@@ -3785,17 +3783,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    // A library tap can suspend before openBook owns a reader session. Do not invalidate
-    // the page still loading underneath until a replacement really can open.
-    private class LibraryLookup(val readerOpenId: Long)
-    private var latestLibraryLookup: LibraryLookup? = null
-
-    private fun beginLibraryLookup() =
-        LibraryLookup(_internalState.value.readerOpenId).also { latestLibraryLookup = it }
-
-    private fun LibraryLookup.isCurrent() =
-        latestLibraryLookup === this && readerOpenId == _internalState.value.readerOpenId
-
     private fun showMissingLocation() {
         _internalState.update { it.copy(errorMessage = appContext.getString(R.string.error_file_location_not_found)) }
     }
@@ -3814,7 +3801,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.BookSelectionToggled(item.bookId)) }
             return
         }
-        val lookup = beginLibraryLookup()
+        val lookup = pendingOpens.begin()
         if (sftp?.downloadOnOpen(item) == true) return
         sftp?.client?.opened(item.bookId)
         if (item.sourceFolderUri == null || item.uriString == null) {
@@ -3853,7 +3840,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
             _internalState.update { it.withSharedLibraryAction(SharedLibraryAction.BookSelectionToggled(item.bookId)) }
             return
         }
-        val lookup = beginLibraryLookup()
+        val lookup = pendingOpens.begin()
         viewModelScope.launch {
             if (!lookup.isCurrent()) return@launch
             val uri = when {
@@ -4443,6 +4430,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         Timber.tag("PdfTabSync").i("ViewModel: closeAllTabs called for ${kind?.name ?: "all kinds"}")
         val current = _internalState.value
         val kinds = kind?.let(::setOf) ?: ReaderTabKind.entries.toSet()
+        if (ReaderTabKind.TEXT in kinds) pendingOpens.cancelTextTab()
         applyTabState(current.tabState.closeGroups(kinds))
         // Closing another reader's tabs must not close the open reader.
         if (current.selectedFileType?.readerTabKind()?.let(kinds::contains) == true) clearSelectedFile()

@@ -51,14 +51,23 @@ class EpubReaderPositionDurabilityTest {
     @Test
     fun `text tab switch joins pending position writes before reopening`() {
         val source = readSource("MainViewModel.kt")
-        val switch = source.substringAfter("ReaderTabKind.TEXT -> viewModelScope.launch {")
-            .substringBefore("openBook(")
-
-        val converted = switch.indexOf("annotationWrites.drain()")
-        val drained = switch.indexOf("readerWrites.awaitAll()")
-        assertTrue(converted >= 0 && converted < drained)
-        assertTrue(drained >= 0)
-        assertTrue(switch.indexOf("projectedState.selectedBookId?.let { bookStore.mirrorReadingProgressToRecentFiles(it) }") > drained)
+        val switch = source.substringAfter("fun switchTab(bookId: String)", "")
+            .substringBefore("private fun switchFixedLayoutTab(")
+            .substringAfter("ReaderTabKind.TEXT ->", "")
+        val ordered = listOf(
+            "pendingOpens.begin(textTab = bookId)",
+            "annotationWrites.drain()",
+            "readerWrites.awaitAll()",
+            "bookStore.mirrorReadingProgressToRecentFiles(outgoing)",
+            "if (!lookup.isCurrent()) return@launch",
+            "openBook(",
+        )
+        var previous = -1
+        for (step in ordered) {
+            val position = switch.indexOf(step)
+            assertTrue("Missing or out-of-order text tab step: $step", position > previous)
+            previous = position
+        }
     }
 
     @Test

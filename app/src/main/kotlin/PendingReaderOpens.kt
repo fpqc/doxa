@@ -1,0 +1,29 @@
+package io.github.fpqc.doxa
+
+import androidx.annotation.MainThread
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Library lookups and text-tab switches may suspend before a reader session starts.
+ * Supersede the pending request without invalidating the book still loading underneath.
+ */
+internal class PendingReaderOpens(private val reader: StateFlow<ReaderScreenState>) {
+    private var latest: Request? = null
+
+    inner class Request internal constructor(val textTab: String?) {
+        private val session = reader.value.readerOpenId
+
+        @MainThread
+        fun isCurrent(): Boolean = latest === this && reader.value.readerOpenId == session
+    }
+
+    @MainThread
+    fun begin(textTab: String? = null): Request = Request(textTab).also { latest = it }
+
+    /** A close in the library may leave the active reader session unchanged. */
+    @MainThread
+    fun cancelTextTab(bookId: String? = null) {
+        val pending = latest?.textTab ?: return
+        if (bookId == null || pending == bookId) latest = null
+    }
+}
