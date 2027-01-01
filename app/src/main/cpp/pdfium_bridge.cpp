@@ -420,20 +420,6 @@ static ScopedPdfAnnot get_annot_checked(void* page, jint index) {
     return ScopedPdfAnnot(get_annot_func(page, index));
 }
 
-extern "C" JNIEXPORT jdouble JNICALL
-Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getFontSize(JNIEnv *env, jclass clazz, jlong textPagePtr, jint index) {
-    std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
-    if (!init_pdfium() || !get_font_size_func || textPagePtr == 0 || index < 0) return 0.0;
-    return get_font_size_func(reinterpret_cast<void*>(textPagePtr), index);
-}
-
-extern "C" JNIEXPORT jint JNICALL
-Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getFontWeight(JNIEnv *env, jclass clazz, jlong textPagePtr, jint index) {
-    std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
-    if (!init_pdfium() || !get_font_weight_func || textPagePtr == 0 || index < 0) return 0;
-    return get_font_weight_func(reinterpret_cast<void*>(textPagePtr), index);
-}
-
 // Bulk extraction for blazing fast formatting processing
 extern "C" JNIEXPORT jfloatArray JNICALL
 Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getPageFontSizes(JNIEnv *env, jclass clazz, jlong textPagePtr, jint count) {
@@ -2252,72 +2238,6 @@ Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_exportAnnotatedPdf(
     }
 
     return JNI_TRUE;
-}
-
-extern "C" JNIEXPORT jboolean JNICALL
-Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_checkActionSupport(JNIEnv *env, jclass clazz) {
-    std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
-    init_pdfium();
-    // Return true if we have ANY way to handle actions
-    return (do_annot_action_func || get_link_action_func) ? JNI_TRUE : JNI_FALSE;
-}
-
-extern "C" JNIEXPORT jint JNICALL
-Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getAnnotSubtypeAtPoint(JNIEnv *env, jclass clazz, jlong pagePtr, jdouble x, jdouble y) {
-    std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
-    if (!init_pdfium() || !get_annot_func || !get_annot_rect_func || !get_annot_subtype_func || pagePtr == 0) return -1;
-
-    void* page = reinterpret_cast<void*>(pagePtr);
-    int count = get_safe_annot_count(page);
-
-    for (int i = 0; i < count; i++) {
-        ScopedPdfAnnot annot = get_annot_checked(page, i);
-        if (!annot.get()) continue;
-
-        float r[4]; // L, B, R, T
-        if (get_annot_rect_func(annot.get(), r)) {
-            // FIX: Use min/max to handle inverted PDF rectangles
-            float minX = fmin(r[0], r[2]);
-            float maxX = fmax(r[0], r[2]);
-            float minY = fmin(r[1], r[3]);
-            float maxY = fmax(r[1], r[3]);
-
-            if (x >= minX && x <= maxX && y >= minY && y <= maxY) {
-                int subtype = get_annot_subtype_func(annot.get());
-                LOGI("PdfInteraction: MATCH FOUND! Index=%d, Type=%d", i, subtype);
-                return subtype;
-            }
-        }
-    }
-    return -1;
-}
-
-extern "C" JNIEXPORT jfloatArray JNICALL
-Java_io_github_fpqc_doxa_pdf_NativePdfiumBridge_getAnnotRectAtPoint(JNIEnv *env, jclass clazz, jlong pagePtr, jdouble x, jdouble y) {
-    std::lock_guard<std::recursive_mutex> lock(g_pdfium_mutex);
-    if (!init_pdfium() || !get_annot_func || !get_annot_rect_func || pagePtr == 0) return nullptr;
-
-    void* page = reinterpret_cast<void*>(pagePtr);
-    int count = get_safe_annot_count(page);
-    for (int i = 0; i < count; i++) {
-        ScopedPdfAnnot annot = get_annot_checked(page, i);
-        if (!annot.get()) continue;
-
-        float rect[4];
-        if (get_annot_rect_func(annot.get(), rect)) {
-            float minX = fminf(rect[0], rect[2]);
-            float maxX = fmaxf(rect[0], rect[2]);
-            float minY = fminf(rect[1], rect[3]);
-            float maxY = fmaxf(rect[1], rect[3]);
-
-            if (x >= minX && x <= maxX && y >= minY && y <= maxY) {
-                jfloatArray result = env->NewFloatArray(4);
-                env->SetFloatArrayRegion(result, 0, 4, rect);
-                return result;
-            }
-        }
-    }
-    return nullptr;
 }
 
 extern "C" JNIEXPORT jint JNICALL

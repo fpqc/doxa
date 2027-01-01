@@ -26,8 +26,6 @@ object NativePdfiumBridge {
         }
     }
 
-    @JvmStatic external fun getFontSize(textPagePtr: Long, index: Int): Double
-    @JvmStatic external fun getFontWeight(textPagePtr: Long, index: Int): Int
 
     @JvmStatic external fun getPageFontSizes(textPagePtr: Long, count: Int): FloatArray?
     @JvmStatic external fun getPageFontWeights(textPagePtr: Long, count: Int): IntArray?
@@ -48,9 +46,6 @@ object NativePdfiumBridge {
     @JvmStatic external fun performClick(pagePtr: Long, x: Double, y: Double): Boolean
     @JvmStatic external fun getLinkInfoAtPoint(docPtr: Long, pagePtr: Long, x: Double, y: Double): String?
 
-    @JvmStatic external fun getAnnotSubtypeAtPoint(pagePtr: Long, x: Double, y: Double): Int
-    @JvmStatic external fun getAnnotRectAtPoint(pagePtr: Long, x: Double, y: Double): FloatArray?
-    @JvmStatic external fun checkActionSupport(): Boolean
 
     /**
      * Per-page `[widthPx, heightPx, rotationDegrees]` from the source document, or null.
