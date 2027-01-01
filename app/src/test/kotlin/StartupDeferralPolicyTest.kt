@@ -58,6 +58,19 @@ class StartupDeferralPolicyTest {
         assertTrue(source.contains("setKeepOnScreenCondition { !viewModel.startupGatePassed.value }"))
     }
 
+    @Test
+    fun splashTimeoutDoesNotReleaseTheLongerLibraryGate() {
+        val source = readMainViewModelSource()
+        val deferred = source.substringAfter("private fun launchPostLibraryReady(")
+            .substringBefore("\n    }")
+        assertFalse(deferred.contains("startupGatePassed"))
+        assertTrue(deferred.contains("delayMillis: Long = 2000"))
+        assertTrue(source.contains("launchPostLibraryReady(delayMillis = 500) { restoreReaderSessionIfNeeded() }"))
+        val splashTimeout = source.substringAfter("delay(3000)").substringBefore("}")
+        assertTrue(splashTimeout.contains("_startupGatePassed.value = true"))
+        assertFalse(splashTimeout.contains("_libraryReady.value = true"))
+    }
+
     private fun readMainViewModelSource(): String {
         return listOf(
             File("src/main/kotlin/MainViewModel.kt"),

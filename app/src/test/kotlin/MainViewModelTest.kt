@@ -218,6 +218,32 @@ class MainViewModelTest {
     }
 
     @Test
+    fun backgroundFlushSurvivesActivityRecreationAndWaitsForTheLastActivity() {
+        mockkConstructor(ReaderMetadataFlushes::class)
+        coEvery { anyConstructed<ReaderMetadataFlushes>().flush(any()) } just Runs
+        val registered = slot<Application.ActivityLifecycleCallbacks>()
+        every { mockApplication.registerActivityLifecycleCallbacks(capture(registered)) } just Runs
+        val restored = TestMainViewModel(mockApplication)
+        try {
+            val callbacks = registered.captured
+            val original = mockk<android.app.Activity>()
+            val replacement = mockk<android.app.Activity>()
+            callbacks.onActivityStarted(original)
+            callbacks.onActivityStarted(replacement)
+            callbacks.onActivityStopped(original)
+            callbacks.onActivityDestroyed(original)
+            coVerify(exactly = 0) { anyConstructed<ReaderMetadataFlushes>().flush("app_background") }
+            callbacks.onActivityStopped(replacement)
+            coVerify(timeout = 5_000, exactly = 1) {
+                anyConstructed<ReaderMetadataFlushes>().flush("app_background")
+            }
+            verify(exactly = 0) { mockApplication.unregisterActivityLifecycleCallbacks(any()) }
+        } finally {
+            restored.clearForTest()
+        }
+    }
+
+    @Test
     fun `search query updates uiState when search is active`() = runTest(testDispatcher) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}
@@ -1212,6 +1238,18 @@ class MainViewModelTest {
         viewModel.shelves.closeAddSelectedToShelf()
         val closedState = viewModel.uiState.first { it.showAddSelectedToShelfDialogFor.isEmpty() }
         assertTrue(closedState.showAddSelectedToShelfDialogFor.isEmpty())
+    }
+
+    @Test
+    fun shelfChangesReachTheLibraryWithoutPreferenceWrites() = runTest(testDispatcher) {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+        shelvesFlow.value = listOf(shelfEntity("manual", "Manual"))
+        viewModel.uiState.first { state -> state.shelves.any { it.id == "manual" } }
+        shelvesFlow.value = listOf(shelfEntity("other", "Other"))
+        val changed = viewModel.uiState.first { state -> state.shelves.any { it.id == "other" } }
+        assertFalse(changed.shelves.any { it.id == "manual" })
     }
 
     @Test
