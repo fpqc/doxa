@@ -23,11 +23,11 @@ internal class PaginatedLinkRequest(
     private var pending by mutableStateOf<Job?>(null)
     val resolving get() = pending != null
 
-    fun start(
+    fun <Target> start(
         readFootnote: () -> String?,
-        resolvePage: suspend () -> Int?,
+        resolvePage: suspend () -> Target?,
         showFootnote: (String) -> Unit,
-        navigate: (Int?) -> Unit,
+        navigate: suspend (Target?) -> Unit,
     ) {
         if (disposed || !scope.isActive) return
         val previous = pending
@@ -53,6 +53,10 @@ internal class PaginatedLinkRequest(
 
     fun dispose() {
         disposed = true
+        cancel()
+    }
+
+    fun cancel() {
         val old = pending
         pending = null
         old?.cancel()

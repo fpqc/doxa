@@ -167,15 +167,14 @@ import io.github.fpqc.doxa.shared.ui.highlightHitsAt
 import io.github.fpqc.doxa.shared.ui.SharedNativeHighlightPaintPlan
 import io.github.fpqc.doxa.shared.ui.sharedAcceleratedLazyWheelScroll
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -487,10 +486,12 @@ internal fun NativeVerticalReaderScreen(
             onPaginatorReady(paginator)
         }
 
+        val link = remember(paginator) { PaginatedLinkRequest(coroutineScope) }
         DisposableEffect(paginator) {
             Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d("native_screen_attached paginator=${paginator.hashCode()}")
             onDispose {
                 Timber.tag(NATIVE_VERTICAL_UI_LOAD_LOG_TAG).d("native_screen_disposed paginator=${paginator.hashCode()}")
+                link.dispose()
                 paginator.dispose()
             }
         }
@@ -503,9 +504,12 @@ internal fun NativeVerticalReaderScreen(
         val listState = rememberLazyListState()
         val blockLayoutMap = remember(paginator) { ReactiveBlockMap() }
         val interruptSearch by rememberUpdatedState(onSearchDrag)
-        LaunchedEffect(listState) {
+        LaunchedEffect(listState, link) {
             listState.interactionSource.interactions.collect { interaction ->
-                if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) interruptSearch()
+                if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) {
+                    link.cancel()
+                    interruptSearch()
+                }
             }
         }
         val currentSpeech by rememberUpdatedState(visibleSpeech)
@@ -1205,30 +1209,35 @@ internal fun NativeVerticalReaderScreen(
                                 showExternalLinkDialog = href.readerExternalHrefForDisplay()
                             } else {
                                 val chapterPath = book.chaptersForPagination.getOrNull(chapterIndex)?.absPath
-                                coroutineScope.launch {
-                                    val footnoteHtml = withContext(Dispatchers.IO) {
-                                        resolveReaderFootnoteHtml(book, chapterPath.orEmpty(), href)
-                                    }
-                                    if (!footnoteHtml.isNullOrBlank()) {
-                                        onFootnoteRequested(footnoteHtml)
-                                        return@launch
-                                    }
-                                    val targetLocator = paginator.findStableLocatorForHref(chapterPath.orEmpty(), href)
-                                    val targetPage = targetLocator?.let { paginator.findStablePageForLocator(it) }
-                                        ?: paginator.findStablePageForHref(chapterPath.orEmpty(), href)
-                                    if (targetPage != null) {
-                                        if (targetLocator != null) {
-                                            scrollToFlowLocator(targetLocator, animate = false)
-                                            paginator.onUserScrolledTo(targetPage)
+                                link.start(
+                                    readFootnote = { resolveReaderFootnoteHtml(book, chapterPath.orEmpty(), href) },
+                                    resolvePage = {
+                                        val path = chapterPath.orEmpty()
+                                        val target = paginator.findStableLocatorForHref(path, href)
+                                        val page = target?.let { paginator.findStablePageForLocator(it) }
+                                            ?: paginator.findStablePageForHref(path, href)
+                                        page?.let { it to target }
+                                    },
+                                    showFootnote = onFootnoteRequested,
+                                    navigate = { target ->
+                                        if (target == null) {
+                                            Timber.tag(TAG_PAGINATED_LINK_DIAG)
+                                                .w("Native vertical link failed href=$href currentChapterPath=$chapterPath")
                                         } else {
-                                            scrollToCompatPage(targetPage, animate = true)
+                                            val (page, locator) = target
+                                            val landed = if (locator != null) {
+                                                scrollToFlowLocator(locator, animate = false)
+                                            } else {
+                                                scrollToCompatPage(page, animate = true)
+                                            }
+                                            currentCoroutineContext().ensureActive()
+                                            if (landed) {
+                                                if (locator != null) paginator.onUserScrolledTo(page)
+                                                onInternalLinkNavigated(page, locator)
+                                            }
                                         }
-                                        onInternalLinkNavigated(targetPage, targetLocator)
-                                    } else {
-                                        Timber.tag(TAG_PAGINATED_LINK_DIAG)
-                                            .w("Native vertical link failed href=$href currentChapterPath=$chapterPath")
-                                    }
-                                }
+                                    },
+                                )
                             }
                         }
 

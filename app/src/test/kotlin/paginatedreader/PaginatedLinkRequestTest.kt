@@ -61,4 +61,37 @@ class PaginatedLinkRequestTest {
         assertEquals(listOf<Int?>(null), results)
         assertFalse(link.resolving)
     }
+
+    @Test fun reflowDuringVerticalLandingCannotRecordTheOldJump() = runTest {
+        val link = PaginatedLinkRequest(this, StandardTestDispatcher(testScheduler))
+        val landing = CompletableDeferred<Unit>()
+        val events = mutableListOf<String>()
+        link.start({ null }, { 4 to Locator(2, 0, 7) }, { error(it) }) { target ->
+            events.add("scroll " + requireNotNull(target).second.charOffset)
+            landing.await()
+            events.add("record " + target.first)
+        }
+        runCurrent()
+        assertTrue(link.resolving)
+        link.dispose()
+        landing.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("scroll 7"), events)
+        assertFalse(link.resolving)
+    }
+
+    @Test fun dragInterruptsLateLinkButAllowsTheNextTap() = runTest {
+        val link = PaginatedLinkRequest(this, StandardTestDispatcher(testScheduler))
+        val pending = CompletableDeferred<Int>()
+        val events = mutableListOf<String>()
+        link.start({ null }, { withContext(NonCancellable) { pending.await() } }, { error(it) }) { events.add("old") }
+        runCurrent()
+        link.cancel()
+        pending.complete(9)
+        runCurrent()
+        assertTrue(events.isEmpty())
+        link.start({ "next" }, { 4 }, { events.add(it) }) { events.add("jump") }
+        runCurrent()
+        assertEquals(listOf("next"), events)
+    }
 }
