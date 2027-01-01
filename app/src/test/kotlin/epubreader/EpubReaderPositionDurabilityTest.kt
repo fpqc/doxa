@@ -64,7 +64,7 @@ class EpubReaderPositionDurabilityTest {
             "annotationWrites.drain()",
             "readerWrites.awaitAll()",
             "bookStore.mirrorReadingProgressToRecentFiles(outgoing)",
-            "if (!lookup.isCurrent()) return@launch",
+            "if (!lookup.finishLookup()) return@launch",
             "openBook(",
         )
         var previous = -1
