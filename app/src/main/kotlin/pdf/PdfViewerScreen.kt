@@ -334,7 +334,6 @@ import io.github.fpqc.doxa.shared.pdf.pdfTextDockRestingBottomPadding
 import io.github.fpqc.doxa.shared.pdf.shouldShowPdfTextDock
 import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSessionAction
 import io.github.fpqc.doxa.shared.pdf.SharedPdfAnnotationSessionState
-import io.github.fpqc.doxa.shared.pdf.SharedPdfJumpHistory
 import io.github.fpqc.doxa.shared.pdf.reduce
 import io.github.fpqc.doxa.shared.pdf.animatesPagination
 import io.github.fpqc.doxa.shared.reader.ReaderSettings
@@ -1025,9 +1024,6 @@ private fun PdfViewerScreenContent(
     val currentPage = surfaceState.currentPage
     var isDocumentReady by surfaceState.isDocumentReady
     val detectSpeechBubblesForPage = surfaceState.detectSpeechBubblesForPage
-    var jumpHistory by surfaceState.jumpHistory
-    val clearJumpHistory = surfaceState.clearJumpHistory
-    val navigateToJumpHistoryPage = surfaceState.navigateToJumpHistoryPage
     val navigateToPdfPage = surfaceState.navigateToPdfPage
     val lifecycleOwner = surfaceState.lifecycleOwner
 
@@ -2776,7 +2772,7 @@ private fun PdfViewerScreenContent(
 
     val onInternalLinkNavStable: (Int) -> Unit = { targetPage ->
         pdfPageToDisplayPage(targetPage)?.let { targetDisplayPage ->
-            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.INTERNAL_LINK, true)
+            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.INTERNAL_LINK)
         }
     }
 
@@ -3877,7 +3873,7 @@ private fun PdfViewerScreenContent(
 
     val onInternalLinkNav: (Int) -> Unit = { targetPage ->
         pdfPageToDisplayPage(targetPage)?.let { targetDisplayPage ->
-            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.INTERNAL_LINK, true)
+            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.INTERNAL_LINK)
         }
     }
 
@@ -3903,7 +3899,7 @@ private fun PdfViewerScreenContent(
         currentPdfSearchResult = result
         searchHighlightTarget = result
         pdfPageToDisplayPage(result.locationInSource)?.let { targetDisplayPage ->
-            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.SEARCH_RESULT, true)
+            navigateToPdfPage(targetDisplayPage, PdfNavigationReason.SEARCH_RESULT)
         }
     }
 
@@ -3928,7 +3924,7 @@ private fun PdfViewerScreenContent(
             ?.let { pdfPageToDisplayPage(it) }
         val originDisplay = deepLink.pdfOriginPage?.let { pdfPageToDisplayPage(it) }
         if (originDisplay != null && targetDisplay != null && originDisplay != targetDisplay) {
-            jumpHistory = jumpHistory.record(originDisplay, targetDisplay, totalDisplayPages)
+            surfaceState.jumpHistory.value.record(originDisplay, targetDisplay, totalDisplayPages)
         }
         searchState.onQueryChange(deepLink.query)
         searchState.isSearchActive = true
@@ -4345,10 +4341,10 @@ private fun PdfViewerScreenOverlays(surfaceState: PdfViewerSurfaceState) {
                         val targetDisplayPage = virtualPages.indexOfFirst {
                             it is VirtualPage.PdfPage && it.pdfIndex == targetPage
                         }.takeIf { it >= 0 } ?: targetPage
-                        navigateToPdfPage(targetDisplayPage, PdfNavigationReason.TABLE_OF_CONTENTS, true)
+                        navigateToPdfPage(targetDisplayPage, PdfNavigationReason.TABLE_OF_CONTENTS)
                     },
                     onDisplayPageSelected = { targetPage ->
-                        navigateToPdfPage(targetPage, PdfNavigationReason.TABLE_OF_CONTENTS, true)
+                        navigateToPdfPage(targetPage, PdfNavigationReason.TABLE_OF_CONTENTS)
                     },
                     onTabSelected = { tabBookId ->
                         coroutineScope.launch {
@@ -6008,19 +6004,7 @@ private fun PdfViewerDocumentSetup(
         }
     }
 
-    var jumpHistory by remember(currentBookId) { mutableStateOf(SharedPdfJumpHistory()) }
-
-    fun pruneJumpHistoryForDocument() {
-        jumpHistory = jumpHistory.pruned(totalDisplayPages)
-    }
-
-    fun recordJumpHistory(currentPageIndex: Int, targetPageIndex: Int) {
-        jumpHistory = jumpHistory.record(currentPageIndex, targetPageIndex, totalDisplayPages)
-    }
-
-    fun clearJumpHistory() {
-        jumpHistory = SharedPdfJumpHistory()
-    }
+    val jumpHistory = remember(currentBookId) { PdfJumpHistory() }
 
     fun currentPdfDisplayPage(): Int {
         val lastDisplayPage = (totalDisplayPages - 1).coerceAtLeast(0)
@@ -6035,16 +6019,12 @@ private fun PdfViewerDocumentSetup(
     fun navigateToPdfPage(
         targetPageIndex: Int,
         reason: PdfNavigationReason,
-        recordHistory: Boolean = true,
     ) {
         if (totalDisplayPages <= 0) return
 
         val targetPage = targetPageIndex.coerceIn(0, totalDisplayPages - 1)
-        if (recordHistory) {
-            val currentPage = currentPdfDisplayPage()
-            if (currentPage != targetPage) {
-                recordJumpHistory(currentPage, targetPage)
-            }
+        if (reason != PdfNavigationReason.JUMP_HISTORY) {
+            jumpHistory.record(currentPdfDisplayPage(), targetPage, totalDisplayPages)
         }
 
         coroutineScope.launch {
@@ -6060,16 +6040,8 @@ private fun PdfViewerDocumentSetup(
         }
     }
 
-    fun navigateToJumpHistoryPage(targetPageIndex: Int) {
-        if (targetPageIndex !in 0 until totalDisplayPages) {
-            pruneJumpHistoryForDocument()
-            return
-        }
-        navigateToPdfPage(targetPageIndex, PdfNavigationReason.JUMP_HISTORY, recordHistory = false)
-    }
-
-    LaunchedEffect(totalDisplayPages) {
-        pruneJumpHistoryForDocument()
+    LaunchedEffect(jumpHistory, totalDisplayPages) {
+        jumpHistory.prune(totalDisplayPages)
     }
 
     LaunchedEffect(currentPage, isDocumentReady, totalPages, initialScrollDone) {
@@ -6263,16 +6235,18 @@ private fun PdfViewerDocumentSetup(
     surfaceState.scrollPaginationToDisplayPage = PdfViewerSuspendPageAction { displayPage -> scrollPaginationToDisplayPage(displayPage) }
     surfaceState.animatePaginationToDisplayPage = PdfViewerSuspendPageAction { displayPage -> animatePaginationToDisplayPage(displayPage) }
     surfaceState.currentPaginationDisplayPage = { currentPaginationDisplayPage() }
-    surfaceState.currentPdfDisplayPage = { currentPdfDisplayPage() }
     surfaceState.currentPage = currentPage
     surfaceState.isDocumentReady = pdfViewerMutableValue({ isDocumentReady }, { isDocumentReady = it })
     surfaceState.detectSpeechBubblesForPage = PdfViewerSpeechBubbleDetector { sourcePageIndex, fallbackBitmap, allowHighQualityFallback -> detectSpeechBubblesForPage(sourcePageIndex, fallbackBitmap, allowHighQualityFallback) }
-    surfaceState.jumpHistory = pdfViewerMutableValue({ jumpHistory }, { jumpHistory = it })
-    surfaceState.clearJumpHistory = { clearJumpHistory() }
-    surfaceState.navigateToJumpHistoryPage = { value -> navigateToJumpHistoryPage(value) }
-    surfaceState.navigateToPdfPage = { value, reason, recordHistory ->
-        navigateToPdfPage(value, reason, recordHistory)
+    // The stable surface must expose replacement of the owner even when two books
+    // have the same page count. Individual history changes are read only by chrome.
+    surfaceState.jumpHistory = rememberUpdatedState(jumpHistory)
+    surfaceState.stepJumpHistory = { direction ->
+        jumpHistory.step(direction, currentPdfDisplayPage(), totalDisplayPages)?.let { page ->
+            navigateToPdfPage(page, PdfNavigationReason.JUMP_HISTORY)
+        }
     }
+    surfaceState.navigateToPdfPage = ::navigateToPdfPage
     surfaceState.lifecycleOwner = lifecycleOwner
 }
 
@@ -6383,7 +6357,7 @@ private class PdfViewerSurfaceState {
     lateinit var onPrintDocument: () -> Unit
     lateinit var currentBookId: PdfViewerMutableValue<String?>
     lateinit var onNavigateBack: () -> Unit
-    lateinit var jumpHistory: PdfViewerMutableValue<SharedPdfJumpHistory>
+    lateinit var jumpHistory: State<PdfJumpHistory>
     var isComicFile: Boolean by androidx.compose.runtime.mutableStateOf(false)
     var dockHeightPx: androidx.compose.runtime.MutableState<Float> = mutableStateOf(0f)
     var window: android.view.Window? = null
@@ -6595,11 +6569,9 @@ private class PdfViewerSurfaceState {
     lateinit var scrollPaginationToDisplayPage: PdfViewerSuspendPageAction
     lateinit var animatePaginationToDisplayPage: PdfViewerSuspendPageAction
     lateinit var currentPaginationDisplayPage: () -> Int
-    lateinit var currentPdfDisplayPage: () -> Int
     lateinit var detectSpeechBubblesForPage: PdfViewerSpeechBubbleDetector
-    lateinit var clearJumpHistory: () -> Unit
-    lateinit var navigateToJumpHistoryPage: (Int) -> Unit
-    lateinit var navigateToPdfPage: (Int, PdfNavigationReason, Boolean) -> Unit
+    lateinit var stepJumpHistory: (PdfJumpStep) -> Unit
+    lateinit var navigateToPdfPage: (Int, PdfNavigationReason) -> Unit
     lateinit var isAnnotationHit: (PdfAnnotation, PdfPoint, PdfPoint?, Float, Float) -> Boolean
     lateinit var navigateToPdfSearchResult: (SearchResult) -> Unit
     lateinit var showBanner: PdfViewerBanner
@@ -8040,7 +8012,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         val onPrintDocument = surfaceState.onPrintDocument
         var currentBookId by surfaceState.currentBookId
         val onNavigateBack = surfaceState.onNavigateBack
-        var jumpHistory by surfaceState.jumpHistory
+        val jumpHistory by surfaceState.jumpHistory
         var isLoadingDocument by surfaceState.isLoadingDocument
         var errorMessage by surfaceState.errorMessage
         var pdfDocument by surfaceState.pdfDocument
@@ -8116,9 +8088,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         var smartSearchResult by surfaceState.smartSearchResult
         var currentPdfSearchResult by surfaceState.currentPdfSearchResult
         val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
-        val currentPdfDisplayPage = surfaceState.currentPdfDisplayPage
-        val clearJumpHistory = surfaceState.clearJumpHistory
-        val navigateToJumpHistoryPage = surfaceState.navigateToJumpHistoryPage
         val navigateToPdfPage = surfaceState.navigateToPdfPage
         val navigateToPdfSearchResult = surfaceState.navigateToPdfSearchResult
         val showBanner = surfaceState.showBanner
@@ -8147,7 +8116,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         scrubDebounceJob.value?.cancel()
         sliderCurrentPage = targetPage.toFloat()
         isFastScrubbing = false
-        navigateToPdfPage(targetPage, PdfNavigationReason.PAGE_SLIDER, true)
+        navigateToPdfPage(targetPage, PdfNavigationReason.PAGE_SLIDER)
     }
 
     fun scrubPdfSliderToPage(newValue: Float) {
@@ -8158,7 +8127,7 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
             delay(200)
             if (isActive) {
                 val targetPage = newValue.roundToInt().coerceIn(0, pdfSliderMaxPage)
-                navigateToPdfPage(targetPage, PdfNavigationReason.PAGE_SLIDER, true)
+                navigateToPdfPage(targetPage, PdfNavigationReason.PAGE_SLIDER)
                 sliderCurrentPage = targetPage.toFloat()
                 isFastScrubbing = false
             }
@@ -8790,37 +8759,9 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
         searchStateActive = searchState.isSearchActive,
         backPage = jumpBackPage,
         forwardPage = jumpForwardPage,
-        onBack = {
-            val refreshedHistory = jumpHistory.updateCurrentLocation(
-                currentPageIndex = currentPdfDisplayPage(),
-                pageCount = totalDisplayPages,
-            )
-            val target = refreshedHistory.backPage
-            jumpHistory = if (target != null) {
-                refreshedHistory.stepBack()
-            } else {
-                refreshedHistory
-            }
-            if (target != null) {
-                navigateToJumpHistoryPage(target)
-            }
-        },
-        onForward = {
-            val refreshedHistory = jumpHistory.updateCurrentLocation(
-                currentPageIndex = currentPdfDisplayPage(),
-                pageCount = totalDisplayPages,
-            )
-            val target = refreshedHistory.forwardPage
-            jumpHistory = if (target != null) {
-                refreshedHistory.stepForward()
-            } else {
-                refreshedHistory
-            }
-            if (target != null) {
-                navigateToJumpHistoryPage(target)
-            }
-        },
-        onClear = { clearJumpHistory() }
+        onBack = { surfaceState.stepJumpHistory(PdfJumpStep.BACK) },
+        onForward = { surfaceState.stepJumpHistory(PdfJumpStep.FORWARD) },
+        onClear = { jumpHistory.clear() }
     )
 }
 
