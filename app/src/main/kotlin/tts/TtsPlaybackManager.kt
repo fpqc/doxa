@@ -186,6 +186,9 @@ class TtsPlaybackManager(
     )
     private var lastPrefetchIndex = -1
     private val generated = GeneratedSpeechCache(lifetime)
+    private val playlist = GeneratedSpeechPlaylist(player, generated, ::isPlaybackGenerationActive) { index, file ->
+        textChunks.getOrNull(index)?.let { mediaItem(index, it, file) }
+    }
     private val chunkGenerationFailures = java.util.concurrent.ConcurrentHashMap<Int, AtomicInteger>()
 
     enum class TtsMode {
@@ -352,6 +355,7 @@ class TtsPlaybackManager(
     }
 
     private fun cancelPrefetchWork() {
+        playlist.cancelWaiting()
         if (BuildConfig.DEBUG) {
             logChunkNav("prefetch-cancel", "activePrefetching=${stableSortedIntSnapshot(prefetchingJobs.keys)} lastPrefetch=$lastPrefetchIndex")
         }
@@ -520,26 +524,15 @@ class TtsPlaybackManager(
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
                 Timber.d("Flushing prefetched TTS chunks for new parameters.")
+                cancelPendingSkip()
                 val generation = advancePlaybackGeneration()
                 cancelPrefetchWork()
 
                 scope.launch(Dispatchers.Main) {
                     if (!isPlaybackGenerationActive(generation)) return@launch
-                    val currentIdx = currentChunkIndexFromPlayer()
+                    val currentIdx = playlist.currentIndex
                     if (currentIdx == C.INDEX_UNSET) return@launch
-                    generated.discardAfter(currentIdx)
-
-                    val itemsToRemove = mutableListOf<Int>()
-                    for (k in 0 until player.mediaItemCount) {
-                        val id = player.getMediaItemAt(k).mediaId.toIntOrNull() ?: -1
-                        if (id > currentIdx) {
-                            itemsToRemove.add(k)
-                        }
-                    }
-                    itemsToRemove.reversed().forEach {
-                        player.removeMediaItem(it)
-                    }
-
+                    playlist.discardAfter(currentIdx)
                     prefetchNextChunkAudio(currentIdx, generation)
                 }
             }
@@ -694,7 +687,7 @@ class TtsPlaybackManager(
     private fun canSkipTtsChunk(direction: Int): Boolean {
         val currentIndex = if (currentTtsMode == TtsMode.BASE) {
             _ttsState.value.currentChunkIndex
-        } else currentChunkIndexFromPlayer()
+        } else playlist.currentIndex
             .takeIf { it != C.INDEX_UNSET }
             ?: _ttsState.value.currentChunkIndex
         return resolveTtsChunkSkipTarget(currentIndex, textChunks.size, direction) != null || dispatch?.canExtend(direction) == true
@@ -703,10 +696,14 @@ class TtsPlaybackManager(
     private fun fenceCloudSpeech() {
         // Keep the current item and its decoder. Drop successors even if they
         // were already attached to the player before the configuration change.
+        cancelPendingSkip()
         cancelPrefetchWork()
-        val index = player.currentMediaItemIndex
-        if (index !in 0 until player.mediaItemCount) return
-        if (index + 1 < player.mediaItemCount) player.removeMediaItems(index + 1, player.mediaItemCount)
+        playlist.dropSuccessors()
+    }
+
+    private fun cancelPendingSkip() {
+        if (!playlist.cancelWaiting()) return
+        publishCloudTarget(playlist.currentIndex, loading = false)
     }
 
     private fun dispatchCloudBoundary(index: Int, direction: Int = 1, automatic: Boolean = true): Boolean {
@@ -719,7 +716,7 @@ class TtsPlaybackManager(
             } ?: return@launch
             if (next in textChunks.indices) {
                 gate.accepted(textChunks)
-                prepareCloudChunk(next)
+                rebuildCloudAudio(next, player.playWhenReady || _ttsState.value.isPlaying)
             } else if (automatic) {
                 markSessionFinishedNaturally(index)
                 player.pause()
@@ -733,194 +730,73 @@ class TtsPlaybackManager(
             handleLocalSkip(direction)
             return
         }
-        val currentIndex = currentChunkIndexFromPlayer()
+        val currentIndex = playlist.currentIndex
             .takeIf { it != C.INDEX_UNSET }
             ?: _ttsState.value.currentChunkIndex
         if (dispatchCloudBoundary(currentIndex, direction, automatic = false)) return
-        val targetIndex = resolveTtsChunkSkipTarget(currentIndex, textChunks.size, direction)
-
-        if (targetIndex == null) {
-            Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
-                "Ignoring chunk skip. direction=$direction, current=$currentIndex, total=${textChunks.size}"
-            )
-            logChunkNavMain(
-                "skip-ignored-boundary",
-                "direction=$direction currentChunk=$currentIndex totalChunks=${textChunks.size}"
-            )
-            return
-        }
-
-        val shouldResumePlayback = player.playWhenReady || _ttsState.value.isPlaying
-        val targetChunk = textChunks[targetIndex]
-        val targetPlaylistIndex = findReusablePlaylistIndexForChunk(targetIndex, direction)
-        val targetPrefetchJob = prefetchingJobs[targetIndex]
-
-        if (shouldWaitForInFlightTtsSkip(direction, targetPrefetchJob != null, targetPlaylistIndex)) {
-            Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
-                "Waiting for in-flight TTS chunk skip. direction=$direction, from=$currentIndex, to=$targetIndex, playWhenReady=$shouldResumePlayback"
-            )
-            logChunkNavMain(
-                "skip-wait-inflight-target",
-                "direction=$direction fromChunk=$currentIndex targetChunk=$targetIndex resume=$shouldResumePlayback"
-            )
+        val skip = playlist.skip(direction, textChunks.size, currentIndex, prefetchingJobs) ?: return
+        val target = skip.index
+        val resume = player.playWhenReady || _ttsState.value.isPlaying
+        logChunkNavMain("skip-request", "direction=$direction fromChunk=$currentIndex targetChunk=$target resume=$resume")
+        if (skip.pending != null) {
             player.pause()
             wordTrackingJob?.cancel()
-            _ttsState.update { it.atUnit(targetChunk).copy(
-                isLoading = true,
-                isPlaying = false,
-                currentText = targetChunk.text,
-                errorMessage = null,
-                currentChunkIndex = targetIndex,
-                totalChunks = textChunks.size,
-                bookProgressPercent = calculateBookProgressPercent(targetIndex),
-                sourceCfi = targetChunk.sourceCfi,
-                startOffsetInSource = targetChunk.startOffsetInSource,
-                currentWordSourceCfi = null,
-                currentWordStartOffset = -1,
-                currentWordEndOffset = -1,
-                sessionFinished = false
-            ) }
-            val waitGeneration = currentPlaybackGeneration()
-            targetPrefetchJob?.invokeOnCompletion { cause ->
+            publishCloudTarget(target, loading = true)
+            val generation = currentPlaybackGeneration()
+            skip.pending.invokeOnCompletion { cause ->
                 scope.launch(Dispatchers.Main) {
-                    if (!isPlaybackGenerationActive(waitGeneration)) return@launch
-                    if (cause != null || !generated.contains(targetIndex)) {
-                        logChunkNavMain(
-                            "skip-wait-inflight-retry",
-                            "targetChunk=$targetIndex cause=${cause?.javaClass?.simpleName}"
-                        )
-                        val retryGeneration = advancePlaybackGeneration()
-                        cancelPrefetchWork()
-                        preparationJob?.cancel()
-                        player.pause()
-                        deferTransitionPrefetchForGeneration(retryGeneration)
-                        preparationJob = scope.launch {
-                            try {
-                                prepareAndPlayFirstChunk(
-                                    generation = retryGeneration,
-                                    startAtIndex = targetIndex,
-                                    playWhenReady = shouldResumePlayback,
-                                    prefetchAfterPrepare = false
-                                )
-                                resumePrefetchAfterSkip(targetIndex, retryGeneration)
-                            } finally {
-                                releaseTransitionPrefetchForGeneration(retryGeneration)
-                            }
+                    if (!playlist.takeWaiting(skip, generation)) return@launch
+                    if (cause == null && generated.contains(target)) {
+                        if (playlist.position(target) == null) playlist.insertReady(target, generation)
+                        if (playlist.seek(target, generation)) {
+                            val play = resume && !readerSuppressesPlayback()
+                            player.playWhenReady = play
+                            if (play) player.play()
+                            _ttsState.update { it.copy(isLoading = false, isPlaying = play) }
+                            prefetchNextChunkAudio(target, generation)
+                            return@launch
                         }
-                        return@launch
                     }
-                    val playlistIndex = findPlaylistIndexForChunk(targetIndex) ?: run {
-                        logChunkNavMain(
-                            "skip-wait-inflight-missing-playlist",
-                            "targetChunk=$targetIndex"
-                        )
-                        insertPreparedContiguousChunksFrom(targetIndex, waitGeneration)
-                        findPlaylistIndexForChunk(targetIndex)
-                    }
-                    if (playlistIndex != null) {
-                        logChunkNavMain(
-                            "skip-wait-inflight-seek",
-                            "targetChunk=$targetIndex playlistIndex=$playlistIndex resume=$shouldResumePlayback"
-                        )
-                        player.seekTo(playlistIndex, 0L)
-                        val play = shouldResumePlayback && !readerSuppressesPlayback()
-                        player.playWhenReady = play
-                        if (play) player.play()
-                        _ttsState.update { it.copy(isLoading = false, isPlaying = play) }
-                        prefetchNextChunkAudio(targetIndex, waitGeneration)
-                    } else {
-                        logChunkNavWarnMain(
-                            "skip-wait-inflight-no-playlist-target",
-                            "targetChunk=$targetIndex"
-                        )
-                    }
+                    // A missing slot must retry too. Otherwise the cursor stays in Loading forever.
+                    synthesizeSkip(target, resume, startSkipGeneration())
                 }
             }
             return
         }
 
-        val newGeneration = advancePlaybackGeneration()
-        cancelPrefetchWork()
-        preparationJob?.cancel()
-        Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
-            "Skipping TTS chunk. direction=$direction, from=$currentIndex, to=$targetIndex, playWhenReady=$shouldResumePlayback"
-        )
-        logChunkNavMain(
-            "skip-request",
-            "direction=$direction fromChunk=$currentIndex targetChunk=$targetIndex resume=$shouldResumePlayback newGeneration=$newGeneration"
-        )
-
-        if (targetPlaylistIndex != null) {
-            player.pause()
-            logChunkNavMain(
-                "skip-reuse-before-seek",
-                "direction=$direction targetChunk=$targetIndex targetPlaylistIndex=$targetPlaylistIndex"
-            )
-            _ttsState.update { it.atUnit(targetChunk).copy(
-                isLoading = false,
-                isPlaying = false,
-                currentText = targetChunk.text,
-                errorMessage = null,
-                currentChunkIndex = targetIndex,
-                totalChunks = textChunks.size,
-                bookProgressPercent = calculateBookProgressPercent(targetIndex),
-                sourceCfi = targetChunk.sourceCfi,
-                startOffsetInSource = targetChunk.startOffsetInSource,
-                currentWordSourceCfi = null,
-                currentWordStartOffset = -1,
-                currentWordEndOffset = -1,
-                sessionFinished = false
-            ) }
-            wordTrackingJob?.cancel()
-            player.seekTo(targetPlaylistIndex, 0L)
-            prefetchNextChunkAudio(targetIndex, newGeneration)
-            player.playWhenReady = shouldResumePlayback && !readerSuppressesPlayback()
-            logChunkNavMain(
-                "skip-reuse-after-seek",
-                "direction=$direction targetChunk=$targetIndex targetPlaylistIndex=$targetPlaylistIndex resume=$shouldResumePlayback"
-            )
-            return
-        }
-
+        val generation = startSkipGeneration()
         player.pause()
         wordTrackingJob?.cancel()
-        logChunkNavMain(
-            "skip-rebuild-start",
-            "direction=$direction targetChunk=$targetIndex resume=$shouldResumePlayback"
-        )
+        publishCloudTarget(target, loading = !skip.reusable)
+        if (skip.reusable && playlist.seek(target, generation)) {
+            prefetchNextChunkAudio(target, generation)
+            player.playWhenReady = resume && !readerSuppressesPlayback()
+            return
+        }
+        if (skip.reusable) publishCloudTarget(target, loading = true)
+        synthesizeSkip(target, resume, generation)
+    }
 
-        _ttsState.update { it.atUnit(targetChunk).copy(
-            isLoading = true,
-            isPlaying = false,
-            currentText = targetChunk.text,
-            errorMessage = null,
-            currentChunkIndex = targetIndex,
-            totalChunks = textChunks.size,
-            bookProgressPercent = calculateBookProgressPercent(targetIndex),
-            sourceCfi = targetChunk.sourceCfi,
-            startOffsetInSource = targetChunk.startOffsetInSource,
-            currentWordSourceCfi = null,
-            currentWordStartOffset = -1,
-            currentWordEndOffset = -1,
-            sessionFinished = false
-        ) }
+    private fun startSkipGeneration(): Int {
+        val generation = advancePlaybackGeneration()
+        cancelPrefetchWork()
+        preparationJob?.cancel()
+        return generation
+    }
 
-        deferTransitionPrefetchForGeneration(newGeneration)
+    private fun synthesizeSkip(index: Int, resume: Boolean, generation: Int) {
+        deferTransitionPrefetchForGeneration(generation)
         preparationJob = scope.launch {
             try {
-                logChunkNav(
-                    "skip-rebuild-prepare-job-start",
-                    "targetChunk=$targetIndex resume=$shouldResumePlayback"
-                )
                 prepareAndPlayFirstChunk(
-                    generation = newGeneration,
-                    startAtIndex = targetIndex,
-                    playWhenReady = shouldResumePlayback,
+                    generation = generation,
+                    startAtIndex = index,
+                    playWhenReady = resume,
                     prefetchAfterPrepare = false
                 )
-                resumePrefetchAfterSkip(targetIndex, newGeneration)
+                resumePrefetchAfterSkip(index, generation)
             } finally {
-                releaseTransitionPrefetchForGeneration(newGeneration)
+                releaseTransitionPrefetchForGeneration(generation)
             }
         }
     }
@@ -1302,7 +1178,7 @@ class TtsPlaybackManager(
     }
 
     private fun handleSliceAndReload() {
-        val currentIdx = currentChunkIndexFromPlayer()
+        val currentIdx = playlist.currentIndex
         if (currentIdx == C.INDEX_UNSET) return
 
         player.pause()
@@ -1510,9 +1386,7 @@ class TtsPlaybackManager(
             Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i("Continuation start. Cancelling prefetch/tracking but keeping player session alive until replacement media is ready.")
             preparationJob?.cancel()
             wordTrackingJob?.cancel()
-            prefetchLoopJob?.cancel()
-            prefetchingJobs.values.forEach { it.cancel() }
-            prefetchingJobs.clear()
+            cancelPrefetchWork()
             retireGeneratedAudio()
         }
 
@@ -1553,78 +1427,6 @@ class TtsPlaybackManager(
         saveTtsSpeaker(appContext, safeSpeakerId)
         _ttsState.update { it.copy(speakerId = safeSpeakerId) }
         if (currentTtsMode == TtsMode.CLOUD) applyReaderVoice(currentTtsMode)
-    }
-
-    private fun currentChunkIndexFromPlayer(): Int {
-        return player.currentMediaItem?.mediaId?.toIntOrNull()
-            ?: player.currentMediaItemIndex
-    }
-
-    private fun findPlaylistIndexForChunk(chunkIndex: Int): Int? {
-        for (index in 0 until player.mediaItemCount) {
-            if (player.getMediaItemAt(index).mediaId.toIntOrNull() == chunkIndex) {
-                return index
-            }
-        }
-        return null
-    }
-
-    private fun playlistChunkIds(): List<Int> {
-        return buildList {
-            for (index in 0 until player.mediaItemCount) {
-                player.getMediaItemAt(index).mediaId.toIntOrNull()?.let(::add)
-            }
-        }
-    }
-
-    private fun insertPreparedContiguousChunksFrom(targetIndex: Int, generation: Int) {
-        var nextIndex = targetIndex
-        while (nextIndex < textChunks.size && generated.contains(nextIndex)) {
-            // The insertion rule rejects duplicates as well as gaps. Read the player once per attempt.
-            val ids = playlistChunkIds()
-            val insertPosition = resolveContiguousTtsPlaylistInsertPosition(nextIndex, ids) ?: run {
-                if (BuildConfig.DEBUG && nextIndex !in ids) {
-                    logChunkNavMain(
-                        "prefetch-add-defer-non-contiguous",
-                        "targetChunk=$nextIndex generation=$generation"
-                    )
-                }
-                return
-            }
-            val chunk = textChunks.getOrNull(nextIndex) ?: return
-            val audioFile = generated[nextIndex] ?: return
-            val mediaItem = mediaItem(nextIndex, chunk, audioFile)
-            logChunkNavMain(
-                "prefetch-add-before",
-                "targetChunk=$nextIndex insertPosition=$insertPosition exists=false generation=$generation"
-            )
-            player.addMediaItem(insertPosition, mediaItem)
-            if (currentTtsMode == TtsMode.BASE) {
-                Timber.tag(TTS_LOCAL_DIAG_TAG).i(
-                    "manager-prefetch-playlist-add targetChunk=$nextIndex insertPosition=$insertPosition " +
-                        "generation=$generation mediaItems=${player.mediaItemCount} file=${audioFile.name} fileBytes=${audioFile.length()}"
-                )
-            }
-            logChunkNavMain(
-                "prefetch-add-after",
-                "targetChunk=$nextIndex insertPosition=$insertPosition generation=$generation"
-            )
-            nextIndex += 1
-        }
-    }
-
-    private fun findReusablePlaylistIndexForChunk(chunkIndex: Int, direction: Int): Int? {
-        return resolveReusableTtsPlaylistIndex(findPlaylistIndexForChunk(chunkIndex), direction)
-    }
-
-    private fun seekToChunkMediaItem(chunkIndex: Int): Boolean {
-        val playlistIndex = findPlaylistIndexForChunk(chunkIndex) ?: return false
-        logChunkNavMain(
-            "seek-to-chunk",
-            "chunk=$chunkIndex playlistIndex=$playlistIndex"
-        )
-        player.seekTo(playlistIndex, 0L)
-        return true
     }
 
     private fun calculateBookProgressPercent(chunkIndex: Int): Int? =
@@ -1881,34 +1683,15 @@ class TtsPlaybackManager(
             "media-transition",
             "reason=$reason playlistIndex=$newPlaylistIndex mediaId=${mediaItem?.mediaId}"
         )
-        if (newPlaylistIndex == C.INDEX_UNSET) return
-        if (newPlaylistIndex !in 0 until player.mediaItemCount) {
+        val transition = playlist.transition(mediaItem ?: return, reason, textChunks.size) ?: return
+        val currentChunkIndex = transition.index
+        transition.missing?.let { expected ->
             logChunkNavWarnMain(
-                "media-transition-invalid-playlist-index",
-                "playlistIndex=$newPlaylistIndex mediaItems=${player.mediaItemCount} mediaId=${mediaItem?.mediaId}"
+                "media-transition-recover-non-contiguous",
+                "previousChunk=${transition.previous} attemptedChunk=$currentChunkIndex expectedChunk=$expected"
             )
+            rebuildCloudAudio(expected, player.playWhenReady || _ttsState.value.isPlaying)
             return
-        }
-
-        val currentChunkIndex = mediaItem?.mediaId?.toIntOrNull() ?: return
-
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && newPlaylistIndex > 0) {
-            val previousMediaItem = player.getMediaItemAt(newPlaylistIndex - 1)
-            val previousChunkIndex = previousMediaItem.mediaId.toIntOrNull()
-            if (previousChunkIndex != null && !shouldAdvanceToTtsPlaylistChunk(previousChunkIndex, currentChunkIndex)) {
-                val expectedChunkIndex = resolveNextPlayableTtsChunkIndex(
-                    currentChunkIndex = previousChunkIndex,
-                    totalChunks = textChunks.size
-                )
-                logChunkNavWarnMain(
-                    "media-transition-recover-non-contiguous",
-                    "previousChunk=$previousChunkIndex attemptedChunk=$currentChunkIndex expectedChunk=$expectedChunkIndex"
-                )
-                if (expectedChunkIndex != null) {
-                    recoverFromNonContiguousAutoTransition(expectedChunkIndex)
-                }
-                return
-            }
         }
 
         val extras = mediaItem.mediaMetadata.extras
@@ -1933,18 +1716,7 @@ class TtsPlaybackManager(
                 trackWordByWord()
             }
         }
-        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && newPlaylistIndex > 0) {
-            val previousMediaItem = player.getMediaItemAt(newPlaylistIndex - 1)
-            val previousChunkIndex = previousMediaItem.mediaId.toIntOrNull()
-
-            if (previousChunkIndex != null) {
-                logChunkNavMain(
-                    "media-transition-clean-previous",
-                    "currentChunk=$currentChunkIndex previousChunk=$previousChunkIndex previousPlaylistIndex=${newPlaylistIndex - 1}"
-                )
-                generated.remove(previousChunkIndex)
-            }
-        }
+        transition.previous?.let(generated::remove)
         if (!canStartTransitionPrefetch()) {
             logChunkNavMain(
                 "media-transition-prefetch-deferred",
@@ -1960,7 +1732,7 @@ class TtsPlaybackManager(
             delay(TTS_MISSING_CHUNK_RETRY_DELAY_MS)
             if (!isPlaybackGenerationActive(generation)) return@launch
             if (generated.contains(targetIndex) || prefetchingJobs.containsKey(targetIndex)) return@launch
-            if (currentChunkIndexFromPlayer() != currentIndex || !_ttsState.value.isLoading) return@launch
+            if (playlist.currentIndex != currentIndex || !_ttsState.value.isLoading) return@launch
             lastPrefetchIndex = -1
             logChunkNav(
                 "prefetch-retry-missing-required-chunk",
@@ -1970,12 +1742,27 @@ class TtsPlaybackManager(
         }
     }
 
-    private fun recoverFromNonContiguousAutoTransition(chunkIndex: Int) {
-        rebuildCloudAudio(chunkIndex, player.playWhenReady || _ttsState.value.isPlaying)
+    private fun publishCloudTarget(chunkIndex: Int, loading: Boolean) {
+        val chunk = textChunks.getOrNull(chunkIndex) ?: return
+        _ttsState.update { it.atUnit(chunk).copy(
+            isLoading = loading,
+            isPlaying = false,
+            currentText = chunk.text,
+            errorMessage = null,
+            currentChunkIndex = chunkIndex,
+            totalChunks = textChunks.size,
+            bookProgressPercent = calculateBookProgressPercent(chunkIndex),
+            sourceCfi = chunk.sourceCfi,
+            startOffsetInSource = chunk.startOffsetInSource,
+            currentWordSourceCfi = null,
+            currentWordStartOffset = -1,
+            currentWordEndOffset = -1,
+            sessionFinished = false
+        ) }
     }
 
     private fun rebuildCloudAudio(chunkIndex: Int, shouldResumePlayback: Boolean) {
-        val chunk = textChunks.getOrNull(chunkIndex) ?: return
+        if (chunkIndex !in textChunks.indices) return
         preparingIndex = chunkIndex
         preparingPlay = shouldResumePlayback
         val generation = advancePlaybackGeneration()
@@ -1983,64 +1770,7 @@ class TtsPlaybackManager(
         wordTrackingJob?.cancel()
         cancelPrefetchWork()
 
-        _ttsState.update { it.atUnit(chunk).copy(
-            isLoading = true,
-            isPlaying = false,
-            currentText = chunk.text,
-            errorMessage = null,
-            currentChunkIndex = chunkIndex,
-            totalChunks = textChunks.size,
-            bookProgressPercent = calculateBookProgressPercent(chunkIndex),
-            sourceCfi = chunk.sourceCfi,
-            startOffsetInSource = chunk.startOffsetInSource,
-            currentWordSourceCfi = null,
-            currentWordStartOffset = -1,
-            currentWordEndOffset = -1,
-            sessionFinished = false
-        ) }
-
-        player.pause()
-        player.stop()
-        player.clearMediaItems()
-
-        retireGeneratedAudio()
-        preparationJob = scope.launch {
-            if (!isPlaybackGenerationActive(generation)) return@launch
-            prepareAndPlayFirstChunk(
-                generation = generation,
-                startAtIndex = chunkIndex,
-                playWhenReady = shouldResumePlayback,
-                startAtPosition = 0L,
-                prefetchAfterPrepare = true,
-                readerRequest = readerLoadRequest,
-            )
-        }
-    }
-
-    private fun prepareCloudChunk(chunkIndex: Int) {
-        val chunk = textChunks.getOrNull(chunkIndex) ?: return
-        val shouldResumePlayback = player.playWhenReady || _ttsState.value.isPlaying
-        val generation = advancePlaybackGeneration()
-        preparationJob?.cancel()
-        wordTrackingJob?.cancel()
-        cancelPrefetchWork()
-
-        _ttsState.update { it.atUnit(chunk).copy(
-            isLoading = true,
-            isPlaying = false,
-            currentText = chunk.text,
-            errorMessage = null,
-            currentChunkIndex = chunkIndex,
-            totalChunks = textChunks.size,
-            bookProgressPercent = calculateBookProgressPercent(chunkIndex),
-            sourceCfi = chunk.sourceCfi,
-            startOffsetInSource = chunk.startOffsetInSource,
-            currentWordSourceCfi = null,
-            currentWordStartOffset = -1,
-            currentWordEndOffset = -1,
-            sessionFinished = false
-        ) }
-
+        publishCloudTarget(chunkIndex, loading = true)
         player.pause()
         player.stop()
         player.clearMediaItems()
@@ -2086,7 +1816,7 @@ class TtsPlaybackManager(
                 currentWordEndOffset = -1
             )
 
-            val currentChunkIndex = currentChunkIndexFromPlayer()
+            val currentChunkIndex = playlist.currentIndex
             val isLastChunkInSession = textChunks.isNotEmpty() && currentChunkIndex == textChunks.size - 1
 
             if (player.playbackState == Player.STATE_ENDED) {
@@ -2206,7 +1936,7 @@ class TtsPlaybackManager(
                 if (distance != 1) continue
                 job.join()
                 if (!current()) return@launch
-                if (shouldStopTtsPrefetchAfterMissingChunk(generated.contains(index), findPlaylistIndexForChunk(index))) {
+                if (shouldStopTtsPrefetchAfterMissingChunk(generated.contains(index), playlist.position(index))) {
                     logChunkNavWarnMain("prefetch-stop-after-missing-chunk", "index=$index generation=$generation")
                     scheduleMissingChunkRetry(currentIndex, index, generation)
                     return@launch
@@ -2226,12 +1956,12 @@ class TtsPlaybackManager(
             chunkGenerationFailures.remove(index)
             replaceChunk(index, ready.unit)
             val wasLoading = _ttsState.value.isLoading
-            if (findPlaylistIndexForChunk(index) == null) insertPreparedContiguousChunksFrom(index, generation)
-            val active = currentChunkIndexFromPlayer()
+            if (playlist.position(index) == null) playlist.insertReady(index, generation)
+            val active = playlist.currentIndex
             if (index != resolveNextPlayableTtsChunkIndex(active, textChunks.size)) return@publish
             if (player.playbackState == Player.STATE_ENDED && player.playWhenReady) {
                 logChunkNavMain("prefetch-ended-immediate-next", "currentChunk=$active targetChunk=$index")
-                if (seekToChunkMediaItem(index) && !readerSuppressesPlayback()) player.play()
+                if (playlist.seek(index, generation) && !readerSuppressesPlayback()) player.play()
             } else if (wasLoading) {
                 _ttsState.update { it.copy(isLoading = false) }
             }
