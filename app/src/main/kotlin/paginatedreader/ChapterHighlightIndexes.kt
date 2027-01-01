@@ -3,15 +3,16 @@ package io.github.fpqc.doxa.paginatedreader
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.setValue
 import io.github.fpqc.doxa.epubreader.logHighlightTrace
 import io.github.fpqc.doxa.shared.UserHighlight
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -31,14 +32,16 @@ import kotlin.time.TimeSource
 @Stable
 class ChapterHighlightIndexes {
 
-    /** Only chapters that actually produced an index appear here. See [rememberChapterHighlightIndexes]. */
-    var byChapterIndex: Map<Int, EpubChapterTextIndex> by mutableStateOf(emptyMap())
-        private set
+    // A visible page can subscribe before the text index exists. Publishing a different
+    // chapter must not invalidate this one or copy every index built so far.
+    private val chapters = ConcurrentHashMap<Int, MutableState<EpubChapterTextIndex?>>()
 
-    fun forChapter(chapterIndex: Int?): EpubChapterTextIndex? = chapterIndex?.let { byChapterIndex[it] }
+    private fun slot(chapter: Int) = chapters.getOrPut(chapter) { mutableStateOf(null) }
+
+    fun forChapter(chapterIndex: Int?): EpubChapterTextIndex? = chapterIndex?.let { slot(it).value }
 
     internal fun index(chapterIndex: Int, index: EpubChapterTextIndex) {
-        byChapterIndex = byChapterIndex + (chapterIndex to index)
+        slot(chapterIndex).value = index
     }
 }
 
@@ -56,8 +59,7 @@ class ChapterHighlightIndexes {
  *   available when the paginator is created, which can be after this first runs. Caching the failure
  *   left the chapter unindexed for the rest of the session, so every later pass skipped it and the
  *   highlight stayed invisible in every mode — the same symptom as a genuinely unresolvable quote,
- *   with nothing in the log to tell them apart. [chapterBlocksKey] exists to re-run this pass when
- *   the source of blocks changes.
+ *   with nothing in the log to tell them apart. [awaitChapterBlocks] retries until the source is ready.
  * - **Every chapter holding a highlight is indexed, not only the ones that look unanchored.** A
  *   highlight written before the coordinate space was fixed *has* offsets, and they are wrong, which
  *   is exactly what the repair exists for.
@@ -104,7 +106,7 @@ fun rememberChapterHighlightIndexes(
                 highlights.mapNotNull { it.locator.chapterIndex ?: it.chapterIndex }.distinct().sorted()
             }.collect { chapters ->
                 for (chapterIndex in chapters) {
-                    val existing = indexes.byChapterIndex[chapterIndex]
+                    val existing = indexes.forChapter(chapterIndex)
                     if (existing != null) {
                         // A chapter that is already indexed still has to repair its highlights. The index is
                         // built once, but highlights arrive one at a time — including while the reader is
@@ -123,8 +125,6 @@ fun rememberChapterHighlightIndexes(
                         )
                         continue
                     }
-                    // Published as one immutable map so every composed page recomposes when it lands. Pages
-                    // composed before this finished read no index and would otherwise keep showing nothing.
                     indexes.index(chapterIndex, index)
                     logHighlightTrace("chapter_index chapter=$chapterIndex blocks=${blocks.size} indexed=1")
                     repair(currentHighlights, index, chapterIndex, currentOnRepaired)

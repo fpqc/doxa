@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
@@ -147,11 +148,13 @@ internal fun EpubRenderState.EpubReaderRenderSurfaces(
     val highlights = remember(userHighlights, navigation) { EpubSurfaceHighlights(userHighlights, navigation) }
     val paginator by layoutSession.paginatorState
     // Resolve legacy text-only highlights against whole chapters for both modes.
-    val chapterHighlightIndexes = rememberChapterHighlightIndexes(
-        highlights = userHighlights,
-        chapterBlocks = { chapterIndex -> paginator?.getChapterTextBlocks(chapterIndex) },
-        onHighlightsRepaired = highlights::repair
-    )
+    val chapterHighlightIndexes = key(bookId) {
+        rememberChapterHighlightIndexes(
+            highlights = userHighlights,
+            chapterBlocks = { chapterIndex -> paginator?.getChapterTextBlocks(chapterIndex) },
+            onHighlightsRepaired = highlights::repair
+        )
+    }
 
     // The one live playback band, shared by every surface below. A media overlay wins when it has
     // one, because it is the engine that is actually playing — read-aloud was stopped when it
