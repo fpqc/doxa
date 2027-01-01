@@ -201,95 +201,7 @@ internal fun PaginatedPageBody(
             .wrapContentHeight(Alignment.Top, unbounded = displayPage.content.singleOrNull() !is ImageBlock)
     ) {
         displayPage.content.forEach { block ->
-            val marginModifier = Modifier.padding(
-                top = block.style.margin.top.coerceAtLeast(0.dp),
-                bottom = block.style.margin.bottom.coerceAtLeast(
-                    0.dp
-                )
-            )
-
-            val alignModifier =
-                if (block.style.horizontalAlign == "center") {
-                    Modifier.align(Alignment.CenterHorizontally)
-                } else {
-                    Modifier.padding(
-                        start = block.style.margin.left.coerceAtLeast(
-                            0.dp
-                        ),
-                        end = block.style.margin.right.coerceAtLeast(
-                            0.dp
-                        )
-                    )
-                }
-
-            // Narrow the space offered to the block before it fills it. The other order
-            // pins the width to the page and silently drops `max-width`: an epigraph
-            // with `display: table; max-width: 80%; margin: auto` then rendered at full
-            // width even though the paginator had measured it narrower.
-            val widthModifier = Modifier
-                .widthIn(
-                    min = block.style.minWidth.takeIf { it.isSpecified && it > 0.dp } ?: Dp.Unspecified,
-                    max = block.style.maxWidth.takeIf { it.isSpecified && it > 0.dp } ?: Dp.Unspecified
-                )
-                .then(
-                    if (block.style.width != Dp.Unspecified) {
-                        Modifier.width(block.style.width)
-                    } else {
-                        Modifier.fillMaxWidth()
-                    }
-                )
-
-            val styleModifier =
-                alignModifier.then(widthModifier)
-                    .drawCssBorders(
-                        blockStyle = block.style,
-                        density = density
-                    )
-                    .then(if (block.style.visibility == "hidden") Modifier.graphicsLayer(alpha = 0f) else Modifier)
-
-            val diagnosticModifier = if (BuildConfig.DEBUG) {
-                pageBlockDiagnostics(bookPageIndex, block, density, pageContentBoundsProvider, diagnostics)
-            } else Modifier
-
-            val blockModifier = remember(block.style, density, block is ImageBlock) {
-                val outer = marginModifier.then(styleModifier)
-                (if (block is ImageBlock) outer else outer.androidEpubNaturalHeight())
-                    .readerRelativeOffset(block.style)
-            }
-            Box(modifier = diagnosticModifier.then(blockModifier)) {
-                val paddingModifier = Modifier.padding(
-                    start = block.style.padding.left.coerceAtLeast(
-                        0.dp
-                    ) + (block.style.borderLeft?.width ?: 0.dp),
-                    top = block.style.padding.top.coerceAtLeast(
-                        0.dp
-                    ) + (block.style.borderTop?.width ?: 0.dp),
-                    end = block.style.padding.right.coerceAtLeast(
-                        0.dp
-                    ) + (block.style.borderRight?.width
-                        ?: 0.dp),
-                    bottom = block.style.padding.bottom.coerceAtLeast(
-                        0.dp
-                    ) + (block.style.borderBottom?.width
-                        ?: 0.dp)
-                ).then(
-                    if (block.style.horizontalAlign != "center") widthModifier else Modifier.fillMaxWidth()
-                )
-
-                block.style.backgroundImage
-                    ?.trim()
-                    ?.takeIf { it.isNotBlank() && !it.contains("gradient(", ignoreCase = true) }
-                    ?.let { backgroundImagePath ->
-                        val backgroundFile = remember(backgroundImagePath) { File(backgroundImagePath) }
-                        AsyncImage(
-                            model = if (backgroundFile.exists()) backgroundFile else backgroundImagePath,
-                            contentDescription = null,
-                            modifier = Modifier.matchParentSize(),
-                            contentScale = imageContentScale(block.style),
-                            colorFilter = LocalEInkImageColorFilter.current
-                        )
-                    }
-
+            PageBlockFrame(block, bookPageIndex, pageContentBoundsProvider, diagnostics) { paddingModifier ->
                 @Suppress("DEPRECATION") when (block) {
                     is ChantScoreBlock -> NativeChantScore(block, textStyle, paddingModifier)
                     is ParagraphBlock -> PageText(
@@ -423,269 +335,10 @@ internal fun PaginatedPageBody(
                             }
                         }
 
-                        if (block.style.isFlexRow) {
-                            val horizontalArrangement = nativeFlexRowHorizontalArrangement(
-                                block.style.justifyContent,
-                                block.style.flexMainAxisGap
-                            )
-                            val verticalAlignment = nativeFlexRowVerticalAlignment(block.style.alignItems)
-                            if (block.style.display == "reader-chant-flow") {
-                                FlowRow(
-                                    modifier = paddingModifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalArrangement = Arrangement.Bottom,
-                                    content = { flexChildren.forEach { childBlock -> renderFlexChild(childBlock) } }
-                                )
-                            } else {
-                                Row(
-                                    modifier = paddingModifier.fillMaxWidth(),
-                                    horizontalArrangement = horizontalArrangement,
-                                    verticalAlignment = verticalAlignment
-                                ) {
-                                    flexChildren.forEach { childBlock ->
-                                        if (childBlock.style.hasSelfAlignment()) {
-                                            val alignment = nativeFlexRowChildVerticalAlignment(
-                                                childBlock.style.alignSelf,
-                                                block.style.alignItems
-                                            )
-                                            Box(modifier = Modifier.align(alignment)) {
-                                                renderFlexChild(childBlock)
-                                            }
-                                        } else {
-                                            renderFlexChild(childBlock)
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            val verticalArrangement = nativeFlexColumnVerticalArrangement(
-                                block.style.justifyContent,
-                                block.style.flexMainAxisGap
-                            )
-                            val horizontalAlignment = nativeFlexColumnHorizontalAlignment(block.style.alignItems)
-                            Column(
-                                modifier = paddingModifier.fillMaxWidth(),
-                                verticalArrangement = verticalArrangement,
-                                horizontalAlignment = horizontalAlignment
-                            ) {
-                                flexChildren.forEach { childBlock ->
-                                    if (childBlock.style.hasSelfAlignment()) {
-                                        val alignment = nativeFlexColumnChildAlignment(
-                                            childBlock.style.alignSelf,
-                                            block.style.alignItems
-                                        )
-                                        Box(modifier = Modifier.align(alignment)) {
-                                            renderFlexChild(childBlock)
-                                        }
-                                    } else {
-                                        renderFlexChild(childBlock)
-                                    }
-                                }
-                            }
-                        }
+                        PageFlexLayout(block, paddingModifier, flexChildren, renderFlexChild)
                     }
-                    is MathBlock -> {
-                        if (block.isFromMathJax && ReaderExperiments.composeContent) {
-                            androidx.compose.runtime.SideEffect {
-                                ReaderExperiments.fallback("MathJax page $bookPageIndex")
-                            }
-                        }
-                        val svgContent = block.svgContent?.takeIf { it.isNotBlank() }
-                        Timber.d(
-                            "PaginatedReader: Rendering MathBlock. Alt: '${block.altText}', Has SVG: ${svgContent != null}"
-                        )
-                        if (svgContent != null) {
-                            val nonBlankSvgContent = svgContent
-                            BoxWithConstraints(
-                                modifier = paddingModifier
-                            ) {
-                                val localDensity =
-                                    LocalDensity.current
-                                val fontSizePx =
-                                    with(localDensity) {
-                                        textStyle.fontSize.toPx()
-                                    }
-                                val containerWidthPx =
-                                    with(localDensity) {
-                                        maxWidth.roundToPx()
-                                    }
-                                val widthPx = parseSvgDimension(
-                                    block.svgWidth,
-                                    fontSizePx,
-                                    containerWidthPx,
-                                    localDensity
-                                )
-                                val heightPx =
-                                    parseSvgDimension(
-                                        block.svgHeight,
-                                        fontSizePx,
-                                        containerWidthPx,
-                                        localDensity
-                                    )
-
-                                var imageModifier: Modifier =
-                                    Modifier
-                                if (widthPx != null) {
-                                    val finalWidthDp =
-                                        with(localDensity) { widthPx.toDp() }
-                                    Timber.d("Applying calculated width to MathBlock image: $finalWidthDp")
-                                    imageModifier =
-                                        imageModifier.width(
-                                            finalWidthDp
-                                        )
-                                } else {
-                                    Timber.w("Could not calculate a specific width for MathBlock. It will fill available space.")
-                                    imageModifier =
-                                        imageModifier.fillMaxWidth()
-                                }
-
-                                if (heightPx != null) {
-                                    val finalHeightDp =
-                                        with(localDensity) { heightPx.toDp() }
-                                    Timber.d("Applying calculated height to MathBlock image: $finalHeightDp")
-                                    imageModifier =
-                                        imageModifier.height(
-                                            finalHeightDp
-                                        )
-                                } else {
-                                    val viewBoxParts =
-                                        block.svgViewBox?.split(
-                                            ' ',
-                                            ','
-                                        )
-                                            ?.mapNotNull { it.toFloatOrNull() }
-                                    if (viewBoxParts != null && viewBoxParts.size == 4 && viewBoxParts[2] > 0) {
-                                        val aspectRatio =
-                                            viewBoxParts[3] / viewBoxParts[2]
-                                        val effectiveWidth =
-                                            widthPx
-                                                ?: containerWidthPx.toFloat()
-                                        val finalHeightDp =
-                                            with(localDensity) { (effectiveWidth * aspectRatio).toDp() }
-                                        imageModifier =
-                                            imageModifier.height(
-                                                finalHeightDp
-                                            )
-                                    } else {
-                                        val fallbackHeightDp =
-                                            with(localDensity) { (textStyle.fontSize.value * 3).sp.toDp() }
-                                        imageModifier =
-                                            imageModifier.height(
-                                                fallbackHeightDp
-                                            )
-                                    }
-                                }
-
-                                val imageRequest =
-                                    Builder(LocalContext.current).data(
-                                        SvgData(
-                                            nonBlankSvgContent
-                                        )
-                                    ).listener(
-                                        onError = { _, result ->
-                                            Timber.e(
-                                                result.throwable,
-                                                "Coil failed to load SVG for MathBlock."
-                                            )
-                                        }).build()
-
-                                val colorFilter =
-                                    if (block.isFromMathJax) ColorFilter.tint(
-                                        textStyle.color
-                                    )
-                                    else null
-
-                                AsyncImage(
-                                    model = imageRequest,
-                                    contentDescription = block.altText
-                                        ?: "Equation",
-                                    modifier = imageModifier,
-                                    contentScale = ContentScale.Fit,
-                                    colorFilter = colorFilter,
-                                    imageLoader = imageLoader
-                                )
-                            }
-                        } else {
-                            Timber.w(
-                                "PaginatedReader: MathBlock has no SVG content, rendering alt text."
-                            )
-                            Text(
-                                text = block.altText
-                                    ?: "[Equation not available]",
-                                style = textStyle,
-                                modifier = paddingModifier
-                            )
-                        }
-                    }
-
-                    is ImageBlock -> if (!hideImages) {
-                        val style = block.style
-                        val colorFilter = imageColorFilterFor(
-                            invert = block.style.filter == "invert(100%)",
-                            eInkFilter = LocalEInkImageColorFilter.current,
-                        )
-                        val context = LocalContext.current
-                        val imageRequest =
-                            Builder(context).data(File(block.path))
-                                .listener(onSuccess = { _, _ ->
-                                    Timber.d(
-                                        "Coil successfully loaded image: ${block.path}"
-                                    )
-                                }, onError = { _, result ->
-                                    Timber.e(
-                                        result.throwable,
-                                        "Coil FAILED to load image: ${block.path}"
-                                    )
-                                }).crossfade(true).build()
-
-                        BoxWithConstraints(
-                            modifier = paddingModifier,
-                            contentAlignment = imageBlockContentAlignment(style)
-                        ) {
-                            val imageHeight = block.paginatedImageHeightLimit(maxHeight, density)
-                            val scaledSize = computeImageRenderSizeDp(
-                                block = block,
-                                density = density,
-                                maxWidthDp = maxWidth,
-                                imageSizeMultiplier = imageSizeMultiplier,
-                                maxHeightDp = imageHeight
-                            )
-                            val finalImageModifier = Modifier
-                                .then(
-                                    if (scaledSize != null) {
-                                        Modifier.width(scaledSize.first).height(scaledSize.second)
-                                    } else if (style.width.isSpecified && style.width > 0.dp) {
-                                        Modifier.width(style.width)
-                                    } else {
-                                        Modifier.fillMaxWidth()
-                                    }
-                                )
-                                .then(
-                                    if (scaledSize == null && style.maxWidth.isSpecified && style.maxWidth > 0.dp) {
-                                        Modifier.widthIn(max = style.maxWidth)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .then(
-                                    if (scaledSize == null) {
-                                        Modifier.height(if (imageHeight.isSpecified) imageHeight else 250.dp)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-
-                            AsyncImage(
-                                model = imageRequest,
-                                contentDescription = block.altText
-                                    ?: "Image from EPUB",
-                                modifier = finalImageModifier,
-                                contentScale = imageContentScale(style),
-                                colorFilter = colorFilter
-                            )
-                        }
-                    }
-
+                    is MathBlock -> PageEquation(block, paddingModifier, textStyle, bookPageIndex, imageLoader)
+                    is ImageBlock -> if (!hideImages) PageImage(block, paddingModifier, imageSizeMultiplier)
                     is SpacerBlock -> {
                         Box(
                             modifier = Modifier.fillMaxWidth()
@@ -718,5 +371,388 @@ internal fun PaginatedPageBody(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.PageBlockFrame(
+    block: ContentBlock,
+    bookPageIndex: Int,
+    pageContentBoundsProvider: () -> AndroidEpubPageContentBounds?,
+    diagnostics: PaginatedPageDiagnostics?,
+    content: @Composable (Modifier) -> Unit,
+) {
+    val density = LocalDensity.current
+    val marginModifier = Modifier.padding(
+        top = block.style.margin.top.coerceAtLeast(0.dp),
+        bottom = block.style.margin.bottom.coerceAtLeast(
+            0.dp
+        )
+    )
+
+    val alignModifier =
+        if (block.style.horizontalAlign == "center") {
+            Modifier.align(Alignment.CenterHorizontally)
+        } else {
+            Modifier.padding(
+                start = block.style.margin.left.coerceAtLeast(
+                    0.dp
+                ),
+                end = block.style.margin.right.coerceAtLeast(
+                    0.dp
+                )
+            )
+        }
+
+    // Narrow the space offered to the block before it fills it. The other order
+    // pins the width to the page and silently drops `max-width`: an epigraph
+    // with `display: table; max-width: 80%; margin: auto` then rendered at full
+    // width even though the paginator had measured it narrower.
+    val widthModifier = Modifier
+        .widthIn(
+            min = block.style.minWidth.takeIf { it.isSpecified && it > 0.dp } ?: Dp.Unspecified,
+            max = block.style.maxWidth.takeIf { it.isSpecified && it > 0.dp } ?: Dp.Unspecified
+        )
+        .then(
+            if (block.style.width != Dp.Unspecified) {
+                Modifier.width(block.style.width)
+            } else {
+                Modifier.fillMaxWidth()
+            }
+        )
+
+    val styleModifier =
+        alignModifier.then(widthModifier)
+            .drawCssBorders(
+                blockStyle = block.style,
+                density = density
+            )
+            .then(if (block.style.visibility == "hidden") Modifier.graphicsLayer(alpha = 0f) else Modifier)
+
+    val diagnosticModifier = if (BuildConfig.DEBUG) {
+        pageBlockDiagnostics(bookPageIndex, block, density, pageContentBoundsProvider, diagnostics)
+    } else Modifier
+
+    val blockModifier = remember(block.style, density, block is ImageBlock) {
+        val outer = marginModifier.then(styleModifier)
+        (if (block is ImageBlock) outer else outer.androidEpubNaturalHeight())
+            .readerRelativeOffset(block.style)
+    }
+    Box(modifier = diagnosticModifier.then(blockModifier)) {
+        val paddingModifier = Modifier.padding(
+            start = block.style.padding.left.coerceAtLeast(
+                0.dp
+            ) + (block.style.borderLeft?.width ?: 0.dp),
+            top = block.style.padding.top.coerceAtLeast(
+                0.dp
+            ) + (block.style.borderTop?.width ?: 0.dp),
+            end = block.style.padding.right.coerceAtLeast(
+                0.dp
+            ) + (block.style.borderRight?.width
+                ?: 0.dp),
+            bottom = block.style.padding.bottom.coerceAtLeast(
+                0.dp
+            ) + (block.style.borderBottom?.width
+                ?: 0.dp)
+        ).then(
+            if (block.style.horizontalAlign != "center") widthModifier else Modifier.fillMaxWidth()
+        )
+
+        block.style.backgroundImage
+            ?.trim()
+            ?.takeIf { it.isNotBlank() && !it.contains("gradient(", ignoreCase = true) }
+            ?.let { backgroundImagePath ->
+                val backgroundFile = remember(backgroundImagePath) { File(backgroundImagePath) }
+                AsyncImage(
+                    model = if (backgroundFile.exists()) backgroundFile else backgroundImagePath,
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = imageContentScale(block.style),
+                    colorFilter = LocalEInkImageColorFilter.current
+                )
+            }
+
+        content(paddingModifier)
+    }
+}
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+private fun PageFlexLayout(
+    block: FlexContainerBlock,
+    paddingModifier: Modifier,
+    flexChildren: List<ContentBlock>,
+    renderFlexChild: @Composable (ContentBlock) -> Unit,
+) {
+    if (block.style.isFlexRow) {
+        val horizontalArrangement = nativeFlexRowHorizontalArrangement(
+            block.style.justifyContent,
+            block.style.flexMainAxisGap
+        )
+        val verticalAlignment = nativeFlexRowVerticalAlignment(block.style.alignItems)
+        if (block.style.display == "reader-chant-flow") {
+            FlowRow(
+                modifier = paddingModifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.Bottom,
+                content = { flexChildren.forEach { childBlock -> renderFlexChild(childBlock) } }
+            )
+        } else {
+            Row(
+                modifier = paddingModifier.fillMaxWidth(),
+                horizontalArrangement = horizontalArrangement,
+                verticalAlignment = verticalAlignment
+            ) {
+                flexChildren.forEach { childBlock ->
+                    if (childBlock.style.hasSelfAlignment()) {
+                        val alignment = nativeFlexRowChildVerticalAlignment(
+                            childBlock.style.alignSelf,
+                            block.style.alignItems
+                        )
+                        Box(modifier = Modifier.align(alignment)) {
+                            renderFlexChild(childBlock)
+                        }
+                    } else {
+                        renderFlexChild(childBlock)
+                    }
+                }
+            }
+        }
+    } else {
+        val verticalArrangement = nativeFlexColumnVerticalArrangement(
+            block.style.justifyContent,
+            block.style.flexMainAxisGap
+        )
+        val horizontalAlignment = nativeFlexColumnHorizontalAlignment(block.style.alignItems)
+        Column(
+            modifier = paddingModifier.fillMaxWidth(),
+            verticalArrangement = verticalArrangement,
+            horizontalAlignment = horizontalAlignment
+        ) {
+            flexChildren.forEach { childBlock ->
+                if (childBlock.style.hasSelfAlignment()) {
+                    val alignment = nativeFlexColumnChildAlignment(
+                        childBlock.style.alignSelf,
+                        block.style.alignItems
+                    )
+                    Box(modifier = Modifier.align(alignment)) {
+                        renderFlexChild(childBlock)
+                    }
+                } else {
+                    renderFlexChild(childBlock)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageEquation(
+    block: MathBlock,
+    paddingModifier: Modifier,
+    textStyle: TextStyle,
+    bookPageIndex: Int,
+    imageLoader: ImageLoader,
+) {
+    if (block.isFromMathJax && ReaderExperiments.composeContent) {
+        androidx.compose.runtime.SideEffect {
+            ReaderExperiments.fallback("MathJax page $bookPageIndex")
+        }
+    }
+    val svgContent = block.svgContent?.takeIf { it.isNotBlank() }
+    Timber.d(
+        "PaginatedReader: Rendering MathBlock. Alt: '${block.altText}', Has SVG: ${svgContent != null}"
+    )
+    if (svgContent != null) {
+        val nonBlankSvgContent = svgContent
+        BoxWithConstraints(
+            modifier = paddingModifier
+        ) {
+            val localDensity =
+                LocalDensity.current
+            val fontSizePx =
+                with(localDensity) {
+                    textStyle.fontSize.toPx()
+                }
+            val containerWidthPx =
+                with(localDensity) {
+                    maxWidth.roundToPx()
+                }
+            val widthPx = parseSvgDimension(
+                block.svgWidth,
+                fontSizePx,
+                containerWidthPx,
+                localDensity
+            )
+            val heightPx =
+                parseSvgDimension(
+                    block.svgHeight,
+                    fontSizePx,
+                    containerWidthPx,
+                    localDensity
+                )
+
+            var imageModifier: Modifier =
+                Modifier
+            if (widthPx != null) {
+                val finalWidthDp =
+                    with(localDensity) { widthPx.toDp() }
+                Timber.d("Applying calculated width to MathBlock image: $finalWidthDp")
+                imageModifier =
+                    imageModifier.width(
+                        finalWidthDp
+                    )
+            } else {
+                Timber.w("Could not calculate a specific width for MathBlock. It will fill available space.")
+                imageModifier =
+                    imageModifier.fillMaxWidth()
+            }
+
+            if (heightPx != null) {
+                val finalHeightDp =
+                    with(localDensity) { heightPx.toDp() }
+                Timber.d("Applying calculated height to MathBlock image: $finalHeightDp")
+                imageModifier =
+                    imageModifier.height(
+                        finalHeightDp
+                    )
+            } else {
+                val viewBoxParts =
+                    block.svgViewBox?.split(
+                        ' ',
+                        ','
+                    )
+                        ?.mapNotNull { it.toFloatOrNull() }
+                if (viewBoxParts != null && viewBoxParts.size == 4 && viewBoxParts[2] > 0) {
+                    val aspectRatio =
+                        viewBoxParts[3] / viewBoxParts[2]
+                    val effectiveWidth =
+                        widthPx
+                            ?: containerWidthPx.toFloat()
+                    val finalHeightDp =
+                        with(localDensity) { (effectiveWidth * aspectRatio).toDp() }
+                    imageModifier =
+                        imageModifier.height(
+                            finalHeightDp
+                        )
+                } else {
+                    val fallbackHeightDp =
+                        with(localDensity) { (textStyle.fontSize.value * 3).sp.toDp() }
+                    imageModifier =
+                        imageModifier.height(
+                            fallbackHeightDp
+                        )
+                }
+            }
+
+            val imageRequest =
+                Builder(LocalContext.current).data(
+                    SvgData(
+                        nonBlankSvgContent
+                    )
+                ).listener(
+                    onError = { _, result ->
+                        Timber.e(
+                            result.throwable,
+                            "Coil failed to load SVG for MathBlock."
+                        )
+                    }).build()
+
+            val colorFilter =
+                if (block.isFromMathJax) ColorFilter.tint(
+                    textStyle.color
+                )
+                else null
+
+            AsyncImage(
+                model = imageRequest,
+                contentDescription = block.altText
+                    ?: "Equation",
+                modifier = imageModifier,
+                contentScale = ContentScale.Fit,
+                colorFilter = colorFilter,
+                imageLoader = imageLoader
+            )
+        }
+    } else {
+        Timber.w(
+            "PaginatedReader: MathBlock has no SVG content, rendering alt text."
+        )
+        Text(
+            text = block.altText
+                ?: "[Equation not available]",
+            style = textStyle,
+            modifier = paddingModifier
+        )
+    }
+}
+
+@Composable
+private fun PageImage(block: ImageBlock, paddingModifier: Modifier, imageSizeMultiplier: Float) {
+    val density = LocalDensity.current
+    val style = block.style
+    val colorFilter = imageColorFilterFor(
+        invert = block.style.filter == "invert(100%)",
+        eInkFilter = LocalEInkImageColorFilter.current,
+    )
+    val context = LocalContext.current
+    val imageRequest =
+        Builder(context).data(File(block.path))
+            .listener(onSuccess = { _, _ ->
+                Timber.d(
+                    "Coil successfully loaded image: ${block.path}"
+                )
+            }, onError = { _, result ->
+                Timber.e(
+                    result.throwable,
+                    "Coil FAILED to load image: ${block.path}"
+                )
+            }).crossfade(true).build()
+
+    BoxWithConstraints(
+        modifier = paddingModifier,
+        contentAlignment = imageBlockContentAlignment(style)
+    ) {
+        val imageHeight = block.paginatedImageHeightLimit(maxHeight, density)
+        val scaledSize = computeImageRenderSizeDp(
+            block = block,
+            density = density,
+            maxWidthDp = maxWidth,
+            imageSizeMultiplier = imageSizeMultiplier,
+            maxHeightDp = imageHeight
+        )
+        val finalImageModifier = Modifier
+            .then(
+                if (scaledSize != null) {
+                    Modifier.width(scaledSize.first).height(scaledSize.second)
+                } else if (style.width.isSpecified && style.width > 0.dp) {
+                    Modifier.width(style.width)
+                } else {
+                    Modifier.fillMaxWidth()
+                }
+            )
+            .then(
+                if (scaledSize == null && style.maxWidth.isSpecified && style.maxWidth > 0.dp) {
+                    Modifier.widthIn(max = style.maxWidth)
+                } else {
+                    Modifier
+                }
+            )
+            .then(
+                if (scaledSize == null) {
+                    Modifier.height(if (imageHeight.isSpecified) imageHeight else 250.dp)
+                } else {
+                    Modifier
+                }
+            )
+
+        AsyncImage(
+            model = imageRequest,
+            contentDescription = block.altText
+                ?: "Image from EPUB",
+            modifier = finalImageModifier,
+            contentScale = imageContentScale(style),
+            colorFilter = colorFilter
+        )
     }
 }
