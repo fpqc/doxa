@@ -99,11 +99,11 @@ Consider the largest reader screens and `MainViewModel` first.
 | `TtsPlaybackManager.kt` | 3,272 | 3,281 | Retry and completion rules |
 | `CssParser.kt` | 2,195 | 2,203 | CSS tokenization |
 | `ReaderExtrasModels.kt` | 1,698 | 1,704 | Auto-scroll settings |
-| `MainViewModel.kt` | 10,608 | 5,519 | Shared full-content opener extracted. Separate library preferences next. |
+| `MainViewModel.kt` | 10,608 | 5,180 | Library preferences, appearance and content search extracted. Trace external-file prompts next. |
 | `PdfVerticalReader.kt` | 3,798 | 3,770 | Page visibility calculations |
 
 ### MVMD · MainViewModel extraction order
 
 1. **MVMD-01** Open, restore, recovery and tab switches share the Android full-content opener. Metadata scans stay separate. Keep regression tests for late completion, retry and close.
-2. Separate library preferences from the visible shelf list. Preserve manual shelf membership for cloud-only books. Check whether resolving the original file writes preferences on the main thread.
-3. Extract appearance preferences and search separately. Trace the external-file save prompt from request to response before changing close behavior. Leave split-pane navigation until those boundaries hold.
+2. **MVMD-02** Library landing preferences are separate from shelf projection. Preserve manual shelf membership for cloud-only books.
+3. **MVMD-03 and MVMD-04** Appearance preferences and content search now live outside the view model. Metadata edits capture original values on IO. Trace the external-file save prompt from request to response before changing close behavior. Leave split-pane navigation until those boundaries hold.

@@ -22,27 +22,28 @@ class GlobalSearchWiringTest {
 
     @Test
     fun `content search reads the library from the projected ui state`() {
-        val source = readMain("MainViewModel.kt")
+        val source = readMain("search/LibraryContentSearch.kt")
         assertTrue(
             "content search must use uiState (the DB projection fills rawLibraryFiles)",
-            source.contains("globalSearchEntries(uiState.value.rawLibraryFiles)"),
+            source.contains("projected.value.rawLibraryFiles") &&
+                readMain("MainViewModel.kt").contains("contentSearch.search(query, uiState)"),
         )
         assertFalse(
             "_internalState never carries the library, so every query would see entries=0",
-            source.contains("globalSearchEntries(_internalState.value.rawLibraryFiles)"),
+            source.contains("state.value.rawLibraryFiles"),
         )
     }
 
     @Test
-    fun `index reconcile on toggle enable reads the projected ui state`() {
-        val source = readMain("MainViewModel.kt")
+    fun `index reconcile on toggle enable reads the store without UI subscribers`() {
+        val source = readMain("search/LibraryContentSearch.kt")
         assertTrue(
             "reconcile must read the store: uiState has no subscriber at startup",
             source.contains("bookStore.getRecentFilesFlow().first()"),
         )
         // The reconcile path is what backfills books added while the toggle was off.
-        assertTrue(source.contains("private fun reconcileGlobalSearchIndex("))
-        assertTrue(source.contains("reconcileGlobalSearchIndex()"))
+        assertTrue(source.contains("fun reconcile("))
+        assertTrue(source.contains("if (value) reconcile(force = true)"))
     }
 
     @Test

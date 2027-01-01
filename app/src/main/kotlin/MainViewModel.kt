@@ -60,14 +60,8 @@ import io.github.fpqc.doxa.epub.CalibreBundleExtractor
 import io.github.fpqc.doxa.epub.CalibreBundleResult
 import io.github.fpqc.doxa.epub.EpubBook
 import io.github.fpqc.doxa.epub.ImportedFileCache
-import io.github.fpqc.doxa.search.GlobalSearchIndexRequest
-import io.github.fpqc.doxa.search.GlobalSearchIndexer
-import io.github.fpqc.doxa.search.GlobalSearchLog
-import io.github.fpqc.doxa.search.GlobalSearchSession
-import io.github.fpqc.doxa.shared.search.SharedGlobalSearchBookResult
-import io.github.fpqc.doxa.shared.search.SharedGlobalSearchPolicy
+import io.github.fpqc.doxa.search.LibraryContentSearch
 import io.github.fpqc.doxa.shared.search.SharedLibrarySearchDeepLink
-import java.util.concurrent.atomic.AtomicInteger
 import io.github.fpqc.doxa.epub.hasReadableExtractedContent
 import io.github.fpqc.doxa.ml.SpeechBubble
 import io.github.fpqc.doxa.paginatedreader.Locator
@@ -225,13 +219,6 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
     }
     private val importMutex = Mutex()
     private val epubRecoveryMutex = Mutex()
-    /** In-memory content index for library-wide inside-files search. */
-    private val globalSearchSession = GlobalSearchSession(appContext.filesDir)
-    private val globalSearchQueryGeneration = AtomicInteger(0)
-
-    /** (bookId, hash) set the index was last reconciled against; null = dirty. */
-    @Volatile
-    private var globalSearchLibrarySignature: String? = null
     private val _navigationEvent = Channel<NavigationEvent>(Channel.BUFFERED)
     @Suppress("unused")
     val navigationEvent = _navigationEvent.receiveAsFlow()
@@ -461,6 +448,8 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = _internalState.value
     )
+
+    private val contentSearch = LibraryContentSearch(appContext, viewModelScope, bookStore, _internalState)
 
     private fun ReaderScreenState.withSharedLibraryAction(action: SharedLibraryAction): ReaderScreenState {
         return reduceLibraryAction(
@@ -1506,7 +1495,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
                 .distinctUntilChanged()
                 .collectLatest {
                     if (_internalState.value.libraryState.searchInsideFiles) {
-                        reconcileGlobalSearchIndex()
+                        contentSearch.reconcile()
                     }
                 }
         }
@@ -3130,29 +3119,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         }
         Timber.i("Added/Updated $displayName ($type) to recent files via repository.")
 
-        if (_internalState.value.libraryState.searchInsideFiles) {
-            val entry = GlobalSearchSession.Entry(
-                bookId,
-                GlobalSearchIndexer.contentHashFor(type, fileSize, fileContentModifiedTimestamp),
-            )
-            // Without this every open re-enqueues the same hash: the worker
-            // runs only to discover the payload is already current.
-            viewModelScope.launch(Dispatchers.IO) {
-                if (globalSearchSession.isFresh(entry)) {
-                    GlobalSearchLog.d { "import index skipped bookId=$bookId fresh" }
-                    return@launch
-                }
-                GlobalSearchIndexer.enqueue(
-                    appContext,
-                    bookId,
-                    uri.toString(),
-                    type,
-                    displayName,
-                    entry.contentHash,
-                )
-            }
-        }
-
+        contentSearch.indexImport(newItem)
     }
 
     fun setSortOrder(sortOrder: SortOrder) {
@@ -3882,8 +3849,7 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         pdfTextRepository.clearBookText(bookId)
         clearImportedFileCache(bookId)
         bookCacheDao.deleteEntireBookCache(bookId)
-        GlobalSearchIndexer.cancel(appContext, bookId)
-        globalSearchSession.remove(bookId)
+        contentSearch.remove(bookId)
     }
 
     private suspend fun clearImportedFileCache(bookId: String) {
@@ -4575,121 +4541,11 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         persistLibraryLandingState()
     }
 
-    private fun globalSearchEntries(books: List<RecentFileItem>): List<GlobalSearchSession.Entry> =
-        books.map { GlobalSearchSession.Entry(it.bookId, GlobalSearchIndexer.contentHashFor(it.type, it.fileSize, it.fileContentModifiedTimestamp)) }
-
-    /**
-     * Library "search inside files" toggle. Enabling persists the choice and
-     * bulk-indexes the library in the background (per-book work, REPLACE);
-     * disabling clears content matches immediately and stops new work.
-     */
     fun setSearchInsideFiles(enabled: Boolean) {
-        val previous = _internalState.value.libraryState.searchInsideFiles
-        if (previous == enabled) {
-            GlobalSearchLog.d { "setSearchInsideFiles ignored: already $enabled" }
-            return
-        }
-        _internalState.update {
-            it.copy(
-                libraryState = it.libraryState.copy(
-                    searchInsideFiles = enabled,
-                    contentSearchResults = emptyList(),
-                ),
-            )
-        }
-        prefs.edit { putBoolean(KEY_SEARCH_INSIDE_FILES, enabled) }
-        GlobalSearchLog.d { "toggle on=$enabled (was $previous) bulkIndex=$enabled" }
-        // Force the reconcile collector to re-scan: books imported while the
-        // toggle was off have no payload, and without this they stay invisible
-        // until the next library change.
-        globalSearchLibrarySignature = null
-        if (!enabled) return
-        reconcileGlobalSearchIndex()
+        if (contentSearch.setEnabled(enabled)) prefs.edit { putBoolean(KEY_SEARCH_INSIDE_FILES, enabled) }
     }
 
-    /**
-     * Indexes every searchable book that has no fresh payload. Runs on
-     * toggle-on and whenever the library changes, so books that existed
-     * before "search inside files" was enabled (or imported while it was off)
-     * are backfilled instead of silently returning no matches.
-     *
-     * Guarded by [globalSearchLibrarySignature]: a no-op while the set of
-     * (bookId, hash) pairs is unchanged, which keeps progress writes in Room
-     * from re-enqueueing work on every emission.
-     */
-    private fun reconcileGlobalSearchIndex(force: Boolean = false) {
-        viewModelScope.launch(Dispatchers.IO) {
-            if (!_internalState.value.libraryState.searchInsideFiles) return@launch
-            // Read the store, not uiState: uiState.value only carries the
-            // library while a UI node is subscribed, and the startup collector
-            // runs before that is guaranteed.
-            val items = bookStore.getRecentFilesFlow().first().filter {
-                SharedGlobalSearchPolicy.isContentSearchable(it.type)
-            }
-            val signature = items
-                .map { "${it.bookId}:${GlobalSearchIndexer.contentHashFor(it.type, it.fileSize, it.fileContentModifiedTimestamp)}" }
-                .sorted()
-                .joinToString("\n")
-            if (!force && signature == globalSearchLibrarySignature) return@launch
-            globalSearchLibrarySignature = signature
-            val booksById = items.associateBy { it.bookId }
-            val entries = globalSearchEntries(items)
-            val missing = globalSearchSession.syncLibrary(entries)
-            GlobalSearchLog.d { "reconcile books=${entries.size} missing=${missing.size}" }
-            val requests = missing.mapNotNull { entry ->
-                booksById[entry.bookId]?.let { item ->
-                    GlobalSearchIndexRequest(
-                        bookId = item.bookId,
-                        uriString = item.uriString,
-                        type = item.type,
-                        displayName = item.displayName,
-                        contentHash = entry.contentHash,
-                    )
-                }
-            }
-            GlobalSearchIndexer.enqueueBatch(appContext, requests)
-        }
-    }
-
-    /**
-     * Runs the in-memory content index for [query] (already debounced by the
-     * caller) and publishes the matching books with their snippet hits. Stale
-     * runs are dropped by [globalSearchQueryGeneration].
-     */
-    fun searchLibraryContent(query: String) {
-        val generation = globalSearchQueryGeneration.incrementAndGet()
-        GlobalSearchLog.d { "searchLibraryContent gen=$generation raw='$query'" }
-        viewModelScope.launch(Dispatchers.IO) {
-            val trimmed = query.trim()
-            val enabled = _internalState.value.libraryState.searchInsideFiles
-            val results: List<SharedGlobalSearchBookResult> = if (!enabled || trimmed.isBlank()) {
-                GlobalSearchLog.d {
-                    "searchLibraryContent gen=$generation skipped enabled=$enabled blank=${trimmed.isBlank()}"
-                }
-                emptyList()
-            } else {
-                // uiState, not _internalState: the DB projection is what fills
-                // rawLibraryFiles, and _internalState never carries the library.
-                globalSearchSession.query(
-                    globalSearchEntries(uiState.value.rawLibraryFiles),
-                    trimmed,
-                )
-            }
-            if (globalSearchQueryGeneration.get() != generation) {
-                GlobalSearchLog.d {
-                    "searchLibraryContent gen=$generation stale (current=${globalSearchQueryGeneration.get()}) dropping"
-                }
-                return@launch
-            }
-            _internalState.update {
-                it.copy(libraryState = it.libraryState.copy(contentSearchResults = results))
-            }
-            GlobalSearchLog.d {
-                "searchLibraryContent gen=$generation published books=${results.size} " +
-                    "hits=${results.sumOf { it.hits.size }}"
-            }
-        }
-    }
+    fun searchLibraryContent(query: String) = contentSearch.search(query, uiState)
 
     /**
      * Opens a shelf. Library Beta owns its own shelf navigation state, so this no longer
