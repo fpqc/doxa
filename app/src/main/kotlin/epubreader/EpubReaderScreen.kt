@@ -3309,13 +3309,11 @@ internal fun EpubReaderHost(
 
                         isBookmarked = bookmarkedOnPage != null
                         onBookmarkClick = {
-                            if (isBookmarked) {
-                                bookmarkedOnPage?.let { bookmarkToRemove ->
-                                    updateBookmarks(bookmarks - bookmarkToRemove)
-                                    bookmarkChapterPages = bookmarkChapterPages - bookmarkToRemove.locationKey
-                                    bookmarkLocatorMap = bookmarkLocatorMap - bookmarkToRemove.locationKey
-                                    Timber.d("Native vertical click: Removing bookmark: $bookmarkToRemove")
-                                }
+                            if (bookmarkedOnPage != null) {
+                                updateBookmarks(bookmarks - bookmarkedOnPage)
+                                bookmarkChapterPages = bookmarkChapterPages - bookmarkedOnPage.locationKey
+                                bookmarkLocatorMap = bookmarkLocatorMap - bookmarkedOnPage.locationKey
+                                Timber.d("Native vertical click: Removing bookmark: $bookmarkedOnPage")
                             } else {
                                 val bookPaginator = paginator as? BookPaginator
                                 val locator = currentNativeVerticalLocator()
