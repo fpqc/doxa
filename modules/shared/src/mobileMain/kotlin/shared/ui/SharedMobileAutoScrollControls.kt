@@ -421,8 +421,6 @@ fun SharedMobileAutoScrollControls(
     }
 }
 
-internal fun shouldResumeAutoScroll(pausedForHelp: Boolean, playing: Boolean) = pausedForHelp && !playing
-
 @Composable
 private fun AutoScrollPlayButton(
     compact: Boolean,

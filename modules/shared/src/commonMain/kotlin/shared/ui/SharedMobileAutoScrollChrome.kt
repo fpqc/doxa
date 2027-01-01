@@ -62,3 +62,5 @@ fun sharedMobilePdfAutoScrollBottomPadding(chromeVisible: Boolean, bottomInset: 
  * while expanded (`alignmentBias = if (isAutoScrollCollapsed) 1f else 0f`).
  */
 fun sharedMobileAutoScrollAlignmentBias(isCollapsed: Boolean): Float = if (isCollapsed) 1f else 0f
+
+internal fun shouldResumeAutoScroll(pausedForHelp: Boolean, playing: Boolean) = pausedForHelp && !playing
