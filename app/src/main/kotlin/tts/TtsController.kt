@@ -111,8 +111,7 @@ class TtsController(context: Context) : Player.Listener {
     val ttsState = _ttsState.asStateFlow()
 
     private var mediaController: MediaController? = null
-    private var controllerFuture: ListenableFuture<MediaController>? = null
-    private var pendingStartArgs: Bundle? = null
+    private val pending = PendingTtsConnection<ListenableFuture<MediaController>, Bundle>()
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var pollingJob: Job? = null
@@ -122,36 +121,46 @@ class TtsController(context: Context) : Player.Listener {
         _ttsState.value = _ttsState.value.copy(speakerId = initialSpeakerId)
     }
 
-    fun connect() {
-        if (mediaController != null || controllerFuture != null) {
-            Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i(
-                "TtsController.connect skipped. hasController=${mediaController != null}, hasFuture=${controllerFuture != null}"
-            )
-            return
-        }
+    private fun connectedController(): MediaController? {
+        val current = mediaController ?: return null
+        if (current.isConnected) return current
+        disconnect()
+        return null
+    }
 
-        Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i("TtsController.connect building MediaController.")
-        val sessionToken = SessionToken(context, ComponentName(context, TtsService::class.java))
-        val future = MediaController.Builder(context, sessionToken)
-            .setApplicationLooper(ttsControllerApplicationLooper())
-            .buildAsync()
-        controllerFuture = future
+    fun connect() {
+        if (!scope.isActive || connectedController() != null) return
+        requestConnection(null)
+    }
+
+    private fun requestConnection(start: Bundle?) {
+        val future = pending.request(start) {
+            Timber.tag(TTS_NOTIFICATION_DIAG_TAG).i("TtsController.connect building MediaController.")
+            val sessionToken = SessionToken(context, ComponentName(context, TtsService::class.java))
+            MediaController.Builder(context, sessionToken)
+                .setApplicationLooper(ttsControllerApplicationLooper())
+                .buildAsync()
+        } ?: return
 
         future.addListener(
             {
                 try {
-                    if (future.isCancelled) return@addListener
+                    if (future.isCancelled) {
+                        pending.finish(future)
+                        return@addListener
+                    }
 
                     val controller = future.get()
 
-                    if (controllerFuture != future) {
-                        Timber.d("MediaController connected after release. Releasing immediately.")
+                    if (pending.future !== future || !controller.isConnected) {
+                        pending.finish(future)
+                        Timber.d("Discarding obsolete or disconnected MediaController.")
                         controller.release()
                         return@addListener
                     }
 
+                    val startArgs = pending.finish(future)
                     mediaController = controller
-                    controllerFuture = null
 
                     mediaController?.addListener(this)
                     Timber.d("MediaController connected.")
@@ -160,16 +169,11 @@ class TtsController(context: Context) : Player.Listener {
                     )
                     updateStateFromController()
                     startPolling()
-                    pendingStartArgs?.let { args ->
-                        pendingStartArgs = null
-                        sendStartCommand(controller, args)
-                    }
+                    startArgs?.let { sendStartCommand(controller, it) }
                 } catch (e: Exception) {
                     Timber.w("Failed to connect MediaController: ${e.message}")
                     Timber.tag(TTS_NOTIFICATION_DIAG_TAG).e(e, "MediaController connection failed.")
-                    if (controllerFuture == future) {
-                        controllerFuture = null
-                    }
+                    pending.finish(future)
                 }
             },
             ContextCompat.getMainExecutor(context)
@@ -202,6 +206,7 @@ class TtsController(context: Context) : Player.Listener {
         startPaused: Boolean = false,
         readerRequest: Long? = null
     ) {
+        if (!scope.isActive) return
         if (chunks.isEmpty()) {
             Timber.w("TtsController: start called with empty chunks!")
             Timber.tag(TTS_NOTIFICATION_DIAG_TAG).w("TtsController.start aborted because chunks is empty.")
@@ -232,13 +237,12 @@ class TtsController(context: Context) : Player.Listener {
             putFloat("playback_speed", loadTtsSpeechRate(context))
             putFloat("playback_pitch", loadTtsPitch(context))
         }
-        val controller = mediaController
+        val controller = connectedController()
         if (controller == null) {
             // Opening a reader must not bind the service or initialize a system
             // TTS engine. Retain only the user's actual start request until the
             // controller connection completes.
-            pendingStartArgs = args
-            connect()
+            requestConnection(args)
         } else {
             sendStartCommand(controller, args)
         }
@@ -263,10 +267,9 @@ class TtsController(context: Context) : Player.Listener {
     fun stop(onStopped: () -> Unit = {}) {
         Timber.d("UI sending STOP command.")
         ReaderSpeechRequests.stop(ReaderSpeechRequests.reader(
-            _ttsState.value.bookId ?: pendingStartArgs?.getString(KEY_BOOK_ID),
-            pendingStartArgs?.getString(KEY_PLAYBACK_SOURCE) ?: _ttsState.value.playbackSource
+            _ttsState.value.bookId ?: pending.start?.getString(KEY_BOOK_ID),
+            pending.start?.getString(KEY_PLAYBACK_SOURCE) ?: _ttsState.value.playbackSource
         ))
-        pendingStartArgs = null
         _ttsState.value = _ttsState.value.copy(
             isPlaying = false,
             isLoading = false,
@@ -483,7 +486,7 @@ class TtsController(context: Context) : Player.Listener {
                 // can reach onDestroy and tear down the local engine and media resources.
                 scope.launch {
                     delay(1)
-                    if (_ttsState.value.sessionEndedByStop) disconnect()
+                    if (mediaController === controller && _ttsState.value.sessionEndedByStop) disconnect()
                 }
             }
         }
@@ -514,11 +517,7 @@ class TtsController(context: Context) : Player.Listener {
         pollingJob?.cancel()
         pollingJob = null
 
-        val future = controllerFuture
-        controllerFuture = null
-        if (future != null && !future.isDone) {
-            future.cancel(true)
-        }
+        pending.cancel()
 
         mediaController?.removeListener(this)
         mediaController?.release()
@@ -527,7 +526,6 @@ class TtsController(context: Context) : Player.Listener {
     }
 
     fun release() {
-        pendingStartArgs = null
         disconnect()
         scope.cancel()
     }
