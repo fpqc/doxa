@@ -345,7 +345,6 @@ class RichTextController(
     val globalTextFieldValue: TextFieldValue get() = delegate.globalTextFieldValue
     val localTextFieldValue: TextFieldValue get() = delegate.localTextFieldValue
     val editingValue: TextFieldValue get() = delegate.editingValue
-    val activePageIndex: Int get() = delegate.activePageIndex
     val pageLayouts: List<PageTextLayout> get() = delegate.pageLayouts
     val hasRenderableText: Boolean get() = delegate.hasRenderableText
     val currentStyle: SpanStyle get() = delegate.currentStyle
