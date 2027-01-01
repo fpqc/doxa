@@ -66,7 +66,19 @@ class NarrationFollowTest {
         assertEquals(12, Locator(3, 2, 12).narrationOffset(3))
     }
 
-    @Test fun onlyThePlaybackClockCanAdvanceWithoutUpdatingReaderControls() {
+    @Test fun stoppedAndReplacedPlansCannotReuseAnOldClipButAnIdenticalRestartProjectsAgain() {
+        val state = SharedMediaOverlayPlaybackState(spineItemIndex = 7, clipIndex = 2)
+        val original = state.readerClip(10L, 7)
+        assertEquals(NarrationClip(10L, 7, 2), original)
+        assertNull(state.readerClip(10L, null))
+        assertNull(state.readerClip(10L, 8))
+        assertNull(state.copy(spineItemIndex = null).readerClip(10L, 7))
+        assertEquals(original, state.copy(positionMs = 500).readerClip(10L, 7))
+        assertFalse(original == state.readerClip(11L, 7))
+        assertEquals(NarrationClip(10L, 8, 0), state.copy(spineItemIndex = 8, clipIndex = 0).readerClip(10L, 8))
+    }
+
+    @Test fun clockUpdatesDoNotInvalidateReaderControls() {
         val state = SharedMediaOverlayPlaybackState(spineItemIndex = 1)
         assertTrue(sameReaderNarration(state, state.copy(positionMs = 321)))
         for (change in listOf(

@@ -112,16 +112,17 @@ internal class EpubNarration(
     ) {
         val visible = chapter.intValue
         val state = controls
+        val clip = state.readerClip(session.bandSessionId, session.currentSpineItemIndex)
         val vertical by rememberUpdatedState(mode == RenderMode.VERTICAL_SCROLL)
         val scrollTo by rememberUpdatedState(scroll)
         LaunchedEffect(session, visible) {
-            if (!follow.readerMoved(visible) || !active) return@LaunchedEffect
+            if (!follow.readerMoved(visible) || clip == null) return@LaunchedEffect
             Timber.tag("MediaOverlayDiag").d("Reader navigated to $visible; seeking narration")
             session.start(visible, locator.value.narrationOffset(visible), resumeSavedNarration = false)
         }
-        LaunchedEffect(session, state.spineItemIndex, state.clipIndex) {
+        LaunchedEffect(session, clip) {
             follow.clip(
-                resolve = { state.spineItemIndex?.let { session.project(it, state.clipIndex) } },
+                resolve = { clip?.let { session.project(it.spine, it.index) } },
                 show = { target ->
                     Timber.tag("MediaOverlayDiag").d("Narration moved to chapter $target; following")
                     if (vertical) scrollTo(Locator(target, 0, 0), null, false)

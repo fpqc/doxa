@@ -17,6 +17,16 @@ internal fun sameReaderNarration(
     a.isPlaying == b.isPlaying && a.isLoading == b.isLoading && a.speed == b.speed &&
     a.narrator == b.narrator
 
+// A fresh start clears the session's projected chapter even if the engine returns to the
+// exact same clip. A natural continuation changes spine without changing the run.
+internal data class NarrationClip(val run: Long, val spine: Int, val index: Int)
+
+internal fun SharedMediaOverlayPlaybackState.readerClip(run: Long, loadedSpine: Int?): NarrationClip? {
+    val spine = spineItemIndex ?: return null
+    if (spine != loadedSpine) return null
+    return NarrationClip(run, spine, clipIndex)
+}
+
 internal fun Locator?.narrationOffset(chapter: Int) =
     this?.takeIf { it.chapterIndex == chapter }?.charOffset?.takeIf { it >= 0 }
 

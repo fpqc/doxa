@@ -7,6 +7,7 @@ import io.github.fpqc.doxa.paginatedreader.ParagraphBlock
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayDocumentCache
 import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex
 import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemIndexByChapter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -217,6 +218,18 @@ class EpubReaderMediaOverlayTest {
         // would narrate the chapter's ending at a reader who is past it.
         assertNull(projector.clipIndexForReaderPosition(0, readerOffset = 60))
         assertNull(projector.clipIndexForReaderPosition(0, readerOffset = -1))
+    }
+
+    @Test
+    fun `a cancelled lookup does not manufacture a fallback chapter`() = runTest {
+        val cancelled = CancellationException("Reader closed")
+        val projector = projector(
+            chapters = listOf(chapter(0, "OEBPS/Text/p009.xhtml")),
+            blocksForChapter = { throw cancelled },
+            parIds = listOf("p1")
+        )
+        val failure = runCatching { projector.project(0, 0) }.exceptionOrNull()
+        assertTrue(failure === cancelled)
     }
 
     /**

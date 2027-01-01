@@ -24,6 +24,9 @@ import io.github.fpqc.doxa.shared.reader.normalizeSharedMediaOverlayPath
 import io.github.fpqc.doxa.shared.reader.rememberSharedMediaOverlaySmilReader
 import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemIndexByChapter
 import io.github.fpqc.doxa.shared.reader.sharedMediaOverlaySpineItemsInReadingOrder
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import timber.log.Timber
 import java.io.File
 
@@ -181,9 +184,12 @@ internal class EpubMediaOverlayProjector(
         // applied where narration resolves an anchor.
         val blocks = runCatching { blocksForChapter(chapterIndex) }
             .onFailure { error ->
+                if (error is CancellationException) throw error
                 Timber.tag(TAG).w(error, "Media overlay anchors unavailable for chapter $chapterIndex")
             }
             .getOrNull()
+        // A cancelled lookup must never publish a fallback chapter into the shared session.
+        currentCoroutineContext().ensureActive()
         if (blocks.isNullOrEmpty()) return null
         val anchors = resolveSharedMediaOverlayFragmentsInBlocks(document, blocks)
         if (anchors.isNotEmpty()) {
