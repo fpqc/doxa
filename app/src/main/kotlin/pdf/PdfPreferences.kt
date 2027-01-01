@@ -55,7 +55,6 @@ internal const val PDF_TOP_TOOLBAR_VISIBLE_KEY = "pdf_top_toolbar_visible"
 internal const val PDF_BOTTOM_TOOLBAR_VISIBLE_KEY = "pdf_bottom_toolbar_visible"
 internal const val PDF_PAGE_SPREAD_MODE_KEY = "pdf_page_spread_mode"
 internal const val PDF_FIRST_PAGE_STANDALONE_IN_SPREAD_KEY = "pdf_first_page_standalone_in_spread"
-internal const val PDF_LAYOUT_DEBUG_TAG = "PdfLayoutDebug"
 private const val PDF_HIDDEN_TOOLS_DEFAULTS_VERSION_KEY = "pdf_hidden_tools_defaults_version"
 private const val PDF_HIDDEN_TOOLS_DEFAULTS_VERSION = 3
 

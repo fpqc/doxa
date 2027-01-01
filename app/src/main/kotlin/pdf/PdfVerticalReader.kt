@@ -415,8 +415,8 @@ internal fun PdfVerticalReader(
      * the tap instead of focusing page rich text. Relative 0..1 coords.
      */
     onTextBoxCreateAt: (pageIndex: Int, xRel: Float, yRel: Float) -> Unit = { _, _, _ -> },
-    bottomContentPaddingPx: Float = 0f,
-    topContentPaddingPx: Float = 0f,
+    dragClearancePx: Float = 0f,
+    reserveDragKeyboard: Boolean = false,
     onTextBoxMoved: (String, Int, Rect) -> Unit = { _, _, _ -> },
     isAutoScrollPlaying: Boolean = false,
     isAutoScrollTempPaused: Boolean = false,
@@ -1260,34 +1260,22 @@ internal fun PdfVerticalReader(
         var draggingBoxTouchDelta by remember { mutableStateOf(Offset.Zero) }
         var draggingBoxPageHeight by remember { mutableFloatStateOf(0f) }
 
-        // Auto-scroll logic
+        val imeBottom = imeInsets.getBottom(density)
+        val dragBottomPx = pdfDragBottomPx(reserveDragKeyboard, imeBottom, dragClearancePx)
         LaunchedEffect(
             draggingBoxId,
             draggingBoxOffset,
             screenHeight,
             fullPagePositions,
-            bottomContentPaddingPx,
-            topContentPaddingPx
+            dragBottomPx,
+            headerHeightPx
         ) {
             if (draggingBoxId != null) {
                 while (isActive) {
-                    val scrollZone = 50f
-                    val topEdge = headerHeightPx + topContentPaddingPx
-                    val bottomEdge = screenHeight - bottomContentPaddingPx
-
-                    var scrollDelta = 0f
-
-                    if (draggingBoxOffset.y < topEdge + scrollZone) {
-                        val dist = (draggingBoxOffset.y - topEdge).coerceAtMost(scrollZone)
-                        val ratio = 1f - (dist / scrollZone).coerceIn(0f, 1f)
-                        scrollDelta = -15f * ratio
-                    } else if (draggingBoxOffset.y + (draggingBoxSize.height * cameraZoom) > bottomEdge - scrollZone) {
-                        val boxBottom = draggingBoxOffset.y + (draggingBoxSize.height * cameraZoom)
-                        val dist = (bottomEdge - boxBottom).coerceAtMost(scrollZone)
-                        val ratio = 1f - (dist / scrollZone).coerceIn(0f, 1f)
-                        scrollDelta = 15f * ratio
-                    }
-
+                    val scrollDelta = pdfBoxDragDelta(
+                        draggingBoxOffset.y, draggingBoxSize.height, cameraZoom,
+                        screenHeight, headerHeightPx, dragBottomPx,
+                    )
                     if (abs(scrollDelta) > 0.1f) {
                         val currentY = cameraPanY
                         val newPanY = currentY - scrollDelta
@@ -1418,8 +1406,6 @@ internal fun PdfVerticalReader(
             Timber.tag("PdfDrawPerf")
                 .v("VerticalReader Scale: HighRes=$highResScale, Anim=${cameraZoom}")
         }
-
-        val imeBottom = imeInsets.getBottom(density)
 
         // Bottom space the text toolbar covers while the keyboard is open.
         // The cursor-follow window and the scroll clamp both reserve it so a

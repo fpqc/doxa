@@ -124,7 +124,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import io.github.fpqc.doxa.epubreader.forReaderWindow
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -840,71 +839,6 @@ private fun PdfTopOverlayInsetDriver(surfaceState: PdfViewerSurfaceState) {
                 animationSpec = tween(durationMillis = 200),
             )
         }
-    }
-}
-
-/**
- * Publishes the scroll limits from a tiny scope. They depend on the IME, the edit-mode dock and
- * the animated vertical header; reading those here keeps their updates from restarting
- * [PdfViewerScreenContent] and the document surface with it.
- */
-@Composable
-private fun PdfScrollLimitDriver(surfaceState: PdfViewerSurfaceState) {
-    val density = surfaceState.density.value
-    val isEditMode by surfaceState.isEditMode
-    val navBarHeight = surfaceState.navBarHeight.value
-    val dockLocation by surfaceState.dockLocation
-    val isDockMinimized by surfaceState.isDockMinimized
-    val systemUiMode by surfaceState.systemUiMode
-    val showBars by surfaceState.showBars
-    val isBottomToolbarEnabled by surfaceState.isBottomToolbarEnabled
-    val verticalHeaderHeight = surfaceState.verticalHeaderHeight.value
-    val showStandardBars = showBars && !isEditMode
-    val showBottomBar = showStandardBars && isBottomToolbarEnabled
-    val imeHeight = WindowInsets.ime.getBottom(density)
-    val bottomScrollLimitPx = remember(
-        isEditMode,
-        imeHeight,
-        navBarHeight,
-        dockLocation,
-        isDockMinimized,
-        systemUiMode,
-        showBottomBar,
-    ) {
-        // navBarHeight is bridged as 0 for split panes (the system bar is hidden).
-        val effectiveNavBar = if (
-            systemUiMode == SystemUiMode.DEFAULT ||
-            (systemUiMode == SystemUiMode.SYNC && showBottomBar)
-        ) navBarHeight else 0
-        if (isEditMode) {
-            if (imeHeight > 0) {
-                imeHeight.toFloat()
-            } else if (dockLocation == DockLocation.BOTTOM && !isDockMinimized) {
-                with(density) { 64.dp.toPx() } + effectiveNavBar
-            } else {
-                with(density) { 16.dp.toPx() } + effectiveNavBar
-            }
-        } else if (showBottomBar) {
-            with(density) { 56.dp.toPx() } + effectiveNavBar
-        } else {
-            effectiveNavBar.toFloat()
-        }
-    }
-    val topScrollLimitPx = with(density) { verticalHeaderHeight.toPx() }
-    SideEffect {
-        surfaceState.bottomScrollLimitPx.value = bottomScrollLimitPx
-        surfaceState.topScrollLimitPx.value = topScrollLimitPx
-    }
-    LaunchedEffect(imeHeight, navBarHeight, systemUiMode, showStandardBars, isEditMode, bottomScrollLimitPx) {
-        Timber.tag(PDF_LAYOUT_DEBUG_TAG).d("""
-            [Global Metrics]
-            - IME Height: ${imeHeight}px (${with(density) { imeHeight.toDp() }})
-            - Nav Bar Height: ${navBarHeight}px (${with(density) { navBarHeight.toDp() }})
-            - System UI Mode: $systemUiMode
-            - Show Standard Bars: $showStandardBars
-            - Is Edit Mode: $isEditMode
-            - Bottom Scroll Limit: ${bottomScrollLimitPx}px
-        """.trimIndent())
     }
 }
 
@@ -4297,7 +4231,6 @@ private fun PdfViewerScreenContent(
     }
 
     PdfTopOverlayInsetDriver(surfaceState)
-    PdfScrollLimitDriver(surfaceState)
     PdfViewerScreenOverlays(surfaceState)
 }
 
@@ -6682,8 +6615,6 @@ private class PdfViewerSurfaceState {
     lateinit var onLinkClickedStable: (String) -> Unit
     lateinit var onInternalLinkNavStable: (Int) -> Unit
     lateinit var onBookmarkClickStable: (Int) -> Unit
-    var bottomScrollLimitPx: androidx.compose.runtime.MutableState<Float> = mutableStateOf(0f)
-    var topScrollLimitPx: androidx.compose.runtime.MutableState<Float> = mutableStateOf(0f)
     lateinit var onAutoScrollInteraction: () -> Unit
     lateinit var visibleUserHighlights: List<PdfUserHighlight>
     lateinit var isAutoScrollTempPaused: PdfViewerMutableValue<Boolean>
@@ -7108,8 +7039,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     val onInternalLinkNavStable = surfaceState.onInternalLinkNavStable
     val onBookmarkClickStable = surfaceState.onBookmarkClickStable
     val visibleTextBoxes = textBoxSurfaceData.all
-    val bottomScrollLimitPx = surfaceState.bottomScrollLimitPx.value
-    val topScrollLimitPx = surfaceState.topScrollLimitPx.value
     val onAutoScrollInteraction = surfaceState.onAutoScrollInteraction
     val visibleUserHighlights = surfaceState.visibleUserHighlights
     var isAutoScrollTempPaused by surfaceState.isAutoScrollTempPaused
@@ -7323,6 +7252,13 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                         // Mirrors shared shouldPadPdfVerticalContentBelowStatusBar.
                         val verticalShowBars by surfaceState.showBars
                         val verticalSystemUiMode by surfaceState.systemUiMode
+                        val dragDock by surfaceState.dockLocation
+                        val dragDockMinimized by surfaceState.isDockMinimized
+                        val bottomToolbarEnabled by surfaceState.isBottomToolbarEnabled
+                        val dragClearancePx = pdfDragClearancePx(
+                            density, isEditMode, surfaceState.navBarHeight.value, dragDock,
+                            dragDockMinimized, verticalSystemUiMode, verticalShowBars, bottomToolbarEnabled,
+                        )
                         val verticalStatusBarHeightDp = surfaceState.statusBarHeightDp.value
                         val padVerticalBelowStatusBar = shouldPadPdfVerticalContentBelowStatusBar(
                             mode = verticalSystemUiMode,
@@ -7862,8 +7798,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                                     pdfRichLayoutDiag("exit.path=textBoxSelect path=vertical id=$id")
                                     richTextController?.clearSelection()
                                 },
-                                bottomContentPaddingPx = bottomScrollLimitPx,
-                                topContentPaddingPx = topScrollLimitPx,
+                                dragClearancePx = dragClearancePx,
+                                reserveDragKeyboard = isEditMode,
                                 onTextBoxMoved = { boxId, newPageIndex, newBounds ->
                                     Timber.tag("PdfTextBoxDebug").d("Vertical Reader onTextBoxMoved[ID: $boxId] newPage=$newPageIndex bounds=$newBounds")
                                     val idx = textBoxes.indexOfFirst { it.id == boxId }
