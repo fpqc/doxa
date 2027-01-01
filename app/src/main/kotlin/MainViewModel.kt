@@ -73,9 +73,6 @@ import io.github.fpqc.doxa.pdf.toSharedPdfHighlightAnnotation
 import io.github.fpqc.doxa.pdf.PdfiumCoreProvider
 import io.github.fpqc.doxa.pdf.PdfiumEngineProvider
 import io.github.fpqc.doxa.pdf.PdfiumAnnotationExporter
-import io.github.fpqc.doxa.pdf.pdfLayoutDebugSummary
-import io.github.fpqc.doxa.pdf.remapPdfAnnotationsForLayoutChange
-import io.github.fpqc.doxa.pdf.remapPdfBookmarksJsonForLayoutChange
 import io.github.fpqc.doxa.pdf.data.PdfAnnotation
 import io.github.fpqc.doxa.pdf.data.PdfTextBox
 import io.github.fpqc.doxa.pdf.data.VirtualPage
@@ -84,7 +81,6 @@ import io.github.fpqc.doxa.shared.AnnotationExportDocument
 import io.github.fpqc.doxa.shared.AnnotationExportFormat
 import io.github.fpqc.doxa.shared.AnnotationExportFormatter
 import io.github.fpqc.doxa.shared.AndroidShareArtifactManager
-import io.github.fpqc.doxa.shared.keepNonEmptyJson
 import io.github.fpqc.doxa.shared.EpubAnnotationSerializer
 import io.github.fpqc.doxa.shared.SharedFileCapabilities
 import io.github.fpqc.doxa.shared.SharedGoogleFontsDownloadOutcome
@@ -839,61 +835,13 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         blankPageId: String? = null,
         wasManuallyAdded: Boolean = false
     ): PageModificationResult = withContext(Dispatchers.Default + NonCancellable) {
-        Timber.d("Adding page at index $insertIndex for book $bookId (manual=$wasManuallyAdded)")
-        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-            "vm.addPage.start bookId=$bookId insertIndex=$insertIndex blankPageId=$blankPageId " +
-                "manual=$wasManuallyAdded ref=${referenceWidth}x$referenceHeight " +
-                "current=${currentLayout.pdfLayoutDebugSummary()} annotationPages=${currentAnnotations.keys.sorted()} " +
-                "bookmarksBytes=${currentBookmarksJson.length}"
-        )
-
-        val newLayout = currentLayout.toMutableList()
-        val safeIndex = insertIndex.coerceIn(0, newLayout.size)
-
-        val newPage = VirtualPage.BlankPage(
+        val blank = VirtualPage.BlankPage(
             id = blankPageId ?: UUID.randomUUID().toString(),
             width = referenceWidth,
             height = referenceHeight,
-            wasManuallyAdded = wasManuallyAdded
+            wasManuallyAdded = wasManuallyAdded,
         )
-        newLayout.add(safeIndex, newPage)
-
-        val newAnnotations = remapPdfAnnotationsForLayoutChange(
-            currentLayout = currentLayout,
-            updatedLayout = newLayout,
-            annotations = currentAnnotations
-        )
-
-        // A page operation must remap the persisted bookmarks, not an empty
-        // in-memory snapshot: if the reader handed us nothing (the async
-        // snapshot never landed), fall back to the DB row so page ops cannot
-        // silently drop every bookmark. Deliberate trade-off: if the DB row still
-        // holds a delete-all that has not committed yet, the remap can resurrect
-        // entries; surviving an accidental wipe is the priority here.
-        val persistedBookmarksJson = runCatching {
-            bookStore.getFileByBookId(bookId)?.bookmarksJson
-        }.getOrNull()
-        val remapBookmarksInput =
-            keepNonEmptyJson(currentBookmarksJson, persistedBookmarksJson) ?: currentBookmarksJson
-
-        val newBookmarksJson = try {
-            remapPdfBookmarksJsonForLayoutChange(
-                currentLayout = currentLayout,
-                updatedLayout = newLayout,
-                currentBookmarksJson = remapBookmarksInput
-            )
-        } catch (e: Exception) {
-            Timber.e(e, "Error shifting bookmarks")
-            currentBookmarksJson
-        }
-
-        pageLayoutRepository.saveLayout(bookId, newLayout)
-        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-            "vm.addPage.done bookId=$bookId safeIndex=$safeIndex new=${newLayout.pdfLayoutDebugSummary()} " +
-                "newAnnotationPages=${newAnnotations.keys.sorted()} bookmarksBytes=${newBookmarksJson.length}"
-        )
-
-        PageModificationResult(newLayout, newAnnotations, newBookmarksJson)
+        editPdfPages(bookId, currentLayout, currentAnnotations, currentBookmarksJson, PdfPageEdit.Insert(insertIndex, blank))
     }
 
     suspend fun removePage(
@@ -903,62 +851,20 @@ open class MainViewModel(application: Application) : AndroidViewModel(applicatio
         currentAnnotations: Map<Int, List<PdfAnnotation>>,
         currentBookmarksJson: String
     ): PageModificationResult = withContext(Dispatchers.Default + NonCancellable) {
-        Timber.d("Removing page at index $removeIndex for book $bookId")
-        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-            "vm.removePage.start bookId=$bookId removeIndex=$removeIndex " +
-                "current=${currentLayout.pdfLayoutDebugSummary()} annotationPages=${currentAnnotations.keys.sorted()} " +
-                "bookmarksBytes=${currentBookmarksJson.length}"
-        )
-
-        val newLayout = currentLayout.toMutableList()
-        if (removeIndex in newLayout.indices) {
-            newLayout.removeAt(removeIndex)
-        } else {
-            Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).w(
-                "vm.removePage.ignored bookId=$bookId removeIndex=$removeIndex current=${currentLayout.pdfLayoutDebugSummary()}"
-            )
-            return@withContext PageModificationResult(
-                currentLayout, currentAnnotations, currentBookmarksJson
-            )
-        }
-
-        val newAnnotations = remapPdfAnnotationsForLayoutChange(
-            currentLayout = currentLayout,
-            updatedLayout = newLayout,
-            annotations = currentAnnotations
-        )
-
-        // A page operation must remap the persisted bookmarks, not an empty
-        // in-memory snapshot: if the reader handed us nothing (the async
-        // snapshot never landed), fall back to the DB row so page ops cannot
-        // silently drop every bookmark. Deliberate trade-off: if the DB row still
-        // holds a delete-all that has not committed yet, the remap can resurrect
-        // entries; surviving an accidental wipe is the priority here.
-        val persistedBookmarksJson = runCatching {
-            bookStore.getFileByBookId(bookId)?.bookmarksJson
-        }.getOrNull()
-        val remapBookmarksInput =
-            keepNonEmptyJson(currentBookmarksJson, persistedBookmarksJson) ?: currentBookmarksJson
-
-        val newBookmarksJson = try {
-            remapPdfBookmarksJsonForLayoutChange(
-                currentLayout = currentLayout,
-                updatedLayout = newLayout,
-                currentBookmarksJson = remapBookmarksInput
-            )
-        } catch (e: Exception) {
-            Timber.e(e, "Error shifting bookmarks")
-            currentBookmarksJson
-        }
-
-        pageLayoutRepository.saveLayout(bookId, newLayout)
-        Timber.tag(PDF_BLANK_PAGE_PERSISTENCE_TAG).i(
-            "vm.removePage.done bookId=$bookId removeIndex=$removeIndex new=${newLayout.pdfLayoutDebugSummary()} " +
-                "newAnnotationPages=${newAnnotations.keys.sorted()} bookmarksBytes=${newBookmarksJson.length}"
-        )
-
-        PageModificationResult(newLayout, newAnnotations, newBookmarksJson)
+        editPdfPages(bookId, currentLayout, currentAnnotations, currentBookmarksJson, PdfPageEdit.Remove(removeIndex))
     }
+
+    private suspend fun editPdfPages(
+        bookId: String,
+        layout: List<VirtualPage>,
+        annotations: Map<Int, List<PdfAnnotation>>,
+        bookmarks: String,
+        edit: PdfPageEdit,
+    ): PageModificationResult = edit.applyTo(
+        layout, annotations, bookmarks,
+        persistedBookmarks = { bookStore.getFileByBookId(bookId)?.bookmarksJson },
+        saveLayout = { pageLayoutRepository.saveLayout(bookId, it) },
+    )
 
     init {
         Timber.d("ViewModel instance created.")
