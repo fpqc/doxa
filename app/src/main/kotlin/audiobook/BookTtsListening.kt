@@ -45,7 +45,6 @@ import io.github.fpqc.doxa.shared.reader.SharedMediaOverlayIndex
 import io.github.fpqc.doxa.withTtsReplacements
 import java.io.File
 import java.io.InputStream
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
@@ -166,7 +165,7 @@ data class ListeningChapterContent(
 class BookTtsContentRepository(context: Context) {
     private val appContext = context.applicationContext
     private val database = AppDatabase.getDatabase(appContext)
-    private val parsedBooks = ConcurrentHashMap<String, ListeningBookSource>()
+    private val parsedBooks = ListenSourceCache<ListeningBookSource>()
 
     private sealed interface ListeningBookSource {
         val metadata: ListeningBook
@@ -201,12 +200,8 @@ class BookTtsContentRepository(context: Context) {
         io.github.fpqc.doxa.epubreader.mediaOverlayArchiveFile(item.uriString)
     }
 
-    private suspend fun source(bookId: String): ListeningBookSource {
-        parsedBooks[bookId]?.let { return it }
-        return withContext(Dispatchers.IO) {
-            parsedBooks[bookId] ?: parseSource(bookId).also { parsedBooks[bookId] = it }
-        }
-    }
+    private suspend fun source(bookId: String): ListeningBookSource =
+        parsedBooks.source(bookId) { id -> withContext(Dispatchers.IO) { parseSource(id) } }
 
     private suspend fun parseSource(bookId: String): ListeningBookSource {
         val item = requireNotNull(database.recentFileDao().getFileByBookId(bookId)) { "Book is no longer in the library" }
@@ -413,9 +408,7 @@ class BookTtsSessionCoordinator(
     private val playbackManager: io.github.fpqc.doxa.tts.TtsPlaybackManager
 ) {
     private val appContext = context.applicationContext
-    private val repository = BookTtsContentRepository(appContext)
-    private var activeBook: ListeningBook? = null
-    private var activeProgress: BookTtsListeningProgressEntity? = null
+    private val sessions = ListenSessionOwner { BookTtsContentRepository(appContext) }
     private var transitionJob: Job? = null
     private var persistJob: Job? = null
     private var lastPersistedPosition: Pair<Int, Int>? = null
@@ -435,7 +428,8 @@ class BookTtsSessionCoordinator(
         val playback = playbackManager.ttsState.value
         if (
             policy == SharedTtsListenStartPolicy.RESUME &&
-            activeBook?.bookId == bookId &&
+            sessions.active?.book?.bookId == bookId &&
+            playback.bookId == bookId &&
             playback.playbackSource == "AUDIOBOOK_TTS" &&
             !playback.sessionFinished
         ) {
@@ -445,6 +439,7 @@ class BookTtsSessionCoordinator(
         transitionJob?.cancel()
         transitionJob = scope.launch {
             runCatching {
+                val repository = sessions.repositoryFor(bookId)
                 val book = repository.loadBook(bookId)
                 val saved = repository.loadProgress(bookId) ?: defaultBookTtsProgress(context = appContext, bookId = bookId)
                 val reading = AppDatabase.getDatabase(appContext).recentFileDao().getFileByBookId(bookId)
@@ -462,10 +457,7 @@ class BookTtsSessionCoordinator(
                     savedChapterIndex = saved.chapterIndex,
                     savedChunkIndex = saved.chunkIndex
                 )
-                cancelPendingCheckpoint()
-                activeBook = book
-                activeProgress = saved.copy(chapterIndex = chapter, chunkIndex = chunk, completed = false)
-                playChapter(chapter, chunk, continueSession = false)
+                playChapter(chapter, chunk, candidate = ListenSessionOwner.Session(repository, book, saved))
             }.onFailure { error ->
                 if (error is CancellationException) throw error
                 Timber.tag(TAG).e(error, "Unable to start headless book TTS for $bookId")
@@ -475,18 +467,19 @@ class BookTtsSessionCoordinator(
     }
 
     fun skipChapter(direction: Int) {
-        val book = activeBook ?: return
-        val current = activeProgress?.chapterIndex ?: return
+        val active = sessions.active ?: return
+        val book = active.book
+        val current = active.progress.chapterIndex
         val target = (current + direction).takeIf { it in book.chapters.indices } ?: return
         transitionJob?.cancel()
-        transitionJob = scope.launch { playChapter(target, 0, continueSession = true, searchDirection = direction) }
+        transitionJob = scope.launch { playChapter(target, 0, searchDirection = direction) }
     }
 
     fun selectChapter(chapterIndex: Int) {
-        val book = activeBook ?: return
+        val book = sessions.active?.book ?: return
         if (chapterIndex !in book.chapters.indices) return
         transitionJob?.cancel()
-        transitionJob = scope.launch { playChapter(chapterIndex, 0, continueSession = true) }
+        transitionJob = scope.launch { playChapter(chapterIndex, 0) }
     }
 
     @androidx.annotation.OptIn(UnstableApi::class)
@@ -509,10 +502,12 @@ class BookTtsSessionCoordinator(
     private suspend fun playChapter(
         chapterIndex: Int,
         startChunkIndex: Int,
-        continueSession: Boolean,
-        searchDirection: Int = 1
+        candidate: ListenSessionOwner.Session<BookTtsContentRepository>? = null,
+        searchDirection: Int = 1,
     ) {
-        val book = activeBook ?: return
+        val selected = candidate ?: sessions.active ?: return
+        val book = selected.book
+        val repository = selected.repository
         val direction = if (searchDirection < 0) -1 else 1
         var playableChapterIndex = chapterIndex
         var content: ListeningChapterContent? = null
@@ -537,20 +532,20 @@ class BookTtsSessionCoordinator(
             lastEmptyError
         )
         val latestSaved = repository.loadProgress(book.bookId)
-        val progress = (latestSaved ?: activeProgress ?: defaultBookTtsProgress(context = appContext, bookId = book.bookId)).copy(
+        val progress = (latestSaved ?: selected.progress).copy(
             chapterIndex = playableChapterIndex,
             chunkIndex = if (playableChapterIndex == chapterIndex) startChunkIndex.coerceIn(playableContent.chunks.indices) else 0,
             completed = false,
             updatedAt = System.currentTimeMillis()
         )
         cancelPendingCheckpoint()
-        activeProgress = progress
-        repository.saveProgress(progress)
+        sessions.commit(repository, book, progress, repository::saveProgress)
+        cancelPendingCheckpoint()
         playbackManager.startBookListeningChapter(
             book = book,
             content = playableContent,
             startChunkIndex = progress.chunkIndex,
-            continueSession = continueSession,
+            continueSession = candidate == null,
             speechRate = progress.speechRate,
             pitch = progress.pitch,
             // Listen voice is independent from the Reader voice: the service
@@ -563,16 +558,17 @@ class BookTtsSessionCoordinator(
 
     @UnstableApi
     private fun onPlaybackState(state: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState) {
-        val progress = activeProgress ?: return
+        val active = sessions.active ?: return
+        val progress = active.progress
         if (!progress.acceptsCheckpoint(state)) return
-        val book = activeBook ?: return
+        val book = active.book
         val chapterIndex = progress.chapterIndex
         if (state.sessionFinished) {
             if (transitionJob?.isActive == true) return
             cancelPendingCheckpoint()
             if (chapterIndex < book.chapters.lastIndex) {
                 transitionJob = scope.launch {
-                    runCatching { playChapter(chapterIndex + 1, 0, continueSession = true) }
+                    runCatching { playChapter(chapterIndex + 1, 0) }
                         .onFailure { error ->
                             if (error is CancellationException) throw error
                             Timber.tag(TAG).w(error, "No further readable audiobook chapter for book=${book.bookId}")
@@ -609,8 +605,9 @@ class BookTtsSessionCoordinator(
         completed: Boolean,
         state: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
     ): BookTtsListeningProgressEntity? {
-        val book = activeBook ?: return null
-        val old = activeProgress ?: return null
+        val active = sessions.active ?: return null
+        val book = active.book
+        val old = active.progress
         if (!old.acceptsCheckpoint(state) || old.bookId != book.bookId) return null
 
         val chapter = old.chapterIndex
@@ -640,7 +637,7 @@ class BookTtsSessionCoordinator(
             completed = completed,
             updatedAt = System.currentTimeMillis()
         ).also {
-            activeProgress = it
+            active.progress = it
         }
     }
 
@@ -649,6 +646,7 @@ class BookTtsSessionCoordinator(
         completed: Boolean,
         state: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
     ) {
+        val repository = sessions.active?.repository ?: return
         val next = buildProgress(
             completed = completed,
             state = state
@@ -664,6 +662,7 @@ class BookTtsSessionCoordinator(
         completed: Boolean,
         state: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState
     ) {
+        val repository = sessions.active?.repository ?: return
         val next = buildProgress(
             completed = completed,
             state = state
@@ -706,7 +705,7 @@ class BookTtsAudiobookController(
 ) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
-    private val repository = BookTtsContentRepository(appContext)
+    private var autoStartPending = false
     val ttsController = TtsController(appContext)
     val playbackState = ttsController.ttsState
     private val _uiState = MutableStateFlow(BookTtsAudiobookUiState())
@@ -743,44 +742,38 @@ class BookTtsAudiobookController(
         overlayHost.ui,
     )
 
-    fun connect(bookId: String, autoStart: Boolean = false) {
+    fun connect(bookId: String, autoStart: Boolean = false): Job {
         ttsController.connect()
         _uiState.value = BookTtsAudiobookUiState(loading = true)
         _overlayInfo.value = SharedListenMediaOverlayInfo()
         _listenSource.value = SharedListenAudioSource.TTS
-        scope.launch {
-            runCatching {
-                repository.loadBook(bookId) to repository.loadProgress(bookId)
-            }.onSuccess { (book, progress) ->
-                _uiState.value = BookTtsAudiobookUiState(book = book, savedProgress = progress)
-                // The host reuses a live session for the same book, so
-                // reopening mid-narration never interrupts playback.
-                val overlay = withContext(Dispatchers.IO) { overlayHost.prepare(bookId) }
-                _overlayInfo.value = overlay
-                // Prefer narration when present; an explicit saved pick wins.
-                _listenSource.value = resolveSharedListenAudioSource(
-                    hasNarration = overlay.hasNarration,
-                    savedPreference = loadListenAudioSource(appContext, bookId),
-                )
-                // Idle transcript so the sheet shows text before the first play
-                // tap; starting playback later only moves the highlight.
-                if (overlay.hasNarration) {
-                    overlayHost.ensureTranscript(progress?.chapterIndex ?: 0)
+        autoStartPending = autoStart
+        return overlayHost.prepare(scope, bookId, onError = { error ->
+            _uiState.value = BookTtsAudiobookUiState(error = error.message ?: "Unable to prepare this book")
+        }) { prepared ->
+            val progress = prepared.progress
+            _uiState.value = BookTtsAudiobookUiState(book = prepared.book, savedProgress = progress)
+            _overlayInfo.value = prepared.overlay
+            _listenSource.value = resolveSharedListenAudioSource(
+                hasNarration = prepared.overlay.hasNarration,
+                savedPreference = loadListenAudioSource(appContext, bookId),
+            )
+            if (prepared.overlay.hasNarration) {
+                overlayHost.ensureTranscript(progress?.chapterIndex ?: 0)
+            }
+            if (autoStartPending) {
+                autoStartPending = false
+                if (_listenSource.value.isOverlay() && prepared.overlay.hasNarration) {
+                    startOverlaySession(progress?.chapterIndex ?: 0)
+                } else {
+                    start(bookId, BookTtsSessionCoordinator.START_RESUME)
                 }
-                if (autoStart) {
-                    if (_listenSource.value.isOverlay() && overlay.hasNarration) {
-                        startOverlaySession(progress?.chapterIndex ?: 0)
-                    } else {
-                        start(bookId, BookTtsSessionCoordinator.START_RESUME)
-                    }
-                }
-            }.onFailure { error ->
-                _uiState.value = BookTtsAudiobookUiState(error = error.message ?: "Unable to prepare this book")
             }
         }
     }
 
     fun start(bookId: String, policy: String, chapterIndex: Int? = null) {
+        autoStartPending = false
         val active = playbackState.value
         if (
             policy == BookTtsSessionCoordinator.START_RESUME &&
@@ -836,6 +829,7 @@ class BookTtsAudiobookController(
     }
 
     fun stop() {
+        autoStartPending = false
         sleepTimerJob?.cancel()
         sleepTimerJob = null
         _sleepTimerRemainingMs.value = 0L
@@ -853,7 +847,7 @@ class BookTtsAudiobookController(
         val book = _uiState.value.book ?: return
         // Guard before persisting: an unavailable source must never pin the
         // book to a choice that cannot play.
-        if (source.isOverlay() && !book.mediaOverlay.hasNarration) return
+        if (source.isOverlay() && !_overlayInfo.value.hasNarration) return
         saveListenAudioSource(appContext, book.bookId, source)
         _listenSource.value = source
         if (source.isOverlay()) {
@@ -918,9 +912,10 @@ class BookTtsAudiobookController(
     }
 
     private fun startOverlaySession(chapterIndex: Int) {
+        val book = _uiState.value.book ?: return
         scope.launch {
-            val started = withContext(Dispatchers.IO) { overlayHost.start(chapterIndex) }
-            if (!started) {
+            val started = withContext(Dispatchers.IO) { overlayHost.start(book.bookId, chapterIndex) }
+            if (!started && _uiState.value.book === book) {
                 _uiState.value = _uiState.value.copy(error = "This chapter has no narration audio")
             }
         }
@@ -945,7 +940,7 @@ class BookTtsAudiobookController(
         val current = _uiState.value.savedProgress ?: return
         val next = current.copy(speechRate = rate, pitch = pitch, updatedAt = System.currentTimeMillis())
         _uiState.value = _uiState.value.copy(savedProgress = next)
-        scope.launch(Dispatchers.IO) { repository.saveProgress(next) }
+        scope.launch(Dispatchers.IO) { overlayHost.saveProgress(next) }
     }
 
     fun startSleepTimer(minutes: Int) {

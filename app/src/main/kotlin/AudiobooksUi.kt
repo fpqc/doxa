@@ -629,8 +629,7 @@ internal fun BookTtsPlayerSheet(
     val context = LocalContext.current
     var customSleepTimers by remember(context) { mutableStateOf(loadCustomSleepTimerMinutes(context)) }
     val sourceBook = item.sourceBook ?: return
-    // The app-scoped controller is shared with the host that keeps the session audible after the
-    // sheet closes. Notification taps can also open a standalone TTS sheet.
+    // Only a standalone notification sheet owns its controller. Shared playback survives dismissal.
     val controller = listenTtsController ?: remember(sourceBook.bookId) {
         BookTtsAudiobookController(context)
     }
@@ -675,8 +674,9 @@ internal fun BookTtsPlayerSheet(
         )
     }
     val isThisBookActive = playback.connected && playback.bookId == sourceBook.bookId
-    LaunchedEffect(sourceBook.bookId) {
-        controller.connect(sourceBook.bookId, item.autoStart)
+    DisposableEffect(controller, sourceBook.bookId) {
+        val preparation = controller.connect(sourceBook.bookId, item.autoStart)
+        onDispose { preparation.cancel() }
     }
     LaunchedEffect(prepared.savedProgress?.updatedAt) {
         prepared.savedProgress?.let { progress ->

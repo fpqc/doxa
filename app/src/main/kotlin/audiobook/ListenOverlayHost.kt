@@ -5,7 +5,6 @@ import io.github.fpqc.doxa.epubreader.loadTtsPitch
 import io.github.fpqc.doxa.epubreader.loadTtsSpeechRate
 import io.github.fpqc.doxa.mediaoverlay.AndroidMediaOverlayNarrationProgressStore
 import io.github.fpqc.doxa.mediaoverlay.AndroidSharedMediaOverlayPlayback
-import io.github.fpqc.doxa.shared.SharedListenMediaOverlayInfo
 import io.github.fpqc.doxa.shared.SharedOverlayClipChunkSpan
 import io.github.fpqc.doxa.shared.sharedOverlayClipChunkSpans
 import io.github.fpqc.doxa.shared.sharedOverlayTranscriptChunkIndex
@@ -108,9 +107,12 @@ class ListenOverlayHost private constructor(context: Context) {
     private val _book = MutableStateFlow<ListeningBook?>(null)
     /** The book owning the live narration session, or null. Drives the mini player. */
     val book: StateFlow<ListeningBook?> = _book.asStateFlow()
-    private var preparedBook: ListeningBook? = null
-    private val _info = MutableStateFlow(SharedListenMediaOverlayInfo())
-    val info: StateFlow<SharedListenMediaOverlayInfo> = _info.asStateFlow()
+    @Volatile private var prepared: PreparedListenBook? = null
+    private val preparation = ListenPreparation(
+        repository::loadBook,
+        repository::loadProgress,
+        ::readableArchive,
+    )
     private val _chapterIndex = MutableStateFlow(-1)
     val chapterIndex: StateFlow<Int> = _chapterIndex.asStateFlow()
     private val _progress = MutableStateFlow<BookTtsListeningProgressEntity?>(null)
@@ -123,7 +125,6 @@ class ListenOverlayHost private constructor(context: Context) {
     private var session: SharedMediaOverlaySession? = null
     private var sessionBookId: String? = null
     private var archiveReader: SharedJvmEpubArchiveReader? = null
-    private var archiveFile: File? = null
     private var chapterIndexBySpine: Map<Int, Int> = emptyMap()
     private var spineItemIndexByChapter: Map<Int, Int> = emptyMap()
     private var lastSpineItem: Int? = null
@@ -158,40 +159,32 @@ class ListenOverlayHost private constructor(context: Context) {
         }
     }
 
-    /**
-     * Loads narration facts for [bookId] without touching audio.
-     *
-     * Opening a book's player while another book narrates must not interrupt
-     * it, so a live session is never torn down here — not even for another
-     * book. Only an explicit [start] replaces playback. A prepared book is
-     * returned untouched, so reopening the player mid-narration never
-     * interrupts playback. Anything missing — no overlays, no seekable
-     * archive, unreadable archive — resolves to an empty info, the `RS §9`
-     * reader-without-support behavior.
-     */
-    suspend fun prepare(bookId: String): SharedListenMediaOverlayInfo {
-        preparedBook?.takeIf { it.bookId == bookId }?.let { return _info.value }
-        transcriptJob?.cancel()
-        _transcript.value = OverlayTranscript()
-        val book = repository.loadBook(bookId)
-        preparedBook = book
-        if (!book.mediaOverlay.hasNarration) {
-            _info.value = SharedListenMediaOverlayInfo()
-            return _info.value
+    // Preparing a sheet never replaces a playing session. Publish the book and its
+    // verified archive together after the last suspension, on the sheet's main scope.
+    internal fun prepare(
+        scope: CoroutineScope,
+        bookId: String,
+        onError: (Throwable) -> Unit,
+        onReady: (PreparedListenBook) -> Unit,
+    ): Job = preparation.open(scope, bookId, onError) { next ->
+        if (prepared?.book?.bookId != bookId) {
+            transcriptJob?.cancel()
+            _transcript.value = OverlayTranscript()
         }
-        // Readability probe only: the archive stays closed until playback, so
-        // a prepared book costs a book parse and nothing else.
-        val archive = repository.loadOverlayArchiveFile(bookId)
-        val readable = archive != null && SharedJvmEpubArchiveReader(archive).use { it.isReadable() }
-        if (!readable) {
+        prepared = next
+        onReady(next)
+    }
+
+    internal suspend fun saveProgress(progress: BookTtsListeningProgressEntity) = repository.saveProgress(progress)
+
+    private suspend fun readableArchive(bookId: String): File? = withContext(Dispatchers.IO) {
+        val file = repository.loadOverlayArchiveFile(bookId)
+        if (file != null && SharedJvmEpubArchiveReader(file).use { it.isReadable() }) {
+            file
+        } else {
             Timber.tag(TAG).i("Listen overlay unavailable for book=$bookId: no seekable archive")
-            _info.value = SharedListenMediaOverlayInfo()
-            return _info.value
+            null
         }
-        archiveFile = archive
-        _info.value = book.mediaOverlay
-        _speed.value = loadListenOverlaySpeed(appContext)
-        return _info.value
     }
 
     /**
@@ -201,13 +194,15 @@ class ListenOverlayHost private constructor(context: Context) {
      * Navigation within narration afterwards never switches back to
      * synthesis. Returns false when there is nothing to narrate.
      */
-    suspend fun start(chapterIndex: Int): Boolean {
-        val book = preparedBook ?: return false
-        if (!book.mediaOverlay.hasNarration || !_info.value.hasNarration) return false
-        val archive = archiveFile ?: return false
+    internal suspend fun start(bookId: String, chapterIndex: Int): Boolean {
+        val selected = prepared?.takeIf { it.book.bookId == bookId } ?: return false
+        val book = selected.book
+        val archive = selected.archive ?: return false
         var live = session?.takeIf { sessionBookId == book.bookId }
         if (live == null) {
-            live = buildSession(book, archive) ?: return false
+            val saved = repository.loadProgress(book.bookId)
+            if (prepared !== selected) return false
+            live = buildSession(book, archive, saved) ?: return false
         }
         val narrated = book.mediaOverlay.narratedChapterIndices
         if (narrated.isEmpty()) return false
@@ -219,7 +214,7 @@ class ListenOverlayHost private constructor(context: Context) {
         val started = live.start(target, readerOffset = null)
         if (started) {
             _book.value = book
-            ensureTranscript(target)
+            if (prepared?.book?.bookId == bookId) ensureTranscript(target)
         }
         return started
     }
@@ -233,7 +228,7 @@ class ListenOverlayHost private constructor(context: Context) {
      * current clip progress.
      */
     fun ensureTranscript(chapterIndex: Int) {
-        val book = preparedBook ?: return
+        val book = prepared?.book ?: return
         val current = _transcript.value
         if (current.bookId == book.bookId && current.chapterIndex == chapterIndex && current.chunks.isNotEmpty()) {
             updateTranscriptProgress(playback.value.clipIndex, playback.value.clipProgress)
@@ -261,7 +256,7 @@ class ListenOverlayHost private constructor(context: Context) {
                         .filter { it.isNotBlank() }
                 }.getOrDefault(emptyList())
             }
-            if (preparedBook?.bookId != book.bookId) return@launch
+            if (prepared?.book?.bookId != book.bookId) return@launch
             if (_transcript.value.bookId != book.bookId || _transcript.value.chapterIndex != chapter) return@launch
             val spans = withContext(Dispatchers.IO) {
                 // The session must still be on this chapter's clips: a seek or
@@ -281,11 +276,11 @@ class ListenOverlayHost private constructor(context: Context) {
                     )
                 }.getOrDefault(emptyList())
             }
-            if (preparedBook?.bookId != book.bookId) return@launch
+            if (prepared?.book?.bookId != book.bookId) return@launch
             if (_transcript.value.bookId != book.bookId || _transcript.value.chapterIndex != chapter) return@launch
             val estimated = sharedOverlayTranscriptChunkIndex(
                 clipPlaybackIndex = playback.value.clipIndex,
-                clipCount = session?.clipCount ?: 0,
+                clipCount = if (sessionBookId == book.bookId) session?.clipCount ?: 0 else 0,
                 chunkCount = chunks.size,
                 clipFraction = playback.value.clipProgress,
                 spans = spans,
@@ -302,7 +297,7 @@ class ListenOverlayHost private constructor(context: Context) {
 
     private fun updateTranscriptProgress(clipPlaybackIndex: Int, clipFraction: Float = 0f) {
         val current = _transcript.value
-        if (current.chunks.isEmpty() || current.chapterIndex < 0) return
+        if (current.bookId != sessionBookId || current.chunks.isEmpty() || current.chapterIndex < 0) return
         val estimated = sharedOverlayTranscriptChunkIndex(
             clipPlaybackIndex = clipPlaybackIndex,
             clipCount = session?.clipCount ?: 0,
@@ -315,7 +310,11 @@ class ListenOverlayHost private constructor(context: Context) {
         }
     }
 
-    private suspend fun buildSession(book: ListeningBook, archive: File): SharedMediaOverlaySession? {
+    private fun buildSession(
+        book: ListeningBook,
+        archive: File,
+        saved: BookTtsListeningProgressEntity?,
+    ): SharedMediaOverlaySession? {
         val reader = SharedJvmEpubArchiveReader(archive)
         if (!reader.isReadable()) {
             reader.close()
@@ -357,7 +356,7 @@ class ListenOverlayHost private constructor(context: Context) {
         // Ownership itself transfers on a successful start, not here: building
         // is preparation, and a prepared-but-idle book must never borrow
         // another book's live position.
-        baseProgress = withContext(Dispatchers.IO) { repository.loadProgress(book.bookId) }
+        baseProgress = saved
         _progress.value = null
         _chapterIndex.value = -1
         lastSpineItem = null
@@ -423,8 +422,8 @@ class ListenOverlayHost private constructor(context: Context) {
         baseProgress = next
         _progress.value = next
         scope.launch(Dispatchers.IO) { repository.saveProgress(next) }
-        // Narration crossing into a new chapter carries the transcript with it.
-        loadTranscriptForChapter(book, chapter)
+        // A live session may continue while a different sheet previews its transcript.
+        if (prepared?.book?.bookId == book.bookId) loadTranscriptForChapter(book, chapter)
     }
 
     /**
