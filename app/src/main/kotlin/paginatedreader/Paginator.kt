@@ -664,22 +664,6 @@ class SuspendingAndroidBlockMeasurementProvider(
     }
 }
 
-private fun copyBlockWithNewStyle(block: ContentBlock, newStyle: BlockStyle): ContentBlock {
-    return when (block) {
-        is ParagraphBlock -> block.copy(style = newStyle)
-        is HeaderBlock -> block.copy(style = newStyle)
-        is ImageBlock -> block.copy(style = newStyle)
-        is SpacerBlock -> block.copy(style = newStyle)
-        is QuoteBlock -> block.copy(style = newStyle)
-        is ListItemBlock -> block.copy(style = newStyle)
-        is WrappingContentBlock -> block.copy(style = newStyle)
-        is TableBlock -> block.copy(style = newStyle)
-        is FlexContainerBlock -> block.copy(style = newStyle)
-        is ChantScoreBlock -> block.copy(style = newStyle)
-        is MathBlock -> block.copy(style = newStyle)
-    }
-}
-
 @Suppress("UNCHECKED_CAST")
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
 suspend fun paginate(
@@ -713,107 +697,39 @@ internal suspend fun measureBlockHeight(
     val verticalBorderPx = boxMetrics.verticalBorderPx
     val adjustedConstraints = boxMetrics.contentConstraints
 
+    suspend fun textHeight(content: AnnotatedString, style: TextStyle): Int {
+        val height = textMeasurer.layoutText {
+            textMeasurer.measure(content.withoutForegroundColorSpans(), style, constraints = adjustedConstraints)
+                .paginationMeasuredHeightPx()
+        }
+        return height + centeredTextSafetyPaddingPx(style, density, includeCenteredTextSafetyPadding)
+    }
     val contentHeight = when (block) {
-        is ParagraphBlock -> {
-            val paragraphStyle = defaultStyle.copy(textAlign = block.textAlign ?: defaultStyle.textAlign)
-            val height = textMeasurer.layoutText {
-                textMeasurer.measure(
-                    text = block.content.withoutForegroundColorSpans(),
-                    style = paragraphStyle,
-                    constraints = adjustedConstraints
-                ).paginationMeasuredHeightPx()
-            }
-            height + centeredTextSafetyPaddingPx(paragraphStyle, density, includeCenteredTextSafetyPadding)
+        is ParagraphBlock -> textHeight(block.content, defaultStyle.copy(
+            textAlign = block.textAlign ?: defaultStyle.textAlign
+        ))
+        is HeaderBlock -> textHeight(block.content, headerStyle.copy(
+            textAlign = block.textAlign ?: headerStyle.textAlign
+        ))
+        is QuoteBlock -> textHeight(block.content, defaultStyle.copy(
+            textAlign = block.textAlign ?: defaultStyle.textAlign
+        ))
+        is ImageBlock -> if (hideImages) 0 else {
+            // Content height is unbounded, so contain-fit the image to the page.
+            val pageBoundHeightPx = (constraints.maxHeight - verticalPaddingPx - verticalBorderPx).coerceAtLeast(0f)
+            val measuredHeight = measureScaledImageHeightPx(
+                block = block,
+                density = density,
+                contentMaxWidth = adjustedConstraints.maxWidth.toFloat(),
+                imageSizeMultiplier = imageSizeMultiplier,
+                maxHeightPx = pageBoundHeightPx
+            ) ?: with(density) { 250.dp.toPx() }
+            measuredHeight.coerceAtMost(constraints.maxHeight.toFloat()).roundToInt()
         }
-        is HeaderBlock -> {
-            val style = headerStyle.copy(
-                textAlign = block.textAlign ?: headerStyle.textAlign
-            )
-            val height = textMeasurer.layoutText {
-                textMeasurer.measure(
-                    text = block.content.withoutForegroundColorSpans(),
-                    style = style,
-                    constraints = adjustedConstraints
-                ).paginationMeasuredHeightPx()
-            }
-            height + centeredTextSafetyPaddingPx(style, density, includeCenteredTextSafetyPadding)
-        }
-        is ImageBlock -> {
-            if (hideImages) {
-                0
-            } else {
-                // adjustedConstraints carries an unbounded maxHeight (content
-                // boxes measure vertically unbounded); bound images by the
-                // page instead so tall images contain-fit to the screen.
-                val pageBoundHeightPx = (constraints.maxHeight - verticalPaddingPx - verticalBorderPx)
-                    .coerceAtLeast(0f)
-                val measuredHeight = measureScaledImageHeightPx(
-                    block = block,
-                    density = density,
-                    contentMaxWidth = adjustedConstraints.maxWidth.toFloat(),
-                    imageSizeMultiplier = imageSizeMultiplier,
-                    maxHeightPx = pageBoundHeightPx
-                ) ?: with(density) { 250.dp.toPx() }
-
-                val finalHeight = measuredHeight.coerceAtMost(constraints.maxHeight.toFloat()).roundToInt()
-                if (DEBUG_PAGINATION_LOGS) {
-                    Timber.tag("IMAGE_DIAG").d("Measured Image [#${block.blockIndex}]: $finalHeight px (Capped at ${constraints.maxHeight})")
-                }
-                finalHeight
-            }
-        }
-        is SpacerBlock -> {
-            val height = with(density) { block.height.toPx().roundToInt() }
-            height
-        }
-        is QuoteBlock -> {
-            val quoteStyle = defaultStyle.copy(textAlign = block.textAlign ?: defaultStyle.textAlign)
-            val height = textMeasurer.layoutText {
-                textMeasurer.measure(
-                    text = block.content.withoutForegroundColorSpans(),
-                    style = quoteStyle,
-                    constraints = adjustedConstraints
-                ).paginationMeasuredHeightPx()
-            }
-            height + centeredTextSafetyPaddingPx(quoteStyle, density, includeCenteredTextSafetyPadding)
-        }
-        is ListItemBlock -> {
-            val markerWidthPx = with(density) { NATIVE_LIST_MARKER_AREA_WIDTH_DP.dp.roundToPx() }
-            val textConstraints = adjustedConstraints.copy(
-                maxWidth = (adjustedConstraints.maxWidth - markerWidthPx).coerceAtLeast(0)
-            )
-            val textContentHeight = textMeasurer.layoutText {
-                textMeasurer.measure(
-                    text = block.content.withoutForegroundColorSpans(),
-                    style = defaultStyle,
-                    constraints = textConstraints
-                ).paginationMeasuredHeightPx()
-            }
-            val markerImageHeight = if (block.itemMarkerImage != null) {
-                with(density) { (defaultStyle.fontSize.value * 0.8f).sp.toPx().roundToInt() }
-            } else {
-                0
-            }
-            val height = maxOf(textContentHeight, markerImageHeight)
-            height
-        }
-        is TableBlock -> {
-            val stackRows = block.shouldStackRowsForNarrowPagination()
-            val rowsForMeasure = if (stackRows) block.rowsForNarrowPaginationLayout() else block.rows
-            rowsForMeasure.sumOf { row ->
-                measureTableRowHeight(
-                    row = row,
-                    textMeasurer = textMeasurer,
-                    constraints = adjustedConstraints,
-                    defaultStyle = defaultStyle,
-                    headerStyle = headerStyle,
-                    density = density,
-                    imageSizeMultiplier = imageSizeMultiplier,
-                    hideImages = hideImages,
-                    stackCellsVertically = stackRows
-                )
-            }
-        }
+        is SpacerBlock -> with(density) { block.height.toPx().roundToInt() }
+        is ListItemBlock -> measureListItemHeight(block, textMeasurer, adjustedConstraints, defaultStyle, density)
+        is TableBlock -> measureTableHeight(block, textMeasurer, adjustedConstraints, defaultStyle,
+            headerStyle, density, imageSizeMultiplier, hideImages)
         is WrappingContentBlock -> measureFloatWrap(
             block, textMeasurer, defaultStyle, density, adjustedConstraints.maxWidth,
             (constraints.maxHeight - verticalPaddingPx - verticalBorderPx).coerceAtLeast(0f),
@@ -830,28 +746,7 @@ internal suspend fun measureBlockHeight(
             defaultStyle,
             density
         ).sumOf { it.heightPx }
-        is MathBlock -> {
-            val fontSizePx = with(density) { defaultStyle.fontSize.toPx() }
-            val containerWidthPx = adjustedConstraints.maxWidth
-
-            val widthPx = parseSvgDimension(block.svgWidth, fontSizePx, containerWidthPx, density)
-            val heightPx = parseSvgDimension(block.svgHeight, fontSizePx, containerWidthPx, density)
-
-            val finalHeight = if (heightPx != null) {
-                heightPx.roundToInt()
-            } else {
-                val viewBoxParts = block.svgViewBox?.split(' ', ',')?.mapNotNull { it.toFloatOrNull() }
-                if (viewBoxParts != null && viewBoxParts.size == 4 && viewBoxParts[2] > 0) {
-                    val aspectRatio = viewBoxParts[3] / viewBoxParts[2]
-
-                    val effectiveWidth = widthPx ?: containerWidthPx.toFloat()
-                    (effectiveWidth * aspectRatio).roundToInt()
-                } else {
-                    with(density) { (defaultStyle.fontSize.value * 3).sp.toPx().roundToInt() }
-                }
-            }
-            finalHeight
-        }
+        is MathBlock -> measureMathHeight(block, adjustedConstraints, defaultStyle, density)
     }
     val specifiedHeightDp = block.style.height
     var finalHeight = if (block.style.boxSizing == "border-box" && specifiedHeightDp != Dp.Unspecified) {
@@ -867,11 +762,76 @@ internal suspend fun measureBlockHeight(
             finalHeight = finalHeight.coerceAtMost(block.style.maxHeight.toPx().roundToInt())
         }
     }
-
-    if (DEBUG_PAGINATION_LOGS) {
-        Timber.tag("PAGINATION_DEBUG").v("Measure result for ${block::class.simpleName}: content=$contentHeight, paddingV=$verticalPaddingPx, borderV=$verticalBorderPx, total=$finalHeight")
-    }
     return finalHeight
+}
+
+private suspend fun measureListItemHeight(
+    block: ListItemBlock, textMeasurer: TextMeasurer, adjustedConstraints: Constraints,
+    defaultStyle: TextStyle, density: Density,
+): Int {
+    val markerWidthPx = with(density) { NATIVE_LIST_MARKER_AREA_WIDTH_DP.dp.roundToPx() }
+    val textConstraints = adjustedConstraints.copy(
+        maxWidth = (adjustedConstraints.maxWidth - markerWidthPx).coerceAtLeast(0)
+    )
+    val textContentHeight = textMeasurer.layoutText {
+        textMeasurer.measure(
+            text = block.content.withoutForegroundColorSpans(),
+            style = defaultStyle,
+            constraints = textConstraints
+        ).paginationMeasuredHeightPx()
+    }
+    val markerImageHeight = if (block.itemMarkerImage != null) {
+        with(density) { (defaultStyle.fontSize.value * 0.8f).sp.toPx().roundToInt() }
+    } else {
+        0
+    }
+    return maxOf(textContentHeight, markerImageHeight)
+}
+
+private suspend fun measureTableHeight(
+    block: TableBlock, textMeasurer: TextMeasurer, adjustedConstraints: Constraints,
+    defaultStyle: TextStyle, headerStyle: TextStyle, density: Density,
+    imageSizeMultiplier: Float, hideImages: Boolean,
+): Int {
+    val stackRows = block.shouldStackRowsForNarrowPagination()
+    val rowsForMeasure = if (stackRows) block.rowsForNarrowPaginationLayout() else block.rows
+    return rowsForMeasure.sumOf { row ->
+        measureTableRowHeight(
+            row = row,
+            textMeasurer = textMeasurer,
+            constraints = adjustedConstraints,
+            defaultStyle = defaultStyle,
+            headerStyle = headerStyle,
+            density = density,
+            imageSizeMultiplier = imageSizeMultiplier,
+            hideImages = hideImages,
+            stackCellsVertically = stackRows
+        )
+    }
+}
+
+private fun measureMathHeight(
+    block: MathBlock, adjustedConstraints: Constraints, defaultStyle: TextStyle, density: Density,
+): Int {
+    val fontSizePx = with(density) { defaultStyle.fontSize.toPx() }
+    val containerWidthPx = adjustedConstraints.maxWidth
+
+    val widthPx = parseSvgDimension(block.svgWidth, fontSizePx, containerWidthPx, density)
+    val heightPx = parseSvgDimension(block.svgHeight, fontSizePx, containerWidthPx, density)
+
+    return if (heightPx != null) {
+        heightPx.roundToInt()
+    } else {
+        val viewBoxParts = block.svgViewBox?.split(' ', ',')?.mapNotNull { it.toFloatOrNull() }
+        if (viewBoxParts != null && viewBoxParts.size == 4 && viewBoxParts[2] > 0) {
+            val aspectRatio = viewBoxParts[3] / viewBoxParts[2]
+
+            val effectiveWidth = widthPx ?: containerWidthPx.toFloat()
+            (effectiveWidth * aspectRatio).roundToInt()
+        } else {
+            with(density) { (defaultStyle.fontSize.value * 3).sp.toPx().roundToInt() }
+        }
+    }
 }
 
 /**
@@ -1677,17 +1637,7 @@ private suspend fun splitParagraphBlock(
 
     val availableTextHeight = availableHeight - decorationTop - decorationBottom - centeredSafetyPaddingPx
 
-    if (DEBUG_PAGINATION_LOGS) {
-        Timber.tag("PAGINATION_DEBUG").d("SplitPara: totalAvail=$availableHeight, topDec=$decorationTop, botDec=$decorationBottom, textAvail=$availableTextHeight")
-    }
-
-    if (availableTextHeight <= 0) {
-        if (DEBUG_PAGINATION_LOGS) {
-            Timber.tag("PAGINATION_DEBUG").w("SplitPara aborted: availableTextHeight <= 0")
-        }
-        return null
-    }
-
+    if (availableTextHeight <= 0) return null
     val layoutResult = textMeasurer.layoutText {
         textMeasurer.measure(
             text = text.withoutForegroundColorSpans(),
@@ -1705,6 +1655,14 @@ private suspend fun splitParagraphBlock(
         return null
     }
 
+    return splitMeasuredParagraph(block, textMeasurer, paragraphStyle, paragraphConstraints, layoutResult, availableTextHeight)
+}
+
+private suspend fun splitMeasuredParagraph(
+    block: ParagraphBlock, textMeasurer: TextMeasurer, paragraphStyle: TextStyle,
+    paragraphConstraints: Constraints, layoutResult: TextLayoutResult, availableTextHeight: Int,
+): Pair<ParagraphBlock, ParagraphBlock>? {
+    val text = block.content
     var lastVisibleLine = layoutResult.getLineForVerticalPosition(availableTextHeight.toFloat())
 
     if (layoutResult.getLineBottom(lastVisibleLine) > availableTextHeight.toFloat()) {
@@ -1719,9 +1677,6 @@ private suspend fun splitParagraphBlock(
     val widowLines = block.style.widows.coerceAtLeast(1)
     val visibleLineCount = lastVisibleLine + 1
     if (visibleLineCount < orphanLines) {
-        if (DEBUG_PAGINATION_LOGS) {
-            Timber.d("Orphan control: Preventing split that would leave $visibleLineCount line(s) at the bottom of the page.")
-        }
         return null
     }
 
@@ -1738,9 +1693,6 @@ private suspend fun splitParagraphBlock(
         }
         coroutineContext.ensureActive()
         if (part2Layout.lineCount < widowLines) {
-            if (DEBUG_PAGINATION_LOGS) {
-                Timber.d("Widow control: Adjusting split to keep at least $widowLines line(s) at the top of the next page.")
-            }
             val linesToMove = widowLines - part2Layout.lineCount
             lastVisibleLine -= linesToMove.coerceAtLeast(1)
             if (lastVisibleLine + 1 < orphanLines) return null
@@ -1775,6 +1727,15 @@ private suspend fun splitParagraphBlock(
     // Ruby runs are atomic: never break between a base character and its reading.
     splitOffset = adjustPaginationSplitForRubies(block.rubies, splitOffset) ?: return null
 
+    return paragraphFragments(block, splitOffset, textMeasurer, paragraphStyle, paragraphConstraints,
+        layoutResult, lastVisibleLine, availableTextHeight)
+}
+
+private suspend fun paragraphFragments(
+    block: ParagraphBlock, splitOffset: Int, textMeasurer: TextMeasurer, paragraphStyle: TextStyle,
+    paragraphConstraints: Constraints, layoutResult: TextLayoutResult, lastVisibleLine: Int, availableTextHeight: Int,
+): Pair<ParagraphBlock, ParagraphBlock>? {
+    val text = block.content
     if (splitOffset <= 0 || splitOffset >= text.length) {
         return null
     }
@@ -1834,10 +1795,6 @@ private suspend fun splitParagraphBlock(
         endCharOffsetInSource = block.endCharOffsetInSource,
         rubies = part2Rubies
     )
-
-    if (DEBUG_PAGINATION_LOGS) {
-        Timber.d("Split block at offset $splitOffset. Part 1 len: ${part1.content.length}, Part 2 len: ${part2.content.length}")
-    }
 
     return part1 to part2
 }
