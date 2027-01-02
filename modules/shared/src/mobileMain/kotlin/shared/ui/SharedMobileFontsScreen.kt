@@ -87,7 +87,6 @@ fun SharedMobileFontsScreen(
     val activeFonts = remember(fonts) {
         fonts.filterNot { it.isDeleted }.sortedBy { it.displayName.lowercase() }
     }
-    val fontFamilies = remember(activeFonts) { activeFonts.groupByFamily() }
     val fontsById = remember(activeFonts) { activeFonts.associateBy { it.id } }
     val allFontIds = remember(activeFonts) { activeFonts.mapTo(mutableSetOf()) { it.id } }
     var selectedSection by remember { mutableStateOf(SharedFontSettingsSection.READER_FONTS) }
@@ -97,53 +96,20 @@ fun SharedMobileFontsScreen(
     val selectedFonts = remember(activeFonts, selectedFontIds) { activeFonts.filter { it.id in selectedFontIds } }
     val isSelectionMode = selectedSection == SharedFontSettingsSection.READER_FONTS && selectedFonts.isNotEmpty()
 
-    LaunchedEffect(allFontIds) { selectedFontIds = selectedFontIds.intersect(allFontIds) }
+    LaunchedEffect(allFontIds) {
+        selectedFontIds = selectedFontIds.intersect(allFontIds)
+        pendingDeleteIds = pendingDeleteIds.filter { it in allFontIds }
+    }
     platformBackHandler(isSelectionMode) { selectedFontIds = emptySet() }
 
     Scaffold(
         modifier = modifier,
         topBar = {
-            if (isSelectionMode) {
-                SharedSelectionTopBar(
-                    selectedCount = selectedFonts.size,
-                    onClose = { selectedFontIds = emptySet() },
-                )
-            } else {
-                SharedMobileTopAppBar(
-                    title = { Text(strings.title) },
-                    navigationIcon = {
-                        IconButton(onClick = onBackClick) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.backDescription)
-                        }
-                    },
-                    actions = {
-                        if (selectedSection == SharedFontSettingsSection.READER_FONTS && activeFonts.isNotEmpty()) {
-                            IconButton(onClick = { selectedFontIds = allFontIds }) {
-                                Icon(Icons.Default.SelectAll, contentDescription = strings.selectAllDescription)
-                            }
-                        }
-                    },
-                )
-            }
+            FontsTopBar(strings, onBackClick, if (isSelectionMode) selectedFonts.size else 0, selectedSection == SharedFontSettingsSection.READER_FONTS && activeFonts.isNotEmpty(), { selectedFontIds = emptySet() }, { selectedFontIds = allFontIds })
         },
         floatingActionButton = {
             if (selectedSection == SharedFontSettingsSection.READER_FONTS && activeFonts.isNotEmpty() && !isSelectionMode) {
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (showGoogleFontsOption) {
-                        ExtendedFloatingActionButton(
-                            onClick = { showGoogleFontsSheet = true },
-                            icon = { Icon(Icons.Default.CloudDownload, contentDescription = null) },
-                            text = { Text(strings.googleFonts) },
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                    ExtendedFloatingActionButton(
-                        onClick = onImportFonts,
-                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                        text = { Text(strings.importFont) },
-                    )
-                }
+                FontImportActions(showGoogleFontsOption, strings, onImportFonts, { showGoogleFontsSheet = true })
             }
         },
     ) { padding ->
@@ -157,47 +123,7 @@ fun SharedMobileFontsScreen(
                     },
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
                 )
-                when (selectedSection) {
-                    SharedFontSettingsSection.READER_FONTS -> if (activeFonts.isEmpty()) {
-                        SharedMobileEmptyLibrary(
-                            title = strings.emptyTitle,
-                            message = strings.emptyMessage,
-                            actionLabel = strings.selectFile,
-                            onAction = onImportFonts,
-                            secondaryActionLabel = strings.browseGoogleFonts.takeIf { showGoogleFontsOption },
-                            onSecondaryAction = { showGoogleFontsSheet = true },
-                            modifier = Modifier.weight(1f),
-                        )
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            items(fontFamilies, key = { family -> family.variants.joinToString("|") { it.font.id } }) { family ->
-                                SharedMobileFontFamilyItem(
-                                    family = family,
-                                    selectedFontIds = selectedFontIds,
-                                    isSelectionMode = isSelectionMode,
-                                    strings = strings,
-                                    fontFamilyForPreview = fontFamilyForPreview,
-                                    onVariantSelectionToggle = { selectedFontIds = selectedFontIds.toggle(it) },
-                                    onFamilySelectionToggle = {
-                                        selectedFontIds = selectedFontIds.toggleAll(family.variants.map { it.font.id })
-                                    },
-                                    onDeleteVariant = { pendingDeleteIds = listOf(it) },
-                                )
-                            }
-                        }
-                    }
-                    SharedFontSettingsSection.APP_TEXT -> SharedAppFontSelector(
-                        preference = appFontPreference,
-                        customFonts = activeFonts,
-                        onPreferenceChange = onAppFontPreferenceChange,
-                        fontFamilyForPreview = fontFamilyForPreview,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                    )
-                }
+                FontSection(appFontPreference, showGoogleFontsOption, strings, onImportFonts, onAppFontPreferenceChange, fontFamilyForPreview, activeFonts, selectedSection, selectedFontIds, isSelectionMode, { selectedFontIds = it }, { pendingDeleteIds = listOf(it) }, { showGoogleFontsSheet = true })
             }
             if (isLoading) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background.copy(alpha = 0.7f)) {
@@ -224,8 +150,138 @@ fun SharedMobileFontsScreen(
         }
     }
 
-    if (pendingDeleteIds.isNotEmpty()) {
-        val pendingFonts = pendingDeleteIds.mapNotNull(fontsById::get)
+    ConfirmFontDeletion(strings, onDeleteFonts, pendingDeleteIds.mapNotNull(fontsById::get), { pendingDeleteIds = emptyList() }, { selectedFontIds -= it })
+    if (showGoogleFontsSheet) googleFontsSheet { showGoogleFontsSheet = false }
+}
+
+@Composable
+private fun FontImportActions(
+    showGoogleFontsOption: Boolean,
+    strings: SharedMobileFontsStrings,
+    onImportFonts: () -> Unit,
+    onBrowse: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (showGoogleFontsOption) {
+            ExtendedFloatingActionButton(
+                onClick = onBrowse,
+                icon = { Icon(Icons.Default.CloudDownload, contentDescription = null) },
+                text = { Text(strings.googleFonts) },
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+        ExtendedFloatingActionButton(
+            onClick = onImportFonts,
+            icon = { Icon(Icons.Default.Add, contentDescription = null) },
+            text = { Text(strings.importFont) },
+        )
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.FontSection(
+    appFontPreference: AppFontPreference,
+    showGoogleFontsOption: Boolean,
+    strings: SharedMobileFontsStrings,
+    onImportFonts: () -> Unit,
+    onAppFontPreferenceChange: (AppFontPreference) -> Unit,
+    fontFamilyForPreview: (CustomFontItem) -> FontFamily?,
+    activeFonts: List<CustomFontItem>,
+    selectedSection: SharedFontSettingsSection,
+    selectedFontIds: Set<String>,
+    isSelectionMode: Boolean,
+    onSelection: (Set<String>) -> Unit,
+    onDelete: (String) -> Unit,
+    onBrowse: () -> Unit,
+) {
+    val fontFamilies = remember(activeFonts) { activeFonts.groupByFamily() }
+    when (selectedSection) {
+        SharedFontSettingsSection.READER_FONTS -> if (activeFonts.isEmpty()) {
+            SharedMobileEmptyLibrary(
+                title = strings.emptyTitle,
+                message = strings.emptyMessage,
+                actionLabel = strings.selectFile,
+                onAction = onImportFonts,
+                secondaryActionLabel = strings.browseGoogleFonts.takeIf { showGoogleFontsOption },
+                onSecondaryAction = onBrowse,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(fontFamilies, key = { family -> family.variants.joinToString("|") { it.font.id } }) { family ->
+                    SharedMobileFontFamilyItem(
+                        family = family,
+                        selectedFontIds = selectedFontIds,
+                        isSelectionMode = isSelectionMode,
+                        strings = strings,
+                        fontFamilyForPreview = fontFamilyForPreview,
+                        onVariantSelectionToggle = { onSelection(selectedFontIds.toggle(it)) },
+                        onFamilySelectionToggle = {
+                            onSelection(selectedFontIds.toggleAll(family.variants.map { it.font.id }))
+                        },
+                        onDeleteVariant = onDelete,
+                    )
+                }
+            }
+        }
+        SharedFontSettingsSection.APP_TEXT -> SharedAppFontSelector(
+            preference = appFontPreference,
+            customFonts = activeFonts,
+            onPreferenceChange = onAppFontPreferenceChange,
+            fontFamilyForPreview = fontFamilyForPreview,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+        )
+    }
+}
+
+@Composable
+private fun FontsTopBar(
+    strings: SharedMobileFontsStrings,
+    onBackClick: () -> Unit,
+    count: Int,
+    allowSelection: Boolean,
+    onClear: () -> Unit,
+    onAll: () -> Unit,
+) {
+    if (count > 0) {
+        SharedSelectionTopBar(
+            selectedCount = count,
+            onClose = onClear,
+        )
+    } else {
+        SharedMobileTopAppBar(
+            title = { Text(strings.title) },
+            navigationIcon = {
+                IconButton(onClick = onBackClick) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = strings.backDescription)
+                }
+            },
+            actions = {
+                if (allowSelection) {
+                    IconButton(onClick = onAll) {
+                        Icon(Icons.Default.SelectAll, contentDescription = strings.selectAllDescription)
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ConfirmFontDeletion(
+    strings: SharedMobileFontsStrings,
+    onDeleteFonts: (List<String>) -> Unit,
+    pendingFonts: List<CustomFontItem>,
+    onClose: () -> Unit,
+    onDeleted: (Set<String>) -> Unit,
+) {
+    if (pendingFonts.isNotEmpty()) {
+        val pendingDeleteIds = pendingFonts.map { it.id }
         val single = pendingFonts.size == 1
         SharedDeleteFontsConfirmationDialog(
             title = if (single) strings.deleteSingleTitle else strings.deleteMultipleTitle,
@@ -234,13 +290,12 @@ fun SharedMobileFontsScreen(
             dismissLabel = strings.cancelAction,
             onConfirm = {
                 onDeleteFonts(pendingDeleteIds)
-                selectedFontIds -= pendingDeleteIds.toSet()
-                pendingDeleteIds = emptyList()
+                onDeleted(pendingDeleteIds.toSet())
+                onClose()
             },
-            onDismiss = { pendingDeleteIds = emptyList() },
+            onDismiss = { onClose() },
         )
     }
-    if (showGoogleFontsSheet) googleFontsSheet { showGoogleFontsSheet = false }
 }
 
 @Composable
