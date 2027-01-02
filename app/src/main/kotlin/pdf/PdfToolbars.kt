@@ -919,6 +919,188 @@ private fun SharedReaderOverflowMenuState.FileActions(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun SharedReaderOverflowMenuState.CustomizeToolbarRow(
+    onShowCustomizeTools: () -> Unit,
+) {
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+        text = { Text(stringResource(R.string.title_customize_toolbar)) },
+        onClick = { dismiss(); onShowCustomizeTools() },
+        leadingIcon = { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.title_customize_toolbar), modifier = Modifier.size(20.dp)) }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.HiddenToolsRow(
+    hiddenToolbarTools: List<PdfReaderTool>,
+    hiddenTool: @Composable (PdfReaderTool, () -> Unit) -> Unit,
+) {
+    var showHiddenToolsExpanded by hiddenToolsExpanded
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+        text = { Text(stringResource(R.string.toolbar_hidden_tools_menu)) },
+        onClick = { showHiddenToolsExpanded = !showHiddenToolsExpanded },
+        leadingIcon = {
+            Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.Handyman, contentDescription = null, modifier = Modifier.size(20.dp))
+        },
+        trailingIcon = {
+            Icon(
+                Icons.Default.ArrowDropDown,
+                contentDescription = null,
+                modifier = Modifier.rotate(if (showHiddenToolsExpanded) 180f else 0f)
+            )
+        }
+    )
+    if (showHiddenToolsExpanded) {
+        hiddenToolbarTools.forEach { tool -> hiddenTool(tool, ::dismiss) }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.FileInfoRow(
+    onShowFileInfo: () -> Unit,
+) {
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+        text = { Text(stringResource(R.string.file_information)) },
+        onClick = { dismiss(); onShowFileInfo() },
+        leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(20.dp)) }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.VisualOptionsRow(
+    onShowVisualOptions: () -> Unit,
+) {
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+        text = { Text(stringResource(R.string.menu_visual_options)) },
+        onClick = { dismiss(); onShowVisualOptions() },
+        leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(20.dp)) }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.TapToTurnRow(
+    displayMode: DisplayMode,
+    tapToNavigateEnabled: Boolean,
+    onToggleTapToNavigate: () -> Unit,
+) {
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
+        title = stringResource(R.string.menu_tap_to_turn_pages),
+        icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.TouchApp,
+        checked = tapToNavigateEnabled,
+        enabled = displayMode == DisplayMode.PAGINATION,
+        onCheckedChange = { onToggleTapToNavigate() },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.PageTurnAnimRow(
+    displayMode: DisplayMode,
+    pageTurnAnimationEnabled: Boolean,
+    onTogglePageTurnAnimation: () -> Unit,
+) {
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
+        title = stringResource(R.string.menu_realistic_page_turns),
+        icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.PageTurn,
+        checked = pageTurnAnimationEnabled,
+        enabled = displayMode == DisplayMode.PAGINATION,
+        onCheckedChange = { onTogglePageTurnAnimation() },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.KeepScreenOnRow(
+    isKeepScreenOn: Boolean,
+    onToggleKeepScreenOn: () -> Unit,
+) {
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
+        title = stringResource(R.string.menu_keep_screen_on),
+        icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.KeepScreenOn,
+        checked = isKeepScreenOn,
+        onCheckedChange = { onToggleKeepScreenOn() },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.AutoScrollRow(
+    displayMode: DisplayMode,
+    isTtsSessionActive: Boolean,
+    onStartAutoScroll: () -> Unit,
+) {
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+        text = { Text(stringResource(R.string.menu_auto_scroll)) },
+        enabled = !isTtsSessionActive && displayMode == DisplayMode.VERTICAL_SCROLL,
+        onClick = { dismiss(); onStartAutoScroll() },
+        leadingIcon = {
+            Icon(painterResource(id = R.drawable.vertical_align_bottom), contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.BookmarkRow(
+    isBookmarked: Boolean,
+    onToggleBookmark: () -> Unit,
+) {
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+        text = { Text(if (isBookmarked) stringResource(R.string.menu_remove_bookmark) else stringResource(R.string.menu_bookmark_this_page)) },
+        onClick = { dismiss(); onToggleBookmark() },
+        leadingIcon = {
+            Icon(painterResource(id = R.drawable.bookmark), contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.PageManagementRow(
+    canDeletePage: Boolean,
+    onInsertPage: () -> Unit,
+    onDeletePage: () -> Unit,
+) {
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+        text = { Text(stringResource(R.string.menu_insert_blank_page)) },
+        onClick = { dismiss(); onInsertPage() },
+        leadingIcon = {
+            Icon(painterResource(id = R.drawable.draft), contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+    )
+    if (canDeletePage) {
+        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+            text = { Text(stringResource(R.string.menu_delete_page)) },
+            onClick = { dismiss(); onDeletePage() },
+            leadingIcon = {
+                Icon(painterResource(id = R.drawable.delete), contentDescription = null, modifier = Modifier.size(20.dp))
+            },
+            colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error)
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SharedReaderOverflowMenuState.ReflowRow(
+    isReflowingThisBook: Boolean,
+    hasReflowFile: Boolean,
+    isPdfDocumentLoaded: Boolean,
+    onReflowAction: () -> Unit,
+) {
+    io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
+        text = { Text(when { isReflowingThisBook -> stringResource(R.string.generating_text_view); hasReflowFile -> stringResource(R.string.action_open_text_view); else -> stringResource(R.string.action_generate_text_view) }) },
+        enabled = isPdfDocumentLoaded && !isReflowingThisBook,
+        onClick = { dismiss(); onReflowAction() },
+        leadingIcon = { Icon(painterResource(id = R.drawable.format_size), contentDescription = null, modifier = Modifier.size(20.dp)) }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun PdfToolbarMenu(
     hiddenTools: Set<String>,
     toolOrder: List<PdfReaderTool>,
@@ -957,7 +1139,6 @@ private fun PdfToolbarMenu(
 ) {
     Box {
         val overflowMenuState = io.github.fpqc.doxa.shared.ui.rememberSharedReaderOverflowMenuState()
-        var showHiddenToolsExpanded by overflowMenuState.hiddenToolsExpanded
         TooltipIconButton(
             text = stringResource(R.string.tooltip_more_options),
             description = stringResource(R.string.tooltip_more_options_desc),
@@ -980,125 +1161,24 @@ private fun PdfToolbarMenu(
                 ),
             ) { section ->
                 when (section) {
-                    PdfOverflowMenuSection.CUSTOMIZE_TOOLBAR -> {
-                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                            text = { Text(stringResource(R.string.title_customize_toolbar)) },
-                            onClick = { overflowMenuState.dismiss(); onShowCustomizeTools() },
-                            leadingIcon = { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.title_customize_toolbar), modifier = Modifier.size(20.dp)) }
-                        )
-                    }
-                    PdfOverflowMenuSection.HIDDEN_TOOLS -> {
-                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                            text = { Text(stringResource(R.string.toolbar_hidden_tools_menu)) },
-                            onClick = { showHiddenToolsExpanded = !showHiddenToolsExpanded },
-                            leadingIcon = {
-                                Icon(io.github.fpqc.doxa.shared.ui.SharedReaderIcons.Handyman, contentDescription = null, modifier = Modifier.size(20.dp))
-                            },
-                            trailingIcon = {
-                                Icon(
-                                    Icons.Default.ArrowDropDown,
-                                    contentDescription = null,
-                                    modifier = Modifier.rotate(if (showHiddenToolsExpanded) 180f else 0f)
-                                )
-                            }
-                        )
-                        if (showHiddenToolsExpanded) {
-                            hiddenToolbarTools.forEach { tool -> hiddenTool(tool, overflowMenuState::dismiss) }
-                        }
-                    }
-                    PdfOverflowMenuSection.FILE_INFO -> {
-                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                            text = { Text(stringResource(R.string.file_information)) },
-                            onClick = { overflowMenuState.dismiss(); onShowFileInfo() },
-                            leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                        )
-                    }
-                    PdfOverflowMenuSection.VISUAL_OPTIONS -> {
-                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                            text = { Text(stringResource(R.string.menu_visual_options)) },
-                            onClick = { overflowMenuState.dismiss(); onShowVisualOptions() },
-                            leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(20.dp)) }
-                        )
-                    }
+                    PdfOverflowMenuSection.CUSTOMIZE_TOOLBAR -> overflowMenuState.CustomizeToolbarRow(onShowCustomizeTools)
+                    PdfOverflowMenuSection.HIDDEN_TOOLS -> overflowMenuState.HiddenToolsRow(hiddenToolbarTools, hiddenTool)
+                    PdfOverflowMenuSection.FILE_INFO -> overflowMenuState.FileInfoRow(onShowFileInfo)
+                    PdfOverflowMenuSection.VISUAL_OPTIONS -> overflowMenuState.VisualOptionsRow(onShowVisualOptions)
                     PdfOverflowMenuSection.READING_MODE -> overflowMenuState.ReadingModeChoices(
                         displayMode, isRightToLeftPagination, isTtsSessionActive, onChangeDisplayMode,
                         onSetRightToLeftPagination,
                     )
-                    PdfOverflowMenuSection.TAP_TO_TURN -> {
-                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
-                            title = stringResource(R.string.menu_tap_to_turn_pages),
-                            icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.TouchApp,
-                            checked = tapToNavigateEnabled,
-                            enabled = displayMode == DisplayMode.PAGINATION,
-                            onCheckedChange = { onToggleTapToNavigate() },
-                        )
-                    }
-                    PdfOverflowMenuSection.PAGE_TURN_ANIM -> {
-                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
-                            title = stringResource(R.string.menu_realistic_page_turns),
-                            icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.PageTurn,
-                            checked = pageTurnAnimationEnabled,
-                            enabled = displayMode == DisplayMode.PAGINATION,
-                            onCheckedChange = { onTogglePageTurnAnimation() },
-                        )
-                    }
-                    PdfOverflowMenuSection.KEEP_SCREEN_ON -> {
-                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetSwitchRow(
-                            title = stringResource(R.string.menu_keep_screen_on),
-                            icon = io.github.fpqc.doxa.shared.ui.SharedReaderIcons.KeepScreenOn,
-                            checked = isKeepScreenOn,
-                            onCheckedChange = { onToggleKeepScreenOn() },
-                        )
-                    }
-                    PdfOverflowMenuSection.AUTO_SCROLL -> {
-                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                            text = { Text(stringResource(R.string.menu_auto_scroll)) },
-                            enabled = !isTtsSessionActive && displayMode == DisplayMode.VERTICAL_SCROLL,
-                            onClick = { overflowMenuState.dismiss(); onStartAutoScroll() },
-                            leadingIcon = {
-                                Icon(painterResource(id = R.drawable.vertical_align_bottom), contentDescription = null, modifier = Modifier.size(20.dp))
-                            }
-                        )
-                    }
+                    PdfOverflowMenuSection.TAP_TO_TURN -> overflowMenuState.TapToTurnRow(displayMode, tapToNavigateEnabled, onToggleTapToNavigate)
+                    PdfOverflowMenuSection.PAGE_TURN_ANIM -> overflowMenuState.PageTurnAnimRow(displayMode, pageTurnAnimationEnabled, onTogglePageTurnAnimation)
+                    PdfOverflowMenuSection.KEEP_SCREEN_ON -> overflowMenuState.KeepScreenOnRow(isKeepScreenOn, onToggleKeepScreenOn)
+                    PdfOverflowMenuSection.AUTO_SCROLL -> overflowMenuState.AutoScrollRow(displayMode, isTtsSessionActive, onStartAutoScroll)
                     PdfOverflowMenuSection.TTS_SETTINGS -> overflowMenuState.SpeechSettings(
                         hiddenTools, isTtsSessionActive, onShowTtsSettings, onShowTtsReplacements,
                     )
-                    PdfOverflowMenuSection.BOOKMARK -> {
-                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                            text = { Text(if (isBookmarked) stringResource(R.string.menu_remove_bookmark) else stringResource(R.string.menu_bookmark_this_page)) },
-                            onClick = { overflowMenuState.dismiss(); onToggleBookmark() },
-                            leadingIcon = {
-                                Icon(painterResource(id = R.drawable.bookmark), contentDescription = null, modifier = Modifier.size(20.dp))
-                            }
-                        )
-                    }
-                    PdfOverflowMenuSection.PAGE_MANAGEMENT -> {
-                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                            text = { Text(stringResource(R.string.menu_insert_blank_page)) },
-                            onClick = { overflowMenuState.dismiss(); onInsertPage() },
-                            leadingIcon = {
-                                Icon(painterResource(id = R.drawable.draft), contentDescription = null, modifier = Modifier.size(20.dp))
-                            }
-                        )
-                        if (canDeletePage) {
-                            io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                                text = { Text(stringResource(R.string.menu_delete_page)) },
-                                onClick = { overflowMenuState.dismiss(); onDeletePage() },
-                                leadingIcon = {
-                                    Icon(painterResource(id = R.drawable.delete), contentDescription = null, modifier = Modifier.size(20.dp))
-                                },
-                                colors = MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error)
-                            )
-                        }
-                    }
-                    PdfOverflowMenuSection.REFLOW -> {
-                        io.github.fpqc.doxa.shared.ui.SharedReaderToolSheetRowItem(
-                            text = { Text(when { isReflowingThisBook -> stringResource(R.string.generating_text_view); hasReflowFile -> stringResource(R.string.action_open_text_view); else -> stringResource(R.string.action_generate_text_view) }) },
-                            enabled = isPdfDocumentLoaded && !isReflowingThisBook,
-                            onClick = { overflowMenuState.dismiss(); onReflowAction() },
-                            leadingIcon = { Icon(painterResource(id = R.drawable.format_size), contentDescription = null, modifier = Modifier.size(20.dp)) }
-                        )
-                    }
+                    PdfOverflowMenuSection.BOOKMARK -> overflowMenuState.BookmarkRow(isBookmarked, onToggleBookmark)
+                    PdfOverflowMenuSection.PAGE_MANAGEMENT -> overflowMenuState.PageManagementRow(canDeletePage, onInsertPage, onDeletePage)
+                    PdfOverflowMenuSection.REFLOW -> overflowMenuState.ReflowRow(isReflowingThisBook, hasReflowFile, isPdfDocumentLoaded, onReflowAction)
                     PdfOverflowMenuSection.FILE_ACTIONS -> overflowMenuState.FileActions(
                         hiddenTools, effectiveFileType, canPrintDocument, onShare, onSaveCopy, onPrint,
                     )
