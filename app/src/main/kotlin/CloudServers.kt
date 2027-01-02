@@ -25,7 +25,7 @@ internal class CloudServers(private val app: Context, private val scope: Corouti
     private var session = SupervisorJob(scope.coroutineContext[Job])
     val selected get() = index.getString("active", "").orEmpty()
     val ids get() = setOf("") + index.getStringSet("servers", emptySet()).orEmpty()
-    fun context(id: String) = CloudServerContext(app, id)
+    private fun context(id: String): Context = if (id.isEmpty()) app else CloudServerContext(app, id)
     private fun open() = factory(context(selected), CoroutineScope(scope.coroutineContext + session))
         .also { it.servers = this }
     var current by mutableStateOf(open())
