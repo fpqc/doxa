@@ -352,7 +352,6 @@ private fun TextDockControls(
     val viewModel = surfaceState.viewModel
     val textBoxes = surfaceState.textBoxes
     val selectedTextBoxId by surfaceState.selectedTextBoxId
-    val displayPageRatios = surfaceState.displayPageRatios
     val highlighterPalette = surfaceState.highlighterPalette
     val penPalette = surfaceState.penPalette
     val annotationSettingsRepo = surfaceState.annotationSettingsRepo
@@ -365,37 +364,7 @@ private fun TextDockControls(
     val selection = remember(selectedTextBoxId, textBoxes, toolSettings.textStyle) {
         PdfTextDockSelection(textBoxes, selectedTextBoxId, toolSettings.textStyle)
     }
-    val effectiveStyle by remember(selection, displayPageRatios, boxMaxWidthFloat, currentDensity) {
-        derivedStateOf {
-            val box = selection.box
-            if (box != null) {
-                val pageRatio = displayPageRatios[box.pageIndex]
-                val estimatedPageHeightPx = if (pageRatio > 0) boxMaxWidthFloat / pageRatio else boxMaxWidthFloat
-
-                val fontSizePx = box.fontSize * estimatedPageHeightPx
-                val fontSizeSp = with(currentDensity) { fontSizePx.toSp() }
-
-                SpanStyle(
-                    color = box.color,
-                    background = box.backgroundColor,
-                    fontSize = fontSizeSp,
-                    fontWeight = if (box.isBold) FontWeight.Bold else FontWeight.Normal,
-                    fontStyle = if (box.isItalic) FontStyle.Italic else FontStyle.Normal,
-                    textDecoration = decorations(box.isUnderline, box.isStrikeThrough)
-                )
-            } else {
-                val defaults = toolSettings.textStyle
-                SpanStyle(
-                    color = Color(defaults.colorArgb),
-                    background = Color(defaults.backgroundColorArgb),
-                    fontSize = defaults.fontSize.sp,
-                    fontWeight = if (defaults.isBold) FontWeight.Bold else FontWeight.Normal,
-                    fontStyle = if (defaults.isItalic) FontStyle.Italic else FontStyle.Normal,
-                    textDecoration = decorations(defaults.isUnderline, defaults.isStrikeThrough)
-                )
-            }
-        }
-    }
+    val effectiveStyle = rememberDockStyle(selection, surfaceState, boxMaxWidthFloat)
     TextAnnotationDock(
         dragGestureModifier = textDockDragGesture,
         currentStyle = effectiveStyle,
@@ -408,50 +377,7 @@ private fun TextDockControls(
             annotationSettingsRepo.updateHighlighterPalette(newPalette)
         },
         onUpdateStyle = { newStyle ->
-            Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
-                "event=style_update target=text_box " +
-                    "selectedTextBoxId=${selectedTextBoxId ?: "none"} fontSize=${newStyle.fontSize.value} " +
-                    "bold=${newStyle.fontWeight == FontWeight.Bold} italic=${newStyle.fontStyle == FontStyle.Italic} " +
-                    "underline=${newStyle.textDecoration?.contains(TextDecoration.Underline) == true} " +
-                    "strike=${newStyle.textDecoration?.contains(TextDecoration.LineThrough) == true}"
-            )
-            val newConfig = TextStyleConfig(
-                colorArgb = newStyle.color.toArgb(),
-                backgroundColorArgb = newStyle.background.toArgb(),
-                fontSize = newStyle.fontSize.value,
-                isBold = newStyle.fontWeight == FontWeight.Bold,
-                isItalic = newStyle.fontStyle == FontStyle.Italic,
-                isUnderline = newStyle.textDecoration?.contains(TextDecoration.Underline) == true,
-                isStrikeThrough = newStyle.textDecoration?.contains(TextDecoration.LineThrough) == true,
-                fontPath = toolSettings.textStyle.fontPath,
-                fontName = toolSettings.textStyle.fontName
-            )
-            // Always persists the default (new boxes inherit it);
-            // additionally updates the selected box. Page rich text
-            // is retired, so there is no page-controller branch.
-            annotationSettingsRepo.updateTextStyle(newConfig)
-
-            if (selectedTextBoxId != null) {
-                val idx = textBoxes.indexOfFirst { it.id == selectedTextBoxId }
-                if (idx != -1) {
-                    val old = textBoxes[idx]
-                    val pageRatio = displayPageRatios[old.pageIndex]
-                    val estimatedPageHeightPx = if (pageRatio > 0) boxMaxWidthFloat / pageRatio else boxMaxWidthFloat
-
-                    val newFontSizePx = with(currentDensity) { newStyle.fontSize.toPx() }
-                    val newFontSizeNorm = if (estimatedPageHeightPx > 0) newFontSizePx / estimatedPageHeightPx else old.fontSize
-
-                    textBoxes[idx] = old.copy(identity = old.identity.afterEdit(),
-                        color = newStyle.color,
-                        backgroundColor = newStyle.background,
-                        fontSize = newFontSizeNorm,
-                        isBold = newStyle.fontWeight == FontWeight.Bold,
-                        isItalic = newStyle.fontStyle == FontStyle.Italic,
-                        isUnderline = newStyle.textDecoration?.contains(TextDecoration.Underline) == true,
-                        isStrikeThrough = newStyle.textDecoration?.contains(TextDecoration.LineThrough) == true
-                    )
-                }
-            }
+            surfaceState.applyDockStyle(newStyle, currentDensity, boxMaxWidthFloat)
         },
         onApplyToSelection = {},
         onPopupStateChange = { isVisible ->
@@ -462,22 +388,7 @@ private fun TextDockControls(
         customFonts = customFonts,
         onImportFont = viewModel::importFont,
         onFontSelected = { name, path ->
-            Timber.tag("PdfFontDebug").i("UI Action: Font Selected -> Name: $name, Path: $path")
-            Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
-                "event=style_font_update target=text_box " +
-                    "selectedTextBoxId=${selectedTextBoxId ?: "none"}"
-            )
-            val currentConfig = toolSettings.textStyle
-            val newConfig = currentConfig.copy(fontPath = path, fontName = name)
-            annotationSettingsRepo.updateTextStyle(newConfig)
-
-            if (selectedTextBoxId != null) {
-                val idx = textBoxes.indexOfFirst { it.id == selectedTextBoxId }
-                if (idx != -1) {
-                    val oldBox = textBoxes[idx]
-                    textBoxes[idx] = oldBox.copy(identity = oldBox.identity.afterEdit(), fontPath = path, fontName = name)
-                }
-            }
+            surfaceState.applyDockFont(name, path)
         },
         currentFontName = selection.fontName,
         popupsBelowBar = popupsBelowBar,
@@ -500,4 +411,121 @@ private fun TextDockControls(
         // Page editor retired: boxes are created by tapping the page.
         showInsertTextBox = false,
     )
+}
+
+@Composable
+private fun rememberDockStyle(
+    selection: PdfTextDockSelection,
+    surfaceState: PdfViewerSurfaceState,
+    boxMaxWidthFloat: Float,
+): SpanStyle {
+    val currentDensity = LocalDensity.current
+    val displayPageRatios = surfaceState.displayPageRatios
+    val effectiveStyle by remember(selection, displayPageRatios, boxMaxWidthFloat, currentDensity) {
+        derivedStateOf {
+            val box = selection.box
+            if (box != null) {
+                val estimatedPageHeightPx = displayPageRatios.dockPageHeight(box.pageIndex, boxMaxWidthFloat)
+
+                val fontSizePx = box.fontSize * estimatedPageHeightPx
+                val fontSizeSp = with(currentDensity) { fontSizePx.toSp() }
+
+                SpanStyle(
+                    color = box.color,
+                    background = box.backgroundColor,
+                    fontSize = fontSizeSp,
+                    fontWeight = if (box.isBold) FontWeight.Bold else FontWeight.Normal,
+                    fontStyle = if (box.isItalic) FontStyle.Italic else FontStyle.Normal,
+                    textDecoration = decorations(box.isUnderline, box.isStrikeThrough)
+                )
+            } else {
+                val defaults = surfaceState.toolSettings.textStyle
+                SpanStyle(
+                    color = Color(defaults.colorArgb),
+                    background = Color(defaults.backgroundColorArgb),
+                    fontSize = defaults.fontSize.sp,
+                    fontWeight = if (defaults.isBold) FontWeight.Bold else FontWeight.Normal,
+                    fontStyle = if (defaults.isItalic) FontStyle.Italic else FontStyle.Normal,
+                    textDecoration = decorations(defaults.isUnderline, defaults.isStrikeThrough)
+                )
+            }
+        }
+    }
+    return effectiveStyle
+}
+
+private fun PdfDisplayRatios.dockPageHeight(index: Int, width: Float): Float {
+    val ratio = this[index]
+    return if (ratio > 0) width / ratio else width
+}
+
+private fun PdfViewerSurfaceState.applyDockStyle(
+    newStyle: SpanStyle,
+    currentDensity: androidx.compose.ui.unit.Density,
+    boxMaxWidthFloat: Float,
+) {
+    val selectedTextBoxId by this.selectedTextBoxId
+    Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
+        "event=style_update target=text_box " +
+            "selectedTextBoxId=${selectedTextBoxId ?: "none"} fontSize=${newStyle.fontSize.value} " +
+            "bold=${newStyle.fontWeight == FontWeight.Bold} italic=${newStyle.fontStyle == FontStyle.Italic} " +
+            "underline=${newStyle.textDecoration?.contains(TextDecoration.Underline) == true} " +
+            "strike=${newStyle.textDecoration?.contains(TextDecoration.LineThrough) == true}"
+    )
+    val newConfig = TextStyleConfig(
+        colorArgb = newStyle.color.toArgb(),
+        backgroundColorArgb = newStyle.background.toArgb(),
+        fontSize = newStyle.fontSize.value,
+        isBold = newStyle.fontWeight == FontWeight.Bold,
+        isItalic = newStyle.fontStyle == FontStyle.Italic,
+        isUnderline = newStyle.textDecoration?.contains(TextDecoration.Underline) == true,
+        isStrikeThrough = newStyle.textDecoration?.contains(TextDecoration.LineThrough) == true,
+        fontPath = toolSettings.textStyle.fontPath,
+        fontName = toolSettings.textStyle.fontName
+    )
+    // Always persists the default (new boxes inherit it);
+    // additionally updates the selected box. Page rich text
+    // is retired, so there is no page-controller branch.
+    annotationSettingsRepo.updateTextStyle(newConfig)
+
+    if (selectedTextBoxId != null) {
+        val idx = textBoxes.indexOfFirst { it.id == selectedTextBoxId }
+        if (idx != -1) {
+            val old = textBoxes[idx]
+            val estimatedPageHeightPx = displayPageRatios.dockPageHeight(old.pageIndex, boxMaxWidthFloat)
+
+            val newFontSizePx = with(currentDensity) { newStyle.fontSize.toPx() }
+            val newFontSizeNorm = if (estimatedPageHeightPx > 0) newFontSizePx / estimatedPageHeightPx else old.fontSize
+
+            textBoxes[idx] = old.copy(identity = old.identity.afterEdit(),
+                color = newStyle.color,
+                backgroundColor = newStyle.background,
+                fontSize = newFontSizeNorm,
+                isBold = newStyle.fontWeight == FontWeight.Bold,
+                isItalic = newStyle.fontStyle == FontStyle.Italic,
+                isUnderline = newStyle.textDecoration?.contains(TextDecoration.Underline) == true,
+                isStrikeThrough = newStyle.textDecoration?.contains(TextDecoration.LineThrough) == true
+            )
+        }
+    }
+}
+
+private fun PdfViewerSurfaceState.applyDockFont(name: String, path: String?) {
+    val selectedTextBoxId by this.selectedTextBoxId
+    Timber.tag("PdfFontDebug").i("UI Action: Font Selected -> Name: $name, Path: $path")
+    Timber.tag(PDF_TEXT_BOX_INPUT_TRACE_TAG).d(
+        "event=style_font_update target=text_box " +
+            "selectedTextBoxId=${selectedTextBoxId ?: "none"}"
+    )
+    val currentConfig = toolSettings.textStyle
+    val newConfig = currentConfig.copy(fontPath = path, fontName = name)
+    annotationSettingsRepo.updateTextStyle(newConfig)
+
+    if (selectedTextBoxId != null) {
+        val idx = textBoxes.indexOfFirst { it.id == selectedTextBoxId }
+        if (idx != -1) {
+            val oldBox = textBoxes[idx]
+            textBoxes[idx] = oldBox.copy(identity = oldBox.identity.afterEdit(), fontPath = path, fontName = name)
+        }
+    }
 }
