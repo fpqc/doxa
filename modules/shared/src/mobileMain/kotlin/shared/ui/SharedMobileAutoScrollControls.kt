@@ -262,103 +262,19 @@ fun SharedMobileAutoScrollControls(
                 }
             } else {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ScrollSpeedModeMenu(labels, isLocalMode, onLocalModeChange)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            IconButton(
-                                onClick = {
-                                    // The sheet is modal and covers the page; scrolling on behind it is
-                                    // wasted work and can advance chapters the reader cannot see. Pause even
-                                    // during the post-chapter spinner: its timer would otherwise resume the
-                                    // scroll behind the sheet.
-                                    resumeAfterHelp = isPlaying
-                                    if (resumeAfterHelp) onPlayPause()
-                                    showHelp = true
-                                },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Info,
-                                    contentDescription = helpLabels.open,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription = labels.close,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
+                    ScrollControlHeader(labels, helpLabels, isLocalMode, onLocalModeChange, onClose, {
+                            resumeAfterHelp = isPlaying
+                            if (resumeAfterHelp) onPlayPause()
+                            showHelp = true
+                        })
 
                     Spacer(Modifier.height(8.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (onScrollToTop != null) {
-                            IconButton(onClick = onScrollToTop, modifier = Modifier.size(48.dp)) {
-                                Icon(
-                                    Icons.Default.ArrowUpward,
-                                    contentDescription = labels.scrollToTop,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        IconButton(onClick = onMusicianModeToggle, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                SharedReaderIcons.MusicNote,
-                                contentDescription =
-                                    if (isMusicianMode) labels.disableMusicianMode else labels.enableMusicianMode,
-                                modifier = Modifier.size(18.dp),
-                                tint = if (isMusicianMode) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
-                        IconButton(onClick = onInputModeToggle, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                Icons.Default.SwapHoriz,
-                                contentDescription = labels.swapControls,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(onClick = { onCollapseChange(true) }, modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                Icons.Default.ChevronRight,
-                                contentDescription = labels.collapse,
-                                modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    ScrollModeActions(labels, isMusicianMode, onScrollToTop, onMusicianModeToggle, onInputModeToggle, onCollapseChange)
 
                     Spacer(Modifier.height(16.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        AutoScrollPlayButton(false, labels, isPlaying, isTempPaused, onPlayPause)
-                        AutoScrollSpeedControls(
-                            labels, speed, minSpeed, maxSpeed, useSlider,
-                            onSpeedChange, onMinSpeedChange, onMaxSpeedChange,
-                        )
-                    }
+                    ScrollSpeedRow(labels, isPlaying, isTempPaused, speed, minSpeed, maxSpeed, useSlider, onPlayPause, onSpeedChange, onMinSpeedChange, onMaxSpeedChange)
                 }
             }
         }
@@ -374,6 +290,127 @@ fun SharedMobileAutoScrollControls(
                 resumeAfterHelp = false
                 if (shouldResumeAutoScroll(shouldResume, isPlaying)) onPlayPause()
             }
+        )
+    }
+}
+
+@Composable
+private fun ScrollControlHeader(
+    labels: SharedMobileAutoScrollLabels,
+    helpLabels: SharedMobileAutoScrollHelpLabels,
+    isLocalMode: Boolean,
+    onLocalModeChange: (Boolean) -> Unit,
+    onClose: () -> Unit,
+    openHelp: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ScrollSpeedModeMenu(labels, isLocalMode, onLocalModeChange)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            IconButton(
+                onClick = openHelp,
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    Icons.Default.Info,
+                    contentDescription = helpLabels.open,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = labels.close,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScrollModeActions(
+    labels: SharedMobileAutoScrollLabels,
+    isMusicianMode: Boolean,
+    onScrollToTop: (() -> Unit)?,
+    onMusicianModeToggle: () -> Unit,
+    onInputModeToggle: () -> Unit,
+    onCollapseChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onScrollToTop != null) {
+            IconButton(onClick = onScrollToTop, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.Default.ArrowUpward,
+                    contentDescription = labels.scrollToTop,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        IconButton(onClick = onMusicianModeToggle, modifier = Modifier.size(48.dp)) {
+            Icon(
+                SharedReaderIcons.MusicNote,
+                contentDescription =
+                    if (isMusicianMode) labels.disableMusicianMode else labels.enableMusicianMode,
+                modifier = Modifier.size(18.dp),
+                tint = if (isMusicianMode) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+        IconButton(onClick = onInputModeToggle, modifier = Modifier.size(48.dp)) {
+            Icon(
+                Icons.Default.SwapHoriz,
+                contentDescription = labels.swapControls,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        IconButton(onClick = { onCollapseChange(true) }, modifier = Modifier.size(48.dp)) {
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = labels.collapse,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun ScrollSpeedRow(
+    labels: SharedMobileAutoScrollLabels,
+    isPlaying: Boolean,
+    isTempPaused: Boolean,
+    speed: Float,
+    minSpeed: Float,
+    maxSpeed: Float,
+    useSlider: Boolean,
+    onPlayPause: () -> Unit,
+    onSpeedChange: (Float) -> Unit,
+    onMinSpeedChange: (Float) -> Unit,
+    onMaxSpeedChange: (Float) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        AutoScrollPlayButton(false, labels, isPlaying, isTempPaused, onPlayPause)
+        AutoScrollSpeedControls(
+            labels, speed, minSpeed, maxSpeed, useSlider,
+            onSpeedChange, onMinSpeedChange, onMaxSpeedChange,
         )
     }
 }
