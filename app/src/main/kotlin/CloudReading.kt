@@ -224,37 +224,90 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
         val baseline=desk.index
         val profile=reader.book(record.scope,saved.profile)
         profile.pull()
-        val merged=profile.history()
-        val pending=mutableListOf<LibraryEvent>()
-        val prior=merged.project(record.metadata)
-        require(prior.quarantined.isEmpty() && prior.pending.isEmpty())
+        val drafts = ReadingDrafts(record, profile, saved, key, reader)
         val writable=reader.canWriteReading
-        val writer=EventWriter(record.scope,device,writable)
-        var sequence=merged.facts.filter { it.device==device }.maxOfOrNull { it.sequence } ?: 0
-        val clock=EventClock(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
-            lastSane=prefs.getLong("clock",0))
         val dirty=desk.pref("dirty/$id")
         val ticket=prefs.getString(dirty,null)
-        val intents=prefs.all.filterKeys { it.startsWith(key) }
-        val consumed=mutableSetOf<String>()
-        fun draft(kind:String,payload:JsonObject,item:String=AnnotationIds.next(),created:Long?=null,
+        store.mirrorReadingProgressToRecentFiles(id)
+        val row=store.getFileByBookId(id)?.takeIf { it.isAvailable && owns(id,record) }
+        val snapshot=row?.takeIf { profile.annotationsAvailable }?.let { ReaderSnapshot.capture(desk,it) }
+        check(server === desk.manager.provider && reader.accessKey == access)
+        if (writable) {
+            drafts.applyIntents()
+            drafts.applyAnnotations(snapshot)
+        }
+        profile.queue(drafts.pending)
+        if(row!=null) position(record,row,opening && ticket==null,profile)
+        val checkpoint = drafts.checkpoint(snapshot, checkpointStore)
+        profile.deliver()
+        check(server===desk.manager.provider && reader.accessKey==access)
+        val projected=profile.history().project(record.metadata)
+        require(projected.quarantined.isEmpty() && projected.pending.isEmpty())
+        if (profile.metadataAvailable && !profile.metadataPending &&
+            baseline?.projected == true && baseline.books[record.scope.bookHash] == record) {
+            val hash = record.scope.bookHash
+            val fields = JsonObject(record.metadata + projected.metadata)
+            val cached = baseline.views[hash]?.metadata ?: record.metadata
+            if (fields != cached && server.cleanRevision() == baseline.revision) {
+            check(server === desk.manager.provider && reader.accessKey == access)
+                // Metadata has its own revision. Replace only the view we just reconciled.
+                desk.accept(baseline.copy(views = baseline.views + (hash to CatalogView(fields, false)),
+                    withoutSidecars = baseline.withoutSidecars - hash))
+            }
+        }
+        val changes=prefs.edit()
+        changes.putBoolean(key+"pendingMetadata",profile.metadataPending)
+        val fields=JsonObject(record.metadata+projected.metadata)
+        if(profile.metadataAvailable && !prefs.contains(key+"override") && !prefs.getBoolean(key+"privateMetadata",false)) {
+            changes.putString(key+"metadata",fields.toString())
+            if(row!=null && fields.isNotEmpty() && row.editable()!=fields.editable() && store.getFileByBookId(id)?.editable()==row.editable()) {
+                desk.original(row)
+                store.updateUserEditableMetadata(id,fields.editable())
+            }
+        }
+        if(!prefs.contains(key+"visibility") && !prefs.getBoolean(key+"private",false))
+            projected.hidden?.let { changes.putBoolean(key+"hidden",it) }
+        check(changes.commit())
+        if (profile.annotationsAvailable) {
+            conflicts=conflicts.filterNot { it.id==id }+projected.notes.values.filter { it.conflict }.map { NoteReview(id,it,access) }
+            if(snapshot!=null) snapshot.apply(desk,projected)
+        }
+        checkpointStore.write(checkpoint.copy(profile=profile.checkpoint(),consumed=emptyMap()))
+        profile.warning?.let {
+            desk.dirty(id)
+            warn(record.name.take(80) + " · " + it)
+            return
+        }
+        if(writable && ticket!=null && prefs.getString(dirty,null)==ticket) prefs.edit().remove(dirty).apply()
+    }
+
+    /** One pull owns one event sequence, its local intent snapshot and its receipts. */
+    private inner class ReadingDrafts(
+        private val record: EntryRecord,
+        private val profile: ProfileBook,
+        private val saved: SavedStream,
+        private val key: String,
+        private val reader: io.github.fpqc.doxa.cloudlibrary.v4.ProfileReader,
+    ) {
+        private val merged=profile.history()
+        val pending=mutableListOf<LibraryEvent>()
+        private val prior=merged.project(record.metadata)
+        init { require(prior.quarantined.isEmpty() && prior.pending.isEmpty()) }
+        private val writer=EventWriter(record.scope,device,reader.canWriteReading)
+        private var sequence=merged.facts.filter { it.device==device }.maxOfOrNull { it.sequence } ?: 0
+        private val clock=EventClock(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),
+            lastSane=prefs.getLong("clock",0))
+        private val intents=prefs.all.filterKeys { it.startsWith(key) }
+        private val consumed=mutableSetOf<String>()
+
+        private fun draft(kind:String,payload:JsonObject,item:String=AnnotationIds.next(),created:Long?=null,
                   event:String=AnnotationIds.next(),time:EventClock=clock) {
             val row=writer.draft(time,++sequence,kind,item,created,payload,event)
                 ?: throw SetupFailure(cloudText(R.string.cl_lib_device_time_looks_wrong_changes_are_saved_here))
             pending.add(row)
         }
-        store.mirrorReadingProgressToRecentFiles(id)
-        val row=store.getFileByBookId(id)?.takeIf { it.isAvailable && owns(id,record) }
-        val snapshot=row?.takeIf { profile.annotationsAvailable }?.let { ReaderSnapshot.capture(desk,it) }
-        // Only a changed local annotation
-        // needs the old baseline to determine which fields and notes it supersedes.
-        val previous by lazy(LazyThreadSafetyMode.NONE) {
-            try { reader.book(record.scope,saved.profile).history().project() }
-            catch (_: Exception) {
-                throw SetupFailure(cloudText(R.string.cl_lib_saved_annotation_history_is_damaged_local_edits_were))
-            }
-        }
-        if(writable) {
+
+        fun applyIntents() {
             if(clock.accepted()==null) throw SetupFailure(cloudText(R.string.cl_lib_device_time_looks_wrong_changes_are_saved_here))
             prefs.edit().putLong("clock",clock.deviceTime).apply()
             for((name,value) in intents) {
@@ -290,6 +343,17 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
                 }
                 consumed.add(name)
             }
+        }
+
+        fun applyAnnotations(snapshot: ReaderSnapshot?) {
+            // Only a changed local annotation
+            // needs the old baseline to determine which fields and notes it supersedes.
+            val previous by lazy(LazyThreadSafetyMode.NONE) {
+                try { reader.book(record.scope,saved.profile).history().project() }
+                catch (_: Exception) {
+                    throw SetupFailure(cloudText(R.string.cl_lib_saved_annotation_history_is_damaged_local_edits_were))
+                }
+            }
             val versions by lazy(LazyThreadSafetyMode.NONE) {
                 merged.facts.filter { it.kind == "note" }.associateBy { it.id }
             }
@@ -317,54 +381,16 @@ internal class CloudReading(private val desk:PrimaryLibrary) {
                 }
             }
         }
-        check(server===desk.manager.provider && reader.accessKey==access)
-        profile.queue(pending)
-        if(row!=null) position(record,row,opening && ticket==null,profile)
-        val checkpoint=saved.copy(
-            fingerprints=snapshot?.entries?.associate { it.data.identity.itemId to it.data.identity.eventId } ?: saved.fingerprints,
-            profile=profile.checkpoint(),consumed=consumed.associateWith { intents[it].toString() })
-        checkpointStore.write(checkpoint)
-        val editor=prefs.edit()
-        for(k in consumed) if(prefs.all[k]==intents[k]) editor.remove(k)
-        check(editor.commit())
-        profile.deliver()
-        check(server===desk.manager.provider && reader.accessKey==access)
-        val projected=profile.history().project(record.metadata)
-        require(projected.quarantined.isEmpty() && projected.pending.isEmpty())
-        if (profile.metadataAvailable && !profile.metadataPending &&
-            baseline?.projected == true && baseline.books[record.scope.bookHash] == record) {
-            val hash = record.scope.bookHash
-            val fields = JsonObject(record.metadata + projected.metadata)
-            val cached = baseline.views[hash]?.metadata ?: record.metadata
-            if (fields != cached && server.cleanRevision() == baseline.revision) {
-                // Metadata has its own revision. Replace only the view we just reconciled.
-                desk.accept(baseline.copy(views = baseline.views + (hash to CatalogView(fields, false)),
-                    withoutSidecars = baseline.withoutSidecars - hash))
-            }
+
+        fun checkpoint(snapshot: ReaderSnapshot?, checkpointStore: ReadingCheckpointFile): SavedStream {
+            val checkpoint=saved.copy(
+                fingerprints=snapshot?.entries?.associate { it.data.identity.itemId to it.data.identity.eventId } ?: saved.fingerprints,
+                profile=profile.checkpoint(),consumed=consumed.associateWith { intents[it].toString() })
+            checkpointStore.write(checkpoint)
+            val editor=prefs.edit()
+            for(k in consumed) if(prefs.all[k]==intents[k]) editor.remove(k)
+            check(editor.commit())
+            return checkpoint
         }
-        val changes=prefs.edit()
-        changes.putBoolean(key+"pendingMetadata",profile.metadataPending)
-        val fields=JsonObject(record.metadata+projected.metadata)
-        if(profile.metadataAvailable && !prefs.contains(key+"override") && !prefs.getBoolean(key+"privateMetadata",false)) {
-            changes.putString(key+"metadata",fields.toString())
-            if(row!=null && fields.isNotEmpty() && row.editable()!=fields.editable() && store.getFileByBookId(id)?.editable()==row.editable()) {
-                desk.original(row)
-                store.updateUserEditableMetadata(id,fields.editable())
-            }
-        }
-        if(!prefs.contains(key+"visibility") && !prefs.getBoolean(key+"private",false))
-            projected.hidden?.let { changes.putBoolean(key+"hidden",it) }
-        check(changes.commit())
-        if (profile.annotationsAvailable) {
-            conflicts=conflicts.filterNot { it.id==id }+projected.notes.values.filter { it.conflict }.map { NoteReview(id,it,access) }
-            if(snapshot!=null) snapshot.apply(desk,projected)
-        }
-        checkpointStore.write(checkpoint.copy(profile=profile.checkpoint(),consumed=emptyMap()))
-        profile.warning?.let {
-            desk.dirty(id)
-            warn(record.name.take(80) + " · " + it)
-            return
-        }
-        if(writable && ticket!=null && prefs.getString(dirty,null)==ticket) prefs.edit().remove(dirty).apply()
     }
 }
