@@ -136,15 +136,10 @@ fun UnifiedLibraryScreen(
     val downloadedBookIds = remember(catalog) { catalog?.downloadedIds().orEmpty() }
     if (sftp != null) SftpDialogs(sftp)
     val listening = rememberLibraryListening(viewModel, audiobookController)
-    val shelf = rememberSaveable { mutableStateOf<String?>(null) }
-    val tag = rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedShelfId by shelf
-    var selectedTagId by tag
     val section = UnifiedLibrarySection.fromPersisted(uiState.unifiedLibrarySection)
     val homeScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     val collection = rememberCollectionQuery()
     val dialogs = rememberLibraryDialogs()
-    val openTabs = rememberLibraryTabs(uiState)
     val canPullToSync = io.github.fpqc.doxa.shared.ui.canPullToSyncLibrary(
         cloudSyncEnabled = false,
         foldersWithLocalSyncEnabled = uiState.syncedFolders.map { it.localSyncEnabled },
@@ -156,8 +151,7 @@ fun UnifiedLibraryScreen(
     LaunchedEffect(uiState.rawLibraryFiles, marks.values) { marks.resumeReading(uiState.rawLibraryFiles) }
     val selectedItems = uiState.contextualActionItems.toList()
     val projection = collection.project(viewModel, uiState, section, marks, downloadedBookIds)
-    val path = rememberLibraryPath(viewModel, navController, uiState, section, collection, shelf, tag)
-    val focusManager = LocalFocusManager.current
+    val path = rememberLibraryPath(viewModel, navController, uiState, section, collection)
 
     // Material drawers are leading by default. Mirroring only the outer drawer
     // makes this account surface open from the right while the app content stays LTR.
@@ -194,115 +188,18 @@ fun UnifiedLibraryScreen(
                     },
                     reduceMotion = rememberReaderMotionPolicy().reduceMotion,
                     bottomBar = {
-                        LibraryBottomArea(miniPlayer = {
-                            listening.MiniPlayer(uiState)
-                        }) {
-                            if (selectedItems.isEmpty()) {
-                                LibraryBottomNavigation(
-                                    section = section,
-                                    onSelect = {
-                                        focusManager.clearFocus()
-                                        if (section != it && path.draft != null) viewModel.shelves.cancelAdding(path.draft)
-                                        viewModel.setUnifiedLibrarySection(it.persistedValue)
-                                    },
-                                    onAppearance = { appearance ->
-                                        when (appearance) {
-                                            io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.THEME ->
-                                                dialogs.showThemeSheet = true
-                                            io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.SETTINGS ->
-                                                navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.SETTINGS)
-                                            io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.FONTS ->
-                                                navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FONTS)
-                                            io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.AI ->
-                                                navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
-                                        }
-                                    },
-                                )
-                            } else {
-                                LibrarySelectionBar(
-                                    viewModel, uiState, selectedItems, selectedShelfId.takeIf { path.isViewingShelf },
-                                    originals, marks,
-                                    selectAll = {
-                                        val visible = when (section) {
-                                            UnifiedLibrarySection.LIBRARY -> projection.books
-                                            UnifiedLibrarySection.SHELVES -> uiState.visibleShelfBooks(selectedShelfId)
-                                            UnifiedLibrarySection.TAGS -> path.tagShelf?.directBooks.orEmpty()
-                                            else -> null
-                                        }
-                                        viewModel.selectAllLibraryFiles(visible)
-                                    },
-                                    showInfo = { dialogs.selectedBookForInfo = it },
-                                    export = { dialogs.showAnnotationExportFormatDialogFor = it },
-                                )
-                            }
-                        }
+                        LibraryBottomControls(viewModel, navController, uiState, selectedItems, section,
+                            dialogs, path, projection, listening, originals, marks)
                     },
                     topBar = {
-                        if (selectedItems.isNotEmpty()) {
-                            // The count and the way out stay up here; everything that acts on the
-                            // selection is within thumb reach at the bottom of the screen.
-                            io.github.fpqc.doxa.shared.ui.SharedSelectionTopBar(
-                                selectedCount = selectedItems.size,
-                                onClose = viewModel::clearContextualAction,
-                            )
-                        } else {
-                            UnifiedLibraryTopBar(
-                                section = section,
-                                selectedShelf = selectedShelfId?.takeIf { path.isViewingShelf }?.let { id -> uiState.shelves.find { it.id == id } },
-                                onBackFromShelf = path.navigateBack,
-                                titleOverride = if (section == UnifiedLibrarySection.TAGS) path.tagShelf?.name else null,
-                                uiState = uiState,
-                                onAccountClick = { scope.launch { accountDrawerState.open() } },
-                                searchQuery = if (section == UnifiedLibrarySection.LIBRARY) collection.query else null,
-                                onSearchQueryChange = { collection.query = it },
-                                searchInsideFiles = uiState.libraryState.searchInsideFiles,
-                                onSearchInsideFilesChange = viewModel::setSearchInsideFiles,
-                                openTabs = openTabs,
-                                onOpenTabSelected = viewModel::switchTab,
-                                onOpenTabClosed = viewModel::closeTabFromLibrary,
-                                onTabOrderCommitted = viewModel::reorderTabs,
-                                onCloseAllTabs = if (openTabs.size > 1) {
-                                    { dialogs.showCloseAllTabsDialog = true }
-                                } else {
-                                    null
-                                },
-                            )
+                        LibraryTopControls(viewModel, uiState, selectedItems, section, dialogs, path, collection) {
+                            scope.launch { accountDrawerState.open() }
                         }
                     },
                     sectionContent = { displayedSection, padding ->
                         sectionStates.SaveableStateProvider(displayedSection.name) {
-                            when (displayedSection) {
-                                UnifiedLibrarySection.HOME -> ReadingHome(
-                                    uiState = uiState,
-                                    state = homeScroll,
-                                    onLibrary = { viewModel.setUnifiedLibrarySection(UnifiedLibrarySection.LIBRARY.persistedValue) },
-                                    onBookClick = { viewModel.onRecentFileClicked(it) },
-                                    onBookLongClick = viewModel::onRecentItemLongPress,
-                                    modifier = Modifier.padding(padding),
-                                )
-                                UnifiedLibrarySection.LIBRARY -> collection.Content(projection, viewModel, uiState, padding, widthSizeClass)
-                                UnifiedLibrarySection.AUDIOBOOKS -> listening.Section(uiState, padding) {
-                                    dialogs.showAudiobookAddSheet = true
-                                }
-                                UnifiedLibrarySection.SHELVES -> LibraryShelfPanel(
-                                    viewModel, uiState, padding, widthSizeClass, path.draft, path.shelfBeingAddedTo,
-                                    selectedShelfId, { selectedShelfId = it }, path.navigateBack,
-                                )
-                                UnifiedLibrarySection.TAGS -> LibraryTags(viewModel, uiState, padding, path.tagShelf, widthSizeClass) { selectedTagId = it }
-                                UnifiedLibrarySection.FOLDERS -> UnifiedFoldersSection(
-                                    modifier = Modifier.padding(padding),
-                                    folders = uiState.syncedFolders,
-                                    allRecentFiles = uiState.rawLibraryFiles,
-                                    isLoading = uiState.isLoading,
-                                    onAddFolder = imports::folder,
-                                    onScan = viewModel.folders::scanSyncedFolder,
-                                    onSyncMetadata = viewModel.folders::syncFolderMetadata,
-                                    onToggleLocalSync = viewModel.folders::setFolderLocalSyncEnabled,
-                                    onEditFolderFilters = viewModel.folders::updateFolderFilters,
-                                    onRemove = viewModel.folders::removeSyncedFolder,
-                                )
-                                UnifiedLibrarySection.CATALOGS -> if (!BuildConfig.IS_OFFLINE) LibraryCatalogs(viewModel, uiState, padding)
-                            }
+                            LibraryDestination(viewModel, widthSizeClass, displayedSection, padding, uiState, dialogs,
+                                path, collection, projection, imports, listening, homeScroll)
                         }
                     },
                 )
@@ -318,6 +215,170 @@ fun UnifiedLibraryScreen(
     dialogs.Show(viewModel, uiState, imports, listening, audiobookController, listenTtsController)
 }
 
+@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun LibraryBottomControls(
+    viewModel: MainViewModel,
+    navController: NavHostController,
+    uiState: ReaderScreenState,
+    selectedItems: List<RecentFileItem>,
+    section: UnifiedLibrarySection,
+    dialogs: LibraryDialogs,
+    path: LibraryPath,
+    projection: LibraryProjection,
+    listening: LibraryListening,
+    originals: LibraryOriginalPicker,
+    marks: LibraryMarks,
+) {
+    val focusManager = LocalFocusManager.current
+    LibraryBottomArea(miniPlayer = {
+        listening.MiniPlayer(uiState)
+    }) {
+        if (selectedItems.isEmpty()) {
+            LibraryBottomNavigation(
+                section = section,
+                onSelect = {
+                    focusManager.clearFocus()
+                    if (section != it && path.draft != null) viewModel.shelves.cancelAdding(path.draft)
+                    viewModel.setUnifiedLibrarySection(it.persistedValue)
+                },
+                onAppearance = { appearance ->
+                    when (appearance) {
+                        io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.THEME ->
+                            dialogs.showThemeSheet = true
+                        io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.SETTINGS ->
+                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.SETTINGS)
+                        io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.FONTS ->
+                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.FONTS)
+                        io.github.fpqc.doxa.shared.ui.MobileUnifiedLibraryDrawerAppearance.AI ->
+                            navController.navigateIfReady(io.github.fpqc.doxa.shared.ui.SharedMobileAppDestination.AI_SETTINGS)
+                    }
+                },
+            )
+        } else {
+            LibrarySelectionBar(
+                viewModel, uiState, selectedItems, path.selectedShelfId.takeIf { path.isViewingShelf },
+                originals, marks,
+                selectAll = {
+                    val visible = when (section) {
+                        UnifiedLibrarySection.LIBRARY -> projection.books
+                        UnifiedLibrarySection.SHELVES -> uiState.visibleShelfBooks(path.selectedShelfId)
+                        UnifiedLibrarySection.TAGS -> path.tagShelf?.directBooks.orEmpty()
+                        else -> null
+                    }
+                    viewModel.selectAllLibraryFiles(visible)
+                },
+                showInfo = { dialogs.selectedBookForInfo = it },
+                export = { dialogs.showAnnotationExportFormatDialogFor = it },
+            )
+        }
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun LibraryTopControls(
+    viewModel: MainViewModel,
+    uiState: ReaderScreenState,
+    selectedItems: List<RecentFileItem>,
+    section: UnifiedLibrarySection,
+    dialogs: LibraryDialogs,
+    path: LibraryPath,
+    collection: CollectionQuery,
+    openDrawer: () -> Unit,
+) {
+    val openTabs = rememberLibraryTabs(uiState)
+    if (selectedItems.isNotEmpty()) {
+        // The count and the way out stay up here; everything that acts on the
+        // selection is within thumb reach at the bottom of the screen.
+        io.github.fpqc.doxa.shared.ui.SharedSelectionTopBar(
+            selectedCount = selectedItems.size,
+            onClose = viewModel::clearContextualAction,
+        )
+    } else {
+        UnifiedLibraryTopBar(
+            section = section,
+            selectedShelf = path.selectedShelfId?.takeIf { path.isViewingShelf }?.let { id -> uiState.shelves.find { it.id == id } },
+            onBackFromShelf = path.navigateBack,
+            titleOverride = if (section == UnifiedLibrarySection.TAGS) path.tagShelf?.name else null,
+            uiState = uiState,
+            onAccountClick = openDrawer,
+            searchQuery = if (section == UnifiedLibrarySection.LIBRARY) collection.query else null,
+            onSearchQueryChange = { collection.query = it },
+            searchInsideFiles = uiState.libraryState.searchInsideFiles,
+            onSearchInsideFilesChange = viewModel::setSearchInsideFiles,
+            openTabs = openTabs,
+            onOpenTabSelected = viewModel::switchTab,
+            onOpenTabClosed = viewModel::closeTabFromLibrary,
+            onTabOrderCommitted = viewModel::reorderTabs,
+            onCloseAllTabs = if (openTabs.size > 1) {
+                { dialogs.showCloseAllTabsDialog = true }
+            } else {
+                null
+            },
+        )
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@Composable
+private fun LibraryDestination(
+    viewModel: MainViewModel,
+    widthSizeClass: WindowWidthSizeClass,
+    displayedSection: UnifiedLibrarySection,
+    padding: androidx.compose.foundation.layout.PaddingValues,
+    uiState: ReaderScreenState,
+    dialogs: LibraryDialogs,
+    path: LibraryPath,
+    collection: CollectionQuery,
+    projection: LibraryProjection,
+    imports: LibraryImportPickers,
+    listening: LibraryListening,
+    homeScroll: androidx.compose.foundation.lazy.LazyListState,
+) {
+    when (displayedSection) {
+        UnifiedLibrarySection.HOME -> ReadingHome(
+            uiState = uiState,
+            state = homeScroll,
+            onLibrary = { viewModel.setUnifiedLibrarySection(UnifiedLibrarySection.LIBRARY.persistedValue) },
+            onBookClick = { viewModel.onRecentFileClicked(it) },
+            onBookLongClick = viewModel::onRecentItemLongPress,
+            modifier = Modifier.padding(padding),
+        )
+        UnifiedLibrarySection.LIBRARY -> collection.Content(projection, viewModel, uiState, padding, widthSizeClass)
+        UnifiedLibrarySection.AUDIOBOOKS -> listening.Section(uiState, padding) {
+            dialogs.showAudiobookAddSheet = true
+        }
+        UnifiedLibrarySection.SHELVES -> LibraryShelfPanel(
+            viewModel, uiState, padding, widthSizeClass, path.draft, path.shelfBeingAddedTo,
+            path.selectedShelfId, { path.selectedShelfId = it }, path.navigateBack,
+        )
+        UnifiedLibrarySection.TAGS -> LibraryTags(viewModel, uiState, padding, path.tagShelf, widthSizeClass) { path.selectedTagId = it }
+        UnifiedLibrarySection.FOLDERS -> UnifiedFoldersSection(
+            modifier = Modifier.padding(padding),
+            folders = uiState.syncedFolders,
+            allRecentFiles = uiState.rawLibraryFiles,
+            isLoading = uiState.isLoading,
+            onAddFolder = imports::folder,
+            onScan = viewModel.folders::scanSyncedFolder,
+            onSyncMetadata = viewModel.folders::syncFolderMetadata,
+            onToggleLocalSync = viewModel.folders::setFolderLocalSyncEnabled,
+            onEditFolderFilters = viewModel.folders::updateFolderFilters,
+            onRemove = viewModel.folders::removeSyncedFolder,
+        )
+        UnifiedLibrarySection.CATALOGS -> if (!BuildConfig.IS_OFFLINE) LibraryCatalogs(viewModel, uiState, padding)
+    }
+}
+
 @Composable
 private fun rememberLibraryTabs(uiState: ReaderScreenState) = remember(
     uiState.textOpenTabs,
@@ -329,12 +390,17 @@ private fun rememberLibraryTabs(uiState: ReaderScreenState) = remember(
 }
 
 private class LibraryPath(
+    shelf: androidx.compose.runtime.MutableState<String?>,
+    tag: androidx.compose.runtime.MutableState<String?>,
     val isViewingShelf: Boolean,
     val tagShelf: Shelf?,
     val draft: LibraryShelves.AddDraft?,
     val shelfBeingAddedTo: Shelf?,
     val navigateBack: () -> Unit,
-)
+) {
+    var selectedShelfId by shelf
+    var selectedTagId by tag
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -344,9 +410,9 @@ private fun rememberLibraryPath(
     uiState: ReaderScreenState,
     section: UnifiedLibrarySection,
     collection: CollectionQuery,
-    shelf: androidx.compose.runtime.MutableState<String?>,
-    tag: androidx.compose.runtime.MutableState<String?>,
 ): LibraryPath {
+    val shelf = rememberSaveable { mutableStateOf<String?>(null) }
+    val tag = rememberSaveable { mutableStateOf<String?>(null) }
     var selectedShelfId by shelf
     var selectedTagId by tag
     // Selection actions are shelf-scoped while a shelf is open in the Shelves section: delete
@@ -405,7 +471,7 @@ private fun rememberLibraryPath(
             LibraryBackAction.NONE -> Unit
         }
     }
-    return LibraryPath(isViewingShelf, if (inTagDetail) tagShelf else null, draft, shelfBeingAddedTo, navigateBack)
+    return LibraryPath(shelf, tag, isViewingShelf, if (inTagDetail) tagShelf else null, draft, shelfBeingAddedTo, navigateBack)
 }
 
 private class LibraryDialogs(
@@ -764,28 +830,86 @@ private fun LibrarySelectionBar(
     export: (RecentFileItem) -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val sftp = viewModel.sftp
+    val removal = selectionRemoval(viewModel, uiState, selectedItems, selectedShelfId)
+    val selectedIds = selectedItems.mapTo(linkedSetOf()) { it.bookId }
+    val shareOriginal = rememberOriginalShare(viewModel)
+    val copyBook = selectedItems.singleOrNull()
+    val canCopy = remember(context, copyBook) { copyBook != null && PropertySource(context, copyBook).eligible }
+    var transfer by remember(copyBook) { mutableStateOf<PropertySource?>(null) }
+    transfer?.let { source ->
+        CopyLibraryProperties(source, uiState.rawLibraryFiles, uiState.shelves) { transfer = null }
+    }
+    LibrarySelectionSheet(
+        selected = selectedItems,
+        onTransferred = viewModel::clearContextualAction,
+        onRemoveDownloads = removal.removeDownloads,
+        shelves = uiState.shelves,
+        marks = marks.values,
+        onCopy = if (canCopy && copyBook != null) {
+            {
+                transfer = uiState.rawLibraryFiles.find { it.bookId == copyBook.bookId }
+                    ?.let { PropertySource(context, it) }?.takeIf { it.eligible }
+            }
+        } else null,
+        onFinish = { items, finished ->
+            marks.mark(items, finished)
+            viewModel.clearContextualAction()
+        },
+        inShelf = selectedShelfId != null,
+        onCreateShelf = {
+            viewModel.shelves.showCreateShelfDialogForSelectedBooks(selectedIds)
+        },
+        onShelf = { id ->
+            viewModel.shelves.addSelectedBooksToShelves(setOf(id), selectedIds)
+        },
+        onSelectAll = selectAll,
+        onPin = { viewModel.togglePinForContextualItems(isHome = false) },
+        onAddToShelf = { viewModel.shelves.openAddSelectedToShelf(selectedIds) },
+        onTag = { viewModel.openTagSelection(selectedIds) },
+        onInfo = selectedItems.singleOrNull()?.let { item ->
+            {
+                showInfo(item)
+            }
+        },
+        onSave = selectedItems.singleOrNull()
+            ?.takeIf { it.canExportOriginalFile() || sftp?.client?.record(it.bookId) != null }
+            ?.let { item ->
+                {
+                    originals.start(item, sftp?.client?.record(item.bookId)?.scope)
+                }
+            },
+        onShare = selectedItems.singleOrNull()
+            ?.takeIf { it.canExportOriginalFile() }
+            ?.let { item -> { shareOriginal(item) } },
+        onExportAnnotations = selectedItems.singleOrNull()
+            ?.let { item -> { export(item) } },
+        // Inside a shelf, "delete" means remove from that shelf; on the
+        // library surface it stays a destructive permanent delete.
+        onDelete = removal.delete,
+    )
+}
+
+private class SelectionRemoval(
+    val delete: () -> Unit,
+    val removeDownloads: ((List<RecentFileItem>) -> Unit)?,
+)
+
+@Composable
+private fun selectionRemoval(
+    viewModel: MainViewModel,
+    uiState: ReaderScreenState,
+    selectedItems: List<RecentFileItem>,
+    selectedShelfId: String?,
+): SelectionRemoval {
     val sftp = viewModel.sftp
     val catalog = sftp?.catalog?.collectAsStateWithLifecycle()?.value
     val cloudLibraryDemo = checkNotNull(LocalCloudLibraryDemo.current)
-    val downloadedBookIds = LocalDownloadedIds.current
     val isViewingShelf = selectedShelfId != null
     val selection = selectedItems.map { it.bookId }
     // A confirmation belongs to the exact selection and library the reader reviewed.
-    var showPermanentDeleteConfirmation by remember(selection, catalog?.libraryId) { mutableStateOf(false) }
+    var showPermanentDeleteConfirmation by remember(selection, selectedShelfId, catalog?.libraryId) { mutableStateOf(false) }
     var showRemoveSelectedFromShelfConfirmation by remember(selection, selectedShelfId) { mutableStateOf(false) }
-    fun shareOriginal(item: RecentFileItem) {
-        val sourceUri = item.uriString?.toUri() ?: return
-        if (!item.canExportOriginalFile()) return
-        scope.launch {
-            viewModel.shareOriginalFile(
-                activityContext = context,
-                sourceUri = sourceUri,
-                fileType = item.type,
-                filename = item.suggestedOriginalFileName()
-            )
-        }
-    }
     val cloudActions = sftp?.takeIf {
         !cloudLibraryDemo.enabled && it.canRemove(selectedItems)
     }
@@ -812,71 +936,8 @@ private fun LibrarySelectionBar(
             }
         } else LaunchedEffect(Unit) { pendingDownloads = null }
     }
-    val copyBook = selectedItems.singleOrNull()
-    val canCopy = remember(context, copyBook) { copyBook != null && PropertySource(context, copyBook).eligible }
-    var transfer by remember(copyBook) { mutableStateOf<PropertySource?>(null) }
-    transfer?.let { source ->
-        CopyLibraryProperties(source, uiState.rawLibraryFiles, uiState.shelves) { transfer = null }
-    }
-    LibrarySelectionSheet(
-        selected = selectedItems,
-        onTransferred = viewModel::clearContextualAction,
-        onRemoveDownloads = cloudActions?.let { { group -> removeCloudBooks(group, false) } },
-        shelves = uiState.shelves,
-        marks = marks.values,
-        onCopy = if (canCopy && copyBook != null) {
-            {
-                transfer = uiState.rawLibraryFiles.find { it.bookId == copyBook.bookId }
-                    ?.let { PropertySource(context, it) }?.takeIf { it.eligible }
-            }
-        } else null,
-        onFinish = { items, finished ->
-            marks.mark(items, finished)
-            viewModel.clearContextualAction()
-        },
-        inShelf = isViewingShelf,
-        onCreateShelf = {
-            viewModel.shelves.showCreateShelfDialogForSelectedBooks(selectedItems.map { it.bookId }.toSet())
-        },
-        onShelf = { id ->
-            viewModel.shelves.addSelectedBooksToShelves(setOf(id), selectedItems.map { it.bookId }.toSet())
-        },
-        onSelectAll = selectAll,
-        onPin = { viewModel.togglePinForContextualItems(isHome = false) },
-        onAddToShelf = { viewModel.shelves.openAddSelectedToShelf(selectedItems.map { it.bookId }.toSet()) },
-        onTag = { viewModel.openTagSelection(selectedItems.map { it.bookId }.toSet()) },
-        onInfo = selectedItems.singleOrNull()?.let { item ->
-            {
-                showInfo(item)
-            }
-        },
-        onSave = selectedItems.singleOrNull()
-            ?.takeIf { it.canExportOriginalFile() || sftp?.client?.record(it.bookId) != null }
-            ?.let { item ->
-                {
-                    originals.start(item, sftp?.client?.record(item.bookId)?.scope)
-                }
-            },
-        onShare = selectedItems.singleOrNull()
-            ?.takeIf { it.canExportOriginalFile() }
-            ?.let { item -> { shareOriginal(item) } },
-        onExportAnnotations = selectedItems.singleOrNull()
-            ?.let { item -> { export(item) } },
-        // Inside a shelf, "delete" means remove from that shelf; on the
-        // library surface it stays a destructive permanent delete.
-        onDelete = {
-            when {
-                isViewingShelf -> showRemoveSelectedFromShelfConfirmation = true
-                cloudActions != null -> removeCloudBooks(selectedItems, true)
-                sftp != null && !cloudLibraryDemo.enabled &&
-                    selectedItems.any { it.bookId in catalog?.books.orEmpty() } &&
-                    selectedItems.any { it.bookId !in catalog?.books.orEmpty() } ->
-                    sftp.message = cloudText(R.string.cl_lib_delete_mixed)
-                else -> showPermanentDeleteConfirmation = true
-            }
-        },
-    )
     if (showPermanentDeleteConfirmation) {
+        val downloadedBookIds = LocalDownloadedIds.current
         LibraryDeletionWarning(
             books = selectedItems,
             cloudHost = cloudActions?.catalog?.value?.destination?.host,
@@ -891,17 +952,63 @@ private fun LibrarySelectionBar(
         )
     }
     if (showRemoveSelectedFromShelfConfirmation) {
-        val shelf = selectedShelfId?.let { id -> uiState.shelves.find { it.id == id } }
-        ShelfRemoveSelectedDialog(
-            count = selectedItems.size,
-            shelfName = shelf?.name ?: "",
-            onConfirm = {
-                viewModel.shelves.removeContextualItemsFromShelf()
-                showRemoveSelectedFromShelfConfirmation = false
-            },
-            onDismiss = { showRemoveSelectedFromShelfConfirmation = false }
-        )
+        ConfirmShelfRemoval(viewModel, uiState, selectedItems.size, selectedShelfId) {
+            showRemoveSelectedFromShelfConfirmation = false
+        }
     }
+    return SelectionRemoval(
+        delete = {
+            when {
+                isViewingShelf -> showRemoveSelectedFromShelfConfirmation = true
+                cloudActions != null -> removeCloudBooks(selectedItems, true)
+                sftp != null && !cloudLibraryDemo.enabled &&
+                    selectedItems.any { it.bookId in catalog?.books.orEmpty() } &&
+                    selectedItems.any { it.bookId !in catalog?.books.orEmpty() } ->
+                    sftp.message = cloudText(R.string.cl_lib_delete_mixed)
+                else -> showPermanentDeleteConfirmation = true
+            }
+        },
+        removeDownloads = cloudActions?.let { { group -> removeCloudBooks(group, false) } },
+    )
+}
+
+@Composable
+private fun rememberOriginalShare(viewModel: MainViewModel): (RecentFileItem) -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    fun shareOriginal(item: RecentFileItem) {
+        val sourceUri = item.uriString?.toUri() ?: return
+        if (!item.canExportOriginalFile()) return
+        scope.launch {
+            viewModel.shareOriginalFile(
+                activityContext = context,
+                sourceUri = sourceUri,
+                fileType = item.type,
+                filename = item.suggestedOriginalFileName()
+            )
+        }
+    }
+    return ::shareOriginal
+}
+
+@Composable
+private fun ConfirmShelfRemoval(
+    viewModel: MainViewModel,
+    uiState: ReaderScreenState,
+    count: Int,
+    selectedShelfId: String?,
+    dismiss: () -> Unit,
+) {
+    val shelf = selectedShelfId?.let { id -> uiState.shelves.find { it.id == id } }
+    ShelfRemoveSelectedDialog(
+        count = count,
+        shelfName = shelf?.name ?: "",
+        onConfirm = {
+            viewModel.shelves.removeContextualItemsFromShelf()
+            dismiss()
+        },
+        onDismiss = dismiss
+    )
 }
 
 @Composable
