@@ -84,63 +84,21 @@ internal fun BoxScope.VerticalScrollbar(
     density: Density,
     scope: CoroutineScope,
 ) = with(camera) {
-    var isDraggingScrollbar by remember { mutableStateOf(false) }
-    var scrollbarVisible by remember { mutableStateOf(false) }
-    var lastScrollInteraction by remember { mutableLongStateOf(0L) }
-
-    LaunchedEffect(Unit) {
-        var previousValue = cameraPanY
-        snapshotFlow { cameraPanY }.collect { newValue ->
-            if (abs(newValue - previousValue) > 1f) {
-                lastScrollInteraction = System.currentTimeMillis()
-            }
-            previousValue = newValue
-        }
-    }
-
-    LaunchedEffect(lastScrollInteraction, isDraggingScrollbar) {
-        if (isDraggingScrollbar) {
-            scrollbarVisible = true
-        } else {
-            if (lastScrollInteraction > 0L) {
-                scrollbarVisible = true
-                delay(5000)
-                scrollbarVisible = false
-            }
-        }
-    }
-
-    val scrollbarAlpha by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (scrollbarVisible) 1f else 0f,
-        animationSpec = tween(durationMillis = 300),
-        label = "scrollbarAlpha"
-    )
-    val safeCurrentPage = if (totalPages > 0) state.currentPage.coerceIn(0, totalPages - 1) else 0
-
-    val samsungBlue = Color(0xFF4285F4)
-    val samsungBlueDark = Color(0xFF1976D2)
-    val activeThemeColor = if (isDarkMode) samsungBlueDark else samsungBlue
+    val activity = remember(camera) { ScrollbarActivity() }
+    val scrollbarAlpha = activity.alpha(camera)
+    val isDraggingScrollbar = activity.dragging
+    val activeThemeColor = if (isDarkMode) Color(0xFF1976D2) else Color(0xFF4285F4)
     val scrollbarIdleColor = if (isDarkMode) Color.Gray else Color.DarkGray
-
     val barColor by animateColorAsState(
         targetValue = if (isDraggingScrollbar) activeThemeColor else scrollbarIdleColor,
         label = "barColor"
     )
 
-    val scrollbarIdleWidth = 4.dp
-    val scrollbarActiveWidth = 8.dp
-    val barWidth by animateDpAsState(
-        targetValue = if (isDraggingScrollbar) scrollbarActiveWidth
-        else scrollbarIdleWidth, label = "barWidth"
-    )
-
-    val scrollbarIdleHeight = 40.dp
+    val barWidth by animateDpAsState(if (isDraggingScrollbar) 8.dp else 4.dp, label = "barWidth")
     val scrollbarActiveHeight = 60.dp
     val barHeight by animateDpAsState(
-        targetValue = if (isDraggingScrollbar) scrollbarActiveHeight
-        else scrollbarIdleHeight, label = "barHeight"
+        if (isDraggingScrollbar) scrollbarActiveHeight else 40.dp, label = "barHeight",
     )
-
     val barCornerRadius = 100.dp
 
     var scrollbarTrackHeight by remember { mutableFloatStateOf(0f) }
@@ -185,127 +143,36 @@ internal fun BoxScope.VerticalScrollbar(
             .padding(end = 4.dp)
             .alpha(scrollbarAlpha)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AnimatedVisibility(
-                    visible = isDraggingScrollbar && totalPages > 0,
-                    enter = fadeIn() + androidx.compose.animation.slideInHorizontally {
-                        it / 2
-                    },
-                    exit = fadeOut() + androidx.compose.animation.slideOutHorizontally {
-                        it / 2
-                    }) {
-                    Surface(
-                        shape = androidx.compose.foundation.shape.CircleShape,
-                        color = activeThemeColor,
-                        shadowElevation = 4.dp,
-                        modifier = Modifier.padding(end = 12.dp)
-                    ) {
-                        Text(
-                            text = "${safeCurrentPage + 1}/$totalPages",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 16.sp, fontWeight = FontWeight.Bold
-                            ),
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-                    }
-                }
-
+                ScrollbarPage(state, totalPages, isDraggingScrollbar, activeThemeColor)
                 Box(
                     contentAlignment = Alignment.CenterEnd,
                     modifier = Modifier
                         .height(barHeight)
                         .width(48.dp)
-                        .onGloballyPositioned {}
-                        .pointerInput(
-                            scrollbarTrackHeight, totalDocHeight, screenHeight, fullPagePositions
-                        ) {
+                        .pointerInput(camera, scrollbarTrackHeight, totalDocHeight, screenHeight, fullPagePositions) {
+                            val thumb = scrollbarActiveHeight.toPx()
                             awaitEachGesture {
-                                val down = awaitFirstDown(
-                                    requireUnconsumed = false
-                                )
-
+                                val down = awaitFirstDown(requireUnconsumed = false)
                                 try {
                                     takeOverFling()
-                                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                        panYAnimatable.stop()
-                                    }
-                                    isDraggingScrollbar = true
+                                    scope.launch(start = CoroutineStart.UNDISPATCHED) { panYAnimatable.stop() }
+                                    activity.dragging = true
                                     isInteracting = true
-                                    lastScrollInteraction = System.currentTimeMillis()
+                                    activity.touch()
                                     down.consume()
-
                                     while (true) {
-                                        val event = awaitPointerEvent()
-                                        val change = event.changes.firstOrNull {
-                                            it.id == down.id
-                                        }
-
-                                        if (change == null || !change.pressed) {
-                                            break
-                                        }
-
-                                        val deltaY =
-                                            change.position.y - change.previousPosition.y
-
-                                        if (deltaY != 0f) {
-                                            change.consume()
-
-                                            val currentZoom = cameraZoom
-                                            val zoomedDocHeight = totalDocHeight * currentZoom
-
-                                            // Re-calculate bounds exactly as
-                                            // the main logic does
-                                            val maxS = headerHeightPx
-                                            val minS =
-                                                (screenHeight - footerHeightPx - zoomedDocHeight).coerceAtMost(
-                                                    maxS
-                                                )
-
-                                            // Calculate total scrollable track
-                                            // space
-                                            val trackH =
-                                                if (scrollbarTrackHeight > 0f) scrollbarTrackHeight
-                                                else (screenHeight - headerHeightPx - footerHeightPx)
-                                            val thumbH = scrollbarActiveHeight.toPx()
-                                            val trackSpace = (trackH - thumbH).coerceAtLeast(1f)
-
-                                            // Calculate raw delta
-                                            val dragFraction = deltaY / trackSpace
-                                            val totalRange = maxS - minS // This is
-                                            // negative,
-                                            // e.g. -5000
-                                            val scrollDelta = dragFraction * abs(totalRange)
-
-                                            // Apply delta
-                                            val rawTargetPanY =
-                                                (cameraPanY - scrollDelta)
-
-                                            // FORCE CLAMP: Ensure we never set
-                                            // a value outside bounds
-                                            // This prevents the "Gap" where the
-                                            // scrollbar pushes past the footer
-                                            val clampedTargetPanY = rawTargetPanY.coerceIn(
-                                                minS, maxS
-                                            )
-
-                                            cameraEpoch = nextPdfVerticalCameraEpoch(cameraEpoch)
-                                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                                                panYAnimatable.stop()
-                                                panYAnimatable.snapTo(clampedTargetPanY)
-                                            }
-                                            commitRenderedCamera(
-                                                cameraZoom,
-                                                cameraPanX,
-                                                clampedTargetPanY,
-                                            )
-
-                                            lastScrollInteraction = System.currentTimeMillis()
-                                        }
+                                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                        if (!change.pressed) break
+                                        val delta = change.position.y - change.previousPosition.y
+                                        if (delta == 0f) continue
+                                        change.consume()
+                                        dragThumb(delta, scrollbarTrackHeight, thumb, scope)
+                                        activity.touch()
                                     }
                                 } finally {
-                                    isDraggingScrollbar = false
+                                    activity.dragging = false
                                     isInteracting = false
-                                    lastScrollInteraction = System.currentTimeMillis()
+                                    activity.touch()
                                 }
                             }
                         }) {
@@ -319,5 +186,81 @@ internal fun BoxScope.VerticalScrollbar(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.ScrollbarPage(
+    state: VerticalPdfReaderState, totalPages: Int, isDraggingScrollbar: Boolean, activeThemeColor: Color,
+) {
+    val safeCurrentPage = if (totalPages > 0) state.currentPage.coerceIn(0, totalPages - 1) else 0
+    AnimatedVisibility(
+        visible = isDraggingScrollbar && totalPages > 0,
+        enter = fadeIn() + androidx.compose.animation.slideInHorizontally {
+            it / 2
+        },
+        exit = fadeOut() + androidx.compose.animation.slideOutHorizontally {
+            it / 2
+        }) {
+        Surface(
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = activeThemeColor,
+            shadowElevation = 4.dp,
+            modifier = Modifier.padding(end = 12.dp)
+        ) {
+            Text(
+                text = "${safeCurrentPage + 1}/$totalPages",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold
+                ),
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+    }
+}
+
+private fun PdfVerticalCamera.dragThumb(delta: Float, trackHeight: Float, thumb: Float, scope: CoroutineScope) {
+    val maximum = headerHeightPx
+    val minimum = (screenHeight - footerHeightPx - totalDocHeight * cameraZoom).coerceAtMost(maximum)
+    val track = if (trackHeight > 0f) trackHeight else screenHeight - headerHeightPx - footerHeightPx
+    val fraction = delta / (track - thumb).coerceAtLeast(1f)
+    val clampedTargetPanY = (cameraPanY - fraction * (maximum - minimum)).coerceIn(minimum, maximum)
+    cameraEpoch = nextPdfVerticalCameraEpoch(cameraEpoch)
+    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        panYAnimatable.stop()
+        panYAnimatable.snapTo(clampedTargetPanY)
+    }
+    commitRenderedCamera(cameraZoom, cameraPanX, clampedTargetPanY)
+}
+
+private class ScrollbarActivity {
+    var dragging by mutableStateOf(false)
+    private var lastTouch by mutableLongStateOf(0L)
+
+    fun touch() { lastTouch = android.os.SystemClock.elapsedRealtime() }
+
+    @Composable
+    fun alpha(camera: PdfVerticalCamera): Float {
+        var visible by remember(this) { mutableStateOf(false) }
+        LaunchedEffect(camera) {
+            var previous = camera.cameraPanY
+            snapshotFlow { camera.cameraPanY }.collect { current ->
+                if (abs(current - previous) > 1f) touch()
+                previous = current
+            }
+        }
+        LaunchedEffect(this, lastTouch, dragging) {
+            if (dragging || lastTouch > 0L) visible = true
+            if (!dragging && lastTouch > 0L) {
+                delay(5000)
+                visible = false
+            }
+        }
+        return androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (visible) 1f else 0f,
+            animationSpec = tween(durationMillis = 300),
+            label = "scrollbarAlpha",
+        ).value
     }
 }
