@@ -345,12 +345,7 @@ object LocalFolderSyncEngine {
         scanStatus: LocalFolderScanStatus = LocalFolderScanStatus.COMPLETE
     ): LocalFolderSyncResult {
         if (!folder.localSyncEnabled) {
-            return LocalFolderSyncResult(
-                state = state,
-                idMigrations = emptyMap(),
-                removedBookIds = emptySet(),
-                stats = LocalFolderSyncStats()
-            )
+            return LocalFolderSyncResult(state, emptyMap(), emptySet(), LocalFolderSyncStats())
         }
 
         val folderRoot = folder.uriString
@@ -382,93 +377,11 @@ object LocalFolderSyncEngine {
                 .map { it to it.stableBookId }
                 .toList()
             val foundBookIds = scannedBooks.mapTo(hashSetOf()) { it.second }
-            val folderBooksByPath = booksById.values
-                .filter { it.sourceFolder == folderRoot && !it.path.isNullOrBlank() }
-                .associateBy { it.path.orEmpty() }
-                .toMutableMap()
-            val scannedFilesByPath = scannedBooks.asSequence()
-                .map { it.first }
-                .filter { it.path.isNotBlank() }
-                .associateBy { it.path }
-            val legacyItemsByName = booksById.values
-                .asSequence()
-                .filter { it.sourceFolder == folderRoot }
-                // Stable subfolder IDs also match the legacy prefix. Reserve every
-                // exact ID and path before a same-named sibling can claim its history.
-                .filterNot { it.id in foundBookIds || it.path.orEmpty() in scannedFilesByPath }
-                .filter { it.id.startsWith("local_${it.displayName}_") || it.id == it.path }
-                .groupBy { it.displayName }
-                .mapValues { (_, books) -> ArrayDeque<BookItem>().apply { addAll(books) } }
-                .toMutableMap()
-
-            scannedBooks
-                .sortedBy { it.first.relativePath.lowercase() }
-                .forEach { (file, stableId) ->
-                    var existing = booksById[stableId]?.takeIf { it.sourceFolder == folderRoot }
-
-                    if (existing != null && existing.path != file.path) {
-                        val collidedFile = existing.path?.let(scannedFilesByPath::get)
-                        val collidedStableId = collidedFile?.stableBookId
-                        if (
-                            collidedFile != null &&
-                            collidedStableId != null &&
-                            collidedStableId != stableId &&
-                            collidedStableId != existing.id &&
-                            collidedStableId !in booksById
-                        ) {
-                            val oldId = existing.id
-                            val migratedBook = existing.copy(id = collidedStableId).withScannedFile(collidedFile)
-                            booksById.remove(oldId)
-                            booksById[collidedStableId] = migratedBook
-                            folderBooksByPath[collidedFile.path] = migratedBook
-                            idMigrations[oldId] = collidedStableId
-                            legacyItemsByName[existing.displayName]?.remove(existing)
-                            existing = booksById[stableId]?.takeIf { it.sourceFolder == folderRoot }
-                            stats = stats.copy(migratedBooks = stats.migratedBooks + 1)
-                        }
-                    }
-
-                    if (existing == null) {
-                        val byPath = folderBooksByPath[file.path]?.takeIf { it.id != stableId }
-                        val migrated = byPath ?: legacyItemsByName[file.name]?.firstOrNull()
-                        // An incomplete inventory cannot exclude an exact match elsewhere.
-                        // Wait for a complete scan before creating or renaming this row.
-                        if (byPath == null && migrated != null && !scanStatus.canReconcileMissingBooks) return@forEach
-                        if (migrated != null) {
-                            val oldId = migrated.id
-                            val migratedBook = migrated.copy(id = stableId).withScannedFile(file)
-                            booksById.remove(oldId)
-                            booksById[stableId] = migratedBook
-                            idMigrations[oldId] = stableId
-                            legacyItemsByName[file.name]?.remove(migrated)
-                            existing = migratedBook
-                            stats = stats.copy(migratedBooks = stats.migratedBooks + 1)
-                        }
-                    }
-
-                    val metadata = remoteMetadata[stableId]
-                    if (existing == null) {
-                        booksById[stableId] = metadata?.toBookItem(file, nowMillis = nowMillis)
-                            ?: file.toBookItem(stableId, nowMillis)
-                        stats = stats.copy(newBooks = stats.newBooks + 1)
-                    } else {
-                        val updatedForFile = existing.withScannedFile(file)
-                        val updated = metadata
-                            ?.takeIf {
-                                it.lastModifiedTimestamp > 0L &&
-                                    it.lastModifiedTimestamp >= updatedForFile.localFolderModifiedTimestamp()
-                            }
-                            ?.toBookItem(file = file, existing = updatedForFile, nowMillis = nowMillis)
-                            ?: updatedForFile
-                        booksById[stableId] = updated
-                        if (updated != existing) {
-                            stats = stats.copy(updatedBooks = stats.updatedBooks + 1)
-                        } else {
-                            stats = stats.copy(unchangedBooks = stats.unchangedBooks + 1)
-                        }
-                    }
-                }
-
+            val scan = FolderScan(folderRoot, booksById, idMigrations, stats, scannedBooks, foundBookIds)
+            for ((file, stableId) in scannedBooks.sortedBy { it.first.relativePath.lowercase() }) {
+                scan.merge(file, stableId, remoteMetadata[stableId], nowMillis, scanStatus)
+            }
+            stats = scan.stats
             if (scanStatus.canReconcileMissingBooks) {
                 removedIds = existingFolderBookIds
                     .map { idMigrations[it] ?: it }
@@ -503,6 +416,101 @@ object LocalFolderSyncEngine {
             removedBookIds = removedIds,
             stats = stats
         )
+    }
+
+    private class FolderScan(
+        private val folderRoot: String,
+        private val booksById: MutableMap<String, BookItem>,
+        private val idMigrations: MutableMap<String, String>,
+        var stats: LocalFolderSyncStats,
+        scannedBooks: List<Pair<SharedFolderScannedFile, String>>,
+        foundBookIds: Set<String>,
+    ) {
+        private val folderBooksByPath = booksById.values
+            .filter { it.sourceFolder == folderRoot && !it.path.isNullOrBlank() }
+            .associateBy { it.path.orEmpty() }
+            .toMutableMap()
+        private val scannedFilesByPath = scannedBooks.asSequence()
+            .map { it.first }
+            .filter { it.path.isNotBlank() }
+            .associateBy { it.path }
+        private val legacyItemsByName = booksById.values
+            .asSequence()
+            .filter { it.sourceFolder == folderRoot }
+            // Stable subfolder IDs also match the legacy prefix. Reserve every
+            // exact ID and path before a same-named sibling can claim its history.
+            .filterNot { it.id in foundBookIds || it.path.orEmpty() in scannedFilesByPath }
+            .filter { it.id.startsWith("local_${it.displayName}_") || it.id == it.path }
+            .groupBy { it.displayName }
+            .mapValues { (_, books) -> ArrayDeque<BookItem>().apply { addAll(books) } }
+
+        fun merge(
+            file: SharedFolderScannedFile, stableId: String, metadata: SharedFolderBookMetadata?,
+            nowMillis: Long, scanStatus: LocalFolderScanStatus,
+        ) {
+            var existing = booksById[stableId]?.takeIf { it.sourceFolder == folderRoot }
+
+            if (existing != null && existing.path != file.path) {
+                val collidedFile = existing.path?.let(scannedFilesByPath::get)
+                val collidedStableId = collidedFile?.stableBookId
+                if (
+                    collidedFile != null &&
+                    collidedStableId != null &&
+                    collidedStableId != stableId &&
+                    collidedStableId != existing.id &&
+                    collidedStableId !in booksById
+                ) {
+                    val oldId = existing.id
+                    val migratedBook = existing.copy(id = collidedStableId).withScannedFile(collidedFile)
+                    booksById.remove(oldId)
+                    booksById[collidedStableId] = migratedBook
+                    folderBooksByPath[collidedFile.path] = migratedBook
+                    idMigrations[oldId] = collidedStableId
+                    legacyItemsByName[existing.displayName]?.remove(existing)
+                    existing = booksById[stableId]?.takeIf { it.sourceFolder == folderRoot }
+                    stats = stats.copy(migratedBooks = stats.migratedBooks + 1)
+                }
+            }
+
+            if (existing == null) {
+                val byPath = folderBooksByPath[file.path]?.takeIf { it.id != stableId }
+                val migrated = byPath ?: legacyItemsByName[file.name]?.firstOrNull()
+                // An incomplete inventory cannot exclude an exact match elsewhere.
+                // Wait for a complete scan before creating or renaming this row.
+                if (byPath == null && migrated != null && !scanStatus.canReconcileMissingBooks) return
+                if (migrated != null) {
+                    val oldId = migrated.id
+                    val migratedBook = migrated.copy(id = stableId).withScannedFile(file)
+                    booksById.remove(oldId)
+                    booksById[stableId] = migratedBook
+                    idMigrations[oldId] = stableId
+                    legacyItemsByName[file.name]?.remove(migrated)
+                    existing = migratedBook
+                    stats = stats.copy(migratedBooks = stats.migratedBooks + 1)
+                }
+            }
+
+            if (existing == null) {
+                booksById[stableId] = metadata?.toBookItem(file, nowMillis = nowMillis)
+                    ?: file.toBookItem(stableId, nowMillis)
+                stats = stats.copy(newBooks = stats.newBooks + 1)
+            } else {
+                val updatedForFile = existing.withScannedFile(file)
+                val updated = metadata
+                    ?.takeIf {
+                        it.lastModifiedTimestamp > 0L &&
+                            it.lastModifiedTimestamp >= updatedForFile.localFolderModifiedTimestamp()
+                    }
+                    ?.toBookItem(file = file, existing = updatedForFile, nowMillis = nowMillis)
+                    ?: updatedForFile
+                booksById[stableId] = updated
+                if (updated != existing) {
+                    stats = stats.copy(updatedBooks = stats.updatedBooks + 1)
+                } else {
+                    stats = stats.copy(unchangedBooks = stats.unchangedBooks + 1)
+                }
+            }
+        }
     }
 
     fun applyIdMigrationsToShelfRefs(
