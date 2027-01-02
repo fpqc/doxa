@@ -67,7 +67,6 @@ class SingleFileImporter(private val context: Context) {
         private const val MAX_HTML_INLINE_CSS_CHARS = 256_000
         private const val MAX_SINGLE_FILE_PLAIN_TEXT_CHARS = 256_000
         private const val MAX_SINGLE_FILE_METADATA_BYTES = 2L * 1024L * 1024L
-        private const val TRACE_SAMPLE_LINE_CHARS = 512
         private const val BOOK_METADATA_FILE = "book_metadata_html_v3_g${io.github.fpqc.doxa.paginatedreader.data.LATEST_PROCESSING_VERSION}.json"
         // Version the Markdown cache: v4 keeps inline `$...$` equations inside
         // the paragraph flow (svg nested in the classed span) instead of
@@ -657,152 +656,26 @@ class SingleFileImporter(private val context: Context) {
         Timber.d("Parsing Plain Text with Virtual Chaptering: $originalBookNameHint")
         val title = originalBookNameHint.substringBeforeLast(".")
 
-        val chapters = mutableListOf<EpubChapter>()
-        var chapterCounter = 1
-
         val cssStyle = """
             body { font-family: sans-serif; line-height: 1.6; padding: 1em; max-width: 800px; margin: 0 auto; }
             p { margin-bottom: 1em; text-indent: 0; white-space: pre-wrap; }
             .$TXT_PREFORMATTED_CLASS { white-space: pre-wrap !important; text-indent: 0 !important; }
         """.trimIndent()
 
-        val currentChapterContent = StringBuilder()
-        val currentChapterPlainText = StringBuilder()
-        val chapterTargetSize = 64 * 1024
-        var totalLines = 0
-        var blankLines = 0
-        var nonBlankLines = 0
-        var linesWithRepeatedSpaces = 0
-        var linesWithLeadingOrTrailingSpaces = 0
-        var maxLineLength = 0
-        var firstNonBlankLine: String? = null
-        var firstRepeatedSpaceLine: String? = null
-
-        fun flushChapter() {
-            if (currentChapterContent.isEmpty()) return
-
-            val fileName = "part_$chapterCounter.html"
-            val file = File(extractionDir, fileName)
-            val chapterTitle = "Part $chapterCounter"
-            // Single bounded copy: trim bounds are computed on the builder so the
-            // chapter text is materialized exactly once.
-            val plainText = currentChapterPlainText.trimmedToString()
-
-            val header = "<!DOCTYPE html>\n<html>\n<head>\n<title>$chapterTitle</title>\n<style>$cssStyle</style>\n</head>\n<body>\n"
-            val footer = "\n</body>\n</html>"
-            // Stream the chapter in bounded chunks: no fullHtml copy, no toByteArray copy.
-            FileOutputStream(file).bufferedWriter(Charsets.UTF_8).use { writer ->
-                writer.write(header)
-                currentChapterContent.writeChunkedTo(writer)
-                writer.write(footer)
-            }
-            val htmlChars = header.length + currentChapterContent.length + footer.length
-            Timber.tag(TXT_FORMAT_TRACE_TAG).d(
-                "event=android_txt_chapter_written bookId=$bookId chapter=$chapterCounter file=$fileName " +
-                    "htmlChars=$htmlChars plainChars=${plainText.length} " +
-                    "htmlNewlines=${header.count { it == '\n' } + currentChapterContent.count { it == '\n' } + footer.count { it == '\n' }} " +
-                    "plainNewlines=${plainText.count { it == '\n' }} " +
-                    "containsPreWrap=${header.contains("white-space: pre-wrap")} " +
-                    "containsInlinePreWrap=${header.contains(TXT_PREFORMATTED_INLINE_STYLE)} " +
-                    "htmlPreview=${currentChapterContent.tracePreviewFrom(220)} " +
-                    "plainPreview=${plainText.txtFormatTracePreview()}"
-            )
-
-            chapters.add(
-                EpubChapter(
-                    chapterId = "${bookId}_$chapterCounter",
-                    absPath = fileName,
-                    title = chapterTitle,
-                    htmlFilePath = fileName,
-                    plainTextContent = plainText,
-                    htmlContent = "",
-                    depth = 0,
-                    isInToc = true
-                )
-            )
-
-            currentChapterContent.clear()
-            currentChapterPlainText.clear()
-            chapterCounter++
-        }
-
-        var inParagraph = false
         val opening = "<p class=\"$TXT_PREFORMATTED_CLASS\" style=\"$TXT_PREFORMATTED_INLINE_STYLE\">"
+        val parts = PlainTextParts(bookId, extractionDir, cssStyle, opening)
         val spine = SourceDocumentWriter(extractionDir).use { writer ->
             val source = PlainTextSource(writer, cssStyle, opening)
             openLenientDecodedReader(inputStream).use { reader ->
                 while (true) {
-                    val line = reader.readLine()
-                    if (line != null) {
-                        source.line(line)
-                        totalLines++
-                        maxLineLength = maxOf(maxLineLength, line.length)
-                        if (line.isBlank()) {
-                            blankLines++
-                        } else {
-                            nonBlankLines++
-                            if (firstNonBlankLine == null) firstNonBlankLine = line.take(TRACE_SAMPLE_LINE_CHARS)
-                            if (line != line.trim()) linesWithLeadingOrTrailingSpaces++
-                            if (Regex(" {2,}").containsMatchIn(line)) {
-                                linesWithRepeatedSpaces++
-                                if (firstRepeatedSpaceLine == null) firstRepeatedSpaceLine = line.take(TRACE_SAMPLE_LINE_CHARS)
-                            }
-                        }
-                    }
-                    if (line == null) {
-                        if (inParagraph) {
-                            currentChapterContent.append("</p>\n")
-                        }
-                        break
-                    }
-
-                    if (line.isBlank()) {
-                        if (inParagraph) {
-                            currentChapterContent.append("</p>\n")
-                            currentChapterPlainText.append("\n\n")
-                            inParagraph = false
-                        }
-
-                        if (currentChapterContent.length >= chapterTargetSize) {
-                            flushChapter()
-                        }
-                    } else {
-                        if (!inParagraph) {
-                            currentChapterContent.append(opening)
-                            inParagraph = true
-                        } else {
-                            currentChapterContent.append("\n")
-                            currentChapterPlainText.append("\n")
-                        }
-                        currentChapterContent.append(line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
-                        currentChapterPlainText.append(line)
-
-                        if (currentChapterContent.length >= chapterTargetSize * 2) {
-                            currentChapterContent.append("</p>\n")
-                            flushChapter()
-                            inParagraph = false
-                        }
-                    }
+                    val line = reader.readLine() ?: break
+                    source.line(line)
+                    parts.append(line)
                 }
             }
             source.finish(title)
         }
-
-        Timber.tag(TXT_FORMAT_TRACE_TAG).d(
-            "event=android_txt_lines_scanned bookId=$bookId lines=$totalLines blankLines=$blankLines nonBlankLines=$nonBlankLines " +
-                "repeatedSpaceLines=$linesWithRepeatedSpaces edgeSpaceLines=$linesWithLeadingOrTrailingSpaces maxLineLength=$maxLineLength " +
-                "firstNonBlank=${firstNonBlankLine.orEmpty().txtFormatTracePreview()} " +
-                "firstRepeatedSpace=${firstRepeatedSpaceLine.orEmpty().txtFormatTracePreview()}"
-        )
-
-        flushChapter()
-
-        if (chapters.isEmpty()) {
-            currentChapterContent.append(
-                "<p class=\"$TXT_PREFORMATTED_CLASS\" style=\"$TXT_PREFORMATTED_INLINE_STYLE\">(Empty File)</p>"
-            )
-            flushChapter()
-        }
+        val chapters = parts.finish()
 
         Timber.d("Imported TXT split into ${chapters.size} chapters.")
 
@@ -831,6 +704,96 @@ class SingleFileImporter(private val context: Context) {
         writeSingleFileMetadata(txtCacheMetadataFile, book, "TXT_PREWRAP_INLINE")
 
         return@withContext book
+    }
+
+    private inner class PlainTextParts(
+        private val bookId: String,
+        private val extractionDir: File,
+        private val cssStyle: String,
+        private val opening: String,
+    ) {
+        private val chapters = mutableListOf<EpubChapter>()
+        private var chapterCounter = 1
+        private val currentChapterContent = StringBuilder()
+        private val currentChapterPlainText = StringBuilder()
+        private val chapterTargetSize = 64 * 1024
+        private var inParagraph = false
+
+        fun append(line: String) {
+            if (line.isBlank()) {
+                if (inParagraph) {
+                    currentChapterContent.append("</p>\n")
+                    currentChapterPlainText.append("\n\n")
+                    inParagraph = false
+                }
+
+                if (currentChapterContent.length >= chapterTargetSize) {
+                    flushChapter()
+                }
+            } else {
+                if (!inParagraph) {
+                    currentChapterContent.append(opening)
+                    inParagraph = true
+                } else {
+                    currentChapterContent.append("\n")
+                    currentChapterPlainText.append("\n")
+                }
+                currentChapterContent.append(line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+                currentChapterPlainText.append(line)
+
+                if (currentChapterContent.length >= chapterTargetSize * 2) {
+                    currentChapterContent.append("</p>\n")
+                    flushChapter()
+                    inParagraph = false
+                }
+            }
+        }
+
+        fun finish(): List<EpubChapter> {
+            if (inParagraph) currentChapterContent.append("</p>\n")
+            flushChapter()
+            if (chapters.isEmpty()) {
+                currentChapterContent.append(opening).append("(Empty File)</p>")
+                flushChapter()
+            }
+            return chapters
+        }
+
+        private fun flushChapter() {
+            if (currentChapterContent.isEmpty()) return
+
+            val fileName = "part_$chapterCounter.html"
+            val file = File(extractionDir, fileName)
+            val chapterTitle = "Part $chapterCounter"
+            // Single bounded copy: trim bounds are computed on the builder so the
+            // chapter text is materialized exactly once.
+            val plainText = currentChapterPlainText.trimmedToString()
+
+            val header = "<!DOCTYPE html>\n<html>\n<head>\n<title>$chapterTitle</title>\n<style>$cssStyle</style>\n</head>\n<body>\n"
+            val footer = "\n</body>\n</html>"
+            // Stream the chapter in bounded chunks: no fullHtml copy, no toByteArray copy.
+            FileOutputStream(file).bufferedWriter(Charsets.UTF_8).use { writer ->
+                writer.write(header)
+                currentChapterContent.writeChunkedTo(writer)
+                writer.write(footer)
+            }
+            chapters.add(
+                EpubChapter(
+                    chapterId = "${bookId}_$chapterCounter",
+                    absPath = fileName,
+                    title = chapterTitle,
+                    htmlFilePath = fileName,
+                    plainTextContent = plainText,
+                    htmlContent = "",
+                    depth = 0,
+                    isInToc = true
+                )
+            )
+
+            currentChapterContent.clear()
+            currentChapterPlainText.clear()
+            chapterCounter++
+        }
     }
 
     private suspend fun parseHtml(
@@ -962,15 +925,6 @@ class SingleFileImporter(private val context: Context) {
         while (end > start && this[end - 1].isWhitespace()) end--
         return substring(start, end)
     }
-
-    /** Copies at most [maxChars] leading characters without materializing the whole builder. */
-    private fun StringBuilder.boundedSubstring(maxChars: Int): String =
-        substring(0, minOf(maxChars, length))
-
-    /** Trace preview of the builder's leading characters without materializing the whole builder. */
-    private fun StringBuilder.tracePreviewFrom(maxChars: Int): String =
-        boundedSubstring(maxChars).txtFormatTracePreview() +
-            if (length > maxChars) "..." else ""
 
     /** Writes builder content in bounded chunks so no full-size copy is materialized. */
     private fun StringBuilder.writeChunkedTo(writer: java.io.Writer, chunkChars: Int = 16_384) {
