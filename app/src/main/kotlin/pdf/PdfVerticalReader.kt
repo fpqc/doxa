@@ -59,7 +59,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -552,6 +551,7 @@ private fun PdfVerticalCamera.globalDrawingModifier(
     viewConfiguration: ViewConfiguration,
     ink: PdfVerticalInk,
 ): Modifier {
+    val hovering by rememberUpdatedState(stylusButtonHovering)
     return Modifier.pointerInput(
         isEditMode,
         layoutInfo,
@@ -579,24 +579,12 @@ private fun PdfVerticalCamera.globalDrawingModifier(
                         ?.let { page -> if (page.height > 0f) page.width / page.height else 1f }
                         ?: 1f
                 },
-                onTapResult = { pageIndex, annotationId ->
-                    onSelectionTapResult(pageIndex, annotationId)
-                },
-                onLassoResult = { pageIndex, annotationIds ->
-                    onSelectionLassoResult(pageIndex, annotationIds)
-                },
-                onLassoProgress = { docPoints ->
-                    ink.selectLassoDocPoints = docPoints
-                },
-                onTransformStart = { pageIndex ->
-                    onSelectionTransformStart(pageIndex)
-                },
-                onTransformUpdate = { pageIndex, transform ->
-                    onSelectionTransformUpdate(pageIndex, transform)
-                },
-                onTransformEnd = { commit ->
-                    onSelectionTransformEnd(commit)
-                },
+                onTapResult = onSelectionTapResult,
+                onLassoResult = onSelectionLassoResult,
+                onLassoProgress = { ink.selectLassoDocPoints = it },
+                onTransformStart = onSelectionTransformStart,
+                onTransformUpdate = onSelectionTransformUpdate,
+                onTransformEnd = onSelectionTransformEnd,
             )
             return@pointerInput
         }
@@ -607,140 +595,140 @@ private fun PdfVerticalCamera.globalDrawingModifier(
             if (isStylusOnlyMode && down.type == PointerType.Touch) {
                 return@awaitEachGesture
             }
-
-            val buttons = currentEvent.buttons
-            Timber.tag("StylusDebug").d(
-                "VerticalReader | Type: ${down.type} | isPrimary: ${buttons.isPrimaryPressed} | isSecondary: ${buttons.isSecondaryPressed} | isTertiary: ${buttons.isTertiaryPressed} | buttonsString: $buttons"
+            drawVerticalStroke(
+                down, hovering, selectedTool, ink, drawingState,
+                { offset, time -> pageAndPoint(layoutInfo, offset, time) },
+                onDrawStart, onDraw, onDrawEnd,
             )
-
-            var isEraserOverride = sharedPdfIsEraserOverride(
-                pointerType = down.type,
-                stylusButtonPressed = buttons.isSecondaryPressed ||
-                    buttons.isPrimaryPressed ||
-                    stylusButtonHovering
-            )
-            ink.isStylusEraserOverride = isEraserOverride
-
-            // Batch replay: one change can carry many coalesced samples and
-            // only the last of them is in `position`. `lastEmittedPosition`
-            // is where the stroke last had geometry so the expansion can
-            // drop the duplicate the following batch repeats.
-            var lastEmittedPosition: Offset? = down.position
-            val eventTimeOrigin = sharedPdfInkEventTimeOrigin(
-                epochMillis = System.currentTimeMillis(),
-                uptimeMillis = down.uptimeMillis
-            )
-
-            fun getPageAndPoint(
-                screenOffset: Offset,
-                eventTimeMillis: Long
-            ): Pair<Int, PdfPoint>? {
-                val zoom = cameraZoom
-                val panX = cameraPanX
-                val panY = cameraPanY
-
-                val docX = (screenOffset.x - panX) / zoom
-                val docY = (screenOffset.y - panY) / zoom
-
-                val pageLayout = layoutInfo.firstOrNull { page ->
-                    docY >= page.y && docY <= (page.y + page.height)
-                } ?: return null
-
-                val localY = docY - pageLayout.y
-
-                val normX = (docX / pageLayout.width).coerceIn(0f, 1f)
-                val normY = (localY / pageLayout.height).coerceIn(0f, 1f)
-
-                return pageLayout.index to PdfPoint(normX, normY, eventTimeMillis)
-            }
-
-            var isCanceled = false
-
-            try {
-                if (selectedTool == InkType.ERASER || isEraserOverride) {
-                    ink.globalEraserPosition = down.position
-                }
-
-                val startData = getPageAndPoint(
-                    down.position,
-                    eventTimeOrigin + down.uptimeMillis
-                )
-                if (startData != null) {
-                    val (pageIndex, point) = startData
-                    onDrawStart(pageIndex, point, isEraserOverride)
-                    down.consume()
-                }
-
-                var lastPageIndex = startData?.first
-
-                do {
-                    val event = awaitPointerEvent()
-
-                    if (event.changes.size > 1) {
-                        isCanceled = true
-                        drawingState.onDrawCancel()
-                        break
-                    }
-
-                    val change = event.changes.firstOrNull { it.id == down.id }
-                    if (change == null || (!change.pressed && change.isConsumed)) break
-                    // Lift can carry the last coalesced samples, even for a
-                    // stroke with no separate move event.
-
-                    // The barrel
-                    // button is re-read every event, so pressing it
-                    // mid-stroke switches to the eraser instead of waiting
-                    // for the next stroke.
-                    if (!isEraserOverride && down.type == PointerType.Stylus &&
-                        sharedPdfStylusBarrelPressed(event)
-                    ) {
-                        isEraserOverride = true
-                        ink.isStylusEraserOverride = true
-                    }
-
-                    val samples = sharedPdfInkSamplesForChange(
-                        historical = change.historical.map {
-                            SharedPdfInkSample(it.position, it.uptimeMillis)
-                        },
-                        current = SharedPdfInkSample(change.position, change.uptimeMillis),
-                        lastEmittedPosition = lastEmittedPosition,
-                        minDistancePx = SHARED_PDF_INK_MIN_SAMPLE_DISTANCE_PX
-                    )
-                    if (samples.isEmpty() && change.pressed) continue
-
-                    for (sample in samples) {
-                        if (selectedTool == InkType.ERASER || isEraserOverride) {
-                            ink.globalEraserPosition = sample.position
-                        }
-
-                        val dragData = getPageAndPoint(
-                            sample.position,
-                            eventTimeOrigin + sample.eventTimeMillis
-                        )
-                        if (dragData != null) {
-                            val (pageIndex, point) = dragData
-
-                            if (pageIndex != lastPageIndex && selectedTool != InkType.ERASER && !isEraserOverride) {
-                                onDrawEnd()
-                                onDrawStart(pageIndex, point, isEraserOverride)
-                            } else {
-                                onDraw(pageIndex, point, isEraserOverride)
-                            }
-                            lastPageIndex = pageIndex
-                        }
-                        lastEmittedPosition = sample.position
-                    }
-                    change.consume()
-                    if (!change.pressed) break
-                } while (true)
-            } finally {
-                if (!isCanceled) {
-                    onDrawEnd()
-                }
-                ink.globalEraserPosition = null
-                ink.isStylusEraserOverride = false
-            }
         }
+    }
+}
+
+private fun PdfVerticalCamera.pageAndPoint(
+    layoutInfo: List<PdfPageLayout>, screenOffset: Offset, eventTimeMillis: Long,
+): Pair<Int, PdfPoint>? {
+    val zoom = cameraZoom
+    val panX = cameraPanX
+    val panY = cameraPanY
+
+    val docX = (screenOffset.x - panX) / zoom
+    val docY = (screenOffset.y - panY) / zoom
+
+    val pageLayout = layoutInfo.firstOrNull { page ->
+        docY >= page.y && docY <= (page.y + page.height)
+    } ?: return null
+    if (pageLayout.width <= 0f || pageLayout.height <= 0f) return null
+    val localY = docY - pageLayout.y
+
+    val normX = (docX / pageLayout.width).coerceIn(0f, 1f)
+    val normY = (localY / pageLayout.height).coerceIn(0f, 1f)
+
+    return pageLayout.index to PdfPoint(normX, normY, eventTimeMillis)
+}
+
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.drawVerticalStroke(
+    down: androidx.compose.ui.input.pointer.PointerInputChange,
+    stylusButtonHovering: Boolean, selectedTool: InkType, ink: PdfVerticalInk, drawingState: PdfDrawingState,
+    getPageAndPoint: (Offset, Long) -> Pair<Int, PdfPoint>?,
+    onDrawStart: (Int, PdfPoint, Boolean) -> Unit,
+    onDraw: (Int, PdfPoint, Boolean) -> Unit,
+    onDrawEnd: () -> Unit,
+) {
+    val buttons = currentEvent.buttons
+    var isEraserOverride = sharedPdfIsEraserOverride(
+        pointerType = down.type,
+        stylusButtonPressed = buttons.isSecondaryPressed ||
+            buttons.isPrimaryPressed ||
+            stylusButtonHovering
+    )
+    ink.isStylusEraserOverride = isEraserOverride
+
+    // Batch replay: one change can carry many coalesced samples and
+    // only the last of them is in `position`. `lastEmittedPosition`
+    // is where the stroke last had geometry so the expansion can
+    // drop the duplicate the following batch repeats.
+    var lastEmittedPosition: Offset? = down.position
+    val eventTimeOrigin = sharedPdfInkEventTimeOrigin(
+        epochMillis = System.currentTimeMillis(),
+        uptimeMillis = down.uptimeMillis
+    )
+    var drawing = false
+    try {
+        if (selectedTool == InkType.ERASER || isEraserOverride) {
+            ink.globalEraserPosition = down.position
+        }
+
+        val startData = getPageAndPoint(
+            down.position,
+            eventTimeOrigin + down.uptimeMillis
+        )
+        if (startData != null) {
+            val (pageIndex, point) = startData
+            onDrawStart(pageIndex, point, isEraserOverride)
+            drawing = true
+            down.consume()
+        }
+
+        var lastPageIndex = startData?.first
+
+        do {
+            val event = awaitPointerEvent()
+            // A second finger or interrupted pointer cancels only the active page's stroke.
+            val change = event.changes.singleOrNull() ?: return
+            if (change.id != down.id || (!change.pressed && change.isConsumed)) return
+            // Lift can carry the last coalesced samples, even for a
+            // stroke with no separate move event.
+
+            // Recheck the stylus barrel mid-stroke.
+            if (!isEraserOverride && down.type == PointerType.Stylus &&
+                sharedPdfStylusBarrelPressed(event)
+            ) {
+                isEraserOverride = true
+                ink.isStylusEraserOverride = true
+            }
+
+            val samples = sharedPdfInkSamplesForChange(
+                historical = change.historical.map {
+                    SharedPdfInkSample(it.position, it.uptimeMillis)
+                },
+                current = SharedPdfInkSample(change.position, change.uptimeMillis),
+                lastEmittedPosition = lastEmittedPosition,
+                minDistancePx = SHARED_PDF_INK_MIN_SAMPLE_DISTANCE_PX
+            )
+            if (samples.isEmpty() && change.pressed) continue
+
+            for (sample in samples) {
+                if (selectedTool == InkType.ERASER || isEraserOverride) {
+                    ink.globalEraserPosition = sample.position
+                }
+
+                val dragData = getPageAndPoint(
+                    sample.position,
+                    eventTimeOrigin + sample.eventTimeMillis
+                )
+                if (dragData != null) {
+                    val (pageIndex, point) = dragData
+
+                if (!drawing || (pageIndex != lastPageIndex && selectedTool != InkType.ERASER && !isEraserOverride)) {
+                    if (drawing) onDrawEnd()
+                    onDrawStart(pageIndex, point, isEraserOverride)
+                    drawing = true
+                } else {
+                    onDraw(pageIndex, point, isEraserOverride)
+                }
+                    lastPageIndex = pageIndex
+                }
+                lastEmittedPosition = sample.position
+            }
+            change.consume()
+            if (!change.pressed) break
+        } while (true)
+        if (drawing) onDrawEnd()
+        drawing = false
+    } finally {
+        ink.globalEraserPosition = null
+        ink.isStylusEraserOverride = false
+        if (drawing) drawingState.onDrawCancel()
     }
 }
 
