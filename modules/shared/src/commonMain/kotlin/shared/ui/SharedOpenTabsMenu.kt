@@ -401,18 +401,7 @@ private fun OpenTabsGroup(
         items(orderedTabs, key = { it.bookId }) { tab ->
             val isDragged = dragState.draggedItemId == tab.bookId
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (isDragged) Modifier else Modifier.animateItem())
-                    .zIndex(if (isDragged) 1f else 0f)
-                    .graphicsLayer {
-                        if (isDragged) {
-                            translationY = dragState.dragOffset.y
-                            scaleX = 1.03f
-                            scaleY = 1.03f
-                            shadowElevation = 8.dp.toPx()
-                        }
-                    },
+                modifier = tabDragModifier(isDragged, dragState),
             ) {
                 OpenTabRow(
                     tab = tab,
@@ -437,6 +426,22 @@ private fun OpenTabsGroup(
         }
     }
 }
+
+private fun androidx.compose.foundation.lazy.LazyItemScope.tabDragModifier(
+    isDragged: Boolean,
+    dragState: SharedToolbarDragDropState,
+): Modifier = Modifier
+    .fillMaxWidth()
+    .then(if (isDragged) Modifier else Modifier.animateItem())
+    .zIndex(if (isDragged) 1f else 0f)
+    .graphicsLayer {
+        if (isDragged) {
+            translationY = dragState.dragOffset.y
+            scaleX = 1.03f
+            scaleY = 1.03f
+            shadowElevation = 8.dp.toPx()
+        }
+    }
 
 private class OpenTabDrag(private val listState: androidx.compose.foundation.lazy.LazyListState) {
     // Set on drag start and owned by the drag until the caller's list has caught up with it.
