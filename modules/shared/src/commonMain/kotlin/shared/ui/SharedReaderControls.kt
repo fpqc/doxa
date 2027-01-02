@@ -283,243 +283,277 @@ fun SharedReaderFormatControls(
         }
 
         SharedReaderPanelSection(readerString("section_font_alignment", "Font & Alignment")) {
-                val customFontName = settings.customFontPath
-                    ?.substringAfterLast('/')
-                    ?.substringAfterLast('\\')
-                    ?.takeIf { it.isNotBlank() }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .width(42.dp)
-                            .height(42.dp)
-                            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("Aa", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(customFontName ?: settings.fontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(readerString("select_font", "Font"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    TextButton(
-                        enabled = onPickCustomFont != null,
-                        onClick = {
-                            onPickCustomFont?.invoke()?.takeIf { it.isNotBlank() }?.let { path ->
-                                onReaderAction(
-                                    ReaderAction.SettingsChanged(
-                                        settings.copy(
-                                            fontFamily = path.substringAfterLast('/').substringAfterLast('\\'),
-                                            customFontPath = path
-                                        )
-                                    )
-                                )
-                            }
-                        }
-                    ) {
-                        Text(readerString("action_choose", "Choose"))
-                    }
-                }
+                ReaderFontChoice(settings, onPickCustomFont, onReaderAction)
 
-                SharedReaderChoiceRow {
-                    val fontFamilies = listOf(
-                        "Default" to readerString("label_default", "Default"),
-                        "Serif" to readerString("font_serif", "Serif"),
-                        "Sans" to readerString("font_sans", "Sans"),
-                        "Mono" to readerString("font_mono", "Mono")
-                    )
-                    fontFamilies.forEach { (family, label) ->
-                        FilterChip(
-                            selected = settings.customFontPath == null && settings.fontFamily == family,
-                            onClick = {
-                                onReaderAction(
-                                    ReaderAction.SettingsChanged(settings.copy(fontFamily = family, customFontPath = null))
-                                )
-                            },
-                            label = { Text(label) }
-                        )
-                    }
-                    if (settings.customFontPath != null) {
-                        TextButton(
-                            onClick = {
-                                onReaderAction(
-                                    ReaderAction.SettingsChanged(settings.copy(fontFamily = "Default", customFontPath = null))
-                                )
-                            }
-                        ) {
-                            Text(readerString("action_clear", "Clear"))
-                        }
-                    }
-                }
+                ImportedFontChoices(settings, customFonts, onReaderAction)
 
-                val activeCustomFontFamilies = customFonts.filterNot { it.isDeleted }.groupByFamily()
-                if (activeCustomFontFamilies.isNotEmpty()) {
-                    Text(
-                        readerString("desktop_imported_fonts", "Imported fonts"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    SharedReaderChoiceRow {
-                        activeCustomFontFamilies.forEach { family ->
-                            val isSelected = family.variants.any { it.font.path == settings.customFontPath }
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    val baseFont = family.variants.firstOrNull { it.variant?.weight == FontWeight.Normal && it.variant?.style == androidx.compose.ui.text.font.FontStyle.Normal }?.font ?: family.variants.first().font
-                                    onReaderAction(
-                                        ReaderAction.SettingsChanged(
-                                            settings.copy(
-                                                fontFamily = family.familyName,
-                                                customFontPath = baseFont.path
-                                            )
-                                        )
-                                    )
-                                },
-                                label = {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(family.familyName, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        val variantsStr = buildString {
-                                            append(family.fontFaceSummary())
-                                            if (family.hasVariableWeightFace()) append(" - Variable weight")
-                                        }
-                                        if (variantsStr.isNotBlank()) {
-                                            Text(
-                                                "($variantsStr)",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
+                ReaderAlignmentChoices(settings, onReaderAction)
+            }
+
+            ReaderSpacingControls(settings, onReaderAction)
+    }
+}
+
+@Composable
+private fun ReaderFontChoice(
+    settings: ReaderSettings,
+    onPickCustomFont: (() -> String?)?,
+    onReaderAction: (ReaderAction) -> Unit,
+) {
+    val customFontName = settings.customFontPath
+        ?.substringAfterLast('/')
+        ?.substringAfterLast('\\')
+        ?.takeIf { it.isNotBlank() }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(
+            modifier = Modifier
+                .width(42.dp)
+                .height(42.dp)
+                .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Aa", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(customFontName ?: settings.fontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(readerString("select_font", "Font"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(
+            enabled = onPickCustomFont != null,
+            onClick = {
+                onPickCustomFont?.invoke()?.takeIf { it.isNotBlank() }?.let { path ->
+                    onReaderAction(
+                        ReaderAction.SettingsChanged(
+                            settings.copy(
+                                fontFamily = path.substringAfterLast('/').substringAfterLast('\\'),
+                                customFontPath = path
                             )
-                        }
-                    }
-                }
-
-                SharedReaderChoiceRow {
-                    FilterChip(
-                        selected = settings.textAlign == SharedReaderTextAlign.START,
-                        onClick = {
-                            onReaderAction(ReaderAction.SettingsChanged(settings.copy(textAlign = SharedReaderTextAlign.START)))
-                        },
-                        label = { Text(readerString("label_default", "Default")) }
-                    )
-                    FilterChip(
-                        selected = settings.textAlign == SharedReaderTextAlign.LEFT,
-                        onClick = {
-                            onReaderAction(ReaderAction.SettingsChanged(settings.copy(textAlign = SharedReaderTextAlign.LEFT)))
-                        },
-                        label = { Text(readerString("label_left", "Left")) }
-                    )
-                    FilterChip(
-                        selected = settings.textAlign == SharedReaderTextAlign.RIGHT,
-                        onClick = {
-                            onReaderAction(ReaderAction.SettingsChanged(settings.copy(textAlign = SharedReaderTextAlign.RIGHT)))
-                        },
-                        label = { Text(readerString("label_right", "Right")) }
-                    )
-                    FilterChip(
-                        selected = settings.textAlign == SharedReaderTextAlign.JUSTIFY,
-                        onClick = {
-                            onReaderAction(ReaderAction.SettingsChanged(settings.copy(textAlign = SharedReaderTextAlign.JUSTIFY)))
-                        },
-                        label = { Text(readerString("label_justify", "Justify")) }
-                    )
-                    FilterChip(
-                        selected = settings.textAlign == SharedReaderTextAlign.CENTER,
-                        onClick = {
-                            onReaderAction(ReaderAction.SettingsChanged(settings.copy(textAlign = SharedReaderTextAlign.CENTER)))
-                        },
-                        label = { Text(readerString("desktop_align_center", "Center")) }
+                        )
                     )
                 }
             }
+        ) {
+            Text(readerString("action_choose", "Choose"))
+        }
+    }
 
-            SharedReaderPanelSection(readerString("desktop_layout_spacing", "Layout & Spacing")) {
-                SharedReaderSettingSlider(
-                    label = readerString("label_font_size", "Font size"),
-                    value = settings.fontSize.toFloat(),
-                    onValueChange = { value ->
-                        onReaderAction(ReaderAction.SettingsChanged(settings.copy(fontSize = value.roundToInt())))
-                    },
-                    valueRange = 14f..30f,
-                    valueLabel = settings.fontSize.toString(),
-                    stepSize = 1f,
-                    formatValue = { it.roundToInt().toString() }
-                )
-                SharedReaderSettingSlider(
-                    label = readerString("label_line_height", "Line height"),
-                    value = settings.lineSpacing,
-                    onValueChange = { value ->
-                        onReaderAction(ReaderAction.SettingsChanged(settings.copy(lineSpacing = value)))
-                    },
-                    valueRange = 1.1f..2.1f,
-                    valueLabel = "${settings.lineSpacing.formatTwoDecimals()}x",
-                    formatValue = { "${it.formatTwoDecimals()}x" }
-                )
-                SharedReaderSettingSlider(
-                    label = readerString("label_paragraph_gap", "Paragraph gap"),
-                    value = settings.paragraphSpacing,
-                    onValueChange = { value ->
-                        onReaderAction(ReaderAction.SettingsChanged(settings.copy(paragraphSpacing = value)))
-                    },
-                    valueRange = 0.5f..2.5f,
-                    valueLabel = "${settings.paragraphSpacing.formatTwoDecimals()}x",
-                    formatValue = { "${it.formatTwoDecimals()}x" }
-                )
-                SharedReaderSettingSlider(
-                    label = readerString("label_image_size", "Image size"),
-                    value = settings.imageScale,
-                    onValueChange = { value ->
-                        onReaderAction(ReaderAction.SettingsChanged(settings.copy(imageScale = value)))
-                    },
-                    valueRange = 0.5f..2.0f,
-                    valueLabel = "${settings.imageScale.formatTwoDecimals()}x",
-                    formatValue = { "${it.formatTwoDecimals()}x" }
-                )
-                SharedReaderSettingSlider(
-                    label = readerString("label_horizontal_margin", "Horizontal margin"),
-                    value = settings.resolvedHorizontalMargin.toFloat(),
-                    onValueChange = { value ->
-                        onReaderAction(
-                            ReaderAction.SettingsChanged(
-                                settings.withHorizontalReaderMargin(value.roundToInt())
-                            )
-                        )
-                    },
-                    valueRange = 0f..160f,
-                    valueLabel = settings.resolvedHorizontalMargin.toString(),
-                    stepSize = 4f,
-                    formatValue = { it.roundToInt().toString() }
-                )
-                SharedReaderSettingSlider(
-                    label = readerString("label_vertical_margin", "Vertical margin"),
-                    value = settings.resolvedVerticalMargin.toFloat(),
-                    onValueChange = { value ->
-                        onReaderAction(
-                            ReaderAction.SettingsChanged(
-                                settings.withVerticalReaderMargin(value.roundToInt())
-                            )
-                        )
-                    },
-                    valueRange = 0f..160f,
-                    valueLabel = settings.resolvedVerticalMargin.toString(),
-                    stepSize = 4f,
-                    formatValue = { it.roundToInt().toString() }
-                )
-                if (settings.shouldShowPageWidthFormatControl()) {
-                    SharedReaderSettingSlider(
-                        label = readerString("desktop_page_width", "Page width"),
-                        value = settings.pageWidth.toFloat(),
-                        onValueChange = { value ->
-                            onReaderAction(ReaderAction.SettingsChanged(settings.copy(pageWidth = value.roundToInt())))
-                        },
-                        valueRange = 520f..1100f,
-                        valueLabel = settings.pageWidth.toString(),
-                        stepSize = 20f,
-                        formatValue = { it.roundToInt().toString() }
+    SharedReaderChoiceRow {
+        val fontFamilies = listOf(
+            "Default" to readerString("label_default", "Default"),
+            "Serif" to readerString("font_serif", "Serif"),
+            "Sans" to readerString("font_sans", "Sans"),
+            "Mono" to readerString("font_mono", "Mono")
+        )
+        fontFamilies.forEach { (family, label) ->
+            FilterChip(
+                selected = settings.customFontPath == null && settings.fontFamily == family,
+                onClick = {
+                    onReaderAction(
+                        ReaderAction.SettingsChanged(settings.copy(fontFamily = family, customFontPath = null))
+                    )
+                },
+                label = { Text(label) }
+            )
+        }
+        if (settings.customFontPath != null) {
+            TextButton(
+                onClick = {
+                    onReaderAction(
+                        ReaderAction.SettingsChanged(settings.copy(fontFamily = "Default", customFontPath = null))
                     )
                 }
+            ) {
+                Text(readerString("action_clear", "Clear"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportedFontChoices(
+    settings: ReaderSettings,
+    customFonts: List<CustomFontItem>,
+    onReaderAction: (ReaderAction) -> Unit,
+) {
+    val activeCustomFontFamilies = customFonts.filterNot { it.isDeleted }.groupByFamily()
+    if (activeCustomFontFamilies.isNotEmpty()) {
+        Text(
+            readerString("desktop_imported_fonts", "Imported fonts"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        SharedReaderChoiceRow {
+            activeCustomFontFamilies.forEach { family ->
+                val isSelected = family.variants.any { it.font.path == settings.customFontPath }
+                FilterChip(
+                    selected = isSelected,
+                    onClick = {
+                        val baseFont = family.variants.firstOrNull { it.variant?.weight == FontWeight.Normal && it.variant?.style == androidx.compose.ui.text.font.FontStyle.Normal }?.font ?: family.variants.first().font
+                        onReaderAction(
+                            ReaderAction.SettingsChanged(
+                                settings.copy(
+                                    fontFamily = family.familyName,
+                                    customFontPath = baseFont.path
+                                )
+                            )
+                        )
+                    },
+                    label = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(family.familyName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val variantsStr = buildString {
+                                append(family.fontFaceSummary())
+                                if (family.hasVariableWeightFace()) append(" - Variable weight")
+                            }
+                            if (variantsStr.isNotBlank()) {
+                                Text(
+                                    "($variantsStr)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReaderAlignmentChoices(
+    settings: ReaderSettings,
+    onReaderAction: (ReaderAction) -> Unit,
+) {
+    SharedReaderChoiceRow {
+        FilterChip(
+            selected = settings.textAlign == SharedReaderTextAlign.START,
+            onClick = {
+                onReaderAction(ReaderAction.SettingsChanged(settings.copy(textAlign = SharedReaderTextAlign.START)))
+            },
+            label = { Text(readerString("label_default", "Default")) }
+        )
+        FilterChip(
+            selected = settings.textAlign == SharedReaderTextAlign.LEFT,
+            onClick = {
+                onReaderAction(ReaderAction.SettingsChanged(settings.copy(textAlign = SharedReaderTextAlign.LEFT)))
+            },
+            label = { Text(readerString("label_left", "Left")) }
+        )
+        FilterChip(
+            selected = settings.textAlign == SharedReaderTextAlign.RIGHT,
+            onClick = {
+                onReaderAction(ReaderAction.SettingsChanged(settings.copy(textAlign = SharedReaderTextAlign.RIGHT)))
+            },
+            label = { Text(readerString("label_right", "Right")) }
+        )
+        FilterChip(
+            selected = settings.textAlign == SharedReaderTextAlign.JUSTIFY,
+            onClick = {
+                onReaderAction(ReaderAction.SettingsChanged(settings.copy(textAlign = SharedReaderTextAlign.JUSTIFY)))
+            },
+            label = { Text(readerString("label_justify", "Justify")) }
+        )
+        FilterChip(
+            selected = settings.textAlign == SharedReaderTextAlign.CENTER,
+            onClick = {
+                onReaderAction(ReaderAction.SettingsChanged(settings.copy(textAlign = SharedReaderTextAlign.CENTER)))
+            },
+            label = { Text(readerString("desktop_align_center", "Center")) }
+        )
+    }
+}
+
+@Composable
+private fun ReaderSpacingControls(
+    settings: ReaderSettings,
+    onReaderAction: (ReaderAction) -> Unit,
+) {
+    SharedReaderPanelSection(readerString("desktop_layout_spacing", "Layout & Spacing")) {
+        SharedReaderSettingSlider(
+            label = readerString("label_font_size", "Font size"),
+            value = settings.fontSize.toFloat(),
+            onValueChange = { value ->
+                onReaderAction(ReaderAction.SettingsChanged(settings.copy(fontSize = value.roundToInt())))
+            },
+            valueRange = 14f..30f,
+            valueLabel = settings.fontSize.toString(),
+            stepSize = 1f,
+            formatValue = { it.roundToInt().toString() }
+        )
+        SharedReaderSettingSlider(
+            label = readerString("label_line_height", "Line height"),
+            value = settings.lineSpacing,
+            onValueChange = { value ->
+                onReaderAction(ReaderAction.SettingsChanged(settings.copy(lineSpacing = value)))
+            },
+            valueRange = 1.1f..2.1f,
+            valueLabel = "${settings.lineSpacing.formatTwoDecimals()}x",
+            formatValue = { "${it.formatTwoDecimals()}x" }
+        )
+        SharedReaderSettingSlider(
+            label = readerString("label_paragraph_gap", "Paragraph gap"),
+            value = settings.paragraphSpacing,
+            onValueChange = { value ->
+                onReaderAction(ReaderAction.SettingsChanged(settings.copy(paragraphSpacing = value)))
+            },
+            valueRange = 0.5f..2.5f,
+            valueLabel = "${settings.paragraphSpacing.formatTwoDecimals()}x",
+            formatValue = { "${it.formatTwoDecimals()}x" }
+        )
+        SharedReaderSettingSlider(
+            label = readerString("label_image_size", "Image size"),
+            value = settings.imageScale,
+            onValueChange = { value ->
+                onReaderAction(ReaderAction.SettingsChanged(settings.copy(imageScale = value)))
+            },
+            valueRange = 0.5f..2.0f,
+            valueLabel = "${settings.imageScale.formatTwoDecimals()}x",
+            formatValue = { "${it.formatTwoDecimals()}x" }
+        )
+        SharedReaderSettingSlider(
+            label = readerString("label_horizontal_margin", "Horizontal margin"),
+            value = settings.resolvedHorizontalMargin.toFloat(),
+            onValueChange = { value ->
+                onReaderAction(
+                    ReaderAction.SettingsChanged(
+                        settings.withHorizontalReaderMargin(value.roundToInt())
+                    )
+                )
+            },
+            valueRange = 0f..160f,
+            valueLabel = settings.resolvedHorizontalMargin.toString(),
+            stepSize = 4f,
+            formatValue = { it.roundToInt().toString() }
+        )
+        SharedReaderSettingSlider(
+            label = readerString("label_vertical_margin", "Vertical margin"),
+            value = settings.resolvedVerticalMargin.toFloat(),
+            onValueChange = { value ->
+                onReaderAction(
+                    ReaderAction.SettingsChanged(
+                        settings.withVerticalReaderMargin(value.roundToInt())
+                    )
+                )
+            },
+            valueRange = 0f..160f,
+            valueLabel = settings.resolvedVerticalMargin.toString(),
+            stepSize = 4f,
+            formatValue = { it.roundToInt().toString() }
+        )
+        if (settings.shouldShowPageWidthFormatControl()) {
+            SharedReaderSettingSlider(
+                label = readerString("desktop_page_width", "Page width"),
+                value = settings.pageWidth.toFloat(),
+                onValueChange = { value ->
+                    onReaderAction(ReaderAction.SettingsChanged(settings.copy(pageWidth = value.roundToInt())))
+                },
+                valueRange = 520f..1100f,
+                valueLabel = settings.pageWidth.toString(),
+                stepSize = 20f,
+                formatValue = { it.roundToInt().toString() }
+            )
         }
     }
 }
@@ -861,22 +895,13 @@ internal fun SharedReaderCustomThemeDialog(
     } else {
         readerString("theme_custom_solid_default", "Custom solid")
     }
-    val dialogCustomTextureIds = remember(customTextureIds, initialTheme?.textureId) {
-        buildList {
-            addAll(customTextureIds.distinct())
-            initialTheme?.textureId
-                ?.takeIf { it.startsWith(ReaderTextureFilePrefix) && it !in this }
-                ?.let(::add)
-        }
-    }
     var name by remember(initialTheme?.id, isTexturedMode) { mutableStateOf(initialTheme?.name ?: defaultName) }
     var backgroundColor by remember(initialTheme?.id) { mutableStateOf(initialTheme?.backgroundColor ?: Color(0xFFF5F5F5)) }
     var textColor by remember(initialTheme?.id) { mutableStateOf(initialTheme?.textColor ?: Color(0xFF111111)) }
-    var textureId by remember(initialTheme?.id, dialogCustomTextureIds) {
-        mutableStateOf(initialTheme?.textureId ?: dialogCustomTextureIds.firstOrNull())
+    var textureId by remember(initialTheme?.id, isTexturedMode) {
+        mutableStateOf(initialTheme?.textureId ?: customTextureIds.firstOrNull())
     }
     var editingColorTarget by remember { mutableStateOf<ReaderThemeColorTarget?>(null) }
-    val contrast = readerChromeThemeContrastRatio(backgroundColor, textColor)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -905,107 +930,9 @@ internal fun SharedReaderCustomThemeDialog(
                     modifier = Modifier.fillMaxWidth(),
                     selectionKey = initialTheme?.id ?: defaultName
                 )
-                Surface(
-                    modifier = Modifier.fillMaxWidth().height(116.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = backgroundColor,
-                    contentColor = textColor,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        if (isTexturedMode && textureId != null) {
-                            if (texturePreviewContent != null) {
-                                texturePreviewContent(textureId.orEmpty(), Modifier.fillMaxSize())
-                            } else {
-                                SharedReaderTextureFallbackPreview(textureId.orEmpty(), Modifier.fillMaxSize())
-                            }
-                            Box(Modifier.fillMaxSize().background(backgroundColor.copy(alpha = 0.54f)))
-                        }
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(readerString("theme_preview_quote", "Reading should feel easy."), fontWeight = FontWeight.SemiBold)
-                            Text(readerString("theme_preview_author", "Theme preview"), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-                if (contrast < 4.5f) {
-                    Text(
-                        readerString("theme_low_contrast_warning", "Low contrast may be hard to read."),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    SharedReaderThemeColorButton(
-                        label = readerString("theme_page_color", "Page color"),
-                        color = backgroundColor,
-                        onClick = { editingColorTarget = ReaderThemeColorTarget.BACKGROUND },
-                        modifier = Modifier.weight(1f)
-                    )
-                    SharedReaderThemeColorButton(
-                        label = readerString("theme_text_color", "Text color"),
-                        color = textColor,
-                        onClick = { editingColorTarget = ReaderThemeColorTarget.TEXT },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                if (isTexturedMode) {
-                    Text(
-                        readerString("theme_select_custom_texture", "Select texture"),
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    val textureChoices = buildList {
-                        if (onImportTexture != null) {
-                            add(
-                                SharedReaderTextureChoiceModel(
-                                    textureId = null,
-                                    label = readerString("action_import", "Import"),
-                                    icon = Icons.Default.Add,
-                                    isImportAction = true
-                                )
-                            )
-                        }
-                        ReaderTexture.entries.forEach { texture ->
-                            add(SharedReaderTextureChoiceModel(textureId = texture.id, label = texture.displayName))
-                        }
-                        dialogCustomTextureIds.forEach { importedTextureId ->
-                            add(
-                                SharedReaderTextureChoiceModel(
-                                    textureId = importedTextureId,
-                                    label = readerTextureDisplayName(importedTextureId)
-                                )
-                            )
-                        }
-                    }
-                    textureChoices.chunked(3).forEach { rowChoices ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            rowChoices.forEach { choice ->
-                                SharedReaderTextureChoice(
-                                    choice = choice,
-                                    selected = !choice.isImportAction && textureId == choice.textureId,
-                                    texturePreviewContent = texturePreviewContent,
-                                    onSelected = {
-                                        if (choice.isImportAction) {
-                                            val imported = onImportTexture?.invoke(
-                                                ReaderSettings(
-                                                    textureId = textureId,
-                                                    backgroundColorArgb = backgroundColor.toArgb().toLong(),
-                                                    textColorArgb = textColor.toArgb().toLong()
-                                                )
-                                            )
-                                            textureId = imported?.textureId ?: textureId
-                                        } else {
-                                            textureId = choice.textureId
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            repeat(3 - rowChoices.size) {
-                                Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
+                CustomThemePreview(isTexturedMode, texturePreviewContent, backgroundColor, textColor, textureId)
+                CustomThemeColors(backgroundColor, textColor) { editingColorTarget = it }
+                CustomTextureChoices(isTexturedMode, onImportTexture, texturePreviewContent, backgroundColor, textColor, textureId, customTextureIds, { textureId = it })
             }
         },
         confirmButton = {
@@ -1049,6 +976,117 @@ internal fun SharedReaderCustomThemeDialog(
                 editingColorTarget = null
             }
         )
+    }
+}
+
+@Composable
+private fun CustomThemePreview(
+    isTexturedMode: Boolean,
+    texturePreviewContent: (@Composable (String, Modifier) -> Unit)?,
+    backgroundColor: Color,
+    textColor: Color,
+    textureId: String?,
+) {
+    val contrast = readerChromeThemeContrastRatio(backgroundColor, textColor)
+    Surface(
+        modifier = Modifier.fillMaxWidth().height(116.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = backgroundColor,
+        contentColor = textColor,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            if (isTexturedMode && textureId != null) {
+                if (texturePreviewContent != null) {
+                    texturePreviewContent(textureId.orEmpty(), Modifier.fillMaxSize())
+                } else {
+                    SharedReaderTextureFallbackPreview(textureId.orEmpty(), Modifier.fillMaxSize())
+                }
+                Box(Modifier.fillMaxSize().background(backgroundColor.copy(alpha = 0.54f)))
+            }
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(readerString("theme_preview_quote", "Reading should feel easy."), fontWeight = FontWeight.SemiBold)
+                Text(readerString("theme_preview_author", "Theme preview"), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+    if (contrast < 4.5f) {
+        Text(
+            readerString("theme_low_contrast_warning", "Low contrast may be hard to read."),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
+}
+
+@Composable
+private fun CustomTextureChoices(
+    isTexturedMode: Boolean,
+    onImportTexture: ((ReaderSettings) -> ReaderSettings?)?,
+    texturePreviewContent: (@Composable (String, Modifier) -> Unit)?,
+    backgroundColor: Color,
+    textColor: Color,
+    textureId: String?,
+    dialogCustomTextureIds: List<String>,
+    onTexture: (String?) -> Unit,
+) {
+    if (isTexturedMode) {
+        Text(
+            readerString("theme_select_custom_texture", "Select texture"),
+            style = MaterialTheme.typography.labelMedium
+        )
+        val textureChoices = buildList {
+            if (onImportTexture != null) {
+                add(
+                    SharedReaderTextureChoiceModel(
+                        textureId = null,
+                        label = readerString("action_import", "Import"),
+                        icon = Icons.Default.Add,
+                        isImportAction = true
+                    )
+                )
+            }
+            ReaderTexture.entries.forEach { texture ->
+                add(SharedReaderTextureChoiceModel(textureId = texture.id, label = texture.displayName))
+            }
+            (dialogCustomTextureIds + listOfNotNull(textureId?.takeIf { it.startsWith(ReaderTextureFilePrefix) })).distinct().forEach { importedTextureId ->
+                add(
+                    SharedReaderTextureChoiceModel(
+                        textureId = importedTextureId,
+                        label = readerTextureDisplayName(importedTextureId)
+                    )
+                )
+            }
+        }
+        textureChoices.chunked(3).forEach { rowChoices ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                rowChoices.forEach { choice ->
+                    SharedReaderTextureChoice(
+                        choice = choice,
+                        selected = !choice.isImportAction && textureId == choice.textureId,
+                        texturePreviewContent = texturePreviewContent,
+                        onSelected = {
+                            if (choice.isImportAction) {
+                                val imported = onImportTexture?.invoke(
+                                    ReaderSettings(
+                                        textureId = textureId,
+                                        backgroundColorArgb = backgroundColor.toArgb().toLong(),
+                                        textColorArgb = textColor.toArgb().toLong()
+                                    )
+                                )
+                                imported?.textureId?.let(onTexture)
+                            } else {
+                                onTexture(choice.textureId)
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                repeat(3 - rowChoices.size) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
     }
 }
 
@@ -1116,4 +1154,22 @@ internal fun ReaderSettings.readerTextColor(themes: List<ReaderTheme>): Color {
     return textColorArgb?.toComposeColor()
         ?: themes.firstOrNull { it.id == themeId }?.textColor?.takeIf { it.isSpecified }
         ?: if (darkMode) Color(0xFFE7E3D8) else Color(0xFF24231F)
+}
+
+@Composable
+private fun CustomThemeColors(backgroundColor: Color, textColor: Color, onEdit: (ReaderThemeColorTarget) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        SharedReaderThemeColorButton(
+            label = readerString("theme_page_color", "Page color"),
+            color = backgroundColor,
+            onClick = { onEdit(ReaderThemeColorTarget.BACKGROUND) },
+            modifier = Modifier.weight(1f)
+        )
+        SharedReaderThemeColorButton(
+            label = readerString("theme_text_color", "Text color"),
+            color = textColor,
+            onClick = { onEdit(ReaderThemeColorTarget.TEXT) },
+            modifier = Modifier.weight(1f)
+        )
+    }
 }

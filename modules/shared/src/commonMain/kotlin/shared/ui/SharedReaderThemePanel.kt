@@ -120,19 +120,10 @@ fun SharedReaderThemePanel(
     var builderIsTextured by remember { mutableStateOf(false) }
     var editingTheme by remember { mutableStateOf<ReaderTheme?>(null) }
     var selectedTabIndex by remember(currentThemeId, builtInThemes, customThemes, eInk) {
-        mutableIntStateOf(
-            if (
-                !eInk && (
-                    builtInThemes.find { it.id == currentThemeId }?.textureId != null ||
-                        customThemes.find { it.id == currentThemeId }?.textureId != null
-                    )
-            ) 1 else 0,
-        )
+        mutableIntStateOf(if (!eInk && (builtInThemes + customThemes).any {
+            it.id == currentThemeId && it.textureId != null
+        }) 1 else 0)
     }
-    val plainBuiltInThemes = builtInThemes.filter { it.textureId == null }
-    val texturedBuiltInThemes = builtInThemes.filter { it.textureId != null }
-    val plainCustomThemes = customThemes.filter { it.textureId == null }
-    val texturedCustomThemes = customThemes.filter { it.textureId != null }
     ThemeContainer(embedded, onDismiss) {
         AnimatedContent(targetState = showBuilder, label = "ThemePanelTransition") { isBuilding ->
             if (isBuilding) {
@@ -159,101 +150,14 @@ fun SharedReaderThemePanel(
                         .fillMaxHeight(if (embedded) 1f else 0.85f)
                         .padding(horizontal = 16.dp),
                 ) {
-                    if (!embedded) Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            labels.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(bottom = 16.dp, top = 8.dp),
-                        )
+                    ThemeScopeHeader(labels, isLocalMode, onLocalModeChange, modeLabels, embedded)
+                    ThemeTextureOptions(globalTextureTransparency, onGlobalTextureTransparencyChange, labels, eInk, selectedTabIndex, { selectedTabIndex = it })
+                    val activeBuiltIns = remember(builtInThemes, selectedTabIndex) {
+                        builtInThemes.filter { (it.textureId == null) == (selectedTabIndex == 0) }
                     }
-                    if (!embedded) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Box {
-                            var showModeMenu by remember { mutableStateOf(false) }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clickable { showModeMenu = true }.padding(4.dp)
-                            ) {
-                                Text(
-                                    if (isLocalMode) modeLabels.local else modeLabels.global,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Icon(
-                                    Icons.Default.ArrowDropDown,
-                                    contentDescription = modeLabels.selectMode,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            SharedDropdownMenu(expanded = showModeMenu, onDismissRequest = { showModeMenu = false }) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(modeLabels.global, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                            Text(
-                                                modeLabels.globalDescription,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    },
-                                    onClick = { onLocalModeChange(false); showModeMenu = false },
-                                    trailingIcon = { if (!isLocalMode) Icon(Icons.Default.Check, contentDescription = null) }
-                                )
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(modeLabels.local, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                            Text(
-                                                modeLabels.localDescription,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    },
-                                    onClick = { onLocalModeChange(true); showModeMenu = false },
-                                    trailingIcon = { if (isLocalMode) Icon(Icons.Default.Check, contentDescription = null) }
-                                )
-                            }
-                        }
+                    val activeCustom = remember(customThemes, selectedTabIndex) {
+                        customThemes.filter { (it.textureId == null) == (selectedTabIndex == 0) }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    if (!eInk) {
-                        TabRow(selectedTabIndex = selectedTabIndex, containerColor = Color.Transparent, divider = {}) {
-                            Tab(selectedTabIndex == 0, { selectedTabIndex = 0 }) {
-                                Text(labels.solidColors, modifier = Modifier.padding(12.dp))
-                            }
-                            Tab(selectedTabIndex == 1, { selectedTabIndex = 1 }) {
-                                Text(labels.textured, modifier = Modifier.padding(12.dp))
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    if (selectedTabIndex == 1) {
-                        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(labels.textureTransparency, style = MaterialTheme.typography.labelMedium)
-                                Text(
-                                    "${(globalTextureTransparency * 100).roundToInt()}%",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                            Slider(
-                                value = globalTextureTransparency,
-                                onValueChange = onGlobalTextureTransparencyChange,
-                                valueRange = 0f..1f,
-                            )
-                        }
-                    }
-                    val activeBuiltIns = if (selectedTabIndex == 0) plainBuiltInThemes else texturedBuiltInThemes
-                    val activeCustom = if (selectedTabIndex == 0) plainCustomThemes else texturedCustomThemes
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(3),
                         modifier = Modifier.fillMaxWidth().weight(1f),
@@ -264,55 +168,7 @@ fun SharedReaderThemePanel(
                         if (gridHeader != null) item(span = { GridItemSpan(maxLineSpan) }) {
                             Column { gridHeader() }
                         }
-                        if (showReverseColorOption && currentThemeId == "reverse") {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                Column(
-                                    Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(labels.reverseColors, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                    Text(
-                                        labels.reverseColorsDescription,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.Gray,
-                                    )
-                                    val modes = listOf(
-                                        PdfReverseColorMode.RGB to labels.reverseRgb,
-                                        PdfReverseColorMode.LIGHTNESS to labels.reverseLightness,
-                                        PdfReverseColorMode.LUMA_SRGB_LINEAR to labels.reverseLumaSrgb,
-                                        PdfReverseColorMode.LUMA_SYMMETRIC to labels.reverseLumaSymmetric,
-                                    )
-                                    modes.chunked(2).forEach { rowModes ->
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            rowModes.forEach { (mode, label) ->
-                                                FilterChip(
-                                                    selected = reverseColorMode == mode,
-                                                    onClick = { onReverseColorModeChange(mode) },
-                                                    label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                            }
-                                            if (rowModes.size == 1) Spacer(Modifier.weight(1f))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (showExcludeImagesOption) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(labels.preserveImageColors, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                        Text(labels.preserveImageColorsDescription, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
-                                    }
-                                    Switch(excludeImages, onExcludeImagesChange)
-                                }
-                            }
-                        }
+                        pdfThemeOptions(currentThemeId, excludeImages, onExcludeImagesChange, showExcludeImagesOption, reverseColorMode, onReverseColorModeChange, showReverseColorOption, labels)
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(labels.presets, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         }
@@ -359,6 +215,183 @@ fun SharedReaderThemePanel(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeScopeHeader(
+    labels: SharedReaderThemePanelLabels,
+    isLocalMode: Boolean,
+    onLocalModeChange: (Boolean) -> Unit,
+    modeLabels: SharedReaderThemeModeLabels,
+    embedded: Boolean,
+) {
+    if (!embedded) Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            labels.title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 16.dp, top = 8.dp),
+        )
+    }
+    if (!embedded) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box {
+            var showModeMenu by remember { mutableStateOf(false) }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable { showModeMenu = true }.padding(4.dp)
+            ) {
+                Text(
+                    if (isLocalMode) modeLabels.local else modeLabels.global,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Icon(
+                    Icons.Default.ArrowDropDown,
+                    contentDescription = modeLabels.selectMode,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            SharedDropdownMenu(expanded = showModeMenu, onDismissRequest = { showModeMenu = false }) {
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(modeLabels.global, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                modeLabels.globalDescription,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    onClick = { onLocalModeChange(false); showModeMenu = false },
+                    trailingIcon = { if (!isLocalMode) Icon(Icons.Default.Check, contentDescription = null) }
+                )
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(modeLabels.local, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                modeLabels.localDescription,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    onClick = { onLocalModeChange(true); showModeMenu = false },
+                    trailingIcon = { if (isLocalMode) Icon(Icons.Default.Check, contentDescription = null) }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeTextureOptions(
+    globalTextureTransparency: Float,
+    onGlobalTextureTransparencyChange: (Float) -> Unit,
+    labels: SharedReaderThemePanelLabels,
+    eInk: Boolean,
+    selectedTabIndex: Int,
+    selectTab: (Int) -> Unit,
+) {
+    Spacer(Modifier.height(8.dp))
+    if (!eInk) {
+        TabRow(selectedTabIndex = selectedTabIndex, containerColor = Color.Transparent, divider = {}) {
+            Tab(selectedTabIndex == 0, { selectTab(0) }) {
+                Text(labels.solidColors, modifier = Modifier.padding(12.dp))
+            }
+            Tab(selectedTabIndex == 1, { selectTab(1) }) {
+                Text(labels.textured, modifier = Modifier.padding(12.dp))
+            }
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    if (selectedTabIndex == 1) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(labels.textureTransparency, style = MaterialTheme.typography.labelMedium)
+                Text(
+                    "${(globalTextureTransparency * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Slider(
+                value = globalTextureTransparency,
+                onValueChange = onGlobalTextureTransparencyChange,
+                valueRange = 0f..1f,
+            )
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.grid.LazyGridScope.pdfThemeOptions(
+    currentThemeId: String,
+    excludeImages: Boolean,
+    onExcludeImagesChange: (Boolean) -> Unit,
+    showExcludeImagesOption: Boolean,
+    reverseColorMode: PdfReverseColorMode,
+    onReverseColorModeChange: (PdfReverseColorMode) -> Unit,
+    showReverseColorOption: Boolean,
+    labels: SharedReaderThemePanelLabels,
+) {
+    if (showReverseColorOption && currentThemeId == "reverse") {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(labels.reverseColors, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    labels.reverseColorsDescription,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.Gray,
+                )
+                val modes = listOf(
+                    PdfReverseColorMode.RGB to labels.reverseRgb,
+                    PdfReverseColorMode.LIGHTNESS to labels.reverseLightness,
+                    PdfReverseColorMode.LUMA_SRGB_LINEAR to labels.reverseLumaSrgb,
+                    PdfReverseColorMode.LUMA_SYMMETRIC to labels.reverseLumaSymmetric,
+                )
+                modes.chunked(2).forEach { rowModes ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowModes.forEach { (mode, label) ->
+                            FilterChip(
+                                selected = reverseColorMode == mode,
+                                onClick = { onReverseColorModeChange(mode) },
+                                label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (rowModes.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+    if (showExcludeImagesOption) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(labels.preserveImageColors, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(labels.preserveImageColorsDescription, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                }
+                Switch(excludeImages, onExcludeImagesChange)
             }
         }
     }

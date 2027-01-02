@@ -60,20 +60,11 @@ fun SharedReaderThemeBuilder(
     ) -> Unit,
 ) {
     val defaultName = if (isTexturedMode) labels.customTexturedDefault else labels.customSolidDefault
-    var name by remember(initialTheme?.id, isTexturedMode, defaultName) {
-        mutableStateOf(initialTheme?.name ?: defaultName)
-    }
-    var backgroundColor by remember(initialTheme?.id) {
-        mutableStateOf(initialTheme?.backgroundColor ?: Color(0xFFF5F5F5))
-    }
-    var textColor by remember(initialTheme?.id) {
-        mutableStateOf(initialTheme?.textColor ?: Color(0xFF111111))
-    }
-    var textureId by remember(initialTheme?.id, isTexturedMode) {
-        mutableStateOf(initialTheme?.textureId ?: defaultTextureId)
-    }
+    var name by remember(initialTheme?.id, isTexturedMode, defaultName) { mutableStateOf(initialTheme?.name ?: defaultName) }
+    var backgroundColor by remember(initialTheme?.id) { mutableStateOf(initialTheme?.backgroundColor ?: Color(0xFFF5F5F5)) }
+    var textColor by remember(initialTheme?.id) { mutableStateOf(initialTheme?.textColor ?: Color(0xFF111111)) }
+    var textureId by remember(initialTheme?.id, isTexturedMode) { mutableStateOf(initialTheme?.textureId ?: defaultTextureId) }
     var editingColorTarget by remember { mutableStateOf<SharedReaderThemeColorTarget?>(null) }
-    val contrast = readerThemeContrastRatio(backgroundColor, textColor)
 
     Column(
         modifier = Modifier
@@ -96,83 +87,15 @@ fun SharedReaderThemeBuilder(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 singleLine = true,
             )
-            Surface(
-                modifier = Modifier.fillMaxWidth().height(120.dp).padding(vertical = 8.dp),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                color = backgroundColor,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    if (isTexturedMode && textureId != null) {
-                        texturePreview(textureId.orEmpty(), globalTextureAlpha, Modifier.fillMaxSize())
-                    }
-                    Column(Modifier.padding(16.dp).fillMaxWidth()) {
-                        Text(labels.previewQuote, color = textColor, style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            labels.previewAuthor,
-                            color = textColor,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.End,
-                        )
-                    }
-                }
-            }
-            AnimatedVisibility(contrast < 4.5f) {
-                Text(
-                    labels.lowContrastWarning,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SharedReaderThemeColorSwatch(
-                    labels.pageColor,
-                    backgroundColor,
-                    { editingColorTarget = SharedReaderThemeColorTarget.BACKGROUND },
-                    Modifier.weight(1f),
-                )
-                SharedReaderThemeColorSwatch(
-                    labels.textColor,
-                    textColor,
-                    { editingColorTarget = SharedReaderThemeColorTarget.TEXT },
-                    Modifier.weight(1f),
-                )
-            }
+            BuilderPreview(isTexturedMode, globalTextureAlpha, labels, texturePreview, backgroundColor, textColor, textureId)
+            BuilderColors(labels, backgroundColor, textColor, { editingColorTarget = it })
             if (isTexturedMode) {
                 Spacer(Modifier.height(24.dp))
                 texturePickerContent(textureId) { textureId = it }
             }
             Spacer(Modifier.height(16.dp))
         }
-        Row(
-            Modifier.fillMaxWidth().padding(top = 16.dp),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = onCancel) { Text(labels.cancel, color = MaterialTheme.colorScheme.primary) }
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = {
-                    onSave(
-                        ReaderTheme(
-                            id = initialTheme?.id ?: newThemeId(),
-                            name = name,
-                            backgroundColor = backgroundColor,
-                            textColor = textColor,
-                            isDark = backgroundColor.luminance() < 0.5f,
-                            textureId = if (isTexturedMode) textureId else null,
-                            isCustom = true,
-                        ),
-                    )
-                },
-            ) {
-                Text(labels.save, color = MaterialTheme.colorScheme.onPrimary)
-            }
-        }
+        BuilderActions(initialTheme, isTexturedMode, labels, newThemeId, onSave, onCancel, backgroundColor, textColor, textureId, name)
     }
 
     editingColorTarget?.let { target ->
@@ -186,6 +109,114 @@ fun SharedReaderThemeBuilder(
                 if (target == SharedReaderThemeColorTarget.BACKGROUND) backgroundColor = newColor else textColor = newColor
             },
         )
+    }
+}
+
+@Composable
+private fun BuilderPreview(
+    isTexturedMode: Boolean,
+    globalTextureAlpha: Float,
+    labels: SharedReaderThemeBuilderLabels,
+    texturePreview: @Composable (textureId: String, alpha: Float, modifier: Modifier) -> Unit,
+    backgroundColor: Color,
+    textColor: Color,
+    textureId: String?,
+) {
+    val contrast = readerThemeContrastRatio(backgroundColor, textColor)
+    Surface(
+        modifier = Modifier.fillMaxWidth().height(120.dp).padding(vertical = 8.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        color = backgroundColor,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            if (isTexturedMode && textureId != null) {
+                texturePreview(textureId.orEmpty(), globalTextureAlpha, Modifier.fillMaxSize())
+            }
+            Column(Modifier.padding(16.dp).fillMaxWidth()) {
+                Text(labels.previewQuote, color = textColor, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    labels.previewAuthor,
+                    color = textColor,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.End,
+                )
+            }
+        }
+    }
+    AnimatedVisibility(contrast < 4.5f) {
+        Text(
+            labels.lowContrastWarning,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun BuilderColors(
+    labels: SharedReaderThemeBuilderLabels,
+    backgroundColor: Color,
+    textColor: Color,
+    onEdit: (SharedReaderThemeColorTarget) -> Unit,
+) {
+    Spacer(Modifier.height(16.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        SharedReaderThemeColorSwatch(
+            labels.pageColor,
+            backgroundColor,
+            { onEdit(SharedReaderThemeColorTarget.BACKGROUND) },
+            Modifier.weight(1f),
+        )
+        SharedReaderThemeColorSwatch(
+            labels.textColor,
+            textColor,
+            { onEdit(SharedReaderThemeColorTarget.TEXT) },
+            Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun BuilderActions(
+    initialTheme: ReaderTheme?,
+    isTexturedMode: Boolean,
+    labels: SharedReaderThemeBuilderLabels,
+    newThemeId: () -> String,
+    onSave: (ReaderTheme) -> Unit,
+    onCancel: () -> Unit,
+    backgroundColor: Color,
+    textColor: Color,
+    textureId: String?,
+    name: String,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 16.dp),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextButton(onClick = onCancel) { Text(labels.cancel, color = MaterialTheme.colorScheme.primary) }
+        Spacer(Modifier.width(8.dp))
+        Button(
+            onClick = {
+                onSave(
+                    ReaderTheme(
+                        id = initialTheme?.id ?: newThemeId(),
+                        name = name,
+                        backgroundColor = backgroundColor,
+                        textColor = textColor,
+                        isDark = backgroundColor.luminance() < 0.5f,
+                        textureId = if (isTexturedMode) textureId else null,
+                        isCustom = true,
+                    ),
+                )
+            },
+        ) {
+            Text(labels.save, color = MaterialTheme.colorScheme.onPrimary)
+        }
     }
 }
 
