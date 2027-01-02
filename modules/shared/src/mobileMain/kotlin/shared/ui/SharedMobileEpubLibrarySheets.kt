@@ -383,9 +383,6 @@ fun SharedMobileEpubScrubBubble(
 /**
  * EPUB table of contents.
  *
- * Android benchmark (`EpubReaderDrawer.ChaptersList`): the search field with a clear button, a
- * "no chapters matching" empty state, expand/collapse/locate over `rememberSaveable` state, a
- * `VerticalScrollbar` slot, and rows rendered by the shared tree item. The projection logic lives
  * in the generic, unit-tested helpers in `SharedEpubTocProjection.kt`.
  *
  * Generic over the host's TOC entry type because Android persists `EpubTocEntry` (absolute paths)
@@ -412,14 +409,12 @@ fun <T> SharedMobileEpubToc(
         return
     }
     var query by rememberSaveable { mutableStateOf("") }
-    var searchFieldCanFocus by remember { mutableStateOf(false) }
     // Android benchmark: expanding *every* index (not just structural parents) is what
     // "Expand All" means in the Android drawer.
     var expandedEntryIndices by rememberSaveable(entries) {
         mutableStateOf(readerTocParentIndices(entries, depthOf))
     }
     val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     val activeOriginalIndex = activeIndex?.takeIf { it in entries.indices }
     val visibleEntries = remember(entries, query, expandedEntryIndices, activeOriginalIndex) {
         projectReaderTocEntries(
@@ -433,106 +428,28 @@ fun <T> SharedMobileEpubToc(
     }
     val isSearching = query.isNotBlank()
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            singleLine = true,
-            leadingIcon = {
-                Icon(
-                    Icons.Default.Search,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp)
+    Column(modifier = modifier.fillMaxSize()) {
+        TocQuery(entries, query) { query = it }
+        TocActions(
+            expand = { expandedEntryIndices = entries.indices.toSet() },
+            collapse = { expandedEntryIndices = emptySet() },
+            locate = {
+                query = ""
+                val plan = readerTocLocatePlan(
+                    entries = entries,
+                    expandedEntryIndices = expandedEntryIndices,
+                    activeOriginalIndex = activeOriginalIndex,
+                    depthOf = depthOf
                 )
+                expandedEntryIndices = plan.expandedEntryIndices
+                plan.visibleIndex
             },
-            trailingIcon = if (query.isNotEmpty()) {
-                {
-                    IconButton(
-                        onClick = { query = "" },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = readerString("tooltip_clear_search", "Clear search"),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            } else null,
-            placeholder = { Text(readerString("search_chapters_placeholder", "Search chapters")) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .pointerInput(entries) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        searchFieldCanFocus = true
-                    }
-                }
-                .focusProperties { canFocus = searchFieldCanFocus }
-                .onFocusChanged { state ->
-                    if (!state.isFocused) searchFieldCanFocus = false
-                }
+            listState = listState,
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            TextButton(onClick = { expandedEntryIndices = entries.indices.toSet() }) {
-                Text(readerString("action_expand_all", "Expand All"))
-            }
-            TextButton(onClick = { expandedEntryIndices = emptySet() }) {
-                Text(readerString("action_collapse_all", "Collapse All"))
-            }
-            TextButton(
-                onClick = {
-                    query = ""
-                    val plan = readerTocLocatePlan(
-                        entries = entries,
-                        expandedEntryIndices = expandedEntryIndices,
-                        activeOriginalIndex = activeOriginalIndex,
-                        depthOf = depthOf
-                    )
-                    expandedEntryIndices = plan.expandedEntryIndices
-                    scope.launch {
-                        // The plan's index is in the post-expansion projection, not the
-                        // current filtered/collapsed one. Let the LazyColumn consume the
-                        // new state before scrolling to it.
-                        kotlinx.coroutines.yield()
-                        plan.visibleIndex?.let { target ->
-                            // Android benchmark: the expanded row may not be measured yet.
-                            var attempts = 0
-                            while (listState.layoutInfo.totalItemsCount <= target && attempts < 10) {
-                                delay(30)
-                                attempts++
-                            }
-                            listState.animateScrollToItem(target)
-                        }
-                    }
-                }
-            ) { Text(readerString("action_locate", "Locate")) }
-        }
         HorizontalDivider()
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-            if (visibleEntries.isEmpty() && isSearching) {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = readerString(
-                            "no_chapters_matching",
-                            "No chapters matching \"%1\$s\"",
-                            query.trim()
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
+            if (visibleEntries.isEmpty() && isSearching) EmptyTocQuery(query)
+            else {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
@@ -543,30 +460,117 @@ fun <T> SharedMobileEpubToc(
                         items = visibleEntries,
                         key = { projected -> keyOf(projected.originalIndex, projected.entry) }
                     ) { projected ->
-                        val entry = projected.entry
-                        SharedAndroidEpubTocTreeItem(
-                            label = labelOf(entry),
-                            depth = depthOf(entry),
-                            isExpanded = projected.originalIndex in expandedEntryIndices,
-                            hasChildren = projected.hasChildren,
-                            isCurrent = projected.isActive,
-                            collapseDescription = collapseDescription,
-                            expandDescription = expandDescription,
-                            onToggleExpand = {
-                                expandedEntryIndices = readerTocToggleExpansion(
-                                    entries = entries,
-                                    expandedEntryIndices = expandedEntryIndices,
-                                    originalIndex = projected.originalIndex,
-                                    depthOf = depthOf
-                                )
-                            },
-                            onClick = { onEntryClick(projected.originalIndex, entry) }
-                        )
+                        TocEntry(projected, labelOf, depthOf, expandedEntryIndices, collapseDescription,
+                            expandDescription, onEntryClick) {
+                            expandedEntryIndices = readerTocToggleExpansion(
+                                entries, expandedEntryIndices, projected.originalIndex, depthOf
+                            )
+                        }
                     }
                 }
             }
             scrollbar(listState)
         }
+    }
+}
+
+@Composable
+private fun EmptyTocQuery(query: String) {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = readerString(
+                "no_chapters_matching",
+                "No chapters matching \"%1\$s\"",
+                query.trim()
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun TocQuery(entries: List<*>, query: String, change: (String) -> Unit) {
+    var searchFieldCanFocus by remember { mutableStateOf(false) }
+    OutlinedTextField(
+        value = query,
+        onValueChange = change,
+        singleLine = true,
+        leadingIcon = {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+        },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                IconButton(
+                    onClick = { change("") },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = readerString("tooltip_clear_search", "Clear search"),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        } else null,
+        placeholder = { Text(readerString("search_chapters_placeholder", "Search chapters")) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .pointerInput(entries) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    searchFieldCanFocus = true
+                }
+            }
+            .focusProperties { canFocus = searchFieldCanFocus }
+            .onFocusChanged { state ->
+                if (!state.isFocused) searchFieldCanFocus = false
+            }
+    )
+}
+
+@Composable
+private fun TocActions(
+    expand: () -> Unit, collapse: () -> Unit, locate: () -> Int?, listState: LazyListState,
+) {
+    val scope = rememberCoroutineScope()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        TextButton(onClick = expand) {
+            Text(readerString("action_expand_all", "Expand All"))
+        }
+        TextButton(onClick = collapse) {
+            Text(readerString("action_collapse_all", "Collapse All"))
+        }
+        TextButton(
+            onClick = {
+                val target = locate()
+                if (target != null) scope.launch {
+                    kotlinx.coroutines.yield()
+                    repeat(10) {
+                        if (target < listState.layoutInfo.totalItemsCount) {
+                            listState.animateScrollToItem(target)
+                            return@launch
+                        }
+                        delay(30)
+                    }
+                    listState.animateScrollToItem(target)
+                }
+            }
+        ) { Text(readerString("action_locate", "Locate")) }
     }
 }
 
@@ -597,24 +601,10 @@ fun SharedMobileEpubHighlights(
     modifier: Modifier = Modifier
 ) {
     if (highlights.isEmpty()) {
-        Box(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                // Fallback must match the Android `no_highlights_yet` string exactly, trailing
-                // period included: the reader's Android composition provides no
-                // SharedStringResolver, so this literal is what users see there
-                // and what the drawer's empty state is asserted against.
-                text = readerString("no_highlights_yet", "No highlights yet."),
-                style = MaterialTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center
-            )
-        }
+        EmptyHighlights()
         return
     }
     var filters by remember { mutableStateOf(SharedAnnotationFilterState()) }
-    var menuHighlight by remember { mutableStateOf<UserHighlight?>(null) }
     var deleteHighlight by remember { mutableStateOf<UserHighlight?>(null) }
     val listState = rememberLazyListState()
     // Both projections are rebuilt during composition on purpose. Android hands this list a
@@ -650,108 +640,11 @@ fun SharedMobileEpubHighlights(
                     items = filteredHighlights,
                     key = { it.id }
                 ) { highlight ->
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                text = highlight.text,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        },
-                        supportingContent = {
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(12.dp)
-                                            .background(highlight.effectiveColor, CircleShape)
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = chapterTitleOf(highlight.chapterIndex),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                highlight.note?.takeIf { it.isNotBlank() }?.let { note ->
-                                    Spacer(Modifier.height(8.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = note,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontStyle = FontStyle.Italic
-                                            ),
-                                            modifier = Modifier.padding(12.dp),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        trailingContent = {
-                            Box {
-                                IconButton(onClick = { menuHighlight = highlight }) {
-                                    Icon(
-                                        imageVector = Icons.Default.MoreVert,
-                                        contentDescription = readerString(
-                                            "content_desc_options",
-                                            "Options"
-                                        )
-                                    )
-                                }
-                                SharedDropdownMenu(
-                                    expanded = menuHighlight?.id == highlight.id,
-                                    onDismissRequest = { menuHighlight = null }
-                                ) {
-                                    SharedMobileEpubHighlightColorRow(
-                                        palette = palette,
-                                        selectedColorArgb = highlight.effectiveArgb,
-                                        onOpenPaletteManager = if (onOpenPaletteManager != null) {
-                                            {
-                                                onOpenPaletteManager()
-                                                menuHighlight = null
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                        onColorSelect = { colorArgb ->
-                                            onHighlightColorChange(highlight, colorArgb)
-                                            menuHighlight = null
-                                        }
-                                    )
-                                    HorizontalDivider()
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                if (highlight.note.isNullOrBlank()) {
-                                                    readerString("menu_add_note", "Add Note")
-                                                } else {
-                                                    readerString("menu_edit_note", "Edit Note")
-                                                }
-                                            )
-                                        },
-                                        onClick = {
-                                            onHighlightEdit(highlight)
-                                            menuHighlight = null
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(readerString("action_delete", "Delete")) },
-                                        onClick = {
-                                            deleteHighlight = highlight
-                                            menuHighlight = null
-                                        }
-                                    )
-                                }
-                            }
-                        },
-                        modifier = Modifier.clickable { onHighlightClick(highlight) }
-                    )
+                    HighlightEntry(highlight, chapterTitleOf, onHighlightClick) {
+                        HighlightOptions(highlight, palette, onHighlightEdit, onHighlightColorChange, onOpenPaletteManager) {
+                            deleteHighlight = highlight
+                        }
+                    }
                     HorizontalDivider()
                 }
             }
@@ -766,6 +659,128 @@ fun SharedMobileEpubHighlights(
             },
             onDismiss = { deleteHighlight = null }
         )
+    }
+}
+
+@Composable
+private fun HighlightEntry(
+    highlight: UserHighlight,
+    chapterTitleOf: (Int) -> String,
+    onHighlightClick: (UserHighlight) -> Unit,
+    options: @Composable () -> Unit,
+) {
+    ListItem(
+        headlineContent = {
+            Text(
+                text = highlight.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = FontWeight.SemiBold
+            )
+        },
+        supportingContent = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .background(highlight.effectiveColor, CircleShape)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = chapterTitleOf(highlight.chapterIndex),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                highlight.note?.takeIf { it.isNotBlank() }?.let { note ->
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = note,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontStyle = FontStyle.Italic
+                            ),
+                            modifier = Modifier.padding(12.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        },
+        trailingContent = options,
+        modifier = Modifier.clickable { onHighlightClick(highlight) }
+    )
+}
+
+@Composable
+private fun HighlightOptions(
+    highlight: UserHighlight,
+    palette: ReaderHighlightPalette,
+    onHighlightEdit: (UserHighlight) -> Unit,
+    onHighlightColorChange: (UserHighlight, Int) -> Unit,
+    onOpenPaletteManager: (() -> Unit)? = null,
+    requestDelete: () -> Unit,
+) {
+    var expanded by remember(highlight.id) { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = readerString(
+                    "content_desc_options",
+                    "Options"
+                )
+            )
+        }
+        SharedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            SharedMobileEpubHighlightColorRow(
+                palette = palette,
+                selectedColorArgb = highlight.effectiveArgb,
+                onOpenPaletteManager = if (onOpenPaletteManager != null) {
+                    {
+                        onOpenPaletteManager()
+                        expanded = false
+                    }
+                } else {
+                    null
+                },
+                onColorSelect = { colorArgb ->
+                    onHighlightColorChange(highlight, colorArgb)
+                    expanded = false
+                }
+            )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        if (highlight.note.isNullOrBlank()) {
+                            readerString("menu_add_note", "Add Note")
+                        } else {
+                            readerString("menu_edit_note", "Edit Note")
+                        }
+                    )
+                },
+                onClick = {
+                    onHighlightEdit(highlight)
+                    expanded = false
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(readerString("action_delete", "Delete")) },
+                onClick = {
+                    requestDelete()
+                    expanded = false
+                }
+            )
+        }
     }
 }
 
@@ -897,3 +912,42 @@ private fun SharedMobileEpubImageThumbnail(
 }
 
 
+
+@Composable
+private fun EmptyHighlights() {
+    Box(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            // Fallback must match the Android `no_highlights_yet` string exactly, trailing
+            // period included: the reader's Android composition provides no
+            // SharedStringResolver, so this literal is what users see there
+            // and what the drawer's empty state is asserted against.
+            text = readerString("no_highlights_yet", "No highlights yet."),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun <T> TocEntry(
+    projected: io.github.fpqc.doxa.shared.reader.ReaderTocProjectionEntry<T>,
+    labelOf: (T) -> String, depthOf: (T) -> Int, expandedEntryIndices: Set<Int>,
+    collapseDescription: String, expandDescription: String,
+    onEntryClick: (Int, T) -> Unit, toggle: () -> Unit,
+) {
+    val entry = projected.entry
+    SharedAndroidEpubTocTreeItem(
+        label = labelOf(entry),
+        depth = depthOf(entry),
+        isExpanded = projected.originalIndex in expandedEntryIndices,
+        hasChildren = projected.hasChildren,
+        isCurrent = projected.isActive,
+        collapseDescription = collapseDescription,
+        expandDescription = expandDescription,
+        onToggleExpand = toggle,
+        onClick = { onEntryClick(projected.originalIndex, entry) }
+    )
+}
