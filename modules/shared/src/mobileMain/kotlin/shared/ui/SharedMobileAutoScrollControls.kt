@@ -246,20 +246,7 @@ fun SharedMobileAutoScrollControls(
             label = "AutoScrollUnified"
         ) { collapsed ->
             if (collapsed) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    IconButton(onClick = { onCollapseChange(false) }, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            Icons.Default.ChevronLeft,
-                            contentDescription = labels.expand,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    AutoScrollPlayButton(true, labels, isPlaying, isTempPaused, onPlayPause)
-                }
+                CompactScrollControls(labels, isPlaying, isTempPaused, onPlayPause, onCollapseChange)
             } else {
                 Column(modifier = Modifier.padding(16.dp)) {
                     ScrollControlHeader(labels, helpLabels, isLocalMode, onLocalModeChange, onClose, {
@@ -527,5 +514,29 @@ private fun androidx.compose.foundation.layout.RowScope.ScrollSpeedModeMenu(
                 onSelect = { onLocalModeChange(true); showModeMenu = false }
             )
         }
+    }
+}
+
+@Composable
+private fun CompactScrollControls(
+    labels: SharedMobileAutoScrollLabels,
+    isPlaying: Boolean,
+    isTempPaused: Boolean,
+    onPlayPause: () -> Unit,
+    onCollapseChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        IconButton(onClick = { onCollapseChange(false) }, modifier = Modifier.size(36.dp)) {
+            Icon(
+                Icons.Default.ChevronLeft,
+                contentDescription = labels.expand,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        AutoScrollPlayButton(true, labels, isPlaying, isTempPaused, onPlayPause)
     }
 }
