@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">SFTP-faili ei saa uuesti kasutada. Ühendu Androidi paroolihalduri abil või vali fail uuesti.</string>
     <string name="cl_setup_forget_file">Unusta fail</string>
     <string name="cl_setup_forget_file_hint">Fail, salvestatud parool ja juurdepääs serverile säilivad.</string>
+    <string name="cl_setup_custom_folder">Kasuta kausta ~/Library asemel muud kausta</string>
+    <string name="cl_forget_only">Unusta server</string>
+    <string name="cl_keep_keys">Eemaldab ühenduse ja loendi. Raamatud, võtmed ja serveri andmed jäävad alles.</string>
+    <string name="cl_remove_with_keys">Eemalda seadme registreering</string>
+    <string name="cl_route_check">Salvesta vaid kattuva sõrmejälje korral. Võtmed jäävad koguga seotuks.</string>
+    <string name="cl_changed_server">Serveri sõrmejälg muutus</string>
+    <string name="cl_changed_check">Uus võti aadressil %1$s:%2$s. Server võib olla kolinud või ühendus pealt kuulatud. Kontrolli serveris sõrmejälge.\n\nEelmine\n%3$s\n\nUus\n%4$s</string>
+    <string name="cl_changed_trust">Kontrollisin uut sõrmejälge</string>
+    <string name="cl_initial_server">Esimene server</string>
+    <string name="cl_switch_server">Serveri vahetamiseks või lisamiseks katkesta ühendus</string>
+    <string name="cl_server_name">Uue serveri nimi</string>
+    <string name="cl_add_server">Lisa server</string>
+    <string name="cl_reuse_owner">Kasuta serveri %1$s omaniku võtit</string>
+    <string name="cl_login_once">Logi üks kord sisse omaniku võtit seadistamata</string>
 </resources>

@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">Không thể dùng lại tệp SFTP. Hãy kết nối lại bằng Trình quản lý mật khẩu Android hoặc chọn lại tệp.</string>
     <string name="cl_setup_forget_file">Quên tệp</string>
     <string name="cl_setup_forget_file_hint">Giữ nguyên tệp, mật khẩu đã lưu và quyền truy cập máy chủ.</string>
+    <string name="cl_setup_custom_folder">Dùng thư mục khác thay cho ~/Library</string>
+    <string name="cl_forget_only">Quên máy chủ</string>
+    <string name="cl_keep_keys">Xóa kết nối và danh sách. Giữ sách, khóa và thông tin máy chủ.</string>
+    <string name="cl_remove_with_keys">Hủy đăng ký thiết bị</string>
+    <string name="cl_route_check">Chỉ lưu nếu dấu vân tay khớp. Khóa vẫn liên kết với thư viện.</string>
+    <string name="cl_changed_server">Dấu vân tay máy chủ đã đổi</string>
+    <string name="cl_changed_check">Khóa mới từ %1$s:%2$s. Máy chủ có thể đã chuyển hoặc kết nối bị chặn. Kiểm tra dấu vân tay trên máy chủ.\n\nCũ\n%3$s\n\nMới\n%4$s</string>
+    <string name="cl_changed_trust">Tôi đã xác minh dấu vân tay mới</string>
+    <string name="cl_initial_server">Máy chủ đầu tiên</string>
+    <string name="cl_switch_server">Ngắt kết nối để đổi hoặc thêm máy chủ</string>
+    <string name="cl_server_name">Tên máy chủ mới</string>
+    <string name="cl_add_server">Thêm máy chủ</string>
+    <string name="cl_reuse_owner">Dùng khóa chủ sở hữu từ %1$s</string>
+    <string name="cl_login_once">Đăng nhập một lần mà không thiết lập khóa chủ sở hữu</string>
 </resources>

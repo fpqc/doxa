@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">استفادهٔ دوباره از فایل SFTP ممکن نیست. با مدیر گذرواژه Android دوباره وصل شوید یا فایل را دوباره انتخاب کنید.</string>
     <string name="cl_setup_forget_file">فراموش کردن فایل</string>
     <string name="cl_setup_forget_file_hint">فایل، گذرواژهٔ ذخیره‌شده و دسترسی به سرور حفظ می‌شوند.</string>
+    <string name="cl_setup_custom_folder">استفاده از پوشه‌ای غیر از ~/Library</string>
+    <string name="cl_forget_only">فراموش کردن سرور</string>
+    <string name="cl_keep_keys">اتصال و فهرست پاک می‌شود. کتاب‌ها، کلیدها و اطلاعات سرور باقی می‌ماند.</string>
+    <string name="cl_remove_with_keys">لغو ثبت دستگاه</string>
+    <string name="cl_route_check">فقط در صورت تطابق اثر انگشت ذخیره کنید. کلیدها به کتابخانه متصل می‌مانند.</string>
+    <string name="cl_changed_server">اثر انگشت سرور تغییر کرد</string>
+    <string name="cl_changed_check">کلید جدید از %1$s:%2$s. ممکن است سرور منتقل شده یا اتصال شنود شده باشد. اثر انگشت را روی سرور بررسی کنید.\n\nقبلی\n%3$s\n\nجدید\n%4$s</string>
+    <string name="cl_changed_trust">اثر انگشت جدید را بررسی کردم</string>
+    <string name="cl_initial_server">سرور اول</string>
+    <string name="cl_switch_server">برای تغییر یا افزودن سرور اتصال را قطع کنید</string>
+    <string name="cl_server_name">نام سرور جدید</string>
+    <string name="cl_add_server">افزودن سرور</string>
+    <string name="cl_reuse_owner">استفاده از کلید مالک از %1$s</string>
+    <string name="cl_login_once">ورود یک‌باره بدون تنظیم کلید مالک</string>
 </resources>

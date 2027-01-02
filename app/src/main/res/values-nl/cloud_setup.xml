@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">Kan het SFTP-bestand niet opnieuw gebruiken. Maak opnieuw verbinding met de Android-wachtwoordmanager of kies het bestand opnieuw.</string>
     <string name="cl_setup_forget_file">Bestand vergeten</string>
     <string name="cl_setup_forget_file_hint">Het bestand, het opgeslagen wachtwoord en de servertoegang blijven behouden.</string>
+    <string name="cl_setup_custom_folder">Andere map dan ~/Library gebruiken</string>
+    <string name="cl_forget_only">Server vergeten</string>
+    <string name="cl_keep_keys">Verwijdert verbinding en lijst. Boeken, sleutels en servergegevens blijven bewaard.</string>
+    <string name="cl_remove_with_keys">Dit apparaat afmelden</string>
+    <string name="cl_route_check">Sla alleen op bij een gelijke vingerafdruk. Sleutels blijven gekoppeld aan de bibliotheek.</string>
+    <string name="cl_changed_server">Vingerafdruk van server gewijzigd</string>
+    <string name="cl_changed_check">Nieuwe sleutel voor %1$s:%2$s. Mogelijk is de server verhuisd of de verbinding onderschept. Controleer de vingerafdruk op de server.\n\nVorige\n%3$s\n\nNieuwe\n%4$s</string>
+    <string name="cl_changed_trust">Nieuwe vingerafdruk gecontroleerd</string>
+    <string name="cl_initial_server">Eerste server</string>
+    <string name="cl_switch_server">Verbreek de verbinding om servers te wisselen of toe te voegen</string>
+    <string name="cl_server_name">Nieuwe servernaam</string>
+    <string name="cl_add_server">Server toevoegen</string>
+    <string name="cl_reuse_owner">Eigenaarssleutel van %1$s gebruiken</string>
+    <string name="cl_login_once">Eenmalig aanmelden zonder eigenaarssleutel in te stellen</string>
 </resources>

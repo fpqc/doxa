@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">לא ניתן להשתמש שוב בקובץ SFTP. יש להתחבר מחדש עם מנהל הסיסמאות של Android או לבחור שוב את הקובץ.</string>
     <string name="cl_setup_forget_file">שכיחת הקובץ</string>
     <string name="cl_setup_forget_file_hint">הקובץ, הסיסמה השמורה והגישה לשרת יישמרו.</string>
+    <string name="cl_setup_custom_folder">שימוש בתיקייה אחרת במקום ~/Library</string>
+    <string name="cl_forget_only">שכח שרת</string>
+    <string name="cl_keep_keys">החיבור והרשימה יימחקו. הספרים, המפתחות ופרטי השרת יישמרו.</string>
+    <string name="cl_remove_with_keys">ביטול רישום המכשיר</string>
+    <string name="cl_route_check">יש לשמור רק אם טביעת האצבע תואמת. המפתחות יישארו מקושרים לספרייה.</string>
+    <string name="cl_changed_server">טביעת האצבע של השרת השתנתה</string>
+    <string name="cl_changed_check">מפתח חדש עבור %1$s:%2$s. ייתכן שהשרת הועבר או שהחיבור יורט. יש לאמת את טביעת האצבע בשרת.\n\nקודמת\n%3$s\n\nחדשה\n%4$s</string>
+    <string name="cl_changed_trust">אימתתי את טביעת האצבע החדשה</string>
+    <string name="cl_initial_server">שרת ראשון</string>
+    <string name="cl_switch_server">יש להתנתק כדי להחליף או להוסיף שרת</string>
+    <string name="cl_server_name">שם השרת החדש</string>
+    <string name="cl_add_server">הוספת שרת</string>
+    <string name="cl_reuse_owner">שימוש במפתח הבעלים של %1$s</string>
+    <string name="cl_login_once">כניסה חד־פעמית בלי להגדיר מפתח בעלים</string>
 </resources>

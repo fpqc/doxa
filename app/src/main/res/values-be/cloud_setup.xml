@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">Не ўдалося выкарыстаць файл SFTP. Падключыцеся праз менеджар пароляў Android або выберыце файл яшчэ раз.</string>
     <string name="cl_setup_forget_file">Забыць файл</string>
     <string name="cl_setup_forget_file_hint">Файл, пароль і доступ да сервера застануцца.</string>
+    <string name="cl_setup_custom_folder">Іншая папка замест ~/Library</string>
+    <string name="cl_forget_only">Забыць сервер</string>
+    <string name="cl_keep_keys">Выдаліць злучэнне і спіс. Кнігі, ключы і даныя сервера захаваюцца.</string>
+    <string name="cl_remove_with_keys">Скасаваць рэгістрацыю прылады</string>
+    <string name="cl_route_check">Захавайце адрас толькі пры супадзенні адбіткаў. Ключы застануцца звязанымі з бібліятэкай.</string>
+    <string name="cl_changed_server">Адбітак сервера змяніўся</string>
+    <string name="cl_changed_check">Новы ключ для %1$s:%2$s. Магчымы перанос сервера або перахоп злучэння. Праверце адбітак на серверы.\n\nПапярэдні\n%3$s\n\nНовы\n%4$s</string>
+    <string name="cl_changed_trust">Новы адбітак правераны</string>
+    <string name="cl_initial_server">Першы сервер</string>
+    <string name="cl_switch_server">Адключыцеся, каб змяніць ці дадаць сервер</string>
+    <string name="cl_server_name">Назва новага сервера</string>
+    <string name="cl_add_server">Дадаць сервер</string>
+    <string name="cl_reuse_owner">Выкарыстаць ключ уладальніка з %1$s</string>
+    <string name="cl_login_once">Увайсці адзін раз без наладжвання ключа ўладальніка</string>
 </resources>

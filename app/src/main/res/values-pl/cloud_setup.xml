@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">Nie można ponownie użyć pliku SFTP. Połącz się przez menedżera haseł Androida lub wybierz plik ponownie.</string>
     <string name="cl_setup_forget_file">Zapomnij plik</string>
     <string name="cl_setup_forget_file_hint">Plik, zapisane hasło i dostęp do serwera pozostaną bez zmian.</string>
+    <string name="cl_setup_custom_folder">Użyj innego folderu niż ~/Library</string>
+    <string name="cl_forget_only">Zapomnij serwer</string>
+    <string name="cl_keep_keys">Usuwa połączenie i listę. Zachowuje książki, klucze i dane serwera.</string>
+    <string name="cl_remove_with_keys">Wyrejestruj urządzenie</string>
+    <string name="cl_route_check">Zapisz tylko przy zgodnym odcisku. Klucze pozostaną powiązane z biblioteką.</string>
+    <string name="cl_changed_server">Zmiana odcisku klucza serwera</string>
+    <string name="cl_changed_check">Nowy klucz dla %1$s:%2$s. Możliwa migracja lub przechwycenie połączenia. Sprawdź odcisk na serwerze.\n\nPoprzedni\n%3$s\n\nNowy\n%4$s</string>
+    <string name="cl_changed_trust">Potwierdzam sprawdzenie odcisku</string>
+    <string name="cl_initial_server">Pierwszy serwer</string>
+    <string name="cl_switch_server">Rozłącz się, aby zmienić lub dodać serwer</string>
+    <string name="cl_server_name">Nazwa nowego serwera</string>
+    <string name="cl_add_server">Dodaj serwer</string>
+    <string name="cl_reuse_owner">Użyj klucza właściciela z %1$s</string>
+    <string name="cl_login_once">Zaloguj się raz bez konfiguracji klucza właściciela</string>
 </resources>

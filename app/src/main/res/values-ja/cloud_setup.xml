@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">SFTP ファイルを再利用できません。Android パスワード マネージャーで再接続するか、ファイルを選び直してください。</string>
     <string name="cl_setup_forget_file">ファイルの記憶を解除</string>
     <string name="cl_setup_forget_file_hint">ファイル、保存したパスワード、サーバーへのアクセスは維持されます。</string>
+    <string name="cl_setup_custom_folder">~/Library 以外のフォルダを使う</string>
+    <string name="cl_forget_only">サーバーを忘れる</string>
+    <string name="cl_keep_keys">接続と一覧を削除します。ダウンロードした本、鍵、サーバー情報は保持します。</string>
+    <string name="cl_remove_with_keys">この端末の登録を解除</string>
+    <string name="cl_route_check">指紋が一致する場合のみ保存してください。鍵とライブラリの関連付けは維持されます。</string>
+    <string name="cl_changed_server">サーバーの指紋が変わりました</string>
+    <string name="cl_changed_check">%1$s:%2$s が別の鍵を提示しました。サーバーの移転や通信の傍受が考えられます。サーバー上で指紋を確認してください。\n\n以前\n%3$s\n\n新規\n%4$s</string>
+    <string name="cl_changed_trust">新しい指紋を確認しました</string>
+    <string name="cl_initial_server">最初のサーバー</string>
+    <string name="cl_switch_server">切断後にサーバーを切り替えまたは追加</string>
+    <string name="cl_server_name">新しいサーバー名</string>
+    <string name="cl_add_server">サーバーを追加</string>
+    <string name="cl_reuse_owner">%1$s の所有者鍵を使う</string>
+    <string name="cl_login_once">所有者鍵を設定せずに一度だけログイン</string>
 </resources>

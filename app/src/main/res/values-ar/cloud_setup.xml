@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">تعذّر استخدام ملف SFTP مجددًا. أعد الاتصال بمدير كلمات مرور Android أو اختر الملف مجددًا.</string>
     <string name="cl_setup_forget_file">نسيان الملف</string>
     <string name="cl_setup_forget_file_hint">يبقى الملف وكلمة المرور المحفوظة والوصول إلى الخادم.</string>
+    <string name="cl_setup_custom_folder">استخدام مجلد غير ~/Library</string>
+    <string name="cl_forget_only">نسيان الخادم</string>
+    <string name="cl_keep_keys">حذف الاتصال والقائمة مع الاحتفاظ بالكتب والمفاتيح وبيانات الخادم.</string>
+    <string name="cl_remove_with_keys">إلغاء تسجيل الجهاز</string>
+    <string name="cl_route_check">احفظ العنوان فقط إذا تطابقت البصمة. ستظل المفاتيح مرتبطة بالمكتبة.</string>
+    <string name="cl_changed_server">تغيّرت بصمة الخادم</string>
+    <string name="cl_changed_check">قدّم %1$s:%2$s مفتاحًا مختلفًا. ربما نُقل الخادم أو اعتُرض الاتصال. تحقّق من البصمة على الخادم.\n\nالسابقة\n%3$s\n\nالجديدة\n%4$s</string>
+    <string name="cl_changed_trust">تحقّقت من البصمة الجديدة</string>
+    <string name="cl_initial_server">الخادم الأول</string>
+    <string name="cl_switch_server">اقطع الاتصال للتبديل أو إضافة خادم</string>
+    <string name="cl_server_name">اسم الخادم الجديد</string>
+    <string name="cl_add_server">إضافة خادم</string>
+    <string name="cl_reuse_owner">استخدام مفتاح المالك من %1$s</string>
+    <string name="cl_login_once">الدخول مرة واحدة دون إعداد مفتاح المالك</string>
 </resources>

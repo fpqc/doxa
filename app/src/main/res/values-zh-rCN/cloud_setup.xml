@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">无法重复使用此 SFTP 文件。请通过 Android 密码管理器重新连接或重新选择文件。</string>
     <string name="cl_setup_forget_file">忘记文件</string>
     <string name="cl_setup_forget_file_hint">保留文件、已保存的密码和服务器访问权限。</string>
+    <string name="cl_setup_custom_folder">使用 ~/Library 以外的文件夹</string>
+    <string name="cl_forget_only">忘记服务器</string>
+    <string name="cl_keep_keys">清除连接和缓存列表，保留已下载的图书、密钥和服务器信息。</string>
+    <string name="cl_remove_with_keys">注销此设备</string>
+    <string name="cl_route_check">仅在指纹匹配时保存地址。密钥与书库的关联将保留。</string>
+    <string name="cl_changed_server">服务器指纹已更改</string>
+    <string name="cl_changed_check">%1$s:%2$s 提供了新密钥。服务器可能已迁移，也可能是连接遭到拦截。请在服务器上核实指纹。\n\n原指纹\n%3$s\n\n新指纹\n%4$s</string>
+    <string name="cl_changed_trust">我已核实新指纹</string>
+    <string name="cl_initial_server">首台服务器</string>
+    <string name="cl_switch_server">断开连接后可切换或添加服务器</string>
+    <string name="cl_server_name">新服务器名称</string>
+    <string name="cl_add_server">添加服务器</string>
+    <string name="cl_reuse_owner">使用来自 %1$s 的所有者密钥</string>
+    <string name="cl_login_once">仅登录一次，不在此手机上设置所有者密钥</string>
 </resources>

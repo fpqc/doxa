@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">No se pudo reutilizar el archivo SFTP. Vuelve a conectarte con el gestor de contraseñas de Android o elige el archivo de nuevo.</string>
     <string name="cl_setup_forget_file">Olvidar archivo</string>
     <string name="cl_setup_forget_file_hint">Se conservan el archivo, la contraseña guardada y el acceso al servidor.</string>
+    <string name="cl_setup_custom_folder">Usar otra carpeta en vez de ~/Library</string>
+    <string name="cl_forget_only">Olvidar servidor</string>
+    <string name="cl_keep_keys">Borra la conexión y la lista. Conserva libros, claves y datos del servidor.</string>
+    <string name="cl_remove_with_keys">Desvincular este dispositivo</string>
+    <string name="cl_route_check">Guarda la dirección si coincide la huella. Las claves seguirán vinculadas a la biblioteca.</string>
+    <string name="cl_changed_server">Cambió la huella del servidor</string>
+    <string name="cl_changed_check">Nueva clave de %1$s:%2$s. Puede deberse a una migración o a una interceptación. Verifica la huella en el servidor.\n\nAnterior\n%3$s\n\nNueva\n%4$s</string>
+    <string name="cl_changed_trust">Verifiqué la nueva huella</string>
+    <string name="cl_initial_server">Primer servidor</string>
+    <string name="cl_switch_server">Desconéctate para cambiar o añadir servidores</string>
+    <string name="cl_server_name">Nombre del nuevo servidor</string>
+    <string name="cl_add_server">Añadir servidor</string>
+    <string name="cl_reuse_owner">Usar la clave de propietario de %1$s</string>
+    <string name="cl_login_once">Entrar una vez sin configurar una clave de propietario</string>
 </resources>

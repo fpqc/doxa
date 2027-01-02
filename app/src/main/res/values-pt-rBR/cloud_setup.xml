@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">Não foi possível reutilizar o arquivo SFTP. Reconecte com o gerenciador de senhas do Android ou selecione o arquivo novamente.</string>
     <string name="cl_setup_forget_file">Esquecer arquivo</string>
     <string name="cl_setup_forget_file_hint">Mantém o arquivo, a senha salva e o acesso ao servidor.</string>
+    <string name="cl_setup_custom_folder">Usar outra pasta em vez de ~/Library</string>
+    <string name="cl_forget_only">Esquecer servidor</string>
+    <string name="cl_keep_keys">Remove a conexão e a lista. Mantém livros, chaves e dados do servidor.</string>
+    <string name="cl_remove_with_keys">Desvincular este dispositivo</string>
+    <string name="cl_route_check">Salve se a impressão digital coincidir. As chaves continuam vinculadas à biblioteca.</string>
+    <string name="cl_changed_server">A impressão digital do servidor mudou</string>
+    <string name="cl_changed_check">Nova chave de %1$s:%2$s. Pode ser migração ou interceptação. Confira a impressão digital no servidor.\n\nAnterior\n%3$s\n\nNova\n%4$s</string>
+    <string name="cl_changed_trust">Verifiquei a nova impressão digital</string>
+    <string name="cl_initial_server">Primeiro servidor</string>
+    <string name="cl_switch_server">Desconecte para trocar ou adicionar servidores</string>
+    <string name="cl_server_name">Nome do novo servidor</string>
+    <string name="cl_add_server">Adicionar servidor</string>
+    <string name="cl_reuse_owner">Usar a chave de proprietário de %1$s</string>
+    <string name="cl_login_once">Entrar uma vez sem configurar uma chave de proprietário</string>
 </resources>

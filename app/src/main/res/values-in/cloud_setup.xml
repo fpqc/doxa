@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">Berkas SFTP tidak dapat digunakan kembali. Hubungkan ulang dengan Pengelola Sandi Android atau pilih ulang berkas.</string>
     <string name="cl_setup_forget_file">Lupakan berkas</string>
     <string name="cl_setup_forget_file_hint">Berkas, sandi tersimpan, dan akses server tetap ada.</string>
+    <string name="cl_setup_custom_folder">Gunakan folder selain ~/Library</string>
+    <string name="cl_forget_only">Lupakan server</string>
+    <string name="cl_keep_keys">Hapus koneksi dan daftar. Buku, kunci, dan detail server tetap tersimpan.</string>
+    <string name="cl_remove_with_keys">Batalkan pendaftaran perangkat</string>
+    <string name="cl_route_check">Simpan jika sidik jari cocok. Kunci tetap tertaut ke pustaka.</string>
+    <string name="cl_changed_server">Sidik jari server berubah</string>
+    <string name="cl_changed_check">Kunci baru dari %1$s:%2$s. Server mungkin pindah atau koneksi disadap. Periksa sidik jari di server.\n\nLama\n%3$s\n\nBaru\n%4$s</string>
+    <string name="cl_changed_trust">Saya telah memeriksa sidik jari baru</string>
+    <string name="cl_initial_server">Server pertama</string>
+    <string name="cl_switch_server">Putuskan koneksi untuk beralih atau menambah server</string>
+    <string name="cl_server_name">Nama server baru</string>
+    <string name="cl_add_server">Tambah server</string>
+    <string name="cl_reuse_owner">Gunakan kunci pemilik dari %1$s</string>
+    <string name="cl_login_once">Masuk sekali tanpa menyiapkan kunci pemilik</string>
 </resources>

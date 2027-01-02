@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">SFTP-Datei nicht verwendbar. Mit dem Android-Passwortmanager neu verbinden oder Datei erneut auswählen.</string>
     <string name="cl_setup_forget_file">Datei vergessen</string>
     <string name="cl_setup_forget_file_hint">Datei, gespeichertes Passwort und Serverzugriff bleiben erhalten.</string>
+    <string name="cl_setup_custom_folder">Anderen Ordner als ~/Library verwenden</string>
+    <string name="cl_forget_only">Server vergessen</string>
+    <string name="cl_keep_keys">Verbindung und Liste löschen. Bücher, Schlüssel und Anmeldedaten bleiben erhalten.</string>
+    <string name="cl_remove_with_keys">Gerät abmelden</string>
+    <string name="cl_route_check">Adresse nur bei passendem Fingerabdruck speichern. Schlüssel und Bibliothek bleiben verknüpft.</string>
+    <string name="cl_changed_server">Serverfingerabdruck geändert</string>
+    <string name="cl_changed_check">Neuer Schlüssel für %1$s:%2$s. Serverumzug oder abgefangene Verbindung möglich. Fingerabdruck am Server prüfen.\n\nBisher\n%3$s\n\nNeu\n%4$s</string>
+    <string name="cl_changed_trust">Neuen Fingerabdruck geprüft</string>
+    <string name="cl_initial_server">Erster Server</string>
+    <string name="cl_switch_server">Zum Wechseln oder Hinzufügen Verbindung trennen</string>
+    <string name="cl_server_name">Neuer Servername</string>
+    <string name="cl_add_server">Server hinzufügen</string>
+    <string name="cl_reuse_owner">Inhaberschlüssel von %1$s verwenden</string>
+    <string name="cl_login_once">Einmal ohne Einrichtung eines Inhaberschlüssels anmelden</string>
 </resources>

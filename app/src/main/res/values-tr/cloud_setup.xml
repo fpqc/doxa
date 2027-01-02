@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">SFTP dosyası yeniden kullanılamıyor. Android Şifre Yöneticisi ile yeniden bağlanın veya dosyayı tekrar seçin.</string>
     <string name="cl_setup_forget_file">Dosyayı unut</string>
     <string name="cl_setup_forget_file_hint">Dosya, kayıtlı şifre ve sunucu erişimi korunur.</string>
+    <string name="cl_setup_custom_folder">~/Library yerine başka klasör kullan</string>
+    <string name="cl_forget_only">Sunucuyu unut</string>
+    <string name="cl_keep_keys">Bağlantı ve liste silinir. Kitaplar, anahtarlar ve sunucu bilgileri korunur.</string>
+    <string name="cl_remove_with_keys">Cihaz kaydını sil</string>
+    <string name="cl_route_check">Yalnızca parmak izi eşleşirse kaydet. Anahtarlar kitaplığa bağlı kalır.</string>
+    <string name="cl_changed_server">Sunucu parmak izi değişti</string>
+    <string name="cl_changed_check">%1$s:%2$s yeni anahtar sundu. Sunucu taşınmış veya bağlantı ele geçirilmiş olabilir. Parmak izini sunucuda doğrula.\n\nÖnceki\n%3$s\n\nYeni\n%4$s</string>
+    <string name="cl_changed_trust">Yeni parmak izini doğruladım</string>
+    <string name="cl_initial_server">İlk sunucu</string>
+    <string name="cl_switch_server">Sunucu değiştirmek veya eklemek için bağlantıyı kes</string>
+    <string name="cl_server_name">Yeni sunucu adı</string>
+    <string name="cl_add_server">Sunucu ekle</string>
+    <string name="cl_reuse_owner">%1$s sunucusunun sahip anahtarını kullan</string>
+    <string name="cl_login_once">Sahip anahtarı ayarlamadan bir kez oturum aç</string>
 </resources>

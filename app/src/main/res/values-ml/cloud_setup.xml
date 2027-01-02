@@ -269,4 +269,18 @@
     <string name="cl_setup_file_retry">SFTP ഫയൽ വീണ്ടും ഉപയോഗിക്കാനാവില്ല. Android പാസ്‌വേഡ് മാനേജർ ഉപയോഗിച്ച് വീണ്ടും ബന്ധിപ്പിക്കുക അല്ലെങ്കിൽ ഫയൽ വീണ്ടും തിരഞ്ഞെടുക്കുക.</string>
     <string name="cl_setup_forget_file">ഫയൽ മറക്കുക</string>
     <string name="cl_setup_forget_file_hint">ഫയലും സംരക്ഷിച്ച പാസ്‌വേഡും സെർവർ ആക്‌സസും നിലനിൽക്കും.</string>
+    <string name="cl_setup_custom_folder">~/Library എന്നതിന് പകരം മറ്റൊരു ഫോൾഡർ</string>
+    <string name="cl_forget_only">സെർവർ മറക്കുക</string>
+    <string name="cl_keep_keys">കണക്ഷനും പട്ടികയും നീക്കും. പുസ്തകങ്ങളും കീകളും സെർവർ വിവരങ്ങളും സൂക്ഷിക്കും.</string>
+    <string name="cl_remove_with_keys">ഉപകരണ രജിസ്ട്രേഷൻ റദ്ദാക്കുക</string>
+    <string name="cl_route_check">വിരലടയാളം പൊരുത്തപ്പെട്ടാൽ മാത്രം വിലാസം സൂക്ഷിക്കുക. കീകൾ ലൈബ്രറിയുമായി ബന്ധിപ്പിച്ചിരിക്കും.</string>
+    <string name="cl_changed_server">സെർവർ വിരലടയാളം മാറി</string>
+    <string name="cl_changed_check">%1$s:%2$s പുതിയ കീ നൽകി. സെർവർ മാറ്റിയതോ കണക്ഷൻ തടസ്സപ്പെടുത്തിയതോ ആകാം. സെർവറിൽ വിരലടയാളം പരിശോധിക്കുക.\n\nപഴയത്\n%3$s\n\nപുതിയത്\n%4$s</string>
+    <string name="cl_changed_trust">പുതിയ വിരലടയാളം പരിശോധിച്ചു</string>
+    <string name="cl_initial_server">ആദ്യ സെർവർ</string>
+    <string name="cl_switch_server">സെർവർ മാറ്റാനോ ചേർക്കാനോ ബന്ധം വിച്ഛേദിക്കുക</string>
+    <string name="cl_server_name">പുതിയ സെർവർ പേര്</string>
+    <string name="cl_add_server">സെർവർ ചേർക്കുക</string>
+    <string name="cl_reuse_owner">%1$s ൽ നിന്നുള്ള ഉടമയുടെ കീ ഉപയോഗിക്കുക</string>
+    <string name="cl_login_once">ഉടമയുടെ കീ സജ്ജീകരിക്കാതെ ഒരിക്കൽ പ്രവേശിക്കുക</string>
 </resources>
