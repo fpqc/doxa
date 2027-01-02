@@ -159,6 +159,17 @@ internal fun rememberPaginatedPage(
     return pageContent
 }
 
+internal data class SpreadPageStyle(
+    val effectiveBg: Color,
+    val effectiveText: Color,
+    val isDarkTheme: Boolean,
+    val textStyle: TextStyle,
+    val imageSizeMultiplier: Float,
+    val hideImages: Boolean,
+    val horizontalPadding: Dp,
+    val verticalPadding: Dp,
+)
+
 @SuppressLint("UnusedBoxWithConstraintsScope", "BinaryOperationInTimber")
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -176,17 +187,11 @@ internal fun PaginatedReaderContent(
     isRightToLeftPagination: Boolean = false,
     isTwoPageSpread: Boolean = false,
     spreadGutterDp: Float = EpubPageSpread.SpreadGutterDp.toFloat(),
-    effectiveBg: Color,
-    effectiveText: Color,
+    style: SpreadPageStyle,
     selectedMark: EpubSearchMark?,
     playbackFragment: SharedPlaybackFragment?,
     wordAtPlayback: ((SharedPlaybackFragment) -> SharedPlaybackFragment)?,
     speechChapter: Int?,
-    textStyle: TextStyle,
-    imageSizeMultiplier: Float,
-    hideImages: Boolean = false,
-    horizontalPadding: Dp,
-    verticalPadding: Dp,
     paginator: BookPaginator,
     chapterTitle: (Int) -> String?,
     onLinkClick: (currentChapterPath: String, href: String, onNavComplete: (Int) -> Unit) -> Unit,
@@ -206,7 +211,6 @@ internal fun PaginatedReaderContent(
     onHighlightRecolored: (highlightId: String, colorArgb: Int, style: HighlightStyle) -> Unit,
     activeHighlightPalette: List<Int>,
     onOpenPaletteManager: () -> Unit,
-    isDarkTheme: Boolean,
     pageTextureModifier: Modifier = Modifier,
     pageTextureBitmap: ImageBitmap? = null,
     pageTextureAlpha: Float = 0f
@@ -254,53 +258,47 @@ internal fun PaginatedReaderContent(
         }
     }
 
-    if (!uiState.isLoading) {
-        if (uiState.totalPageCount > 0) {
-
-            val rootCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
-            Box(modifier = Modifier.fillMaxSize().onGloballyPositioned { rootCoords.value = it }.then(handleDrags.magnifierModifier())) {
-            BookSpreadPager(
-                pagerState, paginatedJump, taps, spreadTap, selectionState, spreads, totalBookPageCount,
-                isTwoPageSpread, isRightToLeftPagination, spreadGutterDp, horizontalPadding, readout,
-                effectiveBg, isDarkTheme, pageTextureBitmap, pageTextureAlpha, pageTextureModifier,
-                captureOverviewPage, bookmarkCorner, onOverviewPageSelected, isPageTurnAnimationEnabled,
-                residentTurnAnimation, overviewAnimationMillis,
-            ) { index, preview, container, bookmark ->
-                SpreadBookPage(
-                    spreads, uiState, pagerState, paginatedJump, bookmarkCorner,
-                    onOverviewPageSelected, isTwoPageSpread, totalBookPageCount, effectiveBg,
-                    effectiveText, selectedMark, playbackFragment, wordAtPlayback, speechChapter,
-                    textStyle, imageSizeMultiplier, hideImages, horizontalPadding, verticalPadding,
-                    onLinkClick, onInternalLinkNavigated, onNoteRequested, chapterHighlightIndexes,
-                    userHighlights, isDarkTheme, pageTextureModifier, index,
-                    preview, container, bookmark, selectionState, handleWordPress, taps, spreadTap,
-                    crossPage, paginator, chapterTitle, coroutineScope,
-                ) { showExternalLinkDialog = it }
-            }
-
-                PaginatedPageOverlay(
-                    state = selectionState, root = rootCoords,
-                    spreads = spreads, pagerState = pagerState,
-                    isTwoPageSpread = isTwoPageSpread, totalBookPageCount = totalBookPageCount,
-                    onGetChapterIndex = onGetChapterIndex,
-                    onWordSelectedForAiDefinition = onWordSelectedForAiDefinition,
-                    onTranslate = onTranslate, onSearch = onSearch,
-                    onStartTtsFromSelection = onStartTtsFromSelection,
-                    onNoteRequested = onNoteRequested,
-                    chapterHighlightIndexes = chapterHighlightIndexes,
-                    onHighlightCreated = onHighlightCreated,
-                    onHighlightRecolored = onHighlightRecolored,
-                    activeHighlightPalette = activeHighlightPalette,
-                    onOpenPaletteManager = onOpenPaletteManager,
-                )
-
-            }
-        } else {
-            Timber.w("Book has no pages to display.")
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.msg_book_no_content))
-            }
+    if (uiState.isLoading) return
+    if (uiState.totalPageCount == 0) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.msg_book_no_content))
         }
+        return
+    }
+    val rootCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { rootCoords.value = it }.then(handleDrags.magnifierModifier())) {
+        BookSpreadPager(
+            pagerState, paginatedJump, taps, spreadTap, selectionState, spreads, totalBookPageCount,
+            isTwoPageSpread, isRightToLeftPagination, spreadGutterDp, style.horizontalPadding, readout,
+            style.effectiveBg, style.isDarkTheme, pageTextureBitmap, pageTextureAlpha, pageTextureModifier,
+            captureOverviewPage, bookmarkCorner, onOverviewPageSelected, isPageTurnAnimationEnabled,
+            residentTurnAnimation, overviewAnimationMillis,
+        ) { index, preview, container, bookmark ->
+            SpreadBookPage(
+                uiState, pagerState, paginatedJump, bookmarkCorner, onOverviewPageSelected != null,
+                isTwoPageSpread, style, selectedMark, playbackFragment, wordAtPlayback, speechChapter,
+                onLinkClick, onInternalLinkNavigated, onNoteRequested, chapterHighlightIndexes,
+                userHighlights, pageTextureModifier, index, preview, container, bookmark,
+                selectionState, handleWordPress, taps, spreadTap, crossPage, paginator, chapterTitle,
+                coroutineScope,
+            ) { showExternalLinkDialog = it }
+        }
+
+        PaginatedPageOverlay(
+            state = selectionState, root = rootCoords,
+            spreads = spreads, pagerState = pagerState,
+            isTwoPageSpread = isTwoPageSpread, totalBookPageCount = totalBookPageCount,
+            onGetChapterIndex = onGetChapterIndex,
+            onWordSelectedForAiDefinition = onWordSelectedForAiDefinition,
+            onTranslate = onTranslate, onSearch = onSearch,
+            onStartTtsFromSelection = onStartTtsFromSelection,
+            onNoteRequested = onNoteRequested,
+            chapterHighlightIndexes = chapterHighlightIndexes,
+            onHighlightCreated = onHighlightCreated,
+            onHighlightRecolored = onHighlightRecolored,
+            activeHighlightPalette = activeHighlightPalette,
+            onOpenPaletteManager = onOpenPaletteManager,
+        )
     }
 }
 
@@ -308,31 +306,22 @@ internal fun PaginatedReaderContent(
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 @Composable
 private fun SpreadBookPage(
-    spreads: ReadingSpreads,
     uiState: PaginatedReaderUiState,
     pagerState: PagerState,
     paginatedJump: PaginatedJump,
     bookmarkCorner: @Composable (Int) -> Unit,
-    onOverviewPageSelected: ((Int) -> Unit)?,
+    previewing: Boolean,
     isTwoPageSpread: Boolean,
-    totalBookPageCount: Int,
-    effectiveBg: Color,
-    effectiveText: Color,
+    style: SpreadPageStyle,
     selectedMark: EpubSearchMark?,
     playbackFragment: SharedPlaybackFragment?,
     wordAtPlayback: ((SharedPlaybackFragment) -> SharedPlaybackFragment)?,
     speechChapter: Int?,
-    textStyle: TextStyle,
-    imageSizeMultiplier: Float,
-    hideImages: Boolean,
-    horizontalPadding: Dp,
-    verticalPadding: Dp,
     onLinkClick: (currentChapterPath: String, href: String, onNavComplete: (Int) -> Unit) -> Unit,
     onInternalLinkNavigated: (Int, Locator?) -> Unit,
     onNoteRequested: (UserHighlight?) -> Unit,
     chapterHighlightIndexes: ChapterHighlightIndexes,
     userHighlights: List<UserHighlight>,
-    isDarkTheme: Boolean,
     pageTextureModifier: Modifier,
     bookPageIndex: Int,
     previewModifier: Modifier,
@@ -348,13 +337,17 @@ private fun SpreadBookPage(
     coroutineScope: kotlinx.coroutines.CoroutineScope,
     external: (String) -> Unit,
 ) {
+    val spreads = paginator.spreads
+    val totalBookPageCount = uiState.totalPageCount
+    val (effectiveBg, effectiveText, isDarkTheme, textStyle,
+        imageSizeMultiplier, hideImages, horizontalPadding, verticalPadding) = style
     val imageLoader = LocalContext.current.imageLoader
     val rsvp = io.github.fpqc.doxa.epubreader.LocalRsvpPages.current
     val blockLayoutMap = selectionState.layouts
     val onGetCachedPage = remember(paginator) { paginator::cachedPage }
     val pageContent = rememberPaginatedPage(
         bookPageIndex, uiState.generation, spreads, onGetCachedPage,
-        prefetchAdjacent = onOverviewPageSelected == null || !paginatedJump.followingPreview(),
+        prefetchAdjacent = !previewing || !paginatedJump.followingPreview(),
         onGetPage = paginator::getPageContent
     )
     val pageChapterIndex = paginator.findChapterIndexForPage(bookPageIndex)
@@ -417,7 +410,7 @@ private fun SpreadBookPage(
                 pageSpeech = pageSpeech, wordAtPlayback = wordAtPlayback,
                 followsWords = followsWords,
                 rsvpActive = rsvp != null,
-                isPreview = onOverviewPageSelected != null,
+                isPreview = previewing,
                 pageUserHighlights = pageUserHighlights, selectionState = selectionState,
                 handleWordPress = handleWordPress, onNoteRequested = onNoteRequested,
                 onLinkClickCallback = onLinkClickCallback, onGeneralTapCallback = onGeneralTapCallback,
@@ -924,7 +917,12 @@ internal fun RenderFlexChildBlock(
 ) {
     @Composable
     fun renderTextBlock(block: TextContentBlock) {
-        FlexText(textStyle, searchMark, searchHighlightColor, ttsHighlightInfo, ttsHighlightColor, onLinkClickCallback, onGeneralTapCallback, pageHighlights, activeSelection, onSelectionChange, onHighlightClick, isDarkTheme, themeBackgroundColor, themeTextColor, blockLayoutMap, pageIndex, registerStableLayoutKey, block)
+        FlexText(
+            textStyle, searchMark, searchHighlightColor, ttsHighlightInfo, ttsHighlightColor,
+            onLinkClickCallback, onGeneralTapCallback, pageHighlights, activeSelection, onSelectionChange,
+            onHighlightClick, isDarkTheme, themeBackgroundColor, themeTextColor, blockLayoutMap,
+            pageIndex, registerStableLayoutKey, block,
+        )
     }
 
     when (childBlock) {

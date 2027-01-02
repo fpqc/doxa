@@ -203,14 +203,24 @@ internal fun EpubReaderTopBar(
     val paged = currentRenderMode == RenderMode.PAGINATED
     val mode = readerModeLabel(paged, prefs.rightToLeftPagination)
     var picker by remember { mutableStateOf<Control?>(null) }
-    val actions = readerActions(prefs, dictTools, sheets, bookmark, isTtsActive, onStartAutoScroll, onOpenDrawer, onToggleFormat, onToggleSearch, onOpenAiHub, onToggleTts, onStartRsvp, context, mode, isMediaOverlayActive, { picker = it })
+    val actions = readerActions(
+        prefs, dictTools, sheets, bookmark, isTtsActive, onStartAutoScroll, onOpenDrawer, onToggleFormat,
+        onToggleSearch, onOpenAiHub, onToggleTts, onStartRsvp, context, mode, isMediaOverlayActive,
+    ) { picker = it }
     val entries = modeAwareActions(actions, paged, isTtsActive, onChangeRenderMode)
     ToolPicker(prefs, onChangeRenderMode, mode, paged, picker, { picker = null })
     val space = rememberBarSpace(narration != null)
     val layout = controls.layout.available(entries.keys)
     val panel = ControlPanel(layout.fit(space), entries)
-    ReaderShade(prefs, dictTools, sheets, isVisible, searchState, onOpenAppSettings, topInset, onToggleReflow, onDeleteReflow, readerMotionPolicy, context, panel, showShade, { showShade = false })
-    ReaderToolbar(sheets, isVisible, searchState, bookTitle, narration, onNavigateBack, onToggleMediaOverlay, topInset, hostTopInset, modifier, readerMotionPolicy, tabStrip, bookSearch, context, panel, paged, isMediaOverlayActive, { showShade = true })
+    ReaderShade(
+        prefs, dictTools, sheets, isVisible, searchState, onOpenAppSettings, topInset, onToggleReflow,
+        onDeleteReflow, readerMotionPolicy, context, panel, showShade,
+    ) { showShade = false }
+    ReaderToolbar(
+        sheets, isVisible, searchState, bookTitle, narration, onNavigateBack, onToggleMediaOverlay,
+        topInset, hostTopInset, modifier, readerMotionPolicy, tabStrip, bookSearch, context, panel, paged,
+        isMediaOverlayActive,
+    ) { showShade = true }
     if (dictTools.showCustomizeToolsSheet) {
         // Editing must preserve tools hidden by availability or moved for this screen width.
         ControlEditor(
