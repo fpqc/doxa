@@ -473,13 +473,16 @@ fun Modifier.realisticPageCurl(
     val backPath = remember { Path() }
     val reflectedScreenPath = remember { Path() }
 
+    val textureBrush = remember(textureBitmap) {
+        textureBitmap?.let { ShaderBrush(ImageShader(it, TileMode.Repeated, TileMode.Repeated)) }
+    }
     return this.drawWithContent {
             val pageOffset = pageOffsetProvider()
             fun drawPaperBackground() {
                 drawRect(color = paperColor)
-                if (textureBitmap != null && textureAlpha > 0f) {
+                if (textureBrush != null && textureAlpha > 0f) {
                     drawRect(
-                        brush = ShaderBrush(ImageShader(textureBitmap, TileMode.Repeated, TileMode.Repeated)),
+                        brush = textureBrush,
                         blendMode = BlendMode.SrcOver,
                         alpha = textureAlpha
                     )
@@ -510,10 +513,6 @@ fun Modifier.realisticPageCurl(
                     height = size.height,
                     progress = progress,
                     touchY = touchYProvider(),
-                    // Spread + realistic = book leaf hinged at the spine crease:
-                    // pin to vertical center so the sheet peels from the free
-                    // edge and settles on the opposite page. Single-page keeps
-                    // touch diagonal.
                     forceBookFlip = spineCreaseEnabled,
                     rightToLeft = rightToLeft
                 )
@@ -523,138 +522,21 @@ fun Modifier.realisticPageCurl(
                     drawSpineCrease()
                     return@drawWithContent
                 }
-                val w = size.width
-                val h = size.height
-                val midX = fold.midX
-                val midY = fold.midY
-                val nx = fold.nx
-                val ny = fold.ny
-
-                val huge = w * 3f
-                val vx = -ny
-
-                val p1X = midX + vx * huge
-                val p1Y = midY + nx * huge
-                val p2X = midX - vx * huge
-                val p2Y = midY - nx * huge
-
-                frontPath.rewind()
-                frontPath.moveTo(p1X, p1Y)
-                frontPath.lineTo(p2X, p2Y)
-                frontPath.lineTo(p2X - nx * huge, p2Y - ny * huge)
-                frontPath.lineTo(p1X - nx * huge, p1Y - ny * huge)
-                frontPath.close()
-
-                clipPath(frontPath) {
-                    drawPaperBackground()
-                    this@drawWithContent.drawContent()
-                }
-
-                // Lifting-paper sheen on the book leaf beside the fold: catches
-                // light as the sheet rises off the spine, peaking half-turn.
-                // Corner peels keep their flat front.
-                if (spineCreaseEnabled) {
-                    val lift = kotlin.math.sin(progress * kotlin.math.PI).toFloat()
-                    if (lift > 0.01f) {
-                        val sheenWidth = 10.dp.toPx() + 26.dp.toPx() * lift
-                        val sheenColor = if (isDarkPaper) {
-                            Color.White.copy(alpha = 0.07f * lift)
-                        } else {
-                            Color.White.copy(alpha = 0.12f * lift)
-                        }
-                        val sheenBrush = Brush.linearGradient(
-                            colors = listOf(Color.Transparent, sheenColor),
-                            start = Offset(midX - nx * sheenWidth, midY - ny * sheenWidth),
-                            end = Offset(midX, midY)
-                        )
-                        clipPath(frontPath) {
-                            drawRect(sheenBrush)
+                drawFoldedPage(fold, progress, spineCreaseEnabled, isDarkPaper, frontPath, backPath,
+                    reflectedScreenPath, drawFront = {
+                        drawPaperBackground()
+                        this@drawWithContent.drawContent()
+                    }) {
+                    drawPath(reflectedScreenPath, color = paperColor)
+                    if (textureBrush != null && textureAlpha > 0f) {
+                        clipPath(reflectedScreenPath) {
+                            drawRect(
+                                brush = textureBrush,
+                                blendMode = BlendMode.SrcOver,
+                                alpha = textureAlpha
+                            )
                         }
                     }
-                }
-
-                // Book leaf (spread + realistic): the flipping sheet lifts off
-                // the spine, so its drop shadow peaks at half-turn when the
-                // fold hinges at the crease. Corner peel (single page) keeps
-                // the shrinking shadow.
-                val shadowWidth = if (spineCreaseEnabled) {
-                    val lift = kotlin.math.sin(progress * kotlin.math.PI).toFloat()
-                    (10.dp.toPx() + 30.dp.toPx() * lift).coerceAtLeast(10.dp.toPx())
-                } else {
-                    (40.dp.toPx() * (1f - progress)).coerceAtLeast(10.dp.toPx())
-                }
-                backPath.rewind()
-                backPath.moveTo(p1X, p1Y)
-                backPath.lineTo(p2X, p2Y)
-                backPath.lineTo(p2X + nx * huge, p2Y + ny * huge)
-                backPath.lineTo(p1X + nx * huge, p1Y + ny * huge)
-                backPath.close()
-
-                val dropShadowBrush = Brush.linearGradient(
-                    colors = listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent),
-                    start = Offset(midX, midY),
-                    end = Offset(midX + nx * shadowWidth, midY + ny * shadowWidth)
-                )
-                clipRect(0f, 0f, w, h) {
-                    drawPath(backPath, dropShadowBrush)
-                }
-
-                fun reflect(px: Float, py: Float): Offset {
-                    val vX = px - midX
-                    val vY = py - midY
-                    val dist = vX * nx + vY * ny
-                    return Offset(px - 2 * dist * nx, py - 2 * dist * ny)
-                }
-
-                val rTL = reflect(0f, 0f)
-                val rTR = reflect(w, 0f)
-                val rBR = reflect(w, h)
-                val rBL = reflect(0f, h)
-
-                reflectedScreenPath.rewind()
-                reflectedScreenPath.moveTo(rTL.x, rTL.y)
-                reflectedScreenPath.lineTo(rTR.x, rTR.y)
-                reflectedScreenPath.lineTo(rBR.x, rBR.y)
-                reflectedScreenPath.lineTo(rBL.x, rBL.y)
-                reflectedScreenPath.close()
-
-                clipRect(0f, 0f, w, h) {
-                    clipPath(frontPath) {
-                        drawPath(reflectedScreenPath, color = paperColor)
-                        if (textureBitmap != null && textureAlpha > 0f) {
-                            clipPath(reflectedScreenPath) {
-                                drawRect(
-                                    brush = ShaderBrush(ImageShader(textureBitmap, TileMode.Repeated, TileMode.Repeated)),
-                                    blendMode = BlendMode.SrcOver,
-                                    alpha = textureAlpha
-                                )
-                            }
-                        }
-                        val flapTint = if (isDarkPaper) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
-                        drawPath(reflectedScreenPath, color = flapTint)
-
-                        val innerShadowWidth = shadowWidth * 0.7f
-                        val innerShadowBrush = Brush.linearGradient(
-                            colors = listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.05f), Color.Transparent),
-                            start = Offset(midX, midY),
-                            end = Offset(midX - nx * innerShadowWidth, midY - ny * innerShadowWidth)
-                        )
-                        drawPath(reflectedScreenPath, innerShadowBrush)
-
-                        drawPath(
-                            path = reflectedScreenPath,
-                            color = if (isDarkPaper) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.15f),
-                            style = Stroke(width = 1.dp.toPx())
-                        )
-                    }
-
-                    val foldAlpha = if (spineCreaseEnabled) 0.16f else 0.1f
-                    drawLine(
-                        color = if (isDarkPaper) Color.White.copy(alpha = foldAlpha) else Color.Black.copy(alpha = foldAlpha),
-                        start = Offset(p1X, p1Y),
-                        end = Offset(p2X, p2Y),
-                        strokeWidth = 1.dp.toPx()
-                    )
                 }
                 // Keep the spine hinge visible mid-turn so the peel reads as
                 // rotating around the crease, then relaxing to the idle crease.
@@ -665,6 +547,166 @@ fun Modifier.realisticPageCurl(
                 drawSpineCrease()
             }
         }
+}
+
+/** Caller owns the three scratch paths, one set per displayed leaf. */
+inline fun DrawScope.drawFoldedPage(
+    fold: SpreadPageFoldGeometry, progress: Float, spineCreaseEnabled: Boolean,
+    isDarkPaper: Boolean, frontPath: Path, backPath: Path, reflectedScreenPath: Path,
+    drawFront: () -> Unit, drawReverse: () -> Unit,
+) {
+    val w = size.width
+    val h = size.height
+    val midX = fold.midX
+    val midY = fold.midY
+    val nx = fold.nx
+    val ny = fold.ny
+
+    val huge = w * 3f
+    val vx = -ny
+
+    val p1X = midX + vx * huge
+    val p1Y = midY + nx * huge
+    val p2X = midX - vx * huge
+    val p2Y = midY - nx * huge
+
+    frontPath.rewind()
+    frontPath.moveTo(p1X, p1Y)
+    frontPath.lineTo(p2X, p2Y)
+    frontPath.lineTo(p2X - nx * huge, p2Y - ny * huge)
+    frontPath.lineTo(p1X - nx * huge, p1Y - ny * huge)
+    frontPath.close()
+
+    clipPath(frontPath) {
+        drawFront()
+    }
+    val shadowWidth = drawPageLift(fold, progress, spineCreaseEnabled, isDarkPaper, frontPath, backPath)
+    reflectPageBounds(fold, reflectedScreenPath, w, h)
+    clipRect(0f, 0f, w, h) {
+        clipPath(frontPath) {
+            drawReverse()
+            val flapTint = if (isDarkPaper) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+            drawPath(reflectedScreenPath, color = flapTint)
+
+            val innerShadowWidth = shadowWidth * 0.7f
+            val innerShadowBrush = Brush.linearGradient(
+                colors = listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.05f), Color.Transparent),
+                start = Offset(midX, midY),
+                end = Offset(midX - nx * innerShadowWidth, midY - ny * innerShadowWidth)
+            )
+            drawPath(reflectedScreenPath, innerShadowBrush)
+
+            drawPath(
+                path = reflectedScreenPath,
+                color = if (isDarkPaper) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.15f),
+                style = Stroke(width = 1.dp.toPx())
+            )
+        }
+
+        val foldAlpha = if (spineCreaseEnabled) 0.16f else 0.1f
+        drawLine(
+            color = if (isDarkPaper) Color.White.copy(alpha = foldAlpha) else Color.Black.copy(alpha = foldAlpha),
+            start = Offset(p1X, p1Y),
+            end = Offset(p2X, p2Y),
+            strokeWidth = 1.dp.toPx()
+        )
+    }
+}
+
+@PublishedApi
+internal fun DrawScope.drawPageLift(
+    fold: SpreadPageFoldGeometry, progress: Float, spineCreaseEnabled: Boolean, isDarkPaper: Boolean,
+    frontPath: Path, backPath: Path,
+): Float {
+    val w = size.width
+    val h = size.height
+    val midX = fold.midX
+    val midY = fold.midY
+    val nx = fold.nx
+    val ny = fold.ny
+
+    val huge = w * 3f
+    val vx = -ny
+
+    val p1X = midX + vx * huge
+    val p1Y = midY + nx * huge
+    val p2X = midX - vx * huge
+    val p2Y = midY - nx * huge
+    // Lifting-paper sheen on the book leaf beside the fold: catches
+    // light as the sheet rises off the spine, peaking half-turn.
+    // Corner peels keep their flat front.
+    if (spineCreaseEnabled) {
+        val lift = kotlin.math.sin(progress * kotlin.math.PI).toFloat()
+        if (lift > 0.01f) {
+            val sheenWidth = 10.dp.toPx() + 26.dp.toPx() * lift
+            val sheenColor = if (isDarkPaper) {
+                Color.White.copy(alpha = 0.07f * lift)
+            } else {
+                Color.White.copy(alpha = 0.12f * lift)
+            }
+            val sheenBrush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, sheenColor),
+                start = Offset(midX - nx * sheenWidth, midY - ny * sheenWidth),
+                end = Offset(midX, midY)
+            )
+            clipPath(frontPath) {
+                drawRect(sheenBrush)
+            }
+        }
+    }
+
+    // Book leaf (spread + realistic): the flipping sheet lifts off
+    // the spine, so its drop shadow peaks at half-turn when the
+    // fold hinges at the crease. Corner peel (single page) keeps
+    // the shrinking shadow.
+    val shadowWidth = if (spineCreaseEnabled) {
+        val lift = kotlin.math.sin(progress * kotlin.math.PI).toFloat()
+        (10.dp.toPx() + 30.dp.toPx() * lift).coerceAtLeast(10.dp.toPx())
+    } else {
+        (40.dp.toPx() * (1f - progress)).coerceAtLeast(10.dp.toPx())
+    }
+    backPath.rewind()
+    backPath.moveTo(p1X, p1Y)
+    backPath.lineTo(p2X, p2Y)
+    backPath.lineTo(p2X + nx * huge, p2Y + ny * huge)
+    backPath.lineTo(p1X + nx * huge, p1Y + ny * huge)
+    backPath.close()
+
+    val dropShadowBrush = Brush.linearGradient(
+        colors = listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent),
+        start = Offset(midX, midY),
+        end = Offset(midX + nx * shadowWidth, midY + ny * shadowWidth)
+    )
+    clipRect(0f, 0f, w, h) {
+        drawPath(backPath, dropShadowBrush)
+    }
+    return shadowWidth
+}
+
+@PublishedApi
+internal fun reflectPageBounds(fold: SpreadPageFoldGeometry, reflectedScreenPath: Path, w: Float, h: Float) {
+    val midX = fold.midX
+    val midY = fold.midY
+    val nx = fold.nx
+    val ny = fold.ny
+    fun reflect(px: Float, py: Float): Offset {
+        val vX = px - midX
+        val vY = py - midY
+        val dist = vX * nx + vY * ny
+        return Offset(px - 2 * dist * nx, py - 2 * dist * ny)
+    }
+
+    val rTL = reflect(0f, 0f)
+    val rTR = reflect(w, 0f)
+    val rBR = reflect(w, h)
+    val rBL = reflect(0f, h)
+
+    reflectedScreenPath.rewind()
+    reflectedScreenPath.moveTo(rTL.x, rTL.y)
+    reflectedScreenPath.lineTo(rTR.x, rTR.y)
+    reflectedScreenPath.lineTo(rBR.x, rBR.y)
+    reflectedScreenPath.lineTo(rBL.x, rBL.y)
+    reflectedScreenPath.close()
 }
 
 /**

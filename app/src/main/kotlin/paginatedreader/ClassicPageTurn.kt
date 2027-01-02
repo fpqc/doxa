@@ -1,4 +1,5 @@
 package io.github.fpqc.doxa.paginatedreader
+import io.github.fpqc.doxa.shared.ui.drawFoldedPage
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -139,42 +140,11 @@ internal fun Modifier.realisticBookPage(
     val backPath = remember { Path() }
     val reflectedScreenPath = remember { Path() }
 
-    this
-        .graphicsLayer {
-            val pageOffset = offset()
-
-            // The pager mirrors its placement under reverseLayout, so the
-            // counter-translation that pins the curling page on screen flips
-            // sign for right-to-left pagination. See
-            // sharedPaginatedCurlTranslationX.
-            if (retained == null && pageOffset <= 1f && pageOffset > -1f) {
-                translationX = sharedPaginatedCurlTranslationX(
-                    pageOffset = slot(),
-                    slotWidth = size.width,
-                    rightToLeftPagination = pagerRightToLeft
-                )
-            }
-
-            if (pageOffset != 0f) {
-                shadowElevation = 10f
-                shape = RectangleShape
-                clip = false
-            }
-        }
+    classicPagePlacement(offset, retained == null, pagerRightToLeft)
         .drawWithContent {
             val drawStart = System.nanoTime()
             val pageOffset = offset()
-            fun drawPaperBackground() {
-                drawRect(color = paperColor)
-                if (textureBrush != null && textureAlpha > 0f) {
-                    drawRect(
-                        brush = textureBrush,
-                        blendMode = BlendMode.SrcOver,
-                        alpha = textureAlpha
-                    )
-                }
-            }
-
+            fun drawPaperBackground() = drawLeafPaper(paperColor, textureBrush, textureAlpha)
             // Turn-only crease: settled spreads stay flat like the iOS reader.
             // The crease, fold line, and lift shading appear only mid-turn.
             if (abs(pageOffset) < 0.001f) {
@@ -186,10 +156,6 @@ internal fun Modifier.realisticBookPage(
                 val w = size.width
                 val h = size.height
 
-                // One fold for every host: :shared owns the geometry (corner
-                // peel for single pages, spine-hinged book leaf for spreads)
-                // and mirrors it horizontally for right-to-left pagination, so
-                // Android and iOS can never drift apart.
                 val fold = spreadPageCurlFold(
                     width = w,
                     height = h,
@@ -200,148 +166,29 @@ internal fun Modifier.realisticBookPage(
                 )
 
                 if (fold.valid) {
-                    val midX = fold.midX
-                    val midY = fold.midY
-                    val nx = fold.nx
-                    val ny = fold.ny
-
-                    val huge = w * 3f
-                    val vx = -ny
-
-                    val p1X = midX + vx * huge
-                    val p1Y = midY + nx * huge
-                    val p2X = midX - vx * huge
-                    val p2Y = midY - nx * huge
-
-                    frontPath.rewind()
-                    frontPath.moveTo(p1X, p1Y)
-                    frontPath.lineTo(p2X, p2Y)
-                    frontPath.lineTo(p2X - nx * huge, p2Y - ny * huge)
-                    frontPath.lineTo(p1X - nx * huge, p1Y - ny * huge)
-                    frontPath.close()
-
-                    clipPath(frontPath) {
-                        drawPaperBackground()
-                        this@drawWithContent.drawContent()
-                        // Only the front face owns the gutter. Draw it below the
-                        // moving leaf so even an angled corner occludes it.
-                        if (spineCreaseEnabled) {
-                            drawSharedSpreadSpineCrease(
-                                width = w,
-                                height = h,
-                                paperIsDark = isDarkTheme,
-                                gutterWidthPx = spreadGutterPx,
-                                turnProgress = progress,
-                                visibility = classicSpineVisibility(progress),
-                            )
+                    drawFoldedPage(
+                        fold, progress, spineCreaseEnabled, isDarkTheme, frontPath, backPath, reflectedScreenPath,
+                        drawFront = {
+                            drawPaperBackground()
+                            this@drawWithContent.drawContent()
+                            // Only the front face owns the gutter. Draw it below the
+                            // moving leaf so even an angled corner occludes it.
+                            if (spineCreaseEnabled) {
+                                drawSharedSpreadSpineCrease(
+                                    width = w,
+                                    height = h,
+                                    paperIsDark = isDarkTheme,
+                                    gutterWidthPx = spreadGutterPx,
+                                    turnProgress = progress,
+                                    visibility = classicSpineVisibility(progress),
+                                )
+                            }
+                        },
+                    ) {
+                        clipPath(reflectedScreenPath) { drawPaperBackground() }
+                        if (faces != null) clipPath(reflectedScreenPath) {
+                            faces.drawReverse(this, pageIndex + 1, fold, pagerRightToLeft)
                         }
-                    }
-
-                    // Lifting-paper sheen on the book leaf beside the fold,
-                    // peaking half-turn. Corner peels keep their flat front.
-                    if (spineCreaseEnabled) {
-                        val lift = kotlin.math.sin(progress * kotlin.math.PI).toFloat()
-                        if (lift > 0.01f) {
-                            val sheenWidth = 10.dp.toPx() + 26.dp.toPx() * lift
-                            val sheenColor = if (isDarkTheme) {
-                                Color.White.copy(alpha = 0.07f * lift)
-                            } else {
-                                Color.White.copy(alpha = 0.12f * lift)
-                            }
-                            val sheenBrush = Brush.linearGradient(
-                                colors = listOf(Color.Transparent, sheenColor),
-                                start = Offset(midX - nx * sheenWidth, midY - ny * sheenWidth),
-                                end = Offset(midX, midY)
-                            )
-                            clipPath(frontPath) {
-                                drawRect(sheenBrush)
-                            }
-                        }
-                    }
-
-                    // Book leaf (spread + realistic): shadow peaks at half-turn
-                    // when the fold hinges at the crease. Single keeps shrink.
-                    val shadowWidth = if (spineCreaseEnabled) {
-                        val lift = kotlin.math.sin(progress * kotlin.math.PI).toFloat()
-                        (10.dp.toPx() + 30.dp.toPx() * lift).coerceAtLeast(10.dp.toPx())
-                    } else {
-                        (40.dp.toPx() * (1f - progress)).coerceAtLeast(10.dp.toPx())
-                    }
-                    backPath.rewind()
-                    backPath.moveTo(p1X, p1Y)
-                    backPath.lineTo(p2X, p2Y)
-                    backPath.lineTo(p2X + nx * huge, p2Y + ny * huge)
-                    backPath.lineTo(p1X + nx * huge, p1Y + ny * huge)
-                    backPath.close()
-
-                    val dropShadowBrush = Brush.linearGradient(
-                        colors = listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent),
-                        start = Offset(midX, midY),
-                        end = Offset(midX + nx * shadowWidth, midY + ny * shadowWidth)
-                    )
-                    clipRect(0f, 0f, w, h) {
-                        drawPath(backPath, dropShadowBrush)
-                    }
-
-                    fun reflect(px: Float, py: Float): Offset {
-                        val vX = px - midX
-                        val vY = py - midY
-                        val dist = vX * nx + vY * ny
-                        return Offset(px - 2 * dist * nx, py - 2 * dist * ny)
-                    }
-
-                    val rTL = reflect(0f, 0f)
-                    val rTR = reflect(w, 0f)
-                    val rBR = reflect(w, h)
-                    val rBL = reflect(0f, h)
-
-                    reflectedScreenPath.rewind()
-                    reflectedScreenPath.moveTo(rTL.x, rTL.y)
-                    reflectedScreenPath.lineTo(rTR.x, rTR.y)
-                    reflectedScreenPath.lineTo(rBR.x, rBR.y)
-                    reflectedScreenPath.lineTo(rBL.x, rBL.y)
-                    reflectedScreenPath.close()
-
-                    clipRect(0f, 0f, w, h) {
-                        clipPath(frontPath) {
-                            drawPath(reflectedScreenPath, color = paperColor)
-                            if (textureBrush != null && textureAlpha > 0f) {
-                                clipPath(reflectedScreenPath) {
-                                    drawRect(
-                                        brush = textureBrush,
-                                        blendMode = BlendMode.SrcOver,
-                                        alpha = textureAlpha
-                                    )
-                                }
-                            }
-                            if (faces != null) clipPath(reflectedScreenPath) {
-                                faces.drawReverse(this, pageIndex + 1, fold, pagerRightToLeft)
-                            }
-                            val flapTint = if (isDarkTheme) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
-                            drawPath(reflectedScreenPath, color = flapTint)
-
-                            val innerShadowWidth = shadowWidth * 0.7f
-                            val innerShadowBrush = Brush.linearGradient(
-                                colors = listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.05f), Color.Transparent),
-                                start = Offset(midX, midY),
-                                end = Offset(midX - nx * innerShadowWidth, midY - ny * innerShadowWidth)
-                            )
-                            drawPath(reflectedScreenPath, innerShadowBrush)
-
-                            drawPath(
-                                path = reflectedScreenPath,
-                                color = if (isDarkTheme) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.15f),
-                                style = Stroke(width = 1.dp.toPx())
-                            )
-                        }
-
-                        val foldAlpha = if (spineCreaseEnabled) 0.16f else 0.1f
-                        drawLine(
-                            color = if (isDarkTheme) Color.White.copy(alpha = foldAlpha) else Color.Black.copy(alpha = foldAlpha),
-                            start = Offset(p1X, p1Y),
-                            end = Offset(p2X, p2Y),
-                            strokeWidth = 1.dp.toPx()
-                        )
                     }
                 } else {
                     drawPaperBackground()
@@ -359,6 +206,26 @@ internal fun Modifier.realisticBookPage(
             }
         }
         .then(faces?.record(pageIndex) ?: Modifier)
+}
+
+private fun Modifier.classicPagePlacement(offset: () -> Float, counterTranslate: Boolean, rtl: Boolean): Modifier =
+    graphicsLayer {
+        val position = offset()
+        if (counterTranslate && position > -1f && position <= 1f) {
+            translationX = sharedPaginatedCurlTranslationX(position, size.width, rtl)
+        }
+        if (position != 0f) {
+            shadowElevation = 10f
+            shape = RectangleShape
+            clip = false
+        }
+    }
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLeafPaper(
+    paperColor: Color, textureBrush: Brush?, textureAlpha: Float,
+) {
+    drawRect(color = paperColor)
+    if (textureBrush != null && textureAlpha > 0f) drawRect(textureBrush, alpha = textureAlpha)
 }
 
 // The dragged edge crosses the spine halfway through the spread sweep.
