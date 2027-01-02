@@ -303,26 +303,26 @@ class PaginatorTest {
     }
 
     @Test
-    fun paginate_preservesTopMarginOfTheFirstBlockOnANewPage() = runTest {
+    fun paginate_preservesChapterOpeningMarginAndDropsMarginAfterBreak() = runTest {
         val block1 = ParagraphBlock(
             content = AnnotatedString("Block 1"),
             style = BlockStyle(margin = BoxBorders(top = 30.dp)),
             blockIndex = 0
         )
-        val block2 = ParagraphBlock(content = AnnotatedString("Block 2"), blockIndex = 1)
+        val block2 = ParagraphBlock(content = AnnotatedString("Block 2"), blockIndex = 1, style = BlockStyle(margin = BoxBorders(top = 15.dp)))
         val blocks = listOf(block1, block2)
         val measurementProvider = FakeSplittableMeasurementProvider(
-            heights = mapOf(block1 to 980, block2 to 100)
+            heights = mapOf(block1 to 950, block2 to 100)
         )
 
         val pages = paginate(blocks, pageHeight, measurementProvider, testDensity)
         assertThat(pages).hasSize(2)
 
-        // The paginator removes the top margin at the start of a page.
+        // Chapter openings preserve the author’s spacing.
         val page1Block1 = pages[0].content.first()
-        assertThat(page1Block1.style.margin.top).isEqualTo(0.dp)
+        assertThat(page1Block1.style.margin.top).isEqualTo(30.dp)
 
-        // The pushed block keeps its own default top margin.
+        // A block pushed to the next page starts flush.
         val page2Block1 = pages[1].content.first()
         assertThat(page2Block1.style.margin.top).isEqualTo(0.dp)
     }
