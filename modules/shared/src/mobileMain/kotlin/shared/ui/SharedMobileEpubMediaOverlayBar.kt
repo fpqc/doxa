@@ -74,7 +74,6 @@ fun SharedMobileEpubMediaOverlayBar(
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val speedDescription = readerString("content_desc_media_overlay_speed", "Narration speed")
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -115,100 +114,122 @@ fun SharedMobileEpubMediaOverlayBar(
 
             Spacer(Modifier.width(4.dp))
 
-            IconButton(
-                enabled = canSkipPrevious,
-                onClick = onPreviousClip,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    Icons.Default.SkipPrevious,
-                    contentDescription = readerString(
-                        "content_desc_media_overlay_previous",
-                        "Previous narrated passage"
-                    )
-                )
-            }
+            NarrationTransport(isPlaying, isLoading, canSkipPrevious, canSkipNext, onTogglePlayPause, onPreviousClip, onNextClip)
 
-            Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                FilledIconButton(
-                    onClick = onTogglePlayPause,
-                    modifier = Modifier.size(40.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                        contentColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = readerString(
-                            "content_desc_media_overlay_play_pause",
-                            "Play or pause narration"
-                        )
-                    )
-                }
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(40.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                        strokeWidth = 2.dp
-                    )
-                }
-            }
-
-            IconButton(
-                enabled = canSkipNext,
-                onClick = onNextClip,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    Icons.Default.SkipNext,
-                    contentDescription = readerString(
-                        "content_desc_media_overlay_next",
-                        "Next narrated passage"
-                    )
-                )
-            }
-
-            var speedMenuExpanded by remember { mutableStateOf(false) }
-            Box {
-                TextButton(
-                    onClick = { speedMenuExpanded = true },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    modifier = Modifier
-                        .size(width = 48.dp, height = 40.dp)
-                        .semantics { contentDescription = speedDescription }
-                ) {
-                    Text(
-                        text = sharedMediaOverlaySpeedLabel(speed),
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1
-                    )
-                }
-                DropdownMenu(
-                    expanded = speedMenuExpanded,
-                    onDismissRequest = { speedMenuExpanded = false }
-                ) {
-                    SharedMediaOverlaySpeeds.forEach { option ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = sharedMediaOverlaySpeedLabel(option),
-                                    fontWeight = if (option == speed) FontWeight.Medium else FontWeight.Normal
-                                )
-                            },
-                            onClick = {
-                                speedMenuExpanded = false
-                                onSpeedSelected(option)
-                            }
-                        )
-                    }
-                }
-            }
+            NarrationSpeed(speed, onSpeedSelected)
 
             IconButton(onClick = onStop, modifier = Modifier.size(40.dp)) {
                 Icon(
                     Icons.Default.Close,
                     contentDescription = readerString("content_desc_media_overlay_stop", "Stop narration")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NarrationTransport(
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    canSkipPrevious: Boolean,
+    canSkipNext: Boolean,
+    onTogglePlayPause: () -> Unit,
+    onPreviousClip: () -> Unit,
+    onNextClip: () -> Unit,
+) {
+    IconButton(
+        enabled = canSkipPrevious,
+        onClick = onPreviousClip,
+        modifier = Modifier.size(40.dp)
+    ) {
+        Icon(
+            Icons.Default.SkipPrevious,
+            contentDescription = readerString(
+                "content_desc_media_overlay_previous",
+                "Previous narrated passage"
+            )
+        )
+    }
+
+    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        FilledIconButton(
+            onClick = onTogglePlayPause,
+            modifier = Modifier.size(40.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                contentColor = MaterialTheme.colorScheme.primary
+            )
+        ) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = readerString(
+                    "content_desc_media_overlay_play_pause",
+                    "Play or pause narration"
+                )
+            )
+        }
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(40.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                strokeWidth = 2.dp
+            )
+        }
+    }
+
+    IconButton(
+        enabled = canSkipNext,
+        onClick = onNextClip,
+        modifier = Modifier.size(40.dp)
+    ) {
+        Icon(
+            Icons.Default.SkipNext,
+            contentDescription = readerString(
+                "content_desc_media_overlay_next",
+                "Next narrated passage"
+            )
+        )
+    }
+}
+
+@Composable
+private fun NarrationSpeed(
+    speed: Float,
+    onSpeedSelected: (Float) -> Unit,
+) {
+    val speedDescription = readerString("content_desc_media_overlay_speed", "Narration speed")
+    var speedMenuExpanded by remember { mutableStateOf(false) }
+    Box {
+        TextButton(
+            onClick = { speedMenuExpanded = true },
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier
+                .size(width = 48.dp, height = 40.dp)
+                .semantics { contentDescription = speedDescription }
+        ) {
+            Text(
+                text = sharedMediaOverlaySpeedLabel(speed),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1
+            )
+        }
+        DropdownMenu(
+            expanded = speedMenuExpanded,
+            onDismissRequest = { speedMenuExpanded = false }
+        ) {
+            SharedMediaOverlaySpeeds.forEach { option ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = sharedMediaOverlaySpeedLabel(option),
+                            fontWeight = if (option == speed) FontWeight.Medium else FontWeight.Normal
+                        )
+                    },
+                    onClick = {
+                        speedMenuExpanded = false
+                        onSpeedSelected(option)
+                    }
                 )
             }
         }
