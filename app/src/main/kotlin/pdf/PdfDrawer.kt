@@ -663,7 +663,7 @@ private fun PdfDrawerThumbnail(
     // Hooks below stay unconditional: virtualPages loads
     // async, so a tile may flip between blank and PDF
     // across recompositions.
-    val thumbPageId = remember(documentKey, pdfPageIndex) {
+    val thumbPageId = remember(documentKey, pageIdx, pdfPageIndex) {
         if (pdfPageIndex == null) {
             "$documentKey:blank:$pageIdx"
         } else {
@@ -672,129 +672,19 @@ private fun PdfDrawerThumbnail(
     }
     var thumb by remember(thumbPageId) { mutableStateOf(PdfThumbnailCache.get(thumbPageId)) }
     var imageRects by remember(thumbPageId) { mutableStateOf<List<android.graphics.Rect>>(emptyList()) }
-    // Baking "preserve image colors" into the bitmap is only
-    // valid for reverse+RGB (see pdfThumbnailNeedsBakedPreserve).
-    // Other themes use the GPU filter (or none), so extracting
-    // native image rects for them only adds native work on
-    // every scroll during fast scrollbar drags.
-    val thumbnailPreserveEnabled = excludeImages && activeTheme.id == "reverse"
+    val thumbnailPreserveEnabled = excludeImages && activeTheme.id == "reverse" &&
+        effectiveReverseMode == PdfReverseColorMode.RGB
 
-    LaunchedEffect(thumbPageId, pdfDocument, thumbnailPreserveEnabled, pdfPageIndex, thumbnailsActive) {
-        if (pdfPageIndex == null) {
-            Timber.tag(PdfPagesTabLogTag).d(
-                "thumb blank-page displayPage=${pageIdx + 1} (no PDF content)"
-            )
-            return@LaunchedEffect
-        }
-        if (pdfDocument == null) {
-            Timber.tag(PdfPagesTabLogTag).w(
-                "thumb no-document displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1}"
-            )
-            return@LaunchedEffect
-        }
-        if (!thumbnailsActive) {
-            return@LaunchedEffect
-        }
-        // Image-rect extraction needs its own open page and is
-        // only required when the bitmap bake actually happens
-        // (reverse+RGB, see pdfThumbnailNeedsBakedPreserve).
-        suspend fun thumbnailOverlaysFor(
-            widthPx: Int,
-            heightPx: Int,
-        ): List<android.graphics.Rect> {
-            if (!thumbnailPreserveEnabled) return emptyList()
-            return try {
-                pdfDocument.openPage(pdfPageIndex)?.use { p ->
-                    (p as? PdfPageWrapper)?.extractNativePageOverlays(
-                        bitmapWidthPx = widthPx,
-                        bitmapHeightPx = heightPx,
-                        pageRotation = p.getPageRotation(),
-                        pageIndex = pdfPageIndex,
-                        linkAnnotationSubtype = 2,
-                    )?.imageScreenRects ?: emptyList()
-                } ?: emptyList()
-            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                emptyList()
-            }
-        }
-        // All Pdfium calls below serialize on one global
-        // mutex, so the start->ok duration also measures
-        // queue wait during fast scrollbar drags.
-        val loadStartedAt = android.os.SystemClock.uptimeMillis()
-        Timber.tag(PdfPagesTabLogTag).d(
-            "thumb load-start displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
-                "preserve=$thumbnailPreserveEnabled"
-        )
-        try {
-            // Render on IO, then publish on Main: writing
-            // snapshot state from the IO thread races with
-            // composition and can drop or duplicate tiles
-            // while the list is being recycled.
-            // Triple(bitmap, imageRects, servedFromCache).
-            val loaded = withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val cached = PdfThumbnailCache.get(thumbPageId)
-                if (cached != null) {
-                    Timber.tag(PdfPagesTabLogTag).d(
-                        "thumb cache-hit displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1}"
-                    )
-                    Triple(
-                        cached,
-                        thumbnailOverlaysFor(cached.width, cached.height),
-                        true,
-                    )
-                } else {
-                    Timber.tag(PdfPagesTabLogTag).d(
-                        "thumb render-start displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
-                            "width=$PdfPagesThumbnailWidthPx"
-                    )
-                    val bmp = pdfDocument.renderPageThumbnail(
-                        pdfPageIndex,
-                        PdfPagesThumbnailWidthPx,
-                    ) ?: return@withContext null
-                    PdfThumbnailCache.put(thumbPageId, bmp)
-                    val rects = thumbnailOverlaysFor(bmp.width, bmp.height)
-                    Timber.tag(PdfPagesTabLogTag).d(
-                        "thumb render-ok displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
-                            "size=${bmp.width}x${bmp.height} overlays=${rects.size}"
-                    )
-                    Triple(bmp, rects, false)
-                }
-            }
-            val tookMs = android.os.SystemClock.uptimeMillis() - loadStartedAt
-            if (loaded != null) {
-                thumb = loaded.first
-                imageRects = loaded.second
-                Timber.tag(PdfPagesTabLogTag).d(
-                    "thumb load-ok displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
-                        "tookMs=$tookMs cached=${loaded.third} rects=${loaded.second.size}"
-                )
-            } else {
-                if (!thumbnailPreserveEnabled) {
-                    imageRects = emptyList()
-                }
-                Timber.tag(PdfPagesTabLogTag).w(
-                    "thumb openPage-null displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
-                        "totalPages=$totalPages tookMs=$tookMs"
-                )
-            }
-        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-            // Fast scrollbar drags dispose tiles as quickly as
-            // they compose: propagate cancellation so stale
-            // renders don't pile up behind visible pages.
-            throw e
-        } catch (e: Exception) {
-            val tookMs = android.os.SystemClock.uptimeMillis() - loadStartedAt
-            Timber.tag(PdfPagesTabLogTag).e(
-                e,
-                "thumb load-failed displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
-                    "tookMs=$tookMs"
-            )
-        }
+    LaunchedEffect(thumbPageId, pdfDocument, thumbnailPreserveEnabled, thumbnailsActive) {
+        if (!thumbnailsActive || pdfPageIndex == null || pdfDocument == null) return@LaunchedEffect
+        val loaded = pdfDocument.loadDrawerThumbnail(
+            thumbPageId, pageIdx, pdfPageIndex, thumbnailPreserveEnabled, totalPages
+        ) ?: return@LaunchedEffect
+        // Publish together on the composition dispatcher after cancellation checks.
+        thumb = loaded.first
+        imageRects = loaded.second
     }
 
-    val rgbColorFilter = pagesTileColorFilter
     val forceThumbnailBitmapTransform = pdfThumbnailNeedsBakedPreserve(
         themeId = activeTheme.id,
         effectiveReverseColorMode = effectiveReverseMode,
@@ -815,7 +705,7 @@ private fun PdfDrawerThumbnail(
             contentDescription = stringResource(R.string.pdf_page_short, pageIdx + 1),
             modifier = Modifier.fillMaxSize(),
             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-            colorFilter = if (forceThumbnailBitmapTransform) null else rgbColorFilter,
+            colorFilter = if (forceThumbnailBitmapTransform) null else pagesTileColorFilter,
         )
         if (pagesTextureBitmap != null && activeTextureAlpha > 0f) {
             androidx.compose.foundation.Canvas(
@@ -837,6 +727,63 @@ private fun PdfDrawerThumbnail(
     }
 }
 
+private suspend fun ReaderDocument.loadDrawerThumbnail(
+    thumbPageId: String,
+    pageIdx: Int,
+    pdfPageIndex: Int,
+    preserve: Boolean,
+    totalPages: Int,
+): Pair<android.graphics.Bitmap, List<android.graphics.Rect>>? = withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val started = android.os.SystemClock.uptimeMillis()
+    try {
+        val cached = PdfThumbnailCache.get(thumbPageId)
+        val bitmap = cached ?: renderPageThumbnail(pdfPageIndex, PdfPagesThumbnailWidthPx)?.also {
+            PdfThumbnailCache.put(thumbPageId, it)
+        }
+        if (bitmap == null) {
+            Timber.tag(PdfPagesTabLogTag).w(
+                "thumb openPage-null displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} totalPages=$totalPages"
+            )
+            return@withContext null
+        }
+        // Only reverse RGB bakes protected areas into the bitmap. Avoid a second
+        // native page open for themes that use a GPU filter or no filter.
+        val rects = if (preserve) thumbnailOverlaysFor(pdfPageIndex, bitmap.width, bitmap.height) else emptyList()
+        Timber.tag(PdfPagesTabLogTag).d(
+            "thumb load-ok displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1} " +
+                "tookMs=${android.os.SystemClock.uptimeMillis() - started} cached=${cached != null} rects=${rects.size}"
+        )
+        bitmap to rects
+    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.tag(PdfPagesTabLogTag).e(e, "thumb load-failed displayPage=${pageIdx + 1} pdfPage=${pdfPageIndex + 1}")
+        null
+    }
+}
+
+private suspend fun ReaderDocument.thumbnailOverlaysFor(
+    pdfPageIndex: Int,
+    widthPx: Int,
+    heightPx: Int,
+): List<android.graphics.Rect> {
+    return try {
+        openPage(pdfPageIndex)?.use { p ->
+            (p as? PdfPageWrapper)?.extractNativePageOverlays(
+                bitmapWidthPx = widthPx,
+                bitmapHeightPx = heightPx,
+                pageRotation = p.getPageRotation(),
+                pageIndex = pdfPageIndex,
+                linkAnnotationSubtype = 2,
+            )?.imageScreenRects ?: emptyList()
+        } ?: emptyList()
+    } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
 @Composable
 private fun PdfDrawerPages(
     pdfDocument: ReaderDocument?,
@@ -853,11 +800,7 @@ private fun PdfDrawerPages(
     onDisplayPageSelected: ((Int) -> Unit)?,
     onCloseDrawer: () -> Unit,
 ) {
-    val drawerScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    val pageRows = remember(totalPages) { (0 until totalPages).chunked(3) }
-
-    val currentRowIndex = currentPage / 3
     // Mirror PdfPageComposable: reverse mode is only meaningful for
     // the reverse theme; any other theme must render original pages.
     val effectiveReverseMode = pdfPagesEffectiveReverseMode(activeTheme.id, reverseColorMode)
@@ -891,14 +834,35 @@ private fun PdfDrawerPages(
     // lock and starve the main page render (blank page) plus
     // back/close. Settling relaunches only visible tiles.
     val thumbnailsActive = isDrawerOpen && !listState.isScrollInProgress
-    LaunchedEffect(thumbnailsActive) {
-        if (!thumbnailsActive) {
-            Timber.tag(PdfPagesTabLogTag).d(
-                "thumb loads paused drawerOpen=$isDrawerOpen scrolling=${listState.isScrollInProgress}"
+    PdfPageGrid(currentPage, totalPages, listState) { pageIdx ->
+        // Blank display pages have no underlying PDF page.
+        val pdfPageIndex = pdfPageIndexForDisplayPage(virtualPages, pageIdx)
+        PdfPageTile(pageIdx, currentPage, pagesTileBackground, select = {
+            onCloseDrawer()
+            (onDisplayPageSelected ?: onPageSelected)(pageIdx)
+        }) {
+            PdfDrawerThumbnail(
+                pageIdx, pdfPageIndex, thumbnailsActive, effectiveReverseMode, pagesTileColorFilter,
+                pagesTextureBitmap, pagesTextureBlendMode, pdfDocument, documentKey, totalPages,
+                excludeImages, activeTheme, activeTextureAlpha,
             )
         }
     }
+}
 
+internal fun pdfDrawerRowCount(totalPages: Int): Int =
+    if (totalPages <= 0) 0 else (totalPages - 1) / 3 + 1
+
+@Composable
+private fun PdfPageGrid(
+    currentPage: Int,
+    totalPages: Int,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    tile: @Composable androidx.compose.foundation.layout.RowScope.(Int) -> Unit,
+) {
+    val drawerScope = rememberCoroutineScope()
+    val rowCount = pdfDrawerRowCount(totalPages)
+    val currentRowIndex = currentPage / 3
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
@@ -907,7 +871,7 @@ private fun PdfDrawerPages(
             TextButton(
                 onClick = {
                     drawerScope.launch {
-                        if (currentRowIndex in pageRows.indices) {
+                        if (currentRowIndex in 0 until rowCount) {
                             listState.animateScrollToItem(currentRowIndex)
                         }
                     }
@@ -926,66 +890,17 @@ private fun PdfDrawerPages(
                     .fillMaxHeight()
                     .padding(end = 12.dp)
             ) {
-                items(pageRows, key = { it.firstOrNull() ?: 0 }) { row ->
+                items(count = rowCount, key = { it * 3 }) { index ->
+                    val firstPage = index * 3
+                    val rowSize = minOf(3, totalPages - firstPage)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp, horizontal = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        row.forEach { pageIdx ->
-                            // Drawer rows are display-page indices. With inserted
-                            // blank pages these no longer equal PDF indices, and
-                            // blank display pages have no thumbnail to load.
-                            val pdfPageIndex = pdfPageIndexForDisplayPage(virtualPages, pageIdx)
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .aspectRatio(0.707f)
-                                    .background(
-                                        pagesTileBackground,
-                                        RoundedCornerShape(4.dp)
-                                    )
-                                    .border(
-                                        width = if (currentPage == pageIdx) 2.dp else 1.dp,
-                                        color = if (currentPage == pageIdx) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.1f),
-                                        shape = RoundedCornerShape(4.dp)
-                                    )
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .clickable {
-                                        Timber.tag(PdfPagesTabLogTag).d(
-                                            "pages-tab selected displayPage=${pageIdx + 1} " +
-                                                "pdfPage=${pdfPageIndex?.plus(1) ?: "blank"}"
-                                        )
-                                        onCloseDrawer()
-                                        (onDisplayPageSelected ?: onPageSelected)(pageIdx)
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                PdfDrawerThumbnail(
-                                    pageIdx, pdfPageIndex, thumbnailsActive, effectiveReverseMode, pagesTileColorFilter,
-                                    pagesTextureBitmap, pagesTextureBlendMode, pdfDocument, documentKey, totalPages,
-                                    excludeImages, activeTheme, activeTextureAlpha,
-                                )
-
-                                Text(
-                                    text = "${pageIdx + 1}",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = Color.White,
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(4.dp)
-                                        .background(
-                                            Color.Black.copy(alpha = 0.5f),
-                                            RoundedCornerShape(6.dp)
-                                        )
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
+                        repeat(rowSize) { tile(firstPage + it) }
+                        repeat(3 - rowSize) { Spacer(modifier = Modifier.weight(1f)) }
                     }
                 }
             }
@@ -994,5 +909,49 @@ private fun PdfDrawerPages(
                 modifier = Modifier.align(Alignment.CenterEnd)
             )
         }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.PdfPageTile(
+    pageIdx: Int,
+    currentPage: Int,
+    pagesTileBackground: Color,
+    select: () -> Unit,
+    thumbnail: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .weight(1f)
+            .aspectRatio(0.707f)
+            .background(
+                pagesTileBackground,
+                RoundedCornerShape(4.dp)
+            )
+            .border(
+                width = if (currentPage == pageIdx) 2.dp else 1.dp,
+                color = if (currentPage == pageIdx) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.1f),
+                shape = RoundedCornerShape(4.dp)
+            )
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(onClick = select),
+        contentAlignment = Alignment.Center
+    ) {
+        thumbnail()
+        Text(
+            text = "${pageIdx + 1}",
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Bold
+            ),
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(4.dp)
+                .background(
+                    Color.Black.copy(alpha = 0.5f),
+                    RoundedCornerShape(6.dp)
+                )
+                .padding(horizontal = 6.dp, vertical = 2.dp)
+        )
     }
 }
