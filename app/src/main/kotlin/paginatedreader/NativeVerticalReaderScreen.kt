@@ -669,17 +669,9 @@ internal fun NativeVerticalReaderScreen(
     searchJump: NativeSearchJump?,
     onSearchDrag: () -> Unit,
     visibleSpeech: suspend (List<NativeSpeechLine>) -> TtsChunk?,
-    fontSizeMultiplier: Float,
-    lineHeightMultiplier: Float,
-    paragraphGapMultiplier: Float,
-    imageSizeMultiplier: Float,
-    hideImages: Boolean = false,
-    horizontalMarginMultiplier: Float,
-    verticalMarginMultiplier: Float,
+    settings: io.github.fpqc.doxa.shared.FormatSettings,
+    hideImages: Boolean,
     fontFamily: FontFamily,
-    fontWeight: Int,
-    letterSpacing: Float,
-    textAlign: ReaderTextAlign,
     bookReplacementPreferences: ReaderBookReplacementPreferences = ReaderBookReplacementPreferences(),
     bookReplacementFileId: String? = bookId,
     ttsHighlightInfo: SharedPlaybackFragment?,
@@ -711,43 +703,94 @@ internal fun NativeVerticalReaderScreen(
     textureModifier: Modifier = Modifier
 ) {
     val bounds = remember { mutableStateOf(Rect.Zero) }
-    var rootWindowBounds by bounds
 
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(effectiveBg)
-            .then(textureModifier)
-            .testTag("NativeVerticalReader")
+        modifier.fillMaxSize().background(effectiveBg).then(textureModifier).testTag("NativeVerticalReader"),
     ) {
         val textMeasurer = rememberTextMeasurer()
-        val density = LocalDensity.current
         val layoutTextStyle = rememberReaderTextStyle(
-            fontSizeMultiplier, lineHeightMultiplier, fontFamily, fontWeight, letterSpacing,
+            settings.fontSize, settings.lineHeight, fontFamily, settings.fontWeight, settings.letterSpacing,
         )
-        val textStyle = remember(layoutTextStyle, effectiveText) {
-            layoutTextStyle.copy(color = effectiveText)
-        }
-        val (horizontalPadding, verticalPadding, textConstraints) =
-            remember(constraints, density, horizontalMarginMultiplier, verticalMarginMultiplier) {
-                readerPageSpace(constraints, density, horizontalMarginMultiplier, verticalMarginMultiplier)
-            }
-
+        val textStyle = remember(layoutTextStyle, effectiveText) { layoutTextStyle.copy(color = effectiveText) }
+        val density = LocalDensity.current
+        val (horizontalPadding, verticalPadding, textConstraints) = remember(
+            constraints, density, settings.horizontalMargin, settings.verticalMargin,
+        ) { readerPageSpace(constraints, density, settings.horizontalMargin, settings.verticalMargin) }
         val session = rememberVerticalBookSession(
-            book, bookId, textMeasurer, textConstraints, layoutTextStyle, textAlign,
-            lineHeightMultiplier, paragraphGapMultiplier, imageSizeMultiplier, hideImages,
-            verticalMarginMultiplier, isDarkTheme, effectiveBg, effectiveText,
+            book, bookId, textMeasurer, textConstraints, layoutTextStyle, settings.textAlign,
+            settings.lineHeight, settings.paragraphGap, settings.imageSize, hideImages,
+            settings.verticalMargin, isDarkTheme, effectiveBg, effectiveText,
             bookReplacementPreferences, bookReplacementFileId, openingLocator, openingPage, onPaginatorReady,
         )
+        VerticalPageContent(
+            book, isDarkTheme, effectiveBg, effectiveText, searchMark, searchJump, settings.imageSize,
+            hideImages, settings.verticalMargin, ttsHighlightInfo, speechSource,
+            onWordSelectedForAiDefinition, onTranslate, onSearch, onStartTtsFromSelection,
+            onSyncToChunk, onNoteRequested, onFootnoteRequested, onInternalLinkNavigated,
+            userHighlights, onHighlightCreated, onHighlightRecolored, activeHighlightPalette,
+            onOpenPaletteManager, chapterHighlightIndexes,
+        )
+        .Display(
+            session, landing, onLanded, bookId, onSearchDrag, visibleSpeech, requests,
+            animateRequests, onLocationChanged, onTap, syncScrollWhilePlaying, bounds,
+            horizontalPadding, verticalPadding, textStyle,
+        )
+    }
+}
+
+private class VerticalPageContent(
+    private val book: EpubBook,
+    private val isDarkTheme: Boolean,
+    private val effectiveBg: Color,
+    private val effectiveText: Color,
+    private val searchMark: EpubSearchMark?,
+    private val searchJump: NativeSearchJump?,
+    private val imageSizeMultiplier: Float,
+    private val hideImages: Boolean,
+    private val verticalMarginMultiplier: Float,
+    private val ttsHighlightInfo: SharedPlaybackFragment?,
+    private val speechSource: Int?,
+    private val onWordSelectedForAiDefinition: (String) -> Unit,
+    private val onTranslate: (String) -> Unit,
+    private val onSearch: (String) -> Unit,
+    private val onStartTtsFromSelection: (String, Int, Int?) -> Unit,
+    private val onSyncToChunk: ((String, Int, Int) -> Unit)?,
+    private val onNoteRequested: (UserHighlight?) -> Unit,
+    private val onFootnoteRequested: (String) -> Unit,
+    private val onInternalLinkNavigated: (Int, Locator?) -> Unit,
+    private val userHighlights: List<UserHighlight>,
+    private val onHighlightCreated: (String, String, String, SharedReaderLocator, HighlightStyle) -> Unit,
+    private val onHighlightRecolored: (highlightId: String, colorArgb: Int, style: HighlightStyle) -> Unit,
+    private val activeHighlightPalette: List<Int>,
+    private val onOpenPaletteManager: () -> Unit,
+    private val chapterHighlightIndexes: ChapterHighlightIndexes,
+) {
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @OptIn(ExperimentalSerializationApi::class)
+    @Composable
+    fun Display(
+        session: VerticalBookSession,
+        landing: SourceLanding,
+        onLanded: (Locator) -> Unit,
+        bookId: String?,
+        onSearchDrag: () -> Unit,
+        visibleSpeech: suspend (List<NativeSpeechLine>) -> TtsChunk?,
+        requests: EpubReaderVerticalScrollRequests,
+        animateRequests: Boolean,
+        onLocationChanged: (NativeVerticalLocation) -> Unit,
+        onTap: (Offset?) -> Unit,
+        syncScrollWhilePlaying: Boolean,
+        bounds: androidx.compose.runtime.MutableState<Rect>,
+        horizontalPadding: androidx.compose.ui.unit.Dp,
+        verticalPadding: androidx.compose.ui.unit.Dp,
+        textStyle: TextStyle,
+    ) {
         val paginator = session.paginator
-        val link = session.link
-        val opening = session.opening
         val taps = rememberEbookTaps(onTap)
         val listState = rememberLazyListState()
-        val rootCoords = remember(paginator) { mutableStateOf<LayoutCoordinates?>(null) }
         val selectionState = rememberVerticalSelection(bookId, book, paginator)
         val blockLayoutMap = selectionState.layouts
-        ObserveVerticalDrags(listState, link, onSearchDrag)
+        ObserveVerticalDrags(listState, session.link, onSearchDrag)
         val flow = rememberVerticalChapters(book, paginator, listState)
         val speech = rememberUpdatedState(ttsHighlightInfo)
         val chapter = rememberUpdatedState(speechSource)
@@ -757,14 +800,37 @@ internal fun NativeVerticalReaderScreen(
         val speechScrollConnection = navigation.BindSpeech(
             requests, visibleSpeech, onSyncToChunk, syncScrollWhilePlaying,
         )
-        navigation.Restore(landing, opening, onLanded)
+        navigation.Restore(landing, session.opening, onLanded)
         navigation.Requests(requests, searchJump, animateRequests)
+        navigation.TrackProgress(onLocationChanged)
+
+        VerticalViewport(
+            bounds, selectionState, flow, taps, session.link, navigation, listState,
+            speechScrollConnection, horizontalPadding, verticalPadding, textStyle,
+        )
+    }
+
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @OptIn(ExperimentalSerializationApi::class)
+    @Composable
+    private fun VerticalViewport(
+        bounds: androidx.compose.runtime.MutableState<Rect>,
+        selectionState: PageSelection,
+        flow: VerticalChapters,
+        taps: EbookTaps,
+        link: PaginatedLinkRequest,
+        navigation: VerticalNavigation,
+        listState: androidx.compose.foundation.lazy.LazyListState,
+        speechScrollConnection: NestedScrollConnection,
+        horizontalPadding: androidx.compose.ui.unit.Dp,
+        verticalPadding: androidx.compose.ui.unit.Dp,
+        textStyle: TextStyle,
+    ) {
+        val rootCoords = remember(flow) { mutableStateOf<LayoutCoordinates?>(null) }
         val flowItems = flow.scrollIndex.items
         val searchStartChapter = androidx.compose.runtime.key(flow) {
             rememberVerticalSearchOrigin(searchJump, flowItems, listState)
         }
-        navigation.TrackProgress(onLocationChanged)
-
         var showExternalLinkDialog by remember(book) { mutableStateOf<String?>(null) }
         showExternalLinkDialog?.let { VerticalExternalLink(it) { showExternalLinkDialog = null } }
         val renderedFlowChapters = flow.chapters
@@ -773,7 +839,7 @@ internal fun NativeVerticalReaderScreen(
             modifier = Modifier
                 .nativeVerticalViewport(verticalPadding) { coords ->
                     rootCoords.value = coords
-                    rootWindowBounds = Rect(coords.positionInWindow(), coords.size.toSize())
+                    bounds.value = Rect(coords.positionInWindow(), coords.size.toSize())
                 }
                 .then(selectionState.drags.magnifierModifier())
         ) {
@@ -809,15 +875,15 @@ internal fun NativeVerticalReaderScreen(
                 state = selectionState,
                 root = rootCoords,
                 listState = listState,
-                onWordSelectedForAiDefinition = onWordSelectedForAiDefinition,
-                onTranslate = onTranslate,
-                onSearch = onSearch,
-                onStartTtsFromSelection = onStartTtsFromSelection,
-                onNoteRequested = onNoteRequested,
-                onHighlightCreated = onHighlightCreated,
-                onHighlightRecolored = onHighlightRecolored,
+                onWordSelectedForAiDefinition,
+                onTranslate,
+                onSearch,
+                onStartTtsFromSelection,
+                onNoteRequested,
+                onHighlightCreated,
+                onHighlightRecolored,
                 activeHighlightPalette = activeHighlightPalette,
-                onOpenPaletteManager = onOpenPaletteManager,
+                onOpenPaletteManager,
                 chapterHighlightIndexes = chapterHighlightIndexes,
             )
 
