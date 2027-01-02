@@ -51,29 +51,8 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 
 /**
- * `DropdownMenu` that dismisses when tapped outside on **every** platform, including iOS.
- *
- * ## Why this exists instead of [androidx.compose.material3.DropdownMenu]
- *
- * Material's `DropdownMenu` renders in a `Popup` and relies entirely on the framework's
- * outside-press detection to fire `onDismissRequest`. On skiko (iOS/desktop) that
- * detection is `UIKitComposeSceneLayerView.hitTest`, which only reports a press outside
- * when the layer's own view is what `hitTest` resolves to. A popup nested inside another
- * popup-based container — a `ModalBottomSheet` or a `Dialog`, which is where most of our
- * menus live — is swallowed instead, so tapping outside does nothing at all: the tap
- * never reaches the app and `onDismissRequest` is never called. The only way out was to
- * pick an item.
- *
- * The popup here is used purely to escape the anchor's bounds (clipping, scroll
- * containers, and any parent that would otherwise crop the menu). Dismissal is then
- * handled by *our own* full-screen tap layer inside the popup, which is ordinary
- * in-composition pointer input and behaves identically on Android and iOS. Android keeps
- * material's own behaviour, because material's outside-press detection is reliable there
- * and we do not want to change how Android feels.
- *
- * Visuals, animation, and placement are the Android benchmark: same `Card` elevation and
- * shape, same 8dp vertical padding, same intrinsic-width menu, same 120ms/75ms scale
- * transition, and [sharedDropdownMenuPlacement] reproduces material's
+ * Full-window dismissal keeps outside taps separate from menu item semantics, even in a sheet.
+ * The popup enters over 120 ms and dismisses immediately. [sharedDropdownMenuPlacement] reproduces material's
  * `DropdownMenuPositionProvider` candidate ordering.
  *
  * @param expanded whether the menu is open.
@@ -98,35 +77,6 @@ fun SharedDropdownMenu(
     useIntrinsicWidth: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val density = LocalDensity.current
-    val layoutDirection = LocalLayoutDirection.current
-    val windowSize = LocalWindowInfo.current.containerSize
-    val scrollState = rememberScrollState()
-    val expandedStates = remember { MutableTransitionState(false) }
-    expandedStates.targetState = true
-    val transition = rememberTransition(expandedStates, "SharedDropdownMenu")
-
-    val scale by transition.animateFloat(
-        transitionSpec = {
-            if (false isTransitioningTo true) {
-                tween(durationMillis = SharedDropdownMenuInTransitionMillis, easing = LinearOutSlowInEasing)
-            } else {
-                tween(durationMillis = 1, delayMillis = SharedDropdownMenuOutTransitionMillis - 1)
-            }
-        },
-        label = "scale",
-    ) { if (it) 1f else 0.8f }
-
-    val alpha by transition.animateFloat(
-        transitionSpec = {
-            if (false isTransitioningTo true) {
-                tween(durationMillis = 30)
-            } else {
-                tween(durationMillis = SharedDropdownMenuOutTransitionMillis)
-            }
-        },
-        label = "alpha",
-    ) { if (it) 1f else 0f }
 
     // The anchor is this composable's parent in the layout, which is exactly the box
     // `DropdownMenu` measures itself against. A zero-size child reports its parent's
@@ -134,6 +84,61 @@ fun SharedDropdownMenu(
     var anchorBounds by remember { mutableStateOf(IntRect.Zero) }
     var menuSize by remember { mutableStateOf(IntSize.Zero) }
 
+
+    // Zero-size probe: reports the anchor (this node's parent in the layout) in window
+    // coordinates, which is the same box `DropdownMenu` measures itself against.
+    Box(
+        Modifier
+            .size(0.dp)
+            .onGloballyPositioned { coordinates ->
+                anchorBounds = (coordinates.parentLayoutCoordinates?.boundsInWindow()
+                    ?: coordinates.boundsInWindow()).roundToIntRect()
+            },
+    )
+
+    if (!expanded) return
+    val (placement, maxHeight) = menuGeometry(offset, horizontalMargin, anchorBounds, menuSize)
+
+    Popup(
+        // Our own tap layer handles dismissal, so the framework's (broken on iOS)
+        // outside-press path is disabled to keep a single, predictable code path.
+        // `focusable` must stay on: a non-focusable popup would not receive key events
+        // (hardware back / escape) and would let those reach the surface behind. Back and
+        // escape still route here, which is what closes the panel.
+        onDismissRequest = onDismissRequest,
+        properties = SharedDropdownMenuPopupProperties,
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            // Scrim is a *sibling behind* the card, never its parent: a `clickable`
+            // ancestor merges its descendants' semantics, which collapsed the entire
+            // menu into one screen-sized accessibility node.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(scrimColor)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismissRequest,
+                    ),
+            )
+            MenuCard(modifier, useIntrinsicWidth, content, placement, maxHeight, { menuSize = it })
+        }
+    }
+}
+
+@Composable
+private fun menuGeometry(
+    offset: DpOffset,
+    horizontalMargin: Dp,
+    anchorBounds: IntRect,
+    menuSize: IntSize,
+): Pair<SharedDropdownMenuPlacement, Dp> {
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val windowSize = LocalWindowInfo.current.containerSize
     /**
      * A `Popup` is its own window, and that window does not start at the host window's origin:
      * Android places it at `getWindowVisibleDisplayFrame`, so its content begins below the status
@@ -167,70 +172,51 @@ fun SharedDropdownMenu(
         horizontalMargin = horizontalMargin,
     )
     val maxMenuHeight = sharedDropdownMenuMaxHeight(popupSpace.anchor, popupSpace.drawableSize, density)
+    return placement to with(density) { maxMenuHeight.toDp() }
+}
 
-    // Zero-size probe: reports the anchor (this node's parent in the layout) in window
-    // coordinates, which is the same box `DropdownMenu` measures itself against.
-    Box(
-        Modifier
-            .size(0.dp)
-            .onGloballyPositioned { coordinates ->
-                anchorBounds = (coordinates.parentLayoutCoordinates?.boundsInWindow()
-                    ?: coordinates.boundsInWindow()).roundToIntRect()
-            },
-    )
-
-    if (!expanded) return
-
-    Popup(
-        // Our own tap layer handles dismissal, so the framework's (broken on iOS)
-        // outside-press path is disabled to keep a single, predictable code path.
-        // `focusable` must stay on: a non-focusable popup would not receive key events
-        // (hardware back / escape) and would let those reach the surface behind. Back and
-        // escape still route here, which is what closes the panel.
-        onDismissRequest = onDismissRequest,
-        properties = SharedDropdownMenuPopupProperties,
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            // Scrim is a *sibling behind* the card, never its parent: a `clickable`
-            // ancestor merges its descendants' semantics, which collapsed the entire
-            // menu into one screen-sized accessibility node.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(scrimColor)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismissRequest,
-                    ),
-            )
-            Card(
-                modifier = modifier
-                    .align(Alignment.TopStart)
-                    .offset { placement.offset }
-                    .heightIn(max = with(density) { maxMenuHeight.toDp() })
-                    .then(if (useIntrinsicWidth) Modifier.width(IntrinsicSize.Max) else Modifier)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        transformOrigin = placement.transformOrigin
-                    }
-                    .alpha(alpha)
-                    .onGloballyPositioned { menuSize = it.size },
-                shape = SharedDropdownMenuShape,
-                colors = CardDefaults.cardColors(),
-                elevation = CardDefaults.cardElevation(defaultElevation = SharedDropdownMenuElevation),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(vertical = SharedDropdownMenuVerticalPadding)
-                        .verticalScroll(scrollState),
-                    content = content,
-                )
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MenuCard(
+    modifier: Modifier,
+    useIntrinsicWidth: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+    placement: SharedDropdownMenuPlacement,
+    maxHeight: Dp,
+    onSize: (IntSize) -> Unit,
+) {
+    val scrollState = rememberScrollState()
+    val transition = rememberTransition(remember { MutableTransitionState(false).apply { targetState = true } }, "SharedDropdownMenu")
+    val scale by transition.animateFloat(
+        transitionSpec = { tween(durationMillis = SharedDropdownMenuInTransitionMillis, easing = LinearOutSlowInEasing) },
+        label = "scale",
+    ) { if (it) 1f else 0.8f }
+    val alpha by transition.animateFloat(
+        transitionSpec = { tween(durationMillis = 30) },
+        label = "alpha",
+    ) { if (it) 1f else 0f }
+    Card(
+        modifier = modifier
+            .align(Alignment.TopStart)
+            .offset { placement.offset }
+            .heightIn(max = maxHeight)
+            .then(if (useIntrinsicWidth) Modifier.width(IntrinsicSize.Max) else Modifier)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = placement.transformOrigin
             }
-        }
+            .alpha(alpha)
+            .onGloballyPositioned { onSize(it.size) },
+        shape = SharedDropdownMenuShape,
+        colors = CardDefaults.cardColors(),
+        elevation = CardDefaults.cardElevation(defaultElevation = SharedDropdownMenuElevation),
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(vertical = SharedDropdownMenuVerticalPadding)
+                .verticalScroll(scrollState),
+            content = content,
+        )
     }
 }
 
@@ -238,7 +224,6 @@ private val SharedDropdownMenuShape = RoundedCornerShape(12.dp)
 private val SharedDropdownMenuElevation = 8.dp
 private val SharedDropdownMenuVerticalPadding = 8.dp
 private const val SharedDropdownMenuInTransitionMillis = 120
-private const val SharedDropdownMenuOutTransitionMillis = 75
 
 internal val SharedDropdownMenuPopupProperties = PopupProperties(
     focusable = true,
