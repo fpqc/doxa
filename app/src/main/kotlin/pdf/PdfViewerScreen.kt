@@ -5475,174 +5475,13 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     surfaceState: PdfViewerSurfaceState,
     topInset: State<Dp>,
 ) {
-        val density = surfaceState.density.value
-        val verticalReaderState = surfaceState.verticalReaderState
-        val coroutineScope = surfaceState.coroutineScope
-        var totalPages by surfaceState.totalPages
-        var isMusicianMode by surfaceState.isMusicianMode
-        val bubbleZoomDownloadProgress = surfaceState.bubbleZoomDownloadProgress
-    val boxMaxWidthFloat = constraints.maxWidth.toFloat()
-    val boxMaxHeightFloat = constraints.maxHeight.toFloat()
-
+    val bubbleZoomDownloadProgress = surfaceState.bubbleZoomDownloadProgress
+    val isMusicianMode by surfaceState.isMusicianMode
     if (isMusicianMode && surfaceState.autoScroll.active) {
-        @Suppress("UnusedVariable", "Unused") val density = LocalDensity.current
-
-        var leftPulseTrigger by remember { mutableLongStateOf(0L) }
-        var rightPulseTrigger by remember { mutableLongStateOf(0L) }
-
-        // --- ADD THESE STATES ---
-        var leftHoldProgress by remember { mutableFloatStateOf(0f) }
-        var rightHoldProgress by remember { mutableFloatStateOf(0f) }
-
-        val leftPulseAlpha by animateFloatAsState(
-            targetValue = if (System.currentTimeMillis() - leftPulseTrigger < 150) 0.3f else 0f,
-            animationSpec = tween(150), label = "leftPulse"
-        )
-        val rightPulseAlpha by animateFloatAsState(
-            targetValue = if (System.currentTimeMillis() - rightPulseTrigger < 150) 0.3f else 0f,
-            animationSpec = tween(150), label = "rightPulse"
-        )
-
-        Box(modifier = Modifier.fillMaxSize()) {
-            val regionHeight = Modifier.fillMaxHeight(0.4f)
-            val regionWidth = Modifier.fillMaxWidth(0.25f)
-            val topOffset = 100.dp
-
-            val scrollAmount = boxMaxHeightFloat * 0.75f
-
-            // Left Region
-            Box(
-                modifier = regionWidth
-                    .then(regionHeight)
-                    .align(Alignment.TopStart)
-                    .offset(y = topOffset)
-                    .padding(start = 8.dp)
-                    .background(Color.White.copy(alpha = leftPulseAlpha), RoundedCornerShape(12.dp))
-                    .border(2.dp, Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                    .pointerInput(Unit) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown()
-                            var isLongPress = false
-                            val job = coroutineScope.launch {
-                                val startTime = System.currentTimeMillis()
-                                while (isActive) {
-                                    val elapsed = System.currentTimeMillis() - startTime
-                                    if (elapsed >= 1000) {
-                                        leftHoldProgress = 0f
-                                        isLongPress = true
-                                        leftPulseTrigger = System.currentTimeMillis()
-                                        surfaceState.autoScroll.pauseTemporarily(1000L)
-
-                                        coroutineScope.launch {
-                                            verticalReaderState.scrollToTop()
-                                        }
-                                        break
-                                    }
-                                    leftHoldProgress = elapsed / 1000f
-                                    delay(16)
-                                }
-                            }
-
-                            val up = waitForUpOrCancellation()
-                            job.cancel()
-                            leftHoldProgress = 0f
-
-                            if (!isLongPress && up != null) {
-                                up.consume()
-                                Timber.tag("MusicianMode").d("Left region tapped")
-                                leftPulseTrigger = System.currentTimeMillis()
-                                surfaceState.autoScroll.pauseTemporarily(600L)
-                                coroutineScope.launch {
-                                    verticalReaderState.scrollBy(-scrollAmount)
-                                }
-                            }
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                if (leftHoldProgress > 0f) {
-                    CircularProgressIndicator(
-                        progress = { leftHoldProgress },
-                        modifier = Modifier.size(48.dp).alpha(0.6f),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = Color.Transparent,
-                        strokeWidth = 4.dp
-                    )
-                    Icon(
-                        imageVector = Icons.Default.ArrowUpward,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp).alpha(0.6f),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-
-            // Right Region
-            Box(
-                modifier = regionWidth
-                    .then(regionHeight)
-                    .align(Alignment.TopEnd)
-                    .offset(y = topOffset)
-                    .padding(end = 8.dp)
-                    .background(Color.White.copy(alpha = rightPulseAlpha), RoundedCornerShape(12.dp))
-                    .border(2.dp, Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                    .pointerInput(totalPages) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown()
-                            var isLongPress = false
-                            val job = coroutineScope.launch {
-                                val startTime = System.currentTimeMillis()
-                                while (isActive) {
-                                    val elapsed = System.currentTimeMillis() - startTime
-                                    if (elapsed >= 1000) {
-                                        rightHoldProgress = 0f
-                                        isLongPress = true
-                                        rightPulseTrigger = System.currentTimeMillis()
-                                        surfaceState.autoScroll.pauseTemporarily(1000L)
-
-                                        coroutineScope.launch {
-                                            verticalReaderState.scrollToBottom()
-                                        }
-                                        break
-                                    }
-                                    rightHoldProgress = elapsed / 1000f
-                                    delay(16)
-                                }
-                            }
-
-                            val up = waitForUpOrCancellation()
-                            job.cancel()
-                            rightHoldProgress = 0f
-
-                            if (!isLongPress && up != null) {
-                                up.consume()
-                                Timber.tag("MusicianMode").d("Right region tapped")
-                                rightPulseTrigger = System.currentTimeMillis()
-                                surfaceState.autoScroll.pauseTemporarily(600L)
-                                coroutineScope.launch {
-                                    verticalReaderState.scrollBy(scrollAmount)
-                                }
-                            }
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                if (rightHoldProgress > 0f) {
-                    CircularProgressIndicator(
-                        progress = { rightHoldProgress },
-                        modifier = Modifier.size(48.dp).alpha(0.6f),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = Color.Transparent,
-                        strokeWidth = 4.dp
-                    )
-                    Icon(
-                        imageVector = Icons.Default.ArrowDownward,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp).alpha(0.6f),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+        val step = constraints.maxHeight * 0.75f
+        Box(Modifier.fillMaxSize()) {
+            MusicianScrollTarget(surfaceState, step, upwards = true)
+            MusicianScrollTarget(surfaceState, step, upwards = false)
         }
     }
 
@@ -5694,6 +5533,87 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
                     color = MaterialTheme.colorScheme.onTertiaryContainer
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MusicianScrollTarget(
+    pane: PdfViewerSurfaceState,
+    step: Float,
+    upwards: Boolean,
+) {
+    val reader = pane.verticalReaderState
+    var progress by remember { mutableFloatStateOf(0f) }
+    val pulse = remember { androidx.compose.animation.core.Animatable(0f) }
+    val shape = RoundedCornerShape(12.dp)
+    val scope = rememberCoroutineScope()
+    fun flash() {
+        scope.launch {
+            pulse.animateTo(0.3f, tween(150))
+            pulse.animateTo(0f, tween(150))
+        }
+    }
+
+    Box(
+        modifier = Modifier.fillMaxWidth(0.25f).fillMaxHeight(0.4f)
+            .align(if (upwards) Alignment.TopStart else Alignment.TopEnd)
+            .offset(y = 100.dp)
+            .then(if (upwards) Modifier.padding(start = 8.dp) else Modifier.padding(end = 8.dp))
+            .background(Color.White.copy(alpha = pulse.value), shape)
+            .border(2.dp, Color.Gray.copy(alpha = 0.3f), shape)
+            .pointerInput(reader, step, upwards) {
+                kotlinx.coroutines.coroutineScope {
+                    awaitEachGesture {
+                        awaitFirstDown()
+                        var held = false
+                        val hold = launch {
+                            val start = android.os.SystemClock.uptimeMillis()
+                            while (true) {
+                                val elapsed = android.os.SystemClock.uptimeMillis() - start
+                                if (elapsed >= 1000L) break
+                                progress = elapsed / 1000f
+                                delay(16)
+                            }
+                            progress = 0f
+                            held = true
+                            flash()
+                            pane.autoScroll.pauseTemporarily(1000L)
+                            scope.launch {
+                                if (upwards) reader.scrollToTop() else reader.scrollToBottom()
+                            }
+                        }
+                        val up = try {
+                            waitForUpOrCancellation()
+                        } finally {
+                            hold.cancel()
+                            progress = 0f
+                        }
+                        if (!held && up != null) {
+                            up.consume()
+                            flash()
+                            pane.autoScroll.pauseTemporarily(600L)
+                            scope.launch { reader.scrollBy(if (upwards) -step else step) }
+                        }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (progress > 0f) {
+            CircularProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.size(48.dp).alpha(0.6f),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = Color.Transparent,
+                strokeWidth = 4.dp,
+            )
+            Icon(
+                imageVector = if (upwards) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp).alpha(0.6f),
+                tint = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
