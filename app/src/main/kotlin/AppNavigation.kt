@@ -144,14 +144,10 @@ fun AppNavigation(
     viewModel: MainViewModel
 ) {
     Timber.d("AppNavigation composable invoked.")
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val state = viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by state
     val currentBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = currentBackStackEntry?.destination?.route
-    // App-scoped on the ViewModel so the reader can both keep a listen session audible and speak
-    // about it while the library route is not composed, and so a configuration change does not
-    // disconnect it. Releasing it does not stop playback: media3 keeps the session alive until it
-    // is explicitly stopped.
-    val nowListeningHost = viewModel.nowListeningHost
     val currentDestination = SharedMobileAppDestination.fromRoute(currentRoute)
     val shouldInterceptBack = shouldInterceptAppNavBack(
         currentRoute = currentRoute,
@@ -203,87 +199,110 @@ fun AppNavigation(
             }
         }
 
-        // The framework default (fade + 0.92x scale) is what made every exit look like the screen
-        // shrinking into the middle. A shared-axis slide says where the content went instead: a
-        // push arrives from the reading-direction end, a pop leaves towards it. The specs come from
-        // the shared motion tokens, so the hub's internal page changes and the route changes use
-        // the same durations and easing, and predictive back can seek them.
-        val navLayoutDirection = LocalLayoutDirection.current
-        val rtl = navLayoutDirection == LayoutDirection.Rtl
-        // Route changes are app-authored, so they are outside MaterialTheme's motion scheme:
-        // without this an e-ink panel would still slide every screen across the display.
-        val routeMotionEnabled = rememberReaderMotionPolicy().animationsEnabled
-        NavHost(
-            navController = navController,
-            startDestination = SharedMobileAppDestination.MAIN.route,
-            enterTransition = { sharedScreenEnter(rtl = rtl, forward = true, animationsEnabled = routeMotionEnabled) },
-            exitTransition = { sharedScreenExit(rtl = rtl, forward = true, animationsEnabled = routeMotionEnabled) },
-            popEnterTransition = { sharedScreenEnter(rtl = rtl, forward = false, animationsEnabled = routeMotionEnabled) },
-            popExitTransition = { sharedScreenExit(rtl = rtl, forward = false, animationsEnabled = routeMotionEnabled) },
-            // Predictive back has its own defaults, and its pop exit is `scaleOut(0.7f)` — the
-            // reported "shrinks towards the centre" exit. targetSdk 36 turns predictive back on by
-            // default, so these must match the pop transitions or the gesture preview and the
-            // finish animation would disagree with each other.
-            predictivePopEnterTransition = { sharedScreenEnter(rtl = rtl, forward = false, animationsEnabled = routeMotionEnabled) },
-            predictivePopExitTransition = { sharedScreenExit(rtl = rtl, forward = false, animationsEnabled = routeMotionEnabled) },
-            sizeTransform = null
-        ) {
-        composable(SharedMobileAppDestination.MAIN.route) {
-            Timber.d("Navigating to Main Screen (${SharedMobileAppDestination.MAIN.route}).")
-            if (uiState.isTemporaryExternalOpen) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            } else {
-                MainScreen(
-                    viewModel = viewModel,
-                    windowSizeClass = windowSizeClass,
-                    navController = navController,
-                    nowListeningHost = nowListeningHost,
-                )
-            }
-        }
-
-        composable(route = SharedMobileAppDestination.PDF_VIEWER.route) {
-                AppPdfRoute(viewModel, uiState)
-            }
-        composable(route = SharedMobileAppDestination.EPUB_READER.route) {
-                AppEpubRoute(viewModel, navController, uiState)
-            }
-        composable(route = SharedMobileAppDestination.FEEDBACK.route) {
-            FeedbackScreen(
-                onNavigateBack = { navController.popBackStackIfReady() }
-            )
-        }
-
-        composable(route = SharedMobileAppDestination.SUPPORT_PROJECT.route) {
-            SupportProjectScreen(
-                onNavigateBack = { navController.popBackStackIfReady() }
-            )
-        }
-
-        composable(route = SharedMobileAppDestination.FONTS.route) {
-            FontsScreen(
-                viewModel = viewModel,
-                onBackClick = { navController.popBackStackIfReady() }
-            )
-        }
-
-        composable(route = SharedMobileAppDestination.AI_SETTINGS.route) {
-            AiSettingsScreen(
-                onBackClick = { navController.popBackStackIfReady() }
-            )
-        }
-
-        composable(route = SharedMobileAppDestination.SETTINGS.route) {
-            SettingsScreen(
-                viewModel = viewModel,
-                navController = navController,
-                onBackClick = { navController.popBackStackIfReady() },
-            )
-        }
-        }
+        AppRoutes(navController, windowSizeClass, viewModel, state)
 
         AppPlaybackOverlay(viewModel, uiState, currentDestination)
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
+@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+private fun androidx.navigation.NavGraphBuilder.settingsDestinations(
+    navController: NavHostController,
+    viewModel: MainViewModel,
+) {
+    composable(route = SharedMobileAppDestination.FEEDBACK.route) {
+        FeedbackScreen(
+            onNavigateBack = { navController.popBackStackIfReady() }
+        )
+    }
+
+    composable(route = SharedMobileAppDestination.SUPPORT_PROJECT.route) {
+        SupportProjectScreen(
+            onNavigateBack = { navController.popBackStackIfReady() }
+        )
+    }
+
+    composable(route = SharedMobileAppDestination.FONTS.route) {
+        FontsScreen(
+            viewModel = viewModel,
+            onBackClick = { navController.popBackStackIfReady() }
+        )
+    }
+
+    composable(route = SharedMobileAppDestination.AI_SETTINGS.route) {
+        AiSettingsScreen(
+            onBackClick = { navController.popBackStackIfReady() }
+        )
+    }
+
+    composable(route = SharedMobileAppDestination.SETTINGS.route) {
+        SettingsScreen(
+            viewModel = viewModel,
+            navController = navController,
+            onBackClick = { navController.popBackStackIfReady() },
+        )
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
+@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+@Composable
+private fun AppRoutes(
+    navController: NavHostController,
+    windowSizeClass: WindowSizeClass,
+    viewModel: MainViewModel,
+    state: androidx.compose.runtime.State<ReaderScreenState>,
+) {
+    // The framework default (fade + 0.92x scale) is what made every exit look like the screen
+    // shrinking into the middle. A shared-axis slide says where the content went instead: a
+    // push arrives from the reading-direction end, a pop leaves towards it. The specs come from
+    // the shared motion tokens, so the hub's internal page changes and the route changes use
+    // the same durations and easing, and predictive back can seek them.
+    val navLayoutDirection = LocalLayoutDirection.current
+    val rtl = navLayoutDirection == LayoutDirection.Rtl
+    // Route changes are app-authored, so they are outside MaterialTheme's motion scheme:
+    // without this an e-ink panel would still slide every screen across the display.
+    val routeMotionEnabled = rememberReaderMotionPolicy().animationsEnabled
+    NavHost(
+        navController = navController,
+        startDestination = SharedMobileAppDestination.MAIN.route,
+        enterTransition = { sharedScreenEnter(rtl = rtl, forward = true, animationsEnabled = routeMotionEnabled) },
+        exitTransition = { sharedScreenExit(rtl = rtl, forward = true, animationsEnabled = routeMotionEnabled) },
+        popEnterTransition = { sharedScreenEnter(rtl = rtl, forward = false, animationsEnabled = routeMotionEnabled) },
+        popExitTransition = { sharedScreenExit(rtl = rtl, forward = false, animationsEnabled = routeMotionEnabled) },
+        // Predictive back has its own defaults, and its pop exit is `scaleOut(0.7f)` — the
+        // reported "shrinks towards the centre" exit. targetSdk 36 turns predictive back on by
+        // default, so these must match the pop transitions or the gesture preview and the
+        // finish animation would disagree with each other.
+        predictivePopEnterTransition = { sharedScreenEnter(rtl = rtl, forward = false, animationsEnabled = routeMotionEnabled) },
+        predictivePopExitTransition = { sharedScreenExit(rtl = rtl, forward = false, animationsEnabled = routeMotionEnabled) },
+        sizeTransform = null
+    ) {
+    composable(SharedMobileAppDestination.MAIN.route) {
+        Timber.d("Navigating to Main Screen (${SharedMobileAppDestination.MAIN.route}).")
+        if (state.value.isTemporaryExternalOpen) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else {
+            MainScreen(
+                viewModel = viewModel,
+                windowSizeClass = windowSizeClass,
+                navController = navController,
+                nowListeningHost = viewModel.nowListeningHost,
+            )
+        }
+    }
+
+    composable(route = SharedMobileAppDestination.PDF_VIEWER.route) {
+            AppPdfRoute(viewModel, state.value)
+        }
+    composable(route = SharedMobileAppDestination.EPUB_READER.route) {
+            AppEpubRoute(viewModel, navController, state.value)
+        }
+    settingsDestinations(navController, viewModel)
     }
 }
