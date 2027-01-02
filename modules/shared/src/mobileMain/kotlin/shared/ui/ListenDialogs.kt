@@ -78,10 +78,6 @@ internal fun ListenDialogs(
                 onSleepTimer(minutes)
                 dismiss()
             },
-            onCancelSleep = {
-                onSleepTimer(null)
-                dismiss()
-            },
             onDismiss = dismiss,
         )
     }
