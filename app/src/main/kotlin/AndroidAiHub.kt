@@ -78,7 +78,7 @@ import io.github.fpqc.doxa.paginatedreader.TtsChunk
 import io.github.fpqc.doxa.tts.TtsPlaybackManager
 import io.github.fpqc.doxa.tts.loadTtsMode
 import io.github.fpqc.doxa.tts.rememberTtsController
-import io.github.fpqc.doxa.tts.splitTextIntoChunks
+import io.github.fpqc.doxa.tts.splitTextIntoChunksWithSourceOffsets
 import kotlinx.coroutines.launch
 import org.commonmark.node.ListItem
 import org.commonmark.node.Text
@@ -366,7 +366,9 @@ internal fun PopupActions(
             if (isTtsSessionActive) {
                 ttsController.stop()
             } else {
-                val chunks = splitTextIntoChunks(textToUse).map { TtsChunk(it, "", -1) }
+                val chunks = splitTextIntoChunksWithSourceOffsets(textToUse).map {
+                    TtsChunk(it.text, "", it.startOffsetInSource)
+                }
                 if (chunks.isNotEmpty()) {
                     scope.launch {
                         ttsController.start(
@@ -421,7 +423,10 @@ internal fun PopupReadingText(
         val scroll = rememberScrollState()
         var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
         val chunk = state.currentText?.takeIf { state.playbackSource == "POPUP" && it.isNotBlank() }
-        val start = remember(content, chunk) { chunk?.let { content.text.indexOf(it) } ?: -1 }
+        val range = remember(content, chunk, state.startOffsetInSource) {
+            popupReadingRange(content.text, chunk, state.startOffsetInSource)
+        }
+        val start = range?.first ?: -1
         LaunchedEffect(start, layout, scroll.viewportSize) {
             val measured = layout ?: return@LaunchedEffect
             if (start < 0) return@LaunchedEffect
@@ -429,10 +434,10 @@ internal fun PopupReadingText(
             scroll.animateScrollTo((top - scroll.viewportSize / 2).toInt().coerceAtLeast(0))
         }
         val highlight = MaterialTheme.colorScheme.primaryContainer
-        val text = remember(content, start, chunk, highlight) {
-            if (start < 0 || chunk == null) content else buildAnnotatedString {
+        val text = remember(content, range, highlight) {
+            if (range == null) content else buildAnnotatedString {
                 append(content)
-                addStyle(SpanStyle(background = highlight), start, start + chunk.length)
+                addStyle(SpanStyle(background = highlight), start, range.last + 1)
             }
         }
         Text(text, modifier = modifier.verticalScroll(scroll), style = style, onTextLayout = { layout = it })
@@ -537,4 +542,22 @@ fun ManageCacheTab(bookTitle: String, summaryCacheManager: SummaryCacheManager, 
             }
         }
     }
+}
+
+/** Speech can join sentences with a single space across a paragraph break. Match only
+ * at the supplied source offset, so stale speech cannot jump to another occurrence. */
+internal fun popupReadingRange(text: String, spoken: String?, offset: Int): IntRange? {
+    if (spoken.isNullOrBlank() || offset !in text.indices) return null
+    var source = offset
+    var voice = 0
+    while (voice < spoken.length) {
+        if (source >= text.length) return null
+        if (spoken[voice].isWhitespace() && text[source].isWhitespace()) {
+            while (voice < spoken.length && spoken[voice].isWhitespace()) voice++
+            while (source < text.length && text[source].isWhitespace()) source++
+        } else {
+            if (spoken[voice++] != text[source++]) return null
+        }
+    }
+    return offset until source
 }
