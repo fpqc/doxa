@@ -60,226 +60,236 @@ internal fun RenderPdfPageBitmap(
         }
 
         if (!isPdfPage) {
-            val blankPage = virtualPage as? VirtualPage.BlankPage
-            val pageAspect = if (blankPage != null && blankPage.width > 0 && blankPage.height > 0) {
-                blankPage.width.toFloat() / blankPage.height.toFloat()
-            } else {
-                1f / 1.414f
-            }
-
-            val (scaledWidth, scaledHeight) = if (isVerticalScroll) {
-                viewContainerWidthPx to viewContainerHeightPx
-            } else {
-                var fittedWidth = viewContainerWidthPx
-                var fittedHeight = (fittedWidth / pageAspect).toInt()
-
-                if (fittedHeight > viewContainerHeightPx) {
-                    fittedHeight = viewContainerHeightPx
-                    fittedWidth = (fittedHeight * pageAspect).toInt()
-                }
-
-                fittedWidth to fittedHeight
-            }
-
-            if (scaledWidth == raster.actualBitmapWidthPx &&
-                scaledHeight == raster.actualBitmapHeightPx &&
-                raster.bitmapState != null &&
-                raster.currentRenderedPageId == targetPageId
-            ) {
-                if (isVerticalScroll) {
-                    PdfVerticalPerfLog.d(
-                        "base-render-skip page=$pageIndex reason=current virtual=true logical=${scaledWidth}x$scaledHeight"
-                    )
-                }
-                raster.isLoadingPage = false
-                return@LaunchedEffect
-            }
-
-            raster.actualBitmapWidthPx = scaledWidth
-            raster.actualBitmapHeightPx = scaledHeight
-            raster.currentPageRotation = 0
-
-            val MAX_BASE_DIMEN = 3000
-
-            val baseRenderScale = 1.5f
-
-            var baseW = (scaledWidth * baseRenderScale).toInt()
-            var baseH = (scaledHeight * baseRenderScale).toInt()
-
-            if (baseW > MAX_BASE_DIMEN || baseH > MAX_BASE_DIMEN) {
-                val downScale = MAX_BASE_DIMEN.toFloat() / maxOf(baseW, baseH)
-                baseW = (baseW * downScale).toInt().coerceAtLeast(1)
-                baseH = (baseH * downScale).toInt().coerceAtLeast(1)
-            }
-
-            val finalBitmap = PdfBitmapPool.get(baseW, baseH)
-            finalBitmap.eraseColor(android.graphics.Color.WHITE)
-
-            val old = raster.bitmapState
-            if (old != null && old !== finalBitmap) {
-                if (old !== PdfThumbnailCache.get(targetPageId)) {
-                    safeRecyclePdfBitmap(old)
-                }
-            }
-            raster.bitmapState = finalBitmap
-            raster.currentRenderedPageId = targetPageId
-
-            raster.isLoadingPage = false
-            if (isVerticalScroll) {
-                PdfVerticalPerfLog.d(
-                    "base-render-finished page=$pageIndex virtual=true logical=${scaledWidth}x$scaledHeight bitmap=${baseW}x$baseH " +
-                        "duration=${PdfVerticalPerfLog.elapsedMs(baseRenderEffectStartNanos)}ms"
-                )
-            }
+            renderBlankPage(
+                pageIndex, virtualPage, isVerticalScroll, targetPageId, raster, viewContainerWidthPx,
+                viewContainerHeightPx, baseRenderEffectStartNanos,
+            )
             return@LaunchedEffect
         }
 
         kotlinx.coroutines.coroutineScope {
-            var localBitmap: Bitmap? = null
+            renderDocumentPage(
+                pageIndex, externalScale, isVerticalScroll, pdfDocumentItem, targetPageId, raster,
+                context, pdfPageIndex, viewContainerWidthPx, viewContainerHeightPx,
+                baseRenderEffectStartNanos,
+            )
+        }
+    }
+}
+
+private fun renderBlankPage(
+    pageIndex: Int,
+    virtualPage: VirtualPage?,
+    isVerticalScroll: Boolean,
+    targetPageId: String,
+    raster: PdfPageRaster,
+    viewContainerWidthPx: Int,
+    viewContainerHeightPx: Int,
+    baseRenderEffectStartNanos: Long,
+) {
+    val blankPage = virtualPage as? VirtualPage.BlankPage
+    val pageAspect = if (blankPage != null && blankPage.width > 0 && blankPage.height > 0) {
+        blankPage.width.toFloat() / blankPage.height.toFloat()
+    } else {
+        1f / 1.414f
+    }
+
+    val (scaledWidth, scaledHeight) = fitPdfPage(viewContainerWidthPx, viewContainerHeightPx, pageAspect, isVerticalScroll)
+
+    if (scaledWidth == raster.actualBitmapWidthPx &&
+        scaledHeight == raster.actualBitmapHeightPx &&
+        raster.bitmapState != null &&
+        raster.currentRenderedPageId == targetPageId
+    ) {
+        if (isVerticalScroll) {
+            PdfVerticalPerfLog.d(
+                "base-render-skip page=$pageIndex reason=current virtual=true logical=${scaledWidth}x$scaledHeight"
+            )
+        }
+        raster.isLoadingPage = false
+        return
+    }
+
+    raster.actualBitmapWidthPx = scaledWidth
+    raster.actualBitmapHeightPx = scaledHeight
+    raster.currentPageRotation = 0
+
+    val (baseW, baseH) = pdfBaseBitmapSize(scaledWidth, scaledHeight)
+
+    val finalBitmap = PdfBitmapPool.get(baseW, baseH)
+    finalBitmap.eraseColor(android.graphics.Color.WHITE)
+
+    val old = raster.bitmapState
+    if (old != null && old !== finalBitmap) {
+        if (old !== PdfThumbnailCache.get(targetPageId)) {
+            safeRecyclePdfBitmap(old)
+        }
+    }
+    raster.bitmapState = finalBitmap
+    raster.currentRenderedPageId = targetPageId
+
+    raster.isLoadingPage = false
+    if (isVerticalScroll) {
+        PdfVerticalPerfLog.d(
+            "base-render-finished page=$pageIndex virtual=true logical=${scaledWidth}x$scaledHeight bitmap=${baseW}x$baseH " +
+                "duration=${PdfVerticalPerfLog.elapsedMs(baseRenderEffectStartNanos)}ms"
+        )
+    }
+}
+
+private suspend fun renderDocumentPage(
+    pageIndex: Int,
+    externalScale: Float,
+    isVerticalScroll: Boolean,
+    pdfDocumentItem: ReaderDocument,
+    targetPageId: String,
+    raster: PdfPageRaster,
+    context: Context,
+    pdfPageIndex: Int,
+    viewContainerWidthPx: Int,
+    viewContainerHeightPx: Int,
+    baseRenderEffectStartNanos: Long,
+) {
+    var localBitmap: Bitmap? = null
+    try {
+        val renderResult = withContext(Dispatchers.IO) {
+            PdfiumEngineProvider.awaitBackgroundPdfiumTurn()
+            val rawPageCount = pdfDocumentItem.getPageCount()
+            if (pdfPageIndex >= rawPageCount) {
+                Timber.w(
+                    "PdfPageComposable: Index $pdfPageIndex out of bounds (count $rawPageCount). Waiting for layout update."
+                )
+                return@withContext null
+            }
+            val page = pdfDocumentItem.openPage(pdfPageIndex) ?: return@withContext null
             try {
-                val renderResult = withContext(Dispatchers.IO) {
-                    PdfiumEngineProvider.awaitBackgroundPdfiumTurn()
-                    val rawPageCount = pdfDocumentItem.getPageCount()
-                    if (pdfPageIndex >= rawPageCount) {
-                        Timber.w(
-                            "PdfPageComposable: Index $pdfPageIndex out of bounds (count $rawPageCount). Waiting for layout update."
-                        )
-                        return@withContext null
-                    }
-                    val page = pdfDocumentItem.openPage(pdfPageIndex) ?: return@withContext null
-                    try {
-                        val rotation = page.getPageRotation()
-                        val originalWidthPdfUnits = page.getPageWidthPoint()
-                        val originalHeightPdfUnits = page.getPageHeightPoint()
+                val rotation = page.getPageRotation()
+                val originalWidthPdfUnits = page.getPageWidthPoint()
+                val originalHeightPdfUnits = page.getPageHeightPoint()
 
-                        if (originalWidthPdfUnits <= 0 || originalHeightPdfUnits <= 0) {
-                            throw Exception("Invalid page dimensions")
-                        }
-
-                        val aspectRatio =
-                            originalWidthPdfUnits.toFloat() / originalHeightPdfUnits.toFloat()
-                        val (scaledWidth, scaledHeight) = if (isVerticalScroll) {
-                            viewContainerWidthPx to viewContainerHeightPx
-                        } else {
-                            var fittedWidth = viewContainerWidthPx
-                            var fittedHeight = (fittedWidth / aspectRatio).toInt()
-
-                            if (fittedHeight > viewContainerHeightPx) {
-                                fittedHeight = viewContainerHeightPx
-                                fittedWidth = (fittedHeight * aspectRatio).toInt()
-                            }
-
-                            fittedWidth to fittedHeight
-                        }
-
-                        if (scaledWidth == raster.actualBitmapWidthPx &&
-                            scaledHeight == raster.actualBitmapHeightPx &&
-                            raster.bitmapState != null &&
-                            raster.currentRenderedPageId == targetPageId
-                        ) {
-                            if (isVerticalScroll) {
-                                PdfVerticalPerfLog.d(
-                                    "base-render-skip page=$pageIndex pdfPage=$pdfPageIndex reason=current logical=${scaledWidth}x$scaledHeight"
-                                )
-                            }
-                            return@withContext null
-                        }
-
-                        val MAX_BASE_DIMEN = 3000
-
-                        val baseRenderScale = 1.5f
-
-                        var baseW = (scaledWidth * baseRenderScale).toInt()
-                        var baseH = (scaledHeight * baseRenderScale).toInt()
-
-                        if (baseW > MAX_BASE_DIMEN || baseH > MAX_BASE_DIMEN) {
-                            val downScale = MAX_BASE_DIMEN.toFloat() / maxOf(baseW, baseH)
-                            baseW = (baseW * downScale).toInt().coerceAtLeast(1)
-                            baseH = (baseH * downScale).toInt().coerceAtLeast(1)
-                        }
-
-                        Timber.d(
-                            "Rendering page $pageIndex at ${baseW}x${baseH} (logical: ${scaledWidth}x${scaledHeight})"
-                        )
-                        if (isVerticalScroll) {
-                            PdfVerticalPerfLog.d(
-                                "base-render-start page=$pageIndex pdfPage=$pdfPageIndex logical=${scaledWidth}x$scaledHeight " +
-                                    "bitmap=${baseW}x$baseH rotation=$rotation externalScale=${PdfVerticalPerfLog.f(externalScale)}"
-                            )
-                        }
-                        val newBitmap = createBitmap(baseW, baseH)
-                        localBitmap = newBitmap
-                        val nativeRenderStartNanos = PdfVerticalPerfLog.nowNanos()
-                        page.renderPageBitmap(
-                            newBitmap,
-                            0, 0,
-                            baseW, baseH,
-                            true
-                        )
-                        val nativeRenderMs = PdfVerticalPerfLog.elapsedMs(nativeRenderStartNanos)
-                        if (isVerticalScroll) {
-                            PdfVerticalPerfLog.d(
-                                "base-render-native page=$pageIndex pdfPage=$pdfPageIndex duration=${nativeRenderMs}ms bitmap=${baseW}x$baseH"
-                            )
-                        }
-
-                        Triple(newBitmap, rotation, Pair(scaledWidth, scaledHeight))
-                    } finally {
-                        page.close()
-                    }
+                if (originalWidthPdfUnits <= 0 || originalHeightPdfUnits <= 0) {
+                    throw Exception("Invalid page dimensions")
                 }
 
-                if (renderResult != null) {
-                    val (newBitmap, rotation, dims) = renderResult
+                val aspectRatio =
+                    originalWidthPdfUnits.toFloat() / originalHeightPdfUnits.toFloat()
+                val (scaledWidth, scaledHeight) = fitPdfPage(viewContainerWidthPx, viewContainerHeightPx, aspectRatio, isVerticalScroll)
 
-                    raster.actualBitmapWidthPx = dims.first
-                    raster.actualBitmapHeightPx = dims.second
-                    raster.currentPageRotation = rotation
-
-                    val old = raster.bitmapState
-
-                    raster.bitmapState = newBitmap
-                    localBitmap = null // Handed over successfully
-                    raster.currentRenderedPageId = targetPageId
-
-                    withContext(Dispatchers.IO) {
-                        if (old != null && old !== newBitmap && !old.isRecycled) {
-                            val cached = PdfThumbnailCache.get(targetPageId)
-                            if (old !== cached) {
-                                safeRecyclePdfBitmap(old)
-                            }
-                        }
-
-                        val thumbWidth = newBitmap.width / 2
-                        val thumbHeight = newBitmap.height / 2
-                        if (thumbWidth > 0 && thumbHeight > 0) {
-                            PdfThumbnailCache.put(
-                                targetPageId, newBitmap.scale(thumbWidth, thumbHeight)
-                            )
-                        }
-                    }
+                if (scaledWidth == raster.actualBitmapWidthPx &&
+                    scaledHeight == raster.actualBitmapHeightPx &&
+                    raster.bitmapState != null &&
+                    raster.currentRenderedPageId == targetPageId
+                ) {
                     if (isVerticalScroll) {
                         PdfVerticalPerfLog.d(
-                            "base-render-finished page=$pageIndex pdfPage=$pdfPageIndex logical=${dims.first}x${dims.second} " +
-                                "bitmap=${newBitmap.width}x${newBitmap.height} rotation=$rotation duration=${PdfVerticalPerfLog.elapsedMs(baseRenderEffectStartNanos)}ms"
+                            "base-render-skip page=$pageIndex pdfPage=$pdfPageIndex reason=current logical=${scaledWidth}x$scaledHeight"
                         )
                     }
+                    return@withContext null
                 }
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
+
+                val (baseW, baseH) = pdfBaseBitmapSize(scaledWidth, scaledHeight)
+
+                Timber.d(
+                    "Rendering page $pageIndex at ${baseW}x${baseH} (logical: ${scaledWidth}x${scaledHeight})"
+                )
                 if (isVerticalScroll) {
-                    PdfVerticalPerfLog.w(
-                        "base-render-error page=$pageIndex pdfPage=$pdfPageIndex error=${e.readablePdfErrorDetail()}"
+                    PdfVerticalPerfLog.d(
+                        "base-render-start page=$pageIndex pdfPage=$pdfPageIndex logical=${scaledWidth}x$scaledHeight " +
+                            "bitmap=${baseW}x$baseH rotation=$rotation externalScale=${PdfVerticalPerfLog.f(externalScale)}"
                     )
                 }
-                raster.pageErrorMessage = context.getString(
-                    R.string.error_processing_page,
-                    e.readablePdfErrorDetail()
+                val newBitmap = createBitmap(baseW, baseH)
+                localBitmap = newBitmap
+                val nativeRenderStartNanos = PdfVerticalPerfLog.nowNanos()
+                page.renderPageBitmap(
+                    newBitmap,
+                    0, 0,
+                    baseW, baseH,
+                    true
                 )
+                val nativeRenderMs = PdfVerticalPerfLog.elapsedMs(nativeRenderStartNanos)
+                if (isVerticalScroll) {
+                    PdfVerticalPerfLog.d(
+                        "base-render-native page=$pageIndex pdfPage=$pdfPageIndex duration=${nativeRenderMs}ms bitmap=${baseW}x$baseH"
+                    )
+                }
+
+                Triple(newBitmap, rotation, Pair(scaledWidth, scaledHeight))
             } finally {
-                raster.isLoadingPage = false
-                safeRecyclePdfBitmap(localBitmap)
+                page.close()
             }
+        }
+
+        if (renderResult != null) {
+            val (newBitmap, rotation, dims) = renderResult
+
+            raster.actualBitmapWidthPx = dims.first
+            raster.actualBitmapHeightPx = dims.second
+            raster.currentPageRotation = rotation
+
+            val old = raster.bitmapState
+
+            raster.bitmapState = newBitmap
+            localBitmap = null // Handed over successfully
+            raster.currentRenderedPageId = targetPageId
+
+            replaceThumbnail(targetPageId, old, newBitmap)
+            if (isVerticalScroll) {
+                PdfVerticalPerfLog.d(
+                    "base-render-finished page=$pageIndex pdfPage=$pdfPageIndex logical=${dims.first}x${dims.second} " +
+                        "bitmap=${newBitmap.width}x${newBitmap.height} rotation=$rotation duration=${PdfVerticalPerfLog.elapsedMs(baseRenderEffectStartNanos)}ms"
+                )
+            }
+        }
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        if (isVerticalScroll) {
+            PdfVerticalPerfLog.w(
+                "base-render-error page=$pageIndex pdfPage=$pdfPageIndex error=${e.readablePdfErrorDetail()}"
+            )
+        }
+        raster.pageErrorMessage = context.getString(
+            R.string.error_processing_page,
+            e.readablePdfErrorDetail()
+        )
+    } finally {
+        raster.isLoadingPage = false
+        safeRecyclePdfBitmap(localBitmap)
+    }
+}
+
+internal fun fitPdfPage(width: Int, height: Int, aspect: Float, vertical: Boolean): Pair<Int, Int> {
+    if (vertical) return width to height
+    val fittedHeight = (width / aspect).toInt().coerceAtLeast(1)
+    return if (fittedHeight <= height) width to fittedHeight
+    else (height * aspect).toInt().coerceAtLeast(1) to height
+}
+
+internal fun pdfBaseBitmapSize(width: Int, height: Int): Pair<Int, Int> {
+    val w = (width * 1.5f).toInt()
+    val h = (height * 1.5f).toInt()
+    val longest = maxOf(w, h)
+    if (longest <= 3000) return w to h
+    val ratio = 3000f / longest
+    return (w * ratio).toInt().coerceAtLeast(1) to (h * ratio).toInt().coerceAtLeast(1)
+}
+
+private suspend fun replaceThumbnail(targetPageId: String, old: Bitmap?, newBitmap: Bitmap) {
+    withContext(Dispatchers.IO) {
+        if (old != null && old !== newBitmap && !old.isRecycled) {
+            val cached = PdfThumbnailCache.get(targetPageId)
+            if (old !== cached) {
+                safeRecyclePdfBitmap(old)
+            }
+        }
+
+        val thumbWidth = newBitmap.width / 2
+        val thumbHeight = newBitmap.height / 2
+        if (thumbWidth > 0 && thumbHeight > 0) {
+            PdfThumbnailCache.put(
+                targetPageId, newBitmap.scale(thumbWidth, thumbHeight)
+            )
         }
     }
 }
