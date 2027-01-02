@@ -64,4 +64,16 @@ class SpreadSelectionTest {
         assertEquals(8, selected.endPageIndex)
         assertEquals("t la", selected.text)
     }
+
+    @Test
+    fun movingToAnotherFragmentAtTheSameLocalOffsetUpdatesTheSource() {
+        page(7, 0f, "first", 0, stable = true)
+        page(7, 100f, "later", 5, stable = true)
+        state.active = PaginatedSelection(
+            5, 5, cfi, cfi, 1, 3, "ir", Rect.Zero, 7, 7, textPerBlock = mapOf("7_5_0" to "ir")
+        )
+        assertEquals(SelectionHandle.END, state.dragInSpread(visible, Offset(103f, 15f), SelectionHandle.END))
+        assertEquals(5, state.active?.endBlockCharOffset)
+        assertEquals("irst lat", state.active?.text)
+    }
 }
