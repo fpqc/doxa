@@ -6199,7 +6199,7 @@ private fun androidx.compose.foundation.layout.BoxScope.AnnotationToolSettings(s
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.annotationPopupModifier(
+internal fun androidx.compose.foundation.layout.BoxScope.annotationPopupModifier(
     surfaceState: PdfViewerSurfaceState,
     boxMaxHeightFloat: Float,
 ): Modifier {
