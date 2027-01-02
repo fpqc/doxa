@@ -49,14 +49,7 @@ import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.shared.BookItem
 import io.github.fpqc.doxa.shared.Tag
 
-/**
- * The one tag apply/delete sheet used by both platforms.
- *
- * Android's `TagSelectionBottomSheet` and iOS's private copy drifted (query trimming,
- * per-row membership scans, icon and test coverage). This is the Android behaviour:
- * tri-state membership over the selected books, a create row for a query that matches
- * no tag exactly, and per-tag deletion with confirmation.
- */
+/** Apply tags to the selection, including tags assigned to only some books. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SharedMobileTagSheet(
@@ -69,7 +62,7 @@ fun SharedMobileTagSheet(
     onDismiss: () -> Unit,
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    var tagPendingDeletion by remember { mutableStateOf<Tag?>(null) }
+    var tagPendingDeletion by remember(selectedBookIds) { mutableStateOf<Tag?>(null) }
     val normalizedQuery = searchQuery.trim()
     val filteredTags = remember(allTags, normalizedQuery) {
         if (normalizedQuery.isEmpty()) {
@@ -129,107 +122,138 @@ fun SharedMobileTagSheet(
             ) {
                 if (normalizedQuery.isNotEmpty() && !exactMatch) {
                     item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onCreateAndAssign(normalizedQuery)
-                                    searchQuery = ""
-                                }
-                                .padding(vertical = 12.dp)
-                                .testTag("TagSheetCreate"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text(
-                                readerString("action_create_tag", "Create \"%1\$s\"", normalizedQuery),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
+                        CreateTagRow(onCreateAndAssign, normalizedQuery, { searchQuery = "" })
                     }
                 }
                 items(filteredTags, key = { it.id }) { tag ->
-                    val tagColor = tag.color?.let(::Color) ?: SharedTagColorFallback
-                    val checkedCount = tagCounts[tag.id] ?: 0
-                    val toggleState = when (checkedCount) {
-                        0 -> ToggleableState.Off
-                        selectedBookIds.size -> ToggleableState.On
-                        else -> ToggleableState.Indeterminate
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                            .clickable { onToggleTag(tag.id, toggleState != ToggleableState.On) }
-                            .testTag("TagSheetRow_${tag.id}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TriStateCheckbox(state = toggleState, onClick = null)
-                        Surface(
-                            shape = CircleShape,
-                            color = tagColor.copy(alpha = 0.2f),
-                            modifier = Modifier.size(24.dp),
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Default.TagIcon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(12.dp),
-                                    tint = tagColor,
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            tag.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(
-                            onClick = { tagPendingDeletion = tag },
-                            modifier = Modifier.testTag("TagSheetDelete_${tag.id}"),
-                        ) {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = readerString("menu_delete_tag", "Delete tag"),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                    }
+                    TagAssignmentRow(onToggleTag, tag, tagCounts[tag.id] ?: 0, selectedBookIds.size, { tagPendingDeletion = tag })
                 }
             }
         }
     }
 
-    tagPendingDeletion?.let { tag ->
-        AlertDialog(
-            onDismissRequest = { tagPendingDeletion = null },
-            title = { Text(readerString("menu_delete_tag", "Delete tag")) },
-            text = {
-                Text(
-                    readerString(
-                        "dialog_delete_tag_desc",
-                        "Delete \"%1\$s\"? It will be removed from every book.",
-                        tag.name,
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDeleteTag(tag.id)
-                        tagPendingDeletion = null
-                    }
-                ) {
-                    Text(readerString("action_delete", "Delete"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { tagPendingDeletion = null }) {
-                    Text(readerString("action_cancel", "Cancel"))
-                }
-            },
+    tagPendingDeletion?.let { pending -> allTags.firstOrNull { it.id == pending.id } }?.let { tag ->
+        DeleteTagConfirmation(onDeleteTag, tag, { tagPendingDeletion = null })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CreateTagRow(
+    onCreateAndAssign: (String) -> Unit,
+    normalizedQuery: String,
+    clearQuery: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                onCreateAndAssign(normalizedQuery)
+                clearQuery()
+            }
+            .padding(vertical = 12.dp)
+            .testTag("TagSheetCreate"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(
+            readerString("action_create_tag", "Create \"%1\$s\"", normalizedQuery),
+            color = MaterialTheme.colorScheme.primary,
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TagAssignmentRow(
+    onToggleTag: (String, Boolean) -> Unit,
+    tag: Tag,
+    checkedCount: Int,
+    selectionSize: Int,
+    requestDeletion: () -> Unit,
+) {
+    val tagColor = tag.color?.let(::Color) ?: SharedTagColorFallback
+    val toggleState = when (checkedCount) {
+        0 -> ToggleableState.Off
+        selectionSize -> ToggleableState.On
+        else -> ToggleableState.Indeterminate
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clickable { onToggleTag(tag.id, toggleState != ToggleableState.On) }
+            .testTag("TagSheetRow_${tag.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TriStateCheckbox(state = toggleState, onClick = null)
+        Surface(
+            shape = CircleShape,
+            color = tagColor.copy(alpha = 0.2f),
+            modifier = Modifier.size(24.dp),
+        ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.TagIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
+                    tint = tagColor,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            tag.name,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(
+            onClick = requestDeletion,
+            modifier = Modifier.testTag("TagSheetDelete_${tag.id}"),
+        ) {
+            Icon(
+                Icons.Default.Delete,
+                contentDescription = readerString("menu_delete_tag", "Delete tag"),
+                tint = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeleteTagConfirmation(
+    onDeleteTag: (String) -> Unit,
+    tag: Tag,
+    dismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { dismiss() },
+        title = { Text(readerString("menu_delete_tag", "Delete tag")) },
+        text = {
+            Text(
+                readerString(
+                    "dialog_delete_tag_desc",
+                    "Delete \"%1\$s\"? It will be removed from every book.",
+                    tag.name,
+                )
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDeleteTag(tag.id)
+                    dismiss()
+                }
+            ) {
+                Text(readerString("action_delete", "Delete"))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { dismiss() }) {
+                Text(readerString("action_cancel", "Cancel"))
+            }
+        },
+    )
 }
