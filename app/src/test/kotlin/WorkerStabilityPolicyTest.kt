@@ -51,10 +51,12 @@ class WorkerStabilityPolicyTest {
     @Test
     fun `local work retries are bounded and offline-capable`() {
         val folderSync = readMain("FolderSyncWorker.kt")
+        val metadata = readMain("MetadataExtractionWorker.kt")
         val opds = readFile("opds/OpdsViewModel.kt")
         val folders = readMain("LibraryFolders.kt")
         val bookProc = readMain("paginatedreader/data/BookProcessingWorker.kt")
-        for (source in listOf(folderSync, opds, folders, bookProc)) {
+        assertTrue(folderSync.contains("MetadataExtractionWorker.enqueueNextBatch"))
+        for (source in listOf(metadata, opds, folders, bookProc)) {
             assertTrue(source.contains("setBackoffCriteria"))
         }
         // No network/battery constraints on offline-capable local work.
