@@ -156,33 +156,18 @@ fun SharedSettingsHub(
     onCustomReaderThemesChange: (List<ReaderTheme>) -> Unit = {},
     readerCustomTextureIds: List<String> = emptyList(),
     onImportReaderTexture: ((ReaderSettings) -> ReaderSettings?)? = null,
-    onBack: (() -> Unit)? = null,
     destination: SharedSettingsDestination = SharedSettingsDestination.ROOT,
     onDestinationChange: (SharedSettingsDestination) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp),
     reduceMotion: Boolean = false,
     platformContent: (@Composable (SharedSettingsDestination) -> Unit)? = null,
 ) {
-    val page = remember(model, destination) { model.page(destination) }
     val resolver = LocalSharedStringResolver.current
     val searchResults = remember(model, query, resolver) { model.searchResults(query, resolver::sharedText) }
 
     fun navigateTo(next: SharedSettingsDestination) {
         onQueryChange("")
         onDestinationChange(next)
-    }
-
-    fun navigateUp() {
-        if (query.isNotBlank()) {
-            onQueryChange("")
-            return
-        }
-        val parent = destination.parentDestination()
-        if (parent != null) {
-            onDestinationChange(parent)
-        } else {
-            onBack?.invoke()
-        }
     }
 
     // Built once and shared by both layouts so the compact column and the expanded detail pane can
@@ -222,122 +207,154 @@ fun SharedSettingsHub(
         val gutter = if (expanded) ScreenGutterExpanded else ScreenGutterCompact
 
         if (expanded) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .align(Alignment.TopCenter)
-                    .widthIn(max = TwoPaneMaxWidth)
-            ) {
-                SettingsNavigationPane(
-                    categories = model.rootCategories,
-                    destination = destination,
-                    query = query,
-                    onQueryChange = onQueryChange,
-                    onNavigate = ::navigateTo,
-                    modifier = Modifier
-                        .width(NavigationPaneWidth)
-                        .fillMaxHeight()
-                        .padding(vertical = SpaceXl)
-                )
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                ) {
-                    SettingsPageSwap(
-                        model = model,
-                        destination = page.destination,
-                        searching = query.isNotBlank(),
-                        reduceMotion = reduceMotion,
-                        modifier = Modifier.fillMaxSize()
-                    ) { state, statePage ->
-                        if (!state.searching && statePage.kind == SharedSettingsPageKind.ROOT) {
-                            // AnimatedContent is not a Box, so the placeholder gets its own Box
-                            // instead of relying on the enclosing pane's BoxScope alignment.
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                SettingsSelectCategoryPlaceholder(Modifier)
-                            }
-                        } else {
-                            SettingsPageBody(
-                                page = statePage,
-                                searching = state.searching,
-                                query = query,
-                                onQueryChange = onQueryChange,
-                                searchResults = searchResults,
-                                onNavigate = ::navigateTo,
-                                onAction = onAction,
-                                contentGutter = gutter,
-                                detailContent = detailContent,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+            ExpandedSettings(model, query, onQueryChange, onAction, destination, reduceMotion, gutter, searchResults, ::navigateTo, detailContent)
+        } else {
+            CompactSettings(model, query, onQueryChange, onAction, destination, reduceMotion, gutter, searchResults, ::navigateTo, detailContent)
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.ExpandedSettings(
+    model: SharedSettingsHubModel,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onAction: (SharedSettingsAction) -> Unit,
+    destination: SharedSettingsDestination,
+    reduceMotion: Boolean,
+    gutter: androidx.compose.ui.unit.Dp,
+    searchResults: List<SharedSettingsSearchResult>,
+    navigateTo: (SharedSettingsDestination) -> Unit,
+    detailContent: @Composable (SharedSettingsPageModel) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .align(Alignment.TopCenter)
+            .widthIn(max = TwoPaneMaxWidth)
+    ) {
+        SettingsNavigationPane(
+            categories = model.rootCategories,
+            destination = destination,
+            query = query,
+            onQueryChange = onQueryChange,
+            onNavigate = navigateTo,
+            modifier = Modifier
+                .width(NavigationPaneWidth)
+                .fillMaxHeight()
+                .padding(vertical = SpaceXl)
+        )
+        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
+            SettingsPageSwap(
+                model = model,
+                destination = destination,
+                searching = query.isNotBlank(),
+                reduceMotion = reduceMotion,
+                modifier = Modifier.fillMaxSize()
+            ) { state, statePage ->
+                if (!state.searching && statePage.kind == SharedSettingsPageKind.ROOT) {
+                    // AnimatedContent is not a Box, so the placeholder gets its own Box
+                    // instead of relying on the enclosing pane's BoxScope alignment.
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        SettingsSelectCategoryPlaceholder(Modifier)
                     }
+                } else {
+                    SettingsPageBody(
+                        page = statePage,
+                        searching = state.searching,
+                        query = query,
+                        onQueryChange = onQueryChange,
+                        searchResults = searchResults,
+                        onNavigate = navigateTo,
+                        onAction = onAction,
+                        contentGutter = gutter,
+                        detailContent = detailContent,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
-        } else {
-            // The docked search sits above the scrolling list instead of inside it: a search bar
-            // that scrolls away with the first fling is not a docked bar.
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .align(Alignment.TopCenter)
-                    .widthIn(max = CompactContentMaxWidth)
-            ) {
-                SettingsSearchField(
-                    query = query,
-                    onQueryChange = onQueryChange,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = gutter, end = gutter, top = SpaceXl, bottom = SpaceSm)
-                )
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = gutter, end = gutter, bottom = SpaceXl),
-                    verticalArrangement = Arrangement.spacedBy(SpaceSm)
-                ) {
-                    // One item, not four: the page body is the thing that animates, so it has to be
-                    // a single composable node that AnimatedContent can hold on screen while it
-                    // exits.
-                    item(key = "page") {
-                        SettingsPageSwap(
-                            model = model,
-                            destination = page.destination,
-                            searching = query.isNotBlank(),
-                            reduceMotion = reduceMotion,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { state, statePage ->
-                            Column(verticalArrangement = Arrangement.spacedBy(SpaceSm)) {
-                                if (!state.searching && statePage.kind != SharedSettingsPageKind.ROOT) {
-                                    SettingsPageIntro(
-                                        page = statePage,
-                                        modifier = Modifier.padding(bottom = SpaceSm)
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.CompactSettings(
+    model: SharedSettingsHubModel,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onAction: (SharedSettingsAction) -> Unit,
+    destination: SharedSettingsDestination,
+    reduceMotion: Boolean,
+    gutter: androidx.compose.ui.unit.Dp,
+    searchResults: List<SharedSettingsSearchResult>,
+    navigateTo: (SharedSettingsDestination) -> Unit,
+    detailContent: @Composable (SharedSettingsPageModel) -> Unit,
+) {
+    // The docked search sits above the scrolling list instead of inside it: a search bar
+    // that scrolls away with the first fling is not a docked bar.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .align(Alignment.TopCenter)
+            .widthIn(max = CompactContentMaxWidth)
+    ) {
+        SettingsSearchField(
+            query = query,
+            onQueryChange = onQueryChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = gutter, end = gutter, top = SpaceXl, bottom = SpaceSm)
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = gutter, end = gutter, bottom = SpaceXl),
+            verticalArrangement = Arrangement.spacedBy(SpaceSm)
+        ) {
+            // One item, not four: the page body is the thing that animates, so it has to be
+            // a single composable node that AnimatedContent can hold on screen while it
+            // exits.
+            item(key = "page") {
+                SettingsPageSwap(
+                    model = model,
+                    destination = destination,
+                    searching = query.isNotBlank(),
+                    reduceMotion = reduceMotion,
+                    modifier = Modifier.fillMaxWidth()
+                ) { state, statePage ->
+                    Column(verticalArrangement = Arrangement.spacedBy(SpaceSm)) {
+                        if (!state.searching && statePage.kind != SharedSettingsPageKind.ROOT) {
+                            SettingsPageIntro(
+                                page = statePage,
+                                modifier = Modifier.padding(bottom = SpaceSm)
+                            )
+                        }
+                        when {
+                            state.searching -> SettingsSearchResults(
+                                results = searchResults,
+                                query = query,
+                                onNavigate = navigateTo,
+                                onQueryChange = onQueryChange
+                            )
+                            statePage.kind == SharedSettingsPageKind.ROOT -> SettingsGroupContainer {
+                                statePage.categories.forEachIndexed { index, category ->
+                                    SettingsCategoryRow(
+                                        category = category,
+                                        onNavigate = navigateTo
                                     )
-                                }
-                                when {
-                                    state.searching -> SettingsSearchResults(
-                                        results = searchResults,
-                                        query = query,
-                                        onNavigate = ::navigateTo,
-                                        onQueryChange = onQueryChange
-                                    )
-                                    statePage.kind == SharedSettingsPageKind.ROOT -> SettingsGroupContainer {
-                                        statePage.categories.forEachIndexed { index, category ->
-                                            SettingsCategoryRow(
-                                                category = category,
-                                                onNavigate = ::navigateTo
-                                            )
-                                            SettingsRowDivider(visible = index != statePage.categories.lastIndex)
-                                        }
-                                    }
-                                    statePage.kind == SharedSettingsPageKind.CATEGORY -> SettingsCategoryPage(
-                                        page = statePage,
-                                        onAction = onAction,
-                                        onNavigate = ::navigateTo
-                                    )
-                                    else -> detailContent(statePage)
+                                    SettingsRowDivider(visible = index != statePage.categories.lastIndex)
                                 }
                             }
+                            statePage.kind == SharedSettingsPageKind.CATEGORY -> SettingsCategoryPage(
+                                page = statePage,
+                                onAction = onAction,
+                                onNavigate = navigateTo
+                            )
+                            else -> detailContent(statePage)
                         }
                     }
                 }
@@ -1019,98 +1036,10 @@ private fun SettingsDetailPage(
                 verticalArrangement = Arrangement.spacedBy(SpaceLg)
             ) {
                 when (page.destination) {
-                    SharedSettingsDestination.EPUB_FORMAT -> {
-                        SharedReaderFormatControls(
-                            settings = settings,
-                            onPickCustomFont = onPickCustomFont,
-                            customFonts = customFonts,
-                            onReaderAction = { action ->
-                                if (action is ReaderAction.SettingsChanged) onSettingsChange(action.settings)
-                            }
-                        )
-                    }
-                    SharedSettingsDestination.EPUB_THEME_TEXTURE -> {
-                        SharedReaderEInkTextureNote()
-                        SharedReaderThemeControls(
-                            settings = settings,
-                            customThemes = customReaderThemes,
-                            onCustomThemesChange = onCustomReaderThemesChange,
-                            customTextureIds = readerCustomTextureIds,
-                            onImportTexture = onImportReaderTexture,
-                            onSettingsChange = onSettingsChange
-                        )
-                    }
-                    SharedSettingsDestination.EPUB_VISUAL_DEFAULTS -> {
-                        SharedReaderVisualOptionsControls(
-                            settings = settings,
-                            onReaderAction = { action ->
-                                if (action is ReaderAction.SettingsChanged) onSettingsChange(action.settings)
-                            }
-                        )
-                    }
+                    SharedSettingsDestination.EPUB_FORMAT, SharedSettingsDestination.EPUB_THEME_TEXTURE,
+                    SharedSettingsDestination.EPUB_VISUAL_DEFAULTS -> EpubSettingsDetail(page, settings, onSettingsChange, customFonts, onPickCustomFont, customReaderThemes, onCustomReaderThemesChange, readerCustomTextureIds, onImportReaderTexture)
                     SharedSettingsDestination.PDF_APPEARANCE_DEFAULTS -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(SpaceLg)) {
-                            Text(
-                                readerString("desktop_fixed_layout_appearance", "Fixed-layout appearance"),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                readerString(
-                                    "desktop_pdf_appearance_defaults_desc",
-                                    "These defaults apply where the platform supports shared PDF appearance. Per-book PDF overrides stay in the PDF reader."
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            SharedReaderEInkTextureNote()
-                            SharedReaderThemeControls(
-                                settings = pdfSettings,
-                                builtInThemes = BuiltInPdfReaderThemes,
-                                customThemes = customReaderThemes,
-                                onCustomThemesChange = onCustomReaderThemesChange,
-                                customTextureIds = readerCustomTextureIds,
-                                onImportTexture = onImportReaderTexture,
-                                onSettingsChange = onPdfSettingsChange
-                            )
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Text(
-                                readerString("visual_options_title", "Visual options"),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            SettingsToggleLine(
-                                title = readerString("menu_right_to_left_pagination", "Paginated (right-to-left)"),
-                                summary = readerString(
-                                    "visual_options_right_to_left_pagination_desc",
-                                    "Uses right-to-left page order when PDF pagination mode is active."
-                                ),
-                                checked = pdfSettings.rightToLeftPagination,
-                                onCheckedChange = { enabled ->
-                                    onPdfSettingsChange(pdfSettings.copy(rightToLeftPagination = enabled))
-                                }
-                            )
-                            SettingsToggleLine(
-                                title = readerString("visual_options_remove_page_gap", "Remove gap between pages"),
-                                summary = readerString(
-                                    "desktop_remove_gap_between_pages_desc",
-                                    "Applies to vertical reading and two-page spreads."
-                                ),
-                                checked = !pdfSettings.pdfVerticalPageGapVisible,
-                                onCheckedChange = { removeGap ->
-                                    onPdfSettingsChange(pdfSettings.copy(pdfVerticalPageGapVisible = !removeGap))
-                                }
-                            )
-                            SettingsToggleLine(
-                                title = readerString("visual_options_hide_page_number_overlay", "Hide page number overlay"),
-                                summary = readerString(
-                                    "visual_options_hide_page_number_overlay_desc",
-                                    "Removes the small page count label from each page."
-                                ),
-                                checked = !pdfSettings.pdfPageNumberOverlayVisible,
-                                onCheckedChange = { hideOverlay ->
-                                    onPdfSettingsChange(pdfSettings.copy(pdfPageNumberOverlayVisible = !hideOverlay))
-                                }
-                            )
-                        }
+                        PdfAppearanceDefaults(page, pdfSettings, onPdfSettingsChange, customReaderThemes, onCustomReaderThemesChange, readerCustomTextureIds, onImportReaderTexture)
                     }
                     SharedSettingsDestination.READER_TOOLBAR_DEFAULTS -> {
                         if (toolbarPreferences == null) {
@@ -1143,6 +1072,126 @@ private fun SettingsDetailPage(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PdfAppearanceDefaults(
+    page: SharedSettingsPageModel,
+    pdfSettings: ReaderSettings,
+    onPdfSettingsChange: (ReaderSettings) -> Unit,
+    customReaderThemes: List<ReaderTheme>,
+    onCustomReaderThemesChange: (List<ReaderTheme>) -> Unit,
+    readerCustomTextureIds: List<String>,
+    onImportReaderTexture: ((ReaderSettings) -> ReaderSettings?)?,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(SpaceLg)) {
+        Text(
+            readerString("desktop_fixed_layout_appearance", "Fixed-layout appearance"),
+            style = MaterialTheme.typography.titleMedium
+        )
+        Text(
+            readerString(
+                "desktop_pdf_appearance_defaults_desc",
+                "These defaults apply where the platform supports shared PDF appearance. Per-book PDF overrides stay in the PDF reader."
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        SharedReaderEInkTextureNote()
+        SharedReaderThemeControls(
+            settings = pdfSettings,
+            builtInThemes = BuiltInPdfReaderThemes,
+            customThemes = customReaderThemes,
+            onCustomThemesChange = onCustomReaderThemesChange,
+            customTextureIds = readerCustomTextureIds,
+            onImportTexture = onImportReaderTexture,
+            onSettingsChange = onPdfSettingsChange
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Text(
+            readerString("visual_options_title", "Visual options"),
+            style = MaterialTheme.typography.titleMedium
+        )
+        SettingsToggleLine(
+            title = readerString("menu_right_to_left_pagination", "Paginated (right-to-left)"),
+            summary = readerString(
+                "visual_options_right_to_left_pagination_desc",
+                "Uses right-to-left page order when PDF pagination mode is active."
+            ),
+            checked = pdfSettings.rightToLeftPagination,
+            onCheckedChange = { enabled ->
+                onPdfSettingsChange(pdfSettings.copy(rightToLeftPagination = enabled))
+            }
+        )
+        SettingsToggleLine(
+            title = readerString("visual_options_remove_page_gap", "Remove gap between pages"),
+            summary = readerString(
+                "desktop_remove_gap_between_pages_desc",
+                "Applies to vertical reading and two-page spreads."
+            ),
+            checked = !pdfSettings.pdfVerticalPageGapVisible,
+            onCheckedChange = { removeGap ->
+                onPdfSettingsChange(pdfSettings.copy(pdfVerticalPageGapVisible = !removeGap))
+            }
+        )
+        SettingsToggleLine(
+            title = readerString("visual_options_hide_page_number_overlay", "Hide page number overlay"),
+            summary = readerString(
+                "visual_options_hide_page_number_overlay_desc",
+                "Removes the small page count label from each page."
+            ),
+            checked = !pdfSettings.pdfPageNumberOverlayVisible,
+            onCheckedChange = { hideOverlay ->
+                onPdfSettingsChange(pdfSettings.copy(pdfPageNumberOverlayVisible = !hideOverlay))
+            }
+        )
+    }
+}
+
+@Composable
+private fun EpubSettingsDetail(
+    page: SharedSettingsPageModel,
+    settings: ReaderSettings,
+    onSettingsChange: (ReaderSettings) -> Unit,
+    customFonts: List<CustomFontItem>,
+    onPickCustomFont: (() -> String?)?,
+    customReaderThemes: List<ReaderTheme>,
+    onCustomReaderThemesChange: (List<ReaderTheme>) -> Unit,
+    readerCustomTextureIds: List<String>,
+    onImportReaderTexture: ((ReaderSettings) -> ReaderSettings?)?,
+) {
+    when (page.destination) {
+        SharedSettingsDestination.EPUB_FORMAT -> {
+            SharedReaderFormatControls(
+                settings = settings,
+                onPickCustomFont = onPickCustomFont,
+                customFonts = customFonts,
+                onReaderAction = { action ->
+                    if (action is ReaderAction.SettingsChanged) onSettingsChange(action.settings)
+                }
+            )
+        }
+        SharedSettingsDestination.EPUB_THEME_TEXTURE -> {
+            SharedReaderEInkTextureNote()
+            SharedReaderThemeControls(
+                settings = settings,
+                customThemes = customReaderThemes,
+                onCustomThemesChange = onCustomReaderThemesChange,
+                customTextureIds = readerCustomTextureIds,
+                onImportTexture = onImportReaderTexture,
+                onSettingsChange = onSettingsChange
+            )
+        }
+        SharedSettingsDestination.EPUB_VISUAL_DEFAULTS -> {
+            SharedReaderVisualOptionsControls(
+                settings = settings,
+                onReaderAction = { action ->
+                    if (action is ReaderAction.SettingsChanged) onSettingsChange(action.settings)
+                }
+            )
+        }
+        else -> error("Unexpected EPUB destination")
     }
 }
 
