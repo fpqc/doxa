@@ -305,11 +305,19 @@ class AdministratorInstallationTest {
         }
         refuse(line + line)
         refuse(line.replace("restrict ", "restrict,command=\"internal-sftp\" "))
-        refuse(line.replace(candidate.blob, newDevicePublicKey()))
-        refuse(line.replace("doxa-admin-", "another-comment-"))
+        val renamed = line.replace("doxa-admin-", "another-comment-") +
+            original.decodeToString().replace("doxa-device-", "other-")
+        files.managed.writeText(renamed)
+        admin(local()).use { add(it) }
+        assertEquals(renamed, files.managed.readText())
+        val unrelated = line.replace(candidate.blob, newDevicePublicKey())
+        files.managed.writeBytes(unrelated.encodeToByteArray() + original)
+        admin(local()).use { add(it) }
+        assertTrue(files.managed.readText().contains(unrelated))
+        assertTrue(files.managed.readText().contains(line))
         refuse("# BEGIN DOXA MANAGED KEYS v1 invalid\n")
         refuse(body = original.decodeToString()
-            .replace("doxa-device-", "other-").encodeToByteArray())
+            .replace(" --grant ", " --invalid ").encodeToByteArray())
         refuse("#".repeat(65535 - original.size) + "\n")
         val path = files.managed.toPath()
         val alias = files.ssh.resolve("alias").toPath()

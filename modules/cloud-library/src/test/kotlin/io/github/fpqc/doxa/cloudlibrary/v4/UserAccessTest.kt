@@ -76,7 +76,7 @@ class UserAccessTest {
                 assertThrows(SetupFailure::class.java) { admin.changeUser(initial, "guest", id(), true) }
                 val staleRecovery = GateGrant(friend.owner, active.rootId, newDevicePublicKey(), role = "friend")
                 assertThrows(SetupFailure::class.java) { admin.recover(staleRecovery, "Replacement", true) }
-                assertFalse(staleRecovery.line(account.path) in managed.readLines())
+                assertFalse(staleRecovery.line(account.path) in managed.readLines().map { it.substringBefore(" Doxa: ") })
                 val refreshed = GateGrant(friend.owner, active.rootId, friend.publicData, friend.grantId,
                     manager.role, manager.accessRevision)
                 open(refreshed).use { phone ->

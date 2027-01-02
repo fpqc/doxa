@@ -357,7 +357,7 @@ class GateTest {
                 client.links.confirm(candidate, device.fingerprint, confirmed = true)
             }
             assertEquals(LinkState.CONFIRMED, client.links.confirm(candidate, tablet.fingerprint, true).state)
-            assertTrue(managed.readLines().contains(tablet.line(account.path)))
+            assertTrue(managed.readLines().map { it.substringBefore(" Doxa: ") }.contains(tablet.line(account.path)))
             GateProvider.open(hostFor(tablet), tablet).use { linked ->
                 assertEquals(client.read(progress), linked.read(progress))
                 assertEquals(client.read(shelf), linked.read(shelf))
@@ -379,7 +379,7 @@ class GateTest {
             val replacement = GateGrant(person, status.rootId, newDevicePublicKey())
             assertThrows(IllegalArgumentException::class.java) { admin.recover(replacement, "Phone", false) }
             assertEquals(active, admin.recover(replacement, "Phone", true))
-            assertTrue(managed.readLines().contains(replacement.line(account.path)))
+            assertTrue(managed.readLines().map { it.substringBefore(" Doxa: ") }.contains(replacement.line(account.path)))
             GateProvider.open(hostFor(replacement), replacement).use { recovered ->
                 assertEquals(person, recovered.access.owner)
                 assertEquals(q.local(progress), recovered.read(progress)!!.payload)
@@ -408,7 +408,7 @@ class GateTest {
             assertThrows(IllegalArgumentException::class.java) { admin.assign(grant, role, false, true) }
             if (existing == null) admin.assign(grant, role, createProfile = true, confirmed = true)
             else admin.recover(grant, role, confirmed = true)
-            assertTrue(grant.line(account.path) in managed.readLines())
+            assertTrue(grant.line(account.path) in managed.readLines().map { it.substringBefore(" Doxa: ") })
             val row = admin.roster().single { it.grantId == grant.grantId }
             assertEquals(role, row.role)
             assertEquals(profile, row.owner)

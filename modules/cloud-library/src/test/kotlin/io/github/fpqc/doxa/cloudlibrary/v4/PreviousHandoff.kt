@@ -27,6 +27,7 @@ class PreviousHandoff {
     private val endpoint get() = server.endpoint
 
     private fun setup(bundle: HelperBundle) = RemoteSetup(object : Host by server.disk {
+        override val atomicReplace = true
         override fun chmod(path: String, mode: Int) {
             require(path.startsWith(server.account.path + "/.local") && mode == 448)
             Files.setPosixFilePermissions(File(path).toPath(), PosixFilePermissions.fromString("rwx------"))
@@ -54,6 +55,23 @@ class PreviousHandoff {
             admin.activate(state, grant, exclusive = true)
             grant
         }
+    }
+
+    @Test fun replacementOwnerUpdatesWithoutOriginalReadingKey() {
+        val original = oldGrant()
+        val oldBytes = server.gate.readBytes()
+        setup(current).use { client ->
+            val plan = client.planOwner(true, allowUpdate = true)
+            assertTrue(plan.updatingHelper)
+            assertArrayEquals(oldBytes, server.gate.readBytes())
+            assertThrows(IllegalStateException::class.java) { client.updateHelper(plan, false) {} }
+            client.updateHelper(plan, true) {}
+            val restored = client.planOwner(true)
+            assertEquals(original.owner.profileId, restored.profileId)
+            assertTrue(restored.gated)
+        }
+        assertEquals(current.artifact(Architecture.X64).digest, server.gate.readBytes().sha())
+        RemoteSetup(server.hostFor(original), current, endpoint, TransferQueue()).openGate(original).close()
     }
 
     @Test fun savedPersonalStoreNeedsNeitherGate() {
@@ -85,6 +103,13 @@ class PreviousHandoff {
             setup(current).use { it.reviewHandoff(device, null, true) }
         }
         assertFalse(server.gate.exists())
+        setup(current).use { client ->
+            val repair = client.planOwner(true, allowUpdate = true)
+            assertTrue(repair.updatingHelper)
+            client.updateHelper(repair, true) {}
+            assertFalse(client.planOwner(true, allowUpdate = true).updatingHelper)
+        }
+        RemoteSetup(server.hostFor(grant), current, endpoint, TransferQueue()).openGate(grant).close()
     }
 
     @Test fun previousOwnerWithdrawsAndCurrentOwnerReactivates() {

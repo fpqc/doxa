@@ -193,10 +193,10 @@ class RemoteSetup internal constructor(
     /** One pinned SSH session for setup. Approval is scoped to the exact inspected proposal. */
     private var ownerPlan: OwnerPlan? = null
 
-    fun planOwner(offerHelper: Boolean, saved: ConnectionState? = null): OwnerPlan {
+    fun planOwner(offerHelper: Boolean, saved: ConnectionState? = null, allowUpdate: Boolean = false): OwnerPlan {
         check(!active)
         ownerPlan = null
-        return inspectOwner(host, bundle, endpoint, offerHelper, saved).also { ownerPlan = it }
+        return inspectOwner(host, bundle, endpoint, offerHelper, saved, allowUpdate).also { ownerPlan = it }
     }
 
     fun openPersonal(plan: OwnerPlan, acknowledged: Boolean, recovery: Map<String, JsonObject> = emptyMap()): ProfileProvider =
@@ -210,13 +210,20 @@ class RemoteSetup internal constructor(
                         it.work == Work.UPLOAD && it.uncertain }
                 })
             }
+            plan.prepareFolder(host)
             OwnerLibrary.connect(host, plan.binding, plan.createsLibrary, expected, recovery, plan.profileId)
                 .also { active = true }
         }
 
+    fun updateHelper(plan: OwnerPlan, exclusive: Boolean, authorize: () -> Unit) = queue.handoff {
+        check(!active && plan === ownerPlan && exclusive && queue.snapshot().isEmpty())
+        ownerPlan = null
+        requireNotNull(plan.update).applyTo(host, bundle, plan, authorize)
+    }
+
     fun administer(plan: OwnerPlan, approved: Boolean): io.github.fpqc.doxa.cloudlibrary.v4.OwnerBootstrap =
         queue.handoff {
-            check(!active && plan === ownerPlan && plan.artifact != null)
+            check(!active && plan === ownerPlan && plan.artifact != null && !plan.updatingHelper)
             if (!approved) throw SetupFailure("Approve Full-access setup first.")
             if (queue.snapshot().isNotEmpty()) throw SetupFailure("Finish pending transfers before changing access.")
             plan.install(host, bundle)

@@ -4,6 +4,9 @@ import io.github.fpqc.doxa.cloudlibrary.v4.*
 import java.util.UUID
 import kotlinx.serialization.json.JsonPrimitive
 
+// Only used as a pre-login selection. Resolve through the pinned SSH session before storage access.
+const val HOME_LIBRARY = "/~doxa-home~/Library"
+
 internal const val GATE = ".local/lib/doxa-remote/gate"
 
 /** Immutable review of one SSH session. No unverified executable participates in discovery. */
@@ -11,11 +14,25 @@ class OwnerPlan internal constructor(
     val binding: Binding, val profileId: String, val createsLibrary: Boolean,
     val gated: Boolean, val home: String, val artifact: Artifact?, val action: Approval,
     val warning: Boolean, val mayDeclineInstall: Boolean, val fallbackReason: String? = null,
+    internal val update: HelperUpdate? = null,
 ) {
+    val updatingHelper get() = update != null
     val needsConfirmation get() = action != Approval.SFTP_ONLY || createsLibrary || warning
+
+    internal fun prepareFolder(host: Host) {
+        if (!createsLibrary || binding.root != "${host.home.trimEnd('/')}/Library") return
+        if (host.home != "/") host.checkDirectory(host.home)
+        if (host.stat(binding.root) == null) {
+            host.mkdir(binding.root)
+            host.chmod(binding.root, 448)
+        }
+        host.checkDirectory(binding.root)
+        require(host.list(binding.root).isEmpty())
+    }
 
     internal fun install(host: Host, bundle: HelperBundle) {
         val entry = requireNotNull(artifact)
+        prepareFolder(host)
         require(home == host.home)
         // An install cannot strand an interrupted personal publication behind the helper fence.
         if (!createsLibrary) requireClean(host, binding.root)
@@ -50,18 +67,20 @@ private fun requireClean(host: Host, root: String) {
 }
 
 internal fun inspectOwner(host: Host, bundle: HelperBundle, target: Binding, offerHelper: Boolean,
-                          saved: ConnectionState?): OwnerPlan {
+                          saved: ConnectionState?, allowUpdate: Boolean = false): OwnerPlan {
     val folder = target.root
-    host.checkDirectory(folder)
-    val fresh = host.list(folder).isEmpty()
+    val missing = saved == null && folder == "${host.home.trimEnd('/')}/Library" && host.stat(folder) == null
+    if (!missing) host.checkDirectory(folder) else if (host.home != "/") host.checkDirectory(host.home)
+    val fresh = missing || host.list(folder).isEmpty()
     val header = if (fresh) null else {
         if (host.stat("$folder/library.json")?.regular != true)
             throw SetupFailure("Choose an empty folder or an existing Doxa v4 library.")
         decode(host.get("$folder/library.json").use { it.bounded(65536) }).also {
             if (it["schema"] != JsonPrimitive(4) || it["encoding"] != JsonPrimitive(1) ||
-                it["layout"] != JsonPrimitive("bundle1") || it.text("access") !in setOf("personal", "gated"))
+                it["layout"] != JsonPrimitive("bundle1") || (it.text("access") !in setOf("personal", "gated") &&
+                    !(allowUpdate && offerHelper && it.text("access") == "fallback")))
                 throw SetupFailure("Choose an empty folder or an active Doxa v4 library. Older stores and withdrawn gates cannot connect here.")
-            if (it.text("access") == "gated") it.requireUserModel()
+            if (it.text("access") != "personal") it.requireUserModel()
         }
     }
     val binding = header?.let { target.copy(libraryId = it.text("libraryId")) } ?: target
@@ -89,6 +108,16 @@ internal fun inspectOwner(host: Host, bundle: HelperBundle, target: Binding, off
     commandPath(folder)
     val home = commandPath(host.home)
     val uid = Installer(host, bundle, folder).checkTree(false)
+    if (allowUpdate && header != null && (gated || header.text("access") == "fallback")) {
+        val update = host.reviewUpdate(entry, uid, header, OwnerIdentity(binding, profile))
+        if (update != null) {
+            requireClean(host, folder)
+            return OwnerPlan(binding, profile, false, true, home, entry, Approval.EXECUTE,
+                warning = false, mayDeclineInstall = false, update = update)
+        }
+    }
+    if (header?.text("access") == "fallback" && host.stat("$home/$GATE") == null)
+        throw SetupFailure("Review the paused library before resuming sharing.")
     val installed = host.matches("$home/$GATE", entry, uid)
     if (gated && !installed)
         throw SetupFailure("The active gate is missing. Reinstalling cannot restore its identity. Check the original server and recover the library before connecting.")

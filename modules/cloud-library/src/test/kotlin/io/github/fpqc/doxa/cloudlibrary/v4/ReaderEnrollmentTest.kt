@@ -128,7 +128,7 @@ class ReaderEnrollmentTest {
         setPublickeyAuthenticator { user, presented, session ->
             val key = PublicKeyEntry.toString(presented)
             val grant = grants[key.substringAfter(' ')]
-            val lines = managed.readLines()
+            val lines = managed.readLines().map { it.substringBefore(" Doxa: ") }
             val invitation = lines.singleOrNull { " --invite " in it && " $key doxa-invite-" in it }
                 ?.substringAfter(" --invite ")?.substringBefore(' ')
             val route = when {
@@ -351,7 +351,7 @@ class ReaderEnrollmentTest {
                     val approved = admin().use { it.assignReader(resumed, fingerprint, true) }
                     assertTrue(profiles.add(approved.profileId))
                     assertEquals(plan.device, approved)
-                    assertEquals(1, managed.readLines().count { it == approved.grant.line(account.path) })
+                    assertEquals(1, managed.readLines().map { it.substringBefore(" Doxa: ") }.count { it == approved.grant.line(account.path) })
                     val device = ReaderDevice.parse(frame(approved::render), phone.request)
                     grants[device.publicData] = device.grant
                     val reader = ReaderEnrollment(device, phone.signer)
@@ -389,7 +389,7 @@ class ReaderEnrollmentTest {
                         assertEquals(role, row.role)
                         session.revoke(active, row, true)
                         assertThrows(SetupFailure::class.java) { session.assignReader(resumed, fingerprint, true) }
-                        assertFalse(managed.readLines().contains(approved.grant.line(account.path)))
+                        assertFalse(managed.readLines().map { it.substringBefore(" Doxa: ") }.contains(approved.grant.line(account.path)))
 
                         val user = session.users(active).single { it.profileId == device.profileId }
                         assertEquals(0, user.deviceCount)

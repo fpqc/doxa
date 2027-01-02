@@ -8,6 +8,16 @@ import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
 
+// Pre-discovery users-v1 releases already implement these operations.
+// A present feature list is authoritative. New features must never be inferred.
+private val legacyFeatures = setOf("library-v4", "profiles-v1", "owner-recovery-v1", "owner-handoff-v1")
+
+internal fun JsonObject.requireFeature(feature: String) {
+    val advertised = this["features"]?.jsonArray?.map { it.jsonPrimitive.also { v -> require(v.isString) }.content }
+    if (feature !in (advertised ?: legacyFeatures))
+        throw SetupFailure("Cloud Librarian does not support this action. Ask the owner to update it.")
+}
+
 private val rootIdentity = Regex("[0-9]+-[0-9]+")
 internal val sshFingerprint = Regex("SHA256:[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]")
 private const val P256 = "ecdsa-sha2-nistp256"
@@ -79,6 +89,7 @@ internal data class GateStatus(
     companion object {
         fun parse(binding: Binding, result: JsonObject): GateStatus {
             result.requireUserModel()
+            result.requireFeature("library-v4")
             require(result.long("schema") == 4L && result.text("libraryId") == binding.libraryId)
             val owner = OwnerIdentity(binding, result.text("profileId"))
             val access = result.text("access")
@@ -99,7 +110,12 @@ internal class GateAdmin(
 ) : Closeable {
     private val shell = Shell.gateAdmin(host)
 
-    fun inspect() = GateStatus.parse(binding, shell.call("inspect", binding = binding))
+    fun inspect(feature: String? = null): GateStatus {
+        val reply = shell.call("inspect", binding = binding)
+        val status = GateStatus.parse(binding, reply)
+        if (feature != null) reply.requireFeature(feature)
+        return status
+    }
 
     fun installOwnerKey(status: OwnerStatus, reply: OwnerKeyReply, recheck: () -> Unit) {
         require(status.binding == binding)
@@ -353,7 +369,7 @@ internal class GateAdmin(
     fun recover(grant: GateGrant, label: String, confirmed: Boolean): GateStatus {
         require(confirmed && grant.owner.binding == binding)
         checkDeviceLabel(label)
-        val current = inspect()
+        val current = inspect("owner-recovery-v1")
         require(current.gated && (current.owner == grant.owner) == grant.access.isOwner && current.rootId == grant.rootId)
         require(current.revision % 2L == 0L)
         val result = shell.call("recover", buildJsonObject {
@@ -533,6 +549,7 @@ internal class GateProvider private constructor(
             expectedAccessRevision = access.accessRevision.takeIf { command.writes })
         if (command == Command.STAT) {
             result.requireUserModel()
+            result.requireFeature("library-v4")
             require(result.text("libraryId") == binding.libraryId && result.text("rootId") == state.rootId &&
                 result.flag("isOwner") == access.isOwner)
             if (result.long("accessRevision") != access.accessRevision || result.text("role") != access.role)

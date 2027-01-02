@@ -17,6 +17,37 @@ import java.util.UUID
 private const val TIMEOUT = 20000
 internal const val FULL_ACCESS_PROOF = "printf '%s\\n' doxa-full-access-v1"
 
+data class SshAddress(val host: String, val port: Int) {
+    init {
+        require(host.isNotBlank() && host.none { it.isWhitespace() || it.isISOControl() || it in "/@|" })
+        require(port in 1..65535)
+    }
+}
+
+/** A network route never replaces the pinned identity, key alias or library binding. */
+data class VerifiedRoute(val address: SshAddress, val fingerprint: String)
+
+object SshRoutes {
+    private val routes = java.util.concurrent.ConcurrentHashMap<String, VerifiedRoute>()
+    fun key(host: String, port: Int, user: String, pin: String) =
+        listOf(host, port.toString(), user, pin).joinToString("") { "${it.length}:$it" }.encodeToByteArray().sha()
+
+    fun clear() = routes.clear()
+    fun restore(key: String, route: VerifiedRoute) { routes[key] = route }
+    fun lookup(host: String, port: Int, user: String, pin: String): VerifiedRoute =
+        routes[key(host, port, user, pin)] ?: VerifiedRoute(SshAddress(host, port), pin)
+
+    fun verify(address: SshAddress, user: String, expected: String) {
+        val probe = SftpLibrary(address.host, address.port, user, "/", null, "")
+        try {
+            probe.prepareRemote(HelperBundle { error("No assets during host check") }, TransferQueue()).close()
+            error("Expected host key check")
+        } catch (e: UntrustedServer) {
+            if (e.fingerprint != expected) throw e
+        }
+    }
+}
+
 class UntrustedServer(val fingerprint: String) : IOException("Verify the server key")
 
 /** Reject unrecognized keys during key exchange, before sending authentication data. */
@@ -38,8 +69,10 @@ class SftpLibrary(
                       requireCredential: Boolean = false): RemoteSetup {
         val ssh = authenticate(requireCredential)
         try {
-            val binding = Binding(host, port, user, requireNotNull(pin), folder, libraryId)
-            return RemoteSetup(JschHost(ssh), bundle, binding, queue)
+            val remote = JschHost(ssh)
+            val root = if (folder == HOME_LIBRARY) safePath(remote.home.trimEnd('/') + "/Library") else folder
+            val binding = Binding(host, port, user, requireNotNull(pin), root, libraryId)
+            return RemoteSetup(remote, bundle, binding, queue)
         } catch (e: Throwable) {
             ssh.disconnect()
             throw e
@@ -144,18 +177,19 @@ class SftpLibrary(
         if (requireCredential) {
             require(pin != null && privateKey == null && ((signer != null) xor password.isNotEmpty()))
         }
+        val route = pin?.let { SshRoutes.lookup(host, port, user, it) }
         val client = JSch()
         var refused: String? = null
         client.hostKeyRepository = object : HostKeyRepository by client.hostKeyRepository {
             override fun check(host: String, key: ByteArray): Int {
                 val hash = MessageDigest.getInstance("SHA-256").digest(key)
                 val actual = "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(hash)
-                if (pin == actual) return HostKeyRepository.OK
+                if (route?.fingerprint == actual) return HostKeyRepository.OK
                 refused = actual
                 return HostKeyRepository.CHANGED
             }
         }
-        val session = client.getSession(user, host, port)
+        val session = client.getSession(user, route?.address?.host ?: host, route?.address?.port ?: port)
         try {
             session.setConfig("StrictHostKeyChecking", "yes")
             // A server can accept the initial SSH "none" request. For installation and

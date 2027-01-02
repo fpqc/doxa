@@ -3,6 +3,9 @@ package io.github.fpqc.doxa.cloudlibrary.v3
 import io.github.fpqc.doxa.cloudlibrary.v4.*
 import io.github.fpqc.doxa.cloudlibrary.SftpLibrary
 import io.github.fpqc.doxa.cloudlibrary.UntrustedServer
+import io.github.fpqc.doxa.cloudlibrary.SshAddress
+import io.github.fpqc.doxa.cloudlibrary.SshRoutes
+import io.github.fpqc.doxa.cloudlibrary.VerifiedRoute
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.*
 import org.apache.sshd.common.file.virtualfs.VirtualFileSystemFactory
@@ -112,6 +115,17 @@ class RemoteSetupTest {
         }.reason.contains("riscv64"))
     }
 
+    @Test fun featuresAreAdditiveAndExplicit() {
+        val legacy = buildJsonObject {}
+        legacy.requireFeature("owner-handoff-v1")
+        assertThrows(SetupFailure::class.java) { legacy.requireFeature("owner-repair-v1") }
+        val newer = buildJsonObject {
+            putJsonArray("features") { add("library-v4"); add("unknown-future-feature") }
+        }
+        newer.requireFeature("library-v4")
+        assertThrows(SetupFailure::class.java) { newer.requireFeature("owner-handoff-v1") }
+    }
+
     @Test fun sftpOnlyLoopback() {
         val root = temp.newFolder()
         val books = root.resolve("books").also { it.mkdir() }
@@ -135,7 +149,24 @@ class RemoteSetupTest {
                     .prepareRemote(HelperBundle { error("No asset access") }, queue, libraryId = prior?.binding?.libraryId ?: id())
             val pin = assertThrows(UntrustedServer::class.java) { login(null) }.fingerprint
             assertThrows(UntrustedServer::class.java) { login("wrong pin") }
+            val address = SshAddress("127.0.0.1", server.port)
+            assertEquals(pin, assertThrows(UntrustedServer::class.java) {
+                SshRoutes.verify(address, "reader", "old pin")
+            }.fingerprint)
+            SshRoutes.verify(address, "reader", pin)
             assertEquals(0, logins.get())
+            val routeKey = SshRoutes.key("previous.invalid", 22, "reader", "SHA256:old")
+            SshRoutes.restore(routeKey, VerifiedRoute(address, pin))
+            try {
+                SftpLibrary("previous.invalid", 22, "reader", HOME_LIBRARY, "SHA256:old", password)
+                    .prepareRemote(HelperBundle { error("No asset access") }, queue).use {
+                        val plan = it.planOwner(false)
+                        assertEquals("/Library", plan.binding.root)
+                        assertFalse(root.resolve("Library").exists())
+                        it.openPersonal(plan, true).close()
+                        assertTrue(root.resolve("Library/library.json").isFile)
+                    }
+            } finally { SshRoutes.clear() }
             assertThrows(Exception::class.java) {
                 SftpLibrary("127.0.0.1",server.port,"reader","/books",pin,id())
                     .prepareRemote(HelperBundle { error("No asset access") },queue).close()

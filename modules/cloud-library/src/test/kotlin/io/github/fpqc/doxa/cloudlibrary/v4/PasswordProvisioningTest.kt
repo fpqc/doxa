@@ -331,13 +331,18 @@ class PasswordProvisioningTest {
             retire { if (commands.get() > before) throw SetupFailure("Approval expired") }
         }
         assertEquals("Approval expired", expired.reason)
-        assertThrows(SetupFailure::class.java) { retire(requestedBy = grantId) }
+        // The tag is a comment. Match only this signer and its actual SSH options.
+        val unrelated = line.replace(blob, another)
+        keys.writeText(line + unrelated)
+        retire(requestedBy = grantId)
+        assertEquals(unrelated, keys.readText())
+        keys.writeText(line)
         assertEquals(line, keys.readText())
 
         val marker = "a".repeat(64)
         val managed = "# BEGIN DOXA MANAGED KEYS v1 $marker ${line.encodeToByteArray().sha()}\n$line" +
             "# END DOXA MANAGED KEYS v1 $marker\n"
-        for (bad in listOf(line + line, line + line.replace(blob, another),
+        for (bad in listOf(line + line,
             line + line.replace("doxa-full-$id", "manual"), managed)) {
             keys.writeText(bad)
             assertThrows(SetupFailure::class.java) { retire() }

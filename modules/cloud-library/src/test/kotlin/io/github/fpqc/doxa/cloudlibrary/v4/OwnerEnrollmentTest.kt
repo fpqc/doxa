@@ -163,7 +163,7 @@ class OwnerEnrollmentTest {
             assertThrows(IllegalArgumentException::class.java) { issuer.confirm(pending, device.fingerprint, true) }
             assertThrows(IllegalArgumentException::class.java) { issuer.confirm(pending, linked.fingerprint, false) }
             assertEquals(LinkState.CONFIRMED, issuer.confirm(pending, linked.fingerprint, true).state)
-            assertTrue(linked.line(account.path) in managed.readLines())
+            assertTrue(linked.line(account.path) in managed.readLines().map { it.substringBefore(" Doxa: ") })
             client.verify()
             val queue = TransferQueue()
             client.openProvider(queue).use { provider ->

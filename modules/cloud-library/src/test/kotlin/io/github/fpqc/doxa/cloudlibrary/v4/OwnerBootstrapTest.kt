@@ -122,7 +122,7 @@ class OwnerBootstrapTest {
         interrupt("recover") { it.recover(active, tablet, "Tablet", true) }
         val row = session().use { admin ->
             assertEquals(active, admin.recover(active, tablet, "Tablet", true))
-            assertEquals(1, managed.readLines().count { it == tablet.line(account.path) })
+            assertEquals(1, managed.readLines().map { it.substringBefore(" Doxa: ") }.count { it == tablet.line(account.path) })
             admin.roster(active).single { it.grantId == tablet.grantId }
         }
         assertEquals(tablet.fingerprint, row.fingerprint)
@@ -138,7 +138,7 @@ class OwnerBootstrapTest {
         session().use { admin ->
             assertEquals(active, admin.revoke(active, row, true))
             assertEquals(phone.grantId, admin.roster(active).single { !it.revoked }.grantId)
-            assertFalse(managed.readLines().contains(tablet.line(account.path)))
+            assertFalse(managed.readLines().map { it.substringBefore(" Doxa: ") }.contains(tablet.line(account.path)))
         }
     }
 
