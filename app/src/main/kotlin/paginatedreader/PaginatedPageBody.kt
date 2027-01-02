@@ -81,7 +81,6 @@ internal fun PaginatedPageBody(
     pageContentBoundsProvider: () -> AndroidEpubPageContentBounds?,
     diagnostics: PaginatedPageDiagnostics?
 ) {
-    val density = LocalDensity.current
     val blockLayoutMap = selectionState.layouts
     val searchHighlightColor =
         MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
@@ -101,30 +100,11 @@ internal fun PaginatedPageBody(
     val ttsHighlightInfo = if (followsWords && !drawSpeech)
         wordAtPlayback!!(pageSpeech!!) else pageSpeech
     if (isVerticalPage) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            VerticalPageContent(
-                blocks = displayPage.content,
-                textStyle = textStyle,
-                pageHeightPx = constraints.maxHeight.coerceAtLeast(1),
-                contentWidthPx = constraints.maxWidth.coerceAtLeast(1).toFloat(),
-                imageSizeMultiplier = imageSizeMultiplier,
-                hideImages = hideImages,
-                searchMark = searchMark,
-                searchHighlightColor = searchHighlightColor,
-                ttsHighlightInfo = ttsHighlightInfo,
-                ttsHighlightColor = ttsHighlightColor,
-                pageUserHighlights = pageUserHighlights.highlights,
-                highlightRangesByBlock = pageUserHighlights.rangesByBlock(),
-                highlightById = pageUserHighlights.highlights.associateBy { it.id },
-                fallbackTextColor = effectiveText,
-                onLinkClick = onLinkClickCallback,
-                onGeneralTap = onGeneralTapCallback,
-                onHighlightClick = { highlight ->
-                    onNoteRequested(highlight)
-                    selectionState.active = null
-                }
-            )
-        }
+        TategakiPage(
+            displayPage, textStyle, imageSizeMultiplier, hideImages, effectiveText, searchMark,
+            pageUserHighlights, selectionState, onNoteRequested, onLinkClickCallback,
+            onGeneralTapCallback, searchHighlightColor, ttsHighlightInfo, ttsHighlightColor,
+        )
         return
     }
 
@@ -170,6 +150,89 @@ internal fun PaginatedPageBody(
         )
     }
 
+    HorizontalPage(
+        displayPage, bookPageIndex, textStyle, imageLoader, imageSizeMultiplier, hideImages,
+        isDarkTheme, effectiveBg, effectiveText, searchMark, pageUserHighlights, selectionState,
+        handleWordPress, onNoteRequested, onLinkClickCallback, onGeneralTapCallback,
+        pageContentBoundsProvider, diagnostics, ttsHighlightInfo, ttsHighlightColor,
+        searchHighlightColor,
+    ) { block, style, modifier -> PageText(block, style, modifier) }
+}
+
+@SuppressLint("UnusedBoxWithConstraintsScope", "BinaryOperationInTimber")
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+@Composable
+private fun TategakiPage(
+    displayPage: Page,
+    textStyle: TextStyle,
+    imageSizeMultiplier: Float,
+    hideImages: Boolean,
+    effectiveText: Color,
+    searchMark: EpubSearchMark?,
+    pageUserHighlights: PaginatedPageHighlights,
+    selectionState: PageSelection,
+    onNoteRequested: (UserHighlight?) -> Unit,
+    onLinkClickCallback: (String) -> Unit,
+    onGeneralTapCallback: (Offset) -> Unit,
+    searchHighlightColor: Color,
+    ttsHighlightInfo: SharedPlaybackFragment?,
+    ttsHighlightColor: Color,
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        VerticalPageContent(
+            blocks = displayPage.content,
+            textStyle = textStyle,
+            pageHeightPx = constraints.maxHeight.coerceAtLeast(1),
+            contentWidthPx = constraints.maxWidth.coerceAtLeast(1).toFloat(),
+            imageSizeMultiplier = imageSizeMultiplier,
+            hideImages = hideImages,
+            searchMark = searchMark,
+            searchHighlightColor = searchHighlightColor,
+            ttsHighlightInfo = ttsHighlightInfo,
+            ttsHighlightColor = ttsHighlightColor,
+            pageUserHighlights = pageUserHighlights.highlights,
+            highlightRangesByBlock = pageUserHighlights.rangesByBlock(),
+            highlightById = pageUserHighlights.highlights.associateBy { it.id },
+            fallbackTextColor = effectiveText,
+            onLinkClick = onLinkClickCallback,
+            onGeneralTap = onGeneralTapCallback,
+            onHighlightClick = { highlight ->
+                onNoteRequested(highlight)
+                selectionState.active = null
+            }
+        )
+    }
+}
+
+@SuppressLint("UnusedBoxWithConstraintsScope", "BinaryOperationInTimber")
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+@Composable
+private fun HorizontalPage(
+    displayPage: Page,
+    bookPageIndex: Int,
+    textStyle: TextStyle,
+    imageLoader: ImageLoader,
+    imageSizeMultiplier: Float,
+    hideImages: Boolean,
+    isDarkTheme: Boolean,
+    effectiveBg: Color,
+    effectiveText: Color,
+    searchMark: EpubSearchMark?,
+    pageUserHighlights: PaginatedPageHighlights,
+    selectionState: PageSelection,
+    handleWordPress: (PaginatedSelection?) -> Unit,
+    onNoteRequested: (UserHighlight?) -> Unit,
+    onLinkClickCallback: (String) -> Unit,
+    onGeneralTapCallback: (Offset) -> Unit,
+    pageContentBoundsProvider: () -> AndroidEpubPageContentBounds?,
+    diagnostics: PaginatedPageDiagnostics?,
+    ttsHighlightInfo: SharedPlaybackFragment?,
+    ttsHighlightColor: Color,
+    searchHighlightColor: Color,
+    pageText: @Composable (TextContentBlock, TextStyle, Modifier) -> Unit,
+) {
+    val density = LocalDensity.current
+    val blockLayoutMap = selectionState.layouts
     // Measure page blocks at their natural height; pagination, not Column, owns page breaks.
     // The content must start at the page's top edge: wrapContentHeight's default
     // alignment centres an overlong page inside the page box, which cuts the first
@@ -186,20 +249,20 @@ internal fun PaginatedPageBody(
             PageBlockFrame(block, bookPageIndex, pageContentBoundsProvider, diagnostics) { paddingModifier ->
                 @Suppress("DEPRECATION") when (block) {
                     is ChantScoreBlock -> NativeChantScore(block, textStyle, paddingModifier)
-                    is ParagraphBlock -> PageText(
+                    is ParagraphBlock -> pageText(
                         block, textStyle.copy(textAlign = block.textAlign ?: textStyle.textAlign), paddingModifier
                     )
-                    is HeaderBlock -> PageText(
+                    is HeaderBlock -> pageText(
                         block, createHeaderTextStyle(textStyle, block.level, block.textAlign), paddingModifier
                     )
-                    is QuoteBlock -> PageText(
+                    is QuoteBlock -> pageText(
                         block,
                         textStyle.copy(textAlign = block.textAlign ?: textStyle.textAlign),
                         paddingModifier.padding(start = 16.dp)
                     )
                     is ListItemBlock -> Row(modifier = paddingModifier, verticalAlignment = Alignment.Top) {
                         PageListMarker(block, textStyle)
-                        PageText(block, textStyle, Modifier.weight(1f))
+                        pageText(block, textStyle, Modifier.weight(1f))
                     }
 
                     is WrappingContentBlock -> {
@@ -209,63 +272,30 @@ internal fun PaginatedPageBody(
                                 onNoteRequested(highlight)
                                 selectionState.active = null
                             },
-                            block = block,
-                            textStyle = textStyle,
-                            imageSizeMultiplier = imageSizeMultiplier,
-                            hideImages = hideImages,
+                            block = block, textStyle = textStyle,
+                            imageSizeMultiplier = imageSizeMultiplier, hideImages = hideImages,
                             modifier = paddingModifier,
-                            searchMark = searchMark,
-                            ttsHighlightInfo = ttsHighlightInfo,
-                            searchHighlightColor = searchHighlightColor,
-                            ttsHighlightColor = ttsHighlightColor,
+                            searchMark = searchMark, ttsHighlightInfo = ttsHighlightInfo,
+                            searchHighlightColor = searchHighlightColor, ttsHighlightColor = ttsHighlightColor,
                             isDarkTheme = isDarkTheme,
-                            themeBackgroundColor = effectiveBg,
-                            themeTextColor = effectiveText,
-                            onLinkClick = onLinkClickCallback,
-                            onGeneralTap = onGeneralTapCallback
+                            themeBackgroundColor = effectiveBg, themeTextColor = effectiveText,
+                            onLinkClick = onLinkClickCallback, onGeneralTap = onGeneralTapCallback
                         )
                     }
 
                     is FlexContainerBlock -> PageFlexLayout(block, paddingModifier) { childBlock ->
                         RenderFlexChildBlock(
-                            childBlock = childBlock,
-                            textStyle = textStyle,
-                            imageSizeMultiplier = imageSizeMultiplier,
-                            hideImages = hideImages,
-                            searchMark = searchMark,
-                            searchHighlightColor = searchHighlightColor,
-                            ttsHighlightInfo = ttsHighlightInfo,
-                            ttsHighlightColor = ttsHighlightColor,
-                            onLinkClickCallback = onLinkClickCallback,
-                            onGeneralTapCallback = onGeneralTapCallback,
-                            pageHighlights = pageUserHighlights,
-                            activeSelection = selectionState.active,
-                            onSelectionChange = handleWordPress,
-                            onHighlightClick = { highlight, _ ->
+                            childBlock, textStyle, imageSizeMultiplier, hideImages, searchMark, searchHighlightColor,
+                            ttsHighlightInfo, ttsHighlightColor, onLinkClickCallback, onGeneralTapCallback, pageUserHighlights,
+                            selectionState.active, handleWordPress, { highlight, _ ->
                                 onNoteRequested(highlight)
                                 selectionState.active = null
-                            },
-                            isDarkTheme = isDarkTheme,
-                            themeBackgroundColor = effectiveBg,
-                            themeTextColor = effectiveText,
-                            blockLayoutMap = blockLayoutMap,
-                            density = density,
-                            imageLoader = imageLoader,
-                            pageIndex = bookPageIndex
+                            }, isDarkTheme, effectiveBg, effectiveText, blockLayoutMap, density, imageLoader, bookPageIndex,
                         )
                     }
                     is MathBlock -> PageEquation(block, paddingModifier, textStyle, bookPageIndex, imageLoader)
                     is ImageBlock -> if (!hideImages) PageImage(block, paddingModifier, imageSizeMultiplier)
-                    is SpacerBlock -> {
-                        Box(
-                            modifier = Modifier.fillMaxWidth()
-                                .height(block.height)
-                                .drawCssBorders(
-                                    block.style,
-                                    density
-                                )
-                        )
-                    }
+                    is SpacerBlock -> Box(Modifier.fillMaxWidth().height(block.height).drawCssBorders(block.style, density))
 
                     is TableBlock -> PaginatedTable(
                         block = block,
