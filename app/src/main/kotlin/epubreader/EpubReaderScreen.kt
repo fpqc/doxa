@@ -239,15 +239,9 @@ internal fun EpubReaderHost(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val window = (view.context as? Activity)?.window
     val scope = rememberCoroutineScope()
-    val searchFocusRequester = remember { FocusRequester() }
-    val containerFocusRequester = remember { FocusRequester() }
     val navigation = rememberEpubReaderNavigationState()
     val slider = remember { EpubSliderState() }
-    val snackbarHostState = remember { SnackbarHostState() }
-
     val prefs = rememberEpubReaderReadingPrefsState(context)
-    ReaderBrightnessEffect(window, prefs.brightness)
-    ReaderScreenOrientationEffect(prefs.screenOrientationMode)
 
     val dictTools = rememberEpubReaderDictionaryToolsState(context)
     val bookId = remember(stableBookId, epubBook.title, epubBook.fileName) {
@@ -275,52 +269,69 @@ internal fun EpubReaderHost(
         bookId, epubBook, reading.position, reading.layout, renderMode, prefs.pageSpreadMode,
         replacements, highlightPalette, navigation, slider, motionPolicy.animationsEnabled,
     )
-    val renderState = viewport.state
-    val currentRenderMode by renderState.currentRenderModeState
+    val currentRenderMode = viewport.currentRenderMode
     val isNativeVerticalMode = currentRenderMode == RenderMode.VERTICAL_SCROLL
     val jumpTrail = remember(bookId) { EpubJumpTrail() }
-
     val readerControlsState = rememberReaderControls(context)
     val insets = readerBottomInsets(prefs.systemUiMode, isNativeVerticalMode, readerControlsState.layout)
     val readerExit = remember(epubBook) { EpubReaderExit() }
 
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val openChapters = drawerState.openAction(scope, motionPolicy)
-    var showBars by renderState.showBarsState
-
-    LaunchedEffect(epubBook, uiState.selectedBookId) {
-        showBars = false
-    }
-
     LaunchedEffect(jumpTrail, epubBook.chapters.size) { jumpTrail.prune(epubBook.chapters.size) }
-
-    val ttsController = viewModel.ttsController
-    val liveSpeech = ttsController.ttsState.readerPlayback()
     val placement = rememberBookmarkPlacement(context, annotations, epubBook, locatorConverter, viewport)
 
     val styles = rememberStyleEditor(bookId)
-
-    val search = rememberReaderSearch(bookId, epubBook, reading.layout, replacements, scope)
-    val searchState = search.state
-    val playback = viewport.pagePlayback(bookId, prefs, listenUi)
-    val scrollSession = playback.scroll
-    val overview = viewport.overview(bookId, navigation, search, playback.pages, jumpTrail, placement, slider)
-    val pageWaitState = overview.wait
-    val pageOverviewOpen = overview.open
-    renderState.ApplyRendererSwitch(viewport, navigation, scrollSession, readerExit, onRenderModeChange)
     val paper = rememberEpubPaper(styles.displayed, styles.theme.custom)
     val page = BookPage(
         bookId, epubBook, reading, viewport, viewport.readingSection(epubBook, replacements.signature),
         viewport.rememberPageChapter(), annotations, placement,
     )
+    ReaderWindow(view, window, prefs, paper, viewport, epubBook, uiState.selectedBookId)
+    page.ActiveReader(
+        viewModel, uiState, scope, navigation, slider, readerExit, jumpTrail, listenUi,
+        PageTools(readerControlsState, dictTools, sheets, styles, replacements, customFonts, ai),
+        PageAppearance(paper, paper.rememberTexture(), prefs, motionPolicy,
+            rememberEpubReadout(bookId, prefs.pageInfoMode, rememberBottomRoundedCornerPadding(view)), insets),
+        highlightPalette, locatorConverter, quoteMigration, stableBookId, coverImagePath, onRenderModeChange,
+        onNavigateBack, onOpenAppSettings, onToggleReflow, onDeleteReflow, onImportFonts,
+    )
+}
+
+@SuppressLint("LocalContextGetResourceValueCall")
+@androidx.annotation.OptIn(UnstableApi::class)
+@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun BookPage.ActiveReader(
+    viewModel: MainViewModel, uiState: io.github.fpqc.doxa.ReaderScreenState, scope: kotlinx.coroutines.CoroutineScope,
+    navigation: EpubReaderNavigationState, slider: EpubSliderState, readerExit: EpubReaderExit,
+    jumpTrail: EpubJumpTrail, listenUi: EpubReaderListenUi, tools: PageTools, appearance: PageAppearance,
+    highlightPalette: EpubHighlightPalette, locatorConverter: io.github.fpqc.doxa.paginatedreader.LocatorConverter, quoteMigration: EpubQuoteMigration,
+    stableBookId: String?, coverImagePath: String?, onRenderModeChange: (RenderMode) -> Unit,
+    onNavigateBack: () -> Unit, onOpenAppSettings: () -> Unit, onToggleReflow: ((Int?) -> Unit)?,
+    onDeleteReflow: (() -> Unit)?, onImportFonts: (List<Uri>) -> Unit,
+) {
+    val page = this
+    val (_, dictTools, sheets, styles, replacements, customFonts, ai) = tools
+    val prefs = appearance.prefs
+    val renderState = viewport.state
+    val currentRenderMode by renderState.currentRenderModeState
+    val searchFocusRequester = remember { FocusRequester() }
+    val containerFocusRequester = remember { FocusRequester() }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val openChapters = drawerState.openAction(scope, appearance.motionPolicy)
+    val liveSpeech = viewModel.ttsController.ttsState.readerPlayback()
+    val search = rememberReaderSearch(bookId, epubBook, reading.layout, replacements, scope)
+    val playback = viewport.pagePlayback(bookId, prefs, listenUi)
+    val overview = viewport.overview(bookId, navigation, search, playback.pages, jumpTrail, placement, slider)
+    renderState.ApplyRendererSwitch(viewport, navigation, playback.scroll, readerExit, onRenderModeChange)
     val speech = bindPageSpeech(
-        page, scope, viewModel, navigation, search, scrollSession, coverImagePath,
+        page, scope, viewModel, navigation, search, playback.scroll, coverImagePath,
         replacements, prefs, uiState.selectedEpubUri, locatorConverter, liveSpeech,
     )
-    val speechSurface = speech.surface
     fun manualBrowse() {
-        if (!pageOverviewOpen) overview.visit.historyVisit.dismiss()
-        speechSurface.takeViewport()
+        if (!overview.open) overview.visit.historyVisit.dismiss()
+        speech.surface.takeViewport()
     }
     val latestBrowseAway by rememberSpeechCallback(::manualBrowse)
 
@@ -328,29 +339,15 @@ internal fun EpubReaderHost(
     val pendingTab = remember(bookId, scope) { PendingTabChange(scope) }
     val tabs = EpubReaderTabs(pendingTab, uiState, viewModel, annotations, pages, sheets)
 
-    val turns = rememberManualPageTurns(
-        viewport, viewport.paginatedJump, playback.pages, speechSurface.speechSession.sync, speech.applySync, latestBrowseAway,
-    ) { speech.syncSpeechOnTurn && speechSurface.readerVisible() && !speechSurface.controlsVisible() }
-
-    val turnReaderPage = turns.pageAction(viewport, navigation, prefs, motionPolicy)
-
+    val turnReaderPage = bindPageTurns(playback, speech, navigation, latestBrowseAway, appearance, pages, scope)
     EpubReaderSearchEffects(search, searchFocusRequester, viewport.paginatedPagerState, currentRenderMode == RenderMode.PAGINATED)
-
-    TrackPlaybackPosition(speechSurface, speech.tracking, speech.ttsState, pages, scrollSession, navigation, scope)
-
-    EpubReaderSystemUiController(window, view, showBars, paper.background, prefs.systemUiMode)
-
-    pages.Track(reading.opening.position?.chapterIndex)
-
-    val readout = rememberEpubReadout(bookId, prefs.pageInfoMode, rememberBottomRoundedCornerPadding(view))
-
     fun triggerSaveAndExit() {
-        readerExit.request(scope, onNavigateBack) { pages.saveForExit(pageWaitState) }
+        readerExit.request(scope, onNavigateBack) { pages.saveForExit(overview.wait) }
     }
 
     val jumps = EpubBookJumps(
         scope, epubBook, locatorConverter, navigation, drawerState, viewport,
-        jumpTrail, overview.visit, speechSurface,
+        jumpTrail, overview.visit, speech.surface,
     )
 
     val searchActions = EpubSearchActions(search, jumps, LocalSoftwareKeyboardController.current, LocalFocusManager.current)
@@ -361,35 +358,59 @@ internal fun EpubReaderHost(
     )
 
     ReaderBack(
-        drawerState, scrollSession, searchState.isSearchActive, pageOverviewOpen,
+        drawerState, playback.scroll, search.state.isSearchActive, overview.open,
         overview.origin, viewport, searchActions, ::triggerSaveAndExit,
     )
 
-    io.github.fpqc.doxa.ReadAloudSurface(speech.ttsState.isPlaying && speechSurface.ownsPlayback)
+    io.github.fpqc.doxa.ReadAloudSurface(speech.ttsState.isPlaying && speech.surface.ownsPlayback)
 
-    val showTextTabs = tabs.visible.isNotEmpty() && !searchState.isSearchActive
-    val appearance = PageAppearance(paper, paper.rememberTexture(), prefs, motionPolicy, readout, insets)
+    val showTextTabs = tabs.visible.isNotEmpty() && !search.state.isSearchActive
     val renderSurfaces = page.pageContent(
         appearance, styles, speech, containerFocusRequester, scope, search, searchActions, overview.matches,
-        jumps, slider, pageOverviewOpen, overview.footerReady, showTextTabs, pageWaitState, overview.origin,
+        jumps, slider, overview.open, overview.footerReady, showTextTabs, overview.wait, overview.origin,
         ai, ::manualBrowse, turnReaderPage,
     )
 
     page.ChapterDrawer(drawerState, appearance, sheets, jumps, tabs, uiState) {
         page.ReaderFrame(
             appearance, speech, uiState, viewModel,
-            PageTools(readerControlsState, dictTools, sheets, styles, replacements, customFonts, ai),
+            tools,
             playback, overview, searchActions, searchFocusRequester,
             tabs, jumps, navigation, containerFocusRequester, snackbarHostState, latestBrowseAway, turnReaderPage,
             ::triggerSaveAndExit, openChapters, onOpenAppSettings, onToggleReflow, onDeleteReflow, renderSurfaces,
         )
         sheets.Present(
             uiState, viewModel, uiState.selectedBookId ?: stableBookId, epubBook.title, annotations,
-            prefs, currentRenderMode == RenderMode.PAGINATED, ttsController, speech.speechState,
+            prefs, currentRenderMode == RenderMode.PAGINATED, viewModel.ttsController, speech.speechState,
             dictTools, highlightPalette,
             styles, customFonts, onImportFonts, tabs = tabs,
         )
     }
+}
+
+@Composable
+private fun BookPage.bindPageTurns(
+    playback: PagePlayback, speech: PageSpeech, navigation: EpubReaderNavigationState,
+    latestBrowseAway: () -> Unit, appearance: PageAppearance, pages: EpubPageTracking, scope: CoroutineScope,
+): suspend (Int, Boolean) -> Unit {
+    val speechSurface = speech.surface
+    val turns = rememberManualPageTurns(
+        viewport, viewport.paginatedJump, playback.pages, speechSurface.speechSession.sync, speech.applySync, latestBrowseAway,
+    ) { speech.syncSpeechOnTurn && speechSurface.readerVisible() && !speechSurface.controlsVisible() }
+    TrackPlaybackPosition(speechSurface, speech.tracking, speech.ttsState, pages, playback.scroll, navigation, scope)
+    pages.Track(reading.opening.position?.chapterIndex)
+    return turns.pageAction(viewport, navigation, appearance.prefs, appearance.motionPolicy)
+}
+
+@Composable
+private fun ReaderWindow(
+    view: android.view.View, window: android.view.Window?, prefs: EpubReaderReadingPrefsState,
+    paper: EpubPaper, viewport: EpubViewport, epubBook: EpubBook, selectedBookId: String?,
+) {
+    ReaderBrightnessEffect(window, prefs.brightness)
+    ReaderScreenOrientationEffect(prefs.screenOrientationMode)
+    LaunchedEffect(epubBook, selectedBookId) { viewport.state.showBarsState.value = false }
+    EpubReaderSystemUiController(window, view, viewport.showBars, paper.background, prefs.systemUiMode)
 }
 
 @Composable
