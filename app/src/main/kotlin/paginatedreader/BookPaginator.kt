@@ -36,7 +36,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import io.github.fpqc.doxa.BuildConfig
 import io.github.fpqc.doxa.shared.SearchResult
 import io.github.fpqc.doxa.applyBookReplacementsToHtmlDocument
 import io.github.fpqc.doxa.epub.EpubChapter
@@ -81,7 +80,6 @@ import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.encodeToByteArray
 import kotlinx.serialization.protobuf.ProtoBuf
 import io.github.fpqc.doxa.paginatedreader.serialization.withBookFonts
-import org.jsoup.nodes.Element
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.coroutineContext
@@ -143,23 +141,9 @@ private data class PageNavigationEntry(
     val anchors: Set<String>
 )
 
-private const val TxtFormatTraceTag = "TxtFormatTrace"
 private const val NATIVE_VERTICAL_LOAD_LOG_TAG = "NativeVerticalLoad"
 private val DurablePaginationCacheWriteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-private fun String.txtFormatTracePreview(maxLength: Int = 220): String {
-    // Truncate first: previews must stay allocation-bounded even when the
-    // caller passes a chapter-sized string.
-    val truncated = take(maxLength)
-    val suffix = if (length > maxLength) "..." else ""
-    return truncated
-        .replace("\\", "\\\\")
-        .replace("\r", "\\r")
-        .replace("\n", "\\n")
-        .replace("\t", "\\t")
-        .plus(suffix)
-        .replace("\"", "\\\"")
-}
 
 @OptIn(ExperimentalSerializationApi::class)
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
@@ -981,140 +965,18 @@ class BookPaginator(
             adaptThemeColors = false
         )
 
-        bookCacheDao.getProcessedChapter(bookId, spineIndex, currentConfigHash)?.let { cachedChapter ->
-            if (cachedChapter.contentBlocksProto.isNotEmpty()) {
-                try {
-                    val semanticBlocks = proto.decodeFromByteArray<List<SemanticBlock>>(cachedChapter.contentBlocksProto)
-                    Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                        "semantic_cache_hit chapter=$spineIndex configHash=$currentConfigHash " +
-                            semanticBlocks.readerSemanticLinkDiagSummary()
-                    )
-
-                    val isCacheEmpty = semanticBlocks.isEmpty()
-                    val isLazyChapter = chapter.htmlContent.isEmpty()
-
-                    var shouldIgnoreCache = false
-                    if (isCacheEmpty && isLazyChapter) {
-                        val file = java.io.File(extractionBasePath, chapter.contentFilePath())
-                        if (file.exists() && file.length() > 0) {
-                            Timber.tag("ReflowPaginationDiag").w("getSpineBlocks: Cache HIT but empty for lazy chapter $spineIndex. Backing file exists (${file.length()} bytes). Ignoring cache.")
-                            shouldIgnoreCache = true
-                        }
-                    }
-
-                    if (!shouldIgnoreCache) {
-                        Timber.d("getSpineBlocks: Cache HIT for chapter $spineIndex in DATABASE.")
-                        Timber.tag("HtmlImportDebug").w(
-                            "paginator_semantic_cache_hit bookId=$bookId chapter=$spineIndex blocks=${semanticBlocks.size} " +
-                                "lazyChapter=${chapter.htmlContent.isEmpty()} configHash=$currentConfigHash"
-                        )
-                        val styledBlocks = if (sourceSpine != null) styler.styleSource(semanticBlocks) else styler.style(semanticBlocks)
-                        Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                            "content_from_semantic_cache chapter=$spineIndex configHash=$currentConfigHash " +
-                                styledBlocks.readerContentLinkDiagSummary()
-                        )
-                        return styledBlocks
-                    }
-                } catch (e: Exception) {
-                    Timber.e(e, "Failed to deserialize/style chapter $spineIndex from DB. Reprocessing for this session.")
-                }
-            } else {
-                Timber.d("getSpineBlocks: Cached chapter $spineIndex had no semantic payload. Reprocessing.")
-            }
-        }
-
-        Timber.d("getSpineBlocks: Cache MISS for chapter $spineIndex. Parsing to Semantic IR.")
-        Timber.tag("HtmlImportDebug").d(
-            "paginator_cache_miss bookId=$bookId chapter=$spineIndex chapterAbsPath=${chapter.absPath} " +
-                "htmlContentChars=${chapter.htmlContent.length} extractionBasePath=$extractionBasePath"
-        )
-
-        // The HTML/CSS parsing and semantic conversion below is heavily CPU-bound. This function
-        // is reachable from UI-dispatcher coroutines, so pin the work to the default dispatcher
-        // pool to keep the main thread responsive (the ANR traces showed jsoup parsing running
-        // inside Choreographer frames).
-        val styledBlocks = withContext(Dispatchers.Default) {
-            var htmlToParse = chapter.htmlContent
-            if (htmlToParse.isEmpty()) {
-                val file = java.io.File(extractionBasePath, chapter.contentFilePath())
-                if (file.exists()) {
-                    Timber.tag("ReflowPaginationDiag").d("getSpineBlocks: Lazy loading content from disk for chapter $spineIndex: ${file.name} (${file.length()} bytes)")
-                    try {
-                        htmlToParse = file.readText()
-                        if (BuildConfig.DEBUG) {
-                            val lazyHtmlHasProductEzoic = htmlToParse.contains("productEzoicAds", ignoreCase = true)
-                            Timber.tag("HtmlImportDebug").d(
-                                "paginator_lazy_html_loaded bookId=$bookId chapter=$spineIndex file=${file.absolutePath} " +
-                                    "fileBytes=${file.length()} htmlChars=${htmlToParse.length} productEzoic=$lazyHtmlHasProductEzoic"
-                            )
-                        }
-                    } catch (e: Exception) {
-                        Timber.tag("ReflowPaginationDiag").e(e, "Failed to read lazy HTML file")
-                    }
-                } else {
-                    Timber.tag("ReflowPaginationDiag").w("getSpineBlocks: htmlContent is empty and file not found: ${file.absolutePath}")
-                }
-            }
-
-            if (BuildConfig.DEBUG) {
-                val txtTraceContainsPreWrap = htmlToParse.contains("white-space: pre-wrap") || htmlToParse.contains("white-space:pre-wrap")
-                val txtTraceContainsAlbumMarker = htmlToParse.contains("===========CD 1=============")
-                Timber.tag(TxtFormatTraceTag).d(
-                    "event=android_paginator_html_input bookId=$bookId chapter=$spineIndex title=${chapter.title.txtFormatTracePreview()} " +
-                        "htmlChars=${htmlToParse.length} newlines=${htmlToParse.count { it == '\n' }} " +
-                        "plainChars=${chapter.plainTextCharacterCount()} containsPreWrap=$txtTraceContainsPreWrap " +
-                        "containsAlbumMarker=$txtTraceContainsAlbumMarker preview=${htmlToParse.txtFormatTracePreview()}"
-                )
-            }
+        return withContext(Dispatchers.Default) {
+            cachedSpineBlocks(chapter, spineIndex, styler)?.let { return@withContext it }
+            val htmlToParse = chapterHtml(chapter) ?: return@withContext emptyList()
             val document = parseBookHtml(htmlToParse, chapter.absPath)
             document.outputSettings().prettyPrint(false)
-            if (BuildConfig.DEBUG) {
-                val htmlInputHasProductEzoic = htmlToParse.contains("productEzoicAds", ignoreCase = true)
-                val parsedBlockedNodeCount = document.select("script, style, noscript, template").size
-                val parsedBodyTextHasProductEzoic = document.body().text().contains("productEzoicAds", ignoreCase = true)
-                Timber.tag("HtmlImportDebug").d(
-                    "paginator_jsoup_parsed bookId=$bookId chapter=$spineIndex htmlChars=${htmlToParse.length} " +
-                        "scriptNodes=$parsedBlockedNodeCount bodyTextHasProductEzoic=$parsedBodyTextHasProductEzoic " +
-                        "htmlHasProductEzoic=$htmlInputHasProductEzoic"
-                )
-                Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                    "html_parse_input chapter=$spineIndex htmlChars=${htmlToParse.length} " +
-                        document.readerHtmlLinkDiagSummary()
-                )
-            }
-            val mathElements = document.select("math")
-            val svgResults = mutableMapOf<String, String>()
-
-            if (mathElements.isNotEmpty()) {
-                mathElements.forEachIndexed { i, element ->
-                    val uniqueId = "math-ch${spineIndex}-eq${i}"
-                    val altText = element.attr("alttext").ifBlank { "Equation" }
-                    val placeholder = Element("math-placeholder").attr("id", uniqueId)
-
-                    when (val result = mathMLRenderer.render(element.outerHtml(), altText)) {
-                        is RenderResult.Success -> svgResults[uniqueId] = result.svg
-                        is RenderResult.Failure -> placeholder.attr("alttext", result.altText)
-                    }
-                    element.replaceWith(placeholder)
-                }
-            }
+            val svgResults = io.github.fpqc.doxa.paginatedreader.data.renderChapterMath(document, spineIndex, mathMLRenderer)
             applyBookReplacementsToHtmlDocument(
                 document = document,
                 preferences = bookReplacementPreferences,
                 fileId = bookReplacementFileId,
             )
             val processedHtml = document.outerHtml()
-
-            if (BuildConfig.DEBUG) {
-                val txtTraceProcessedHasInlinePreWrap = processedHtml.contains("white-space: pre-wrap !important")
-                Timber.tag(TxtFormatTraceTag).d(
-                    "event=android_paginator_processed_html bookId=$bookId chapter=$spineIndex " +
-                        "htmlChars=${processedHtml.length} newlines=${processedHtml.count { it == '\n' }} " +
-                        "containsInlinePreWrap=$txtTraceProcessedHasInlinePreWrap " +
-                        "containsAlbumMarker=${processedHtml.contains("===========CD 1=============")} " +
-                        "preview=${processedHtml.txtFormatTracePreview()}"
-                )
-            }
             val semanticBlocks = androidHtmlToSemanticBlocks(
                 html = processedHtml, bookLanguage = bookLanguage,
                 cssRules = stylesheets.rules,
@@ -1128,40 +990,60 @@ class BookPaginator(
                 adaptThemeColors = false, media = stylesheets.chapterMedia(), dark = stylesheets.dark,
                 work = if (sourceSpine != null) HtmlWork(SOURCE_WORK_BUDGET, sourceWorkers()) else null
             )
-            Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-                "semantic_parse_result chapter=$spineIndex " +
-                    semanticBlocks.readerSemanticLinkDiagSummary()
-            )
-            if (BuildConfig.DEBUG) {
-                val firstTxtSemantic = semanticBlocks.filterIsInstance<SemanticTextBlock>()
-                    .firstOrNull { it.text.contains("===========CD 1=============") || it.text.contains("[ID]") }
-                Timber.tag(TxtFormatTraceTag).d(
-                    "event=android_paginator_semantic_result bookId=$bookId chapter=$spineIndex " +
-                        "textBlocks=${semanticBlocks.filterIsInstance<SemanticTextBlock>().size} " +
-                        "firstTxtChars=${firstTxtSemantic?.text?.length ?: 0} " +
-                        "firstTxtNewlines=${firstTxtSemantic?.text?.count { it == '\n' } ?: 0} " +
-                        "firstTxtHasRepeatedSpaces=${firstTxtSemantic?.text?.let { Regex(" {2,}").containsMatchIn(it) } == true} " +
-                        "preview=${firstTxtSemantic?.text.orEmpty().txtFormatTracePreview()}"
-                )
-            }
-            withContext(NonCancellable + Dispatchers.IO) {
-                try {
-                    val protoBytes = proto.encodeToByteArray(semanticBlocks)
-                    val newCacheEntry = ProcessedChapter(bookId, spineIndex, protoBytes, chapterPageCounts[spineIndex] ?: 0, currentConfigHash)
-                    bookCacheDao.insertProcessedChapters(listOf(newCacheEntry))
-                    Timber.i("Successfully cached SEMANTIC content for chapter $spineIndex.")
-                } catch (e: Exception) {
-                    Timber.e(e, "Failed to serialize and cache on-demand semantic chapter $spineIndex")
-                }
-            }
-
+            cacheSpineBlocks(spineIndex, semanticBlocks)
             if (sourceSpine != null) styler.styleSource(semanticBlocks) else styler.style(semanticBlocks)
         }
-        Timber.tag(TAG_PAGINATED_LINK_DIAG).d(
-            "content_parse_result chapter=$spineIndex " +
-                styledBlocks.readerContentLinkDiagSummary()
-        )
-        return styledBlocks
+    }
+
+    private suspend fun chapterHtml(chapter: EpubChapter): String? {
+        if (chapter.htmlContent.isNotEmpty()) return chapter.htmlContent
+        return withContext(Dispatchers.IO) {
+            val file = java.io.File(extractionBasePath, chapter.contentFilePath())
+            try {
+                file.readText()
+            } catch (e: java.io.IOException) {
+                Timber.tag("ReflowPaginationDiag").e(e, "Failed to read lazy HTML file")
+                null
+            }
+        }
+    }
+
+    private suspend fun cachedSpineBlocks(
+        chapter: EpubChapter, spineIndex: Int, styler: ContentStyler,
+    ): List<ContentBlock>? {
+        bookCacheDao.getProcessedChapter(bookId, spineIndex, currentConfigHash)?.let { cachedChapter ->
+            if (cachedChapter.contentBlocksProto.isNotEmpty()) {
+                try {
+                    val semanticBlocks = proto.decodeFromByteArray<List<SemanticBlock>>(cachedChapter.contentBlocksProto)
+                    if (semanticBlocks.isEmpty() && chapter.htmlContent.isEmpty()) {
+                        val file = java.io.File(extractionBasePath, chapter.contentFilePath())
+                        if (file.length() > 0) return null
+                    }
+                    return if (sourceSpine != null) styler.styleSource(semanticBlocks) else styler.style(semanticBlocks)
+                } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.e(e, "Failed to deserialize/style chapter $spineIndex from DB. Reprocessing for this session.")
+                }
+            } else {
+                Timber.d("getSpineBlocks: Cached chapter $spineIndex had no semantic payload. Reprocessing.")
+            }
+        }
+
+        return null
+    }
+
+    private suspend fun cacheSpineBlocks(spineIndex: Int, semanticBlocks: List<SemanticBlock>) {
+        withContext(NonCancellable + Dispatchers.IO) {
+            try {
+                val protoBytes = proto.encodeToByteArray(semanticBlocks)
+                val newCacheEntry = ProcessedChapter(bookId, spineIndex, protoBytes, chapterPageCounts[spineIndex] ?: 0, currentConfigHash)
+                bookCacheDao.insertProcessedChapters(listOf(newCacheEntry))
+                Timber.i("Successfully cached SEMANTIC content for chapter $spineIndex.")
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to serialize and cache on-demand semantic chapter $spineIndex")
+            }
+        }
     }
 
     internal suspend fun getFlowBlocksForSpineItem(spineIndex: Int): List<ContentBlock>? = withContext(Dispatchers.IO) {

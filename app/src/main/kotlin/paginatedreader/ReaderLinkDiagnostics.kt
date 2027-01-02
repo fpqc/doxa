@@ -3,8 +3,6 @@ package io.github.fpqc.doxa.paginatedreader
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
-import org.jsoup.nodes.Document
-import org.jsoup.nodes.Element
 
 internal const val TAG_PAGINATED_LINK_DIAG = "PaginatedLinkDiag"
 // Link diagnostics walk every URL annotation and its overlapping styles. They
@@ -14,27 +12,6 @@ internal const val READER_LINK_DIAGNOSTICS_ENABLED = false
 
 private const val LINK_DIAG_MAX_SAMPLES = 4
 private val linkDiagWhitespaceRegex = Regex("\\s+")
-
-internal fun Document.readerHtmlLinkDiagSummary(): String {
-    if (!READER_LINK_DIAGNOSTICS_ENABLED) return "linkDiagnostics=disabled"
-    val linkElements = getElementsByTag("a").mapNotNull { element ->
-        element.readerHrefForDiagnostics()?.let { href -> element to href }
-    }
-    val samples = linkElements.take(LINK_DIAG_MAX_SAMPLES).joinToString(
-        prefix = "[",
-        postfix = "]"
-    ) { (element, href) ->
-        "href=${href.readerLinkDiagPreview()} text=\"${element.text().readerLinkDiagPreview()}\""
-    }
-    return "htmlAnchors=${linkElements.size} htmlSamples=$samples"
-}
-
-internal fun List<SemanticBlock>.readerSemanticLinkDiagSummary(): String {
-    if (!READER_LINK_DIAGNOSTICS_ENABLED) return "linkDiagnostics=disabled"
-    val collector = ReaderLinkDiagCollector()
-    forEach { it.collectSemanticLinks(collector) }
-    return collector.semanticSummary()
-}
 
 internal fun List<ContentBlock>.readerContentLinkDiagSummary(): String {
     if (!READER_LINK_DIAGNOSTICS_ENABLED) return "linkDiagnostics=disabled"
@@ -77,19 +54,7 @@ internal fun String.readerLinkDiagPreview(maxLength: Int = 96): String {
     return if (cleaned.length <= maxLength) cleaned else cleaned.take(maxLength - 3) + "..."
 }
 
-private fun Element.readerHrefForDiagnostics(): String? {
-    return attr("href")
-        .ifBlank { attr("xlink:href") }
-        .ifBlank { attr("l:href") }
-        .ifBlank { attr("epub:href") }
-        .ifBlank { null }
-}
-
 private class ReaderLinkDiagCollector {
-    private var semanticTextBlocks = 0
-    private var semanticLinkSpans = 0
-    private val semanticSamples = mutableListOf<String>()
-
     private var contentTextBlocks = 0
     private var contentUrlAnnotations = 0
     private var contentLinksWithColor = 0
@@ -97,35 +62,6 @@ private class ReaderLinkDiagCollector {
     private var contentLinksWithUnderline = 0
     private var contentLinksWithCoveringStyle = 0
     private val contentSamples = mutableListOf<String>()
-
-    fun addSemanticTextBlock(block: SemanticTextBlock) {
-        semanticTextBlocks++
-        block.spans.forEach { span ->
-            val href = span.linkHref?.takeIf { it.isNotBlank() } ?: return@forEach
-            semanticLinkSpans++
-            if (semanticSamples.size < LINK_DIAG_MAX_SAMPLES) {
-                val start = span.start.coerceIn(0, block.text.length)
-                val end = span.end.coerceIn(start, block.text.length)
-                semanticSamples += buildString {
-                    append("block=")
-                    append(block.blockIndex)
-                    append(" type=")
-                    append(block::class.simpleName ?: "Text")
-                    append(" tag=")
-                    append(span.tag)
-                    append(" range=")
-                    append(start)
-                    append("..")
-                    append(end)
-                    append(" href=")
-                    append(href.readerLinkDiagPreview())
-                    append(" text=\"")
-                    append(block.text.substring(start, end).readerLinkDiagPreview())
-                    append("\"")
-                }
-            }
-        }
-    }
 
     fun addAnnotatedLinks(
         blockIndex: Int?,
@@ -186,10 +122,6 @@ private class ReaderLinkDiagCollector {
         }
     }
 
-    fun semanticSummary(): String {
-        return "semanticTextBlocks=$semanticTextBlocks semanticLinkSpans=$semanticLinkSpans semanticSamples=${semanticSamples.joinToString(prefix = "[", postfix = "]")}"
-    }
-
     fun contentSummary(): String {
         return "contentTextBlocks=$contentTextBlocks urlAnnotations=$contentUrlAnnotations styled={color=$contentLinksWithColor,bg=$contentLinksWithBackground,underline=$contentLinksWithUnderline,covering=$contentLinksWithCoveringStyle} contentSamples=${contentSamples.joinToString(prefix = "[", postfix = "]")}"
     }
@@ -218,19 +150,6 @@ private fun AnnotatedString.readerLinkStyleCoverage(
             it.start <= link.start && it.end >= link.end
         }
     )
-}
-
-private fun SemanticBlock.collectSemanticLinks(collector: ReaderLinkDiagCollector) {
-    when (this) {
-        is SemanticList -> items.forEach { it.collectSemanticLinks(collector) }
-        is SemanticTable -> rows.flatten().forEach { cell ->
-            cell.content.forEach { it.collectSemanticLinks(collector) }
-        }
-        is SemanticFlexContainer -> children.forEach { it.collectSemanticLinks(collector) }
-        is SemanticWrappingBlock -> paragraphsToWrap.forEach { it.collectSemanticLinks(collector) }
-        is SemanticTextBlock -> collector.addSemanticTextBlock(this)
-        else -> Unit
-    }
 }
 
 private fun ContentBlock.collectContentLinks(
