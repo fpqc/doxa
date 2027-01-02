@@ -70,12 +70,25 @@ OpenSSH’s [authorized_keys format](https://man.openbsd.org/sshd.8#AUTHORIZED_K
 
 If another Owner phone still works, use it to [enroll the replacement](ssh-access.md#owner).
 
-If you lost your last Owner phone, you need an active Cloud Librarian and independent access to the server. If you cannot sign in, restore shell access first through the local console or your hosting provider’s recovery process. Doxa cannot retrieve a lost private key. You can authorize a new Owner key for the existing profile.
+First setup and recovery both start with an unrestricted SSH login for the library account. An existing phone or reading key is optional. If you have lost all logins, recover account access through the console or hosting provider first.
 
-1. On a phone without a saved library connection, [create an Owner key](#create-the-owner-key) and [install its public line](#install-a-public-line) using an independent login if needed. Leave the existing Doxa section intact.
-2. In **Cloud Library → Set up with SSH**, sign in with the saved Owner key. Check the server fingerprint, account, library folder and owner profile under **Recover Owner access**. Give this phone a device name. If the account has never had a managed Doxa section, select **Enable QR invitations if needed**.
-3. Stop other key editors, confirm exclusive control and tap **Recover Owner access**. Doxa adds a restricted reading key to the same owner profile and verifies a fresh login. Books and reading history stay in place.
-4. If interrupted, reopen SSH setup with the same key and choose **Recover Owner access**. Keep the saved reading key until verification finishes. After connecting, [revoke lost devices](#manage-users-and-devices) and remove each lost Owner public key separately. Recovery leaves existing logins in place.
+1. Finish transfers and stop other writers on this account. Open **Set up with SSH**. Use the original folder for an existing library. The default is `~/Library`.
+2. Use the saved owner key or choose **Set up or restore owner access** with an authorized SSH key file. Doxa reuses the phone key or creates one and checks a separate login. **Keep key** leaves the installation login active. **Remove key** affects only the single verified public entry on this server. The original file stays untouched. If identification fails, the entry stays.
+3. Sign in with the saved owner key. For **Recover Owner access**, confirm the profile and name the phone. Enable invitations if needed. Doxa verifies a separate reading login. Retry interrupted registration with the same phone key.
+4. Revoke lost reading devices and remove lost SSH logins separately. Recovery preserves books, profiles and access for other devices.
+
+| Owner action | Result and way back |
+| --- | --- |
+| Disconnect | Ends the session. Reconnect with the saved login. |
+| Change address | Disconnect and tap the address. Verify a changed fingerprint independently before accepting. Check library identity before resuming work. |
+| Forget server | Clears local connection state. Retains keys and their account details for another sign-in. |
+| Disenroll this device | Reviews key removal separately. Save another full login first. Re-enroll through SSH. |
+| Add a server | Select a separate saved server. Authorize the exported public key there to reuse the phone key. |
+| First setup | Choose shared Cloud Librarian or personal SFTP when available. |
+| Update or repair | Sign in with full SSH. The phone checks the existing library and known helper before restoring sharing. |
+| Pause sharing | Resume through owner management. Direct SFTP stays blocked while the helper is installed. |
+| Remove the helper | Use personal SFTP with one writer. Finish that session before reinstalling and resuming. |
+| Lost all phone keys | Use an independent account login and register a new phone on the existing owner profile. |
 
 ## Invitations
 
@@ -113,7 +126,7 @@ In Cloud Library, open **Server** on the approving phone and **My profile** on t
 
 Before forgetting your last working Owner key, test another login. **You may need to repeat manual setup.**
 
-**Server → Keys on this phone → Remove Owner key from this phone → Revoke SSH access and remove keys** removes this phone’s Doxa-generated Owner public line from the server first. Check the exact key, stop other key editors and authenticate. Doxa then permanently deletes the Owner key and its paired reading key from the phone. **Connection → Remove connection from this phone** also removes the saved connection. Neither action edits your original setup keyfile or removes its login. Other phones keep working.
+**Server → Keys on this phone → Remove Owner key from this phone → Revoke SSH access and remove keys** removes this phone’s Doxa-generated Owner public line from the server first. Check the exact key, stop other key editors and authenticate. Doxa then permanently deletes the Owner key and its paired reading key from the phone. **Connection → Disenroll this device** also removes the saved connection. Neither action edits your original setup keyfile or removes its login. Other phones keep working.
 
 If removal cannot be confirmed, Doxa keeps the local key. Check the server with an independent login. Use **I checked the server** only after confirming that exact line was never installed or has already been removed. An unfinished upgrade of a linked phone leaves its independent reading key intact.
 
@@ -133,11 +146,7 @@ To retire a phone completely, [revoke its device grant](#manage-users-and-device
 
 ## Changing builds
 
-Updating Doxa on a phone leaves Cloud Librarian on the server. If Doxa says the installed helper differs from this build, leave it in place. Keep an Owner phone with the matching build and an independent way to sign in to the server. Finish pending edits and transfers on every device before changing the server.
-
-Only a matching Owner build can review and remove the installed helper. Removal affects every library on that account. Do not overwrite the executable or delete the library to clear a mismatch. If you cannot confirm which build installed it, stop before changing sharing. A failed check does not enable personal SFTP.
-
-For the [tested transitions](../specs/doxa-remote-v3-retirement.md#previous-build-rehearsal), use the matching old build to **Pause sharing** and **Remove Cloud Librarian** as described below. Then use the new build to review the same library, **Reinstall Cloud Librarian** and **Resume sharing**. Finish any personal SFTP session first. If the review shows a different account, library or roster, stop.
+Finish transfers and personal sessions before owner setup. A current verified helper stays in place. For recognized earlier releases, a full SSH owner can update from the current phone without the old app or reading key. Doxa verifies the replacement, pauses sharing, switches the executable and checks the device list before and after resuming. A missing active helper can be restored using the saved installation record. An unrecognized executable, mismatched library or incomplete write needs investigation. Keep the library intact.
 
 ## Pause sharing and switch to personal SFTP
 

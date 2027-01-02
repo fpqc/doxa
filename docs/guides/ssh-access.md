@@ -4,13 +4,13 @@
 
 ## How to enroll the owner’s first device
 
-Already have a dedicated Linux account the phone can reach? Have its SSH address, port, username, absolute library folder and server fingerprint handy. Otherwise, start with [your home PC](../hosting/home-pc.md) or [your host](../hosting/README.md), including [AWS](../hosting/aws-ec2.md), [Azure](../hosting/azure.md) and [DigitalOcean](../hosting/digitalocean.md).
+Already have a dedicated Linux account the phone can reach? Have its SSH address, port, username and server fingerprint handy. Otherwise, start with [your home PC](../hosting/home-pc.md) or [your host](../hosting/README.md), including [AWS](../hosting/aws-ec2.md), [Azure](../hosting/azure.md) and [DigitalOcean](../hosting/digitalocean.md).
 
 Keep an independent way to reach the server if you lose the phone. Test it before changing access. Doxa cannot recover lost private keys.
 
 ### Check the server
 
-**1. Enter your login.** Tap the cloud icon → **Set up with SSH**. Enter **Host**, **Port**, **Username** and **Absolute folder path**. Tap **Check server**. Compare the server fingerprint with the [trusted console](ssh-server.md#get-the-server-fingerprint). Stop if it differs.
+**1. Enter your login.** Tap the cloud icon → **Set up with SSH**. Enter **Host**, **Port**, **Username**. Use the default `~/Library` or select a custom folder for an existing library. Tap **Check server**. Compare the server fingerprint with the [trusted console](ssh-server.md#get-the-server-fingerprint). Stop if it differs.
 
 Select an [SSH key file or password](ssh-server.md#2-choose-a-setup-credential) for that account. A provider-generated private key works if the account accepts it.
 
@@ -20,9 +20,9 @@ Select an [SSH key file or password](ssh-server.md#2-choose-a-setup-credential) 
 
 Cloud Librarian requires hardware-backed Android Keystore on every phone. Set a screen lock on the Owner phone.
 
-Tap **Set up Owner key**. Check the account and make sure nobody else is editing SSH keys. Approve the [SSH key utility](ssh-server.md#what-doxa-installs) if prompted and authenticate with Android. Doxa creates a hardware-backed Owner key and tests a separate login. Anyone who can use this key controls the entire SSH account.
+Tap **Set up or restore owner access**. Check the account and make sure nobody else is editing SSH keys. Approve the [SSH key utility](ssh-server.md#what-doxa-installs) if prompted and authenticate with Android. Doxa creates a hardware-backed Owner key and tests a separate login. Anyone who can use this key controls the entire SSH account.
 
-Wait for **Owner key verified**. If verification fails, keep your setup credential and [retry with the saved key](ssh-management.md#troubleshooting). If offered, **Keep SSH access** preserves the original login. Choose **Revoke SSH access** only for a temporary key after testing another login. Revocation affects every copy of that key. [Delete temporary private files separately](ssh-server.md#after-verification).
+Wait for **Owner key verified**. If verification fails, keep your setup credential and [retry with the saved key](ssh-management.md#troubleshooting). If offered, **Keep key** preserves the original login. Choose **Remove key** only for a temporary key after testing another login. Revocation affects every copy of that key. [Delete temporary private files separately](ssh-server.md#after-verification).
 
 Connect with **Use saved Owner key**. Review the account and folder, pause other writers and approve **Install Cloud Librarian** or **Manage Cloud Librarian**. To share, [check the account](ssh-server.md#enable-qr-invitations-on-the-server) and select **Enable QR invitations**. Doxa handles the restricted reading key and verifies access. An empty library is normal.
 

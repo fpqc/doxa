@@ -33,7 +33,7 @@ If the directory exists, leave its contents alone. For a new library make a diff
 | Host | `192.168.1.20` | The computer’s network settings, router, VPN or provider console. Use an address reachable from the phone. |
 | Port | `22` | The SSH port. For WSL, a VM or a container, use the address and port exposed to the phone. |
 | Username | `reader` | The output of `id -un` |
-| Absolute folder path | `/home/reader/Books` | The printed home directory followed by `/Books`. Enter the whole path without `~`. |
+| Optional custom folder | `/home/reader/Books` | The printed home directory followed by `/Books`. Enter the whole path without `~`. |
 
 Prefer your home network or a private VPN. If a firewall or security group needs a rule, allow TCP on the SSH port only from the phone’s trusted network or VPN. Avoid opening it to the whole internet.
 
@@ -95,7 +95,7 @@ Cloud Librarian runs from `~/.local/lib/doxa-remote/gate`. The first phone’s e
 
 ## After verification
 
-- Test your independent login before retiring anything. Keep the original public entry if a computer or another phone still depends on it. **Revoke SSH access** removes only the matching server entry. It affects future logins from every copy of that key. Existing sessions stay open.
+- Test your independent login before retiring anything. Keep the original public entry if a computer or another phone still depends on it. **Remove key** removes only the matching server entry. It affects future logins from every copy of that key. Existing sessions stay open.
 - Doxa derives the public key from the private file. If the entry is missing, duplicated, restricted or changed, Doxa leaves it alone. If a reply is lost, check the file through your independent login before retrying. Provider-managed keys may be restored automatically. Check the provider’s key settings too.
 - Remove unneeded copies of the **private** setup file from Downloads, transfer history or transfer logs that retain files, synced folders and trash. Preserve any recovery copy you still need. Keep a file you selected for ongoing personal SFTP in place.
 - For an internet-facing server, strongly prefer disabling password sign-in after verifying key access and an independent recovery login. Keep the console open. Ask the administrator to check [PasswordAuthentication](https://man.openbsd.org/sshd_config#PasswordAuthentication), keyboard-interactive authentication and any two-factor requirements. Validate changes with `sudo sshd -t` before reloading the service and test a fresh login. Doxa never changes `sshd`.
