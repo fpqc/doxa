@@ -77,71 +77,16 @@ internal fun PdfTopBar(
     currentPageLabel: String? = null,
     totalPages: Int,
     pagerStatePageCount: Int,
-    hiddenTools: Set<String>,
-    toolOrder: List<PdfReaderTool>,
-    bottomTools: Set<String>,
-    isScrollLocked: Boolean,
-    isEditMode: Boolean,
-    displayMode: DisplayMode,
-    isRightToLeftPagination: Boolean,
-    isKeepScreenOn: Boolean,
-    isTtsSessionActive: Boolean,
-    isSliderActive: Boolean,
-    isBookmarked: Boolean,
-    canDeletePage: Boolean,
-    isReflowingThisBook: Boolean,
-    hasReflowFile: Boolean,
-    isPdfDocumentLoaded: Boolean,
-    canPrintDocument: Boolean = true,
     isTabsEnabled: Boolean,
     openTabs: List<RecentFileItem>,
     activeTabBookId: String?,
     usePdfFileNameAsDisplayName: Boolean,
     effectiveFileType: FileType,
     onNavigateBack: () -> Unit,
-    onOpenSplit: (() -> Unit)? = null,
-    onShowThemePanel: () -> Unit,
-    onShowBrightnessControl: () -> Unit,
-    onToggleScrollLock: () -> Unit,
-    onShowDictionarySettings: () -> Unit,
-    onShowPenPlayground: () -> Unit,
-    onImportSvg: () -> Unit,
-    onShowCustomizeTools: () -> Unit,
-    onShowVisualOptions: () -> Unit,
-    onShowScreenOrientation: () -> Unit,
-    onShowSlider: () -> Unit,
-    onShowToc: () -> Unit,
-    onSearchClick: () -> Unit,
-    onToggleHighlights: () -> Unit,
-    onShowAiHub: () -> Unit,
-    onToggleEditMode: () -> Unit,
-    onToggleTts: () -> Unit,
-    isTtsPlayingOrLoading: Boolean,
-    showAllTextHighlights: Boolean,
-    isHighlightingLoading: Boolean,
-    tapToNavigateEnabled: Boolean,
-    onToggleTapToNavigate: () -> Unit,
-    pageTurnAnimationEnabled: Boolean,
-    onTogglePageTurnAnimation: () -> Unit,
-    onChangeDisplayMode: (DisplayMode) -> Unit,
-    onSetRightToLeftPagination: (Boolean) -> Unit,
-    onToggleKeepScreenOn: () -> Unit,
-    onStartAutoScroll: () -> Unit,
-    onShowTtsSettings: () -> Unit,
-    onShowTtsReplacements: () -> Unit,
-    onToggleBookmark: () -> Unit,
-    onShowFileInfo: () -> Unit,
-    onInsertPage: () -> Unit,
-    onDeletePage: () -> Unit,
-    onReflowAction: () -> Unit,
-    onShare: () -> Unit,
-    onSaveCopy: () -> Unit,
-    onPrint: () -> Unit,
     onTabClick: (String) -> Unit,
     onTabClose: (String) -> Unit,
     onNewTabClick: () -> Unit,
-    onGenerateDemoAnnotations: () -> Unit,
-    includeDebugActions: Boolean = BuildConfig.DEBUG
+    tools: @Composable RowScope.() -> Unit,
 ) {
     io.github.fpqc.doxa.shared.ui.SharedReaderBarVisibility(
         visible = showStandardBars,
@@ -183,13 +128,6 @@ internal fun PdfTopBar(
                             totalPages > 0 && pagerStatePageCount == 0 -> stringResource(R.string.loading_page)
                             else -> stringResource(if (isComic) R.string.comic_viewer else R.string.pdf_viewer)
                         }
-                        val topToolbarTools = io.github.fpqc.doxa.shared.ui.sharedPdfToolbarTools(
-                            toolOrder = toolOrder,
-                            hiddenToolNamesOrIds = hiddenTools,
-                            bottomToolNamesOrIds = bottomTools,
-                            placement = io.github.fpqc.doxa.shared.ui.SharedReaderToolbarPlacement.TOP,
-                        )
-                        val hasTopToolbarContent = topToolbarTools.isNotEmpty() || includeDebugActions
                         Text(
                             text = titleText,
                             style = MaterialTheme.typography.titleMedium,
@@ -203,52 +141,7 @@ internal fun PdfTopBar(
                                 .testTag("PageNumberIndicator")
                         )
 
-                        if (hasTopToolbarContent) {
-                            PdfToolbarStrip(
-                                topToolbarTools, isScrollLocked, isEditMode, isTtsSessionActive, isSliderActive,
-                                onOpenSplit, onShowThemePanel, onShowBrightnessControl, onToggleScrollLock,
-                                onShowDictionarySettings, onShowPenPlayground, onImportSvg, onShowScreenOrientation,
-                                onShowSlider, onShowToc, onSearchClick, onToggleHighlights, onShowAiHub, onToggleEditMode,
-                                onToggleTts, isTtsPlayingOrLoading, showAllTextHighlights, isHighlightingLoading,
-                                onGenerateDemoAnnotations, includeDebugActions,
-                            )
-                        }
-
-                        PdfToolbarMenu(
-                            hiddenTools, toolOrder, displayMode, isRightToLeftPagination, isKeepScreenOn,
-                            isTtsSessionActive, isBookmarked, canDeletePage, isReflowingThisBook, hasReflowFile,
-                            isPdfDocumentLoaded, canPrintDocument, effectiveFileType, onShowCustomizeTools,
-                            onShowVisualOptions, tapToNavigateEnabled, onToggleTapToNavigate,
-                            pageTurnAnimationEnabled, onTogglePageTurnAnimation, onChangeDisplayMode,
-                            onSetRightToLeftPagination, onToggleKeepScreenOn, onStartAutoScroll, onShowTtsSettings,
-                            onShowTtsReplacements, onToggleBookmark, onShowFileInfo, onInsertPage, onDeletePage,
-                            onReflowAction, onShare, onSaveCopy, onPrint,
-                        ) { tool, closeMenu ->
-                            HiddenPdfToolMenuItem(
-                                tool = tool,
-                                isTtsPlayingOrLoading = isTtsPlayingOrLoading,
-                                showAllTextHighlights = showAllTextHighlights,
-                                isHighlightingLoading = isHighlightingLoading,
-                                isEditMode = isEditMode,
-                                isScrollLocked = isScrollLocked,
-                                isTtsSessionActive = isTtsSessionActive,
-                                isSliderActive = isSliderActive,
-                                closeMenu = closeMenu,
-                                onShowThemePanel = onShowThemePanel,
-                                onShowBrightnessControl = onShowBrightnessControl,
-                                onToggleScrollLock = onToggleScrollLock,
-                                onShowDictionarySettings = onShowDictionarySettings,
-                                onOpenSplit = onOpenSplit,
-                                onShowSlider = onShowSlider,
-                                onShowToc = onShowToc,
-                                onSearchClick = onSearchClick,
-                                onToggleHighlights = onToggleHighlights,
-                                onShowAiHub = onShowAiHub,
-                                onToggleEditMode = onToggleEditMode,
-                                onToggleTts = onToggleTts,
-                                onShowScreenOrientation = onShowScreenOrientation
-                            )
-                        }
+                        tools()
                     }
                 }
                 if (isTabsEnabled && openTabs.isNotEmpty() && effectiveFileType.readerTabKind() == ReaderTabKind.FIXED_LAYOUT) {
@@ -278,7 +171,7 @@ internal fun PdfTopBar(
 }
 
 @Composable
-private fun HiddenPdfToolMenuItem(
+internal fun HiddenPdfToolMenuItem(
     tool: PdfReaderTool,
     isTtsPlayingOrLoading: Boolean,
     showAllTextHighlights: Boolean,
@@ -694,7 +587,7 @@ fun PdfBottomBar(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RowScope.PdfToolbarStrip(
+internal fun RowScope.PdfToolbarStrip(
     topToolbarTools: List<PdfReaderTool>,
     isScrollLocked: Boolean,
     isEditMode: Boolean,
@@ -1101,7 +994,7 @@ private fun SharedReaderOverflowMenuState.ReflowRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PdfToolbarMenu(
+internal fun PdfToolbarMenu(
     hiddenTools: Set<String>,
     toolOrder: List<PdfReaderTool>,
     displayMode: DisplayMode,

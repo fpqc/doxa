@@ -50,48 +50,19 @@ internal fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfNavig
     showTopBar: Boolean,
     topInset: State<Dp>,
 ) = with(surfaceState) {
-    val isTtsPlayingOrLoading = surfaceState.speech.playingOrLoading
-    var isPageSliderVisible by surfaceState.isPageSliderVisible
-    var isEditMode by surfaceState.isEditMode
-    val isTtsSessionActive = surfaceState.speech.sessionActive
     val statusBarHeightDp = surfaceState.statusBarHeightDp.value
     val isPdfTabStripVisible = surfaceState.isPdfTabStripVisible.value
-    var showPenPlayground by surfaceState.showPenPlayground
     val isLoadingDocument by surfaceState.isLoadingDocument
     val errorMessage by surfaceState.errorMessage
-    val pdfDocument by surfaceState.pdfDocument
     val totalPages by surfaceState.totalPages
     var displayMode by surfaceState.displayMode
-    var tapToNavigateEnabled by surfaceState.tapToNavigateEnabled
-    var pageTurnAnimationEnabled by surfaceState.pageTurnAnimationEnabled
-    var isScrollLocked by surfaceState.isScrollLocked
-    var rightToLeftPagination by surfaceState.rightToLeftPagination
-    val virtualPages by surfaceState.virtualPages
-    var showAllTextHighlights by surfaceState.showAllTextHighlights
-    val isMusicianMode by surfaceState.isMusicianMode
     val systemUiMode by surfaceState.systemUiMode
-    var showThemePanel by surfaceState.showThemePanel
-    var showVisualOptionsSheet by surfaceState.showVisualOptionsSheet
-    var showBrightnessSheet by surfaceState.showBrightnessSheet
-    var showScreenOrientationSheet by surfaceState.showScreenOrientationSheet
-    var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
-    var showTtsReplacementsSheet by surfaceState.showTtsReplacementsSheet
-    var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
-    var showAiHubSheet by surfaceState.showAiHubSheet
     var showNewTabSheet by surfaceState.showNewTabSheet
-    var showFileInfoDialog by surfaceState.showFileInfoDialog
-    var showCustomizeToolsSheet by surfaceState.showCustomizeToolsSheet
-    var showBars by surfaceState.showBars
-    var isHighlightingLoading by surfaceState.isHighlightingLoading
-    var isKeepScreenOn by surfaceState.isKeepScreenOn
-    val isPrintBlockedForPasswordProtectedPdf by surfaceState.isPrintBlockedForPasswordProtectedPdf
 
     PdfTopBar(
         modifier = Modifier.align(Alignment.TopCenter),
         showStandardBars = showTopBar,
         systemUiMode = systemUiMode,
-        // The workspace toolbar already pads the status bar in split view;
-        // adding it again double-pads the pane's own toolbar.
         statusBarHeightDp = if (isSplitPane) 0.dp else statusBarHeightDp,
         searchState = searchState,
         focusRequester = focusRequester,
@@ -112,48 +83,124 @@ internal fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfNavig
         ),
         totalPages = totalPages,
         pagerStatePageCount = pagerState.pageCount,
-        hiddenTools = hiddenTools,
-        toolOrder = toolOrder,
-        bottomTools = bottomTools,
-        isScrollLocked = isScrollLocked,
-        isEditMode = isEditMode,
-        displayMode = displayMode,
-        isRightToLeftPagination = rightToLeftPagination,
-        isKeepScreenOn = isKeepScreenOn,
-        isTtsSessionActive = isTtsSessionActive,
-        isSliderActive = isPageSliderVisible,
-        isBookmarked = isBookmarked,
-        canDeletePage = virtualPages.getOrNull(currentPage) is VirtualPage.BlankPage,
-        isReflowingThisBook = isReflowingThisBook,
-        hasReflowFile = hasReflowFile,
-        isPdfDocumentLoaded = pdfDocument != null,
-        canPrintDocument = !isPrintBlockedForPasswordProtectedPdf,
         isTabsEnabled = isPdfTabStripVisible,
         openTabs = openTabs,
         activeTabBookId = activeTabBookId,
         usePdfFileNameAsDisplayName = uiState.usePdfFileNameAsDisplayName,
         effectiveFileType = effectiveFileType,
         onNavigateBack = { if (ownsPaneGlobals) saveStateAndExit() },
-        onOpenSplit = if (!isSplitPane) onOpenSplit else null,
-        onShowThemePanel = { if (ownsPaneGlobals) showThemePanel = true },
-        onShowBrightnessControl = { if (ownsPaneGlobals) showBrightnessSheet = true },
-        onToggleScrollLock = { toggleScrollLock() },
-        onShowDictionarySettings = { if (ownsPaneGlobals) showDictionarySettingsSheet = true },
-        onShowPenPlayground = { if (ownsPaneGlobals) showPenPlayground = true },
-        onImportSvg = { importDemoSvg() },
+        onTabClick = { changeTab(it, PdfTabAction.SELECT) },
+        onTabClose = { changeTab(it, PdfTabAction.CLOSE) },
+        onNewTabClick = { if (ownsPaneGlobals) showNewTabSheet = true },
+    ) {
+        VisibleTools(surfaceState)
+        ToolbarOverflow(surfaceState)
+    }
+
+    ReflowProgressOverlay(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .animatedPadding(top = topInset)
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp),
+        showStandardBars = showTopBar,
+        isReflowingThisBook = isReflowingThisBook,
+        reflowProgressValue = reflowProgressValue
+    )
+}
+
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+private fun androidx.compose.foundation.layout.RowScope.VisibleTools(surfaceState: PdfViewerSurfaceState) = with(surfaceState) {
+    val isTtsPlayingOrLoading = surfaceState.speech.playingOrLoading
+    var isPageSliderVisible by surfaceState.isPageSliderVisible
+    var isEditMode by surfaceState.isEditMode
+    val isTtsSessionActive = surfaceState.speech.sessionActive
+    var showPenPlayground by surfaceState.showPenPlayground
+    var isScrollLocked by surfaceState.isScrollLocked
+    var showAllTextHighlights by surfaceState.showAllTextHighlights
+    var showThemePanel by surfaceState.showThemePanel
+    var showBrightnessSheet by surfaceState.showBrightnessSheet
+    var showScreenOrientationSheet by surfaceState.showScreenOrientationSheet
+    var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
+    var showAiHubSheet by surfaceState.showAiHubSheet
+    var showBars by surfaceState.showBars
+    var isHighlightingLoading by surfaceState.isHighlightingLoading
+
+    val topToolbarTools = io.github.fpqc.doxa.shared.ui.sharedPdfToolbarTools(
+        toolOrder = toolOrder,
+        hiddenToolNamesOrIds = hiddenTools,
+        bottomToolNamesOrIds = bottomTools,
+        placement = io.github.fpqc.doxa.shared.ui.SharedReaderToolbarPlacement.TOP,
+    )
+    val hasTopToolbarContent = topToolbarTools.isNotEmpty() || io.github.fpqc.doxa.BuildConfig.DEBUG
+    if (hasTopToolbarContent) {
+        PdfToolbarStrip(
+            topToolbarTools = topToolbarTools,
+            isScrollLocked = isScrollLocked,
+            isEditMode = isEditMode,
+            isTtsSessionActive = isTtsSessionActive,
+            isSliderActive = isPageSliderVisible,
+            onOpenSplit = if (!isSplitPane) onOpenSplit else null,
+            onShowThemePanel = { if (ownsPaneGlobals) showThemePanel = true },
+            onShowBrightnessControl = { if (ownsPaneGlobals) showBrightnessSheet = true },
+            onToggleScrollLock = { toggleScrollLock() },
+            onShowDictionarySettings = { if (ownsPaneGlobals) showDictionarySettingsSheet = true },
+            onShowPenPlayground = { if (ownsPaneGlobals) showPenPlayground = true },
+            onImportSvg = { importDemoSvg() },
+            onShowScreenOrientation = { if (ownsPaneGlobals) showScreenOrientationSheet = true },
+            onShowSlider = { togglePageSlider() },
+            onShowToc = { if (ownsPaneGlobals) coroutineScope.launch { drawerState.open() } },
+            onSearchClick = { if (ownsPaneGlobals) { searchState.isSearchActive = true; showBars = true } },
+            onToggleHighlights = { toggleHighlights() },
+            onShowAiHub = { if (ownsPaneGlobals) showAiHubSheet = true },
+            onToggleEditMode = { toggleEditing() },
+            onToggleTts = { toggleSpeech() },
+            isTtsPlayingOrLoading = isTtsPlayingOrLoading,
+            showAllTextHighlights = showAllTextHighlights,
+            isHighlightingLoading = isHighlightingLoading,
+            onGenerateDemoAnnotations = { generateDemoInk() },
+            includeDebugActions = io.github.fpqc.doxa.BuildConfig.DEBUG,
+        )
+    }
+}
+
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+private fun ToolbarOverflow(surfaceState: PdfViewerSurfaceState) = with(surfaceState) {
+    val isTtsSessionActive = surfaceState.speech.sessionActive
+    val pdfDocument by surfaceState.pdfDocument
+    var displayMode by surfaceState.displayMode
+    var tapToNavigateEnabled by surfaceState.tapToNavigateEnabled
+    var pageTurnAnimationEnabled by surfaceState.pageTurnAnimationEnabled
+    var rightToLeftPagination by surfaceState.rightToLeftPagination
+    val virtualPages by surfaceState.virtualPages
+    val isMusicianMode by surfaceState.isMusicianMode
+    var showVisualOptionsSheet by surfaceState.showVisualOptionsSheet
+    var showTtsSettingsSheet by surfaceState.showTtsSettingsSheet
+    var showTtsReplacementsSheet by surfaceState.showTtsReplacementsSheet
+    var showFileInfoDialog by surfaceState.showFileInfoDialog
+    var showCustomizeToolsSheet by surfaceState.showCustomizeToolsSheet
+    var showBars by surfaceState.showBars
+    var isKeepScreenOn by surfaceState.isKeepScreenOn
+    val isPrintBlockedForPasswordProtectedPdf by surfaceState.isPrintBlockedForPasswordProtectedPdf
+
+    PdfToolbarMenu(
+        hiddenTools = hiddenTools,
+        toolOrder = toolOrder,
+        displayMode = displayMode,
+        isRightToLeftPagination = rightToLeftPagination,
+        isKeepScreenOn = isKeepScreenOn,
+        isTtsSessionActive = isTtsSessionActive,
+        isBookmarked = isBookmarked,
+        canDeletePage = virtualPages.getOrNull(currentPage) is VirtualPage.BlankPage,
+        isReflowingThisBook = isReflowingThisBook,
+        hasReflowFile = hasReflowFile,
+        isPdfDocumentLoaded = pdfDocument != null,
+        canPrintDocument = !isPrintBlockedForPasswordProtectedPdf,
+        effectiveFileType = effectiveFileType,
         onShowCustomizeTools = { if (ownsPaneGlobals) showCustomizeToolsSheet = true },
         onShowVisualOptions = { if (ownsPaneGlobals) showVisualOptionsSheet = true },
-        onShowScreenOrientation = { if (ownsPaneGlobals) showScreenOrientationSheet = true },
-        isTtsPlayingOrLoading = isTtsPlayingOrLoading,
-        showAllTextHighlights = showAllTextHighlights,
-        isHighlightingLoading = isHighlightingLoading,
-        onShowSlider = { togglePageSlider() },
-        onShowToc = { if (ownsPaneGlobals) coroutineScope.launch { drawerState.open() } },
-        onSearchClick = { if (ownsPaneGlobals) { searchState.isSearchActive = true; showBars = true } },
-        onToggleHighlights = { toggleHighlights() },
-        onShowAiHub = { if (ownsPaneGlobals) showAiHubSheet = true },
-        onToggleEditMode = { toggleEditing() },
-        onToggleTts = { toggleSpeech() },
         tapToNavigateEnabled = tapToNavigateEnabled,
         onToggleTapToNavigate = {
             if (ownsPaneGlobals) {
@@ -197,21 +244,51 @@ internal fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfNavig
         onShare = requestShare,
         onSaveCopy = requestSaveCopy,
         onPrint = onPrintDocument,
-        onTabClick = { changeTab(it, PdfTabAction.SELECT) },
-        onTabClose = { changeTab(it, PdfTabAction.CLOSE) },
-        onNewTabClick = { if (ownsPaneGlobals) showNewTabSheet = true },
-        onGenerateDemoAnnotations = { generateDemoInk() },
-    )
+    ) { tool, closeMenu ->
+        HiddenTool(surfaceState, tool, closeMenu)
+    }
+}
 
-    ReflowProgressOverlay(
-        modifier = Modifier
-            .align(Alignment.TopCenter)
-            .animatedPadding(top = topInset)
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp),
-        showStandardBars = showTopBar,
-        isReflowingThisBook = isReflowingThisBook,
-        reflowProgressValue = reflowProgressValue
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+private fun HiddenTool(surfaceState: PdfViewerSurfaceState, tool: PdfReaderTool, closeMenu: () -> Unit) = with(surfaceState) {
+    val isTtsPlayingOrLoading = surfaceState.speech.playingOrLoading
+    var isPageSliderVisible by surfaceState.isPageSliderVisible
+    var isEditMode by surfaceState.isEditMode
+    val isTtsSessionActive = surfaceState.speech.sessionActive
+    var isScrollLocked by surfaceState.isScrollLocked
+    var showAllTextHighlights by surfaceState.showAllTextHighlights
+    var showThemePanel by surfaceState.showThemePanel
+    var showBrightnessSheet by surfaceState.showBrightnessSheet
+    var showScreenOrientationSheet by surfaceState.showScreenOrientationSheet
+    var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
+    var showAiHubSheet by surfaceState.showAiHubSheet
+    var showBars by surfaceState.showBars
+    var isHighlightingLoading by surfaceState.isHighlightingLoading
+
+    HiddenPdfToolMenuItem(
+        tool = tool,
+        isTtsPlayingOrLoading = isTtsPlayingOrLoading,
+        showAllTextHighlights = showAllTextHighlights,
+        isHighlightingLoading = isHighlightingLoading,
+        isEditMode = isEditMode,
+        isScrollLocked = isScrollLocked,
+        isTtsSessionActive = isTtsSessionActive,
+        isSliderActive = isPageSliderVisible,
+        closeMenu = closeMenu,
+        onShowThemePanel = { if (ownsPaneGlobals) showThemePanel = true },
+        onShowBrightnessControl = { if (ownsPaneGlobals) showBrightnessSheet = true },
+        onToggleScrollLock = { toggleScrollLock() },
+        onShowDictionarySettings = { if (ownsPaneGlobals) showDictionarySettingsSheet = true },
+        onOpenSplit = if (!isSplitPane) onOpenSplit else null,
+        onShowSlider = { togglePageSlider() },
+        onShowToc = { if (ownsPaneGlobals) coroutineScope.launch { drawerState.open() } },
+        onSearchClick = { if (ownsPaneGlobals) { searchState.isSearchActive = true; showBars = true } },
+        onToggleHighlights = { toggleHighlights() },
+        onShowAiHub = { if (ownsPaneGlobals) showAiHubSheet = true },
+        onToggleEditMode = { toggleEditing() },
+        onToggleTts = { toggleSpeech() },
+        onShowScreenOrientation = { if (ownsPaneGlobals) showScreenOrientationSheet = true },
     )
 }
 
