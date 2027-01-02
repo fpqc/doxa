@@ -348,26 +348,19 @@ fun SharedBookInfoDialog(
     onSave: (BookItem) -> Unit,
     onSaveEmbeddedMetadata: ((BookItem) -> Unit)? = null,
     onSaveDisplayName: ((String?) -> Unit)? = null,
+    onCancelEdit: () -> Unit = {},
     onRestore: (BookItem) -> Unit
 ) {
     var isEditing by remember(book.id, initiallyEditing) { mutableStateOf(initiallyEditing) }
-    var titleInput by remember(book.id, book.title) { mutableStateOf(book.title.orEmpty()) }
-    var authorInput by remember(book.id, book.author) { mutableStateOf(book.author.orEmpty()) }
-    var seriesInput by remember(book.id, book.seriesName) { mutableStateOf(book.seriesName.orEmpty()) }
-    var seriesIndexInput by remember(book.id, book.seriesIndex) {
-        mutableStateOf(book.seriesIndex?.formatMetadataNumber().orEmpty())
+    val draft = remember(book.id, isEditing) { BookInfoDraft(book, initialDisplayName) }
+    LaunchedEffect(externallySelectedCoverPath, book.id) {
+        if (!externallySelectedCoverPath.isNullOrBlank()) draft.selectedCoverPath = externallySelectedCoverPath
     }
-    var descriptionInput by remember(book.id, book.description) { mutableStateOf(book.description.orEmpty()) }
-    var displayNameInput by remember(book.id, initialDisplayName) { mutableStateOf(initialDisplayName) }
-    var tagInput by remember(book.id, book.tags) { mutableStateOf(book.tags.joinToString(", ") { it.name }) }
-    var selectedCoverPath by remember(book.id) { mutableStateOf<String?>(null) }
-    var clipboardErrorMessage by remember(book.id) { mutableStateOf<String?>(null) }
-    val copiedTextLabel = readerString("clip_label_copied_text", "Copied Text")
-    val clipboardFailureMessage = readerString("error_copy_to_clipboard", "Could not copy to clipboard")
-    LaunchedEffect(externallySelectedCoverPath) {
-        if (!externallySelectedCoverPath.isNullOrBlank()) {
-            selectedCoverPath = externallySelectedCoverPath
-        }
+    val close: () -> Unit = {
+        if (isEditing) {
+            isEditing = false
+            onCancelEdit()
+        } else onDismiss()
     }
     var showRestoreConfirmation by remember(book.id) { mutableStateOf(false) }
 
@@ -376,13 +369,7 @@ fun SharedBookInfoDialog(
     val effectiveMetadataChanges = hasMetadataChanges || displayNameChanged
 
     Dialog(
-        onDismissRequest = {
-            if (isEditing) {
-                isEditing = false
-            } else {
-                onDismiss()
-            }
-        },
+        onDismissRequest = close,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
@@ -407,13 +394,7 @@ fun SharedBookInfoDialog(
                         readerString("file_information", "Book information")
                     },
                     subtitle = displayTitle,
-                    onClose = {
-                        if (isEditing) {
-                            isEditing = false
-                        } else {
-                            onDismiss()
-                        }
-                    }
+                    onClose = close,
                 )
 
                 HorizontalDivider()
@@ -426,71 +407,14 @@ fun SharedBookInfoDialog(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     if (isEditing) {
-                        if (canEditEmbeddedMetadata) {
-                            SharedBookMetadataEditContent(
-                                titleInput = titleInput,
-                                onTitleChange = { titleInput = it },
-                                authorInput = authorInput,
-                                onAuthorChange = { authorInput = it },
-                                seriesInput = seriesInput,
-                                onSeriesChange = { seriesInput = it },
-                                seriesIndexInput = seriesIndexInput,
-                                onSeriesIndexChange = { seriesIndexInput = it },
-                                descriptionInput = descriptionInput,
-                                onDescriptionChange = { descriptionInput = it },
-                                tagInput = tagInput,
-                                onTagChange = { tagInput = it },
-                                knownTags = knownTags,
-                                selectedCoverPath = selectedCoverPath,
-                                onChooseCover = when {
-                                    onRequestCover != null -> onRequestCover
-                                    onChooseCover != null -> {
-                                        { selectedCoverPath = onChooseCover() }
-                                    }
-                                    else -> null
-                                },
-                                onClearCover = { selectedCoverPath = null },
-                                editLibraryTags = editLibraryTags,
-                                coverEditorContent = coverEditorContent,
-                            )
-                        } else if (canRenameDisplayName) {
-                            SharedBookDisplayNameEditContent(
-                                displayNameInput = displayNameInput,
-                                onDisplayNameChange = { displayNameInput = it },
-                                tagInput = tagInput,
-                                onTagChange = { tagInput = it },
-                                knownTags = knownTags,
-                                originalFileName = originalFileName,
-                                editLibraryTags = editLibraryTags,
-                            )
-                        }
+                        EditBookInfo(
+                            knownTags, canEditEmbeddedMetadata, canRenameDisplayName, onChooseCover, onRequestCover,
+                            originalFileName, editLibraryTags, coverEditorContent, draft,
+                        )
                     } else {
-                        SharedBookMetadataInfoContent(
-                            book = book,
-                            hasMetadataChanges = effectiveMetadataChanges,
-                            formattedAddedDate = formattedAddedDate,
-                            formattedModifiedDate = formattedModifiedDate,
-                            displayLocation = displayLocation,
-                            displayTitle = displayTitle,
-                            displayNameChanged = displayNameChanged,
-                            onOpenTags = onOpenTags,
-                            tagChipsContent = tagChipsContent,
-                            onCopyPath = {
-                                (displayLocation ?: book.path)
-                                    ?.takeIf { it.isNotBlank() }
-                                    ?.let {
-                                        val result = writeSharedClipboard(
-                                            label = copiedTextLabel,
-                                            text = it,
-                                        )
-                                        clipboardErrorMessage = if (result.success) {
-                                            null
-                                        } else {
-                                            clipboardFailureMessage
-                                        }
-                                    }
-                            },
-                            clipboardErrorMessage = clipboardErrorMessage,
+                        ViewBookInfo(
+                            book, formattedAddedDate, formattedModifiedDate, displayLocation, displayTitle,
+                            displayNameChanged, onOpenTags, tagChipsContent, effectiveMetadataChanges,
                         )
                     }
                 }
@@ -506,43 +430,13 @@ fun SharedBookInfoDialog(
                     } else {
                         readerString("action_rename", "Rename")
                     },
-                    onCancel = {
-                        if (isEditing) {
-                            isEditing = false
-                        } else {
-                            onDismiss()
-                        }
-                    },
+                    onCancel = close,
                     onRestore = { showRestoreConfirmation = true },
                     onSave = {
-                        val updated = if (canEditEmbeddedMetadata) {
-                            book.copy(
-                                title = titleInput.toMetadataValue()
-                                    ?: book.displayName.substringBeforeLast('.', book.displayName),
-                                author = authorInput.toMetadataValue(),
-                                seriesName = seriesInput.toMetadataValue(),
-                                seriesIndex = seriesIndexInput.toSeriesIndexOrNull(),
-                                description = descriptionInput.toMetadataValue(),
-                                originalTitle = book.originalTitle ?: book.title,
-                                originalAuthor = book.originalAuthor ?: book.author,
-                                originalSeriesName = book.originalSeriesName ?: book.seriesName,
-                                originalSeriesIndex = book.originalSeriesIndex ?: book.seriesIndex,
-                                originalDescription = book.originalDescription ?: book.description,
-                                coverImagePath = selectedCoverPath ?: book.coverImagePath,
-                                tags = if (editLibraryTags) parseTagList(tagInput, knownTags) else book.tags,
-                            )
-                        } else {
-                            book.copy(
-                                displayName = displayNameInput.toMetadataValue() ?: book.displayName,
-                                tags = if (editLibraryTags) parseTagList(tagInput, knownTags) else book.tags,
-                            )
-                        }
-                        if (canEditEmbeddedMetadata) {
-                            onSaveEmbeddedMetadata?.invoke(updated) ?: onSave(updated)
-                        } else {
-                            onSaveDisplayName?.invoke(displayNameInput.toMetadataValue()) ?: onSave(updated)
-                        }
-                        onDismiss()
+                        saveBookInfo(
+                            book, knownTags, canEditEmbeddedMetadata, editLibraryTags, onDismiss,
+                            onSave, onSaveEmbeddedMetadata, onSaveDisplayName, draft,
+                        )
                     },
                     onEdit = { isEditing = true }
                 )
@@ -551,33 +445,191 @@ fun SharedBookInfoDialog(
     }
 
     if (showRestoreConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showRestoreConfirmation = false },
-            icon = { Icon(Icons.Default.Restore, contentDescription = null) },
-            title = { Text(readerString("dialog_restore_original_metadata", "Restore original metadata?")) },
-            text = {
-                Text(
-                    "Restore the original metadata in Doxa? Your file, reading progress, tags and notes will stay unchanged."
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showRestoreConfirmation = false
-                        onRestore(book.restoredOriginalMetadata())
-                        onDismiss()
-                    }
-                ) {
-                    Text(readerString("action_restore", "Restore"))
+        RestoreBookInfo(book, onDismiss, onRestore, { showRestoreConfirmation = false })
+    }
+}
+
+@Composable
+private fun EditBookInfo(
+    knownTags: List<Tag>,
+    canEditEmbeddedMetadata: Boolean,
+    canRenameDisplayName: Boolean,
+    onChooseCover: (() -> String?)?,
+    onRequestCover: (() -> Unit)?,
+    originalFileName: String,
+    editLibraryTags: Boolean,
+    coverEditorContent: (@Composable () -> Unit)?,
+    draft: BookInfoDraft,
+) {
+    if (canEditEmbeddedMetadata) {
+        SharedBookMetadataEditContent(
+            titleInput = draft.titleInput,
+            onTitleChange = { draft.titleInput = it },
+            authorInput = draft.authorInput,
+            onAuthorChange = { draft.authorInput = it },
+            seriesInput = draft.seriesInput,
+            onSeriesChange = { draft.seriesInput = it },
+            seriesIndexInput = draft.seriesIndexInput,
+            onSeriesIndexChange = { draft.seriesIndexInput = it },
+            descriptionInput = draft.descriptionInput,
+            onDescriptionChange = { draft.descriptionInput = it },
+            tagInput = draft.tagInput,
+            onTagChange = { draft.tagInput = it },
+            knownTags = knownTags,
+            selectedCoverPath = draft.selectedCoverPath,
+            onChooseCover = when {
+                onRequestCover != null -> onRequestCover
+                onChooseCover != null -> {
+                    { draft.selectedCoverPath = onChooseCover() }
                 }
+                else -> null
             },
-            dismissButton = {
-                TextButton(onClick = { showRestoreConfirmation = false }) {
-                    Text(readerString("action_cancel", "Cancel"))
-                }
-            }
+            onClearCover = { draft.selectedCoverPath = null },
+            editLibraryTags = editLibraryTags,
+            coverEditorContent = coverEditorContent,
+        )
+    } else if (canRenameDisplayName) {
+        SharedBookDisplayNameEditContent(
+            displayNameInput = draft.displayNameInput,
+            onDisplayNameChange = { draft.displayNameInput = it },
+            tagInput = draft.tagInput,
+            onTagChange = { draft.tagInput = it },
+            knownTags = knownTags,
+            originalFileName = originalFileName,
+            editLibraryTags = editLibraryTags,
         )
     }
+}
+
+@Composable
+private fun ViewBookInfo(
+    book: BookItem,
+    formattedAddedDate: String?,
+    formattedModifiedDate: String?,
+    displayLocation: String?,
+    displayTitle: String,
+    displayNameChanged: Boolean,
+    onOpenTags: (() -> Unit)?,
+    tagChipsContent: (@Composable () -> Unit)?,
+    effectiveMetadataChanges: Boolean,
+) {
+    var clipboardErrorMessage by remember(book.id) { mutableStateOf<String?>(null) }
+    val copiedTextLabel = readerString("clip_label_copied_text", "Copied Text")
+    val clipboardFailureMessage = readerString("error_copy_to_clipboard", "Could not copy to clipboard")
+    SharedBookMetadataInfoContent(
+        book = book,
+        hasMetadataChanges = effectiveMetadataChanges,
+        formattedAddedDate = formattedAddedDate,
+        formattedModifiedDate = formattedModifiedDate,
+        displayLocation = displayLocation,
+        displayTitle = displayTitle,
+        displayNameChanged = displayNameChanged,
+        onOpenTags = onOpenTags,
+        tagChipsContent = tagChipsContent,
+        onCopyPath = {
+            (displayLocation ?: book.path)
+                ?.takeIf { it.isNotBlank() }
+                ?.let {
+                    val result = writeSharedClipboard(
+                        label = copiedTextLabel,
+                        text = it,
+                    )
+                    clipboardErrorMessage = if (result.success) {
+                        null
+                    } else {
+                        clipboardFailureMessage
+                    }
+                }
+        },
+        clipboardErrorMessage = clipboardErrorMessage,
+    )
+}
+
+private fun saveBookInfo(
+    book: BookItem,
+    knownTags: List<Tag>,
+    canEditEmbeddedMetadata: Boolean,
+    editLibraryTags: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (BookItem) -> Unit,
+    onSaveEmbeddedMetadata: ((BookItem) -> Unit)?,
+    onSaveDisplayName: ((String?) -> Unit)?,
+    draft: BookInfoDraft,
+) {
+    val updated = if (canEditEmbeddedMetadata) {
+        book.copy(
+            title = draft.titleInput.toMetadataValue()
+                ?: book.displayName.substringBeforeLast('.', book.displayName),
+            author = draft.authorInput.toMetadataValue(),
+            seriesName = draft.seriesInput.toMetadataValue(),
+            seriesIndex = draft.seriesIndexInput.toSeriesIndexOrNull(),
+            description = draft.descriptionInput.toMetadataValue(),
+            originalTitle = book.originalTitle ?: book.title,
+            originalAuthor = book.originalAuthor ?: book.author,
+            originalSeriesName = book.originalSeriesName ?: book.seriesName,
+            originalSeriesIndex = book.originalSeriesIndex ?: book.seriesIndex,
+            originalDescription = book.originalDescription ?: book.description,
+            coverImagePath = draft.selectedCoverPath ?: book.coverImagePath,
+            tags = if (editLibraryTags) parseTagList(draft.tagInput, knownTags) else book.tags,
+        )
+    } else {
+        book.copy(
+            displayName = draft.displayNameInput.toMetadataValue() ?: book.displayName,
+            tags = if (editLibraryTags) parseTagList(draft.tagInput, knownTags) else book.tags,
+        )
+    }
+    if (canEditEmbeddedMetadata) {
+        onSaveEmbeddedMetadata?.invoke(updated) ?: onSave(updated)
+    } else {
+        onSaveDisplayName?.invoke(draft.displayNameInput.toMetadataValue()) ?: onSave(updated)
+    }
+    onDismiss()
+}
+
+@Composable
+private fun RestoreBookInfo(
+    book: BookItem,
+    onDismiss: () -> Unit,
+    onRestore: (BookItem) -> Unit,
+    close: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { close() },
+        icon = { Icon(Icons.Default.Restore, contentDescription = null) },
+        title = { Text(readerString("dialog_restore_original_metadata", "Restore original metadata?")) },
+        text = {
+            Text(
+                "Restore the original metadata in Doxa? Your file, reading progress, tags and notes will stay unchanged."
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    close()
+                    onRestore(book.restoredOriginalMetadata())
+                    onDismiss()
+                }
+            ) {
+                Text(readerString("action_restore", "Restore"))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { close() }) {
+                Text(readerString("action_cancel", "Cancel"))
+            }
+        }
+    )
+}
+
+private class BookInfoDraft(book: BookItem, initialDisplayName: String) {
+    var titleInput by mutableStateOf(book.title.orEmpty())
+    var authorInput by mutableStateOf(book.author.orEmpty())
+    var seriesInput by mutableStateOf(book.seriesName.orEmpty())
+    var seriesIndexInput by mutableStateOf(book.seriesIndex?.formatMetadataNumber().orEmpty())
+    var descriptionInput by mutableStateOf(book.description.orEmpty())
+    var displayNameInput by mutableStateOf(initialDisplayName)
+    var tagInput by mutableStateOf(book.tags.joinToString(", ") { it.name })
+    var selectedCoverPath by mutableStateOf<String?>(null)
 }
 
 @Composable

@@ -343,6 +343,7 @@ fun FileInfoDialog(
         canRenameDisplayName = !canEditEmbeddedMetadata,
         canRestoreEmbeddedMetadata = canEditEmbeddedMetadata,
         externallySelectedCoverPath = selectedCoverUri?.toString(),
+        onCancelEdit = { selectedCoverUri = null; selectedCoverName = null },
         formattedAddedDate = formattedDate,
         formattedModifiedDate = lastModifiedDate,
         displayLocation = displayPath,

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.fpqc.doxa.shared.BookItem
 import io.github.fpqc.doxa.shared.FileType
@@ -49,5 +50,34 @@ class SharedBookInfoDialogTest {
         composeTestRule.onNodeWithContentDescription("Close").performClick()
 
         composeTestRule.runOnIdle { assertThat(dismissed).isTrue() }
+    }
+
+    @Test
+    fun cancelDiscardsDraftAndClearsTheHostCoverBeforeReopening() {
+        val book = BookItem(
+            id = "edit", path = "/Books/example.epub", type = FileType.EPUB,
+            displayName = "example.epub", timestamp = 1L, title = "Original title",
+        )
+        var cancelled = 0
+        composeTestRule.setContent {
+            MaterialTheme {
+                SharedBookInfoDialog(
+                    book = book,
+                    initiallyEditing = true,
+                    displayTitle = "Editing example",
+                    canEditEmbeddedMetadata = true,
+                    onDismiss = { error("Cancel should return to book information") },
+                    onSave = { error("Cancelled draft must not be saved") },
+                    onCancelEdit = { cancelled++ },
+                    onRestore = {},
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Original title").performTextReplacement("Discard me")
+        composeTestRule.onNodeWithText("Cancel").performClick()
+        composeTestRule.onNodeWithText("Edit").performClick()
+        composeTestRule.onNodeWithText("Discard me").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Original title").assertExists()
+        composeTestRule.runOnIdle { assertThat(cancelled).isEqualTo(1) }
     }
 }
