@@ -25,6 +25,34 @@ class SharedMobileAudiobooksSectionTest {
     @get:Rule val composeTestRule = createComposeRule()
 
     @Test
+    fun continueFollowsConnectionWithoutHidingAnotherSourceWithTheSameId() {
+        val connected = androidx.compose.runtime.mutableStateOf(true)
+        val audio = SharedAudiobook(
+            bookId = "same", filePath = "/books/story.m4b", format = "M4B",
+            title = "Recording", durationMs = 60_000, positionMs = 0L, addedAt = 1, lastListenedAt = 0L,
+        )
+        val book = BookItem(id = "same", path = null, type = FileType.EPUB, displayName = "Book.epub", timestamp = 1L)
+        composeTestRule.setContent {
+            MaterialTheme {
+                SharedMobileAudiobooksSection(
+                    audiobooks = listOf(audio),
+                    playback = SharedAudiobookPlaybackState(),
+                    ttsItems = listOf(SharedTtsListenItem(book, null)),
+                    ttsPlayback = SharedBookTtsListenState(bookId = "same", connected = connected.value),
+                    onPlayAudiobook = {},
+                    onOpenTtsPlayer = { _, _ -> },
+                    onAddAudiobook = {},
+                )
+            }
+        }
+        composeTestRule.onAllNodesWithTag("TtsContinue").assertCountEquals(1)
+        composeTestRule.onAllNodesWithTag("ListenLibraryRow-same").assertCountEquals(1)
+        composeTestRule.runOnIdle { connected.value = false }
+        composeTestRule.onAllNodesWithTag("TtsContinue").assertCountEquals(0)
+        composeTestRule.onAllNodesWithTag("ListenLibraryRow-same").assertCountEquals(2)
+    }
+
+    @Test
     fun activeContinueItemIsNotDuplicatedInRegularList() {
         val audiobook = SharedAudiobook(
             bookId = "active",
