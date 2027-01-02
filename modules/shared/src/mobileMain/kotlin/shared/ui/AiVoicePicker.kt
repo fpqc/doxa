@@ -43,6 +43,65 @@ internal fun AiVoicePicker(
     fishLanguageSelection: String? = null,
     onFishLanguageSelectionChange: ((String) -> Unit)? = null,
 ) {
+    GeminiVoicePicker(currentSettings, updateSettings)
+    if (currentSettings.ttsProvider == "fish") {
+        var internalFishLanguage by remember { mutableStateOf<String?>(null) }
+        // Language filter + favorites mirror the native TTS voice
+        // tabs. Voices without language info are hidden under a
+        // specific language filter.
+        val fishFilterLanguages = remember(fishVoices, strings.favoritesLabel, strings.allLanguagesLabel) {
+            fishLanguageChoices(fishVoices, strings.favoritesLabel, strings.allLanguagesLabel)
+        }
+        val effectiveFishLanguage =
+            (fishLanguageSelection ?: internalFishLanguage).takeIf { it in fishFilterLanguages }
+                ?: strings.allLanguagesLabel
+        val showingFishFavorites = effectiveFishLanguage == strings.favoritesLabel
+        val visibleFishVoices = remember(fishVoices, strings.allLanguagesLabel, effectiveFishLanguage, showingFishFavorites, favoriteFishVoiceIds) {
+            val base = when {
+                showingFishFavorites || effectiveFishLanguage == strings.allLanguagesLabel -> fishVoices
+                else -> fishVoices.filter { effectiveFishLanguage in it.languages }
+            }
+            if (showingFishFavorites) {
+                base.filter { it.referenceId in favoriteFishVoiceIds }
+            } else base
+        }
+        FishLanguageFilter(strings, onToggleFavoriteFishVoice, onFishLanguageSelectionChange, fishFilterLanguages, effectiveFishLanguage, { internalFishLanguage = it })
+        if (fishVoicesLoading) {
+            Text(
+                "Loading voices…",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (visibleFishVoices.isNotEmpty()) {
+            FishVoiceMenu(currentSettings, strings, updateSettings, fishVoices, favoriteFishVoiceIds, onToggleFavoriteFishVoice, visibleFishVoices)
+        } else if (!fishVoicesLoading) {
+            Text(
+                when {
+                    fishVoices.isEmpty() -> strings.noFishVoicesFound
+                    showingFishFavorites -> strings.noFavoriteVoices
+                    else -> strings.noVoicesForLanguage(effectiveFishLanguage)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        OutlinedTextField(
+            value = currentSettings.ttsSpeakerId,
+            onValueChange = { updateSettings(currentSettings.copy(ttsSpeakerId = it)) },
+            label = { Text("Voice reference ID (advanced)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GeminiVoicePicker(
+    currentSettings: ReaderAiByokSettings,
+    updateSettings: (ReaderAiByokSettings) -> Unit,
+) {
     var ttsVoiceMenuExpanded by remember { mutableStateOf(false) }
     if (currentSettings.ttsProvider == "gemini") {
         SharedExposedDropdownMenuField(
@@ -81,150 +140,127 @@ internal fun AiVoicePicker(
             }
         }
     }
-    if (currentSettings.ttsProvider == "fish") {
-        var fishVoiceMenuExpanded by remember { mutableStateOf(false) }
-        var fishLanguageMenuExpanded by remember { mutableStateOf(false) }
-        var internalFishLanguage by remember { mutableStateOf<String?>(null) }
-        // Language filter + favorites mirror the native TTS voice
-        // tabs. Voices without language info are hidden under a
-        // specific language filter.
-        val fishFilterLanguages = remember(fishVoices, strings.favoritesLabel, strings.allLanguagesLabel) {
-            fishLanguageChoices(fishVoices, strings.favoritesLabel, strings.allLanguagesLabel)
-        }
-        val effectiveFishLanguage =
-            (fishLanguageSelection ?: internalFishLanguage).takeIf { it in fishFilterLanguages }
-                ?: strings.allLanguagesLabel
-        val showingFishFavorites = effectiveFishLanguage == strings.favoritesLabel
-        val visibleFishVoices = remember(fishVoices, strings.allLanguagesLabel, effectiveFishLanguage, showingFishFavorites, favoriteFishVoiceIds) {
-            val base = when {
-                showingFishFavorites || effectiveFishLanguage == strings.allLanguagesLabel -> fishVoices
-                else -> fishVoices.filter { effectiveFishLanguage in it.languages }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FishLanguageFilter(
+    strings: SharedAiSettingsStrings,
+    onToggleFavoriteFishVoice: ((String) -> Unit)?,
+    onFishLanguageSelectionChange: ((String) -> Unit)?,
+    fishFilterLanguages: List<String>,
+    effectiveFishLanguage: String,
+    onLocalChange: (String) -> Unit,
+) {
+    var fishLanguageMenuExpanded by remember { mutableStateOf(false) }
+    if (fishFilterLanguages.size > 2 || onToggleFavoriteFishVoice != null) {
+        SharedExposedDropdownMenuField(
+            expanded = fishLanguageMenuExpanded,
+            onExpandedChange = { fishLanguageMenuExpanded = it },
+            modifier = Modifier.fillMaxWidth(),
+            field = {
+                OutlinedTextField(
+                    value = effectiveFishLanguage,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(strings.languageFilterLabel) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = fishLanguageMenuExpanded) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+        ) {
+            fishFilterLanguages.forEach { lang ->
+                DropdownMenuItem(
+                    text = { Text(lang) },
+                    leadingIcon = if (lang == strings.favoritesLabel) {
+                        {
+                            Icon(
+                                Icons.Default.Star,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    } else null,
+                    trailingIcon = if (lang == effectiveFishLanguage) {
+                        { Icon(Icons.Default.Check, contentDescription = null) }
+                    } else null,
+                    onClick = {
+                        onLocalChange(lang)
+                        onFishLanguageSelectionChange?.invoke(lang)
+                        fishLanguageMenuExpanded = false
+                    },
+                )
             }
-            if (showingFishFavorites) {
-                base.filter { it.referenceId in favoriteFishVoiceIds }
-            } else base
         }
-        if (fishFilterLanguages.size > 2 || onToggleFavoriteFishVoice != null) {
-            SharedExposedDropdownMenuField(
-                expanded = fishLanguageMenuExpanded,
-                onExpandedChange = { fishLanguageMenuExpanded = it },
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FishVoiceMenu(
+    currentSettings: ReaderAiByokSettings,
+    strings: SharedAiSettingsStrings,
+    updateSettings: (ReaderAiByokSettings) -> Unit,
+    fishVoices: List<ReaderFishVoice>,
+    favoriteFishVoiceIds: Set<String>,
+    onToggleFavoriteFishVoice: ((String) -> Unit)?,
+    visibleFishVoices: List<ReaderFishVoice>,
+) {
+    var fishVoiceMenuExpanded by remember { mutableStateOf(false) }
+    SharedExposedDropdownMenuField(
+        expanded = fishVoiceMenuExpanded,
+        onExpandedChange = { fishVoiceMenuExpanded = it },
+        modifier = Modifier.fillMaxWidth(),
+        field = {
+            val selectedFishVoice = fishVoices.firstOrNull {
+                it.referenceId == currentSettings.ttsSpeakerId || it.id == currentSettings.ttsSpeakerId
+            }
+            OutlinedTextField(
+                value = selectedFishVoice?.let { "${it.title} · ${it.description}".trimEnd(' ', '·') }
+                    ?: currentSettings.ttsSpeakerId.ifBlank { "Select a voice" },
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Voice") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = fishVoiceMenuExpanded) },
                 modifier = Modifier.fillMaxWidth(),
-                field = {
-                    OutlinedTextField(
-                        value = effectiveFishLanguage,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(strings.languageFilterLabel) },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = fishLanguageMenuExpanded) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                },
-            ) {
-                fishFilterLanguages.forEach { lang ->
-                    DropdownMenuItem(
-                        text = { Text(lang) },
-                        leadingIcon = if (lang == strings.favoritesLabel) {
-                            {
+            )
+        },
+    ) {
+            visibleFishVoices.forEach { voice ->
+                val isFavorite = voice.referenceId in favoriteFishVoiceIds
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(voice.title)
+                            if (voice.description.isNotBlank()) {
+                                Text(voice.description, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    },
+                    leadingIcon = if (onToggleFavoriteFishVoice != null) {
+                        {
+                            IconButton(onClick = { onToggleFavoriteFishVoice.invoke(voice.referenceId) }) {
                                 Icon(
                                     Icons.Default.Star,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    contentDescription = if (isFavorite) {
+                                        strings.removeFavoriteDescription
+                                    } else {
+                                        strings.addFavoriteDescription
+                                    },
+                                    tint = if (isFavorite) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                        } else null,
-                        trailingIcon = if (lang == effectiveFishLanguage) {
-                            { Icon(Icons.Default.Check, contentDescription = null) }
-                        } else null,
-                        onClick = {
-                            internalFishLanguage = lang
-                            onFishLanguageSelectionChange?.invoke(lang)
-                            fishLanguageMenuExpanded = false
-                        },
-                    )
-                }
+                        }
+                    } else null,
+                    onClick = {
+                        updateSettings(currentSettings.copy(ttsSpeakerId = voice.referenceId))
+                        fishVoiceMenuExpanded = false
+                    },
+                    trailingIcon = if (voice.referenceId == currentSettings.ttsSpeakerId || voice.id == currentSettings.ttsSpeakerId) {
+                        { Icon(Icons.Default.Check, contentDescription = null) }
+                    } else null,
+                )
             }
         }
-        if (fishVoicesLoading) {
-            Text(
-                "Loading voices…",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (visibleFishVoices.isNotEmpty()) {
-            SharedExposedDropdownMenuField(
-                expanded = fishVoiceMenuExpanded,
-                onExpandedChange = { fishVoiceMenuExpanded = it },
-                modifier = Modifier.fillMaxWidth(),
-                field = {
-                    val selectedFishVoice = fishVoices.firstOrNull {
-                        it.referenceId == currentSettings.ttsSpeakerId || it.id == currentSettings.ttsSpeakerId
-                    }
-                    OutlinedTextField(
-                        value = selectedFishVoice?.let { "${it.title} · ${it.description}".trimEnd(' ', '·') }
-                            ?: currentSettings.ttsSpeakerId.ifBlank { "Select a voice" },
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Voice") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = fishVoiceMenuExpanded) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                },
-            ) {
-                    visibleFishVoices.forEach { voice ->
-                        val isFavorite = voice.referenceId in favoriteFishVoiceIds
-                        DropdownMenuItem(
-                            text = {
-                                Column {
-                                    Text(voice.title)
-                                    if (voice.description.isNotBlank()) {
-                                        Text(voice.description, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                }
-                            },
-                            leadingIcon = if (onToggleFavoriteFishVoice != null) {
-                                {
-                                    IconButton(onClick = { onToggleFavoriteFishVoice.invoke(voice.referenceId) }) {
-                                        Icon(
-                                            Icons.Default.Star,
-                                            contentDescription = if (isFavorite) {
-                                                strings.removeFavoriteDescription
-                                            } else {
-                                                strings.addFavoriteDescription
-                                            },
-                                            tint = if (isFavorite) MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            } else null,
-                            onClick = {
-                                updateSettings(currentSettings.copy(ttsSpeakerId = voice.referenceId))
-                                fishVoiceMenuExpanded = false
-                            },
-                            trailingIcon = if (voice.referenceId == currentSettings.ttsSpeakerId || voice.id == currentSettings.ttsSpeakerId) {
-                                { Icon(Icons.Default.Check, contentDescription = null) }
-                            } else null,
-                        )
-                    }
-                }
-        } else if (!fishVoicesLoading) {
-            Text(
-                when {
-                    fishVoices.isEmpty() -> strings.noFishVoicesFound
-                    showingFishFavorites -> strings.noFavoriteVoices
-                    else -> strings.noVoicesForLanguage(effectiveFishLanguage)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        OutlinedTextField(
-            value = currentSettings.ttsSpeakerId,
-            onValueChange = { updateSettings(currentSettings.copy(ttsSpeakerId = it)) },
-            label = { Text("Voice reference ID (advanced)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
 }
