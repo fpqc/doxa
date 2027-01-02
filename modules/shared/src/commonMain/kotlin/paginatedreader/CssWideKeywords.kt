@@ -27,277 +27,293 @@ fun CssStyle.resolveCssWideKeywords(parent: CssStyle): CssStyle {
     cascadeDeclarations.forEach { (property, keyword) ->
         if (keyword == null) return@forEach
         val fromParent = keyword.resolvesToParent(property in CssWideKeywords.inheritedProperties)
-        resolved = when (property) {
-            "quotes" -> resolved.copy(quotes = if (fromParent) parent.quotes else CssQuotationPairs.auto)
-            "color" -> resolved.copy(
-                spanStyle = resolved.spanStyle.copy(
-                    color = if (fromParent) parent.spanStyle.color else Color.Unspecified
-                )
-            )
-            "background-color" -> resolved.withBackgroundColor(
-                if (fromParent) parent.blockStyle.backgroundColor else Color.Unspecified
-            )
-            "background" -> resolved.withBackgroundColor(
-                if (fromParent) parent.blockStyle.backgroundColor else Color.Unspecified
-            ).let { withColor ->
-                withColor.withBlockStyle(
-                    withColor.blockStyle.copy(
-                        backgroundImage = if (fromParent) parent.blockStyle.backgroundImage else null
-                    )
-                )
-            }
-            "background-image" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    backgroundImage = if (fromParent) parent.blockStyle.backgroundImage else null
-                )
-            )
-            "font-family" -> resolved.copy(
-                fontFamilies = if (fromParent) parent.fontFamilies else emptyList()
-            )
-            "font-size" -> resolved.copy(
-                fontSize = if (fromParent) parent.fontSize else 16.sp
-            )
-            "font-weight" -> resolved.copy(
-                spanStyle = resolved.spanStyle.copy(
-                    fontWeight = if (fromParent) parent.spanStyle.fontWeight else FontWeight.Normal
-                )
-            )
-            "font-style" -> resolved.copy(
-                spanStyle = resolved.spanStyle.copy(
-                    fontStyle = if (fromParent) parent.spanStyle.fontStyle else FontStyle.Normal
-                )
-            )
-            "font-variant" -> resolved.copy(
-                spanStyle = resolved.spanStyle.copy(
-                    fontFeatureSettings = if (fromParent) parent.spanStyle.fontFeatureSettings else null
-                )
-            )
-            "line-height" -> resolved.copy(
-                paragraphStyle = resolved.paragraphStyle.copy(
-                    lineHeight = if (fromParent) parent.paragraphStyle.lineHeight else TextUnit.Unspecified
-                )
-            )
-            "letter-spacing" -> resolved.copy(
-                spanStyle = resolved.spanStyle.copy(
-                    letterSpacing = if (fromParent) parent.spanStyle.letterSpacing else TextUnit.Unspecified
-                )
-            )
-            "word-spacing" -> resolved.copy(
-                wordSpacing = if (fromParent) parent.wordSpacing else TextUnit.Unspecified
-            )
-            "text-align" -> resolved.copy(
-                paragraphStyle = resolved.paragraphStyle.copy(
-                    textAlign = if (fromParent) parent.paragraphStyle.textAlign else TextAlign.Start
-                )
-            )
-            "text-indent" -> resolved.copy(
-                paragraphStyle = resolved.paragraphStyle.copy(
-                    textIndent = if (fromParent) parent.paragraphStyle.textIndent else null
-                )
-            )
-            "text-decoration" -> resolved.copy(
-                spanStyle = resolved.spanStyle.copy(
-                    textDecoration = if (fromParent) parent.spanStyle.textDecoration else null
-                )
-            )
-            "text-transform" -> resolved.copy(
-                textTransform = if (fromParent) parent.textTransform else "none"
-            )
-            "white-space" -> resolved.copy(
-                whiteSpace = if (fromParent) parent.whiteSpace else "normal"
-            )
-            "hyphens" -> resolved.copy(
-                hyphens = if (fromParent) parent.hyphens else "manual"
-            )
-            "visibility" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    visibility = if (fromParent) parent.blockStyle.visibility else "visible"
-                )
-            )
-            // `display` is stored on both the style and its block style.
-            "display" -> resolved.copy(
-                display = if (fromParent) parent.display else null
-            ).withBlockStyle(
-                resolved.blockStyle.copy(
-                    display = if (fromParent) parent.blockStyle.display else null
-                )
-            )
-            "writing-mode" -> resolved.copy(
-                writingMode = if (fromParent) parent.writingMode else "horizontal-tb"
-            )
-            "list-style-type" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    listStyleType = if (fromParent) parent.blockStyle.listStyleType else null
-                )
-            )
-            "list-style-image" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    listStyleImage = if (fromParent) parent.blockStyle.listStyleImage else null
-                )
-            )
-            "list-style" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    listStyleType = if (fromParent) parent.blockStyle.listStyleType else null,
-                    listStyleImage = if (fromParent) parent.blockStyle.listStyleImage else null
-                )
-            )
-            "margin" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    margin = if (fromParent) parent.blockStyle.margin else BoxBorders(),
-                    explicitZero = if (fromParent) {
-                        resolved.blockStyle.explicitZero
-                    } else {
-                        resolved.blockStyle.explicitZero or CssWideKeywords.allMarginResetBits
-                    }
-                )
-            )
-            "margin-top", "margin-right", "margin-bottom", "margin-left" ->
-                resolved.withBlockStyle(
-                    resolved.blockStyle.copyWithMarginSide(
-                        property.removePrefix("margin-"),
-                        if (fromParent) parent.blockStyle.margin else BoxBorders()
-                    )
-                )
-            "padding" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    padding = if (fromParent) parent.blockStyle.padding else BoxBorders(),
-                    explicitZero = if (fromParent) {
-                        resolved.blockStyle.explicitZero
-                    } else {
-                        resolved.blockStyle.explicitZero or CssWideKeywords.allPaddingResetBits
-                    }
-                )
-            )
-            "padding-top", "padding-right", "padding-bottom", "padding-left" ->
-                resolved.withBlockStyle(
-                    resolved.blockStyle.copyWithPaddingSide(
-                        property.removePrefix("padding-"),
-                        if (fromParent) parent.blockStyle.padding else BoxBorders()
-                    )
-                )
-            "border" -> resolved.withBlockStyle(
-                resolved.blockStyle.copyBordersFrom(if (fromParent) parent.blockStyle else null)
-            )
-            "border-top" -> resolved.withBlockStyle(
-                resolved.blockStyle.copyBorderSidesFrom(
-                    if (fromParent) parent.blockStyle else null,
-                    top = true
-                )
-            )
-            "border-right" -> resolved.withBlockStyle(
-                resolved.blockStyle.copyBorderSidesFrom(
-                    if (fromParent) parent.blockStyle else null,
-                    right = true
-                )
-            )
-            "border-bottom" -> resolved.withBlockStyle(
-                resolved.blockStyle.copyBorderSidesFrom(
-                    if (fromParent) parent.blockStyle else null,
-                    bottom = true
-                )
-            )
-            "border-left" -> resolved.withBlockStyle(
-                resolved.blockStyle.copyBorderSidesFrom(
-                    if (fromParent) parent.blockStyle else null,
-                    left = true
-                )
-            )
-            "border-radius" -> resolved.withBlockStyle(
-                resolved.blockStyle.copyBorderRadiusFrom(if (fromParent) parent.blockStyle else null)
-            )
-            "border-top-left-radius" -> resolved.withBlockStyle(
-                resolved.blockStyle.copyBorderRadiusSideFrom(
-                    if (fromParent) parent.blockStyle else null,
-                    topLeft = true
-                )
-            )
-            "border-top-right-radius" -> resolved.withBlockStyle(
-                resolved.blockStyle.copyBorderRadiusSideFrom(
-                    if (fromParent) parent.blockStyle else null,
-                    topRight = true
-                )
-            )
-            "border-bottom-right-radius" -> resolved.withBlockStyle(
-                resolved.blockStyle.copyBorderRadiusSideFrom(
-                    if (fromParent) parent.blockStyle else null,
-                    bottomRight = true
-                )
-            )
-            "border-bottom-left-radius" -> resolved.withBlockStyle(
-                resolved.blockStyle.copyBorderRadiusSideFrom(
-                    if (fromParent) parent.blockStyle else null,
-                    bottomLeft = true
-                )
-            )
-            "border-collapse" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    borderCollapse = if (fromParent) parent.blockStyle.borderCollapse else "separate"
-                )
-            )
-            "border-spacing" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    borderSpacing = if (fromParent) parent.blockStyle.borderSpacing else 0.dp
-                )
-            )
-            "width", "max-width", "min-width", "height", "max-height", "min-height" ->
-                resolved.withBlockStyle(
-                    resolved.blockStyle.copySizedPropertyFrom(
-                        property,
-                        if (fromParent) parent.blockStyle else null
-                    )
-                )
-            "float" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(float = if (fromParent) parent.blockStyle.float else "none")
-            )
-            "clear" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(clear = if (fromParent) parent.blockStyle.clear else "none")
-            )
-            "position" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(position = if (fromParent) parent.blockStyle.position else "static")
-            )
-            "overflow" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(overflow = if (fromParent) parent.blockStyle.overflow else "visible")
-            )
-            "flex-direction" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    flexDirection = if (fromParent) parent.blockStyle.flexDirection else "row"
-                )
-            )
-            "justify-content" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    justifyContent = if (fromParent) parent.blockStyle.justifyContent else "normal"
-                )
-            )
-            "align-items" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    alignItems = if (fromParent) parent.blockStyle.alignItems else "normal"
-                )
-            )
-            "align-self" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    alignSelf = if (fromParent) parent.blockStyle.alignSelf else "auto"
-                )
-            )
-            "gap" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    gap = if (fromParent) parent.blockStyle.gap else 0.dp
-                )
-            )
-            "row-gap" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    rowGap = if (fromParent) parent.blockStyle.rowGap else 0.dp
-                )
-            )
-            "column-gap" -> resolved.withBlockStyle(
-                resolved.blockStyle.copy(
-                    columnGap = if (fromParent) parent.blockStyle.columnGap else 0.dp
-                )
-            )
-            else -> resolved
-        }
+        resolved = resolved.resolveTextKeyword(property, parent, fromParent)
+            ?: resolved.resolveBoxKeyword(property, parent, fromParent)
+            ?: resolved.resolveLayoutKeyword(property, parent, fromParent)
+            ?: resolved
     }
     return resolved
 }
+
+private fun CssStyle.resolveTextKeyword(property: String, parent: CssStyle, fromParent: Boolean): CssStyle? =
+    when (property) {
+        "quotes" -> this.copy(quotes = if (fromParent) parent.quotes else CssQuotationPairs.auto)
+        "color" -> this.copy(
+            spanStyle = this.spanStyle.copy(
+                color = if (fromParent) parent.spanStyle.color else Color.Unspecified
+            )
+        )
+        "background-color" -> this.withBackgroundColor(
+            if (fromParent) parent.blockStyle.backgroundColor else Color.Unspecified
+        )
+        "background" -> this.withBackgroundColor(
+            if (fromParent) parent.blockStyle.backgroundColor else Color.Unspecified
+        ).let { withColor ->
+            withColor.withBlockStyle(
+                withColor.blockStyle.copy(
+                    backgroundImage = if (fromParent) parent.blockStyle.backgroundImage else null
+                )
+            )
+        }
+        "background-image" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                backgroundImage = if (fromParent) parent.blockStyle.backgroundImage else null
+            )
+        )
+        "font-family" -> this.copy(
+            fontFamilies = if (fromParent) parent.fontFamilies else emptyList()
+        )
+        "font-size" -> this.copy(
+            fontSize = if (fromParent) parent.fontSize else 16.sp
+        )
+        "font-weight" -> this.copy(
+            spanStyle = this.spanStyle.copy(
+                fontWeight = if (fromParent) parent.spanStyle.fontWeight else FontWeight.Normal
+            )
+        )
+        "font-style" -> this.copy(
+            spanStyle = this.spanStyle.copy(
+                fontStyle = if (fromParent) parent.spanStyle.fontStyle else FontStyle.Normal
+            )
+        )
+        "font-variant" -> this.copy(
+            spanStyle = this.spanStyle.copy(
+                fontFeatureSettings = if (fromParent) parent.spanStyle.fontFeatureSettings else null
+            )
+        )
+        "line-height" -> this.copy(
+            paragraphStyle = this.paragraphStyle.copy(
+                lineHeight = if (fromParent) parent.paragraphStyle.lineHeight else TextUnit.Unspecified
+            )
+        )
+        "letter-spacing" -> this.copy(
+            spanStyle = this.spanStyle.copy(
+                letterSpacing = if (fromParent) parent.spanStyle.letterSpacing else TextUnit.Unspecified
+            )
+        )
+        "word-spacing" -> this.copy(
+            wordSpacing = if (fromParent) parent.wordSpacing else TextUnit.Unspecified
+        )
+        "text-align" -> this.copy(
+            paragraphStyle = this.paragraphStyle.copy(
+                textAlign = if (fromParent) parent.paragraphStyle.textAlign else TextAlign.Start
+            )
+        )
+        "text-indent" -> this.copy(
+            paragraphStyle = this.paragraphStyle.copy(
+                textIndent = if (fromParent) parent.paragraphStyle.textIndent else null
+            )
+        )
+        "text-decoration" -> this.copy(
+            spanStyle = this.spanStyle.copy(
+                textDecoration = if (fromParent) parent.spanStyle.textDecoration else null
+            )
+        )
+        "text-transform" -> this.copy(
+            textTransform = if (fromParent) parent.textTransform else "none"
+        )
+        "white-space" -> this.copy(
+            whiteSpace = if (fromParent) parent.whiteSpace else "normal"
+        )
+        "hyphens" -> this.copy(
+            hyphens = if (fromParent) parent.hyphens else "manual"
+        )
+        "visibility" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                visibility = if (fromParent) parent.blockStyle.visibility else "visible"
+            )
+        )
+        // `display` is stored on both the style and its block style.
+        "display" -> this.copy(
+            display = if (fromParent) parent.display else null
+        ).withBlockStyle(
+            this.blockStyle.copy(
+                display = if (fromParent) parent.blockStyle.display else null
+            )
+        )
+        "writing-mode" -> this.copy(
+            writingMode = if (fromParent) parent.writingMode else "horizontal-tb"
+        )
+        "list-style-type" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                listStyleType = if (fromParent) parent.blockStyle.listStyleType else null
+            )
+        )
+        "list-style-image" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                listStyleImage = if (fromParent) parent.blockStyle.listStyleImage else null
+            )
+        )
+        "list-style" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                listStyleType = if (fromParent) parent.blockStyle.listStyleType else null,
+                listStyleImage = if (fromParent) parent.blockStyle.listStyleImage else null
+            )
+        )
+        else -> null
+    }
+
+private fun CssStyle.resolveBoxKeyword(property: String, parent: CssStyle, fromParent: Boolean): CssStyle? =
+    when (property) {
+        "margin" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                margin = if (fromParent) parent.blockStyle.margin else BoxBorders(),
+                explicitZero = if (fromParent) {
+                    this.blockStyle.explicitZero
+                } else {
+                    this.blockStyle.explicitZero or CssWideKeywords.allMarginResetBits
+                }
+            )
+        )
+        "margin-top", "margin-right", "margin-bottom", "margin-left" ->
+            this.withBlockStyle(
+                this.blockStyle.copyWithMarginSide(
+                    property.removePrefix("margin-"),
+                    if (fromParent) parent.blockStyle.margin else BoxBorders()
+                )
+            )
+        "padding" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                padding = if (fromParent) parent.blockStyle.padding else BoxBorders(),
+                explicitZero = if (fromParent) {
+                    this.blockStyle.explicitZero
+                } else {
+                    this.blockStyle.explicitZero or CssWideKeywords.allPaddingResetBits
+                }
+            )
+        )
+        "padding-top", "padding-right", "padding-bottom", "padding-left" ->
+            this.withBlockStyle(
+                this.blockStyle.copyWithPaddingSide(
+                    property.removePrefix("padding-"),
+                    if (fromParent) parent.blockStyle.padding else BoxBorders()
+                )
+            )
+        "border" -> this.withBlockStyle(
+            this.blockStyle.copyBordersFrom(if (fromParent) parent.blockStyle else null)
+        )
+        "border-top" -> this.withBlockStyle(
+            this.blockStyle.copyBorderSidesFrom(
+                if (fromParent) parent.blockStyle else null,
+                top = true
+            )
+        )
+        "border-right" -> this.withBlockStyle(
+            this.blockStyle.copyBorderSidesFrom(
+                if (fromParent) parent.blockStyle else null,
+                right = true
+            )
+        )
+        "border-bottom" -> this.withBlockStyle(
+            this.blockStyle.copyBorderSidesFrom(
+                if (fromParent) parent.blockStyle else null,
+                bottom = true
+            )
+        )
+        "border-left" -> this.withBlockStyle(
+            this.blockStyle.copyBorderSidesFrom(
+                if (fromParent) parent.blockStyle else null,
+                left = true
+            )
+        )
+        "border-radius" -> this.withBlockStyle(
+            this.blockStyle.copyBorderRadiusFrom(if (fromParent) parent.blockStyle else null)
+        )
+        "border-top-left-radius" -> this.withBlockStyle(
+            this.blockStyle.copyBorderRadiusSideFrom(
+                if (fromParent) parent.blockStyle else null,
+                topLeft = true
+            )
+        )
+        "border-top-right-radius" -> this.withBlockStyle(
+            this.blockStyle.copyBorderRadiusSideFrom(
+                if (fromParent) parent.blockStyle else null,
+                topRight = true
+            )
+        )
+        "border-bottom-right-radius" -> this.withBlockStyle(
+            this.blockStyle.copyBorderRadiusSideFrom(
+                if (fromParent) parent.blockStyle else null,
+                bottomRight = true
+            )
+        )
+        "border-bottom-left-radius" -> this.withBlockStyle(
+            this.blockStyle.copyBorderRadiusSideFrom(
+                if (fromParent) parent.blockStyle else null,
+                bottomLeft = true
+            )
+        )
+        "border-collapse" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                borderCollapse = if (fromParent) parent.blockStyle.borderCollapse else "separate"
+            )
+        )
+        "border-spacing" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                borderSpacing = if (fromParent) parent.blockStyle.borderSpacing else 0.dp
+            )
+        )
+        else -> null
+    }
+
+private fun CssStyle.resolveLayoutKeyword(property: String, parent: CssStyle, fromParent: Boolean): CssStyle? =
+    when (property) {
+        "width", "max-width", "min-width", "height", "max-height", "min-height" ->
+            this.withBlockStyle(
+                this.blockStyle.copySizedPropertyFrom(
+                    property,
+                    if (fromParent) parent.blockStyle else null
+                )
+            )
+        "float" -> this.withBlockStyle(
+            this.blockStyle.copy(float = if (fromParent) parent.blockStyle.float else "none")
+        )
+        "clear" -> this.withBlockStyle(
+            this.blockStyle.copy(clear = if (fromParent) parent.blockStyle.clear else "none")
+        )
+        "position" -> this.withBlockStyle(
+            this.blockStyle.copy(position = if (fromParent) parent.blockStyle.position else "static")
+        )
+        "overflow" -> this.withBlockStyle(
+            this.blockStyle.copy(overflow = if (fromParent) parent.blockStyle.overflow else "visible")
+        )
+        "flex-direction" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                flexDirection = if (fromParent) parent.blockStyle.flexDirection else "row"
+            )
+        )
+        "justify-content" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                justifyContent = if (fromParent) parent.blockStyle.justifyContent else "normal"
+            )
+        )
+        "align-items" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                alignItems = if (fromParent) parent.blockStyle.alignItems else "normal"
+            )
+        )
+        "align-self" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                alignSelf = if (fromParent) parent.blockStyle.alignSelf else "auto"
+            )
+        )
+        "gap" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                gap = if (fromParent) parent.blockStyle.gap else 0.dp
+            )
+        )
+        "row-gap" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                rowGap = if (fromParent) parent.blockStyle.rowGap else 0.dp
+            )
+        )
+        "column-gap" -> this.withBlockStyle(
+            this.blockStyle.copy(
+                columnGap = if (fromParent) parent.blockStyle.columnGap else 0.dp
+            )
+        )
+        else -> null
+    }
 
 /** Property names whose keywords [resolveCssWideKeywords] understands. */
 object CssWideKeywords {
