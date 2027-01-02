@@ -246,7 +246,6 @@ import io.github.fpqc.doxa.pdf.data.VirtualPage
 import io.github.fpqc.doxa.readerSliderBookmarkPosition
 import io.github.fpqc.doxa.readerSliderChromeColors
 import io.github.fpqc.doxa.readerSliderStepPage
-import io.github.fpqc.doxa.readerSliderToggleState
 import io.github.fpqc.doxa.rememberSearchState
 import io.github.fpqc.doxa.saveReaderBrightnessSettings
 import io.github.fpqc.doxa.saveTtsReplacementPreferences
@@ -5348,7 +5347,8 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewer
     )
     PdfViewerChromeMusicianAndIndicators(surfaceState, topInset)
     PdfViewerChromeNavigation(surfaceState, topInset)
-    PdfViewerChromeBottomAndEditing(surfaceState)
+    PdfBottomNavigation(surfaceState)
+    if (editing) PdfAnnotationEditingDock(surfaceState)
     PdfSpeechReturn(surfaceState)
     PdfZoomIndicator(surfaceState)
     PdfTextDockLayer(surfaceState)
@@ -5979,173 +5979,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfSearch
             isPrevEnabled = isPrevEnabled,
             isNextEnabled = isNextEnabled
         )
-    }
-}
-
-@Composable
-@androidx.compose.runtime.NonSkippableComposable
-private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfViewerChromeBottomAndEditing(
-    surfaceState: PdfViewerSurfaceState,
-) {
-    val density = surfaceState.density.value
-    val searchState = surfaceState.searchState
-    val ownsPaneGlobals = surfaceState.ownsPaneGlobals
-    val isTtsPlayingOrLoading = surfaceState.speech.playingOrLoading
-    val context = surfaceState.context
-    var isPageSliderVisible by surfaceState.isPageSliderVisible
-    val coroutineScope = surfaceState.coroutineScope
-    var isEditMode by surfaceState.isEditMode
-    val isTtsSessionActive = surfaceState.speech.sessionActive
-    val hiddenTools = surfaceState.hiddenTools
-    val toolOrder = surfaceState.toolOrder
-    val bottomTools = surfaceState.bottomTools
-    val isSplitPane = surfaceState.isSplitPane
-    val onOpenSplit = surfaceState.onOpenSplit
-    val viewModel = surfaceState.viewModel
-    val isComicFile = surfaceState.isComicFile
-    var isScrollLocked by surfaceState.isScrollLocked
-    var showAllTextHighlights by surfaceState.showAllTextHighlights
-    var isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
-    var systemUiMode by surfaceState.systemUiMode
-    val navBarHeight = surfaceState.navBarHeight.value
-    var showBrightnessSheet by surfaceState.showBrightnessSheet
-    var showScreenOrientationSheet by surfaceState.showScreenOrientationSheet
-    var showBubbleZoomDownloadDialog by surfaceState.showBubbleZoomDownloadDialog
-    var showBars by surfaceState.showBars
-    var isBottomToolbarEnabled by surfaceState.isBottomToolbarEnabled
-    val showStandardBars = showBars && !isEditMode
-    val showBottomBar = showStandardBars && isBottomToolbarEnabled
-    var isHighlightingLoading by surfaceState.isHighlightingLoading
-    val isOss = surfaceState.isOss
-    val showBanner = surfaceState.showBanner
-    val bookId = surfaceState.bookId
-    val ttsController = surfaceState.ttsController
-    val drawerState = surfaceState.drawerState
-    val startTtsWithPermissionCheck = surfaceState.startTtsWithPermissionCheck
-    var displayMode by surfaceState.displayMode
-    val verticalReaderState = surfaceState.verticalReaderState
-    val currentPaginationDisplayPage = surfaceState.currentPaginationDisplayPage
-    val pageScrub = surfaceState.pageScrub
-    var showThemePanel by surfaceState.showThemePanel
-    var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
-    var showAiHubSheet by surfaceState.showAiHubSheet
-    val keyboardController = surfaceState.keyboardController
-    val showPdfThemePanel = { if (ownsPaneGlobals) showThemePanel = true }
-    val showPdfDictionarySettings = { if (ownsPaneGlobals) showDictionarySettingsSheet = true }
-    val togglePdfScrollLock = {
-        if (ownsPaneGlobals) {
-            val nextLocked = !isScrollLocked
-            isScrollLocked = nextLocked
-            savePdfScrollLocked(context, bookId, nextLocked)
-            // See the reader's toggle: the debounced lock saver records the camera once the
-            // locked view reports it, and locking must not move the document.
-        }
-    }
-    val showPdfSlider = {
-        if (ownsPaneGlobals) {
-            val currentPageForSlider = if (displayMode == DisplayMode.PAGINATION) currentPaginationDisplayPage() else verticalReaderState.currentPage
-            val nextState = readerSliderToggleState(
-                isCurrentlyToggledOn = isPageSliderVisible,
-                currentPage = currentPageForSlider
-            )
-            pageScrub.sync(nextState.bookmarkPosition.currentPage)
-            isPageSliderVisible = nextState.isToggledOn
-            showBars = true
-        }
-    }
-    val showPdfToc = {
-        if (ownsPaneGlobals) coroutineScope.launch { drawerState.open() }
-        Unit
-    }
-    val showPdfSearch = {
-        if (ownsPaneGlobals) {
-            searchState.isSearchActive = true
-            showBars = true
-        }
-    }
-    val togglePdfHighlights = {
-        if (ownsPaneGlobals) {
-            if (!showAllTextHighlights && !isHighlightingLoading) {
-                showAllTextHighlights = true
-                isHighlightingLoading = true
-            } else if (showAllTextHighlights) {
-                showAllTextHighlights = false
-                isHighlightingLoading = false
-            }
-        }
-    }
-    val showPdfAiHub = { if (ownsPaneGlobals) showAiHubSheet = true }
-    val togglePdfEditMode = {
-        if (ownsPaneGlobals) {
-            val newEditMode = !isEditMode
-            if (!newEditMode) keyboardController?.hide()
-            isEditMode = newEditMode
-            if (!newEditMode) showBars = true
-        }
-    }
-    val togglePdfTts = {
-        if (ownsPaneGlobals) {
-            if (isTtsSessionActive) {
-                Timber.d("TTS button clicked: Stopping TTS")
-                ttsController.stop()
-                surfaceState.speechAdvance.cancel()
-            } else {
-                startTtsWithPermissionCheck(null, null)
-            }
-        }
-    }
-
-    // Bottom Bar
-    PdfBottomBar(
-        modifier = Modifier.align(Alignment.BottomCenter),
-        showStandardBars = showBottomBar,
-        searchStateActive = searchState.isSearchActive,
-        systemUiMode = systemUiMode,
-        navBarHeightDp = with(density) { navBarHeight.toDp() },
-        hiddenTools = hiddenTools,
-        toolOrder = toolOrder,
-        bottomTools = bottomTools,
-        isTtsPlayingOrLoading = isTtsPlayingOrLoading,
-        showAllTextHighlights = showAllTextHighlights,
-        isHighlightingLoading = isHighlightingLoading,
-        isEditMode = isEditMode,
-        isScrollLocked = isScrollLocked,
-        isTtsSessionActive = isTtsSessionActive,
-        isSliderActive = isPageSliderVisible,
-        ttsErrorMessage = null,
-        onShowThemePanel = showPdfThemePanel,
-        onShowBrightnessControl = { if (ownsPaneGlobals) showBrightnessSheet = true },
-        onToggleScrollLock = togglePdfScrollLock,
-        onShowDictionarySettings = showPdfDictionarySettings,
-        onShowSlider = showPdfSlider,
-        onOpenSplit = if (!isSplitPane) onOpenSplit else null,
-        onShowToc = showPdfToc,
-        onSearchClick = showPdfSearch,
-        onToggleHighlights = togglePdfHighlights,
-        onShowAiHub = showPdfAiHub,
-        onToggleEditMode = togglePdfEditMode,
-        onToggleTts = togglePdfTts,
-        onShowScreenOrientation = { if (ownsPaneGlobals) showScreenOrientationSheet = true },
-        showBubbleZoom = isComicFile,
-        isBubbleZoomModeActive = isBubbleZoomModeActive,
-        onToggleBubbleZoom = {
-            if (!ownsPaneGlobals) {
-                return@PdfBottomBar
-            } else if (isOss) {
-                showBanner(
-                    "Bubble Zoom is only available in Playstore version of Doxa",
-                    isError = true
-                )
-            } else if (!isBubbleZoomModeActive && !viewModel.comics.isSpeechBubbleModelAvailable(context)) {
-                showBubbleZoomDownloadDialog = true
-            } else {
-                isBubbleZoomModeActive = !isBubbleZoomModeActive
-            }
-        }
-    )
-
-    if (isEditMode) {
-        PdfAnnotationEditingDock(surfaceState)
     }
 }
 

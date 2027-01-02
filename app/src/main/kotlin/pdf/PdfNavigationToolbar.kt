@@ -292,6 +292,77 @@ private fun HiddenTool(surfaceState: PdfViewerSurfaceState, tool: PdfReaderTool,
     )
 }
 
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+internal fun androidx.compose.foundation.layout.BoxScope.PdfBottomNavigation(surfaceState: PdfViewerSurfaceState) = with(surfaceState) {
+    val isPageSliderVisible by surfaceState.isPageSliderVisible
+    val isEditMode by surfaceState.isEditMode
+    val isScrollLocked by surfaceState.isScrollLocked
+    val showAllTextHighlights by surfaceState.showAllTextHighlights
+    val isBubbleZoomModeActive by surfaceState.isBubbleZoomModeActive
+    val systemUiMode by surfaceState.systemUiMode
+    var showBrightnessSheet by surfaceState.showBrightnessSheet
+    var showScreenOrientationSheet by surfaceState.showScreenOrientationSheet
+    var showBars by surfaceState.showBars
+    val isBottomToolbarEnabled by surfaceState.isBottomToolbarEnabled
+    val isHighlightingLoading by surfaceState.isHighlightingLoading
+    var showThemePanel by surfaceState.showThemePanel
+    var showDictionarySettingsSheet by surfaceState.showDictionarySettingsSheet
+    var showAiHubSheet by surfaceState.showAiHubSheet
+    val showBottomBar = showBars && !isEditMode && isBottomToolbarEnabled
+    PdfBottomBar(
+        modifier = Modifier.align(Alignment.BottomCenter),
+        showStandardBars = showBottomBar,
+        searchStateActive = searchState.isSearchActive,
+        systemUiMode = systemUiMode,
+        navBarHeightDp = with(surfaceState.density.value) { surfaceState.navBarHeight.value.toDp() },
+        hiddenTools = hiddenTools,
+        toolOrder = toolOrder,
+        bottomTools = bottomTools,
+        isTtsPlayingOrLoading = speech.playingOrLoading,
+        showAllTextHighlights = showAllTextHighlights,
+        isHighlightingLoading = isHighlightingLoading,
+        isEditMode = isEditMode,
+        isScrollLocked = isScrollLocked,
+        isTtsSessionActive = speech.sessionActive,
+        isSliderActive = isPageSliderVisible,
+        ttsErrorMessage = null,
+        onShowThemePanel = { if (ownsPaneGlobals) showThemePanel = true },
+        onShowBrightnessControl = { if (ownsPaneGlobals) showBrightnessSheet = true },
+        onToggleScrollLock = { toggleScrollLock() },
+        onShowDictionarySettings = { if (ownsPaneGlobals) showDictionarySettingsSheet = true },
+        onShowSlider = { togglePageSlider() },
+        onOpenSplit = if (!isSplitPane) onOpenSplit else null,
+        onShowToc = { if (ownsPaneGlobals) coroutineScope.launch { drawerState.open() } },
+        onSearchClick = { if (ownsPaneGlobals) { searchState.isSearchActive = true; showBars = true } },
+        onToggleHighlights = { toggleHighlights() },
+        onShowAiHub = { if (ownsPaneGlobals) showAiHubSheet = true },
+        onToggleEditMode = { toggleEditing() },
+        onToggleTts = { toggleSpeech() },
+        onShowScreenOrientation = { if (ownsPaneGlobals) showScreenOrientationSheet = true },
+        showBubbleZoom = isComicFile,
+        isBubbleZoomModeActive = isBubbleZoomModeActive,
+        onToggleBubbleZoom = { toggleBubbleZoom() },
+    )
+}
+
+private fun PdfViewerSurfaceState.toggleBubbleZoom() {
+    var isBubbleZoomModeActive by this.isBubbleZoomModeActive
+    var showBubbleZoomDownloadDialog by this.showBubbleZoomDownloadDialog
+    if (!ownsPaneGlobals) {
+        return
+    } else if (isOss) {
+        showBanner(
+            "Bubble Zoom is only available in Playstore version of Doxa",
+            isError = true
+        )
+    } else if (!isBubbleZoomModeActive && !viewModel.comics.isSpeechBubbleModelAvailable(context)) {
+        showBubbleZoomDownloadDialog = true
+    } else {
+        isBubbleZoomModeActive = !isBubbleZoomModeActive
+    }
+}
+
 private fun PdfViewerSurfaceState.toggleScrollLock() {
     var isScrollLocked by this.isScrollLocked
     if (ownsPaneGlobals) {
