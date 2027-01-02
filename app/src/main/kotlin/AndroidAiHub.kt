@@ -105,17 +105,11 @@ fun AiHubBottomSheet(
     isMainTtsActive: Boolean,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var selectedTabIndex by remember(bookTitle, onGenerateRecap != null, summaryCacheManager != null) { mutableIntStateOf(0) }
     val ttsController = rememberTtsController()
     val ttsState by ttsController.ttsState.collectAsState()
 
-    DisposableEffect(Unit) {
-        onDispose {
-            if (ttsState.playbackSource == "POPUP" && (ttsState.isPlaying || ttsState.isLoading)) {
-                ttsController.stop()
-            }
-        }
-    }
+    StopPopupOnDismiss(ttsController)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -126,24 +120,11 @@ fun AiHubBottomSheet(
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 300.dp, max = 600.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(modifier = Modifier.weight(1f))
-                Text(
-                    text = stringResource(R.string.ai_features_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(2f)
-                )
-                Spacer(modifier = Modifier.weight(1f))
-            }
+            AiHubHeading()
 
-            val summaryTab = stringResource(R.string.ai_tab_summary)
-            val recapTab = stringResource(R.string.ai_tab_recap)
-            val cacheTab = stringResource(R.string.ai_tab_cache)
+            val summaryTab = R.string.ai_tab_summary
+            val recapTab = R.string.ai_tab_recap
+            val cacheTab = R.string.ai_tab_cache
             val tabs = mutableListOf(summaryTab)
             if (onGenerateRecap != null) tabs.add(recapTab)
             if (summaryCacheManager != null) tabs.add(cacheTab)
@@ -151,7 +132,7 @@ fun AiHubBottomSheet(
             TabRow(selectedTabIndex = selectedTabIndex, modifier = Modifier.padding(bottom = 16.dp)) {
                 tabs.forEachIndexed { index, title ->
                     Tab(selected = selectedTabIndex == index, onClick = { selectedTabIndex = index }) {
-                        Text(title, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(title), modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }
@@ -161,69 +142,10 @@ fun AiHubBottomSheet(
 
             when (activeTab) {
                 summaryTab -> {
-                    val cachedSummary = remember(currentChapterIndex, cacheRefreshTrigger) { summaryCacheManager?.getSummary(bookTitle, currentChapterIndex) }
-                    val effectiveResult = summarizationResult ?: if (cachedSummary != null) SummarizationResult(summary = cachedSummary, isCacheHit = true) else null
-
-                    if (effectiveResult == null && !isSummarizationLoading) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(painterResource(R.drawable.summarize), contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.height(16.dp))
-                                Text(stringResource(R.string.ai_no_summary_for_chapter, chapterTitle.lowercase()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Spacer(Modifier.height(16.dp))
-                                Button(
-                                    onClick = { onGenerateSummary(false) },
-                                    modifier = Modifier.fillMaxWidth(0.8f).padding(vertical = 8.dp)
-                                ) {
-                                    Icon(painterResource(R.drawable.ai), contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.ai_generate_summary_for_chapter, chapterTitle))
-                                }
-                            }
-                        }
-                    } else {
-                        AiResultContentView(
-                            title = chapterTitle,
-                            result = effectiveResult,
-                            isLoading = isSummarizationLoading,
-                            isMainTtsActive = isMainTtsActive,
-                            ttsController = ttsController,
-                            ttsState = ttsState,
-                            onRegenerate = { onGenerateSummary(true) },
-                        )
-                    }
+                    SummaryTab(bookTitle, currentChapterIndex, chapterTitle, summaryCacheManager, summarizationResult, isSummarizationLoading, onGenerateSummary, isMainTtsActive, ttsController, ttsState, cacheRefreshTrigger)
                 }
                 recapTab -> {
-                    // Recap Tab
-                    if (recapResult == null && !isRecapLoading) {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(painterResource(R.drawable.ai), contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.height(16.dp))
-                                Text(stringResource(R.string.ai_recap_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                                Spacer(Modifier.height(16.dp))
-                                Button(
-                                    onClick = { onGenerateRecap?.invoke() },
-                                    modifier = Modifier.fillMaxWidth(0.8f).padding(vertical = 8.dp)
-                                ) {
-                                    Icon(painterResource(R.drawable.ai), contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(stringResource(R.string.ai_generate_story_recap))
-                                }
-                            }
-                        }
-                    } else {
-                        AiResultContentView(
-                            title = stringResource(R.string.ai_story_recap),
-                            result = recapResult,
-                            isLoading = isRecapLoading,
-                            isMainTtsActive = isMainTtsActive,
-                            ttsController = ttsController,
-                            ttsState = ttsState,
-                            onRegenerate = { onGenerateRecap?.invoke() },
-                            onClear = onClearRecap,
-                        )
-                    }
+                    RecapTab(recapResult, isRecapLoading, onGenerateRecap, onClearRecap, isMainTtsActive, ttsController, ttsState)
                 }
                 cacheTab -> {
                     if (summaryCacheManager != null) {
@@ -239,6 +161,119 @@ fun AiHubBottomSheet(
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AiHubHeading() {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(modifier = Modifier.weight(1f))
+        Text(
+            text = stringResource(R.string.ai_features_title),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(2f)
+        )
+        Spacer(modifier = Modifier.weight(1f))
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SummaryTab(
+    bookTitle: String,
+    currentChapterIndex: Int,
+    chapterTitle: String,
+    summaryCacheManager: SummaryCacheManager?,
+    summarizationResult: SummarizationResult?,
+    isSummarizationLoading: Boolean,
+    onGenerateSummary: (Boolean) -> Unit,
+    isMainTtsActive: Boolean,
+    ttsController: io.github.fpqc.doxa.tts.TtsController,
+    ttsState: TtsPlaybackManager.TtsState,
+    cacheRefreshTrigger: Int,
+) {
+    val cachedSummary = remember(summaryCacheManager, bookTitle, currentChapterIndex, cacheRefreshTrigger) { summaryCacheManager?.getSummary(bookTitle, currentChapterIndex) }
+    val effectiveResult = summarizationResult ?: if (cachedSummary != null) SummarizationResult(summary = cachedSummary, isCacheHit = true) else null
+
+    if (effectiveResult == null && !isSummarizationLoading) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(painterResource(R.drawable.summarize), contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.ai_no_summary_for_chapter, chapterTitle.lowercase()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = { onGenerateSummary(false) },
+                    modifier = Modifier.fillMaxWidth(0.8f).padding(vertical = 8.dp)
+                ) {
+                    Icon(painterResource(R.drawable.ai), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.ai_generate_summary_for_chapter, chapterTitle))
+                }
+            }
+        }
+    } else {
+        AiResultContentView(
+            title = chapterTitle,
+            result = effectiveResult,
+            isLoading = isSummarizationLoading,
+            isMainTtsActive = isMainTtsActive,
+            ttsController = ttsController,
+            ttsState = ttsState,
+            onRegenerate = { onGenerateSummary(true) },
+        )
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RecapTab(
+    recapResult: SummarizationResult?,
+    isRecapLoading: Boolean,
+    onGenerateRecap: (() -> Unit)?,
+    onClearRecap: () -> Unit,
+    isMainTtsActive: Boolean,
+    ttsController: io.github.fpqc.doxa.tts.TtsController,
+    ttsState: TtsPlaybackManager.TtsState,
+) {
+    // Recap Tab
+    if (recapResult == null && !isRecapLoading) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(painterResource(R.drawable.ai), contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.ai_recap_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = { onGenerateRecap?.invoke() },
+                    modifier = Modifier.fillMaxWidth(0.8f).padding(vertical = 8.dp)
+                ) {
+                    Icon(painterResource(R.drawable.ai), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.ai_generate_story_recap))
+                }
+            }
+        }
+    } else {
+        AiResultContentView(
+            title = stringResource(R.string.ai_story_recap),
+            result = recapResult,
+            isLoading = isRecapLoading,
+            isMainTtsActive = isMainTtsActive,
+            ttsController = ttsController,
+            ttsState = ttsState,
+            onRegenerate = { onGenerateRecap?.invoke() },
+            onClear = onClearRecap,
+        )
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun AiResultContentView(
     title: String,
@@ -250,31 +285,9 @@ fun AiResultContentView(
     onRegenerate: (() -> Unit)? = null,
     onClear: (() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(end = 8.dp)
-            )
-
-                if (result?.isCacheHit == true && (!result.summary.isNullOrBlank() || isLoading)) {
-                Surface(color = Color(0xFF4CAF50).copy(alpha = 0.2f), shape = RoundedCornerShape(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.ai_cache_hit_free),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF388E3C),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-        }
+        SummaryHeading(title, result?.isCacheHit == true && (!result.summary.isNullOrBlank() || isLoading))
 
         if (isLoading && (result?.summary.isNullOrBlank() && result?.error.isNullOrBlank())) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -302,8 +315,6 @@ fun AiResultContentView(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val isTtsSessionActive = ttsState.currentText != null || ttsState.isLoading
-
                     if (onClear != null && !isLoading) {
                         IconButton(onClick = onClear) {
                             Icon(
@@ -321,52 +332,7 @@ fun AiResultContentView(
                         }
                     }
 
-                    IconButton(
-                        onClick = {
-                            if (isTtsSessionActive) {
-                                ttsController.stop()
-                            } else {
-                                val chunks = splitTextIntoChunks(textToUse).map { TtsChunk(it, "", -1) }
-                                if (chunks.isNotEmpty()) {
-                                    scope.launch {
-                                        ttsController.start(
-                                            chunks = chunks,
-                                            bookTitle = title,
-                                            chapterTitle = context.getString(R.string.ai_output_title),
-                                            coverImageUri = null,
-                                            ttsMode = loadTtsMode(context),
-                                            playbackSource = "POPUP",
-                                        )
-                                    }
-                                }
-                            }
-                        },
-                        enabled = !isMainTtsActive || (ttsState.playbackSource == "POPUP")
-                    ) {
-                        Icon(
-                            imageVector = if (isTtsSessionActive) Icons.Default.Stop else Icons.Default.PlayArrow,
-                            contentDescription = stringResource(R.string.action_read_aloud)
-                        )
-                    }
-                    IconButton(onClick = {
-                        val copied = copyPlainTextToClipboard(
-                            context = context,
-                            label = context.getString(R.string.action_copy),
-                            text = textToUse,
-                        )
-                        if (!copied) {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.error_copy_to_clipboard),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                    }) {
-                        Icon(
-                            imageVector = Icons.Default.ContentCopy,
-                            contentDescription = stringResource(R.string.action_copy)
-                        )
-                    }
+                    PopupActions(title, stringResource(R.string.ai_output_title), textToUse, ttsController, ttsState, isMainTtsActive)
                 }
             }
 
@@ -375,46 +341,136 @@ fun AiResultContentView(
             if (errorText != null && summaryText.isNullOrBlank()) {
                 Text(errorText, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
             } else if (textToUse.isNotBlank()) {
-                val scrollState = rememberScrollState()
-                var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+                PopupReadingText(styledContent, ttsState, Modifier.weight(1f, fill = false))
+            }
+        }
+    }
+}
 
-                LaunchedEffect(ttsState.currentText, textLayoutResult) {
-                    val currentChunk = ttsState.currentText
-                    val layoutResult = textLayoutResult
-                    if (!currentChunk.isNullOrBlank() && layoutResult != null) {
-                        val startIndex = textToUse.indexOf(currentChunk)
-                        if (startIndex != -1) {
-                            val line = layoutResult.getLineForOffset(startIndex)
-                            val lineTop = layoutResult.getLineTop(line)
-                            val viewportHeight = scrollState.viewportSize
-                            val targetScroll = (lineTop - viewportHeight / 2).coerceAtLeast(0f)
-                            scope.launch {
-                                scrollState.animateScrollTo(targetScroll.toInt())
-                            }
-                        }
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+internal fun PopupActions(
+    title: String,
+    chapter: String?,
+    textToUse: String,
+    ttsController: io.github.fpqc.doxa.tts.TtsController,
+    ttsState: TtsPlaybackManager.TtsState,
+    isMainTtsActive: Boolean,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val isTtsSessionActive = ttsState.playbackSource == "POPUP" &&
+        (ttsState.currentText != null || ttsState.isLoading || ttsState.isPlaying)
+    IconButton(
+        onClick = {
+            if (isTtsSessionActive) {
+                ttsController.stop()
+            } else {
+                val chunks = splitTextIntoChunks(textToUse).map { TtsChunk(it, "", -1) }
+                if (chunks.isNotEmpty()) {
+                    scope.launch {
+                        ttsController.start(
+                            chunks = chunks,
+                            bookTitle = title,
+                            chapterTitle = chapter,
+                            coverImageUri = null,
+                            ttsMode = loadTtsMode(context),
+                            playbackSource = "POPUP",
+                        )
                     }
                 }
+            }
+        },
+        enabled = !isMainTtsActive || (ttsState.playbackSource == "POPUP")
+    ) {
+        Icon(
+            imageVector = if (isTtsSessionActive) Icons.Default.Stop else Icons.Default.PlayArrow,
+            contentDescription = stringResource(if (isTtsSessionActive) R.string.action_stop else R.string.action_read_aloud)
+        )
+    }
+    IconButton(onClick = {
+        val copied = copyPlainTextToClipboard(
+            context = context,
+            label = context.getString(R.string.action_copy),
+            text = textToUse,
+        )
+        if (!copied) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.error_copy_to_clipboard),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }) {
+        Icon(
+            imageVector = Icons.Default.ContentCopy,
+            contentDescription = stringResource(R.string.action_copy)
+        )
+    }
+}
 
-                val annotatedText = buildAnnotatedString {
-                    append(styledContent)
-                    val currentChunk = ttsState.currentText
-                    if (!currentChunk.isNullOrBlank()) {
-                        val startIndex = textToUse.indexOf(currentChunk)
-                        if (startIndex != -1) {
-                            addStyle(
-                                style = SpanStyle(background = MaterialTheme.colorScheme.primaryContainer),
-                                start = startIndex,
-                                end = startIndex + currentChunk.length
-                            )
-                        }
-                    }
-                }
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+internal fun PopupReadingText(
+    content: AnnotatedString,
+    state: TtsPlaybackManager.TtsState,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = androidx.compose.material3.LocalTextStyle.current,
+) {
+    androidx.compose.runtime.key(content) {
+        val scroll = rememberScrollState()
+        var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+        val chunk = state.currentText?.takeIf { state.playbackSource == "POPUP" && it.isNotBlank() }
+        val start = remember(content, chunk) { chunk?.let { content.text.indexOf(it) } ?: -1 }
+        LaunchedEffect(start, layout, scroll.viewportSize) {
+            val measured = layout ?: return@LaunchedEffect
+            if (start < 0) return@LaunchedEffect
+            val top = measured.getLineTop(measured.getLineForOffset(start))
+            scroll.animateScrollTo((top - scroll.viewportSize / 2).toInt().coerceAtLeast(0))
+        }
+        val highlight = MaterialTheme.colorScheme.primaryContainer
+        val text = remember(content, start, chunk, highlight) {
+            if (start < 0 || chunk == null) content else buildAnnotatedString {
+                append(content)
+                addStyle(SpanStyle(background = highlight), start, start + chunk.length)
+            }
+        }
+        Text(text, modifier = modifier.verticalScroll(scroll), style = style, onTextLayout = { layout = it })
+    }
+}
+
+@Composable
+private fun SummaryHeading(title: String, cached: Boolean) {
+    Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(end = 8.dp)
+        )
+
+        if (cached) {
+            Surface(color = Color(0xFF4CAF50).copy(alpha = 0.2f), shape = RoundedCornerShape(12.dp)) {
                 Text(
-                    text = annotatedText,
-                    modifier = Modifier.verticalScroll(scrollState).weight(1f, fill = false),
-                    onTextLayout = { textLayoutResult = it }
+                    text = stringResource(R.string.ai_cache_hit_free),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF388E3C),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
+        }
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+internal fun StopPopupOnDismiss(controller: io.github.fpqc.doxa.tts.TtsController) {
+    DisposableEffect(controller) {
+        onDispose {
+            val state = controller.ttsState.value
+            if (state.playbackSource == "POPUP" && (state.isPlaying || state.isLoading)) controller.stop()
         }
     }
 }

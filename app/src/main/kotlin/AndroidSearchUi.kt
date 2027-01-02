@@ -4,12 +4,12 @@ package io.github.fpqc.doxa
 
 import io.github.fpqc.doxa.shared.ReaderSearchState as SearchState
 
+
 import io.github.fpqc.doxa.shared.AiDefinitionResult
 
 import io.github.fpqc.doxa.shared.SearchResult
 
 import android.content.Context
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,18 +26,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,20 +46,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -73,9 +63,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,12 +70,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.media3.common.util.UnstableApi
-import io.github.fpqc.doxa.paginatedreader.TtsChunk
-import io.github.fpqc.doxa.tts.loadTtsMode
 import io.github.fpqc.doxa.tts.rememberTtsController
-import io.github.fpqc.doxa.tts.splitTextIntoChunks
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.commonmark.node.Text
 import timber.log.Timber
 import java.io.File
@@ -385,7 +368,6 @@ fun AiDefinitionPopup(
 ) {
     val ttsController = rememberTtsController()
     val ttsState by ttsController.ttsState.collectAsState()
-    val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val maxPopupHeight = readerModalMaxHeightDp(
         screenHeightDp = configuration.screenHeightDp,
@@ -393,16 +375,8 @@ fun AiDefinitionPopup(
         verticalMarginDp = 48,
         preferredMinHeightDp = 180
     ).dp
-    @Suppress("DEPRECATION") val clipboardManager = LocalClipboardManager.current
-    val scope = rememberCoroutineScope()
 
-    DisposableEffect(Unit) {
-        onDispose {
-            if (ttsState.playbackSource == "POPUP" && (ttsState.isPlaying || ttsState.isLoading)) {
-                ttsController.stop()
-            }
-        }
-    }
+    StopPopupOnDismiss(ttsController)
 
     Popup(
         alignment = Alignment.BottomCenter,
@@ -430,136 +404,7 @@ fun AiDefinitionPopup(
                         Text(stringResource(R.string.ai_thinking), modifier = Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
                     }
                 } else if (result != null) {
-                    word?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                    }
-
-                    val definitionText = result.definition
-                    val errorText = result.error
-
-                    val styledContent = remember(definitionText, errorText) {
-                        if (!definitionText.isNullOrBlank()) {
-                            MarkdownParser.parse(definitionText)
-                        } else {
-                            AnnotatedString(errorText ?: "")
-                        }
-                    }
-
-                    val textToUse = styledContent.text
-                    val aiDefinitionTitle = stringResource(R.string.ai_definition_title)
-
-                    if (textToUse.isNotBlank()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            definitionText ?: errorText ?: ""
-                            val isTtsSessionActive = ttsState.currentText != null || ttsState.isLoading
-
-                            IconButton(
-                                onClick = {
-                                    if (isTtsSessionActive) {
-                                        ttsController.stop()
-                                    } else {
-                                        val chunks = splitTextIntoChunks(textToUse).map {
-                                            TtsChunk(it, "", -1)
-                                        }
-                                        if (chunks.isNotEmpty()) {
-                                            scope.launch {
-                                                ttsController.start(
-                                                    chunks = chunks,
-                                                    bookTitle = aiDefinitionTitle,
-                                                    chapterTitle = word,
-                                                    coverImageUri = null,
-                                                    ttsMode = loadTtsMode(context),
-                                                    playbackSource = "POPUP",
-                                                )
-                                            }
-                                        }
-                                    }
-                                },
-                                enabled = !isMainTtsActive || (ttsState.playbackSource == "POPUP")
-                            ) {
-                                Icon(
-                                    imageVector = if (isTtsSessionActive) Icons.Default.Stop else Icons.Default.PlayArrow,
-                                    contentDescription = stringResource(if (isTtsSessionActive) R.string.action_stop else R.string.action_read_aloud)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            IconButton(onClick = {
-                                clipboardManager.setText(AnnotatedString(textToUse))
-                            }) {
-                                Icon(
-                                    imageVector = Icons.Default.ContentCopy,
-                                    contentDescription = stringResource(R.string.action_copy)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            IconButton(onClick = onOpenExternalDictionary) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.dictionary),
-                                    contentDescription = stringResource(R.string.content_desc_open_dictionary)
-                                )
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                    if (errorText != null && definitionText.isNullOrBlank()) {
-                        Text(errorText, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
-                    } else if (textToUse.isNotBlank()) {
-                        val scrollState = rememberScrollState()
-                        var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-
-                        LaunchedEffect(ttsState.currentText, textLayoutResult) {
-                            val currentChunk = ttsState.currentText
-                            val layoutResult = textLayoutResult
-                            if (!currentChunk.isNullOrBlank() && layoutResult != null) {
-                                val startIndex = textToUse.indexOf(currentChunk)
-                                if (startIndex != -1) {
-                                    val line = layoutResult.getLineForOffset(startIndex)
-                                    val lineTop = layoutResult.getLineTop(line)
-                                    val viewportHeight = scrollState.viewportSize
-                                    val targetScroll = (lineTop - viewportHeight / 2).coerceAtLeast(0f)
-                                    scope.launch {
-                                        scrollState.animateScrollTo(targetScroll.toInt())
-                                    }
-                                }
-                            }
-                        }
-
-                        val annotatedText = buildAnnotatedString {
-                            append(styledContent)
-                            val currentChunk = ttsState.currentText
-                            if (!currentChunk.isNullOrBlank()) {
-                                val startIndex = textToUse.indexOf(currentChunk)
-                                if (startIndex != -1) {
-                                    addStyle(
-                                        style = SpanStyle(background = MaterialTheme.colorScheme.primaryContainer),
-                                        start = startIndex,
-                                        end = startIndex + currentChunk.length
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            text = annotatedText,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.verticalScroll(scrollState),
-                            onTextLayout = { textLayoutResult = it }
-                        )
-                    } else {
-                        Text(stringResource(R.string.ai_no_definition), style = MaterialTheme.typography.bodyLarge)
-                    }
+                    DefinitionResult(word, result, isMainTtsActive, onOpenExternalDictionary, ttsController, ttsState)
                 } else if (word != null) {
                     Text(
                         text = stringResource(R.string.ai_asking_about, word),
@@ -571,6 +416,69 @@ fun AiDefinitionPopup(
                 }
             }
         }
+    }
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun DefinitionResult(
+    word: String?,
+    result: AiDefinitionResult,
+    isMainTtsActive: Boolean,
+    onOpenExternalDictionary: () -> Unit,
+    ttsController: io.github.fpqc.doxa.tts.TtsController,
+    ttsState: io.github.fpqc.doxa.tts.TtsPlaybackManager.TtsState,
+) {
+    word?.let {
+        Text(
+            text = it,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+    }
+
+    val definitionText = result.definition
+    val errorText = result.error
+
+    val styledContent = remember(definitionText, errorText) {
+        if (!definitionText.isNullOrBlank()) {
+            MarkdownParser.parse(definitionText)
+        } else {
+            AnnotatedString(errorText ?: "")
+        }
+    }
+
+    val textToUse = styledContent.text
+    val aiDefinitionTitle = stringResource(R.string.ai_definition_title)
+
+    if (textToUse.isNotBlank()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PopupActions(aiDefinitionTitle, word, textToUse, ttsController, ttsState, isMainTtsActive)
+            Spacer(modifier = Modifier.width(8.dp))
+            IconButton(onClick = onOpenExternalDictionary) {
+                Icon(
+                    painter = painterResource(id = R.drawable.dictionary),
+                    contentDescription = stringResource(R.string.content_desc_open_dictionary)
+                )
+            }
+        }
+    }
+
+    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+    if (errorText != null && definitionText.isNullOrBlank()) {
+        Text(errorText, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
+    } else if (textToUse.isNotBlank()) {
+        PopupReadingText(styledContent, ttsState, style = MaterialTheme.typography.bodyLarge)
+    } else {
+        Text(stringResource(R.string.ai_no_definition), style = MaterialTheme.typography.bodyLarge)
     }
 }
 
