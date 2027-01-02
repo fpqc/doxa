@@ -49,7 +49,6 @@ val verifyCodebaseArchitecture = tasks.register("verifyCodebaseArchitecture") {
             "app/src/main/kotlin/pdf/PdfPageRendering.kt" to 1_843,
             "modules/shared/src/readerJvmMain/kotlin/paginatedreader/HtmlParser.kt" to 1_650,
             "app/src/main/kotlin/AudiobooksUi.kt" to 1_833,
-            "modules/shared/src/commonMain/kotlin/shared/ui/NonReaderScreens.kt" to 1_758,
             "modules/shared/src/commonMain/kotlin/shared/ReaderExtrasModels.kt" to 1_704,
             "modules/shared/src/commonMain/kotlin/androidx/compose/material/icons/filled/FilledIcons.kt" to 1_620,
             "app/src/main/kotlin/data/LocalSyncUtils.kt" to 1_587,
