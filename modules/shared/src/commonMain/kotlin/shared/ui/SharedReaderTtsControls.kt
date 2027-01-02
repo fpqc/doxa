@@ -248,10 +248,6 @@ fun SharedReaderTtsReplacementControls(
 ) {
     var selectedScope by remember(bookId, allowBookScope) { mutableStateOf(SharedTtsReplacementScope.BOOK) }
     val effectiveScope = if (allowBookScope) selectedScope else SharedTtsReplacementScope.GLOBAL
-    var editingRuleId by remember(bookId, effectiveScope) { mutableStateOf<String?>(null) }
-    var isAddingRule by remember(bookId, effectiveScope) { mutableStateOf(false) }
-    val bookSettings = preferences.settingsForBook(bookId)
-    val bookRules = preferences.rulesForBook(bookId)
 
     SharedReaderPanelSection(readerString("menu_tts_word_replacements", "TTS Word Replacements")) {
         Row(
@@ -279,145 +275,93 @@ fun SharedReaderTtsReplacementControls(
                     selected = selectedScope == SharedTtsReplacementScope.GLOBAL,
                     onClick = {
                         selectedScope = SharedTtsReplacementScope.GLOBAL
-                        editingRuleId = null
-                        isAddingRule = false
-                    },
+                        },
                     label = { Text(readerString("tts_replacements_tab_global", "Global")) }
                 )
                 FilterChip(
                     selected = selectedScope == SharedTtsReplacementScope.BOOK,
                     onClick = {
                         selectedScope = SharedTtsReplacementScope.BOOK
-                        editingRuleId = null
-                        isAddingRule = false
-                    },
+                        },
                     label = { Text(readerString("tts_replacements_tab_this_book", "This book")) }
                 )
             }
         }
 
-        when (effectiveScope) {
-            SharedTtsReplacementScope.GLOBAL -> {
-                val warning = globalWarning()
-                val confirm = confirmGlobalRule(warning)
-                RuleWarningSetting(warning)
-                SharedTtsReplacementSuggestionsRow { suggestion ->
-                    confirm {
-                        onPreferencesChange(
-                            preferences.copy(
-                                globalRules = preferences.globalRules + suggestion.asDesktopEditableRule(
-                                    prefix = "global",
-                                    existingRules = preferences.globalRules
-                                )
-                            )
-                        )
-                    }
+        androidx.compose.runtime.key(bookId, effectiveScope) {
+            when (effectiveScope) {
+                SharedTtsReplacementScope.GLOBAL -> {
+                    val warning = globalWarning()
+                    val confirm = confirmGlobalRule(warning)
+                    RuleWarningSetting(warning)
+                    ScopedReplacementRules(preferences.globalRules, "global",
+                        readerString("tts_replacements_empty_global", "No global replacement rules yet."),
+                        confirm,
+                    ) { onPreferencesChange(preferences.copy(globalRules = it)) }
                 }
-                TextButton(onClick = { isAddingRule = true; editingRuleId = null }) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(readerString("tts_replacements_add_rule", "Add rule"))
-                }
-                val editingRule = editingRuleId?.let { id -> preferences.globalRules.firstOrNull { it.id == id } }
-                if (isAddingRule || editingRule != null) {
-                    SharedTtsReplacementRuleEditor(
-                        seedRule = editingRule,
-                        newRuleId = newSharedReplacementRuleId("global", preferences.globalRules),
-                        onCancel = { isAddingRule = false; editingRuleId = null },
-                        onSave = { rule ->
-                            confirm {
-                                val updated = if (editingRule == null) {
-                                    preferences.globalRules + rule
-                                } else {
-                                    preferences.globalRules.map { if (it.id == editingRule.id) rule else it }
-                                }
-                                onPreferencesChange(preferences.copy(globalRules = updated))
-                                isAddingRule = false
-                                editingRuleId = null
-                            }
-                        }
+                SharedTtsReplacementScope.BOOK -> {
+                    SharedTtsBookReplacementSettings(
+                        settings = preferences.settingsForBook(bookId),
+                        onSettingsChange = { onPreferencesChange(preferences.withBookSettings(bookId, it)) }
                     )
+                    ScopedReplacementRules(preferences.rulesForBook(bookId), "book",
+                        readerString("tts_replacements_empty_book", "No book-specific rules yet."),
+                        { save -> save() },
+                    ) { onPreferencesChange(preferences.withBookRules(bookId, it)) }
                 }
-                SharedTtsReplacementRuleList(
-                    rules = preferences.globalRules,
-                    emptyText = readerString("tts_replacements_empty_global", "No global replacement rules yet."),
-                    onToggle = { rule, enabled ->
-                        val save = {
-                            onPreferencesChange(
-                                preferences.copy(
-                                    globalRules = preferences.globalRules.map {
-                                        if (it.id == rule.id) it.copy(enabled = enabled) else it
-                                    }
-                                )
-                            )
-                        }
-                        if (enabled) confirm(save) else save()
-                    },
-                    onEdit = { rule -> editingRuleId = rule.id; isAddingRule = false },
-                    onDelete = { rule ->
-                        onPreferencesChange(preferences.copy(globalRules = preferences.globalRules.filterNot { it.id == rule.id }))
-                    }
-                )
-            }
-
-            SharedTtsReplacementScope.BOOK -> {
-                SharedTtsBookReplacementSettings(
-                    settings = bookSettings,
-                    onSettingsChange = { onPreferencesChange(preferences.withBookSettings(bookId, it)) }
-                )
-                SharedTtsReplacementSuggestionsRow { suggestion ->
-                    onPreferencesChange(
-                        preferences.withBookRules(
-                            bookId,
-                            bookRules + suggestion.asDesktopEditableRule(
-                                prefix = "book",
-                                existingRules = bookRules
-                            )
-                        )
-                    )
-                }
-                TextButton(onClick = { isAddingRule = true; editingRuleId = null }) {
-                    Icon(Icons.Default.Add, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(readerString("tts_replacements_add_book_rule", "Add book rule"))
-                }
-                val editingRule = editingRuleId?.let { id -> bookRules.firstOrNull { it.id == id } }
-                if (isAddingRule || editingRule != null) {
-                    SharedTtsReplacementRuleEditor(
-                        seedRule = editingRule,
-                        newRuleId = newSharedReplacementRuleId("book", bookRules),
-                        onCancel = { isAddingRule = false; editingRuleId = null },
-                        onSave = { rule ->
-                            val updated = if (editingRule == null) {
-                                bookRules + rule
-                            } else {
-                                bookRules.map { if (it.id == editingRule.id) rule else it }
-                            }
-                            onPreferencesChange(preferences.withBookRules(bookId, updated))
-                            isAddingRule = false
-                            editingRuleId = null
-                        }
-                    )
-                }
-                SharedTtsReplacementRuleList(
-                    rules = bookRules,
-                    emptyText = readerString("tts_replacements_empty_book", "No book-specific rules yet."),
-                    onToggle = { rule, enabled ->
-                        onPreferencesChange(
-                            preferences.withBookRules(
-                                bookId,
-                                bookRules.map { if (it.id == rule.id) it.copy(enabled = enabled) else it }
-                            )
-                        )
-                    },
-                    onEdit = { rule -> editingRuleId = rule.id; isAddingRule = false },
-                    onDelete = { rule ->
-                        onPreferencesChange(preferences.withBookRules(bookId, bookRules.filterNot { it.id == rule.id }))
-                    }
-                )
             }
         }
     }
+}
+
+@Composable
+private fun ScopedReplacementRules(
+    rules: List<ReaderTtsReplacementRule>,
+    prefix: String,
+    emptyText: String,
+    confirm: (() -> Unit) -> Unit,
+    onChange: (List<ReaderTtsReplacementRule>) -> Unit,
+) {
+    var editingRuleId by remember { mutableStateOf<String?>(null) }
+    var isAddingRule by remember { mutableStateOf(false) }
+    SharedTtsReplacementSuggestionsRow { suggestion ->
+        confirm { onChange(rules + suggestion.asDesktopEditableRule(prefix = prefix, existingRules = rules)) }
+    }
+    TextButton(onClick = { isAddingRule = true; editingRuleId = null }) {
+        Icon(Icons.Default.Add, contentDescription = null)
+        Spacer(Modifier.width(6.dp))
+        Text(readerString("tts_replacements_add_rule", "Add rule"))
+    }
+    val editingRule = editingRuleId?.let { id -> rules.firstOrNull { it.id == id } }
+    if (isAddingRule || editingRule != null) {
+        SharedTtsReplacementRuleEditor(
+            seedRule = editingRule,
+            newRuleId = newSharedReplacementRuleId(prefix, rules),
+            onCancel = { isAddingRule = false; editingRuleId = null },
+            onSave = { rule ->
+                confirm {
+                    val updated = if (editingRule == null) {
+                        rules + rule
+                    } else {
+                        rules.map { if (it.id == editingRule.id) rule else it }
+                    }
+                    onChange(updated)
+                    isAddingRule = false
+                    editingRuleId = null
+                }
+            }
+        )
+    }
+    SharedTtsReplacementRuleList(
+        rules = rules,
+        emptyText = emptyText,
+        onToggle = { rule, enabled ->
+            val save = { onChange(rules.map { if (it.id == rule.id) it.copy(enabled = enabled) else it }) }
+            if (enabled) confirm(save) else save()
+        },
+        onEdit = { rule -> editingRuleId = rule.id; isAddingRule = false },
+        onDelete = { rule -> onChange(rules.filterNot { it.id == rule.id }) },
+    )
 }
 
 @Composable

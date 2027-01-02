@@ -402,12 +402,7 @@ private fun RuleEditorCard(
         from = "",
         to = "",
     )
-    var from by remember(initial.id) { mutableStateOf(initial.from) }
-    var to by remember(initial.id) { mutableStateOf(initial.to) }
-    var enabled by remember(initial.id) { mutableStateOf(initial.enabled) }
-    var isRegex by remember(initial.id) { mutableStateOf(initial.isRegex) }
-    var wholeWord by remember(initial.id) { mutableStateOf(initial.wholeWord) }
-    var matchCase by remember(initial.id) { mutableStateOf(initial.matchCase) }
+    var draft by remember(initial.id) { mutableStateOf(initial) }
     val defaultPreviewInput = labels.previewDefault
     var previewInput by remember(initial.id, defaultPreviewInput) {
         mutableStateOf(
@@ -416,23 +411,9 @@ private fun RuleEditorCard(
         )
     }
 
-    val draft = ReaderTtsReplacementRule(
-        id = initial.id,
-        from = from,
-        to = to,
-        enabled = enabled,
-        isRegex = isRegex,
-        matchCase = matchCase,
-        wholeWord = wholeWord,
-    )
-    val validation = ReaderTtsReplacementEngine.validate(draft)
-    val previewOutput = if (validation.isValid) {
-        ReaderTtsReplacementEngine.apply(
-            text = previewInput,
-            preferences = ReaderTtsReplacementPreferences(globalRules = listOf(draft.copy(enabled = true))),
-        ).text
-    } else {
-        previewInput
+    val validation = remember(draft) { ReaderTtsReplacementEngine.validate(draft) }
+    val previewOutput = remember(draft, previewInput) {
+        if (validation.isValid) replacementPreview(draft, previewInput) else previewInput
     }
 
     Card(
@@ -450,65 +431,8 @@ private fun RuleEditorCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
-            OutlinedTextField(
-                value = from,
-                onValueChange = { from = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(labels.replace) },
-                singleLine = !isRegex,
-                isError = !validation.isValid,
-                supportingText = if (validation.message != null) {
-                    { Text(validation.message.orEmpty()) }
-                } else {
-                    null
-                },
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    keyboardType = KeyboardType.Text,
-                ),
-            )
-            OutlinedTextField(
-                value = to,
-                onValueChange = { to = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(labels.speakAs) },
-                singleLine = !isRegex,
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item {
-                    FilterChip(
-                        selected = enabled,
-                        onClick = { enabled = !enabled },
-                        label = { Text(labels.enabled) },
-                        leadingIcon = if (enabled) {
-                            { Icon(Icons.Default.Check, contentDescription = null) }
-                        } else {
-                            null
-                        },
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = isRegex,
-                        onClick = { isRegex = !isRegex },
-                        label = { Text(labels.regex) },
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = wholeWord,
-                        onClick = { wholeWord = !wholeWord },
-                        label = { Text(labels.wholeWord) },
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = matchCase,
-                        onClick = { matchCase = !matchCase },
-                        label = { Text(labels.matchCase) },
-                    )
-                }
-            }
+            ReplacementFields(labels, draft, { draft = it }, validation.message)
+            ReplacementFlags(labels, draft, { draft = it })
             OutlinedTextField(
                 value = previewInput,
                 onValueChange = { previewInput = it },
@@ -536,6 +460,82 @@ private fun RuleEditorCard(
                     Text(labels.save)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ReplacementFields(
+    labels: SharedTtsWordReplacementLabels,
+    draft: ReaderTtsReplacementRule,
+    onChange: (ReaderTtsReplacementRule) -> Unit,
+    error: String?,
+) {
+    OutlinedTextField(
+        value = draft.from,
+        onValueChange = { onChange(draft.copy(from = it)) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(labels.replace) },
+        singleLine = !draft.isRegex,
+        isError = error != null,
+        supportingText = if (error != null) {
+            { Text(error.orEmpty()) }
+        } else {
+            null
+        },
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None,
+            keyboardType = KeyboardType.Text,
+        ),
+    )
+    OutlinedTextField(
+        value = draft.to,
+        onValueChange = { onChange(draft.copy(to = it)) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(labels.speakAs) },
+        singleLine = !draft.isRegex,
+    )
+}
+
+@Composable
+private fun ReplacementFlags(
+    labels: SharedTtsWordReplacementLabels,
+    draft: ReaderTtsReplacementRule,
+    onChange: (ReaderTtsReplacementRule) -> Unit,
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            FilterChip(
+                selected = draft.enabled,
+                onClick = { onChange(draft.copy(enabled = !draft.enabled)) },
+                label = { Text(labels.enabled) },
+                leadingIcon = if (draft.enabled) {
+                    { Icon(Icons.Default.Check, contentDescription = null) }
+                } else {
+                    null
+                },
+            )
+        }
+        item {
+            FilterChip(
+                selected = draft.isRegex,
+                onClick = { onChange(draft.copy(isRegex = !draft.isRegex)) },
+                label = { Text(labels.regex) },
+            )
+        }
+        item {
+            FilterChip(
+                selected = draft.wholeWord,
+                onClick = { onChange(draft.copy(wholeWord = !draft.wholeWord)) },
+                label = { Text(labels.wholeWord) },
+            )
+        }
+        item {
+            FilterChip(
+                selected = draft.matchCase,
+                onClick = { onChange(draft.copy(matchCase = !draft.matchCase)) },
+                label = { Text(labels.matchCase) },
+            )
         }
     }
 }
@@ -626,3 +626,9 @@ private fun ReaderTtsReplacementRule.optionSummary(labels: SharedTtsWordReplacem
 }
 
 
+
+private fun replacementPreview(draft: ReaderTtsReplacementRule, previewInput: String): String =
+    ReaderTtsReplacementEngine.apply(
+        text = previewInput,
+        preferences = ReaderTtsReplacementPreferences(globalRules = listOf(draft.copy(enabled = true))),
+    ).text
