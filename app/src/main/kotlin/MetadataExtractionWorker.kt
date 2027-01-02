@@ -44,6 +44,29 @@ class MetadataExtractionWorker(
     private val contentThumbnailGenerator = ContentThumbnailGenerator(appContext)
 
     companion object {
+        internal fun enqueueNextBatch(appContext: Context, sourceFolderUri: String?) {
+            val data = androidx.work.Data.Builder().apply {
+                if (!sourceFolderUri.isNullOrBlank()) {
+                    putString(KEY_SOURCE_FOLDER_URI, sourceFolderUri)
+                }
+            }.build()
+            val request = OneTimeWorkRequestBuilder<MetadataExtractionWorker>()
+                .setInputData(data)
+                .setBackoffCriteria(
+                    BackoffPolicy.EXPONENTIAL,
+                    METADATA_EXTRACTION_RETRY_BACKOFF_SECONDS,
+                    TimeUnit.SECONDS
+                )
+                .build()
+            SafeWorkManager.enqueueUniqueWork(
+                appContext,
+                WORK_NAME,
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
+                request
+            )
+            ReaderPerfLog.d("MetadataWorker enqueued next metadata batch folder=${sourceFolderUri ?: "ALL"}")
+        }
+
         const val WORK_NAME = "MetadataExtractionWorker"
         const val KEY_SOURCE_FOLDER_URI = "key_source_folder_uri"
         const val KEY_PROGRESS_PROCESSED = "key_progress_processed"
@@ -116,16 +139,6 @@ class MetadataExtractionWorker(
             var coversUpdated = 0
             var failed = 0
 
-            suspend fun flushUpdates() {
-                if (pendingUpdates.isEmpty()) return
-                val flushStart = ReaderPerfLog.nowNanos()
-                recentFilesRepository.updateExtractedMetadata(pendingUpdates)
-                ReaderPerfLog.d(
-                    "MetadataWorker DB flush rows=${pendingUpdates.size} elapsed=${ReaderPerfLog.elapsedMs(flushStart)}ms"
-                )
-                pendingUpdates.clear()
-            }
-
             var budgetExhausted = false
             var budgetReached = false
             val budgetNanos = METADATA_WORKER_TIME_BUDGET_NANOS
@@ -142,160 +155,40 @@ class MetadataExtractionWorker(
                     )
                     break
                 }
-
-                if (item.sourceFolderUri == null) continue
-
-                var needsTextMetadata = item.type in TEXT_METADATA_TYPES && !item.folderTextMetadataParsed
-                var needsEmbeddedCover = false
-                var needsContentThumbnail = false
-
-                try {
-                    val uri = resolveVerifiedSourceUri(item, enabledFolderUris)
-                        ?: run {
-                            failed++
-                            continue
-                        }
-                    if (!isReadableSource(uri)) {
-                        failed++
-                        continue
-                    }
-                    val fileSize = item.fileSize.takeIf { it > 0L } ?: queryFileSize(uri)
-                    val existingCoverIsAvailable = item.coverImagePath?.let { File(it).isFile } == true
-                    needsEmbeddedCover = EmbeddedEbookMetadataExtractor.canExtractEmbeddedCover(item.type) &&
-                        !item.folderCoverMetadataParsed &&
-                        !existingCoverIsAvailable
-                    needsContentThumbnail = item.type in CONTENT_THUMBNAIL_TYPES &&
-                        !item.folderCoverMetadataParsed &&
-                        !existingCoverIsAvailable
-
-                    val metadata = when (item.type) {
-                        FileType.EPUB,
-                        FileType.MOBI,
-                        FileType.FB2 -> {
-                            if (needsTextMetadata || needsEmbeddedCover) {
-                                EmbeddedEbookMetadataExtractor.extract(
-                                    type = item.type,
-                                    displayName = item.displayName,
-                                    openStream = { openInputStream(uri) },
-                                    extractCover = needsEmbeddedCover
-                                ).toTextMetadata()
-                            } else {
-                                TextMetadata()
-                            }
-                        }
-                        FileType.PDF -> parsePdfTextMetadata(uri)
-                        FileType.CBZ,
-                        FileType.CBR,
-                        FileType.CB7,
-                        FileType.CBT -> {
-                            if (needsTextMetadata) {
-                                ComicInfoArchiveReader.read(
-                                    type = item.type,
-                                    openStream = { openInputStream(uri) },
-                                    openFileDescriptor = { openFileDescriptor(uri) },
-                                    cacheDir = appContext.cacheDir
-                                )?.toTextMetadata() ?: TextMetadata()
-                            } else {
-                                TextMetadata()
-                            }
-                        }
-                        FileType.ODT -> parseZipTextMetadata(uri, requireNotNull(sharedDocumentMetadataArchivePath(item.type)))
-                        FileType.FODT -> parseFlatXmlTextMetadata(uri)
-                        FileType.DOCX,
-                        FileType.PPTX -> parseZipTextMetadata(uri, requireNotNull(sharedDocumentMetadataArchivePath(item.type)))
-                        else -> TextMetadata()
-                    }
-
-                    val title = sanitizeTitle(metadata.title)
-                    val author = sanitizeAuthor(metadata.author)
-                    val description = metadata.description?.trim()?.takeIf { it.isNotBlank() }
-                    val seriesName = metadata.seriesName?.trim()?.takeIf { it.isNotBlank() }
-                    val seriesIndex = metadata.seriesIndex?.takeIf { it > 0.0 }
-                    val sizeChanged = fileSize > 0L && fileSize != item.fileSize
-                    val titleChanged = title != null && title != item.title
-                    val authorChanged = author != null && author != item.author
-                    val descriptionChanged = description != null && description != item.description
-                    val seriesChanged = seriesName != null && seriesName != item.seriesName
-                    val seriesIndexChanged = seriesIndex != null && seriesIndex != item.seriesIndex
-                    val coverPath = if (needsEmbeddedCover) {
-                        metadata.cover?.let { cover ->
-                            recentFilesRepository.saveEmbeddedCoverToCache(
-                                bytes = cover.bytes,
-                                uri = uri,
-                                extension = cover.extension,
-                                previousPath = item.coverImagePath,
-                            )
-                        }
-                    } else {
-                        null
-                    } ?: if (needsContentThumbnail) {
-                        // Use the canonical, folder-validated URI here
-                        // as well. Passing the original Room URI would allow
-                        // a symlink/alternate spelling to bypass the same
-                        // source validation used by text extraction.
-                        contentThumbnailGenerator.generate(item.copy(uriString = uri.toString()))?.let { thumbnail ->
-                            try {
-                                recentFilesRepository.saveCoverToCache(
-                                    bitmap = thumbnail,
-                                    uri = uri,
-                                    previousPath = item.coverImagePath,
-                                )
-                            } finally {
-                                thumbnail.recycle()
-                            }
-                        }
-                    } else {
-                        null
-                    }
-                    val coverChanged = coverPath != null && coverPath != item.coverImagePath
-                    val coverMetadataParsed = item.folderCoverMetadataParsed || needsEmbeddedCover || needsContentThumbnail
-                    val textMetadataParsed = item.folderTextMetadataParsed || needsTextMetadata
-
-                    if (needsTextMetadata || needsEmbeddedCover || needsContentThumbnail || sizeChanged || titleChanged || authorChanged || descriptionChanged || seriesChanged || seriesIndexChanged || coverChanged) {
-                        pendingUpdates.add(
-                            item.copy(
-                                coverImagePath = coverPath ?: item.coverImagePath,
-                                title = title ?: item.title ?: item.displayName,
-                                author = author ?: item.author,
-                                description = description ?: item.description,
-                                seriesName = seriesName ?: item.seriesName,
-                                seriesIndex = seriesIndex ?: item.seriesIndex,
-                                fileSize = if (fileSize > 0L) fileSize else item.fileSize,
-                                folderTextMetadataParsed = textMetadataParsed,
-                                folderCoverMetadataParsed = coverMetadataParsed
-                            )
-                        )
-                        if (sizeChanged || titleChanged || authorChanged || descriptionChanged || seriesChanged || seriesIndexChanged || coverChanged) {
-                            updated++
-                        }
-                        if (coverChanged) coversUpdated++
-                        if (pendingUpdates.size >= METADATA_DB_BATCH_SIZE) {
-                            flushUpdates()
-                        }
-                    }
-
-                    processed++
-                    if (processed % METADATA_PROGRESS_UPDATE_EVERY == 0) {
-                        setProgressAsync(
-                            workDataOf(
-                                KEY_PROGRESS_PROCESSED to processed,
-                                KEY_PROGRESS_TOTAL to filesToProcess.size,
-                            )
-                        )
-                    }
-                    if (processed % METADATA_PROGRESS_LOG_EVERY == 0) {
-                        ReaderPerfLog.d(
-                            "MetadataWorker progress mode=metadata processed=$processed updated=$updated covers=$coversUpdated failed=$failed"
-                        )
-                    }
+                val extraction = try {
+                    extractFile(item, enabledFolderUris)
+                } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    failed++
                     Timber.tag("MetadataWorker").e(e, "Failed metadata extraction for ${item.displayName}")
-                    // Leave parsed flags unchanged so a transient read/parser failure can retry.
+                    null
+                }
+                if (extraction == null) {
+                    failed++
+                    continue
+                }
+                if (extraction.changed) updated++
+                if (extraction.coverChanged) coversUpdated++
+                extraction.row?.let { pendingUpdates.add(it) }
+                // A failed database write belongs to the batch, never to the last file.
+                if (pendingUpdates.size >= METADATA_DB_BATCH_SIZE) flushUpdates(pendingUpdates)
+                processed++
+                if (processed % METADATA_PROGRESS_UPDATE_EVERY == 0) {
+                    setProgressAsync(
+                        workDataOf(
+                            KEY_PROGRESS_PROCESSED to processed,
+                            KEY_PROGRESS_TOTAL to filesToProcess.size,
+                        )
+                    )
+                }
+                if (processed % METADATA_PROGRESS_LOG_EVERY == 0) {
+                    ReaderPerfLog.d(
+                        "MetadataWorker progress mode=metadata processed=$processed updated=$updated covers=$coversUpdated failed=$failed"
+                    )
                 }
             }
 
-            flushUpdates()
+            flushUpdates(pendingUpdates)
 
             // Chain when this run made progress but work remains (more than one batch, a time
             // budget stop, or a stopped worker). A run that failed on every item does not chain:
@@ -304,7 +197,7 @@ class MetadataExtractionWorker(
             val nextBatchEnqueued = !isStopped && madeProgress &&
                 recentFilesRepository.hasFolderBooksNeedingTextMetadata(sourceFolderUri)
             if (nextBatchEnqueued) {
-                enqueueNextBatch(sourceFolderUri)
+                enqueueNextBatch(appContext, sourceFolderUri)
             }
             if (budgetReached && !nextBatchEnqueued) {
                 ReaderPerfLog.d("MetadataWorker stopped early processed=$processed failed=$failed")
@@ -315,23 +208,142 @@ class MetadataExtractionWorker(
                     "nextBatch=$nextBatchEnqueued elapsed=${ReaderPerfLog.elapsedMs(workerStart)}ms folder=${sourceFolderUri ?: "ALL"}"
             )
 
-            // A chained batch already covers the remaining work; retrying on top of it would
-            // re-walk the same pending rows in parallel with the chain.
-            val shouldRetry = !nextBatchEnqueued &&
-                shouldRetryMetadataExtraction(failed, runAttemptCount)
-            return@withContext if (shouldRetry) {
-                ReaderPerfLog.w(
-                    "MetadataWorker scheduling retry attempt=${runAttemptCount + 1} failed=$failed " +
-                        "folder=${sourceFolderUri ?: "ALL"}"
-                )
+            return@withContext if (!nextBatchEnqueued && shouldRetryMetadataExtraction(failed, runAttemptCount)) {
                 Result.retry()
-            } else {
-                Result.success()
-            }
+            } else Result.success()
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.tag("MetadataWorker").e(e, "Metadata extraction failed")
             return@withContext Result.failure()
         }
+    }
+
+    private suspend fun flushUpdates(pendingUpdates: MutableList<RecentFileItem>) {
+        if (pendingUpdates.isEmpty()) return
+        val flushStart = ReaderPerfLog.nowNanos()
+        recentFilesRepository.updateExtractedMetadata(pendingUpdates)
+        ReaderPerfLog.d(
+            "MetadataWorker DB flush rows=${pendingUpdates.size} elapsed=${ReaderPerfLog.elapsedMs(flushStart)}ms"
+        )
+        pendingUpdates.clear()
+    }
+
+    private data class Extraction(val row: RecentFileItem?, val changed: Boolean, val coverChanged: Boolean)
+
+    private suspend fun extractFile(item: RecentFileItem, enabledFolderUris: Set<String>): Extraction? {
+        val uri = resolveVerifiedSourceUri(item, enabledFolderUris) ?: return null
+        if (!isReadableSource(uri)) return null
+        val needsTextMetadata = item.type in TEXT_METADATA_TYPES && !item.folderTextMetadataParsed
+        val fileSize = item.fileSize.takeIf { it > 0L } ?: queryFileSize(uri)
+        val existingCoverIsAvailable = item.coverImagePath?.let { File(it).isFile } == true
+        val needsEmbeddedCover = EmbeddedEbookMetadataExtractor.canExtractEmbeddedCover(item.type) &&
+            !item.folderCoverMetadataParsed &&
+            !existingCoverIsAvailable
+        val needsContentThumbnail = item.type in CONTENT_THUMBNAIL_TYPES &&
+            !item.folderCoverMetadataParsed &&
+            !existingCoverIsAvailable
+        val metadata = readMetadata(item, uri, needsTextMetadata, needsEmbeddedCover)
+        val title = sanitizeTitle(metadata.title)
+        val author = sanitizeAuthor(metadata.author)
+        val description = metadata.description?.trim()?.takeIf { it.isNotBlank() }
+        val seriesName = metadata.seriesName?.trim()?.takeIf { it.isNotBlank() }
+        val seriesIndex = metadata.seriesIndex?.takeIf { it > 0.0 }
+        val sizeChanged = fileSize > 0L && fileSize != item.fileSize
+        val titleChanged = title != null && title != item.title
+        val authorChanged = author != null && author != item.author
+        val descriptionChanged = description != null && description != item.description
+        val seriesChanged = seriesName != null && seriesName != item.seriesName
+        val seriesIndexChanged = seriesIndex != null && seriesIndex != item.seriesIndex
+        val coverPath = if (needsEmbeddedCover) {
+            metadata.cover?.let { cover ->
+                recentFilesRepository.saveEmbeddedCoverToCache(
+                    bytes = cover.bytes,
+                    uri = uri,
+                    extension = cover.extension,
+                    previousPath = item.coverImagePath,
+                )
+            }
+        } else {
+            null
+        } ?: if (needsContentThumbnail) {
+            // Use the canonical, folder-validated URI here
+            // as well. Passing the original Room URI would allow
+            // a symlink/alternate spelling to bypass the same
+            // source validation used by text extraction.
+            contentThumbnailGenerator.generate(item.copy(uriString = uri.toString()))?.let { thumbnail ->
+                try {
+                    recentFilesRepository.saveCoverToCache(
+                        bitmap = thumbnail,
+                        uri = uri,
+                        previousPath = item.coverImagePath,
+                    )
+                } finally {
+                    thumbnail.recycle()
+                }
+            }
+        } else {
+            null
+        }
+        val coverChanged = coverPath != null && coverPath != item.coverImagePath
+        val coverMetadataParsed = item.folderCoverMetadataParsed || needsEmbeddedCover || needsContentThumbnail
+        val textMetadataParsed = item.folderTextMetadataParsed || needsTextMetadata
+        val changed = sizeChanged || titleChanged || authorChanged || descriptionChanged ||
+            seriesChanged || seriesIndexChanged || coverChanged
+        val row = if (needsTextMetadata || needsEmbeddedCover || needsContentThumbnail || changed) {
+            item.copy(
+                coverImagePath = coverPath ?: item.coverImagePath,
+                title = title ?: item.title ?: item.displayName,
+                author = author ?: item.author,
+                description = description ?: item.description,
+                seriesName = seriesName ?: item.seriesName,
+                seriesIndex = seriesIndex ?: item.seriesIndex,
+                fileSize = if (fileSize > 0L) fileSize else item.fileSize,
+                folderTextMetadataParsed = textMetadataParsed,
+                folderCoverMetadataParsed = coverMetadataParsed
+            )
+        } else null
+        return Extraction(row, changed, coverChanged)
+    }
+
+    private suspend fun readMetadata(
+        item: RecentFileItem, uri: Uri, needsTextMetadata: Boolean, needsEmbeddedCover: Boolean,
+    ): TextMetadata = when (item.type) {
+        FileType.EPUB,
+        FileType.MOBI,
+        FileType.FB2 -> {
+            if (needsTextMetadata || needsEmbeddedCover) {
+                EmbeddedEbookMetadataExtractor.extract(
+                    type = item.type,
+                    displayName = item.displayName,
+                    openStream = { openInputStream(uri) },
+                    extractCover = needsEmbeddedCover
+                ).toTextMetadata()
+            } else {
+                TextMetadata()
+            }
+        }
+        FileType.PDF -> parsePdfTextMetadata(uri)
+        FileType.CBZ,
+        FileType.CBR,
+        FileType.CB7,
+        FileType.CBT -> {
+            if (needsTextMetadata) {
+                ComicInfoArchiveReader.read(
+                    type = item.type,
+                    openStream = { openInputStream(uri) },
+                    openFileDescriptor = { openFileDescriptor(uri) },
+                    cacheDir = appContext.cacheDir
+                )?.toTextMetadata() ?: TextMetadata()
+            } else {
+                TextMetadata()
+            }
+        }
+        FileType.ODT -> parseZipTextMetadata(uri, requireNotNull(sharedDocumentMetadataArchivePath(item.type)))
+        FileType.FODT -> parseFlatXmlTextMetadata(uri)
+        FileType.DOCX,
+        FileType.PPTX -> parseZipTextMetadata(uri, requireNotNull(sharedDocumentMetadataArchivePath(item.type)))
+        else -> TextMetadata()
     }
 
     /** Only use sources inside the linked folder, including canonical paths for file URIs.
@@ -422,29 +434,6 @@ class MetadataExtractionWorker(
         return runCatching {
             File(URLDecoder.decode(normalizedPath, Charsets.UTF_8.name()))
         }.getOrNull()
-    }
-
-    private fun enqueueNextBatch(sourceFolderUri: String?) {
-        val data = androidx.work.Data.Builder().apply {
-            if (!sourceFolderUri.isNullOrBlank()) {
-                putString(KEY_SOURCE_FOLDER_URI, sourceFolderUri)
-            }
-        }.build()
-        val request = OneTimeWorkRequestBuilder<MetadataExtractionWorker>()
-            .setInputData(data)
-            .setBackoffCriteria(
-                BackoffPolicy.EXPONENTIAL,
-                METADATA_EXTRACTION_RETRY_BACKOFF_SECONDS,
-                TimeUnit.SECONDS
-            )
-            .build()
-        SafeWorkManager.enqueueUniqueWork(
-            appContext,
-            WORK_NAME,
-            ExistingWorkPolicy.APPEND_OR_REPLACE,
-            request
-        )
-        ReaderPerfLog.d("MetadataWorker enqueued next metadata batch folder=${sourceFolderUri ?: "ALL"}")
     }
 
     private fun queryFileSize(uri: android.net.Uri): Long {
