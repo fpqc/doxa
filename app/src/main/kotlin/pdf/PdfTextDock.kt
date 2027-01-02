@@ -212,7 +212,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.PdfTextDock(
         surfaceState, boxMaxWidthFloat, boxMaxHeightFloat, topPadding, bottomPadding,
         textDockHeightPx, isImeVisible, textDockMeasuredOffset,
     )
-    TextDockPreview(textSnapPreview)
+    PdfDockPreview(textSnapPreview, PdfTextDockHeight)
     Box(
         modifier = Modifier
             .then(alignModifier)
@@ -235,12 +235,12 @@ internal fun androidx.compose.foundation.layout.BoxScope.PdfTextDock(
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.TextDockPreview(location: DockLocation?) {
+internal fun androidx.compose.foundation.layout.BoxScope.PdfDockPreview(location: DockLocation?, height: Dp) {
     val edge = when (location) {
         DockLocation.LEFT -> Modifier.fillMaxHeight().width(SharedPdfSideWheelWidth).align(Alignment.CenterStart)
         DockLocation.RIGHT -> Modifier.fillMaxHeight().width(SharedPdfSideWheelWidth).align(Alignment.CenterEnd)
-        DockLocation.TOP -> Modifier.fillMaxWidth().height(PdfTextDockHeight).align(Alignment.TopCenter)
-        DockLocation.BOTTOM -> Modifier.fillMaxWidth().height(PdfTextDockHeight).align(Alignment.BottomCenter)
+        DockLocation.TOP -> Modifier.fillMaxWidth().height(height).align(Alignment.TopCenter)
+        DockLocation.BOTTOM -> Modifier.fillMaxWidth().height(height).align(Alignment.BottomCenter)
         else -> return
     }
     Box(edge.background(Color.Black))

@@ -5987,74 +5987,18 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfSearch
 private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAnnotationEditingDock(
     surfaceState: PdfViewerSurfaceState,
 ) {
-    val context = surfaceState.context
-    val coroutineScope = surfaceState.coroutineScope
-    val statusBarHeightDp = surfaceState.statusBarHeightDp.value
-    val dockHeightPx = surfaceState.dockHeightPx.value
-    var systemUiMode by surfaceState.systemUiMode
-    val navBarHeight = surfaceState.navBarHeight.value
     val dockLocation by surfaceState.annotationDock.location
     val dockOffset by surfaceState.annotationDock.offset
-    val textDockLocation by surfaceState.textDock.location
-    val textDockOffset by surfaceState.textDock.offset
-    val isTextDockDragging by surfaceState.textDock.dragging
     val snapPreviewLocation by surfaceState.annotationDock.preview
     val dockHeight = surfaceState.dockHeight
     val isDockDragging by surfaceState.annotationDock.dragging
-    var isDockMinimized by surfaceState.isDockMinimized
     val boxMaxWidthFloat = constraints.maxWidth.toFloat()
     val boxMaxHeightFloat = constraints.maxHeight.toFloat()
-    val density = LocalDensity.current
     val annotationGlide = surfaceState.annotationDock.glide
-    // Overlap gap between two docks (stacking / nudges).
-    val dockOverlapGapPx = with(density) { 8.dp.toPx() }
-    val annotationWheelWidthPx = with(density) { SharedPdfSideWheelWidth.toPx() }
-    val annotationWheelHeightPx = with(density) { SharedPdfSideWheelHeight.toPx() }
-    val annotationStatusTopPx = with(density) {
-        if (systemUiMode == SystemUiMode.DEFAULT) statusBarHeightDp.toPx() else 0f
-    }
-    val annotationNavBottomPx = if (systemUiMode == SystemUiMode.DEFAULT) {
-        navBarHeight.toFloat()
-    } else {
-        0f
-    }
-    // Side wheels slide freely along the edge: Y lives in the drag
-    // offset, clamped clear of the status and navigation bars.
-    fun annotationSideSlotX(location: DockLocation): Float = when (location) {
-        DockLocation.RIGHT -> boxMaxWidthFloat - annotationWheelWidthPx
-        else -> 0f
-    }
+    val gesture = annotationDockGesture(surfaceState, boxMaxWidthFloat, boxMaxHeightFloat)
     Box(modifier = Modifier.fillMaxSize()) {
         AnnotationToolSettings(surfaceState, boxMaxHeightFloat)
-        snapPreviewLocation?.let { location ->
-            when (location) {
-                DockLocation.LEFT -> Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .width(SharedPdfSideWheelWidth)
-                        .align(Alignment.CenterStart)
-                        .background(Color.Black)
-                )
-                DockLocation.RIGHT -> Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .width(SharedPdfSideWheelWidth)
-                        .align(Alignment.CenterEnd)
-                        .background(Color.Black)
-                )
-                else -> Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(dockHeight)
-                        .align(
-                            if (location == DockLocation.TOP) Alignment.TopCenter
-                            else Alignment.BottomCenter
-                        )
-                        .background(Color.Black)
-                )
-            }
-        }
-        val isTopBottomSticky = (dockLocation == DockLocation.TOP || dockLocation == DockLocation.BOTTOM) && !isDockDragging
+        PdfDockPreview(snapPreviewLocation, dockHeight)
         val isSideSticky = isSharedPdfAnnotationDockSide(dockLocation) && !isDockDragging
         // While dragging, the dock renders as it will land (preview
         // edge or floating): hovering the right edge flips the wheel
@@ -6062,10 +6006,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAnnota
         val annotationDragPreview =
             if (isDockDragging) snapPreviewLocation else null
         val annotationRenderLocation = annotationDragPreview ?: dockLocation
-        val renderSideWhileDragging = isDockDragging &&
-            isSharedPdfAnnotationDockSide(annotationRenderLocation)
-        val renderTopBottomWhileDragging = isDockDragging &&
-            (annotationRenderLocation == DockLocation.TOP || annotationRenderLocation == DockLocation.BOTTOM)
         val dragModifier =
             if (isDockDragging || dockLocation == DockLocation.FLOATING || isSideSticky) {
                 Modifier.offset {
@@ -6101,29 +6041,6 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAnnota
             else -> Modifier
         }
 
-        val widthModifier = when {
-            isTopBottomSticky -> Modifier.fillMaxWidth()
-            isSideSticky -> Modifier
-            renderTopBottomWhileDragging -> Modifier.fillMaxWidth()
-            renderSideWhileDragging -> Modifier
-            else -> Modifier.padding(horizontal = 16.dp)
-        }
-
-        val effectiveNavBarForDock = if (systemUiMode == SystemUiMode.DEFAULT) with(density) { navBarHeight.toDp() } else 0.dp
-        val paddingModifier = when {
-            isTopBottomSticky -> Modifier.padding(
-                bottom = if (dockLocation == DockLocation.BOTTOM) effectiveNavBarForDock else 0.dp,
-                top = if (dockLocation == DockLocation.TOP && systemUiMode == SystemUiMode.DEFAULT) statusBarHeightDp else 0.dp
-            )
-            isSideSticky -> Modifier
-            renderTopBottomWhileDragging -> Modifier.padding(
-                bottom = if (annotationRenderLocation == DockLocation.BOTTOM) effectiveNavBarForDock else 0.dp,
-                top = if (annotationRenderLocation == DockLocation.TOP && systemUiMode == SystemUiMode.DEFAULT) statusBarHeightDp else 0.dp
-            )
-            renderSideWhileDragging -> Modifier
-            else -> Modifier.padding(vertical = 16.dp)
-        }
-
         val isSticky = isSharedPdfAnnotationDockSticky(dockLocation, isDockDragging)
 
         Box(
@@ -6137,47 +6054,105 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAnnota
                             Rect(it.localToRoot(Offset.Zero), it.size.toSize())
                     }
                 }
-                .pointerInput(
-                    surfaceState, dockLocation, isDockMinimized, boxMaxWidthFloat, boxMaxHeightFloat,
-                    dockHeightPx, annotationStatusTopPx, annotationNavBottomPx, textDockLocation, isTextDockDragging,
-                ) {
-                    val dock = surfaceState.annotationDock
-                    fun settleTo(target: DockLocation) {
-                        val bottomY = boxMaxHeightFloat - dockHeightPx - annotationNavBottomPx
-                        val drop = PdfDockDrop(
-                            boxMaxWidthFloat, boxMaxHeightFloat, dockHeightPx, bottomY,
-                            annotationWheelWidthPx, annotationWheelHeightPx, annotationStatusTopPx,
-                            boxMaxHeightFloat - annotationNavBottomPx, dockOverlapGapPx,
-                        )
-                        val landed = drop.place(
-                            target, dockOffset, size, surfaceState.textDock.measuredRect,
-                            isPdfTextDockSideDocked(textDockLocation) && !isTextDockDragging,
-                        )
-                        dock.settle(coroutineScope, target, landed)
-                        saveDockState(context, target, landed)
-                        if (drop.clearWheel(target, surfaceState.textDock, annotationStatusTopPx,
-                                boxMaxHeightFloat - annotationNavBottomPx - dockHeightPx, coroutineScope)) {
-                            saveTextDockState(context, textDockLocation, textDockOffset)
-                        }
-                    }
-                    val onDragStart: (Offset) -> Unit = {
-                        val startX = (boxMaxWidthFloat / 2) - (size.width / 2)
-                        dock.begin(when (dockLocation) {
-                            DockLocation.BOTTOM -> Offset(startX, boxMaxHeightFloat - dockHeightPx - 50f)
-                            DockLocation.TOP -> Offset(startX, 50f)
-                            DockLocation.LEFT, DockLocation.RIGHT -> Offset(annotationSideSlotX(dockLocation), dockOffset.y)
-                            DockLocation.FLOATING -> dockOffset
-                        })
-                    }
-                    val onDrag: (PointerInputChange, Offset) -> Unit = { change, amount ->
-                        change.consume()
-                        dock.dragBy(amount, boxMaxWidthFloat, boxMaxHeightFloat, size)
-                    }
-                    val onDragEnd: () -> Unit = { settleTo(dock.dropTarget()) }
-                    detectDockDrag(dock, onDragStart, onDrag, onDragEnd)
-                }) {
-            AnnotationTools(surfaceState, annotationRenderLocation, isSticky, widthModifier.then(paddingModifier))
+                .then(gesture),
+        ) {
+            AnnotationTools(
+                surfaceState, annotationRenderLocation, isSticky,
+                annotationToolInsets(surfaceState, annotationRenderLocation),
+            )
         }
+    }
+}
+
+@Composable
+private fun annotationToolInsets(surfaceState: PdfViewerSurfaceState, location: DockLocation): Modifier {
+    if (isSharedPdfAnnotationDockSide(location)) return Modifier
+    if (location == DockLocation.FLOATING) return Modifier.padding(16.dp)
+    val mode by surfaceState.systemUiMode
+    val bar = Modifier.fillMaxWidth()
+    if (mode != SystemUiMode.DEFAULT) return bar
+    return if (location == DockLocation.TOP) {
+        bar.padding(top = surfaceState.statusBarHeightDp.value)
+    } else {
+        bar.padding(bottom = with(LocalDensity.current) { surfaceState.navBarHeight.value.toDp() })
+    }
+}
+
+@Composable
+private fun annotationDockGesture(
+    surfaceState: PdfViewerSurfaceState,
+    boxMaxWidthFloat: Float,
+    boxMaxHeightFloat: Float,
+): Modifier {
+    val context = surfaceState.context
+    val coroutineScope = surfaceState.coroutineScope
+    val statusBarHeightDp = surfaceState.statusBarHeightDp.value
+    val dockHeightPx = surfaceState.dockHeightPx.value
+    val systemUiMode by surfaceState.systemUiMode
+    val navBarHeight = surfaceState.navBarHeight.value
+    val dockLocation by surfaceState.annotationDock.location
+    val dockOffset by surfaceState.annotationDock.offset
+    val textDockLocation by surfaceState.textDock.location
+    val textDockOffset by surfaceState.textDock.offset
+    val isTextDockDragging by surfaceState.textDock.dragging
+    val isDockMinimized by surfaceState.isDockMinimized
+    val density = LocalDensity.current
+    // Overlap gap between two docks (stacking / nudges).
+    val dockOverlapGapPx = with(density) { 8.dp.toPx() }
+    val annotationWheelWidthPx = with(density) { SharedPdfSideWheelWidth.toPx() }
+    val annotationWheelHeightPx = with(density) { SharedPdfSideWheelHeight.toPx() }
+    val annotationStatusTopPx = with(density) {
+        if (systemUiMode == SystemUiMode.DEFAULT) statusBarHeightDp.toPx() else 0f
+    }
+    val annotationNavBottomPx = if (systemUiMode == SystemUiMode.DEFAULT) {
+        navBarHeight.toFloat()
+    } else {
+        0f
+    }
+    // Side wheels slide freely along the edge: Y lives in the drag
+    // offset, clamped clear of the status and navigation bars.
+    fun annotationSideSlotX(location: DockLocation): Float = when (location) {
+        DockLocation.RIGHT -> boxMaxWidthFloat - annotationWheelWidthPx
+        else -> 0f
+    }
+    return Modifier.pointerInput(
+        surfaceState, dockLocation, isDockMinimized, boxMaxWidthFloat, boxMaxHeightFloat,
+        dockHeightPx, annotationStatusTopPx, annotationNavBottomPx, textDockLocation, isTextDockDragging,
+    ) {
+        val dock = surfaceState.annotationDock
+        fun settleTo(target: DockLocation) {
+            val bottomY = boxMaxHeightFloat - dockHeightPx - annotationNavBottomPx
+            val drop = PdfDockDrop(
+                boxMaxWidthFloat, boxMaxHeightFloat, dockHeightPx, bottomY,
+                annotationWheelWidthPx, annotationWheelHeightPx, annotationStatusTopPx,
+                boxMaxHeightFloat - annotationNavBottomPx, dockOverlapGapPx,
+            )
+            val landed = drop.place(
+                target, dockOffset, size, surfaceState.textDock.measuredRect,
+                isPdfTextDockSideDocked(textDockLocation) && !isTextDockDragging,
+            )
+            dock.settle(coroutineScope, target, landed)
+            saveDockState(context, target, landed)
+            if (drop.clearWheel(target, surfaceState.textDock, annotationStatusTopPx,
+                    boxMaxHeightFloat - annotationNavBottomPx - dockHeightPx, coroutineScope)) {
+                saveTextDockState(context, textDockLocation, textDockOffset)
+            }
+        }
+        val onDragStart: (Offset) -> Unit = {
+            val startX = (boxMaxWidthFloat / 2) - (size.width / 2)
+            dock.begin(when (dockLocation) {
+                DockLocation.BOTTOM -> Offset(startX, boxMaxHeightFloat - dockHeightPx - 50f)
+                DockLocation.TOP -> Offset(startX, 50f)
+                DockLocation.LEFT, DockLocation.RIGHT -> Offset(annotationSideSlotX(dockLocation), dockOffset.y)
+                DockLocation.FLOATING -> dockOffset
+            })
+        }
+        val onDrag: (PointerInputChange, Offset) -> Unit = { change, amount ->
+            change.consume()
+            dock.dragBy(amount, boxMaxWidthFloat, boxMaxHeightFloat, size)
+        }
+        val onDragEnd: () -> Unit = { settleTo(dock.dropTarget()) }
+        detectDockDrag(dock, onDragStart, onDrag, onDragEnd)
     }
 }
 
