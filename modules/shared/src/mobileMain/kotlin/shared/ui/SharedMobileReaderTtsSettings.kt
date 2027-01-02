@@ -2,8 +2,6 @@ package io.github.fpqc.doxa.shared.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +47,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.shared.ReaderCloudTtsState
 import io.github.fpqc.doxa.shared.DEFAULT_CLOUD_TTS_SPEAKER_ID
+import io.github.fpqc.doxa.shared.ReaderTtsCacheChapter
 import io.github.fpqc.doxa.shared.ReaderFishVoice
 import io.github.fpqc.doxa.shared.ReaderCloudTtsVoices
 import io.github.fpqc.doxa.shared.formatReaderTtsBytes
@@ -169,166 +167,171 @@ fun SharedMobileReaderTtsSettingsSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (LocalSettingsPage.current) readingOptions?.invoke(!ttsVoiceLocked)
-            else Text(
-                readerString("tts_settings", "Text-to-Speech Settings"),
-                modifier = Modifier.fillMaxWidth().highlightSetting(
-                    highlightTitle, sheetState.currentValue == androidx.compose.material3.SheetValue.Expanded
-                ),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-            )
-            // Android benchmark: red banner while anything is playing.
-            if (ttsVoiceLocked) {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Default.Stop,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        Spacer(Modifier.width(16.dp))
-                        Text(
-                            readerString(
-                                "tts_stop_to_change_settings",
-                                "Please stop playback to change settings.",
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    }
-                }
-            }
+            else VoiceSettingsTitle(highlightTitle, sheetState.currentValue == androidx.compose.material3.SheetValue.Expanded)
+            if (ttsVoiceLocked) VoiceLockNotice()
             // Reserve space below the voice panel for the optional reader controls.
             val panel = if (readingOptions == null || LocalSettingsPage.current) Modifier else
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
             val cloud = cloudTts
-            if (cloud == null) {
-                // Android benchmark (OSS branch): device voices only, no
-                // engine switcher or tabs.
-                SharedTtsDeviceVoicesPanel(
+            if (cloud != null) {
+                VoiceEngineChoices(cloudTtsModeEnabled, ttsVoiceLocked, selectedTtsTab,
+                    onCloudTtsModeChange, onTab = { selectedTtsTab = it })
+            }
+            when {
+                cloud != null && selectedTtsTab == 0 -> SharedTtsCloudVoicesPanel(
+                    modifier = panel,
+                    trace = trace,
+                    cloud = cloud,
+                    cloudTtsVoiceId = cloudTtsVoiceId,
+                    onCloudTtsVoiceChange = onCloudTtsVoiceChange,
+                    fishVoices = fishVoices,
+                    expectFishVoices = expectFishVoices,
+                    fishVoicesLoading = fishVoicesLoading,
+                    favoriteCloudVoiceIds = favoriteCloudVoiceIds,
+                    onToggleFavoriteCloudVoice = onToggleFavoriteCloudVoice,
+                    cloudVoiceLanguage = cloudVoiceLanguage,
+                    onCloudVoiceLanguageChange = onCloudVoiceLanguageChange,
+                    onClearCloudVoiceSamples = onClearCloudVoiceSamples,
+                    previewSampleText = tts.previewSampleText,
+                    cloudModeActive = cloudTtsModeEnabled,
+                    locked = ttsVoiceLocked,
+                )
+                cloud == null || selectedTtsTab == 1 -> SharedTtsDeviceVoicesPanel(
                     modifier = panel,
                     tts = tts,
-                    deviceModeActive = true,
+                    deviceModeActive = cloud == null || !cloudTtsModeEnabled,
                     locked = ttsVoiceLocked,
                     selectedVoiceIdentifier = deviceVoiceIdentifier,
                     onSelectVoice = selectDeviceVoice,
                     trace = trace,
                 )
-            } else {
-                Text(
-                    readerString("tts_active_engine", "Active TTS Engine"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                else -> SharedTtsCloudCachePanel(
+                    modifier = panel,
+                    cloud = cloud,
+                    cloudTtsVoiceId = cloudTtsVoiceId,
+                    onClearCloudTtsCache = onClearCloudTtsCache,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                        .background(
-                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                            RoundedCornerShape(24.dp),
-                        )
-                        .padding(4.dp),
-                ) {
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                if (cloudTtsModeEnabled) MaterialTheme.colorScheme.primary
-                                else Color.Transparent,
-                                RoundedCornerShape(20.dp),
-                            )
-                            .clickable(enabled = !ttsVoiceLocked) {
-                                onCloudTtsModeChange(true)
-                                if (selectedTtsTab == 1) selectedTtsTab = 0
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            readerString("tts_mode_cloud_ai", "Cloud AI"),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (cloudTtsModeEnabled) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(
-                                if (!cloudTtsModeEnabled) MaterialTheme.colorScheme.primary
-                                else Color.Transparent,
-                                RoundedCornerShape(20.dp),
-                            )
-                            .clickable(enabled = !ttsVoiceLocked) {
-                                onCloudTtsModeChange(false)
-                                if (selectedTtsTab != 1) selectedTtsTab = 1
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            readerString("tts_mode_device_native", "Device Native"),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (!cloudTtsModeEnabled) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                SharedTtsTabStrip(
-                    selectedIndex = selectedTtsTab,
-                    labels = listOfNotNull(
-                        readerString("tts_tab_cloud_voices", "Cloud Voices"),
-                        readerString("tts_tab_device_voices", "Device Voices"),
-                        if (LocalSettingsPage.current) null else readerString("tts_tab_cloud_cache", "Cloud Cache"),
-                    ),
-                    onSelect = { selectedTtsTab = it },
-                )
-                Spacer(Modifier.height(8.dp))
-                when (selectedTtsTab) {
-                    0 -> SharedTtsCloudVoicesPanel(
-                        modifier = panel,
-                        trace = trace,
-                        cloud = cloud,
-                        cloudTtsVoiceId = cloudTtsVoiceId,
-                        onCloudTtsVoiceChange = onCloudTtsVoiceChange,
-                        fishVoices = fishVoices,
-                        expectFishVoices = expectFishVoices,
-                        fishVoicesLoading = fishVoicesLoading,
-                        favoriteCloudVoiceIds = favoriteCloudVoiceIds,
-                        onToggleFavoriteCloudVoice = onToggleFavoriteCloudVoice,
-                        cloudVoiceLanguage = cloudVoiceLanguage,
-                        onCloudVoiceLanguageChange = onCloudVoiceLanguageChange,
-                        onClearCloudVoiceSamples = onClearCloudVoiceSamples,
-                        previewSampleText = tts.previewSampleText,
-                        cloudModeActive = cloudTtsModeEnabled,
-                        locked = ttsVoiceLocked,
-                    )
-                    1 -> SharedTtsDeviceVoicesPanel(
-                        modifier = panel,
-                        tts = tts,
-                        deviceModeActive = !cloudTtsModeEnabled,
-                        locked = ttsVoiceLocked,
-                        selectedVoiceIdentifier = deviceVoiceIdentifier,
-                        onSelectVoice = selectDeviceVoice,
-                        trace = trace,
-                    )
-                    else -> SharedTtsCloudCachePanel(
-                        modifier = panel,
-                        cloud = cloud,
-                        cloudTtsVoiceId = cloudTtsVoiceId,
-                        onClearCloudTtsCache = onClearCloudTtsCache,
-                    )
-                }
             }
             if (!LocalSettingsPage.current) readingOptions?.invoke(!ttsVoiceLocked)
         }
     }
+}
+
+@Composable
+private fun VoiceSettingsTitle(highlightTitle: Boolean, expanded: Boolean) {
+    Text(
+        readerString("tts_settings", "Text-to-Speech Settings"),
+        modifier = Modifier.fillMaxWidth().highlightSetting(highlightTitle, expanded),
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.Bold,
+    )
+}
+
+@Composable
+private fun VoiceLockNotice() {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Default.Stop,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            Spacer(Modifier.width(16.dp))
+            Text(
+                readerString(
+                    "tts_stop_to_change_settings",
+                    "Please stop playback to change settings.",
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+        }
+    }
+}
+
+@Composable
+private fun VoiceEngineChoices(
+    cloudTtsModeEnabled: Boolean,
+    ttsVoiceLocked: Boolean,
+    selectedTtsTab: Int,
+    onCloudTtsModeChange: (Boolean) -> Unit,
+    onTab: (Int) -> Unit,
+) {
+    Text(
+        readerString("tts_active_engine", "Active TTS Engine"),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().height(48.dp)
+            .background(
+                MaterialTheme.colorScheme.surfaceContainerHigh,
+                RoundedCornerShape(24.dp),
+            )
+            .padding(4.dp),
+    ) {
+        Box(
+            modifier = Modifier.weight(1f).fillMaxHeight()
+                .clip(RoundedCornerShape(20.dp))
+                .background(
+                    if (cloudTtsModeEnabled) MaterialTheme.colorScheme.primary
+                    else Color.Transparent,
+                    RoundedCornerShape(20.dp),
+                )
+                .clickable(enabled = !ttsVoiceLocked) {
+                    onCloudTtsModeChange(true)
+                    if (selectedTtsTab == 1) onTab(0)
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                readerString("tts_mode_cloud_ai", "Cloud AI"),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (cloudTtsModeEnabled) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box(
+            modifier = Modifier.weight(1f).fillMaxHeight()
+                .clip(RoundedCornerShape(20.dp))
+                .background(
+                    if (!cloudTtsModeEnabled) MaterialTheme.colorScheme.primary
+                    else Color.Transparent,
+                    RoundedCornerShape(20.dp),
+                )
+                .clickable(enabled = !ttsVoiceLocked) {
+                    onCloudTtsModeChange(false)
+                    if (selectedTtsTab != 1) onTab(1)
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                readerString("tts_mode_device_native", "Device Native"),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (!cloudTtsModeEnabled) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    SharedTtsTabStrip(
+        selectedIndex = selectedTtsTab,
+        labels = listOfNotNull(
+            readerString("tts_tab_cloud_voices", "Cloud Voices"),
+            readerString("tts_tab_device_voices", "Device Voices"),
+            if (LocalSettingsPage.current) null else readerString("tts_tab_cloud_cache", "Cloud Cache"),
+        ),
+        onSelect = onTab,
+    )
+    Spacer(Modifier.height(8.dp))
 }
 
 /**
@@ -399,7 +402,6 @@ private fun SharedTtsCloudCachePanel(
         else cloud.cachedChapters(selectedCacheVoice)
     }
     val cacheTotalBytes = cacheChapters.sumOf { it.sizeBytes }
-    var filterMenuExpanded by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -426,41 +428,12 @@ private fun SharedTtsCloudCachePanel(
             }
         }
         if (cacheVoices.isNotEmpty()) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                val filterInteraction = remember { MutableInteractionSource() }
-                LaunchedEffect(filterInteraction) {
-                    filterInteraction.interactions.collect {
-                        if (it is PressInteraction.Release) filterMenuExpanded = true
-                    }
-                }
-                OutlinedTextField(
-                    value = selectedCacheVoice.ifBlank { cloudTtsVoiceId },
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text(readerString("tts_voice_filter", "Voice Filter")) },
-                    trailingIcon = {
-                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                    },
-                        modifier = Modifier.fillMaxWidth(),
-                )
-                SharedDropdownMenu(
-                    expanded = filterMenuExpanded,
-                    onDismissRequest = { filterMenuExpanded = false },
-                ) {
-                    cacheVoices.forEach { voiceId ->
-                        DropdownMenuItem(
-                            text = { Text(voiceId) },
-                            trailingIcon = if (voiceId == selectedCacheVoice) {
-                                { Icon(Icons.Default.Check, contentDescription = null) }
-                            } else null,
-                            onClick = {
-                                selectedCacheVoice = voiceId
-                                filterMenuExpanded = false
-                            },
-                        )
-                    }
-                }
-            }
+            VoiceFilter(
+                selected = selectedCacheVoice.ifBlank { cloudTtsVoiceId },
+                options = cacheVoices,
+                source = "cache",
+                label = readerString("tts_voice_filter", "Voice Filter"),
+            ) { selectedCacheVoice = it }
         }
         if (cacheChapters.isEmpty()) {
             Box(modifier = Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
@@ -473,74 +446,155 @@ private fun SharedTtsCloudCachePanel(
                 )
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth()
-                    .heightIn(max = 240.dp)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
-            ) {
-                items(cacheChapters.size) { index ->
-                    val chapter = cacheChapters[index]
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp),
-                        ) {
-                            Text(
-                                "${chapter.chapterTitle} " + readerQuantityString(
-                                    // Android's own plural name: shared keys are Android resource
-                                    // names, and this is the one the reader's cache tab used, so the
-                                    // row stays translated there instead of falling back to English.
-                                    "tts_cache_chunk_count_parenthetical",
-                                    chapter.chunkCount,
-                                    "(%1\$d chunk)",
-                                    "(%1\$d chunks)",
-                                    chapter.chunkCount,
-                                ),
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(formatReaderTtsBytes(chapter.sizeBytes))
-                        }
-                        Box(
-                            modifier = Modifier.size(48.dp)
-                                .clickable {
-                                    cloud.deleteCachedChapter(chapter)
-                                    cacheRevision++
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = readerString("action_delete", "Delete"),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    HorizontalDivider()
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = {
-                    cloud.deleteCachedVoice(selectedCacheVoice)
-                    cacheRevision++
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                ),
+            CachedChapters(cacheChapters, selectedCacheVoice, cloud) { cacheRevision++ }
+        }
+    }
+}
+
+@Composable
+private fun CachedChapters(
+    cacheChapters: List<ReaderTtsCacheChapter>,
+    selectedCacheVoice: String,
+    cloud: SharedMobileEpubCloudTts,
+    onDeleted: () -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth()
+            .heightIn(max = 240.dp)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
+    ) {
+        items(cacheChapters.size) { index ->
+            val chapter = cacheChapters[index]
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.Delete, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    readerString(
-                        "tts_clear_cache_for_voice",
-                        "Clear Cache for %1\$s",
-                        selectedCacheVoice,
+                Column(
+                    modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        "${chapter.chapterTitle} " + readerQuantityString(
+                            // Android's own plural name: shared keys are Android resource
+                            // names, and this is the one the reader's cache tab used, so the
+                            // row stays translated there instead of falling back to English.
+                            "tts_cache_chunk_count_parenthetical",
+                            chapter.chunkCount,
+                            "(%1\$d chunk)",
+                            "(%1\$d chunks)",
+                            chapter.chunkCount,
+                        ),
+                        fontWeight = FontWeight.Medium,
                     )
+                    Text(formatReaderTtsBytes(chapter.sizeBytes))
+                }
+                Box(
+                    modifier = Modifier.size(48.dp)
+                        .clickable {
+                            cloud.deleteCachedChapter(chapter)
+                            onDeleted()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = readerString("action_delete", "Delete"),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+            }
+            HorizontalDivider()
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    Button(
+        onClick = {
+            cloud.deleteCachedVoice(selectedCacheVoice)
+            onDeleted()
+        },
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Icon(Icons.Default.Delete, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            readerString(
+                "tts_clear_cache_for_voice",
+                "Clear Cache for %1\$s",
+                selectedCacheVoice,
+            )
+        )
+    }
+}
+
+@Composable
+private fun VoiceFilter(
+    selected: String,
+    options: List<String>,
+    source: String,
+    favorite: String? = null,
+    locked: Boolean = false,
+    trace: SharedTtsSettingsTrace = {},
+    label: String = readerString("tts_language_filter", "Language Filter"),
+    onSelect: (String) -> Unit,
+) {
+    var languageMenuExpanded by remember { mutableStateOf(false) }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = selected,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = {
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+            },
+            enabled = !locked,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // Transparent click layer: a readOnly OutlinedTextField consumes the tap itself, so
+        // the clickable has to sit on top of it rather than wrap it.
+        if (!locked) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clickable {
+                        trace(
+                            "$source.languageFilter.tap expandedBefore=$languageMenuExpanded " +
+                                "locked=$locked options=${options.size} " +
+                                "selected=$selected"
+                        )
+                        languageMenuExpanded = true
+                    }
+            )
+        }
+        SharedDropdownMenu(
+            expanded = languageMenuExpanded,
+            onDismissRequest = { languageMenuExpanded = false },
+        ) {
+            // Composed only when the popup actually renders.
+            trace("$source.languageFilter.menuComposed options=${options.size}")
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    leadingIcon = if (option == favorite) {
+                        {
+                            Icon(
+                                Icons.Default.Star,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    } else null,
+                    trailingIcon = if (option == selected) {
+                        { Icon(Icons.Default.Check, contentDescription = null) }
+                    } else null,
+                    onClick = {
+                        onSelect(option)
+                        languageMenuExpanded = false
+                    },
                 )
             }
         }
@@ -606,7 +660,6 @@ private fun SharedTtsCloudVoicesPanel(
         }
         if (showingCloudFavorites) base.filter { it.id in favoriteCloudVoiceIds } else base
     }
-    var languageMenuExpanded by remember { mutableStateOf(false) }
     val sampleState = cloud.voiceSampleState
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -632,65 +685,10 @@ private fun SharedTtsCloudVoicesPanel(
                 }
             }
         }
-        Box(modifier = Modifier.fillMaxWidth()) {
-            // Android benchmark: the whole field opens the menu — a press
-            // interaction beats an arrow-only target for small trailing icons.
-            OutlinedTextField(
-                value = effectiveCloudLanguage,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(readerString("tts_language_filter", "Language Filter")) },
-                trailingIcon = {
-                    Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                },
-                enabled = !locked,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            // Transparent click layer: a readOnly OutlinedTextField consumes the tap itself, so
-            // the clickable has to sit on top of it rather than wrap it.
-            if (!locked) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .clickable {
-                            trace(
-                                "cloud.languageFilter.tap expandedBefore=$languageMenuExpanded " +
-                                    "locked=$locked options=${cloudLanguageOptions.size} " +
-                                    "selected=$effectiveCloudLanguage"
-                            )
-                            languageMenuExpanded = true
-                        }
-                )
-            }
-            SharedDropdownMenu(
-                expanded = languageMenuExpanded,
-                onDismissRequest = { languageMenuExpanded = false },
-            ) {
-                // Composed only when the popup actually renders.
-                trace("cloud.languageFilter.menuComposed options=${cloudLanguageOptions.size}")
-                cloudLanguageOptions.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option) },
-                        leadingIcon = if (option == cloudFavoritesLabel) {
-                            {
-                                Icon(
-                                    Icons.Default.Star,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        } else null,
-                        trailingIcon = if (option == effectiveCloudLanguage) {
-                            { Icon(Icons.Default.Check, contentDescription = null) }
-                        } else null,
-                        onClick = {
-                            onCloudVoiceLanguageChange(option)
-                            languageMenuExpanded = false
-                        },
-                    )
-                }
-            }
-        }
+        VoiceFilter(
+            effectiveCloudLanguage, cloudLanguageOptions, "cloud", cloudFavoritesLabel,
+            locked, trace, onSelect = onCloudVoiceLanguageChange,
+        )
         LazyColumn(
             modifier = Modifier.fillMaxWidth()
                 .heightIn(max = 300.dp)
@@ -741,105 +739,122 @@ private fun SharedTtsCloudVoicesPanel(
             }
             items(filteredCloudVoiceRows.size) { index ->
                 val voice = filteredCloudVoiceRows[index]
-                val isSelected = cloudTtsVoiceId == voice.id
-                val isFavorite = voice.id in favoriteCloudVoiceIds
-                // Plain Row + Box click targets on purpose: they use the
-                // same foundation clickable as the working tab strip/pill.
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .background(
-                            if (isSelected && cloudModeActive) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-                            } else MaterialTheme.colorScheme.surface,
-                        )
-                        .clickable(enabled = !locked && cloudModeActive) {
-                            cloud.setVoice(voice.id)
-                            onCloudTtsVoiceChange(voice.id)
-                        },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier.padding(start = 16.dp).size(24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (isSelected && cloudModeActive) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        } else {
-                            Icon(Icons.Default.Cloud, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        Text(
-                            voice.name,
-                            fontWeight = if (isSelected && cloudModeActive) FontWeight.Bold else FontWeight.Normal,
-                        )
-                        Text(
-                            voice.description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier.size(48.dp)
-                            .clickable { onToggleFavoriteCloudVoice(voice.id) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Default.Star,
-                            contentDescription = readerString(
-                                if (isFavorite) "tts_remove_favorite" else "tts_add_favorite",
-                                if (isFavorite) "Remove from favorites" else "Add to favorites",
-                            ),
-                            tint = if (isFavorite) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (!locked) {
-                        Box(
-                            modifier = Modifier.size(48.dp)
-                                .clickable {
-                                    cloud.playOrStopVoiceSample(
-                                        voice.id,
-                                        fishReferenceId = voice.fishReferenceId,
-                                        sampleAudioUrl = voice.sampleAudioUrl,
-                                        sampleText = previewSampleText,
-                                    )
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            when {
-                                sampleState.loadingVoiceId == voice.id ->
-                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                sampleState.playingVoiceId == voice.id ->
-                                    Icon(
-                                        Icons.Default.Stop,
-                                        contentDescription = readerString("tts_stop_preview", "Stop preview"),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                voice.id in sampleState.cachedVoiceIds ->
-                                    Icon(
-                                        Icons.Default.PlayCircle,
-                                        contentDescription = readerString("tts_preview_voice", "Preview %1\$s", voice.name),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                else ->
-                                    Icon(
-                                        Icons.Default.PlayArrow,
-                                        contentDescription = readerString("tts_preview_voice", "Preview %1\$s", voice.name),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                CloudVoiceRow(
+                    cloud, voice, cloudTtsVoiceId, favoriteCloudVoiceIds, cloudModeActive,
+                    locked, previewSampleText, onCloudTtsVoiceChange, onToggleFavoriteCloudVoice,
+                )
             }
         }
     }
+}
+
+@Composable
+private fun CloudVoiceRow(
+    cloud: SharedMobileEpubCloudTts,
+    voice: SharedCloudVoiceRow,
+    cloudTtsVoiceId: String,
+    favoriteCloudVoiceIds: Set<String>,
+    cloudModeActive: Boolean,
+    locked: Boolean,
+    previewSampleText: String,
+    onCloudTtsVoiceChange: (String) -> Unit,
+    onToggleFavoriteCloudVoice: (String) -> Unit,
+) {
+    val sampleState = cloud.voiceSampleState
+    val isSelected = cloudTtsVoiceId == voice.id
+    val isFavorite = voice.id in favoriteCloudVoiceIds
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .background(
+                if (isSelected && cloudModeActive) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                } else MaterialTheme.colorScheme.surface,
+            )
+            .clickable(enabled = !locked && cloudModeActive) {
+                cloud.setVoice(voice.id)
+                onCloudTtsVoiceChange(voice.id)
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.padding(start = 16.dp).size(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isSelected && cloudModeActive) {
+                Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            } else {
+                Icon(Icons.Default.Cloud, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Text(
+                voice.name,
+                fontWeight = if (isSelected && cloudModeActive) FontWeight.Bold else FontWeight.Normal,
+            )
+            Text(
+                voice.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box(
+            modifier = Modifier.size(48.dp)
+                .clickable { onToggleFavoriteCloudVoice(voice.id) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Default.Star,
+                contentDescription = readerString(
+                    if (isFavorite) "tts_remove_favorite" else "tts_add_favorite",
+                    if (isFavorite) "Remove from favorites" else "Add to favorites",
+                ),
+                tint = if (isFavorite) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (!locked) {
+            Box(
+                modifier = Modifier.size(48.dp)
+                    .clickable {
+                        cloud.playOrStopVoiceSample(
+                            voice.id,
+                            fishReferenceId = voice.fishReferenceId,
+                            sampleAudioUrl = voice.sampleAudioUrl,
+                            sampleText = previewSampleText,
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    sampleState.loadingVoiceId == voice.id ->
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    sampleState.playingVoiceId == voice.id ->
+                        Icon(
+                            Icons.Default.Stop,
+                            contentDescription = readerString("tts_stop_preview", "Stop preview"),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    voice.id in sampleState.cachedVoiceIds ->
+                        Icon(
+                            Icons.Default.PlayCircle,
+                            contentDescription = readerString("tts_preview_voice", "Preview %1\$s", voice.name),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    else ->
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = readerString("tts_preview_voice", "Preview %1\$s", voice.name),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                }
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 }
 
 /**
@@ -860,9 +875,7 @@ private fun SharedTtsDeviceVoicesPanel(
 ) {
     val allLanguagesLabel = readerString("filter_all", "All")
     val favoritesLabel = readerString("tts_favorites", "Favorites")
-    var sampleDraft by remember { mutableStateOf(tts.previewSampleText) }
     var selectedLanguage by remember { mutableStateOf(allLanguagesLabel) }
-    var languageMenuExpanded by remember { mutableStateOf(false) }
     val voiceLanguages = remember(tts.availableVoices, allLanguagesLabel, favoritesLabel) {
         listOf(favoritesLabel, allLanguagesLabel) +
             sharedMobileEpubVoiceLanguageOptions(tts.availableVoices, allLanguagesLabel)
@@ -916,100 +929,9 @@ private fun SharedTtsDeviceVoicesPanel(
             readerString("tts_voice_help", "Tap a voice to read aloud with it. Play a sample to compare voices, or star a favorite. Filtering by language only changes this list."),
             style = MaterialTheme.typography.bodyMedium,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                readerString("tts_preview_text_label", "Voice preview text"),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            TextButton(
-                onClick = {
-                    tts.setPreviewSampleText("")
-                    sampleDraft = tts.previewSampleText
-                },
-                enabled = tts.previewSampleText != SHARED_MOBILE_TTS_SAMPLE_DEFAULT ||
-                    sampleDraft != SHARED_MOBILE_TTS_SAMPLE_DEFAULT,
-            ) { Text(readerString("action_reset", "Reset")) }
-        }
-        OutlinedTextField(
-            value = sampleDraft,
-            onValueChange = { next ->
-                sampleDraft = next.take(SHARED_MOBILE_TTS_SAMPLE_MAX_LENGTH)
-                tts.setPreviewSampleText(sampleDraft)
-            },
-            placeholder = { Text(SHARED_MOBILE_TTS_SAMPLE_DEFAULT) },
-            supportingText = { Text("${sampleDraft.length}/${SHARED_MOBILE_TTS_SAMPLE_MAX_LENGTH}") },
-            minLines = 2,
-            maxLines = 3,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Box(modifier = Modifier.fillMaxWidth()) {
-            OutlinedTextField(
-                value = effectiveLanguage,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(readerString("tts_language_filter", "Language Filter")) },
-                trailingIcon = {
-                    Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                },
-                enabled = !locked,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            // Transparent click layer over the whole field.
-            //
-            // A readOnly OutlinedTextField still installs its own pointer input (focus and text
-            // selection), so it consumes the tap and a `clickable` on the wrapper Box never sees
-            // it — the menu silently never opened. Drawing the field non-interactively and
-            // putting the clickable on top keeps the exact visuals and makes the whole field the
-            // target, matching the Android benchmark behaviour.
-            if (!locked) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .clickable {
-                            trace(
-                                "device.languageFilter.tap expandedBefore=$languageMenuExpanded " +
-                                    "locked=$locked options=${voiceLanguages.size} " +
-                                    "selected=$effectiveLanguage"
-                            )
-                            languageMenuExpanded = true
-                        }
-                )
-            }
-            SharedDropdownMenu(
-                expanded = languageMenuExpanded,
-                onDismissRequest = { languageMenuExpanded = false },
-            ) {
-                // Composed only when the popup actually renders. A tap with no matching
-                // "menuComposed" line means the Popup is not being presented at all
-                // (DropdownMenu inside a ModalBottomSheet is unreliable on iOS/CMP).
-                trace("device.languageFilter.menuComposed options=${voiceLanguages.size}")
-                voiceLanguages.forEach { language ->
-                    DropdownMenuItem(
-                        text = { Text(language) },
-                        leadingIcon = if (language == favoritesLabel) {
-                            {
-                                Icon(
-                                    Icons.Default.Star,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        } else null,
-                        trailingIcon = if (language == effectiveLanguage) {
-                            { Icon(Icons.Default.Check, contentDescription = null) }
-                        } else null,
-                        onClick = {
-                            selectedLanguage = language
-                            languageMenuExpanded = false
-                        },
-                    )
-                }
-            }
+        VoiceSampleEditor(tts)
+        VoiceFilter(effectiveLanguage, voiceLanguages, "device", favoritesLabel, locked, trace) {
+            selectedLanguage = it
         }
         if (showingFavorites && filteredVoices.isEmpty()) {
             Text(
@@ -1029,79 +951,130 @@ private fun SharedTtsDeviceVoicesPanel(
         ) {
             items(filteredVoices.size) { index ->
                 val voice = filteredVoices[index]
-                val isSelected = deviceModeActive && voice.identifier == selectedVoiceIdentifier
-                val isFavorite = voice.identifier in favoriteIds
-                // Plain Row + Box click targets on purpose: they use the
-                // same foundation clickable as the working tab strip/pill.
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .background(
-                            if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
-                            else MaterialTheme.colorScheme.surface,
-                        )
-                        .clickable(enabled = !locked && deviceModeActive) {
-                            onSelectVoice(voice.identifier)
-                        }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier.padding(start = 16.dp).size(24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (isSelected) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        Text(
-                            voice.name,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        )
-                        Text(
-                            sharedMobileEpubVoiceSubtitle(
-                                voice,
-                                sharedMobileEpubVoiceQualityLabel(voice.quality),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier.size(48.dp)
-                            .clickable { tts.toggleFavoriteVoice(voice.identifier) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Default.Star,
-                            contentDescription = if (isFavorite) {
-                                readerString("tts_remove_favorite", "Remove from favorites")
-                            } else {
-                                readerString("tts_add_favorite", "Add to favorites")
-                            },
-                            tint = if (isFavorite) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (!locked) {
-                        Box(
-                            modifier = Modifier.size(48.dp)
-                                .clickable { tts.previewVoice(voice.identifier) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Default.PlayArrow,
-                                contentDescription = readerString("tts_play_sample", "Play Sample"),
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                }
-                HorizontalDivider()
+                DeviceVoiceRow(
+                    tts, voice, deviceModeActive, locked, selectedVoiceIdentifier,
+                    voice.identifier in favoriteIds, onSelectVoice,
+                )
             }
         }
     }
+}
+
+@Composable
+private fun VoiceSampleEditor(
+    tts: SharedMobileEpubLocalTts,
+) {
+    var sampleDraft by remember { mutableStateOf(tts.previewSampleText) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            readerString("tts_preview_text_label", "Voice preview text"),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        TextButton(
+            onClick = {
+                tts.setPreviewSampleText("")
+                sampleDraft = tts.previewSampleText
+            },
+            enabled = tts.previewSampleText != SHARED_MOBILE_TTS_SAMPLE_DEFAULT ||
+                sampleDraft != SHARED_MOBILE_TTS_SAMPLE_DEFAULT,
+        ) { Text(readerString("action_reset", "Reset")) }
+    }
+    OutlinedTextField(
+        value = sampleDraft,
+        onValueChange = { next ->
+            sampleDraft = next.take(SHARED_MOBILE_TTS_SAMPLE_MAX_LENGTH)
+            tts.setPreviewSampleText(sampleDraft)
+        },
+        placeholder = { Text(SHARED_MOBILE_TTS_SAMPLE_DEFAULT) },
+        supportingText = { Text("${sampleDraft.length}/${SHARED_MOBILE_TTS_SAMPLE_MAX_LENGTH}") },
+        minLines = 2,
+        maxLines = 3,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun DeviceVoiceRow(
+    tts: SharedMobileEpubLocalTts,
+    voice: SharedMobileEpubVoice,
+    deviceModeActive: Boolean,
+    locked: Boolean,
+    selectedVoiceIdentifier: String?,
+    isFavorite: Boolean,
+    onSelectVoice: (String?) -> Unit,
+) {
+    val isSelected = deviceModeActive && voice.identifier == selectedVoiceIdentifier
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .background(
+                if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
+                else MaterialTheme.colorScheme.surface,
+            )
+            .clickable(enabled = !locked && deviceModeActive) {
+                onSelectVoice(voice.identifier)
+            }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier.padding(start = 16.dp).size(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isSelected) {
+                Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Text(
+                voice.name,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            )
+            Text(
+                sharedMobileEpubVoiceSubtitle(
+                    voice,
+                    sharedMobileEpubVoiceQualityLabel(voice.quality),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box(
+            modifier = Modifier.size(48.dp)
+                .clickable { tts.toggleFavoriteVoice(voice.identifier) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Default.Star,
+                contentDescription = if (isFavorite) {
+                    readerString("tts_remove_favorite", "Remove from favorites")
+                } else {
+                    readerString("tts_add_favorite", "Add to favorites")
+                },
+                tint = if (isFavorite) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (!locked) {
+            Box(
+                modifier = Modifier.size(48.dp)
+                    .clickable { tts.previewVoice(voice.identifier) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.PlayArrow,
+                    contentDescription = readerString("tts_play_sample", "Play Sample"),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+    }
+    HorizontalDivider()
 }
