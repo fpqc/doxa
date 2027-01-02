@@ -146,27 +146,7 @@ class MobiParser(private val context: Context) {
             return@withContext null
         }
 
-        val tempFile = File.createTempFile("temp_mobi_", ".mobi", context.cacheDir)
-        try {
-            tempFile.outputStream().use { output ->
-                inputStream.copyTo(output)
-            }
-            Timber.d("MOBI stream saved to temporary file: ${tempFile.absolutePath}")
-        } catch (e: Exception) {
-            Timber.e(e, "Failed to write InputStream to temporary file.")
-            tempFile.delete()
-            return@withContext null
-        }
-
-        val parsedData = try {
-            parseMobiFile(tempFile.absolutePath)
-        } catch (e: UnsatisfiedLinkError) {
-            Timber.e(e, "JNI call failed. Is the native library loaded correctly?")
-            null
-        } finally {
-            tempFile.delete()
-        }
-
+        val parsedData = parseStagedMobi(inputStream)
         if (parsedData?.rawHtmlContent == null) {
             Timber.e("The native parser returned null or empty HTML content. Check JNI logs.")
             return@withContext null
@@ -184,83 +164,7 @@ class MobiParser(private val context: Context) {
                 ImportedFileCache.createTemporaryBookDir(context, bookId, "metadata")
             }
 
-        val sequentialImageMap = parsedData.resources
-            .filter { it.mediaType.startsWith("image/") }
-            .sortedBy { it.uid }
-            .mapIndexed { index, resource -> (index + 1) to resource.path }
-            .toMap()
-
-        if (parseContent) {
-            parsedData.resources.forEachIndexed { index, resource ->
-                try {
-                    val file = File(extractionDir, resource.path)
-                    file.parentFile?.mkdirs()
-                    file.writeBytes(resource.data)
-                    // The payload is on disk now, so release this copy before the chapter work below.
-                    // Every embedded image and font would otherwise stay resident byte-for-byte,
-                    // leaving a low-heap device with nothing to allocate the chapter split from
-                    // (docs/crashlytics-triage.md#91). Only on success: a failed write still needs
-                    // its bytes. CSS and the cover are read again after this loop, so they keep
-                    // theirs.
-                    if (resource.mediaType != "text/css" &&
-                        resource.uid != parsedData.coverImageResourceUid
-                    ) {
-                        parsedData.resources[index] = resource.copy(data = ByteArray(0))
-                    }
-                    Timber.d("Wrote resource to disk -> Path: ${file.absolutePath}")
-                } catch (e: Exception) {
-                    Timber.e(e, "Parser: FAILED to write resource to disk: ${resource.path}")
-                }
-            }
-        }
-
-        val cssFlowMap = parsedData.resources
-            .filter { it.mediaType == "text/css" && it.path.startsWith("flow_") }
-            .associate {
-                val index = it.path.removePrefix("flow_").removeSuffix(".css").toIntOrNull() ?: -1
-                "kindle:flow:${String.format("%04d", index)}?mime=text/css" to it.path
-            }
-
-        // --- CHAPTER SPLITTING LOGIC ---
-        // Only the chapter list below consumes the whole-book HTML, so a metadata-only import
-        // skips all of it. While the chapters are being built, though, the book must not stay
-        // resident as a String: that is a second full copy of the text, and every chapter used to
-        // be decoded up front as a third one. Serializing a chapter with all of that still alive
-        // is what lost a 40-byte allocation on a 256 MB heap (docs/crashlytics-triage.md#162).
-        // Both branches therefore drop the book as soon as they have the bytes (or parts) they
-        // need, and decode one chapter at a time.
-        val epubChapters = if (parseContent) {
-            val sortedToc = parsedData.toc?.sorted()
-            if (!sortedToc.isNullOrEmpty()) {
-                Timber.d("Splitting content using TOC (${sortedToc.size} entries).")
-                val rawHtmlBytes = parsedData.takeRawHtmlBytes()
-                splitMobiChapterSlices(sortedToc, rawHtmlBytes.size).mapIndexedNotNull { index, slice ->
-                    // Decoded here rather than inside buildMobiChapter's try: a TOC position past
-                    // the end of the flow must fail the import, as the old split did, instead of
-                    // silently dropping chapters.
-                    buildMobiChapter(
-                        chapterIndex = index,
-                        chapterHtml = slice.decode(rawHtmlBytes),
-                        title = slice.title,
-                        extractionDir = extractionDir,
-                        cssFlowMap = cssFlowMap,
-                        sequentialImageMap = sequentialImageMap
-                    )
-                }
-            } else {
-                Timber.d("No TOC found. Falling back to splitting by <mbp:pagebreak/>.")
-                buildMobiChaptersWithoutToc(
-                    rawHtml = parsedData.takeRawHtml(),
-                    extractionDir = extractionDir,
-                    cssFlowMap = cssFlowMap,
-                    sequentialImageMap = sequentialImageMap
-                )
-            }
-        } else {
-            emptyList()
-        }
-
-        Timber.d("Successfully built ${epubChapters.size} chapters.")
+        val epubChapters = if (parseContent) extractChapters(parsedData, extractionDir) else emptyList()
 
         val images = parsedData.resources
             .filter { it.mediaType.startsWith("image/") }
@@ -298,6 +202,101 @@ class MobiParser(private val context: Context) {
         )
         Timber.d("Final EpubBook created. CSS map size: ${finalBook.css.size}, Image count: ${finalBook.images.size}")
         return@withContext finalBook
+    }
+
+    private fun parseStagedMobi(inputStream: InputStream): ParsedMobiData? {
+        val tempFile = File.createTempFile("temp_mobi_", ".mobi", context.cacheDir)
+        try {
+            try {
+                tempFile.outputStream().use { output ->
+                    inputStream.copyTo(output)
+                }
+                Timber.d("MOBI stream saved to temporary file: ${tempFile.absolutePath}")
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to stage MOBI input")
+                return null
+            }
+            return parseMobiFile(tempFile.absolutePath)
+        } catch (e: UnsatisfiedLinkError) {
+            Timber.e(e, "Native MOBI parser unavailable")
+            return null
+        } finally {
+            tempFile.delete()
+        }
+    }
+
+    private fun extractChapters(parsedData: ParsedMobiData, extractionDir: File): List<EpubChapter> {
+        val sequentialImageMap = parsedData.resources
+            .filter { it.mediaType.startsWith("image/") }
+            .sortedBy { it.uid }
+            .mapIndexed { index, resource -> (index + 1) to resource.path }
+            .toMap()
+
+        parsedData.resources.forEachIndexed { index, resource ->
+            try {
+                val file = File(extractionDir, resource.path)
+                file.parentFile?.mkdirs()
+                file.writeBytes(resource.data)
+                // The payload is on disk now, so release this copy before the chapter work below.
+                // Every embedded image and font would otherwise stay resident byte-for-byte,
+                // leaving a low-heap device with nothing to allocate the chapter split from
+                // (docs/crashlytics-triage.md#91). Only on success: a failed write still needs
+                // its bytes. CSS and the cover are read again after this loop, so they keep
+                // theirs.
+                if (resource.mediaType != "text/css" &&
+                    resource.uid != parsedData.coverImageResourceUid
+                ) {
+                    parsedData.resources[index] = resource.copy(data = ByteArray(0))
+                }
+                Timber.d("Wrote resource to disk -> Path: ${file.absolutePath}")
+            } catch (e: Exception) {
+                Timber.e(e, "Parser: FAILED to write resource to disk: ${resource.path}")
+            }
+        }
+
+        val cssFlowMap = parsedData.resources
+            .filter { it.mediaType == "text/css" && it.path.startsWith("flow_") }
+            .associate {
+                val index = it.path.removePrefix("flow_").removeSuffix(".css").toIntOrNull() ?: -1
+                "kindle:flow:${String.format("%04d", index)}?mime=text/css" to it.path
+            }
+
+        // --- CHAPTER SPLITTING LOGIC ---
+        // Only the chapter list below consumes the whole-book HTML, so a metadata-only import
+        // skips all of it. While the chapters are being built, though, the book must not stay
+        // resident as a String: that is a second full copy of the text, and every chapter used to
+        // be decoded up front as a third one. Serializing a chapter with all of that still alive
+        // is what lost a 40-byte allocation on a 256 MB heap (docs/crashlytics-triage.md#162).
+        // Both branches therefore drop the book as soon as they have the bytes (or parts) they
+        // need, and decode one chapter at a time.
+        val sortedToc = parsedData.toc?.sorted()
+        return if (!sortedToc.isNullOrEmpty()) {
+            Timber.d("Splitting content using TOC (${sortedToc.size} entries).")
+            val rawHtmlBytes = parsedData.takeRawHtmlBytes()
+            splitMobiChapterSlices(sortedToc, rawHtmlBytes.size).mapIndexedNotNull { index, slice ->
+                // Decoded here rather than inside buildMobiChapter's try: a TOC position past
+                // the end of the flow must fail the import, as the old split did, instead of
+                // silently dropping chapters.
+                buildMobiChapter(
+                    chapterIndex = index,
+                    chapterHtml = slice.decode(rawHtmlBytes),
+                    title = slice.title,
+                    extractionDir = extractionDir,
+                    cssFlowMap = cssFlowMap,
+                    sequentialImageMap = sequentialImageMap
+                )
+            }
+        } else {
+            Timber.d("No TOC found. Falling back to splitting by <mbp:pagebreak/>.")
+            buildMobiChaptersWithoutToc(
+                rawHtml = parsedData.takeRawHtml(),
+                extractionDir = extractionDir,
+                cssFlowMap = cssFlowMap,
+                sequentialImageMap = sequentialImageMap
+            )
+        }
     }
 
     /**
