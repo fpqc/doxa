@@ -112,111 +112,20 @@ fun SharedMobileTtsPlayerSheet(
             shape = RectangleShape,
         ) {
             val coverPath = item.book.coverImagePath
-            val sampledPalette = rememberSharedCoverPalette(coverPath)
-            val playerPalette = sampledPalette ?: SharedCoverPalette(
-                primary = MaterialTheme.colorScheme.primary,
-                secondary = MaterialTheme.colorScheme.tertiary,
-            )
-            // The cover panel gets the full wash; lists and the transcript sit on a
-            // quieter one so their text never competes with artwork colours.
-            val backdropIntensity by animateFloatAsState(
-                targetValue = if (panel == TtsPlayerPanel.COVER) 1f else 0.45f,
-                animationSpec = tween(SharedMotion.DurationMedium2, easing = SharedMotion.Standard),
-                label = "TtsBackdropIntensity",
-            )
+            val playerPalette = listenPalette(coverPath)
             Box(Modifier.fillMaxSize()) {
-                SharedPlayerBackdrop(
-                    coverPath = coverPath,
-                    palette = playerPalette,
-                    modifier = Modifier.fillMaxSize(),
-                    intensity = backdropIntensity,
-                )
+                ListenBackdrop(coverPath, playerPalette, panel == TtsPlayerPanel.COVER)
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 24.dp).navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = readerString("audiobooks_collapse_player", "Collapse player"))
-                    }
-                    SharedPlayerCoverThumb(
-                        visible = panel != TtsPlayerPanel.COVER,
-                        coverPath = coverPath,
-                        palette = playerPalette,
-                    )
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        // The playing title is the hero headline below; repeating it
-                        // here made the header compete with the artwork.
-                        Text(
-                            text = if (inOverlayMode) {
-                                readerString("audiobooks_listening_with_narration", "Listening with Narration").uppercase()
-                            } else {
-                                readerString("audiobooks_listening_with_tts", "Listening with TTS").uppercase()
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    ListenMenu(
-                        isActive, onStopPlayback, onDismiss,
-                        onOpenVoiceSettings = if (inOverlayMode) null else onOpenVoiceSettings,
-                    )
-                }
-
-                if (hasNarration && onListenSourceChange != null) {
-                    ListenAudioSourceSwitcher(
-                        selected = listenSource,
-                        narrator = item.mediaOverlay.narrator,
-                        onSelected = onListenSourceChange,
-                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                    )
-                }
+                NarrationHeader(item, onStopPlayback, onDismiss, onOpenVoiceSettings, listenSource, onListenSourceChange, isActive, panel, playerPalette, coverPath, inOverlayMode, hasNarration)
 
                 TtsPanels(
                     item, playback, panel, playerPalette, chapterTitles, inOverlayMode,
                     isActive, onSeekChapter,
                 ) { panel = TtsPlayerPanel.COVER }
-                val headline = if (isActive && !playback.chapterTitle.isNullOrBlank()) {
-                    playback.chapterTitle
-                } else {
-                    item.title
-                }
-                AnimatedContent(
-                    targetState = headline,
-                    transitionSpec = {
-                        (fadeIn(tween(SharedMotion.DurationShort4)) + slideInVertically(tween(SharedMotion.DurationMedium2)) { it / 3 }) togetherWith
-                            (fadeOut(tween(SharedMotion.DurationShort2)) + slideOutVertically(tween(SharedMotion.DurationShort4)) { -it / 3 })
-                    },
-                    label = "TtsHeadline",
-                ) { title ->
-                    Text(
-                        text = title,
-                        modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                // The headline is the chapter while listening, so the line under it
-                // has to carry the book as well.
-                val caption = if (headline == item.title) {
-                    item.author
-                } else {
-                    listOf(item.title, item.author).filter { it.isNotBlank() }.joinToString(" · ")
-                }
-                if (caption.isNotBlank()) {
-                    Text(
-                        text = caption,
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                NarrationCaption(item, playback, isActive)
                 TtsTransport(playback, chapterTitles, isActive, inOverlayMode, onSeekChapter, onSeekChunk, onTogglePlayback)
                 TtsDock(
                     playback, isActive, panel, { panel = it },
@@ -231,6 +140,110 @@ fun SharedMobileTtsPlayerSheet(
             dialog, playback.speechRate, onSpeedChange,
             customSleepTimerMinutes, onCustomSleepTimerMinutesChange, onSleepTimer,
         ) { dialog = null }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NarrationHeader(
+    item: SharedTtsListenItem,
+    onStopPlayback: () -> Unit,
+    onDismiss: () -> Unit,
+    onOpenVoiceSettings: (() -> Unit)?,
+    listenSource: SharedListenAudioSource,
+    onListenSourceChange: ((SharedListenAudioSource) -> Unit)?,
+    isActive: Boolean,
+    panel: TtsPlayerPanel,
+    playerPalette: SharedCoverPalette,
+    coverPath: String?,
+    inOverlayMode: Boolean,
+    hasNarration: Boolean,
+) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onDismiss) {
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = readerString("audiobooks_collapse_player", "Collapse player"))
+        }
+        SharedPlayerCoverThumb(
+            visible = panel != TtsPlayerPanel.COVER,
+            coverPath = coverPath,
+            palette = playerPalette,
+        )
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            // The playing title is the hero headline below; repeating it
+            // here made the header compete with the artwork.
+            Text(
+                text = if (inOverlayMode) {
+                    readerString("audiobooks_listening_with_narration", "Listening with Narration").uppercase()
+                } else {
+                    readerString("audiobooks_listening_with_tts", "Listening with TTS").uppercase()
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        ListenMenu(
+            isActive, onStopPlayback, onDismiss,
+            onOpenVoiceSettings = if (inOverlayMode) null else onOpenVoiceSettings,
+        )
+    }
+
+    if (hasNarration && onListenSourceChange != null) {
+        ListenAudioSourceSwitcher(
+            selected = listenSource,
+            narrator = item.mediaOverlay.narrator,
+            onSelected = onListenSourceChange,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NarrationCaption(
+    item: SharedTtsListenItem,
+    playback: SharedBookTtsListenState,
+    isActive: Boolean,
+) {
+    val headline = if (isActive && !playback.chapterTitle.isNullOrBlank()) {
+        playback.chapterTitle
+    } else {
+        item.title
+    }
+    AnimatedContent(
+        targetState = headline,
+        transitionSpec = {
+            (fadeIn(tween(SharedMotion.DurationShort4)) + slideInVertically(tween(SharedMotion.DurationMedium2)) { it / 3 }) togetherWith
+                (fadeOut(tween(SharedMotion.DurationShort2)) + slideOutVertically(tween(SharedMotion.DurationShort4)) { -it / 3 })
+        },
+        label = "TtsHeadline",
+    ) { title ->
+        Text(
+            text = title,
+            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+    // The headline is the chapter while listening, so the line under it
+    // has to carry the book as well.
+    val caption = if (headline == item.title) {
+        item.author
+    } else {
+        listOf(item.title, item.author).filter { it.isNotBlank() }.joinToString(" · ")
+    }
+    if (caption.isNotBlank()) {
+        Text(
+            text = caption,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

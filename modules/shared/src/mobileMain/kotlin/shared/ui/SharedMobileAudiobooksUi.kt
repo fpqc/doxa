@@ -320,59 +320,12 @@ fun SharedMobileAudiobooksSection(
     var status by remember { mutableStateOf(SharedAudiobookStatus.ALL) }
     var sort by remember { mutableStateOf(SharedAudiobookSort.RECENTLY_LISTENED) }
     var query by remember { mutableStateOf("") }
-    var sortExpanded by remember { mutableStateOf(false) }
 
     val visibleEntries = remember(audiobooks, ttsItems, source, status, sort, query) {
-        val audioIds = filterSharedAudiobooks(
-            audiobooks.map { it.toSharedAudiobookLibraryItem() },
-            status,
-        ).mapTo(mutableSetOf()) { it.id }
-        val ttsIds = filterSharedAudiobooks(
-            ttsItems.map { it.toSharedAudiobookLibraryItem() },
-            status,
-        ).mapTo(mutableSetOf()) { it.id }
-        val audioEntries = audiobooks
-            .filter { it.bookId in audioIds && it.matchesSharedAudiobookQuery(query) }
-            .map { book ->
-                ListenEntry(
-                    id = book.bookId,
-                    isTts = false,
-                    audiobook = book,
-                    tts = null,
-                    progress = book.progressFraction,
-                    addedAt = book.addedAt,
-                    lastListenedAt = book.lastListenedAt,
-                    title = book.title,
-                    author = book.author,
-                )
-            }
-        val ttsEntries = ttsItems
-            .filter { item ->
-                item.book.id in ttsIds &&
-                    (item.title.contains(query, ignoreCase = true) || item.author.contains(query, ignoreCase = true))
-            }
-            .map { item ->
-                ListenEntry(
-                    id = item.book.id,
-                    isTts = true,
-                    audiobook = null,
-                    tts = item,
-                    progress = ((item.progress?.progressPercent ?: 0f) / 100f).coerceIn(0f, 1f),
-                    addedAt = item.book.dateAddedTimestamp.takeIf { it > 0L } ?: item.book.timestamp,
-                    lastListenedAt = item.progress?.updatedAt ?: 0L,
-                    title = item.title,
-                    author = item.author,
-                )
-            }
-        val comparator = compareListenEntries(sort)
-        when (source) {
-            ListenSource.ALL -> (audioEntries + ttsEntries).sortedWith(comparator)
-            ListenSource.AUDIOBOOKS -> audioEntries.sortedWith(comparator)
-            ListenSource.TTS -> ttsEntries.sortedWith(comparator)
-        }
+        visibleListenEntries(audiobooks, ttsItems, source, status, sort, query)
     }
 
-    val continueEntry = remember(visibleEntries, playback.bookId, ttsPlayback.bookId, query) {
+    val continueEntry = remember(visibleEntries, playback.bookId, ttsPlayback.bookId, ttsPlayback.connected, query) {
         if (query.isNotBlank()) {
             null
         } else {
@@ -384,7 +337,7 @@ fun SharedMobileAudiobooksSection(
         }
     }
     val regularEntries = remember(visibleEntries, continueEntry) {
-        if (continueEntry == null) visibleEntries else visibleEntries.filterNot { it.id == continueEntry.id }
+        if (continueEntry == null) visibleEntries else visibleEntries.filterNot { it == continueEntry }
     }
 
     Column(modifier = modifier.fillMaxSize().testTag("AudiobooksLibrary")) {
@@ -440,71 +393,144 @@ fun SharedMobileAudiobooksSection(
             }
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 112.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            continueEntry?.let { entry ->
-                item(key = "continue-${entry.id}") {
-                    if (entry.isTts) {
-                        entry.tts?.let { item ->
-                            SharedMobileTtsContinueCard(
-                                item = item,
-                                isActive = ttsPlayback.connected && item.book.id == ttsPlayback.bookId,
-                                onOpen = { onOpenTtsPlayer(item, false) },
-                                modifier = Modifier.padding(horizontal = 20.dp),
-                            )
-                        }
-                    } else {
-                        entry.audiobook?.let { book ->
-                            SharedMobileAudiobookContinueCard(
-                                audiobook = book,
-                                isActive = book.bookId == playback.bookId,
-                                onOpen = { onPlayAudiobook(book) },
-                                modifier = Modifier.padding(horizontal = 20.dp),
-                            )
-                        }
+        ListenResults(playback, ttsPlayback, onPlayAudiobook, onOpenTtsPlayer, onAddAudiobook, onPlayTtsPlayer, regularEntries, continueEntry, source, query)
+    }
+}
+
+private fun visibleListenEntries(
+    audiobooks: List<SharedAudiobook>,
+    ttsItems: List<SharedTtsListenItem>,
+    source: ListenSource,
+    status: SharedAudiobookStatus,
+    sort: SharedAudiobookSort,
+    query: String,
+): List<ListenEntry> {
+    val audioIds = if (source == ListenSource.TTS) emptySet() else filterSharedAudiobooks(
+        audiobooks.map { it.toSharedAudiobookLibraryItem() },
+        status,
+    ).mapTo(mutableSetOf()) { it.id }
+    val ttsIds = if (source == ListenSource.AUDIOBOOKS) emptySet() else filterSharedAudiobooks(
+        ttsItems.map { it.toSharedAudiobookLibraryItem() },
+        status,
+    ).mapTo(mutableSetOf()) { it.id }
+    val audioEntries = audiobooks
+        .filter { it.bookId in audioIds && it.matchesSharedAudiobookQuery(query) }
+        .map { book ->
+            ListenEntry(
+                id = book.bookId,
+                isTts = false,
+                audiobook = book,
+                tts = null,
+                progress = book.progressFraction,
+                addedAt = book.addedAt,
+                lastListenedAt = book.lastListenedAt,
+                title = book.title,
+                author = book.author,
+            )
+        }
+    val ttsEntries = ttsItems
+        .filter { item ->
+            item.book.id in ttsIds &&
+                (item.title.contains(query, ignoreCase = true) || item.author.contains(query, ignoreCase = true))
+        }
+        .map { item ->
+            ListenEntry(
+                id = item.book.id,
+                isTts = true,
+                audiobook = null,
+                tts = item,
+                progress = ((item.progress?.progressPercent ?: 0f) / 100f).coerceIn(0f, 1f),
+                addedAt = item.book.dateAddedTimestamp.takeIf { it > 0L } ?: item.book.timestamp,
+                lastListenedAt = item.progress?.updatedAt ?: 0L,
+                title = item.title,
+                author = item.author,
+            )
+        }
+    val comparator = compareListenEntries(sort)
+    return when (source) {
+        ListenSource.ALL -> (audioEntries + ttsEntries).sortedWith(comparator)
+        ListenSource.AUDIOBOOKS -> audioEntries.sortedWith(comparator)
+        ListenSource.TTS -> ttsEntries.sortedWith(comparator)
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.ListenResults(
+    playback: SharedAudiobookPlaybackState,
+    ttsPlayback: SharedBookTtsListenState,
+    onPlayAudiobook: (SharedAudiobook) -> Unit,
+    onOpenTtsPlayer: (SharedTtsListenItem, Boolean) -> Unit,
+    onAddAudiobook: () -> Unit,
+    onPlayTtsPlayer: (SharedTtsListenItem) -> Unit,
+    regularEntries: List<ListenEntry>,
+    continueEntry: ListenEntry?,
+    source: ListenSource,
+    query: String,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().weight(1f),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        continueEntry?.let { entry ->
+            item(key = "continue-${entry.isTts}-${entry.id}") {
+                if (entry.isTts) {
+                    entry.tts?.let { item ->
+                        SharedMobileTtsContinueCard(
+                            item = item,
+                            isActive = ttsPlayback.connected && item.book.id == ttsPlayback.bookId,
+                            onOpen = { onOpenTtsPlayer(item, false) },
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                    }
+                } else {
+                    entry.audiobook?.let { book ->
+                        SharedMobileAudiobookContinueCard(
+                            audiobook = book,
+                            isActive = book.bookId == playback.bookId,
+                            onOpen = { onPlayAudiobook(book) },
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
                     }
                 }
             }
-            if (regularEntries.isEmpty() && continueEntry == null) {
-                item(key = "listen-empty") {
-                    if (source == ListenSource.TTS) {
-                        TtsLibraryEmptyState(query = query)
-                    } else {
-                        ListenLibraryEmptyState(query = query, onAdd = onAddAudiobook)
-                    }
+        }
+        if (regularEntries.isEmpty() && continueEntry == null) {
+            item(key = "listen-empty") {
+                if (source == ListenSource.TTS) {
+                    TtsLibraryEmptyState(query = query)
+                } else {
+                    ListenLibraryEmptyState(query = query, onAdd = onAddAudiobook)
                 }
-            } else {
-                items(regularEntries, key = { it.id }) { entry ->
-                    if (entry.isTts) {
-                        entry.tts?.let { item ->
-                            val rowActive = ttsPlayback.connected && item.book.id == ttsPlayback.bookId
-                            SharedMobileTtsRow(
-                                item = item,
-                                isActive = rowActive,
-                                isPlaying = rowActive && ttsPlayback.isPlaying,
-                                onOpen = { onOpenTtsPlayer(item, false) },
-                                // The play button on the already-active row only
-                                // opens: resuming happens from the player, so a
-                                // tap there can never restart the session.
-                                onPlay = { if (rowActive) onOpenTtsPlayer(item, false) else onPlayTtsPlayer(item) },
-                                modifier = Modifier.padding(horizontal = 20.dp),
-                            )
-                        }
-                    } else {
-                        entry.audiobook?.let { book ->
-                            val rowActive = book.bookId == playback.bookId
-                            SharedMobileAudiobookRow(
-                                audiobook = book,
-                                isActive = rowActive,
-                                isPlaying = rowActive && playback.isPlaying,
-                                onOpen = { onPlayAudiobook(book) },
-                                onPlay = { onPlayAudiobook(book) },
-                                modifier = Modifier.padding(horizontal = 20.dp),
-                            )
-                        }
+            }
+        } else {
+            items(regularEntries, key = { "${it.isTts}-${it.id}" }) { entry ->
+                if (entry.isTts) {
+                    entry.tts?.let { item ->
+                        val rowActive = ttsPlayback.connected && item.book.id == ttsPlayback.bookId
+                        SharedMobileTtsRow(
+                            item = item,
+                            isActive = rowActive,
+                            isPlaying = rowActive && ttsPlayback.isPlaying,
+                            onOpen = { onOpenTtsPlayer(item, false) },
+                            // The play button on the already-active row only
+                            // opens: resuming happens from the player, so a
+                            // tap there can never restart the session.
+                            onPlay = { if (rowActive) onOpenTtsPlayer(item, false) else onPlayTtsPlayer(item) },
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                    }
+                } else {
+                    entry.audiobook?.let { book ->
+                        val rowActive = book.bookId == playback.bookId
+                        SharedMobileAudiobookRow(
+                            audiobook = book,
+                            isActive = rowActive,
+                            isPlaying = rowActive && playback.isPlaying,
+                            onOpen = { onPlayAudiobook(book) },
+                            onPlay = { onPlayAudiobook(book) },
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
                     }
                 }
             }
@@ -1251,7 +1277,6 @@ fun SharedMobileAudiobookPlayerSheet(
     val drag = scrub.drag
     val window = drag?.first ?: chapters.seekWindow(position, duration)
     val displayedPosition = drag?.second ?: position
-    val sleepTimerActive = isActive && playback.sleepTimerRemainingMs > 0L
     val playbackSpeed = (if (isActive) playback.speed else 0f)
         .takeIf { it > 0f }
         ?: audiobook.playbackSpeed.takeIf { it > 0f }
@@ -1268,55 +1293,14 @@ fun SharedMobileAudiobookPlayerSheet(
         shape = RectangleShape,
     ) {
         val coverPath = audiobook.coverPath
-        val sampledPalette = rememberSharedCoverPalette(coverPath)
-        val playerPalette = sampledPalette ?: SharedCoverPalette(
-            primary = MaterialTheme.colorScheme.primary,
-            secondary = MaterialTheme.colorScheme.tertiary,
-        )
-        // Match the TTS player exactly: full-strength artwork wash behind the
-        // cover, a quieter one behind the chapter list so text stays legible.
-        val backdropIntensity by animateFloatAsState(
-            targetValue = if (panel == AudiobookPlayerPanel.COVER) 1f else 0.45f,
-            animationSpec = tween(SharedMotion.DurationMedium2, easing = SharedMotion.Standard),
-            label = "AudiobookBackdropIntensity",
-        )
+        val playerPalette = listenPalette(coverPath)
         Box(Modifier.fillMaxSize()) {
-            SharedPlayerBackdrop(
-                coverPath = coverPath,
-                palette = playerPalette,
-                modifier = Modifier.fillMaxSize(),
-                intensity = backdropIntensity,
-            )
+            ListenBackdrop(coverPath, playerPalette, panel == AudiobookPlayerPanel.COVER)
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 24.dp).navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            Icons.Default.KeyboardArrowDown,
-                            contentDescription = readerString("audiobooks_collapse_player", "Collapse player"),
-                        )
-                    }
-                    SharedPlayerCoverThumb(
-                        visible = panel != AudiobookPlayerPanel.COVER,
-                        coverPath = coverPath,
-                        palette = playerPalette,
-                    )
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            readerString("audiobooks_listening_to_audiobook", "Listening to Audiobook").uppercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    androidx.compose.runtime.key(audiobook.bookId) {
-                        ListenMenu(isActive, onStopPlayback, onDismiss)
-                    }
-                }
+                AudiobookHeader(audiobook, onStopPlayback, onDismiss, isActive, panel, playerPalette, coverPath)
 
                 AudiobookPanels(
                     audiobook, panel, playerPalette, bookmarks, isActive, drag != null,
@@ -1331,62 +1315,7 @@ fun SharedMobileAudiobookPlayerSheet(
                     )
                 }
 
-                PlayerControlDock(modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp)) {
-                    PlayerDockAction(
-                        icon = SpeedIcon,
-                        label = audiobookSpeedLabel(playbackSpeed),
-                        selected = false,
-                        onClick = { if (isActive) dialog = ListenDialog.SPEED },
-                    )
-                    PlayerDockAction(
-                        icon = SharedReaderIcons.Chapters,
-                        label = if (chapters.size > 1 && currentChapterIndex >= 0) {
-                            readerString("listen_chapter_number", "Chapter %1\$d", currentChapterIndex + 1)
-                        } else {
-                            readerString("audiobooks_chapters", "Chapters")
-                        },
-                        selected = panel == AudiobookPlayerPanel.CHAPTERS,
-                        onClick = {
-                            panel = if (panel == AudiobookPlayerPanel.CHAPTERS) {
-                                AudiobookPlayerPanel.COVER
-                            } else {
-                                AudiobookPlayerPanel.CHAPTERS
-                            }
-                        },
-                    )
-                    if (bookmarks != null) {
-                        PlayerDockAction(
-                            icon = Icons.Default.Bookmark,
-                            label = readerString("tab_bookmarks", "Bookmarks"),
-                            selected = panel == AudiobookPlayerPanel.BOOKMARKS,
-                            onClick = {
-                                panel = if (panel == AudiobookPlayerPanel.BOOKMARKS) {
-                                    AudiobookPlayerPanel.COVER
-                                } else {
-                                    AudiobookPlayerPanel.BOOKMARKS
-                                }
-                            },
-                        )
-                    }
-                    PlayerDockAction(
-                        icon = TimerIcon,
-                        label = if (sleepTimerActive) {
-                            formatSharedSleepTimerLabel(playback.sleepTimerRemainingMs)
-                        } else {
-                            readerString("listen_timer", "Timer")
-                        },
-                        selected = sleepTimerActive,
-                        onClick = {
-                            if (isActive) {
-                                if (sleepTimerActive) {
-                                    onSleepTimer(null)
-                                } else {
-                                    dialog = ListenDialog.TIMER
-                                }
-                            }
-                        },
-                    )
-                }
+                AudiobookDock(audiobook, playback, onSleepTimer, bookmarks, isActive, panel, playbackSpeed, currentChapterIndex, { panel = it }, { dialog = it })
                 Spacer(Modifier.height(20.dp))
             }
         }
@@ -1396,6 +1325,111 @@ fun SharedMobileAudiobookPlayerSheet(
         dialog, playbackSpeed, onSpeedChange,
         customSleepTimerMinutes, onCustomSleepTimerMinutesChange, onSleepTimer,
     ) { dialog = null }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AudiobookHeader(
+    audiobook: SharedAudiobook,
+    onStopPlayback: () -> Unit,
+    onDismiss: () -> Unit,
+    isActive: Boolean,
+    panel: AudiobookPlayerPanel,
+    playerPalette: SharedCoverPalette,
+    coverPath: String?,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onDismiss) {
+            Icon(
+                Icons.Default.KeyboardArrowDown,
+                contentDescription = readerString("audiobooks_collapse_player", "Collapse player"),
+            )
+        }
+        SharedPlayerCoverThumb(
+            visible = panel != AudiobookPlayerPanel.COVER,
+            coverPath = coverPath,
+            palette = playerPalette,
+        )
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                readerString("audiobooks_listening_to_audiobook", "Listening to Audiobook").uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        androidx.compose.runtime.key(audiobook.bookId) {
+            ListenMenu(isActive, onStopPlayback, onDismiss)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AudiobookDock(
+    audiobook: SharedAudiobook,
+    playback: SharedAudiobookPlaybackState,
+    onSleepTimer: (Int?) -> Unit,
+    bookmarks: SharedAudiobookBookmarkControls?,
+    isActive: Boolean,
+    panel: AudiobookPlayerPanel,
+    playbackSpeed: Float,
+    currentChapterIndex: Int,
+    onPanel: (AudiobookPlayerPanel) -> Unit,
+    onDialog: (ListenDialog) -> Unit,
+) {
+    val sleepTimerActive = isActive && playback.sleepTimerRemainingMs > 0L
+
+    PlayerControlDock(modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp)) {
+        PlayerDockAction(
+            icon = SpeedIcon,
+            label = audiobookSpeedLabel(playbackSpeed),
+            selected = false,
+            onClick = { if (isActive) onDialog(ListenDialog.SPEED) },
+        )
+        PlayerDockAction(
+            icon = SharedReaderIcons.Chapters,
+            label = if (audiobook.effectiveChapters.size > 1 && currentChapterIndex >= 0) {
+                readerString("listen_chapter_number", "Chapter %1\$d", currentChapterIndex + 1)
+            } else {
+                readerString("audiobooks_chapters", "Chapters")
+            },
+            selected = panel == AudiobookPlayerPanel.CHAPTERS,
+            onClick = {
+                onPanel(if (panel == AudiobookPlayerPanel.CHAPTERS) AudiobookPlayerPanel.COVER else AudiobookPlayerPanel.CHAPTERS)
+            },
+        )
+        if (bookmarks != null) {
+            PlayerDockAction(
+                icon = Icons.Default.Bookmark,
+                label = readerString("tab_bookmarks", "Bookmarks"),
+                selected = panel == AudiobookPlayerPanel.BOOKMARKS,
+                onClick = {
+                    onPanel(if (panel == AudiobookPlayerPanel.BOOKMARKS) AudiobookPlayerPanel.COVER else AudiobookPlayerPanel.BOOKMARKS)
+                },
+            )
+        }
+        PlayerDockAction(
+            icon = TimerIcon,
+            label = if (sleepTimerActive) {
+                formatSharedSleepTimerLabel(playback.sleepTimerRemainingMs)
+            } else {
+                readerString("listen_timer", "Timer")
+            },
+            selected = sleepTimerActive,
+            onClick = {
+                if (isActive) {
+                    if (sleepTimerActive) {
+                        onSleepTimer(null)
+                    } else {
+                        onDialog(ListenDialog.TIMER)
+                    }
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -1461,32 +1495,6 @@ fun SharedMobileAudiobookSleepTimerDialog(
 ) {
     val durations = listOf(1, 15, 30, 45, 60)
     val savedDurations = sanitizeCustomSleepTimerMinutes(customDurations)
-    var addingCustom by remember { mutableStateOf(false) }
-    var hoursText by remember { mutableStateOf("") }
-    var minutesText by remember { mutableStateOf("") }
-    val enteredHours = hoursText.toIntOrNull() ?: 0
-    val enteredMinutes = minutesText.toIntOrNull() ?: 0
-    val enteredTotal = enteredHours * 60 + enteredMinutes
-    val customTimerValid = enteredHours >= 0 && enteredMinutes in 0..59 &&
-        enteredTotal in 1..(24 * 60) && enteredTotal !in savedDurations
-
-    @Composable
-    fun durationLabel(totalMinutes: Int): String {
-        val hours = totalMinutes / 60
-        val minutes = totalMinutes % 60
-        return when {
-            hours > 0 && minutes > 0 -> readerString(
-                "audiobooks_hours_minutes",
-                "%1\$d hr %2\$d min",
-                hours,
-                minutes,
-            )
-            hours == 1 -> readerString("audiobooks_one_hour", "1 hour")
-            hours > 1 -> readerString("audiobooks_hours", "%1\$d hours", hours)
-            minutes == 1 -> readerString("audiobooks_one_minute", "1 minute")
-            else -> readerString("audiobooks_minutes", "%1\$d minutes", minutes)
-        }
-    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1496,44 +1504,7 @@ fun SharedMobileAudiobookSleepTimerDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (savedDurations.isNotEmpty()) {
-                    Text(
-                        readerString("audiobooks_your_timers", "Your timers"),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        savedDurations.forEach { minutes ->
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        durationLabel(minutes),
-                                        modifier = Modifier.clickable { onDurationSelected(minutes) }
-                                            .padding(start = 14.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
-                                        style = MaterialTheme.typography.labelLarge,
-                                    )
-                                    IconButton(
-                                        onClick = { onCustomDurationsChange(removeCustomSleepTimer(savedDurations, minutes)) },
-                                        modifier = Modifier.size(34.dp),
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Close,
-                                            contentDescription = readerString("audiobooks_remove_custom_timer", "Remove custom timer"),
-                                            modifier = Modifier.size(17.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                SavedTimerChoices(onDurationSelected, onCustomDurationsChange, savedDurations)
                 Text(
                     readerString("audiobooks_quick_timers", "Quick timers"),
                     style = MaterialTheme.typography.labelLarge,
@@ -1550,59 +1521,7 @@ fun SharedMobileAudiobookSleepTimerDialog(
                         )
                     }
                 }
-                if (addingCustom) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(readerString("audiobooks_custom_timer", "Custom timer"), style = MaterialTheme.typography.titleSmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = hoursText,
-                                onValueChange = { value -> hoursText = value.filter(Char::isDigit).take(2) },
-                                modifier = Modifier.weight(1f),
-                                label = { Text(readerString("audiobooks_timer_hours", "Hours")) },
-                                placeholder = { Text("0") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                            )
-                            OutlinedTextField(
-                                value = minutesText,
-                                onValueChange = { value -> minutesText = value.filter(Char::isDigit).take(2) },
-                                modifier = Modifier.weight(1f),
-                                label = { Text(readerString("audiobooks_timer_minutes", "Minutes")) },
-                                placeholder = { Text("00") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                isError = minutesText.toIntOrNull()?.let { it !in 0..59 } == true,
-                            )
-                            Button(
-                                enabled = customTimerValid,
-                                onClick = {
-                                    onCustomDurationsChange(addCustomSleepTimer(savedDurations, enteredHours, enteredMinutes))
-                                    hoursText = ""
-                                    minutesText = ""
-                                    addingCustom = false
-                                },
-                            ) {
-                                Text(readerString("action_save", "Save"))
-                            }
-                        }
-                    }
-                } else {
-                    TextButton(
-                        onClick = { addingCustom = true },
-                        enabled = savedDurations.size < MAX_CUSTOM_SLEEP_TIMERS,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            if (savedDurations.size < MAX_CUSTOM_SLEEP_TIMERS) {
-                                readerString("audiobooks_add_custom_timer", "Add custom timer")
-                            } else {
-                                readerString("audiobooks_custom_timer_limit", "Up to 3 custom timers")
-                            }
-                        )
-                    }
-                }
+                CustomTimerEditor(onCustomDurationsChange, savedDurations)
             }
         },
         confirmButton = {},
@@ -1612,6 +1531,140 @@ fun SharedMobileAudiobookSleepTimerDialog(
             }
         },
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SavedTimerChoices(
+    onDurationSelected: (Int) -> Unit,
+    onCustomDurationsChange: (List<Int>) -> Unit,
+    savedDurations: List<Int>,
+) {
+    if (savedDurations.isNotEmpty()) {
+        Text(
+            readerString("audiobooks_your_timers", "Your timers"),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            savedDurations.forEach { minutes ->
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            durationLabel(minutes),
+                            modifier = Modifier.clickable { onDurationSelected(minutes) }
+                                .padding(start = 14.dp, end = 6.dp, top = 9.dp, bottom = 9.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        IconButton(
+                            onClick = { onCustomDurationsChange(removeCustomSleepTimer(savedDurations, minutes)) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = readerString("audiobooks_remove_custom_timer", "Remove custom timer"),
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CustomTimerEditor(
+    onCustomDurationsChange: (List<Int>) -> Unit,
+    savedDurations: List<Int>,
+) {
+    var addingCustom by remember { mutableStateOf(false) }
+    var hoursText by remember { mutableStateOf("") }
+    var minutesText by remember { mutableStateOf("") }
+    val enteredHours = hoursText.toIntOrNull() ?: 0
+    val enteredMinutes = minutesText.toIntOrNull() ?: 0
+    val enteredTotal = enteredHours * 60 + enteredMinutes
+    val customTimerValid = enteredHours >= 0 && enteredMinutes in 0..59 &&
+        enteredTotal in 1..(24 * 60) && enteredTotal !in savedDurations
+    if (addingCustom) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(readerString("audiobooks_custom_timer", "Custom timer"), style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = hoursText,
+                    onValueChange = { value -> hoursText = value.filter(Char::isDigit).take(2) },
+                    modifier = Modifier.weight(1f),
+                    label = { Text(readerString("audiobooks_timer_hours", "Hours")) },
+                    placeholder = { Text("0") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = minutesText,
+                    onValueChange = { value -> minutesText = value.filter(Char::isDigit).take(2) },
+                    modifier = Modifier.weight(1f),
+                    label = { Text(readerString("audiobooks_timer_minutes", "Minutes")) },
+                    placeholder = { Text("00") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    isError = minutesText.toIntOrNull()?.let { it !in 0..59 } == true,
+                )
+                Button(
+                    enabled = customTimerValid,
+                    onClick = {
+                        onCustomDurationsChange(addCustomSleepTimer(savedDurations, enteredHours, enteredMinutes))
+                        hoursText = ""
+                        minutesText = ""
+                        addingCustom = false
+                    },
+                ) {
+                    Text(readerString("action_save", "Save"))
+                }
+            }
+        }
+    } else {
+        TextButton(
+            onClick = { addingCustom = true },
+            enabled = savedDurations.size < MAX_CUSTOM_SLEEP_TIMERS,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (savedDurations.size < MAX_CUSTOM_SLEEP_TIMERS) {
+                    readerString("audiobooks_add_custom_timer", "Add custom timer")
+                } else {
+                    readerString("audiobooks_custom_timer_limit", "Up to 3 custom timers")
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun durationLabel(totalMinutes: Int): String {
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    return when {
+        hours > 0 && minutes > 0 -> readerString(
+            "audiobooks_hours_minutes",
+            "%1\$d hr %2\$d min",
+            hours,
+            minutes,
+        )
+        hours == 1 -> readerString("audiobooks_one_hour", "1 hour")
+        hours > 1 -> readerString("audiobooks_hours", "%1\$d hours", hours)
+        minutes == 1 -> readerString("audiobooks_one_minute", "1 minute")
+        else -> readerString("audiobooks_minutes", "%1\$d minutes", minutes)
+    }
 }
 
 @Composable
@@ -2051,4 +2104,21 @@ fun SharedMobileTtsMiniPlayer(
             }
         }
     }
+}
+
+@Composable
+internal fun listenPalette(path: String?): SharedCoverPalette =
+    rememberSharedCoverPalette(path) ?: SharedCoverPalette(
+        primary = MaterialTheme.colorScheme.primary,
+        secondary = MaterialTheme.colorScheme.tertiary,
+    )
+
+@Composable
+internal fun ListenBackdrop(path: String?, palette: SharedCoverPalette, showCover: Boolean) {
+    val intensity by animateFloatAsState(
+        targetValue = if (showCover) 1f else 0.45f,
+        animationSpec = tween(SharedMotion.DurationMedium2, easing = SharedMotion.Standard),
+        label = "ListenBackdropIntensity",
+    )
+    SharedPlayerBackdrop(coverPath = path, palette = palette, modifier = Modifier.fillMaxSize(), intensity = intensity)
 }
