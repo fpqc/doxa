@@ -32,6 +32,10 @@ printf '%s\n' "$line" | awk -v role="$role" '
     }
     {
         if (NF < 4 || /[^ -~]|^ |  | $/) exit 1
+        if (role!="reading" && match($0, / Doxa: [A-Za-z0-9._ -]+$/)) {
+            if (RLENGTH > 177) exit 1
+            $0=substr($0,1,RSTART-1)
+        }
         algo=$(NF-2); blob=$(NF-1); label=$NF
         ec=(algo=="ecdsa-sha2-nistp256" && length(blob)==140 && blob ~ /^[A-Za-z0-9+\/]+=$/)
         rsa=(algo=="ssh-rsa" && blob ~ /^[A-Za-z0-9+\/]+=?=?$/ && length(blob)%4==0)
@@ -80,8 +84,11 @@ old=$(wc -c < "$file")
 # Manual keys stay outside the managed section. Never rewrite old lines.
 state=$(entry="$line" awk '
     BEGIN {
-        n=split(ENVIRON["entry"],fields," ")
-        blob=fields[n-1]; sub(/=+$/, "", blob); label=fields[n]
+        original=ENVIRON["entry"]
+        sub(/ Doxa: [A-Za-z0-9._ -]+$/, "", original)
+        n=split(original,fields," ")
+        prefix=substr(original,1,length(original)-length(fields[n])-1)
+        blob=fields[n-1]; sub(/=+$/, "", blob)
     }
     /^[[:space:]]*# (BEGIN DOXA|END DOXA|doxa-managed-)/ {
         if (!marks && /^# BEGIN DOXA MANAGED KEYS v1 / && NF==8 &&
@@ -89,10 +96,10 @@ state=$(entry="$line" awk '
         else if (marks!=1 || $0!="# END DOXA MANAGED KEYS v1 " binding) exit 1
         marks++
     }
-    $0==ENVIRON["entry"] { if (marks==1 || seen++) exit 1; next }
-    index($0,blob) || index($0,label) { exit 1 }
+    ($0==prefix || index($0,prefix " ")==1 || index($0,prefix "\t")==1) { if (marks==1 || seen++) exit 1; next }
+    index($0,blob) { exit 1 }
     END { if (marks==1) exit 1; print seen ? "listed" : "new" }
-' "$file") || fail 'Conflicting key, label or Doxa markers. Check authorized_keys before retrying.'
+' "$file") || fail 'Conflicting key or Doxa markers. Check authorized_keys before retrying.'
 if [ "$state" = listed ]; then printf '%s\n' 'Already listed. No changes.'; exit 0; fi
 separator=''
 if [ "$old" -gt 0 ] && [ "$(tail -c 1 "$file" | wc -l)" -eq 0 ]; then

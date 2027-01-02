@@ -28,7 +28,7 @@ for name in full owner sftp admin; do ssh-keygen -q -t ecdsa -b 256 -N '' -f "$n
 ssh-keygen -q -t rsa -b 2048 -N '' -f rsa
 pub() { awk '{ print $1, $2 }' "$1.pub"; }
 fingerprint=$(ssh-keygen -E sha256 -lf owner.pub | awk '{print $2}')
-printf 'restrict %s doxa-full-%s\n' "$(pub full)" "$grant" >setup.pub
+printf 'restrict %s doxa-full-%s Doxa: reader - Pixel_11 - libre - release - Owner\n' "$(pub full)" "$grant" >setup.pub
 printf 'restrict %s doxa-admin-%s\n' "$(pub admin)" "$grant" >second.pub
 printf 'restrict %s doxa-full-%s\n' "$(pub rsa)" "$profile" >imported.pub
 printf 'restrict,command="internal-sftp" %s doxa-device-%s\n' "$(pub sftp)" "$profile" >files.pub
@@ -56,8 +56,9 @@ accept setup setup.pub
 accept setup setup.pub
 cmp setup.pub "$keys"
 sed "s/doxa-admin-/doxa-full-/" second.pub >label.pub
-reject setup label.pub 'Conflicting'
-cmp setup.pub "$keys"
+accept setup label.pub
+cat setup.pub label.pub >expected
+cmp expected "$keys"
 binding=$(printf '%064d' 0)
 begin="# BEGIN DOXA MANAGED KEYS v1 $binding e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 end="# END DOXA MANAGED KEYS v1 $binding"
@@ -73,7 +74,12 @@ accept setup imported.pub
 cmp expected "$keys"
 [ "$(ssh-keygen -E sha256 -lf "$keys" | wc -l)" -eq 5 ]
 sed "s/$grant/$profile/" setup.pub >duplicate.pub
-reject setup duplicate.pub 'Conflicting'
+accept setup duplicate.pub
+sed 's/^restrict /restrict,command="false" /' setup.pub >changed-options.pub
+cp "$keys" backup
+cat changed-options.pub >"$keys"
+reject setup setup.pub 'Conflicting'
+cat backup >"$keys"
 cmp expected "$keys"
 printf '%s\n' "$begin" >"$keys"
 reject setup setup.pub 'Conflicting'
