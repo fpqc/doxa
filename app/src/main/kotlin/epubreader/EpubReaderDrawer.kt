@@ -22,40 +22,29 @@ package io.github.fpqc.doxa.epubreader
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -85,7 +74,6 @@ import io.github.fpqc.doxa.shared.epub.epubDrawerSections
 import io.github.fpqc.doxa.shared.ui.SharedDrawerScrollbar
 import io.github.fpqc.doxa.shared.ui.SharedDrawerTabRow
 import io.github.fpqc.doxa.shared.ui.SharedDrawerTabsHeader
-import io.github.fpqc.doxa.shared.ui.SharedMobileEpubToc
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 
@@ -281,7 +269,7 @@ private fun ChaptersList(
         RenderMode.VERTICAL_SCROLL -> currentChapterIndex
     }
     val activeIndex = remember(contents, current, activeFragmentId) { contents.active(current, activeFragmentId) }
-    io.github.fpqc.doxa.shared.ui.SharedMobileEpubToc(
+    io.github.fpqc.doxa.shared.ui.SharedMobileReaderToc(
         entries = contents.rows,
         activeIndex = activeIndex,
         onEntryClick = { originalIndex, entry ->
@@ -300,29 +288,6 @@ private fun ChaptersList(
             )
         },
         modifier = Modifier.fillMaxSize()
-    )
-}
-
-@Composable
-private fun TocTreeItem(
-    label: String,
-    depth: Int,
-    isExpanded: Boolean,
-    hasChildren: Boolean,
-    isCurrent: Boolean,
-    onToggleExpand: () -> Unit,
-    onClick: () -> Unit
-) {
-    io.github.fpqc.doxa.shared.ui.SharedAndroidEpubTocTreeItem(
-        label = label,
-        depth = depth,
-        isExpanded = isExpanded,
-        hasChildren = hasChildren,
-        isCurrent = isCurrent,
-        collapseDescription = stringResource(R.string.content_desc_collapse),
-        expandDescription = stringResource(R.string.content_desc_expand),
-        onToggleExpand = onToggleExpand,
-        onClick = onClick,
     )
 }
 

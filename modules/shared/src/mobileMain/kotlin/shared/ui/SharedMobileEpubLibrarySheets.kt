@@ -33,19 +33,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -57,7 +54,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.ListItem
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
@@ -85,16 +81,12 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.fpqc.doxa.shared.ReaderHighlightPalette
-import io.github.fpqc.doxa.shared.ReaderHighlightListAction
 import io.github.fpqc.doxa.shared.UserHighlight
 import io.github.fpqc.doxa.shared.deduplicatedReaderBookmarks
 import io.github.fpqc.doxa.shared.readerHighlightListActions
-import io.github.fpqc.doxa.shared.reader.ReaderBookmark
 import io.github.fpqc.doxa.shared.reader.SharedEpubDrawerImage
 import io.github.fpqc.doxa.shared.reader.isSharedEpubSvgSource
 import io.github.fpqc.doxa.shared.reader.ReaderSpreadMath
-import io.github.fpqc.doxa.shared.reader.SharedEpubBook
-import io.github.fpqc.doxa.shared.reader.SharedEpubTocEntry
 import io.github.fpqc.doxa.shared.reader.effectiveReaderTocEntries
 import io.github.fpqc.doxa.shared.reader.projectReaderTocEntries
 import io.github.fpqc.doxa.shared.reader.readerTocLocatePlan
@@ -380,17 +372,9 @@ fun SharedMobileEpubScrubBubble(
     }
 }
 
-/**
- * EPUB table of contents.
- *
- * in the generic, unit-tested helpers in `SharedEpubTocProjection.kt`.
- *
- * Generic over the host's TOC entry type because Android persists `EpubTocEntry` (absolute paths)
- * while the shared reader uses `SharedEpubTocEntry` (hrefs); neither can be widened to the other
- * without changing navigation. The host keeps owning its entries and maps by `originalIndex`.
- */
+/** The host maps original indices to PDF pages or EPUB destinations. */
 @Composable
-fun <T> SharedMobileEpubToc(
+fun <T> SharedMobileReaderToc(
     entries: List<T>,
     activeIndex: Int?,
     onEntryClick: (Int, T) -> Unit,
@@ -400,7 +384,8 @@ fun <T> SharedMobileEpubToc(
     collapseDescription: String,
     expandDescription: String,
     scrollbar: @Composable BoxScope.(LazyListState) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    rowPadding: androidx.compose.ui.unit.Dp = 8.dp,
 ) {
     if (entries.isEmpty()) {
         Box(modifier, contentAlignment = Alignment.Center) {
@@ -461,7 +446,7 @@ fun <T> SharedMobileEpubToc(
                         key = { projected -> keyOf(projected.originalIndex, projected.entry) }
                     ) { projected ->
                         TocEntry(projected, labelOf, depthOf, expandedEntryIndices, collapseDescription,
-                            expandDescription, onEntryClick) {
+                            expandDescription, rowPadding, onEntryClick) {
                             expandedEntryIndices = readerTocToggleExpansion(
                                 entries, expandedEntryIndices, projected.originalIndex, depthOf
                             )
@@ -936,10 +921,12 @@ private fun <T> TocEntry(
     projected: io.github.fpqc.doxa.shared.reader.ReaderTocProjectionEntry<T>,
     labelOf: (T) -> String, depthOf: (T) -> Int, expandedEntryIndices: Set<Int>,
     collapseDescription: String, expandDescription: String,
+    rowPadding: androidx.compose.ui.unit.Dp,
     onEntryClick: (Int, T) -> Unit, toggle: () -> Unit,
 ) {
     val entry = projected.entry
-    SharedAndroidEpubTocTreeItem(
+    SharedAndroidReaderTocTreeItem(
+        verticalPadding = rowPadding,
         label = labelOf(entry),
         depth = depthOf(entry),
         isExpanded = projected.originalIndex in expandedEntryIndices,

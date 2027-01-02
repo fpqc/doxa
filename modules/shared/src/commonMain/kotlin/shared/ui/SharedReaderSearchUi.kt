@@ -159,33 +159,6 @@ fun SharedReaderLazySearchResultsPanel(
     }
 }
 
-/** Android EPUB TOC row moved verbatim into common UI; Android supplies localized semantics. */
-@Composable
-fun SharedAndroidEpubTocTreeItem(
-    label: String,
-    depth: Int,
-    isExpanded: Boolean,
-    hasChildren: Boolean,
-    isCurrent: Boolean,
-    collapseDescription: String,
-    expandDescription: String,
-    onToggleExpand: () -> Unit,
-    onClick: () -> Unit,
-) {
-    SharedAndroidReaderTocTreeItem(
-        label = label,
-        depth = depth,
-        isExpanded = isExpanded,
-        hasChildren = hasChildren,
-        isCurrent = isCurrent,
-        collapseDescription = collapseDescription,
-        expandDescription = expandDescription,
-        verticalPadding = 8.dp,
-        onToggleExpand = onToggleExpand,
-        onClick = onClick,
-    )
-}
-
 /** Shared Android reader TOC row; EPUB and PDF retain their exact vertical density. */
 @Composable
 fun SharedAndroidReaderTocTreeItem(

@@ -27,42 +27,21 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,10 +59,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.fpqc.doxa.R
 import io.legere.pdfiumandroid.api.Bookmark
@@ -95,7 +72,6 @@ import io.github.fpqc.doxa.cardTitle
 import io.github.fpqc.doxa.data.RecentFileItem
 import io.github.fpqc.doxa.pdf.data.VirtualPage
 import io.github.fpqc.doxa.shared.ui.SharedDrawerScrollbar
-import io.github.fpqc.doxa.shared.filterReaderTocEntries
 import io.github.fpqc.doxa.shared.ReaderTheme
 import io.github.fpqc.doxa.shared.pdf.LegacyPdfPageBookmark
 import io.github.fpqc.doxa.shared.pdf.LegacyPdfPageBookmarkCodec
@@ -270,30 +246,6 @@ internal fun serializePdfBookmarksToJson(bookmarks: Iterable<PdfBookmark>): Stri
             )
         }
     return array.toString()
-}
-
-@Composable
-internal fun PdfTocTreeItem(
-    label: String,
-    nestLevel: Int,
-    isExpanded: Boolean,
-    hasChildren: Boolean,
-    isCurrent: Boolean,
-    onToggleExpand: () -> Unit,
-    onClick: () -> Unit
-) {
-    io.github.fpqc.doxa.shared.ui.SharedAndroidReaderTocTreeItem(
-        label = label,
-        depth = nestLevel,
-        isExpanded = isExpanded,
-        hasChildren = hasChildren,
-        isCurrent = isCurrent,
-        collapseDescription = stringResource(R.string.content_desc_collapse),
-        expandDescription = stringResource(R.string.content_desc_expand),
-        verticalPadding = 4.dp,
-        onToggleExpand = onToggleExpand,
-        onClick = onClick,
-    )
 }
 
 @Composable
@@ -553,7 +505,6 @@ internal fun PdfNavigationDrawerContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PdfDrawerChapters(
     flatTableOfContents: List<TocEntry>,
@@ -561,7 +512,6 @@ private fun PdfDrawerChapters(
     onPageSelected: (Int) -> Unit,
     onCloseDrawer: () -> Unit,
 ) {
-    val drawerScope = rememberCoroutineScope()
     if (flatTableOfContents.isEmpty()) {
         Box(
             modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -574,222 +524,28 @@ private fun PdfDrawerChapters(
             )
         }
     } else {
-        val listState = rememberLazyListState()
         val focusManager = LocalFocusManager.current
-
-        val allParentIndices = remember(flatTableOfContents) {
-            flatTableOfContents.indices.filter { i ->
-                val next = flatTableOfContents.getOrNull(i + 1)
-                next != null && next.nestLevel > flatTableOfContents[i].nestLevel
-            }.toSet()
+        LaunchedEffect(flatTableOfContents) { focusManager.clearFocus(force = true) }
+        val activeIndex = remember(flatTableOfContents, currentPage) {
+            flatTableOfContents.indexOfLast { it.pageIndex <= currentPage }.takeIf { it >= 0 }
         }
-
-        var expandedEntryIndices by rememberSaveable(flatTableOfContents) {
-            mutableStateOf(allParentIndices)
-        }
-        var tocSearchQuery by rememberSaveable(flatTableOfContents) { mutableStateOf("") }
-        var searchFieldCanFocus by remember(flatTableOfContents) { mutableStateOf(false) }
-        val isSearchingToc = tocSearchQuery.isNotBlank()
-
-        LaunchedEffect(flatTableOfContents) {
-            searchFieldCanFocus = false
-            focusManager.clearFocus(force = true)
-        }
-
-        val visibleItemInfo by remember(flatTableOfContents, tocSearchQuery) {
-            derivedStateOf {
-                if (tocSearchQuery.isNotBlank()) {
-                    filterReaderTocEntries(
-                        entries = flatTableOfContents,
-                        query = tocSearchQuery,
-                        labelOf = { it.title },
-                        depthOf = { it.nestLevel }
-                    ).map { it.originalIndex to it.entry }
-                } else {
-                    val result = mutableListOf<Pair<Int, TocEntry>>()
-                    val visibilityStack = BooleanArray(20) { false }
-                    visibilityStack[0] = true
-
-                    for (i in flatTableOfContents.indices) {
-                        val entry = flatTableOfContents[i]
-                        val level = entry.nestLevel.coerceIn(0, 19)
-
-                        if (visibilityStack[level]) {
-                            result.add(i to entry)
-                            val isExpanded = expandedEntryIndices.contains(i)
-                            if (level + 1 < visibilityStack.size) {
-                                visibilityStack[level + 1] = isExpanded
-                            }
-                        } else {
-                            if (level + 1 < visibilityStack.size) {
-                                visibilityStack[level + 1] = false
-                            }
-                        }
-                    }
-                    result
-                }
-            }
-        }
-        val currentTocEntry by remember(currentPage, flatTableOfContents) {
-            derivedStateOf {
-                flatTableOfContents.lastOrNull { it.pageIndex <= currentPage }
-            }
-        }
-
-        val onScrollToCurrent = {
-            drawerScope.launch {
-                val targetEntry = currentTocEntry ?: return@launch
-                val targetOriginalIndex = flatTableOfContents.indexOf(targetEntry)
-                if (targetOriginalIndex != -1) {
-                    var currentLevel = targetEntry.nestLevel
-                    val newExpanded = expandedEntryIndices.toMutableSet()
-
-                    for (i in targetOriginalIndex downTo 0) {
-                        val entry = flatTableOfContents[i]
-                        if (entry.nestLevel < currentLevel) {
-                            newExpanded.add(i)
-                            currentLevel = entry.nestLevel
-                        }
-                        if (currentLevel == 0) break
-                    }
-
-                    expandedEntryIndices = newExpanded
-
-                    val visibleIdx = visibleItemInfo.indexOfFirst { it.second == targetEntry }
-
-                    if (visibleIdx != -1) {
-                        var attempts = 0
-                        while (listState.layoutInfo.totalItemsCount <= visibleIdx && attempts < 10) {
-                            delay(30)
-                            attempts++
-                        }
-
-                        listState.animateScrollToItem(visibleIdx)
-                    }
-                }
-            }
-            Unit
-        }
-
-        Column(modifier = Modifier.fillMaxSize()) {
-            OutlinedTextField(
-                value = tocSearchQuery,
-                onValueChange = { tocSearchQuery = it },
-                singleLine = true,
-                leadingIcon = {
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                },
-                trailingIcon = if (tocSearchQuery.isNotEmpty()) {
-                    {
-                        IconButton(
-                            onClick = { tocSearchQuery = "" },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = stringResource(R.string.tooltip_clear_search),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                } else null,
-                placeholder = { Text(stringResource(R.string.search_chapters_placeholder)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .pointerInput(flatTableOfContents) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            searchFieldCanFocus = true
-                        }
-                    }
-                    .focusProperties { canFocus = searchFieldCanFocus }
-                    .onFocusChanged { state ->
-                        if (!state.isFocused) searchFieldCanFocus = false
-                    }
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                TextButton(onClick = { expandedEntryIndices = flatTableOfContents.indices.toSet() }) {
-                    Text(stringResource(R.string.action_expand_all))
-                }
-                TextButton(onClick = { expandedEntryIndices = emptySet() }) {
-                    Text(stringResource(R.string.action_collapse_all))
-                }
-                TextButton(onClick = onScrollToCurrent) {
-                    Text(stringResource(R.string.action_locate))
-                }
-            }
-
-            HorizontalDivider()
-
-            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                if (visibleItemInfo.isEmpty() && isSearchingToc) {
-                    Box(
-                        modifier = Modifier.fillMaxSize().padding(16.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.no_chapters_matching, tocSearchQuery.trim()),
-                            style = MaterialTheme.typography.bodyLarge,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .padding(end = 12.dp)
-                    ) {
-                        items(
-                            items = visibleItemInfo,
-                            key = { it.second.title + it.first }
-                        ) { item ->
-                            val (originalIndex, entry) = item
-
-                            val nextItem = flatTableOfContents.getOrNull(originalIndex + 1)
-                            val hasChildren = nextItem != null && nextItem.nestLevel > entry.nestLevel
-                            val isExpanded = expandedEntryIndices.contains(originalIndex)
-                            val isCurrentChapter = entry == currentTocEntry
-
-                            PdfTocTreeItem(
-                                label = entry.title,
-                                nestLevel = entry.nestLevel,
-                                isExpanded = isExpanded,
-                                hasChildren = hasChildren,
-                                isCurrent = isCurrentChapter,
-                                onToggleExpand = {
-                                    expandedEntryIndices = if (isExpanded) {
-                                        expandedEntryIndices - originalIndex
-                                    } else {
-                                        expandedEntryIndices + originalIndex
-                                    }
-                                },
-                                onClick = {
-                                    onCloseDrawer()
-                                    onPageSelected(entry.pageIndex)
-                                }
-                            )
-                        }
-                    }
-                }
-
-                SharedDrawerScrollbar(
-                    listState = listState,
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                )
-            }
-        }
+        io.github.fpqc.doxa.shared.ui.SharedMobileReaderToc(
+            entries = flatTableOfContents,
+            activeIndex = activeIndex,
+            onEntryClick = { _, entry ->
+                onCloseDrawer()
+                onPageSelected(entry.pageIndex)
+            },
+            labelOf = { it.title },
+            depthOf = { it.nestLevel },
+            keyOf = { index, _ -> index.toString() },
+            collapseDescription = stringResource(R.string.content_desc_collapse),
+            expandDescription = stringResource(R.string.content_desc_expand),
+            rowPadding = 4.dp,
+            scrollbar = { listState ->
+                SharedDrawerScrollbar(listState = listState, modifier = Modifier.align(Alignment.CenterEnd))
+            },
+        )
     }
 }
 
