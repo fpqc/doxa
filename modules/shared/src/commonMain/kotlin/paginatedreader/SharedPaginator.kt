@@ -31,13 +31,25 @@ suspend fun paginateReaderPartitions(
     onPageGapDiagnostic: ((String) -> Unit)? = null,
     onPageCommitted: (Page) -> Unit = {},
     next: suspend () -> List<ContentBlock>?
-): List<Page> {
-    val pages = mutableListOf<Page>()
-    var currentPageContent = mutableListOf<ContentBlock>()
-    var remainingHeight = pageHeight
-    val remainingBlocks = ArrayDeque<ContentBlock>()
-    var exhausted = false
-    suspend fun hasMore(): Boolean {
+): List<Page> = PartitionPaginator(
+    pageHeight, measurementProvider, density, onCutoffDiagnostic, onPageGapDiagnostic, onPageCommitted, next,
+).paginate()
+
+private class PartitionPaginator(
+    private val pageHeight: Int,
+    private val measurementProvider: BlockMeasurementProvider,
+    private val density: Density,
+    private val onCutoffDiagnostic: ((String) -> Unit)?,
+    private val onPageGapDiagnostic: ((String) -> Unit)?,
+    private val onPageCommitted: (Page) -> Unit,
+    private val next: suspend () -> List<ContentBlock>?
+) {
+    private val pages = mutableListOf<Page>()
+    private var currentPageContent = mutableListOf<ContentBlock>()
+    private var remainingHeight = pageHeight
+    private val remainingBlocks = ArrayDeque<ContentBlock>()
+    private var exhausted = false
+    private suspend fun hasMore(): Boolean {
         while (!exhausted && remainingBlocks.isEmpty()) {
             coroutineContext.ensureActive()
             val incoming = next()
@@ -45,13 +57,13 @@ suspend fun paginateReaderPartitions(
         }
         return remainingBlocks.isNotEmpty()
     }
-    var pageIndex = 0
+    private var pageIndex = 0
 
-    fun blockList(): String = currentPageContent.joinToString(",") {
+    private fun blockList(): String = currentPageContent.joinToString(",") {
         "${it.blockIndex}:${it::class.simpleName ?: "Block"}:${it.expectedHeight}"
     }
 
-    fun normalizePreviousBottomMargin() {
+    private fun normalizePreviousBottomMargin() {
         if (currentPageContent.isEmpty()) return
         val previous = currentPageContent.last()
         val style = previous.style.copy(margin = previous.style.margin.copy(bottom = 0.dp))
@@ -59,7 +71,7 @@ suspend fun paginateReaderPartitions(
             previous.withReaderBlockStyle(style).withReaderExpectedHeight(previous.expectedHeight)
     }
 
-    suspend fun preparedSplitPart(block: ContentBlock, spaceBetweenBlocks: Int): ContentBlock {
+    private suspend fun preparedSplitPart(block: ContentBlock, spaceBetweenBlocks: Int): ContentBlock {
         normalizePreviousBottomMargin()
         val collapsedMargin = with(density) { spaceBetweenBlocks.toDp() }
         val style = block.style.copy(margin = block.style.margin.copy(top = collapsedMargin))
@@ -74,7 +86,7 @@ suspend fun paginateReaderPartitions(
      * produced bottom-of-page overflows, so a rejected fragment falls back to the unsplit path
      * (push to next page, or force-place when the page is empty).
      */
-    suspend fun verifiedSplitPart(
+    private suspend fun verifiedSplitPart(
         block: ContentBlock,
         spaceBetweenBlocks: Int,
         heightForSplittingPx: Int
@@ -90,7 +102,7 @@ suspend fun paginateReaderPartitions(
         return null
     }
 
-    fun commitPage(reason: String) {
+    private fun commitPage(reason: String) {
         onPageGapDiagnostic?.invoke(
             "decision=commit_page reason=$reason page=${pageIndex + 1} remainingPx=$remainingHeight " +
                 "blockCount=${currentPageContent.size} blocks=${blockList()}"
@@ -104,83 +116,12 @@ suspend fun paginateReaderPartitions(
         remainingHeight = pageHeight
     }
 
-    while (hasMore()) {
-        coroutineContext.ensureActive()
-        val block = remainingBlocks.removeFirst()
-        if (currentPageContent.isNotEmpty() && block.style.forcesReaderPageBreakBefore()) {
-            remainingBlocks.addFirst(block)
-            commitPage("forced_break_before")
-            continue
-        }
-
-        val previousBottomMargin = currentPageContent.lastOrNull()?.let {
-            with(density) { it.style.margin.bottom.toPx() }
-        }
-        val rawTopMargin = with(density) { block.style.margin.top.toPx() }
-        // Only a page that follows a break drops the margin; a chapter's first page keeps it so
-        // its opening gap matches the WebView.
-        val startsAfterBreak = currentPageContent.isEmpty() && pageIndex > 0
-        val effectiveTopMargin = effectiveTopMarginPxForPagination(startsAfterBreak, rawTopMargin)
-        val spaceBetweenBlocks = collapsedVerticalMarginPxForPagination(previousBottomMargin, effectiveTopMargin)
-        val heightForSplitting = remainingHeight - spaceBetweenBlocks
-
-        // Measuring a large vertical container before asking it to split measures every child on
-        // every successive page (N + (N-k) + ...). Probe its incremental splitter first so each
-        // child is visited only for the fragment where it can appear. The final fragment still
-        // follows the normal full-measure path, preserving the existing fit decisions.
-        if (
-            block is FlexContainerBlock &&
-            block.style.flexDirection != "row" &&
-            !block.style.avoidsReaderPageBreakInside() &&
-            heightForSplitting > 50
-        ) {
-            val probeSplit = measurementProvider.split(block, heightForSplitting)
-            if (probeSplit != null) {
-                val prepared = verifiedSplitPart(probeSplit.first, spaceBetweenBlocks, heightForSplitting)
-                if (prepared != null) {
-                    currentPageContent += prepared
-                    remainingBlocks.addFirst(probeSplit.second)
-                    commitPage("incremental_vertical_container_split")
-                    continue
-                }
-                // Rejected fragment: fall through to the full-measure path, which will either
-                // split again with verified placement or push the whole block to the next page.
-            }
-        }
-
-        val blockHeight = measurementProvider.measure(block)
-        if ((previousBottomMargin != null && previousBottomMargin < 0f) || effectiveTopMargin < 0f) {
-            onCutoffDiagnostic?.invoke(
-                "cutoff_probe layer=android_paginator_margin_clamp page=${pageIndex + 1} " +
-                    "block=${block.blockIndex} kind=${block::class.simpleName ?: "Block"} " +
-                    "prevBottomMarginPx=${previousBottomMargin ?: "none"} currentTopMarginPx=$effectiveTopMargin " +
-                    "collapsedMarginPx=$spaceBetweenBlocks remainingBeforePx=$remainingHeight blockHeightPx=$blockHeight"
-            )
-        }
-        val spaceRequired = blockHeight + spaceBetweenBlocks
-        onPageGapDiagnostic?.invoke(
-            "decision=consider page=${pageIndex + 1} block=${block.blockIndex} " +
-                "remainingBeforePx=$remainingHeight blockHeightPx=$blockHeight collapsedMarginPx=$spaceBetweenBlocks " +
-                "spaceRequiredPx=$spaceRequired fits=${spaceRequired <= remainingHeight}"
-        )
-
-        if (spaceRequired <= remainingHeight) {
-            normalizePreviousBottomMargin()
-            val collapsedMargin = with(density) { spaceBetweenBlocks.toDp() }
-            val style = block.style.copy(margin = block.style.margin.copy(top = collapsedMargin))
-            val blockToAdd = block.withReaderBlockStyle(style).withReaderExpectedHeight(spaceRequired)
-            currentPageContent += blockToAdd
-            remainingHeight -= spaceRequired
-            onPageGapDiagnostic?.invoke(
-                "decision=place_fit page=${pageIndex + 1} block=${block.blockIndex} " +
-                    "spaceRequiredPx=$spaceRequired remainingAfterPx=$remainingHeight"
-            )
-            if (block.style.forcesReaderPageBreakAfter() && hasMore()) {
-                commitPage("forced_break_after")
-            }
-            continue
-        }
-
+    private suspend fun splitOverflow(
+        block: ContentBlock,
+        blockHeight: Int,
+        heightForSplitting: Int,
+        spaceBetweenBlocks: Int,
+    ): Boolean {
         var wasSplit = false
         if (heightForSplitting > 50) {
             // CSS break-inside:avoid is best-effort. A block taller than a full page can never
@@ -262,31 +203,114 @@ suspend fun paginateReaderPartitions(
                 else -> Unit
             }
         }
-
-        if (!wasSplit) {
-            if (currentPageContent.isEmpty()) {
-                val forcedHeight = blockHeight + spaceBetweenBlocks
-                onCutoffDiagnostic?.invoke(
-                    "cutoff_probe layer=android_paginator_forced_oversize_block page=${pageIndex + 1} " +
-                        "block=${block.blockIndex} kind=${block::class.simpleName ?: "Block"} pageHeightPx=$pageHeight " +
-                        "remainingHeightPx=$remainingHeight spaceRequiredPx=$spaceRequired forcedHeightPx=$forcedHeight " +
-                        "blockHeightPx=$blockHeight marginPx=$spaceBetweenBlocks"
-                )
-                currentPageContent += block.withReaderExpectedHeight(forcedHeight)
-            } else {
-                onCutoffDiagnostic?.invoke(
-                    "cutoff_probe layer=android_paginator_page_gap page=${pageIndex + 1} " +
-                        "nextPageBlock=${block.blockIndex} remainingHeightPx=$remainingHeight " +
-                        "heightForSplittingPx=$heightForSplitting spaceRequiredPx=$spaceRequired"
-                )
-                remainingBlocks.addFirst(block)
-            }
-        }
-        commitPage("overflow_or_split")
+        return wasSplit
     }
 
-    if (currentPageContent.isNotEmpty()) commitPage("final")
-    return pages
+    suspend fun paginate(): List<Page> {
+        while (hasMore()) {
+            coroutineContext.ensureActive()
+            val block = remainingBlocks.removeFirst()
+            if (currentPageContent.isNotEmpty() && block.style.forcesReaderPageBreakBefore()) {
+                remainingBlocks.addFirst(block)
+                commitPage("forced_break_before")
+                continue
+            }
+
+            val previousBottomMargin = currentPageContent.lastOrNull()?.let {
+                with(density) { it.style.margin.bottom.toPx() }
+            }
+            val rawTopMargin = with(density) { block.style.margin.top.toPx() }
+            // Only a page that follows a break drops the margin; a chapter's first page keeps it so
+            // its opening gap matches the WebView.
+            val startsAfterBreak = currentPageContent.isEmpty() && pageIndex > 0
+            val effectiveTopMargin = effectiveTopMarginPxForPagination(startsAfterBreak, rawTopMargin)
+            val spaceBetweenBlocks = collapsedVerticalMarginPxForPagination(previousBottomMargin, effectiveTopMargin)
+            val heightForSplitting = remainingHeight - spaceBetweenBlocks
+
+            // Measuring a large vertical container before asking it to split measures every child on
+            // every successive page (N + (N-k) + ...). Probe its incremental splitter first so each
+            // child is visited only for the fragment where it can appear. The final fragment still
+            // follows the normal full-measure path, preserving the existing fit decisions.
+            if (
+                block is FlexContainerBlock &&
+                block.style.flexDirection != "row" &&
+                !block.style.avoidsReaderPageBreakInside() &&
+                heightForSplitting > 50
+            ) {
+                val probeSplit = measurementProvider.split(block, heightForSplitting)
+                if (probeSplit != null) {
+                    val prepared = verifiedSplitPart(probeSplit.first, spaceBetweenBlocks, heightForSplitting)
+                    if (prepared != null) {
+                        currentPageContent += prepared
+                        remainingBlocks.addFirst(probeSplit.second)
+                        commitPage("incremental_vertical_container_split")
+                        continue
+                    }
+                    // Rejected fragment: fall through to the full-measure path, which will either
+                    // split again with verified placement or push the whole block to the next page.
+                }
+            }
+
+            val blockHeight = measurementProvider.measure(block)
+            if ((previousBottomMargin != null && previousBottomMargin < 0f) || effectiveTopMargin < 0f) {
+                onCutoffDiagnostic?.invoke(
+                    "cutoff_probe layer=android_paginator_margin_clamp page=${pageIndex + 1} " +
+                        "block=${block.blockIndex} kind=${block::class.simpleName ?: "Block"} " +
+                        "prevBottomMarginPx=${previousBottomMargin ?: "none"} currentTopMarginPx=$effectiveTopMargin " +
+                        "collapsedMarginPx=$spaceBetweenBlocks remainingBeforePx=$remainingHeight blockHeightPx=$blockHeight"
+                )
+            }
+            val spaceRequired = blockHeight + spaceBetweenBlocks
+            onPageGapDiagnostic?.invoke(
+                "decision=consider page=${pageIndex + 1} block=${block.blockIndex} " +
+                    "remainingBeforePx=$remainingHeight blockHeightPx=$blockHeight collapsedMarginPx=$spaceBetweenBlocks " +
+                    "spaceRequiredPx=$spaceRequired fits=${spaceRequired <= remainingHeight}"
+            )
+
+            if (spaceRequired <= remainingHeight) {
+                normalizePreviousBottomMargin()
+                val collapsedMargin = with(density) { spaceBetweenBlocks.toDp() }
+                val style = block.style.copy(margin = block.style.margin.copy(top = collapsedMargin))
+                val blockToAdd = block.withReaderBlockStyle(style).withReaderExpectedHeight(spaceRequired)
+                currentPageContent += blockToAdd
+                remainingHeight -= spaceRequired
+                onPageGapDiagnostic?.invoke(
+                    "decision=place_fit page=${pageIndex + 1} block=${block.blockIndex} " +
+                        "spaceRequiredPx=$spaceRequired remainingAfterPx=$remainingHeight"
+                )
+                if (block.style.forcesReaderPageBreakAfter() && hasMore()) {
+                    commitPage("forced_break_after")
+                }
+                continue
+            }
+
+            val wasSplit = splitOverflow(block, blockHeight, heightForSplitting, spaceBetweenBlocks)
+
+            if (!wasSplit) {
+                if (currentPageContent.isEmpty()) {
+                    val forcedHeight = blockHeight + spaceBetweenBlocks
+                    onCutoffDiagnostic?.invoke(
+                        "cutoff_probe layer=android_paginator_forced_oversize_block page=${pageIndex + 1} " +
+                            "block=${block.blockIndex} kind=${block::class.simpleName ?: "Block"} pageHeightPx=$pageHeight " +
+                            "remainingHeightPx=$remainingHeight spaceRequiredPx=$spaceRequired forcedHeightPx=$forcedHeight " +
+                            "blockHeightPx=$blockHeight marginPx=$spaceBetweenBlocks"
+                    )
+                    currentPageContent += block.withReaderExpectedHeight(forcedHeight)
+                } else {
+                    onCutoffDiagnostic?.invoke(
+                        "cutoff_probe layer=android_paginator_page_gap page=${pageIndex + 1} " +
+                            "nextPageBlock=${block.blockIndex} remainingHeightPx=$remainingHeight " +
+                            "heightForSplittingPx=$heightForSplitting spaceRequiredPx=$spaceRequired"
+                    )
+                    remainingBlocks.addFirst(block)
+                }
+            }
+            commitPage("overflow_or_split")
+        }
+
+        if (currentPageContent.isNotEmpty()) commitPage("final")
+        return pages
+    }
 }
 
 /** Consecutive same-writing-mode slice of a chapter (mode switches break pages). */
