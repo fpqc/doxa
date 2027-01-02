@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * `RenderFlexChildBlock.renderTextBlock` composes one text block of a reader page, so it runs for
+ * `FlexText` composes one text block of a reader page, so it runs for
  * every visible block on every pass. Two things there must stay stable:
  *
  * - the `onRegisterLayout` lambda handed to `TextWithEmphasis`. A freshly allocated lambda made the
@@ -19,10 +19,8 @@ import java.io.File
 class PaginatedReaderCompositionStabilityTest {
 
     @Test
-    fun `renderTextBlock hands down a stable register-layout lambda`() {
-        val source = sourceFile("paginatedreader/PaginatedReaderContent.kt").readText()
-        val body = source.substringAfter("fun renderTextBlock(block: TextContentBlock)")
-            .substringBefore("when (childBlock)")
+    fun `FlexText hands down a stable register-layout lambda`() {
+        val body = flexTextBody()
 
         assertFalse(
             "the register-layout lambda must not be allocated inline at the call site",
@@ -46,10 +44,8 @@ class PaginatedReaderCompositionStabilityTest {
     }
 
     @Test
-    fun `renderTextBlock remembers the derived text style on cheap keys`() {
-        val source = sourceFile("paginatedreader/PaginatedReaderContent.kt").readText()
-        val body = source.substringAfter("fun renderTextBlock(block: TextContentBlock)")
-            .substringBefore("when (childBlock)")
+    fun `FlexText remembers the derived text style on cheap keys`() {
+        val body = flexTextBody()
 
         assertTrue(
             "the derived style must be remembered",
@@ -83,6 +79,13 @@ class PaginatedReaderCompositionStabilityTest {
         assertTrue(clamped.text.maxWidth == 193)
         assertTrue(clamped.text.maxHeight == 320)
     }
+    private fun flexTextBody(): String {
+        val source = sourceFile("paginatedreader/PaginatedReaderContent.kt").readText()
+        val painter = "private fun FlexText("
+        check(painter in source)
+        return source.substringAfter(painter).substringBefore("\n}")
+    }
+
     private fun sourceFile(relativePath: String): File {
         val candidates = listOf(
             File("src/main/kotlin/$relativePath"),
