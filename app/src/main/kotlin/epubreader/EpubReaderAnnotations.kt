@@ -417,101 +417,121 @@ fun PaginatedTextSelectionMenu(
                 HorizontalDivider()
             }
 
-            // 2. Improved Comment/Note View
-            if (!existingNote.isNullOrBlank()) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .fillMaxWidth()
-                ) {
+            if (!existingNote.isNullOrBlank()) SelectionNotePreview(existingNote)
+            SelectionMenuActions(
+                onCopy, onSelectAll, onDictionary, onTranslate, onSearch,
+                onNote, onDelete, onTts, existingNote, selectedHighlightStyle,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectionNotePreview(existingNote: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .heightIn(max = 140.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = stringResource(R.string.label_note),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    stringResource(R.string.label_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = existingNote,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    HorizontalDivider()
+}
+
+@Composable
+private fun SelectionMenuActions(
+    onCopy: () -> Unit,
+    onSelectAll: (() -> Unit)?,
+    onDictionary: () -> Unit,
+    onTranslate: () -> Unit,
+    onSearch: () -> Unit,
+    onNote: ((HighlightStyle) -> Unit)? = null,
+    onDelete: (() -> Unit)?,
+    onTts: (() -> Unit)?,
+    existingNote: String?,
+    selectedHighlightStyle: HighlightStyle,
+) {
+    val actions = mutableListOf<MenuActionItem>()
+    actions.add(MenuActionItem(iconRes = R.drawable.copy, label = stringResource(R.string.action_copy), onClick = onCopy))
+    if (onTts != null) {
+        actions.add(MenuActionItem(imageVector = Icons.AutoMirrored.Filled.VolumeUp, label = stringResource(R.string.label_speak), onClick = onTts))
+    }
+    actions.add(MenuActionItem(iconRes = R.drawable.dictionary, label = stringResource(R.string.label_dict), onClick = onDictionary))
+    actions.add(MenuActionItem(iconRes = R.drawable.translate, label = stringResource(R.string.dict_translate), onClick = onTranslate))
+    actions.add(MenuActionItem(iconRes = R.drawable.search, label = stringResource(R.string.action_search), onClick = onSearch))
+
+    if (onNote != null) {
+        val noteLabel = if (existingNote.isNullOrBlank()) stringResource(R.string.label_note) else stringResource(R.string.label_edit)
+        actions.add(MenuActionItem(imageVector = Icons.Default.Edit, label = noteLabel, onClick = { onNote(selectedHighlightStyle) }))
+    }
+
+    if (onSelectAll != null) {
+        actions.add(MenuActionItem(iconRes = R.drawable.select_all, label = stringResource(R.string.select_all), onClick = onSelectAll))
+    }
+    if (onDelete != null) {
+        actions.add(MenuActionItem(imageVector = Icons.Default.Delete, label = stringResource(R.string.action_remove), onClick = onDelete, isError = true))
+    }
+
+    Column(modifier = Modifier.padding(bottom = 4.dp)) {
+        actions.chunked(3).forEach { rowActions ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                rowActions.forEach { action ->
+                    val tint = if (action.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                     Column(
                         modifier = Modifier
-                            .heightIn(max = 140.dp)
-                            .verticalScroll(rememberScrollState())
-                            .padding(12.dp)
+                            .width(56.dp)
+                            .clickable { action.onClick() }
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = stringResource(R.string.label_note),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                stringResource(R.string.label_note),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
+                        if (action.imageVector != null) {
+                            Icon(imageVector = action.imageVector, contentDescription = action.label, tint = tint, modifier = Modifier.size(22.dp))
+                        } else if (action.iconRes != null) {
+                            Icon(painter = painterResource(id = action.iconRes), contentDescription = action.label, tint = tint, modifier = Modifier.size(22.dp))
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = existingNote,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(text = action.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
                     }
                 }
-                HorizontalDivider()
-            }
-
-            val actions = mutableListOf<MenuActionItem>()
-            actions.add(MenuActionItem(iconRes = R.drawable.copy, label = stringResource(R.string.action_copy), onClick = onCopy))
-            if (onTts != null) {
-                actions.add(MenuActionItem(imageVector = Icons.AutoMirrored.Filled.VolumeUp, label = stringResource(R.string.label_speak), onClick = onTts))
-            }
-            actions.add(MenuActionItem(iconRes = R.drawable.dictionary, label = stringResource(R.string.label_dict), onClick = onDictionary))
-            actions.add(MenuActionItem(iconRes = R.drawable.translate, label = stringResource(R.string.dict_translate), onClick = onTranslate))
-            actions.add(MenuActionItem(iconRes = R.drawable.search, label = stringResource(R.string.action_search), onClick = onSearch))
-
-            if (onNote != null) {
-                val noteLabel = if (existingNote.isNullOrBlank()) stringResource(R.string.label_note) else stringResource(R.string.label_edit)
-                actions.add(MenuActionItem(imageVector = Icons.Default.Edit, label = noteLabel, onClick = { onNote(selectedHighlightStyle) }))
-            }
-
-            if (onSelectAll != null) {
-                actions.add(MenuActionItem(iconRes = R.drawable.select_all, label = stringResource(R.string.select_all), onClick = onSelectAll))
-            }
-            if (onDelete != null) {
-                actions.add(MenuActionItem(imageVector = Icons.Default.Delete, label = stringResource(R.string.action_remove), onClick = onDelete, isError = true))
-            }
-
-            Column(modifier = Modifier.padding(bottom = 4.dp)) {
-                actions.chunked(3).forEach { rowActions ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 6.dp, vertical = 3.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        rowActions.forEach { action ->
-                            val tint = if (action.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                            Column(
-                                modifier = Modifier
-                                    .width(56.dp)
-                                    .clickable { action.onClick() }
-                                    .padding(vertical = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                if (action.imageVector != null) {
-                                    Icon(imageVector = action.imageVector, contentDescription = action.label, tint = tint, modifier = Modifier.size(22.dp))
-                                } else if (action.iconRes != null) {
-                                    Icon(painter = painterResource(id = action.iconRes), contentDescription = action.label, tint = tint, modifier = Modifier.size(22.dp))
-                                }
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(text = action.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
-                            }
-                        }
-                        repeat(3 - rowActions.size) {
-                            Spacer(modifier = Modifier.width(56.dp))
-                        }
-                    }
+                repeat(3 - rowActions.size) {
+                    Spacer(modifier = Modifier.width(56.dp))
                 }
             }
         }
@@ -528,51 +548,16 @@ fun FootnoteBottomSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val context = LocalContext.current
-    var externalHref by remember { mutableStateOf<String?>(null) }
-    val plainText = remember(htmlContent) {
-        HtmlCompat.fromHtml(htmlContent, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim()
-    }
+    var externalHref by remember(htmlContent) { mutableStateOf<String?>(null) }
+    val formatted = remember(htmlContent) { HtmlCompat.fromHtml(htmlContent, HtmlCompat.FROM_HTML_MODE_COMPACT) }
+    val plainText = remember(formatted) { formatted.toString().trim() }
 
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val maxSheetHeight = configuration.screenHeightDp.dp * 0.5f
 
     externalHref?.let { urlToShow ->
-        AlertDialog(
-            onDismissRequest = { externalHref = null },
-            title = { Text(stringResource(R.string.dialog_external_link_title)) },
-            text = { Text(stringResource(R.string.dialog_external_link_desc, urlToShow)) },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = {
-                        val copied = copyPlainTextToClipboard(
-                            context,
-                            context.getString(R.string.clip_label_copied_link),
-                            urlToShow
-                        )
-                        if (!copied) {
-                            Toast.makeText(context, R.string.error_copy_to_clipboard, Toast.LENGTH_SHORT).show()
-                        }
-                        externalHref = null
-                    }) { Text(stringResource(R.string.action_copy)) }
-                    TextButton(onClick = {
-                        try {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, urlToShow.toUri()))
-                        } catch (_: ActivityNotFoundException) {
-                            Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_LONG).show()
-                        }
-                        externalHref = null
-                    }) { Text(stringResource(R.string.action_open)) }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { externalHref = null }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            }
-        )
+        ExternalFootnoteLink(urlToShow) { externalHref = null }
     }
-
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -587,37 +572,7 @@ fun FootnoteBottomSheet(
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 32.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 16.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.label_note),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = {
-                    val copied = copyPlainTextToClipboard(
-                        context,
-                        context.getString(R.string.label_note),
-                        plainText
-                    )
-                    if (!copied) {
-                        Toast.makeText(context, R.string.error_copy_to_clipboard, Toast.LENGTH_SHORT).show()
-                    }
-                }) {
-                    Text(stringResource(R.string.action_copy))
-                }
-            }
+            FootnoteHeader(plainText)
 
             Surface(
                 color = effectiveText.copy(alpha = 0.05f),
@@ -632,47 +587,126 @@ fun FootnoteBottomSheet(
                         .verticalScroll(rememberScrollState())
                         .padding(16.dp)
                 ) {
-                    AndroidView(
-                        factory = { context ->
-                            TextView(context).apply {
-                                setTextColor(effectiveText.toArgb())
-                                textSize = 16f
-                                setLineSpacing(0f, 1.4f)
-
-                                isVerticalScrollBarEnabled = false
-                                movementMethod = LinkMovementMethod.getInstance()
-                                linksClickable = true
-                            }
-                        },
-                        update = { textView ->
-                            val formatted = HtmlCompat.fromHtml(
-                                htmlContent,
-                                HtmlCompat.FROM_HTML_MODE_COMPACT
-                            )
-                            if (formatted is Spannable) {
-                                formatted.getSpans(0, formatted.length, URLSpan::class.java).forEach { span ->
-                                    val start = formatted.getSpanStart(span)
-                                    val end = formatted.getSpanEnd(span)
-                                    val flags = formatted.getSpanFlags(span)
-                                    formatted.removeSpan(span)
-                                    formatted.setSpan(object : ClickableSpan() {
-                                        override fun onClick(widget: View) {
-                                            val href = span.url.orEmpty()
-                                            if (href.isReaderExternalHref()) {
-                                                externalHref = href.readerExternalHrefForDisplay()
-                                            } else {
-                                                onDismiss()
-                                                onInternalLinkClick(href)
-                                            }
-                                        }
-                                    }, start, end, flags)
-                                }
-                            }
-                            textView.text = formatted
+                    FootnoteText(formatted, effectiveText) { href ->
+                        if (href.isReaderExternalHref()) externalHref = href.readerExternalHrefForDisplay()
+                        else {
+                            onDismiss()
+                            onInternalLinkClick(href)
                         }
-                    )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ExternalFootnoteLink(urlToShow: String, dismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = { dismiss() },
+        title = { Text(stringResource(R.string.dialog_external_link_title)) },
+        text = { Text(stringResource(R.string.dialog_external_link_desc, urlToShow)) },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = {
+                    val copied = copyPlainTextToClipboard(
+                        context,
+                        context.getString(R.string.clip_label_copied_link),
+                        urlToShow
+                    )
+                    if (!copied) {
+                        Toast.makeText(context, R.string.error_copy_to_clipboard, Toast.LENGTH_SHORT).show()
+                    }
+                    dismiss()
+                }) { Text(stringResource(R.string.action_copy)) }
+                TextButton(onClick = {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, urlToShow.toUri()))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, R.string.error_no_browser, Toast.LENGTH_LONG).show()
+                    }
+                    dismiss()
+                }) { Text(stringResource(R.string.action_open)) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { dismiss() }) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun FootnoteText(formatted: android.text.Spanned, effectiveText: Color, onLink: (String) -> Unit) {
+    val currentLink = androidx.compose.runtime.rememberUpdatedState(onLink)
+    val linked = remember(formatted) {
+        android.text.SpannableString(formatted).apply {
+            getSpans(0, length, URLSpan::class.java).forEach { span ->
+                val start = getSpanStart(span)
+                val end = getSpanEnd(span)
+                val flags = getSpanFlags(span)
+                removeSpan(span)
+                setSpan(object : ClickableSpan() {
+                    override fun onClick(widget: View) = currentLink.value(span.url.orEmpty())
+                }, start, end, flags)
+            }
+        }
+    }
+    AndroidView(
+        factory = { context ->
+            TextView(context).apply {
+                textSize = 16f
+                setLineSpacing(0f, 1.4f)
+
+                isVerticalScrollBarEnabled = false
+                movementMethod = LinkMovementMethod.getInstance()
+                linksClickable = true
+            }
+        },
+        update = { view ->
+            view.setTextColor(effectiveText.toArgb())
+            if (view.tag !== linked) {
+                view.text = linked
+                view.tag = linked
+            }
+        }
+    )
+}
+
+@Composable
+private fun FootnoteHeader(plainText: String) {
+    val context = LocalContext.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(bottom = 16.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Info,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.label_note),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = {
+            val copied = copyPlainTextToClipboard(
+                context,
+                context.getString(R.string.label_note),
+                plainText
+            )
+            if (!copied) {
+                Toast.makeText(context, R.string.error_copy_to_clipboard, Toast.LENGTH_SHORT).show()
+            }
+        }) {
+            Text(stringResource(R.string.action_copy))
         }
     }
 }
