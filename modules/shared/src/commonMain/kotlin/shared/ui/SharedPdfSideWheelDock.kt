@@ -3,7 +3,6 @@ package io.github.fpqc.doxa.shared.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -15,13 +14,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -51,6 +45,7 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /** Exponential friction base per second for wheel flings. */
@@ -87,105 +82,9 @@ fun SharedPdfSideWheelDock(
     // Even full-circle distribution (no overlapping ends); partial arcs keep
     // the requested step.
     val effectiveStep = sharedPdfWheelEffectiveStepDeg(itemCount, stepDeg)
-    val latestRotation by rememberUpdatedState(rotationDeg)
-    val latestOnRotationChange by rememberUpdatedState(onRotationChange)
-    val scope = rememberCoroutineScope()
-    var flingJob by remember { mutableStateOf<Job?>(null) }
-    val tracker = remember(itemCount, stepDeg, orbitPx) { VelocityTracker() }
-    fun cancelSpin() {
-        flingJob?.cancel()
-        flingJob = null
-    }
-    // Settle spring onto the nearest tool step so the wheel never rests
-    // between tools after a drag or fling.
-    suspend fun settleFrom(start: Float) {
-        val target = sharedPdfWheelClampRotationDeg(
-            rotationDeg = (start / effectiveStep).roundToInt() * effectiveStep,
-            itemCount = itemCount,
-            stepDeg = effectiveStep,
-        )
-        val anim = Animatable(start)
-        anim.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow)) {
-            latestOnRotationChange(value)
-        }
-    }
-    fun settle() {
-        flingJob?.cancel()
-        flingJob = scope.launch { settleFrom(latestRotation) }
-    }
-    // A disabled wheel never keeps stale momentum.
-    LaunchedEffect(spinEnabled) {
-        if (!spinEnabled) cancelSpin()
-    }
     val spinModifier = if (spinEnabled && itemCount > 1) {
-        Modifier.pointerInput(itemCount, stepDeg, orbitPx) {
-            detectDragGestures(
-                onDragStart = {
-                    cancelSpin()
-                    tracker.resetTracking()
-                },
-                onDrag = { change, dragAmount ->
-                    change.consume()
-                    tracker.addPosition(change.uptimeMillis, change.position)
-                    latestOnRotationChange(
-                        sharedPdfWheelRotationForDragDy(
-                            rotationDeg = latestRotation,
-                            dragDyPx = dragAmount.y,
-                            orbitRadiusPx = orbitPx,
-                            itemCount = itemCount,
-                            stepDeg = effectiveStep,
-                        ),
-                    )
-                },
-                onDragEnd = {
-                    val velocityYPxPerSec = try {
-                        tracker.calculateVelocity().y
-                    } catch (_: IllegalStateException) {
-                        0f
-                    }
-                    val angularVelocityDegPerSec = if (orbitPx > 0f) {
-                        velocityYPxPerSec / orbitPx * (180f / PI.toFloat())
-                    } else {
-                        0f
-                    }
-                    flingJob?.cancel()
-                    flingJob = scope.launch {
-                        // Frame-locked inertia with exponential friction:
-                        // a real fling glides, then the wheel settles onto
-                        // the nearest tool step. Stops early at the end
-                        // stops so the settle spring runs immediately
-                        // instead of after a pinned dead-time.
-                        var velocityDegPerSec = angularVelocityDegPerSec.coerceIn(-3000f, 3000f)
-                        if (abs(velocityDegPerSec) > 150f) {
-                            var rotation = latestRotation
-                            var lastFrameNanos = withFrameNanos { it }
-                            while (abs(velocityDegPerSec) > 40f) {
-                                val frameNanos = withFrameNanos { it }
-                                val dtSec = ((frameNanos - lastFrameNanos) / 1_000_000_000f)
-                                    .coerceIn(0f, 0.05f)
-                                lastFrameNanos = frameNanos
-                                velocityDegPerSec *= WheelFlingFrictionPerSec.pow(-dtSec)
-                                val next = sharedPdfWheelClampRotationDeg(
-                                    rotationDeg = rotation + velocityDegPerSec * dtSec,
-                                    itemCount = itemCount,
-                                    stepDeg = effectiveStep,
-                                )
-                                // Pinned against an end stop: settle now.
-                                val hitEndStop = dtSec > 0f && next == rotation
-                                rotation = next
-                                latestOnRotationChange(rotation)
-                                if (hitEndStop) break
-                            }
-                        }
-                        settleFrom(latestRotation)
-                    }
-                },
-                onDragCancel = { settle() },
-            )
-        }
-    } else {
-        Modifier
-    }
+        wheelSpin(itemCount, effectiveStep, orbitPx, rotationDeg, onRotationChange)
+    } else Modifier
     BoxWithConstraints(
         modifier = modifier
             .width(SharedPdfSideWheelWidth)
@@ -238,5 +137,100 @@ fun SharedPdfSideWheelDock(
                 itemContent(index)
             }
         }
+    }
+}
+
+@Composable
+private fun wheelSpin(
+    itemCount: Int,
+    effectiveStep: Float,
+    orbitPx: Float,
+    rotationDeg: Float,
+    onRotationChange: (Float) -> Unit,
+): Modifier {
+    val latestRotation by rememberUpdatedState(rotationDeg)
+    val publish by rememberUpdatedState(onRotationChange)
+    return Modifier.pointerInput(itemCount, effectiveStep, orbitPx) {
+        // Removing or resizing the wheel also cancels its momentum.
+        coroutineScope {
+            val tracker = VelocityTracker()
+            var flingJob: Job? = null
+            var angle = latestRotation
+            fun release(velocity: Float) {
+                flingJob?.cancel()
+                flingJob = launch {
+                    finishWheelSpin(angle, velocity, itemCount, effectiveStep) { publish(it) }
+                }
+            }
+            detectDragGestures(
+                onDragStart = {
+                    flingJob?.cancel()
+                    angle = latestRotation
+                    tracker.resetTracking()
+                },
+                onDrag = { change, dragAmount ->
+                    change.consume()
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    // Multiple pointer events can precede the next composition.
+                    angle = sharedPdfWheelRotationForDragDy(angle, dragAmount.y, orbitPx, itemCount, effectiveStep)
+                    publish(angle)
+                },
+                onDragEnd = {
+                    val velocityYPxPerSec = try {
+                        tracker.calculateVelocity().y
+                    } catch (_: IllegalStateException) {
+                        0f
+                    }
+                    val angularVelocityDegPerSec = if (orbitPx > 0f) {
+                        velocityYPxPerSec / orbitPx * (180f / PI.toFloat())
+                    } else {
+                        0f
+                    }
+                    release(angularVelocityDegPerSec)
+                },
+                onDragCancel = { release(0f) },
+            )
+        }
+    }
+}
+
+private suspend fun finishWheelSpin(
+    start: Float,
+    angularVelocityDegPerSec: Float,
+    itemCount: Int,
+    effectiveStep: Float,
+    publish: (Float) -> Unit,
+) {
+    var rotation = start
+    var velocityDegPerSec = angularVelocityDegPerSec.coerceIn(-3000f, 3000f)
+    if (abs(velocityDegPerSec) > 150f) {
+        var lastFrameNanos = withFrameNanos { it }
+        while (abs(velocityDegPerSec) > 40f) {
+            val frameNanos = withFrameNanos { it }
+            val dtSec = ((frameNanos - lastFrameNanos) / 1_000_000_000f)
+                .coerceIn(0f, 0.05f)
+            lastFrameNanos = frameNanos
+            velocityDegPerSec *= WheelFlingFrictionPerSec.pow(-dtSec)
+            val next = sharedPdfWheelClampRotationDeg(
+                rotationDeg = rotation + velocityDegPerSec * dtSec,
+                itemCount = itemCount,
+                stepDeg = effectiveStep,
+            )
+            // Pinned against an end stop: settle now.
+            val hitEndStop = dtSec > 0f && next == rotation
+            rotation = next
+            publish(rotation)
+            if (hitEndStop) break
+        }
+    }
+    // Snap from the final simulated angle, even if it has not been rendered yet.
+    val target = sharedPdfWheelClampRotationDeg(
+        rotationDeg = (rotation / effectiveStep).roundToInt() * effectiveStep,
+        itemCount = itemCount,
+        stepDeg = effectiveStep,
+    )
+    val anim = Animatable(rotation)
+    anim.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow)) {
+        publish(value)
     }
 }
