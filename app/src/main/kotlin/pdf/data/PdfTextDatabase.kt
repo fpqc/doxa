@@ -33,7 +33,6 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
-import kotlinx.coroutines.flow.Flow
 
 @Fts4(tokenizer = "unicode61")
 @Entity(tableName = "pdf_search_index")
@@ -61,14 +60,6 @@ data class PdfMetadata(
 
 @Dao
 interface PdfTextDao {
-    @Query("""
-        SELECT pageIndex, snippet(pdf_search_index, '<b>', '</b>', '...', -1, 15) as snippet, content 
-        FROM pdf_search_index 
-        WHERE bookId = :bookId AND pdf_search_index MATCH :query 
-        ORDER BY pageIndex ASC
-    """)
-    fun searchBookFlow(bookId: String, query: String): Flow<List<PdfSearchMatch>>
-
     @Query("""
         SELECT pageIndex, snippet(pdf_search_index, '<b>', '</b>', '...', -1, 15) as snippet, content 
         FROM pdf_search_index 

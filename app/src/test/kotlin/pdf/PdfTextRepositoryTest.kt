@@ -19,7 +19,6 @@ import io.mockk.mockkObject
 import io.mockk.slot
 import io.mockk.unmockkObject
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -75,17 +74,17 @@ class PdfTextRepositoryTest {
     }
 
     @Test
-    fun `searchBookFlow sanitizes FTS query and filters exact phrase punctuation`() = runTest {
-        every { dao.searchBookFlow("book", "content:hello* content:world*") } returns flowOf(
+    fun `smart search sanitizes FTS query and filters exact phrase punctuation`() = runTest {
+        coEvery { dao.countMatches("book", "content:hello* content:world*") } returns 2
+        coEvery { dao.getAllMatches("book", "content:hello* content:world*") } returns
             listOf(
                 PdfSearchMatch(0, "", "hello, world appears here"),
                 PdfSearchMatch(1, "", "hello world without comma")
             )
-        )
 
-        val results = repository.searchBookFlow("book", "hello, world").first()
+        val results = (repository.searchBookSmart("book", "hello, world").first() as SmartSearchResult.Exact).matches
 
-        assertEquals(listOf(0), results.map { it.pageIndex })
+        assertEquals(listOf(0), results.map { it.locationInSource })
     }
 
     @Test

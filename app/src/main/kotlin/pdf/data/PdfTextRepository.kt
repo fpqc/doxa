@@ -139,31 +139,6 @@ class PdfTextRepository(private val context: Context) {
         return tokens.joinToString(" ") { "content:$it*" }
     }
 
-    fun searchBookFlow(bookId: String, query: String): Flow<List<PdfSearchMatch>> {
-        val trimmed = query.trim()
-        if (trimmed.isBlank()) {
-            return dao.searchBookFlow(bookId, "")
-        }
-
-        // Use the sanitized FTS query for database retrieval
-        val ftsQuery = generateFtsQuery(trimmed)
-
-        // Use the strict Regex for precise filtering
-        val phraseRegex = createPhraseRegex(query)
-
-        Timber.tag(TAG).i("Search initiated for bookId length: ${bookId.length}")
-        Timber.tag(TAG).i("User Query: '$query'")
-        Timber.tag(TAG).i("Generated FTS Query: '$ftsQuery'")
-        Timber.tag(TAG).i("Generated Regex: '$phraseRegex'")
-
-        // Filter the FTS matches to ensure they satisfy the strict phrase regex
-        return dao.searchBookFlow(bookId, ftsQuery).map { list ->
-            list.filter { match ->
-                phraseRegex.containsMatchIn(match.content)
-            }
-        }
-    }
-
     suspend fun indexPage(
         bookId: String,
         document: PdfDocumentKt,

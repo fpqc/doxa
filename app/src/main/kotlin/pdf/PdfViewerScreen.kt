@@ -2670,9 +2670,7 @@ private fun PdfSearchResults(
     inputs: PdfViewerScreenContentInputs,
     pdfPageToDisplayPage: (Int) -> Int?,
 ) {
-    val context = inputs.context
     val focusRequester = inputs.focusRequester
-    val initialPage = inputs.initialPage
     val uiState = inputs.uiState
     val viewModel = inputs.viewModel
     var currentBookId by surfaceState.currentBookId
@@ -2682,106 +2680,20 @@ private fun PdfSearchResults(
     var isDocumentReady by surfaceState.isDocumentReady
     val navigateToPdfPage = surfaceState.navigateToPdfPage
 
-    var searchHighlightTarget by remember { mutableStateOf<SearchResult?>(null) }
-    var activeQuery by remember { mutableStateOf("") }
+    val query = searchState.searchQuery
+    var searchHighlightTarget by remember(currentBookId, query) { mutableStateOf<SearchResult?>(null) }
 
-    var smartSearchResult by remember { mutableStateOf<SmartSearchResult?>(null) }
-    var currentPdfSearchResult by remember { mutableStateOf<SearchResult?>(null) }
+    var smartSearchResult by remember(currentBookId, query) { mutableStateOf<SmartSearchResult?>(null) }
+    var currentPdfSearchResult by remember(currentBookId, query) { mutableStateOf<SearchResult?>(null) }
 
-    LaunchedEffect(searchState.searchQuery, currentBookId) {
-        val query = searchState.searchQuery
-        if (query.isBlank() || currentBookId == null) {
-            smartSearchResult = null
-            currentPdfSearchResult = null
-            return@LaunchedEffect
-        }
-
-        pdfTextRepository.searchBookSmart(currentBookId!!, query).conflate().collect { result ->
+    LaunchedEffect(query, currentBookId, pdfTextRepository) {
+        val book = currentBookId ?: return@LaunchedEffect
+        if (query.isBlank()) return@LaunchedEffect
+        pdfTextRepository.searchBookSmart(book, query).conflate().collect { result ->
             smartSearchResult = result
         }
     }
 
-    fun parseSnippet(rawSnippet: String): AnnotatedString {
-        return buildAnnotatedString {
-            val boldStyle = SpanStyle(fontWeight = FontWeight.Bold, color = Color.Blue)
-
-            val regex = "<b>(.*?)</b>".toRegex()
-            val matches = regex.findAll(rawSnippet)
-
-            var lastAppendPosition = 0
-
-            for (match in matches) {
-                append(rawSnippet.substring(lastAppendPosition, match.range.first))
-                val content = match.groupValues[1]
-                pushStyle(boldStyle)
-                append(content)
-                pop()
-                lastAppendPosition = match.range.last + 1
-            }
-            if (lastAppendPosition < rawSnippet.length) {
-                append(rawSnippet.substring(lastAppendPosition))
-            }
-        }
-    }
-
-    LaunchedEffect(activeQuery, currentBookId) {
-        val query = activeQuery
-        if (query.isBlank() || currentBookId == null) {
-            searchState.searchResults = emptyList()
-            searchState.isSearchInProgress = false
-            return@LaunchedEffect
-        }
-
-        searchState.isSearchInProgress = true
-        delay(300)
-
-        pdfTextRepository.searchBookFlow(currentBookId!!, query).conflate().collect { matches ->
-            val results = mutableListOf<SearchResult>()
-
-            val regexPattern = try {
-                Regex("(?i)\\b${Regex.escape(query)}")
-            } catch (_: Exception) {
-                Regex("(?i)${Regex.escape(query)}")
-            }
-
-            matches.forEach { match ->
-                val regexMatches = regexPattern.findAll(match.content)
-                var hasFoundMatch = false
-
-                regexMatches.forEachIndexed { occurrenceIndex, _ ->
-                    hasFoundMatch = true
-                    results.add(
-                        SearchResult(
-                            locationInSource = match.pageIndex,
-                            locationTitle = context.getString(R.string.pdf_page_short, match.pageIndex + 1),
-                            snippet = parseSnippet(match.snippet),
-                            query = query,
-                            occurrenceIndexInLocation = occurrenceIndex,
-                            chunkIndex = match.pageIndex
-                        )
-                    )
-                }
-
-                if (!hasFoundMatch) {
-                    results.add(
-                        SearchResult(
-                            locationInSource = match.pageIndex,
-                            locationTitle = context.getString(R.string.pdf_page_short, match.pageIndex + 1),
-                            snippet = parseSnippet(match.snippet),
-                            query = query,
-                            occurrenceIndexInLocation = 0,
-                            chunkIndex = match.pageIndex
-                        )
-                    )
-                }
-            }
-
-            searchState.searchResults = results
-            searchState.isSearchInProgress = false
-
-            delay(250)
-        }
-    }
     fun navigateToPdfSearchResult(result: SearchResult) {
         currentPdfSearchResult = result
         searchHighlightTarget = result
@@ -5765,16 +5677,10 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfSearch
     bottomInset: Dp,
 ) {
     val searchState = surfaceState.searchState
-    val context = surfaceState.context
-    val coroutineScope = surfaceState.coroutineScope
     val keyboardController = surfaceState.keyboardController
-    val currentBookId by surfaceState.currentBookId
-    val pdfTextRepository = surfaceState.pdfTextRepository
-    var searchHighlightMode by surfaceState.searchHighlightMode
     val isBackgroundIndexing by surfaceState.isBackgroundIndexing
     val backgroundIndexingProgress by surfaceState.backgroundIndexingProgress
     val smartSearchResult by surfaceState.smartSearchResult
-    val currentPdfSearchResult by surfaceState.currentPdfSearchResult
     val navigateToPdfSearchResult = surfaceState.navigateToPdfSearchResult
 
     // Search Results Panel
@@ -5842,7 +5748,22 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfSearch
         }
     }
 
-    // Search Navigation Controls
+    PdfSearchControls(surfaceState, bottomInset)
+}
+
+@Composable
+@androidx.compose.runtime.NonSkippableComposable
+private fun androidx.compose.foundation.layout.BoxScope.PdfSearchControls(
+    surfaceState: PdfViewerSurfaceState, bottomInset: Dp,
+) {
+    val searchState = surfaceState.searchState
+    val context = surfaceState.context
+    val currentBookId by surfaceState.currentBookId
+    val pdfTextRepository = surfaceState.pdfTextRepository
+    var searchHighlightMode by surfaceState.searchHighlightMode
+    val smartSearchResult by surfaceState.smartSearchResult
+    val currentPdfSearchResult by surfaceState.currentPdfSearchResult
+    val navigateToPdfSearchResult = surfaceState.navigateToPdfSearchResult
     AnimatedVisibility(
         visible = searchState.isSearchActive && !searchState.showSearchResultsPanel && smartSearchResult != null,
         enter = slideInVertically(animationSpec = tween(200)) { it } + fadeIn(animationSpec = tween(200)),
@@ -5854,41 +5775,35 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfSearch
         val currentResult = currentPdfSearchResult
         val searchData = smartSearchResult
 
-        val (displayText, isPrevEnabled, isNextEnabled) = remember(
-            currentResult,
-            searchData
-        ) {
-            when (searchData) {
-                is SmartSearchResult.Exact -> {
-                    val index = if (currentResult != null) searchData.matches.indexOf(
-                        currentResult
-                    )
-                    else -1
-                    val text =
-                        if (index >= 0) context.getString(
-                            R.string.pdf_search_result_position,
-                            index + 1,
-                            searchData.matches.size
-                        )
-                        else context.resources.getQuantityString(
-                            R.plurals.search_results_count,
-                            searchData.matches.size,
-                            searchData.matches.size
-                        )
-                    Triple(text, index > 0, index < searchData.matches.size - 1)
+        // Retire pending paged lookups with the query or document.
+        val query = searchState.searchQuery
+        val book = currentBookId
+        val scope = androidx.compose.runtime.key(book, query) { rememberCoroutineScope() }
+        var lookup by remember(book, query) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+        fun step(forward: Boolean) {
+            lookup?.cancel()
+            lookup = scope.launch {
+                val hit = when (searchData) {
+                    is SmartSearchResult.Exact -> {
+                        val index = currentResult?.let(searchData.matches::indexOf) ?: -1
+                        searchData.matches.getOrNull(index + if (forward) 1 else -1)
+                    }
+                    is SmartSearchResult.Paged -> {
+                        if (book == null) return@launch
+                        if (forward) pdfTextRepository.getNextResult(book, query, currentResult)
+                        else pdfTextRepository.getPrevResult(book, query, currentResult)
+                    }
+                    else -> null
                 }
-
-                is SmartSearchResult.Paged -> {
-                    val page = currentResult?.locationInSource
-                    val text = if (page != null) context.getString(R.string.pdf_page_short, page + 1)
-                    else context.getString(R.string.msg_search_pages_count, searchData.totalPageCount)
-                    Triple(text, true, true)
+                if (isActive && hit != null && searchState.isSearchActive &&
+                    book == currentBookId && searchState.searchQuery == query) {
+                    navigateToPdfSearchResult(hit)
                 }
-
-                else -> Triple("", false, false)
             }
         }
-
+        val (displayText, isPrevEnabled, isNextEnabled) = remember(currentResult, searchData, context) {
+            searchNavigationLabel(context, currentResult, searchData)
+        }
         SearchNavigationPill(
             text = displayText,
             mode = searchHighlightMode,
@@ -5897,72 +5812,47 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfSearch
                     if (searchHighlightMode == SearchHighlightMode.ALL) SearchHighlightMode.FOCUSED
                     else SearchHighlightMode.ALL
             },
-            onPrev = {
-                coroutineScope.launch {
-                    when (searchData) {
-                        is SmartSearchResult.Exact -> {
-                            val index =
-                                if (currentResult != null) searchData.matches.indexOf(
-                                    currentResult
-                                )
-                                else -1
-                            if (index > 0) {
-                                navigateToPdfSearchResult(
-                                    searchData.matches[index - 1]
-                                )
-                            }
-                        }
-
-                        is SmartSearchResult.Paged -> {
-                            val prev = pdfTextRepository.getPrevResult(
-                                currentBookId!!,
-                                searchState.searchQuery,
-                                currentPdfSearchResult
-                            )
-                            if (prev != null) navigateToPdfSearchResult(prev)
-                        }
-
-                        else -> {}
-                    }
-                }
-            },
-            onNext = {
-                coroutineScope.launch {
-                    when (searchData) {
-                        is SmartSearchResult.Exact -> {
-                            val index =
-                                if (currentResult != null) searchData.matches.indexOf(
-                                    currentResult
-                                )
-                                else -1
-                            if (index >= 0 && index < searchData.matches.size - 1) {
-                                navigateToPdfSearchResult(
-                                    searchData.matches[index + 1]
-                                )
-                            } else if (index == -1 && searchData.matches.isNotEmpty()) {
-                                navigateToPdfSearchResult(searchData.matches[0])
-                            }
-                        }
-
-                        is SmartSearchResult.Paged -> {
-                            val next = pdfTextRepository.getNextResult(
-                                currentBookId!!,
-                                searchState.searchQuery,
-                                currentPdfSearchResult
-                            )
-                            if (next != null) navigateToPdfSearchResult(next)
-                        }
-
-                        else -> {}
-                    }
-                }
-            },
+            onPrev = { step(false) },
+            onNext = { step(true) },
             onTextClick = { searchState.showSearchResultsPanel = true },
             isPrevEnabled = isPrevEnabled,
             isNextEnabled = isNextEnabled
         )
     }
 }
+
+private fun searchNavigationLabel(
+    context: android.content.Context, currentResult: SearchResult?, searchData: SmartSearchResult?,
+): Triple<String, Boolean, Boolean> =
+    when (searchData) {
+        is SmartSearchResult.Exact -> {
+            val index = if (currentResult != null) searchData.matches.indexOf(
+                currentResult
+            )
+            else -1
+            val text =
+                if (index >= 0) context.getString(
+                    R.string.pdf_search_result_position,
+                    index + 1,
+                    searchData.matches.size
+                )
+                else context.resources.getQuantityString(
+                    R.plurals.search_results_count,
+                    searchData.matches.size,
+                    searchData.matches.size
+                )
+            Triple(text, index > 0, index < searchData.matches.size - 1)
+        }
+
+        is SmartSearchResult.Paged -> {
+            val page = currentResult?.locationInSource
+            val text = if (page != null) context.getString(R.string.pdf_page_short, page + 1)
+            else context.getString(R.string.msg_search_pages_count, searchData.totalPageCount)
+            Triple(text, true, true)
+        }
+
+        else -> Triple("", false, false)
+    }
 
 @Composable
 @androidx.compose.runtime.NonSkippableComposable
