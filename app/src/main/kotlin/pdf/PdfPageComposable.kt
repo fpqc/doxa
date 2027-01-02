@@ -623,7 +623,7 @@ private fun Modifier.pdfPageInput(
             viewConfiguration, coroutineScope, motion, camera, onTwoFingerSwipe, words, raster,
         )
         .pdfInkInput(
-            pageIndex, isVerticalScroll, ink.isEditMode, ink.drawingState, onDrawStart, onDraw, onDrawEnd,
+            isVerticalScroll, ink.isEditMode, ink.drawingState, onDrawStart, onDraw, onDrawEnd,
             ink.selectedTool, ink.isStylusOnlyMode, ink.stylusButtonHovering, ink.isHighlighterSnapEnabled,
             viewConfiguration, coroutineScope, motion, stroke, isScrolling, geometry::screenToContent, raster,
         )
