@@ -111,11 +111,46 @@ fun SharedPdfTextDockBar(
     /** False while a dock move is in progress so moves never spin the wheel. */
     spinEnabled: Boolean = true,
 ) {
+    val items = remember(showInsertTextBox, paragraphControls != null) {
+        TextTool.entries.filter { tool ->
+            when (tool) {
+                TextTool.INSERT -> showInsertTextBox
+                TextTool.NUMBER, TextTool.BULLET, TextTool.ALIGN -> paragraphControls != null
+                else -> true
+            }
+        }
+    }
+    val content: @Composable BoxScope.(TextTool) -> Unit = { tool ->
+        when (tool) {
+            TextTool.FONT -> SharedPdfTextDockPainterButton(isFontFamilySelected, painters.fonts, labels.selectFontFamily, onFontFamilyClick)
+            TextTool.SIZE -> {
+                fontSizePopup()
+                TextDockDropdown(isVertical, onFontSizeClick) {
+                    Text(fontSize.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.Black)
+                    Icon(Icons.Default.KeyboardArrowDown, labels.selectFontSize, tint = Color.Gray, modifier = Modifier.size(16.dp))
+                }
+            }
+            TextTool.COLOR -> Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onTextColorClick), contentAlignment = Alignment.Center) {
+                textColorIndicator(textColor)
+            }
+            TextTool.BACKGROUND -> Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onBackgroundColorClick), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp, Alignment.CenterVertically)) {
+                    Icon(painters.background, labels.fontBackground, Modifier.size(17.dp), tint = Color.Black)
+                    Box(Modifier.width(16.dp).height(2.dp).background(backgroundColor))
+                }
+            }
+            TextTool.BOLD -> SharedPdfTextDockPainterButton(isBold, painters.bold, labels.bold, onBoldClick)
+            TextTool.ITALIC -> SharedPdfTextDockPainterButton(isItalic, painters.italic, labels.italic, onItalicClick)
+            TextTool.UNDERLINE -> SharedPdfTextDockPainterButton(isUnderline, painters.underline, labels.underline, onUnderlineClick)
+            TextTool.STRIKE -> SharedPdfTextDockPainterButton(isStrikethrough, painters.strikethrough, labels.strikethrough, onStrikethroughClick)
+            TextTool.INSERT -> SharedPdfTextDockPainterButton(false, painters.textBox, labels.insertTextBox, onInsertTextBox)
+            else -> if (paragraphControls != null) {
+                if (isVertical && tool == TextTool.ALIGN) alignmentPopup()
+                ParagraphTool(tool, paragraphControls, painters, labels, isVertical)
+            }
+        }
+    }
     if (isVertical) {
-        // Arc order matches the horizontal bar; the paragraph trio appends
-        // only for the open draft, the insert cell only when requested.
-        val paragraphItemCount = if (paragraphControls != null) 3 else 0
-        val itemCount = 8 + (if (showInsertTextBox) 1 else 0) + paragraphItemCount
         // Unkeyed by edge so the spin position survives flips (e.g.
         // previewing the right edge mid-drag).
         var wheelRotation by remember(showInsertTextBox, paragraphControls != null) {
@@ -126,74 +161,69 @@ fun SharedPdfTextDockBar(
             backgroundColor = Color(0xFFF0F0F0),
             rotationDeg = wheelRotation,
             onRotationChange = { wheelRotation = it },
-            itemCount = itemCount,
+            itemCount = items.size,
             spinEnabled = spinEnabled,
-        ) { index ->
-            val paraStart = 8 + (if (showInsertTextBox) 1 else 0)
-            when {
-                index == 0 -> SharedPdfTextDockPainterButton(isFontFamilySelected, painters.fonts, labels.selectFontFamily, onFontFamilyClick)
-                index == 1 -> {
-                    fontSizePopup()
-                    Column(
-                        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onFontSizeClick).padding(vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(fontSize.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.Black)
-                        Icon(Icons.Default.KeyboardArrowDown, labels.selectFontSize, tint = Color.Gray, modifier = Modifier.size(16.dp))
-                    }
-                }
-                index == 2 -> Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onTextColorClick), contentAlignment = Alignment.Center) {
-                    textColorIndicator(textColor)
-                }
-                index == 3 -> Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onBackgroundColorClick), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp, Alignment.CenterVertically)) {
-                        Icon(painters.background, labels.fontBackground, Modifier.size(17.dp), tint = Color.Black)
-                        Box(Modifier.width(16.dp).height(2.dp).background(backgroundColor))
-                    }
-                }
-                index == 4 -> SharedPdfTextDockPainterButton(isBold, painters.bold, labels.bold, onBoldClick)
-                index == 5 -> SharedPdfTextDockPainterButton(isItalic, painters.italic, labels.italic, onItalicClick)
-                index == 6 -> SharedPdfTextDockPainterButton(isUnderline, painters.underline, labels.underline, onUnderlineClick)
-                index == 7 -> SharedPdfTextDockPainterButton(isStrikethrough, painters.strikethrough, labels.strikethrough, onStrikethroughClick)
-                showInsertTextBox && index == 8 -> SharedPdfTextDockPainterButton(false, painters.textBox, labels.insertTextBox, onInsertTextBox)
-                paragraphControls != null && index == paraStart -> {
-                    SharedPdfTextDockPainterButton(
-                        paragraphControls.state.isNumbered,
-                        painters.numberedList,
-                        labels.numberedList,
-                        paragraphControls.onNumberedListClick,
-                    )
-                }
-                paragraphControls != null && index == paraStart + 1 -> SharedPdfTextDockPainterButton(
-                    paragraphControls.state.isBulleted,
-                    painters.bulletedList,
-                    labels.bulletedList,
-                    paragraphControls.onBulletedListClick,
-                )
-                paragraphControls != null -> {
-                    // The alignment popup anchors to its own cell like the
-                    // font-size popup above.
-                    alignmentPopup()
-                    val currentAlignPainter = when (paragraphControls.state.alignment) {
-                        SharedPdfRichTextAlign.CENTER -> painters.alignCenter
-                        SharedPdfRichTextAlign.RIGHT -> painters.alignRight
-                        SharedPdfRichTextAlign.LEFT -> painters.alignLeft
-                    }
-                    Column(
-                        Modifier.clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = paragraphControls.onAlignmentClick)
-                            .padding(vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(currentAlignPainter, labels.textAlignment, tint = Color.Black.copy(alpha = .8f), modifier = Modifier.size(20.dp))
-                        Icon(Icons.Default.KeyboardArrowDown, labels.textAlignment, tint = Color.Gray, modifier = Modifier.size(16.dp))
-                    }
-                }
-                else -> Unit
+        ) { index -> content(items[index]) }
+    } else {
+        TextDockRow(items, bottomDockPadding, alignmentPopup, content)
+    }
+}
+
+private enum class TextTool { FONT, SIZE, COLOR, BACKGROUND, BOLD, ITALIC, UNDERLINE, STRIKE, INSERT, NUMBER, BULLET, ALIGN }
+
+@Composable
+private fun ParagraphTool(
+    tool: TextTool,
+    paragraphControls: SharedPdfTextDockParagraphControls,
+    painters: SharedPdfTextDockBarPainters,
+    labels: SharedPdfTextDockBarLabels,
+    isVertical: Boolean,
+) {
+    when (tool) {
+        TextTool.NUMBER -> SharedPdfTextDockPainterButton(
+            paragraphControls.state.isNumbered,
+            painters.numberedList,
+            labels.numberedList,
+            paragraphControls.onNumberedListClick,
+        )
+        TextTool.BULLET -> SharedPdfTextDockPainterButton(
+            paragraphControls.state.isBulleted,
+            painters.bulletedList,
+            labels.bulletedList,
+            paragraphControls.onBulletedListClick,
+        )
+        TextTool.ALIGN -> {
+            val currentAlignPainter = when (paragraphControls.state.alignment) {
+                SharedPdfRichTextAlign.CENTER -> painters.alignCenter
+                SharedPdfRichTextAlign.RIGHT -> painters.alignRight
+                SharedPdfRichTextAlign.LEFT -> painters.alignLeft
+            }
+            TextDockDropdown(isVertical, paragraphControls.onAlignmentClick) {
+                Icon(currentAlignPainter, labels.textAlignment, tint = Color.Black.copy(alpha = .8f), modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.KeyboardArrowDown, labels.textAlignment, tint = Color.Gray, modifier = Modifier.size(16.dp))
             }
         }
-        return
+        else -> Unit
     }
+}
+
+@Composable
+private fun TextDockDropdown(vertical: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val button = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
+    if (vertical) {
+        Column(button.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
+    } else {
+        Row(button.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { content() }
+    }
+}
+
+@Composable
+private fun TextDockRow(
+    items: List<TextTool>,
+    bottomDockPadding: Dp,
+    alignmentPopup: @Composable BoxScope.() -> Unit,
+    content: @Composable BoxScope.(TextTool) -> Unit,
+) {
     Column(Modifier.fillMaxWidth()) {
         Surface(Modifier.fillMaxWidth().height(48.dp), color = Color(0xFFF0F0F0), shadowElevation = 8.dp) {
             Box(Modifier.fillMaxSize()) {
@@ -202,72 +232,10 @@ fun SharedPdfTextDockBar(
                     Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SharedPdfTextDockBarCell {
-                        SharedPdfTextDockPainterButton(isFontFamilySelected, painters.fonts, labels.selectFontFamily, onFontFamilyClick)
-                    }
-                    SharedPdfTextDockBarCell {
-                        fontSizePopup()
-                        Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onFontSizeClick).padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                            Text(fontSize.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.Black)
-                            Icon(Icons.Default.KeyboardArrowDown, labels.selectFontSize, tint = Color.Gray, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                    SharedPdfTextDockBarCell {
-                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onTextColorClick), contentAlignment = Alignment.Center) {
-                            textColorIndicator(textColor)
-                        }
-                    }
-                    SharedPdfTextDockBarCell {
-                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onBackgroundColorClick), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp, Alignment.CenterVertically)) {
-                                Icon(painters.background, labels.fontBackground, Modifier.size(17.dp), tint = Color.Black)
-                                Box(Modifier.width(16.dp).height(2.dp).background(backgroundColor))
-                            }
-                        }
-                    }
-                    SharedPdfTextDockBarCell { SharedPdfTextDockPainterButton(isBold, painters.bold, labels.bold, onBoldClick) }
-                    SharedPdfTextDockBarCell { SharedPdfTextDockPainterButton(isItalic, painters.italic, labels.italic, onItalicClick) }
-                    SharedPdfTextDockBarCell { SharedPdfTextDockPainterButton(isUnderline, painters.underline, labels.underline, onUnderlineClick) }
-                    SharedPdfTextDockBarCell { SharedPdfTextDockPainterButton(isStrikethrough, painters.strikethrough, labels.strikethrough, onStrikethroughClick) }
-                    if (showInsertTextBox) {
-                        SharedPdfTextDockBarCell { SharedPdfTextDockPainterButton(false, painters.textBox, labels.insertTextBox, onInsertTextBox) }
-                    }
-                    if (paragraphControls != null) {
-                        SharedPdfTextDockBarCell {
-                            SharedPdfTextDockPainterButton(
-                                paragraphControls.state.isNumbered,
-                                painters.numberedList,
-                                labels.numberedList,
-                                paragraphControls.onNumberedListClick,
-                            )
-                        }
-                        SharedPdfTextDockBarCell {
-                            SharedPdfTextDockPainterButton(
-                                paragraphControls.state.isBulleted,
-                                painters.bulletedList,
-                                labels.bulletedList,
-                                paragraphControls.onBulletedListClick,
-                            )
-                        }
-                        Box(
-                            Modifier.width(64.dp).fillMaxHeight(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            val currentAlignPainter = when (paragraphControls.state.alignment) {
-                                SharedPdfRichTextAlign.CENTER -> painters.alignCenter
-                                SharedPdfRichTextAlign.RIGHT -> painters.alignRight
-                                SharedPdfRichTextAlign.LEFT -> painters.alignLeft
-                            }
-                            Row(
-                                Modifier.clip(RoundedCornerShape(8.dp))
-                                    .clickable(onClick = paragraphControls.onAlignmentClick)
-                                    .padding(horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(currentAlignPainter, labels.textAlignment, tint = Color.Black.copy(alpha = .8f), modifier = Modifier.size(20.dp))
-                                Icon(Icons.Default.KeyboardArrowDown, labels.textAlignment, tint = Color.Gray, modifier = Modifier.size(16.dp))
-                            }
+                    for (item in items) {
+                        val width = if (item == TextTool.ALIGN) 64.dp else 48.dp
+                        Box(Modifier.width(width).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                            content(item)
                         }
                     }
                 }
@@ -275,11 +243,6 @@ fun SharedPdfTextDockBar(
         }
         Spacer(Modifier.height(bottomDockPadding))
     }
-}
-
-@Composable
-private fun SharedPdfTextDockBarCell(content: @Composable BoxScope.() -> Unit) {
-    Box(Modifier.width(48.dp).fillMaxHeight(), contentAlignment = Alignment.Center, content = content)
 }
 
 @Composable
