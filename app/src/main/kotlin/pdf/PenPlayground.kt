@@ -48,17 +48,7 @@ import io.github.fpqc.doxa.shared.ui.sharedPdfSelectionRingRadius
  */
 @Composable
 fun PenPlayground(onClose: () -> Unit) {
-    var selectedPen by remember { mutableStateOf(PenType.FOUNTAIN_PEN) }
     var selectedColor by remember { mutableStateOf(Color(0xFF2196F3)) } // Default Blue
-    val colors = listOf(
-        Color(0xFFF44336), // Red
-        Color(0xFFFFEB3B), // Yellow
-        Color(0xFF2196F3), // Blue
-        Color(0xFF4CAF50), // Green
-        Color(0xFF9C27B0), // Purple
-        Color.White, // White
-        Color.Black // Black
-    )
 
     Surface(
         modifier = Modifier
@@ -97,53 +87,7 @@ fun PenPlayground(onClose: () -> Unit) {
 
             Spacer(Modifier.height(40.dp))
 
-            // --- The Pen Rack ---
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(170.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                PenType.entries.forEach { type ->
-                    val isSelected = selectedPen == type
-
-                    val offsetY by animateDpAsState(
-                        targetValue = if (isSelected) (-20).dp else 0.dp, label = "offset"
-                    )
-
-                    val scale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.2f else 1.0f, label = "scale"
-                    )
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .offset(y = offsetY)
-                            .scale(scale)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { selectedPen = type }) {
-                        // Drawing Area
-                        Box(
-                            modifier = Modifier
-                                .width(40.dp)
-                                .height(150.dp),
-                            contentAlignment = Alignment.BottomCenter
-                        ) {
-                            PenIcon(
-                                color = selectedColor,
-                                type = type,
-                                isSelected = isSelected,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(0.95f)
-                            )
-                        }
-                    }
-                }
-            }
+            PenRack(selectedColor)
 
             Spacer(Modifier.height(24.dp))
 
@@ -155,49 +99,113 @@ fun PenPlayground(onClose: () -> Unit) {
 
             Spacer(Modifier.height(24.dp))
 
-            // --- Color Palette ---
-            Row(
-                modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                colors.forEach { color ->
-                    val isSelected = selectedColor == color
+            PenColors(selectedColor) { selectedColor = it }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
 
-                    Box(
-                        contentAlignment = Alignment.Center,
+@Composable
+private fun PenRack(selectedColor: Color) {
+    var selectedPen by remember { mutableStateOf(PenType.FOUNTAIN_PEN) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(170.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        PenType.entries.forEach { type ->
+            val isSelected = selectedPen == type
+
+            val offsetY by animateDpAsState(
+                targetValue = if (isSelected) (-20).dp else 0.dp, label = "offset"
+            )
+
+            val scale by animateFloatAsState(
+                targetValue = if (isSelected) 1.2f else 1.0f, label = "scale"
+            )
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .offset(y = offsetY)
+                    .scale(scale)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { selectedPen = type }) {
+                // Drawing Area
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(150.dp),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    PenIcon(
+                        color = selectedColor,
+                        type = type,
+                        isSelected = isSelected,
                         modifier = Modifier
-                            .size(40.dp)
-                            .clickable { selectedColor = color }) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            drawCircle(color = color)
-                            if (isSelected) {
-                                drawCircle(
-                                    color = Color.White,
-                                    radius = sharedPdfSelectionRingRadius(size.minDimension, 3.dp.toPx()),
-                                    style = Stroke(width = 3.dp.toPx())
-                                )
-                            }
-                        }
-
-                        if (isSelected && color == Color.White) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = Color.Black,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        } else if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                tint = if (color == Color.Black) Color.White
-                                else Color.Black.copy(alpha = 0.6f),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.95f)
+                    )
                 }
             }
-            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun PenColors(selectedColor: Color, onSelect: (Color) -> Unit) {
+    val colors = listOf(
+        Color(0xFFF44336), // Red
+        Color(0xFFFFEB3B), // Yellow
+        Color(0xFF2196F3), // Blue
+        Color(0xFF4CAF50), // Green
+        Color(0xFF9C27B0), // Purple
+        Color.White, // White
+        Color.Black // Black
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        colors.forEach { color ->
+            val isSelected = selectedColor == color
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clickable { onSelect(color) }) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(color = color)
+                    if (isSelected) {
+                        drawCircle(
+                            color = Color.White,
+                            radius = sharedPdfSelectionRingRadius(size.minDimension, 3.dp.toPx()),
+                            style = Stroke(width = 3.dp.toPx())
+                        )
+                    }
+                }
+
+                if (isSelected && color == Color.White) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = Color.Black,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = if (color == Color.Black) Color.White
+                        else Color.Black.copy(alpha = 0.6f),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
     }
 }
