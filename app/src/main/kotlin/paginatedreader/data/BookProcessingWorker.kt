@@ -41,7 +41,6 @@ import io.github.fpqc.doxa.paginatedreader.FontFaceInfo
 import io.github.fpqc.doxa.paginatedreader.MathMLRenderer
 import io.github.fpqc.doxa.paginatedreader.Page
 import io.github.fpqc.doxa.paginatedreader.sharedPaginationChapterContentVersion
-import io.github.fpqc.doxa.paginatedreader.RenderResult
 import io.github.fpqc.doxa.paginatedreader.androidHtmlToSemanticBlocks
 import io.github.fpqc.doxa.paginatedreader.loadFontFamilies
 import io.github.fpqc.doxa.paginatedreader.semanticBlockModule
@@ -62,7 +61,6 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import io.github.fpqc.doxa.paginatedreader.serialization.withBookFonts
 import kotlinx.serialization.protobuf.ProtoNumber
 import io.github.fpqc.doxa.paginatedreader.parseBookHtml
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import java.io.File
 import kotlin.math.abs
@@ -223,29 +221,14 @@ class BookProcessingWorker(
         }
         val proto = ProtoBuf { serializersModule = semanticBlockModule }
         val db = BookCacheDatabase.getDatabase(appContext)
+        var discardInput = true
         val mathMLRenderer = MathMLRenderer(appContext)
 
         try {
             Timber.i("Worker starting for book: $bookId")
 
-            val math = WorkerMathStartup(mathMLRenderer::awaitReady)
             val input = proto.decodeFromByteArray<BookProcessingInput>(inputFile.readBytes())
-            val bookReplacementPreferences = ReaderBookReplacementPreferencesJson.decodeOrEmpty(
-                input.bookReplacementPreferencesJson,
-            )
-            Timber.i("Worker decoded input. Number of chapters received: ${input.chapters.size}")
-
-            // Worker now reconstructs everything it needs for a pure light-theme processing run.
-            val density = Density(input.density)
-            val constraints = Constraints(maxWidth = input.constraintsMaxWidth, maxHeight = input.constraintsMaxHeight)
-            val stylesheets = PaginationStylesheets(
-                input.userAgentStylesheet, input.bookCss, input.baseFontSizeSp, density.density,
-                constraints, input.sourceSpine != null, input.dark,
-            )
-            val imageDimensionsCache = precalculateImageDimensions(input.chapters, extractionBasePath)
-            val fontFamilyMap = loadFontFamilies(input.fontFaces, extractionBasePath)
-            val pageProto = proto.withBookFonts(fontFamilyMap)
-
+            val chapters = ChapterProcessor(bookId, input, extractionBasePath, db, proto, mathMLRenderer)
             val numCores = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
             val chaptersToProcess = input.chapters.withIndex().toList()
                 .sortedBy { (index, _) -> abs(index - startChapterIndex) }
@@ -258,131 +241,7 @@ class BookProcessingWorker(
                 coroutineContext.ensureActive()
                 Timber.d("Processing a chunk of ${chunk.size} chapters.")
                 val deferreds = chunk.map { (index, chapter) ->
-                    async {
-                        coroutineContext.ensureActive()
-                        Timber.d("Async task started for chapter index $index.")
-                        if (!db.bookCacheDao().hasProcessedChapter(bookId, index, input.styleConfigHash)) {
-                            Timber.d("[BG_PROC] Caching chapter $index: ${chapter.title}")
-                            val htmlToParse = chapter.htmlContent.ifBlank {
-                                val backingFile = File(extractionBasePath, epubContentFilePath(chapter.htmlFilePath))
-                                if (backingFile.exists()) {
-                                    backingFile.readText()
-                                } else {
-                                    ""
-                                }
-                            }
-                            if (htmlToParse.isBlank()) {
-                                Timber.w("[BG_PROC] Skipping chapter $index because no HTML content was available.")
-                                return@async null
-                            }
-
-                            val document = parseBookHtml(htmlToParse, chapter.absPath)
-                            document.outputSettings().prettyPrint(false)
-                            val mathElements = document.select("math")
-                            val svgResults = mutableMapOf<String, String>()
-
-                            // Markdown import renders `$...$`/`$$...$$` to inline
-                            // SVG at import time (see SingleFileImporter), so no
-                            // span.math-* markers are expected here. Any that do
-                            // appear (e.g. books imported by an older build) are
-                            // still rendered for completeness.
-                            data class MarkdownEquation(val tex: String, val display: Boolean)
-                            val markdownEquations = LinkedHashMap<Element, MarkdownEquation>()
-                            document.select("span.math-inline").forEach { el ->
-                                val tex = el.text()
-                                if (tex.isNotBlank()) markdownEquations[el] = MarkdownEquation(tex, display = false)
-                            }
-                            document.select("span.math-display").forEach { el ->
-                                val tex = el.text()
-                                if (tex.isNotBlank()) markdownEquations[el] = MarkdownEquation(tex, display = true)
-                            }
-
-                            math.prepare(mathElements.isNotEmpty(), markdownEquations.isNotEmpty())
-                            if (mathElements.isNotEmpty()) {
-                                Timber.d("Chapter $index (Background Worker): Found ${mathElements.size} MathML elements to process.")
-                                mathElements.forEachIndexed { i, element ->
-                                    val uniqueId = "math-ch${index}-eq${i}"
-                                    val altText = element.attr("alttext").ifBlank { "Equation" }
-                                    val placeholder = Element("math-placeholder").attr("id", uniqueId)
-
-                                    when (val result = mathMLRenderer.render(element.outerHtml(), altText)) {
-                                        is RenderResult.Success -> {
-                                            Timber.d("Chapter $index (Background Worker): Render SUCCESS for $uniqueId")
-                                            val svgDoc = Jsoup.parse(result.svg)
-                                            val svgElement = svgDoc.selectFirst("svg")
-                                            val width = svgElement?.attr("width") ?: "N/A"
-                                            val height = svgElement?.attr("height") ?: "N/A"
-                                            val viewBox = svgElement?.attr("viewBox") ?: "N/A"
-                                            Timber.d("Worker received SVG for '$uniqueId'. width: $width, height: $height, viewBox: $viewBox, length: ${result.svg.length}")
-                                            svgResults[uniqueId] = result.svg
-                                        }
-                                        is RenderResult.Failure -> {
-                                            Timber.w("Chapter $index (Background Worker): Render FAILURE for $uniqueId. Alt: ${result.altText}")
-                                            placeholder.attr("alttext", result.altText)
-                                        }
-                                    }
-                                    element.replaceWith(placeholder)
-                                }
-                                Timber.d("Chapter $index (Background Worker): Finished processing MathML. SVG cache has ${svgResults.size} items. Keys: ${svgResults.keys.joinToString()}")
-                            }
-
-                            if (markdownEquations.isNotEmpty()) {
-                                Timber.d("Chapter $index (Background Worker): Found ${markdownEquations.size} Markdown math spans to process.")
-                                markdownEquations.toList().forEachIndexed { i, (element, equation) ->
-                                    val uniqueId = "math-ch${index}-eq${mathElements.size + i}"
-                                    val placeholder = Element("math-placeholder").attr("id", uniqueId)
-
-                                    when (val result = mathMLRenderer.renderTeX(equation.tex, equation.display, equation.tex)) {
-                                        is RenderResult.Success -> {
-                                            svgResults[uniqueId] = result.svg
-                                        }
-                                        is RenderResult.Failure -> {
-                                            Timber.w("Chapter $index (Background Worker): TeX render FAILURE for $uniqueId. Tex: ${equation.tex.take(64)}")
-                                            placeholder.attr("alttext", result.altText)
-                                        }
-                                    }
-                                    element.replaceWith(placeholder)
-                                }
-                            }
-                            applyBookReplacementsToHtmlDocument(
-                                document = document,
-                                preferences = bookReplacementPreferences,
-                                fileId = input.bookReplacementFileId,
-                            )
-                            coroutineContext.ensureActive()
-                            val processedHtml = document.outerHtml()
-                            Timber.d("Chapter $index (Background Worker): Processed HTML contains <math-placeholder>: ${processedHtml.contains("math-placeholder")}")
-
-
-                            val semanticBlocks = androidHtmlToSemanticBlocks(
-                                html = processedHtml, bookLanguage = input.bookLanguage,
-                                cssRules = stylesheets.rules,
-                                textStyle = stylesheets.parseStyle,
-                                chapterAbsPath = chapter.absPath,
-                                extractionBasePath = extractionBasePath,
-                                density = density,
-                                fontFamilyMap = fontFamilyMap,
-                                constraints = constraints,
-                                imageDimensionsCache = imageDimensionsCache,
-                                mathSvgCache = svgResults,
-                                adaptThemeColors = false, dark = stylesheets.dark,
-                                // Inline rules collect their own mutable condition stack per task.
-                                media = stylesheets.chapterMedia()
-                            )
-                            coroutineContext.ensureActive()
-                            val protoBytes = proto.encodeToByteArray(semanticBlocks)
-                            ProcessedChapter(
-                                bookId = bookId,
-                                chapterIndex = index,
-                                contentBlocksProto = protoBytes,
-                                estimatedPageCount = estimateSemanticPageCount(semanticBlocks),
-                                styleConfigHash = input.styleConfigHash
-                            ) to extractAnchorsFromBlocks(bookId, index, semanticBlocks)
-                        } else {
-                            Timber.d("Chapter $index was already in the database. Skipping.")
-                            null
-                        }
-                    }
+                    async { chapters.processChapter(index, chapter) }
                 }
                 val batch = deferreds.awaitAll().filterNotNull()
                 if (batch.isNotEmpty()) {
@@ -400,43 +259,121 @@ class BookProcessingWorker(
             if (!db.bookCacheDao().publishWorkerBatch(bookId, generation, emptyList(), emptyList(), estimatedTotalPages)) {
                 return@withContext Result.failure()
             }
-            // Only use measurements with the same file, occurrence and layout.
-            val sourceManifest = input.sourceSpine?.let { spine ->
-                try {
-                    SourceArtifacts(appContext.cacheDir, bookId, input).prepare(
-                        spine, File(extractionBasePath), numCores,
-                        measured = { index, html ->
-                            val chapter = input.chapters[index]
-                            val cached = db.bookCacheDao().getPageCache(bookId, input.styleConfigHash, index)
-                                ?: return@prepare null
-                            val version = sharedPaginationChapterContentVersion(
-                                chapter.absPath, chapter.htmlFilePath, chapter.htmlContent, chapter.textLength,
-                                chapter.textHash, html.size.toLong(), java.util.zip.CRC32().apply { update(html) }.value
-                            )
-                            if (cached.contentVersion != version) return@prepare null
-                            pageProto.decodeFromByteArray<List<Page>>(cached.pagesProto).takeIf { it.size == cached.pageCount }
-                        }
-                    ) { db.bookCacheDao().getProcessedBook(bookId)?.processingVersion == generation }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    Timber.e(error, "Source index preparation failed")
-                    null
-                }
-            }
+            val sourceManifest = prepareManifest(input, bookId, extractionBasePath, numCores, db, chapters.pageProto, generation)
             Timber.i("[BG_PROC] Finished processing all chapters for book $bookId.")
 
             val output = Data.Builder().putString("sourceManifest", sourceManifest).build()
             return@withContext Result.success(output)
         } catch (e: CancellationException) {
+            // WorkManager can stop and reschedule the same request. Its input path is immutable.
+            discardInput = discardStoppedWorkerInput(stopReason)
             Timber.i("Background processing cancelled for book $bookId")
             throw e
         } catch (e: Exception) {
             Timber.e(e, "Error in pagination worker for book $bookId")
             return@withContext Result.failure()
         } finally {
-            inputFile.delete()
+            if (discardInput) inputFile.delete()
             mathMLRenderer.destroy()
+        }
+    }
+
+    private inner class ChapterProcessor(
+        private val bookId: String, private val input: BookProcessingInput,
+        private val extractionBasePath: String, private val db: BookCacheDatabase,
+        private val proto: ProtoBuf, private val mathMLRenderer: MathMLRenderer,
+    ) {
+        private val math = WorkerMathStartup(mathMLRenderer::awaitReady)
+        private val bookReplacementPreferences = ReaderBookReplacementPreferencesJson.decodeOrEmpty(
+            input.bookReplacementPreferencesJson,
+        )
+        private val density = Density(input.density)
+        private val constraints = Constraints(maxWidth = input.constraintsMaxWidth, maxHeight = input.constraintsMaxHeight)
+        private val stylesheets = PaginationStylesheets(
+            input.userAgentStylesheet, input.bookCss, input.baseFontSizeSp, density.density,
+            constraints, input.sourceSpine != null, input.dark,
+        )
+        private val imageDimensionsCache = precalculateImageDimensions(input.chapters, extractionBasePath)
+        private val fontFamilyMap = loadFontFamilies(input.fontFaces, extractionBasePath)
+        val pageProto = proto.withBookFonts(fontFamilyMap)
+
+        suspend fun processChapter(index: Int, chapter: SerializableEpubChapter): Pair<ProcessedChapter, List<AnchorIndexEntry>>? {
+            coroutineContext.ensureActive()
+            if (db.bookCacheDao().hasProcessedChapter(bookId, index, input.styleConfigHash)) return null
+            val htmlToParse = chapter.htmlContent.ifBlank {
+                val backingFile = File(extractionBasePath, epubContentFilePath(chapter.htmlFilePath))
+                if (backingFile.exists()) {
+                    backingFile.readText()
+                } else {
+                    ""
+                }
+            }
+            if (htmlToParse.isBlank()) {
+                Timber.w("[BG_PROC] Skipping chapter $index because no HTML content was available.")
+                return null
+            }
+
+            val document = parseBookHtml(htmlToParse, chapter.absPath)
+            document.outputSettings().prettyPrint(false)
+            val svgResults = renderChapterMath(document, index, mathMLRenderer, math)
+            applyBookReplacementsToHtmlDocument(
+                document = document,
+                preferences = bookReplacementPreferences,
+                fileId = input.bookReplacementFileId,
+            )
+            coroutineContext.ensureActive()
+            val processedHtml = document.outerHtml()
+            val semanticBlocks = androidHtmlToSemanticBlocks(
+                html = processedHtml, bookLanguage = input.bookLanguage,
+                cssRules = stylesheets.rules,
+                textStyle = stylesheets.parseStyle,
+                chapterAbsPath = chapter.absPath,
+                extractionBasePath = extractionBasePath,
+                density = density,
+                fontFamilyMap = fontFamilyMap,
+                constraints = constraints,
+                imageDimensionsCache = imageDimensionsCache,
+                mathSvgCache = svgResults,
+                adaptThemeColors = false, dark = stylesheets.dark,
+                // Inline rules collect their own mutable condition stack per task.
+                media = stylesheets.chapterMedia()
+            )
+            coroutineContext.ensureActive()
+            val protoBytes = proto.encodeToByteArray(semanticBlocks)
+            return ProcessedChapter(
+                bookId = bookId,
+                chapterIndex = index,
+                contentBlocksProto = protoBytes,
+                estimatedPageCount = estimateSemanticPageCount(semanticBlocks),
+                styleConfigHash = input.styleConfigHash
+            ) to extractAnchorsFromBlocks(bookId, index, semanticBlocks)
+        }
+    }
+
+    private suspend fun prepareManifest(
+        input: BookProcessingInput, bookId: String, extractionBasePath: String,
+        numCores: Int, db: BookCacheDatabase, pageProto: ProtoBuf, generation: Int,
+    ) = input.sourceSpine?.let { spine ->
+        try {
+            SourceArtifacts(appContext.cacheDir, bookId, input).prepare(
+                spine, File(extractionBasePath), numCores,
+                measured = { index, html ->
+                    val chapter = input.chapters[index]
+                    val cached = db.bookCacheDao().getPageCache(bookId, input.styleConfigHash, index)
+                        ?: return@prepare null
+                    val version = sharedPaginationChapterContentVersion(
+                        chapter.absPath, chapter.htmlFilePath, chapter.htmlContent, chapter.textLength,
+                        chapter.textHash, html.size.toLong(), java.util.zip.CRC32().apply { update(html) }.value
+                    )
+                    if (cached.contentVersion != version) return@prepare null
+                    pageProto.decodeFromByteArray<List<Page>>(cached.pagesProto).takeIf { it.size == cached.pageCount }
+                }
+            ) { db.bookCacheDao().getProcessedBook(bookId)?.processingVersion == generation }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Timber.e(error, "Source index preparation failed")
+            null
         }
     }
 
@@ -518,3 +455,6 @@ internal class WorkerMathStartup(private val start: suspend () -> Boolean) {
         }
     }
 }
+
+internal fun discardStoppedWorkerInput(reason: Int): Boolean =
+    reason == androidx.work.WorkInfo.STOP_REASON_CANCELLED_BY_APP
