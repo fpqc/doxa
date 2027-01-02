@@ -199,12 +199,7 @@ internal fun EpubFootnoteNavigationSheet(
     )
 }
 
-/**
- * Musician mode's auto-scroll temp-pause overlay: left/right regions that jump to the
- * chapter's top/bottom on tap, or pause auto-scroll for a second while held. Extracted from
- * `EpubReaderHost`'s scaffold content closure to bound that closure's generated method size;
- * the overlay owns only the gesture ring/pulse, the scrolling itself stays with the host.
- */
+/** Tap to move a short distance, hold to reach a chapter boundary. */
 @Composable
 internal fun EpubReaderMusicianAutoScrollOverlay(
     scope: CoroutineScope,
@@ -213,149 +208,112 @@ internal fun EpubReaderMusicianAutoScrollOverlay(
     scrollToBoundary: (Boolean) -> Unit,
     triggerAutoScrollTempPause: (Long) -> Unit
 ) {
-    var leftPulseTrigger by remember { mutableLongStateOf(0L) }
-    var rightPulseTrigger by remember { mutableLongStateOf(0L) }
+    val move by androidx.compose.runtime.rememberUpdatedState(scrollBy)
+    val jump by androidx.compose.runtime.rememberUpdatedState(scrollToBoundary)
+    val pause by androidx.compose.runtime.rememberUpdatedState(triggerAutoScrollTempPause)
+    Box(Modifier.fillMaxSize()) {
+        val region = Modifier.fillMaxWidth(0.25f).fillMaxHeight(0.4f)
+        for (forward in listOf(false, true)) {
+            MusicianJumpRegion(
+                modifier = region.align(if (forward) Alignment.TopEnd else Alignment.TopStart)
+                    .offset(y = 100.dp)
+                    .then(if (forward) Modifier.padding(end = 8.dp) else Modifier.padding(start = 8.dp)),
+                forward = forward,
+                motionPolicy = motionPolicy,
+                scope = scope,
+                onTap = { height ->
+                    pause(600L)
+                    move(height * if (forward) 0.75f else -0.75f)
+                },
+                onHold = {
+                    pause(1000L)
+                    jump(forward)
+                },
+            )
+        }
+    }
+}
 
-    var leftHoldProgress by remember { mutableFloatStateOf(0f) }
-    var rightHoldProgress by remember { mutableFloatStateOf(0f) }
-
-    val leftPulseAlpha by animateFloatAsState(
-        targetValue = if (System.currentTimeMillis() - leftPulseTrigger < 150) 0.3f else 0f,
-        animationSpec = tween(motionPolicy.durationMillis(150)), label = "leftPulse"
+@Composable
+private fun MusicianJumpRegion(
+    modifier: Modifier,
+    forward: Boolean,
+    motionPolicy: ReaderMotionPolicy,
+    scope: CoroutineScope,
+    onTap: (Int) -> Unit,
+    onHold: () -> Unit,
+) {
+    var hold by remember { mutableFloatStateOf(0f) }
+    var pulse by remember { mutableLongStateOf(0L) }
+    var lit by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(pulse) {
+        if (pulse == 0L) return@LaunchedEffect
+        lit = true
+        delay(150)
+        lit = false
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (lit) 0.3f else 0f,
+        animationSpec = tween(motionPolicy.durationMillis(150)), label = "jumpPulse"
     )
-    val rightPulseAlpha by animateFloatAsState(
-        targetValue = if (System.currentTimeMillis() - rightPulseTrigger < 150) 0.3f else 0f,
-        animationSpec = tween(motionPolicy.durationMillis(150)), label = "rightPulse"
-    )
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        val regionHeight = Modifier.fillMaxHeight(0.4f)
-        val regionWidth = Modifier.fillMaxWidth(0.25f)
-        val topOffset = 100.dp
-
-        // Left Region
-        Box(
-            modifier = regionWidth
-                .then(regionHeight)
-                .align(Alignment.TopStart)
-                .offset(y = topOffset)
-                .padding(start = 8.dp)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = leftPulseAlpha), RoundedCornerShape(12.dp))
-                .border(2.dp, Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        var isLongPress = false
-                        val job = scope.launch {
-                            val startTime = System.currentTimeMillis()
-                            while (isActive) {
-                                val elapsed = System.currentTimeMillis() - startTime
-                                if (elapsed >= 1000) {
-                                    leftHoldProgress = 0f
-                                    isLongPress = true
-                                    leftPulseTrigger = System.currentTimeMillis()
-                                    triggerAutoScrollTempPause(1000L)
-
-                                scrollToBoundary(false)
-                                    break
-                                }
-                                leftHoldProgress = elapsed / 1000f
-                                delay(16)
-                            }
+    Box(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha), RoundedCornerShape(12.dp))
+            .border(2.dp, Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+            .pointerInput(scope, forward) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    var fired = false
+                    val timer = scope.launch {
+                        val start = android.os.SystemClock.uptimeMillis()
+                        while (isActive) {
+                            val elapsed = android.os.SystemClock.uptimeMillis() - start
+                            if (elapsed >= 1000) break
+                            hold = elapsed / 1000f
+                            delay(16)
                         }
-
-                        val up = waitForUpOrCancellation()
-                        job.cancel()
-                        leftHoldProgress = 0f
-
-                        if (!isLongPress && up != null) {
-                            up.consume()
-                            leftPulseTrigger = System.currentTimeMillis()
-                            triggerAutoScrollTempPause(600L)
-                            scrollBy(-size.height * 0.75f)
+                        if (isActive) {
+                            hold = 0f
+                            fired = true
+                            pulse++
+                            onHold()
                         }
                     }
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            if (leftHoldProgress > 0f) {
-                CircularProgressIndicator(
-                    progress = { leftHoldProgress },
-                    modifier = Modifier.size(48.dp).alpha(0.6f),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    trackColor = Color.Transparent,
-                    strokeWidth = 4.dp
-                )
-                Icon(
-                    imageVector = Icons.Default.ArrowUpward,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp).alpha(0.6f),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-
-        // Right Region
-        Box(
-            modifier = regionWidth
-                .then(regionHeight)
-                .align(Alignment.TopEnd)
-                .offset(y = topOffset)
-                .padding(end = 8.dp)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = rightPulseAlpha), RoundedCornerShape(12.dp))
-                .border(2.dp, Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        var isLongPress = false
-                        val job = scope.launch {
-                            val startTime = System.currentTimeMillis()
-                            while (isActive) {
-                                val elapsed = System.currentTimeMillis() - startTime
-                                if (elapsed >= 1000) {
-                                    rightHoldProgress = 0f
-                                    isLongPress = true
-                                    rightPulseTrigger = System.currentTimeMillis()
-                                    triggerAutoScrollTempPause(1000L)
-
-                                scrollToBoundary(true)
-                                    break
-                                }
-                                rightHoldProgress = elapsed / 1000f
-                                delay(16)
-                            }
-                        }
-
+                    try {
                         val up = waitForUpOrCancellation()
-                        job.cancel()
-                        rightHoldProgress = 0f
-
-                        if (!isLongPress && up != null) {
+                        if (!fired && up != null) {
                             up.consume()
-                            rightPulseTrigger = System.currentTimeMillis()
-                            triggerAutoScrollTempPause(600L)
-                            scrollBy(size.height * 0.75f)
+                            pulse++
+                            onTap(size.height)
                         }
+                    } finally {
+                        timer.cancel()
+                        hold = 0f
                     }
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            if (rightHoldProgress > 0f) {
-                CircularProgressIndicator(
-                    progress = { rightHoldProgress },
-                    modifier = Modifier.size(48.dp).alpha(0.6f),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    trackColor = Color.Transparent,
-                    strokeWidth = 4.dp
-                )
-                Icon(
-                    imageVector = Icons.Default.ArrowDownward,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp).alpha(0.6f),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        HoldIndicator(hold, forward)
+    }
+}
+
+@Composable
+private fun HoldIndicator(hold: Float, forward: Boolean) {
+    if (hold > 0f) {
+        CircularProgressIndicator(
+            progress = { hold },
+            modifier = Modifier.size(48.dp).alpha(0.6f),
+            color = MaterialTheme.colorScheme.onSurface,
+            trackColor = Color.Transparent,
+            strokeWidth = 4.dp
+        )
+        Icon(
+            imageVector = if (forward) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp).alpha(0.6f),
+            tint = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
