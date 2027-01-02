@@ -95,80 +95,16 @@ internal suspend fun PointerInputScope.detectPdfTapAndOneHandZoomGestures(
         )
 
         val pivot = secondDown.position
-        var latestPosition = pivot
-        var quickDoubleTapUp: PointerInputChange? = null
-        var canceled = false
         val oneHandAllowed = canStartOneHandZoom()
         val movementSlopPx = max(2f, viewConfiguration.touchSlop * 0.35f)
-        var shouldStartOneHandZoom = false
         traceOneHandZoom(
             "detector.secondDown ${secondDown.traceString()} oneHandAllowed=$oneHandAllowed " +
                 "quickAllowed=${canHandleQuickDoubleTap()} movementSlop=$movementSlopPx touchSlop=${viewConfiguration.touchSlop}"
         )
-
-        try {
-            withTimeout(PDF_ONE_HAND_ZOOM_HOLD_TIMEOUT_MS) {
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == secondDown.id }
-                    if (change == null) {
-                        canceled = true
-                        traceOneHandZoom(
-                            "detector.preHoldCancel missingSecondPointer changes=${event.changes.joinToString { it.traceString() }}"
-                        )
-                        return@withTimeout
-                    }
-
-                    latestPosition = change.position
-
-                    if (change.changedToUp()) {
-                        quickDoubleTapUp = change
-                        traceOneHandZoom("detector.preHoldQuickUp ${change.traceString()}")
-                        return@withTimeout
-                    }
-
-                    if (change.isConsumed) {
-                        canceled = true
-                        traceOneHandZoom(
-                            "detector.preHoldCancel consumedByOther ${change.traceString()} " +
-                                "allChanges=${event.changes.joinToString { it.traceString() }}"
-                        )
-                        return@withTimeout
-                    }
-
-                    if (oneHandAllowed) {
-                        val delta = change.position - pivot
-                        val isVerticalZoomDrag = abs(delta.y) >= movementSlopPx &&
-                            abs(delta.y) >= abs(delta.x) * 1.1f
-                        if (isVerticalZoomDrag) {
-                            shouldStartOneHandZoom = true
-                            traceOneHandZoom(
-                                "detector.preHoldStart verticalDrag delta=${delta.traceString()} " +
-                                    "slop=$movementSlopPx change=${change.traceString()}"
-                            )
-                            change.consume()
-                            return@withTimeout
-                        } else if (delta.getDistance() >= viewConfiguration.touchSlop) {
-                            canceled = true
-                            traceOneHandZoom(
-                                "detector.preHoldCancel nonZoomMove delta=${delta.traceString()} " +
-                                    "distance=${delta.getDistance()} touchSlop=${viewConfiguration.touchSlop}"
-                            )
-                            return@withTimeout
-                        }
-                    }
-                }
-            }
-        } catch (_: PointerEventTimeoutCancellationException) {
-            // The second tap is being held, so the quick double-tap action is suppressed.
-            shouldStartOneHandZoom = true
-            traceOneHandZoom(
-                "detector.holdTimeout pivot=${pivot.traceString()} latest=${latestPosition.traceString()} " +
-                    "oneHandAllowed=$oneHandAllowed"
-            )
-        }
-
-        if (canceled) {
+        val press = awaitPdfSecondPress(secondDown, oneHandAllowed, movementSlopPx)
+        val latestPosition = press.position
+        val quickDoubleTapUp = press.up
+        if (press.canceled) {
             pdfZoomDiagnostic("detector doubleTap canceled before action position=${latestPosition.traceString()}")
             traceOneHandZoom("detector.end canceledBeforeAction latest=${latestPosition.traceString()}")
             return@awaitEachGesture
@@ -178,16 +114,16 @@ internal suspend fun PointerInputScope.detectPdfTapAndOneHandZoomGestures(
             val quickAllowed = canHandleQuickDoubleTap()
             pdfZoomDiagnostic(
                 "detector quickDoubleTap position=${pivot.traceString()} allowed=$quickAllowed " +
-                    "upConsumed=${quickDoubleTapUp?.isConsumed}"
+                    "upConsumed=${quickDoubleTapUp.isConsumed}"
             )
             traceOneHandZoom(
-                "detector.quickDoubleTap fire quickAllowed=$quickAllowed upConsumedBefore=${quickDoubleTapUp?.isConsumed} " +
+                "detector.quickDoubleTap fire quickAllowed=$quickAllowed upConsumedBefore=${quickDoubleTapUp.isConsumed} " +
                     "pivot=${pivot.traceString()}"
             )
             if (quickAllowed) {
-                quickDoubleTapUp?.consume()
+                quickDoubleTapUp.consume()
+                onQuickDoubleTap(pivot)
             }
-            onQuickDoubleTap(pivot)
             return@awaitEachGesture
         }
 
@@ -198,93 +134,185 @@ internal suspend fun PointerInputScope.detectPdfTapAndOneHandZoomGestures(
             return@awaitEachGesture
         }
 
-        if (!shouldStartOneHandZoom) {
+        if (!press.zoom) {
             traceOneHandZoom("detector.end noAction shouldStart=false latest=${latestPosition.traceString()}")
             return@awaitEachGesture
         }
-
-        var zoomStarted = false
-
-        fun updateZoom(position: Offset) {
-            val totalDragY = position.y - pivot.y
-            val action = classifyPdfSecondTapZoomAction(
-                pressDurationMillis = PDF_ONE_HAND_ZOOM_HOLD_TIMEOUT_MS,
-                totalDragY = totalDragY,
-                movementSlopPx = movementSlopPx
-            )
-            if (action == PdfSecondTapZoomAction.ONE_HAND_ZOOM) {
-                if (!zoomStarted) {
-                    traceOneHandZoom(
-                        "detector.oneHandZoomStart dragY=$totalDragY pivot=${pivot.traceString()} " +
-                            "position=${position.traceString()} slop=$movementSlopPx"
-                    )
-                }
-                zoomStarted = true
-            }
-            if (zoomStarted) {
-                Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).v(
-                    "detector.oneHandZoomUpdate dragY=$totalDragY pivot=${pivot.traceString()} position=${position.traceString()}"
-                )
-                onOneHandZoom(pivot, totalDragY)
-            }
-        }
-
-        traceOneHandZoom(
-            "detector.oneHandHoldStart pivot=${pivot.traceString()} latest=${latestPosition.traceString()}"
+        dragPageZoom(
+            secondDown, latestPosition, movementSlopPx, onOneHandZoomHoldStart, onOneHandZoom,
+            onOneHandZoomEnd,
         )
-        pdfZoomDiagnostic(
-            "detector oneHand start position=${pivot.traceString()} latest=${latestPosition.traceString()}"
-        )
-        onOneHandZoomHoldStart(pivot)
-        try {
-            updateZoom(latestPosition)
+    }
+}
 
+private class PdfSecondPress(
+    val position: Offset,
+    val up: PointerInputChange?,
+    val canceled: Boolean,
+    val zoom: Boolean,
+)
+
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.awaitPdfSecondPress(
+    secondDown: PointerInputChange, oneHandAllowed: Boolean, movementSlopPx: Float,
+): PdfSecondPress {
+    val pivot = secondDown.position
+    var latestPosition = pivot
+    var quickDoubleTapUp: PointerInputChange? = null
+    var canceled = false
+    var shouldStartOneHandZoom = false
+    try {
+        withTimeout(PDF_ONE_HAND_ZOOM_HOLD_TIMEOUT_MS) {
             while (true) {
                 val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull { it.id == secondDown.id }
                 if (change == null) {
+                    canceled = true
                     traceOneHandZoom(
-                        "detector.postHoldEnd missingSecondPointer changes=${event.changes.joinToString { it.traceString() }}"
+                        "detector.preHoldCancel missingSecondPointer changes=${event.changes.joinToString { it.traceString() }}"
                     )
-                    break
+                    return@withTimeout
                 }
 
                 latestPosition = change.position
+
+                if (change.changedToUp()) {
+                    quickDoubleTapUp = change
+                    traceOneHandZoom("detector.preHoldQuickUp ${change.traceString()}")
+                    return@withTimeout
+                }
+
                 if (change.isConsumed) {
+                    canceled = true
                     traceOneHandZoom(
-                        "detector.postHoldEnd consumedByOther ${change.traceString()} zoomStarted=$zoomStarted"
+                        "detector.preHoldCancel consumedByOther ${change.traceString()} " +
+                            "allChanges=${event.changes.joinToString { it.traceString() }}"
                     )
-                    break
+                    return@withTimeout
                 }
 
-                val isPositionChanged = change.positionChanged()
-                val isUp = change.changedToUp()
-                updateZoom(latestPosition)
-
-                if (isPositionChanged || zoomStarted || isUp) {
-                    Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).v(
-                        "detector.consumePostHold changed=$isPositionChanged zoomStarted=$zoomStarted up=$isUp " +
-                            change.traceString()
-                    )
-                    change.consume()
-                }
-
-                if (isUp) {
-                    traceOneHandZoom(
-                        "detector.oneHandPointerUp zoomStarted=$zoomStarted latest=${latestPosition.traceString()}"
-                    )
-                    break
+                if (oneHandAllowed) {
+                    val delta = change.position - pivot
+                    val isVerticalZoomDrag = abs(delta.y) >= movementSlopPx &&
+                        abs(delta.y) >= abs(delta.x) * 1.1f
+                    if (isVerticalZoomDrag) {
+                        shouldStartOneHandZoom = true
+                        traceOneHandZoom(
+                            "detector.preHoldStart verticalDrag delta=${delta.traceString()} " +
+                                "slop=$movementSlopPx change=${change.traceString()}"
+                        )
+                        change.consume()
+                        return@withTimeout
+                    } else if (delta.getDistance() >= viewConfiguration.touchSlop) {
+                        canceled = true
+                        traceOneHandZoom(
+                            "detector.preHoldCancel nonZoomMove delta=${delta.traceString()} " +
+                                "distance=${delta.getDistance()} touchSlop=${viewConfiguration.touchSlop}"
+                        )
+                        return@withTimeout
+                    }
                 }
             }
-        } finally {
-            pdfZoomDiagnostic(
-                "detector oneHand end started=$zoomStarted latest=${latestPosition.traceString()}"
-            )
-            traceOneHandZoom(
-                "detector.oneHandEnd zoomStarted=$zoomStarted latest=${latestPosition.traceString()}"
-            )
-            onOneHandZoomEnd(zoomStarted)
         }
+    } catch (_: PointerEventTimeoutCancellationException) {
+        // The second tap is being held, so the quick double-tap action is suppressed.
+        shouldStartOneHandZoom = true
+        traceOneHandZoom(
+            "detector.holdTimeout pivot=${pivot.traceString()} latest=${latestPosition.traceString()} " +
+                "oneHandAllowed=$oneHandAllowed"
+        )
+    }
+    return PdfSecondPress(latestPosition, quickDoubleTapUp, canceled, shouldStartOneHandZoom)
+}
+
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.dragPageZoom(
+    secondDown: PointerInputChange, initialPosition: Offset, movementSlopPx: Float,
+    onOneHandZoomHoldStart: (Offset) -> Unit,
+    onOneHandZoom: (pivot: Offset, totalDragY: Float) -> Unit,
+    onOneHandZoomEnd: (started: Boolean) -> Unit
+) {
+    val pivot = secondDown.position
+    var latestPosition = initialPosition
+    var zoomStarted = false
+
+    fun updateZoom(position: Offset) {
+        val totalDragY = position.y - pivot.y
+        val action = classifyPdfSecondTapZoomAction(
+            pressDurationMillis = PDF_ONE_HAND_ZOOM_HOLD_TIMEOUT_MS,
+            totalDragY = totalDragY,
+            movementSlopPx = movementSlopPx
+        )
+        if (action == PdfSecondTapZoomAction.ONE_HAND_ZOOM) {
+            if (!zoomStarted) {
+                traceOneHandZoom(
+                    "detector.oneHandZoomStart dragY=$totalDragY pivot=${pivot.traceString()} " +
+                        "position=${position.traceString()} slop=$movementSlopPx"
+                )
+            }
+            zoomStarted = true
+        }
+        if (zoomStarted) {
+            Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).v(
+                "detector.oneHandZoomUpdate dragY=$totalDragY pivot=${pivot.traceString()} position=${position.traceString()}"
+            )
+            onOneHandZoom(pivot, totalDragY)
+        }
+    }
+
+    traceOneHandZoom(
+        "detector.oneHandHoldStart pivot=${pivot.traceString()} latest=${latestPosition.traceString()}"
+    )
+    pdfZoomDiagnostic(
+        "detector oneHand start position=${pivot.traceString()} latest=${latestPosition.traceString()}"
+    )
+    onOneHandZoomHoldStart(pivot)
+    try {
+        updateZoom(latestPosition)
+
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == secondDown.id }
+            if (change == null) {
+                traceOneHandZoom(
+                    "detector.postHoldEnd missingSecondPointer changes=${event.changes.joinToString { it.traceString() }}"
+                )
+                break
+            }
+
+            latestPosition = change.position
+            if (change.isConsumed) {
+                traceOneHandZoom(
+                    "detector.postHoldEnd consumedByOther ${change.traceString()} zoomStarted=$zoomStarted"
+                )
+                break
+            }
+
+            val isPositionChanged = change.positionChanged()
+            val isUp = change.changedToUp()
+            updateZoom(latestPosition)
+
+            if (isPositionChanged || zoomStarted || isUp) {
+                Timber.tag(PDF_ONE_HAND_ZOOM_TRACE_TAG).v(
+                    "detector.consumePostHold changed=$isPositionChanged zoomStarted=$zoomStarted up=$isUp " +
+                        change.traceString()
+                )
+                change.consume()
+            }
+
+            if (isUp) {
+                traceOneHandZoom(
+                    "detector.oneHandPointerUp zoomStarted=$zoomStarted latest=${latestPosition.traceString()}"
+                )
+                break
+            }
+        }
+    } finally {
+        pdfZoomDiagnostic(
+            "detector oneHand end started=$zoomStarted latest=${latestPosition.traceString()}"
+        )
+        traceOneHandZoom(
+            "detector.oneHandEnd zoomStarted=$zoomStarted latest=${latestPosition.traceString()}"
+        )
+        onOneHandZoomEnd(zoomStarted)
     }
 }
 
