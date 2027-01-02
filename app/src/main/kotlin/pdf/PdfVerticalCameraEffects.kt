@@ -93,7 +93,10 @@ internal fun PdfVerticalCamera.ObserveCamera(
         }
     }
 
-    LaunchedEffect(layoutInfo, totalDocHeight, screenWidth, screenHeight, fitZoom, headerHeightPx, footerHeightPx) {
+    LaunchedEffect(
+        layoutInfo, totalDocHeight, screenWidth, screenHeight, fitZoom, headerHeightPx,
+        footerHeightPx,
+    ) {
         PdfVerticalPerfLog.i(
             "layout-ready pages=${layoutInfo.size} totalH=${PdfVerticalPerfLog.f(totalDocHeight)} " +
                 "screen=${PdfVerticalPerfLog.xy(screenWidth, screenHeight)} chrome=${PdfVerticalPerfLog.xy(headerHeightPx, footerHeightPx)} " +
@@ -109,6 +112,20 @@ internal fun PdfVerticalCamera.ObserveCamera(
                 "docKey=$documentKey"
         )
     }
+    ReportPosition(state, reportsCameraToHost, onZoomAndPanChanged, fullPagePositions)
+
+    TrackMotion()
+    SettleResolution(state)
+}
+
+@OptIn(FlowPreview::class)
+@Composable
+private fun PdfVerticalCamera.ReportPosition(
+    state: VerticalPdfReaderState,
+    reportsCameraToHost: Boolean,
+    onZoomAndPanChanged: ((Float, Offset) -> Unit)?,
+    fullPagePositions: List<PdfVerticalPagePosition>,
+) {
     fun authoritativePageForCamera(zoom: Float, panY: Float): Int? {
         return mostVisiblePdfVerticalPageIndex(
             pages = fullPagePositions,
@@ -153,7 +170,11 @@ internal fun PdfVerticalCamera.ObserveCamera(
             }
         }
     }
+}
 
+@OptIn(FlowPreview::class)
+@Composable
+private fun PdfVerticalCamera.TrackMotion() {
     LaunchedEffect(isInteracting, isFlinging) {
         if (isInteracting || isFlinging) {
             var previousFrameNanos = withFrameNanos { it }
@@ -189,6 +210,13 @@ internal fun PdfVerticalCamera.ObserveCamera(
         }
     }
 
+}
+
+@OptIn(FlowPreview::class)
+@Composable
+private fun PdfVerticalCamera.SettleResolution(
+    state: VerticalPdfReaderState,
+) {
     LaunchedEffect(isInteracting) {
         Timber.tag("PdfTouchDebug").i("VerticalReader: isInteracting changed to $isInteracting")
         PdfVerticalPerfLog.i(
@@ -270,10 +298,10 @@ internal fun PdfVerticalCamera.RestoreCamera(
     var isInitialLayout by remember { mutableStateOf(true) }
     var previousPageLayout by remember { mutableStateOf<List<PdfPageLayout>>(emptyList()) }
 
-    var hasRestoredLockedState by remember { mutableStateOf(false) }
+    val restored = remember { mutableStateOf(false) }
 
     LaunchedEffect(isScrollLocked, lockedState, totalDocHeight, screenWidth, isInteracting, isFlinging) {
-        if (!hasRestoredLockedState && isScrollLocked && lockedState != null && totalDocHeight > 0f && screenWidth > 0f && !isInteracting && !isFlinging) {
+        if (!restored.value && isScrollLocked && lockedState != null && totalDocHeight > 0f && screenWidth > 0f && !isInteracting && !isFlinging) {
             val (savedScale, savedPanX, savedPanY) = lockedState
 
             Timber.tag("PdfLockDiagnostic").i("RESTORING: Scale=$savedScale, X=$savedPanX, Y=$savedPanY")
@@ -305,41 +333,21 @@ internal fun PdfVerticalCamera.RestoreCamera(
 
             Timber.tag("PdfLockDiagnostic").d("RESTORE SNAP COMPLETE: Scale=${cameraZoom}, X=${cameraPanX}, Y=${cameraPanY}")
 
-            hasRestoredLockedState = true
+            restored.value = true
         }
     }
 
     // Viewport keys (screenWidth/screenHeight) re-run this correction when
     // a split divider resizes the pane without changing page layout keys.
-    var anchoredCameraLayout by remember {
-        mutableStateOf(
-            PdfCameraAnchorSignature(
-                widthPx = 0f,
-                heightPx = 0f,
-                pageCount = -1,
-                totalHeightPx = 0f,
-            )
-        )
-    }
+    var anchoredCameraLayout by remember { mutableStateOf(PdfCameraAnchorSignature(0f, 0f, -1, 0f)) }
     LaunchedEffect(layoutInfo, screenWidth, screenHeight, isInteracting, isFlinging, isZoomAnimating) {
         // Real page dimensions can arrive while the pointer or decay animation owns the
         // camera. Re-run this effect when motion ends instead of correcting underneath it.
         if (isInteracting || isFlinging || isZoomAnimating) {
-            if (isResizing) {
-                pdfSplitZoomDiag(
-                    "vert.resizeReanchorDeferred busy=(interacting=$isInteracting " +
-                        "flinging=$isFlinging zoomAnimating=$isZoomAnimating) " +
-                        "zoom=${cameraZoom.diagF()} fit=${fitZoom.diagF()}"
-                )
-            }
+            if (isResizing) pdfSplitZoomDiag("vert.resizeReanchorDeferred zoom=${cameraZoom.diagF()} fit=${fitZoom.diagF()}")
             return@LaunchedEffect
         }
-        val currentAnchor = PdfCameraAnchorSignature(
-            widthPx = screenWidth,
-            heightPx = screenHeight,
-            pageCount = layoutInfo.size,
-            totalHeightPx = layoutHeight,
-        )
+        val currentAnchor = PdfCameraAnchorSignature(screenWidth, screenHeight, layoutInfo.size, layoutHeight)
         // The gesture-state keys re-run this effect after every pinch, tap,
         // or zoom animation. A re-anchor may only answer real viewport or
         // layout changes; re-fitting on every idle transition destroyed the
@@ -352,7 +360,7 @@ internal fun PdfVerticalCamera.RestoreCamera(
             // divider drags change pane bounds without flipping the
             // width/height orientation, so gating on orientation flips
             // left locked panes mis-fit after a resize.
-            if (lockedState != null && !hasRestoredLockedState) {
+            if (lockedState != null && !restored.value) {
                 pdfSplitZoomDiag(
                     "vert.lockedReanchor.deferredRestore zoom=${cameraZoom.diagF()} " +
                         "layoutChanged=true restorePending=true"
@@ -373,135 +381,13 @@ internal fun PdfVerticalCamera.RestoreCamera(
                 anchoredCameraLayout = currentAnchor
                 return@LaunchedEffect
             }
-            val targetPageIdx = if (targetPageDuringResize.intValue != -1) {
-                targetPageDuringResize.intValue
-            } else {
-                state.currentPage
-            }
-
-            val newLayout = layoutInfo
-            val pageLayout = newLayout.getOrNull(targetPageIdx)
-
-            if (pageLayout != null) {
-                val resetCamera = calculateLockedOrientationResetCamera(
-                    pageTopY = pageLayout.y,
-                    totalDocHeight = layoutHeight,
-                    screenWidth = screenWidth,
-                    screenHeight = screenHeight,
-                    headerHeightPx = headerHeightPx,
-                    footerHeightPx = footerHeightPx,
-                    fitZoom = fitZoom
-                )
-                pdfSplitZoomDiag(
-                    "vert.lockedReanchor targetPage=$targetPageIdx zoom=${cameraZoom.diagF()} " +
-                        "-> ${resetCamera.zoom.diagF()} pan=(${cameraPanX.diagF()},${cameraPanY.diagF()})"
-                )
-
-                panXAnimatable.updateBounds(null, null)
-                panYAnimatable.updateBounds(null, null)
-
-                coroutineScope {
-                    launch { zoomAnimatable.snapTo(resetCamera.zoom) }
-                    launch { panXAnimatable.snapTo(resetCamera.panX) }
-                    launch { panYAnimatable.snapTo(resetCamera.panY) }
-                }
-
-                commitRenderedCamera(resetCamera.zoom, resetCamera.panX, resetCamera.panY)
-                state.updateAuthoritativeCurrentPage(targetPageIdx)
-                hasRestoredLockedState = true
-                onZoomChange(resetCamera.zoom)
-                onZoomAndPanChanged?.invoke(resetCamera.zoom, Offset(resetCamera.panX, resetCamera.panY))
-                Timber.tag("PdfLockDiagnostic").i(
-                    "Orientation changed while locked; reset zoom to fit and kept page $targetPageIdx"
-                )
-            }
+            restoreLockedViewport(
+                restored,
+                state, onZoomChange, onZoomAndPanChanged, layoutInfo, layoutHeight,
+                targetPageDuringResize,
+            )
         } else if (!isInitialLayout && !isScrollLocked) {
-            val targetPageIdx = if (targetPageDuringResize.intValue != -1) {
-                targetPageDuringResize.intValue
-            } else {
-                state.currentPage
-            }
-
-            val newLayout = layoutInfo
-            val pageLayout = newLayout.getOrNull(targetPageIdx)
-
-            if (pageLayout != null) {
-                val currentZoom = cameraZoom
-                val isFirstRealLayout = previousPageLayout.isEmpty()
-                val shouldRefit = pdfVerticalResizeShouldRefit(
-                    currentZoom = currentZoom,
-                    fitZoom = fitZoom,
-                    isFirstRealLayout = isFirstRealLayout,
-                )
-                val targetZoom = if (shouldRefit) fitZoom else currentZoom
-                val isViewportResize = targetPageDuringResize.intValue != -1
-                pdfSplitZoomDiag(
-                    "vert.resizeReanchor targetPage=$targetPageIdx zoom=${currentZoom.diagF()} " +
-                        "fitZoom=${fitZoom.diagF()} isFit=$shouldRefit targetZoom=${targetZoom.diagF()} " +
-                        "isViewportResize=$isViewportResize firstLayout=$isFirstRealLayout " +
-                        "pan=(${cameraPanX.diagF()},${cameraPanY.diagF()})"
-                )
-                val oldAnchorPage = if (!isViewportResize && !isFirstRealLayout && previousPageLayout.isNotEmpty()) {
-                    val oldDocumentCenter = (screenHeight / 2f - cameraPanY) /
-                        currentZoom.coerceAtLeast(0.01f)
-                    previousPageLayout.firstOrNull {
-                        oldDocumentCenter in it.y..(it.y + it.height)
-                    } ?: previousPageLayout.getOrNull(targetPageIdx)
-                } else {
-                    null
-                }
-
-                // Geometry refinement must preserve the PDF point currently under the
-                // viewport centre. Snapping to the page top made mixed-size documents
-                // visibly jump when their real aspect ratios arrived.
-                val targetPanY = if (oldAnchorPage != null) {
-                    preservedPdfVerticalPanY(
-                        oldPanY = cameraPanY,
-                        oldZoom = currentZoom,
-                        newZoom = targetZoom,
-                        viewportAnchorY = screenHeight / 2f,
-                        oldPageTopY = oldAnchorPage.y,
-                        oldPageHeight = oldAnchorPage.height,
-                        newPageTopY = pageLayout.y,
-                        newPageHeight = pageLayout.height,
-                    )
-                } else {
-                    headerHeightPx - (pageLayout.y * targetZoom)
-                }
-                val zoomedDocHeight = layoutHeight * targetZoom
-                val minPanY = (screenHeight - footerHeightPx - zoomedDocHeight).coerceAtMost(headerHeightPx)
-                val finalPanY = targetPanY.coerceIn(minPanY, headerHeightPx)
-
-                val targetPanX = if (shouldRefit) {
-                    if ((screenWidth * targetZoom) < screenWidth) {
-                        (screenWidth - (screenWidth * targetZoom)) / 2f
-                    } else 0f
-                } else {
-                    // A divider drag resizes the viewport without touching the
-                    // camera; a pan preserved from the old width can sit outside
-                    // the new bounds and made the next pinch/fling jump to the
-                    // left edge. Clamp it into the resized viewport.
-                    preservedPdfVerticalPanXAfterViewportResize(
-                        panX = cameraPanX,
-                        zoom = targetZoom,
-                        viewportWidth = screenWidth,
-                    )
-                }
-
-                panXAnimatable.updateBounds(null, null)
-                panYAnimatable.updateBounds(null, null)
-
-                coroutineScope {
-                    launch { zoomAnimatable.snapTo(targetZoom) }
-                    launch { panXAnimatable.snapTo(targetPanX) }
-                    launch { panYAnimatable.snapTo(finalPanY) }
-                }
-                commitRenderedCamera(targetZoom, targetPanX, finalPanY)
-                pdfSplitZoomDiag(
-                    "vert.resizeReanchor.applied zoom=${cameraZoom.diagF()} " +
-                        "pan=(${cameraPanX.diagF()},${cameraPanY.diagF()})"
-                )
-            }
+            restoreReadingAnchor(state, layoutInfo, layoutHeight, targetPageDuringResize, previousPageLayout)
         }
 
         if (!isInitialLayout) {
@@ -521,6 +407,154 @@ internal fun PdfVerticalCamera.RestoreCamera(
     }
 }
 
+private suspend fun PdfVerticalCamera.restoreLockedViewport(
+    restored: androidx.compose.runtime.MutableState<Boolean>,
+    state: VerticalPdfReaderState,
+    onZoomChange: (Float) -> Unit,
+    onZoomAndPanChanged: ((Float, Offset) -> Unit)?,
+    layoutInfo: List<PdfPageLayout>,
+    layoutHeight: Float,
+    targetPageDuringResize: androidx.compose.runtime.MutableIntState,
+) {
+    val targetPageIdx = if (targetPageDuringResize.intValue != -1) {
+        targetPageDuringResize.intValue
+    } else {
+        state.currentPage
+    }
+
+    val newLayout = layoutInfo
+    val pageLayout = newLayout.getOrNull(targetPageIdx)
+
+    if (pageLayout != null) {
+        val resetCamera = calculateLockedOrientationResetCamera(
+            pageTopY = pageLayout.y,
+            totalDocHeight = layoutHeight,
+            screenWidth = screenWidth,
+            screenHeight = screenHeight,
+            headerHeightPx = headerHeightPx,
+            footerHeightPx = footerHeightPx,
+            fitZoom = fitZoom
+        )
+        pdfSplitZoomDiag(
+            "vert.lockedReanchor targetPage=$targetPageIdx zoom=${cameraZoom.diagF()} " +
+                "-> ${resetCamera.zoom.diagF()} pan=(${cameraPanX.diagF()},${cameraPanY.diagF()})"
+        )
+
+        panXAnimatable.updateBounds(null, null)
+        panYAnimatable.updateBounds(null, null)
+
+        coroutineScope {
+            launch { zoomAnimatable.snapTo(resetCamera.zoom) }
+            launch { panXAnimatable.snapTo(resetCamera.panX) }
+            launch { panYAnimatable.snapTo(resetCamera.panY) }
+        }
+
+        commitRenderedCamera(resetCamera.zoom, resetCamera.panX, resetCamera.panY)
+        state.updateAuthoritativeCurrentPage(targetPageIdx)
+        restored.value = true
+        onZoomChange(resetCamera.zoom)
+        onZoomAndPanChanged?.invoke(resetCamera.zoom, Offset(resetCamera.panX, resetCamera.panY))
+        Timber.tag("PdfLockDiagnostic").i(
+            "Orientation changed while locked; reset zoom to fit and kept page $targetPageIdx"
+        )
+    }
+}
+
+private suspend fun PdfVerticalCamera.restoreReadingAnchor(
+    state: VerticalPdfReaderState,
+    layoutInfo: List<PdfPageLayout>,
+    layoutHeight: Float,
+    targetPageDuringResize: androidx.compose.runtime.MutableIntState,
+    previousPageLayout: List<PdfPageLayout>,
+) {
+    val targetPageIdx = if (targetPageDuringResize.intValue != -1) {
+        targetPageDuringResize.intValue
+    } else {
+        state.currentPage
+    }
+
+    val newLayout = layoutInfo
+    val pageLayout = newLayout.getOrNull(targetPageIdx)
+
+    if (pageLayout != null) {
+        val currentZoom = cameraZoom
+        val isFirstRealLayout = previousPageLayout.isEmpty()
+        val shouldRefit = pdfVerticalResizeShouldRefit(
+            currentZoom = currentZoom,
+            fitZoom = fitZoom,
+            isFirstRealLayout = isFirstRealLayout,
+        )
+        val targetZoom = if (shouldRefit) fitZoom else currentZoom
+        val isViewportResize = targetPageDuringResize.intValue != -1
+        pdfSplitZoomDiag(
+            "vert.resizeReanchor targetPage=$targetPageIdx zoom=${currentZoom.diagF()} " +
+                "fitZoom=${fitZoom.diagF()} isFit=$shouldRefit targetZoom=${targetZoom.diagF()} " +
+                "isViewportResize=$isViewportResize firstLayout=$isFirstRealLayout " +
+                "pan=(${cameraPanX.diagF()},${cameraPanY.diagF()})"
+        )
+        val oldAnchorPage = if (!isViewportResize && !isFirstRealLayout && previousPageLayout.isNotEmpty()) {
+            val oldDocumentCenter = (screenHeight / 2f - cameraPanY) /
+                currentZoom.coerceAtLeast(0.01f)
+            previousPageLayout.firstOrNull {
+                oldDocumentCenter in it.y..(it.y + it.height)
+            } ?: previousPageLayout.getOrNull(targetPageIdx)
+        } else {
+            null
+        }
+
+        // Geometry refinement must preserve the PDF point currently under the
+        // viewport centre. Snapping to the page top made mixed-size documents
+        // visibly jump when their real aspect ratios arrived.
+        val targetPanY = if (oldAnchorPage != null) {
+            preservedPdfVerticalPanY(
+                oldPanY = cameraPanY,
+                oldZoom = currentZoom,
+                newZoom = targetZoom,
+                viewportAnchorY = screenHeight / 2f,
+                oldPageTopY = oldAnchorPage.y,
+                oldPageHeight = oldAnchorPage.height,
+                newPageTopY = pageLayout.y,
+                newPageHeight = pageLayout.height,
+            )
+        } else {
+            headerHeightPx - (pageLayout.y * targetZoom)
+        }
+        val zoomedDocHeight = layoutHeight * targetZoom
+        val minPanY = (screenHeight - footerHeightPx - zoomedDocHeight).coerceAtMost(headerHeightPx)
+        val finalPanY = targetPanY.coerceIn(minPanY, headerHeightPx)
+
+        val targetPanX = if (shouldRefit) {
+            if ((screenWidth * targetZoom) < screenWidth) {
+                (screenWidth - (screenWidth * targetZoom)) / 2f
+            } else 0f
+        } else {
+            // A divider drag resizes the viewport without touching the
+            // camera; a pan preserved from the old width can sit outside
+            // the new bounds and made the next pinch/fling jump to the
+            // left edge. Clamp it into the resized viewport.
+            preservedPdfVerticalPanXAfterViewportResize(
+                panX = cameraPanX,
+                zoom = targetZoom,
+                viewportWidth = screenWidth,
+            )
+        }
+
+        panXAnimatable.updateBounds(null, null)
+        panYAnimatable.updateBounds(null, null)
+
+        coroutineScope {
+            launch { zoomAnimatable.snapTo(targetZoom) }
+            launch { panXAnimatable.snapTo(targetPanX) }
+            launch { panYAnimatable.snapTo(finalPanY) }
+        }
+        commitRenderedCamera(targetZoom, targetPanX, finalPanY)
+        pdfSplitZoomDiag(
+            "vert.resizeReanchor.applied zoom=${cameraZoom.diagF()} " +
+                "pan=(${cameraPanX.diagF()},${cameraPanY.diagF()})"
+        )
+    }
+}
+
 @Composable
 internal fun PdfVerticalCamera.BindScroll(
     state: VerticalPdfReaderState,
@@ -531,7 +565,57 @@ internal fun PdfVerticalCamera.BindScroll(
     zoomResets: PdfZoomResets?,
     layoutInfo: List<PdfPageLayout>,
 ) {
-    PdfZoomResetEffect(zoomResets, documentKey, pdfDocument.item, screenWidth, screenHeight, fitZoom, isScrollLocked) {
+    ResetZoom(pdfDocument, documentKey, onZoomChange, isScrollLocked, zoomResets)
+    LaunchedEffect(
+        totalDocHeight, screenHeight, headerHeightPx, footerHeightPx,
+        isInteracting, isFlinging, isResizing, isZoomAnimating
+    ) {
+        if (
+            zoomAnimatable.isRunning || panXAnimatable.isRunning || panYAnimatable.isRunning ||
+            isInteracting || isFlinging || isResizing || isZoomAnimating
+        ) {
+            return@LaunchedEffect
+        }
+
+        val currentPanY = cameraPanY
+        val currentPanX = cameraPanX
+        val currentZoom = cameraZoom
+
+        val (z, x, y) = clampCamera(currentZoom, currentPanX, currentPanY)
+
+        if (z != currentZoom) {
+            pdfSplitZoomDiag(
+                "vert.clampSnapZoom zoom=${currentZoom.diagF()} -> ${z.diagF()} " +
+                    "fit=${fitZoom.diagF()} max=$PDF_MAX_ZOOM_SCALE"
+            )
+        }
+        if (y != currentPanY) {
+            panYAnimatable.snapTo(y)
+            commitRenderedCamera(currentZoom, currentPanX, y)
+        }
+        if (x != currentPanX) {
+            if (isScrollLocked) {
+                Timber.tag("PdfLockDiagnostic").d("FORCED SNAP: X=$currentPanX to $x")
+            }
+            panXAnimatable.snapTo(x)
+            commitRenderedCamera(currentZoom, x, cameraPanY)
+        }
+    }
+
+    BindPageScrolling(state, layoutInfo)
+}
+
+@Composable
+private fun PdfVerticalCamera.ResetZoom(
+    pdfDocument: StableHolder<ReaderDocument>,
+    documentKey: String,
+    onZoomChange: (Float) -> Unit,
+    isScrollLocked: Boolean,
+    zoomResets: PdfZoomResets?,
+) {
+    PdfZoomResetEffect(
+        zoomResets, documentKey, pdfDocument.item, screenWidth, screenHeight, fitZoom, isScrollLocked,
+    ) {
         if (needsPdfZoomReset(cameraZoom, fitZoom, isScrollLocked)) {
             pdfSplitZoomDiag("vert.resetZoomTrigger zoom=${cameraZoom.diagF()} -> fit=${fitZoom.diagF()}")
             zoomAnimatable.stop()
@@ -574,42 +658,13 @@ internal fun PdfVerticalCamera.BindScroll(
         }
     }
 
-    LaunchedEffect(
-        totalDocHeight, screenHeight, headerHeightPx, footerHeightPx,
-        isInteracting, isFlinging, isResizing, isZoomAnimating
-    ) {
-        if (
-            zoomAnimatable.isRunning || panXAnimatable.isRunning || panYAnimatable.isRunning ||
-            isInteracting || isFlinging || isResizing || isZoomAnimating
-        ) {
-            return@LaunchedEffect
-        }
+}
 
-        val currentPanY = cameraPanY
-        val currentPanX = cameraPanX
-        val currentZoom = cameraZoom
-
-        val (z, x, y) = clampCamera(currentZoom, currentPanX, currentPanY)
-
-        if (z != currentZoom) {
-            pdfSplitZoomDiag(
-                "vert.clampSnapZoom zoom=${currentZoom.diagF()} -> ${z.diagF()} " +
-                    "fit=${fitZoom.diagF()} max=$PDF_MAX_ZOOM_SCALE"
-            )
-        }
-        if (y != currentPanY) {
-            panYAnimatable.snapTo(y)
-            commitRenderedCamera(currentZoom, currentPanX, y)
-        }
-        if (x != currentPanX) {
-            if (isScrollLocked) {
-                Timber.tag("PdfLockDiagnostic").d("FORCED SNAP: X=$currentPanX to $x")
-            }
-            panXAnimatable.snapTo(x)
-            commitRenderedCamera(currentZoom, x, cameraPanY)
-        }
-    }
-
+@Composable
+private fun PdfVerticalCamera.BindPageScrolling(
+    state: VerticalPdfReaderState,
+    layoutInfo: List<PdfPageLayout>,
+) {
     LaunchedEffect(layoutInfo, totalDocHeight, screenHeight, headerHeightPx) {
         val calculateTargetPanY = { index: Int ->
             if (index in layoutInfo.indices) {
@@ -777,6 +832,62 @@ internal fun PdfVerticalCamera.FollowCursor(
         }
     }
 
+    ConstrainCamera(isEditMode, selectedTool, isScrollLocked, imeBottom, textDockReservePx)
+
+    LaunchedEffect(
+        richTextController?.cursorPageIndex,
+        richTextController?.cursorRectInPage,
+        imeBottom,
+        textDockReservePx,
+        density,
+        isEditMode,
+        selectedTool,
+        layoutInfo,
+        isInteracting,
+        isFlinging,
+    ) {
+        val controller = richTextController ?: return@LaunchedEffect
+
+        if (imeBottom == 0 || !isEditMode || selectedTool != InkType.TEXT || isInteracting || isFlinging) {
+            return@LaunchedEffect
+        }
+
+        val pageIndex = controller.cursorPageIndex
+        val cursorRect = controller.cursorRectInPage
+
+        if (pageIndex < 0 || cursorRect == null) {
+            pdfRichCursorTrace("follow skip page=$pageIndex rect=null ime=$imeBottom")
+            return@LaunchedEffect
+        }
+
+        if (pageIndex != lastFollowCursorPage || cursorRect != lastFollowCursorRect) {
+            lastFollowCursorPage = pageIndex
+            lastFollowCursorRect = cursorRect
+            if (!cursorFollowArmed) {
+                pdfRichCursorTrace("follow rearm edit page=$pageIndex rect=${cursorRect.pdfRichCursorSummary()}")
+            }
+            cursorFollowArmed = true
+        }
+        if (!cursorFollowArmed) {
+            pdfRichCursorTrace("follow skip disarmed page=$pageIndex rect=${cursorRect.pdfRichCursorSummary()}")
+            return@LaunchedEffect
+        }
+
+        followCaret(
+            textDockCoversBottom, density, imeBottom, layoutInfo, cursorRect, pageIndex,
+            textDockReservePx,
+        )
+    }
+}
+
+@Composable
+private fun PdfVerticalCamera.ConstrainCamera(
+    isEditMode: Boolean,
+    selectedTool: InkType,
+    isScrollLocked: Boolean,
+    imeBottom: Int,
+    textDockReservePx: Float,
+) {
     LaunchedEffect(
         headerHeightPx,
         footerHeightPx,
@@ -832,87 +943,57 @@ internal fun PdfVerticalCamera.FollowCursor(
             )
         }
     }
+}
 
-    LaunchedEffect(
-        richTextController?.cursorPageIndex,
-        richTextController?.cursorRectInPage,
-        imeBottom,
-        textDockReservePx,
-        density,
-        isEditMode,
-        selectedTool,
-        layoutInfo,
-        isInteracting,
-        isFlinging,
-    ) {
-        val controller = richTextController ?: return@LaunchedEffect
+private suspend fun PdfVerticalCamera.followCaret(
+    textDockCoversBottom: Boolean,
+    density: Density,
+    imeBottom: Int,
+    layoutInfo: List<PdfPageLayout>,
+    cursorRect: Rect,
+    pageIndex: Int,
+    textDockReservePx: Float,
+) {
+    val pageLayout = layoutInfo.find { it.index == pageIndex }
 
-        if (imeBottom == 0 || !isEditMode || selectedTool != InkType.TEXT || isInteracting || isFlinging) {
-            return@LaunchedEffect
-        }
+    if (pageLayout != null) {
+        val currentPanY = cameraPanY
+        val currentZoom = cameraZoom
 
-        val pageIndex = controller.cursorPageIndex
-        val cursorRect = controller.cursorRectInPage
+        val topSafePx = with(density) { 80.dp.toPx() }
+        val caretPadPx = with(density) { 12.dp.toPx() }
+        val window = PdfCursorFollowWindow(
+            screenHeightPx = screenHeight,
+            imeBottomPx = imeBottom.toFloat(),
+            dockReservePx = if (textDockCoversBottom) textDockReservePx else 0f,
+            topSafePx = topSafePx,
+            caretPaddingPx = caretPadPx,
+        )
+        val requiredShift = pdfCursorFollowShift(
+            cursorTopDocPx = pageLayout.y + cursorRect.top,
+            cursorBottomDocPx = pageLayout.y + cursorRect.bottom,
+            zoom = currentZoom,
+            panY = currentPanY,
+            window = window,
+        )
+        val cursorTopScreen = (pageLayout.y + cursorRect.top) * currentZoom + currentPanY
+        val cursorBottomScreen = (pageLayout.y + cursorRect.bottom) * currentZoom + currentPanY
+        val visibleBottom = screenHeight - imeBottom - window.dockReservePx
 
-        if (pageIndex < 0 || cursorRect == null) {
-            pdfRichCursorTrace("follow skip page=$pageIndex rect=null ime=$imeBottom")
-            return@LaunchedEffect
-        }
-
-        if (pageIndex != lastFollowCursorPage || cursorRect != lastFollowCursorRect) {
-            lastFollowCursorPage = pageIndex
-            lastFollowCursorRect = cursorRect
-            if (!cursorFollowArmed) {
-                pdfRichCursorTrace("follow rearm edit page=$pageIndex rect=${cursorRect.pdfRichCursorSummary()}")
-            }
-            cursorFollowArmed = true
-        }
-        if (!cursorFollowArmed) {
-            pdfRichCursorTrace("follow skip disarmed page=$pageIndex rect=${cursorRect.pdfRichCursorSummary()}")
-            return@LaunchedEffect
-        }
-
-        val pageLayout = layoutInfo.find { it.index == pageIndex }
-
-        if (pageLayout != null) {
-            val currentPanY = cameraPanY
-            val currentZoom = cameraZoom
-
-            val topSafePx = with(density) { 80.dp.toPx() }
-            val caretPadPx = with(density) { 12.dp.toPx() }
-            val window = PdfCursorFollowWindow(
-                screenHeightPx = screenHeight,
-                imeBottomPx = imeBottom.toFloat(),
-                dockReservePx = if (textDockCoversBottom) textDockReservePx else 0f,
-                topSafePx = topSafePx,
-                caretPaddingPx = caretPadPx,
+        if (abs(requiredShift) > 10f) {
+            val targetPanY = currentPanY + requiredShift
+            pdfRichCursorTrace(
+                "follow apply page=$pageIndex cursorScreen=${cursorTopScreen.roundToInt()}..${cursorBottomScreen.roundToInt()} " +
+                    "visible=${topSafePx.roundToInt()}..${visibleBottom.roundToInt()} shift=${requiredShift.roundToInt()} " +
+                    "panY=${currentPanY.roundToInt()}->${targetPanY.roundToInt()}"
             )
-            val requiredShift = pdfCursorFollowShift(
-                cursorTopDocPx = pageLayout.y + cursorRect.top,
-                cursorBottomDocPx = pageLayout.y + cursorRect.bottom,
-                zoom = currentZoom,
-                panY = currentPanY,
-                window = window,
+            panYAnimatable.snapTo(targetPanY)
+            commitRenderedCamera(currentZoom, cameraPanX, targetPanY)
+        } else {
+            pdfRichCursorTrace(
+                "follow visible page=$pageIndex cursorScreen=${cursorTopScreen.roundToInt()}..${cursorBottomScreen.roundToInt()} " +
+                    "visible=${topSafePx.roundToInt()}..${visibleBottom.roundToInt()}"
             )
-            val cursorTopScreen = (pageLayout.y + cursorRect.top) * currentZoom + currentPanY
-            val cursorBottomScreen = (pageLayout.y + cursorRect.bottom) * currentZoom + currentPanY
-            val visibleBottom = screenHeight - imeBottom - window.dockReservePx
-
-            if (abs(requiredShift) > 10f) {
-                val targetPanY = currentPanY + requiredShift
-                pdfRichCursorTrace(
-                    "follow apply page=$pageIndex cursorScreen=${cursorTopScreen.roundToInt()}..${cursorBottomScreen.roundToInt()} " +
-                        "visible=${topSafePx.roundToInt()}..${visibleBottom.roundToInt()} shift=${requiredShift.roundToInt()} " +
-                        "panY=${currentPanY.roundToInt()}->${targetPanY.roundToInt()}"
-                )
-                panYAnimatable.snapTo(targetPanY)
-                commitRenderedCamera(currentZoom, cameraPanX, targetPanY)
-            } else {
-                pdfRichCursorTrace(
-                    "follow visible page=$pageIndex cursorScreen=${cursorTopScreen.roundToInt()}..${cursorBottomScreen.roundToInt()} " +
-                        "visible=${topSafePx.roundToInt()}..${visibleBottom.roundToInt()}"
-                )
-            }
         }
     }
 }
