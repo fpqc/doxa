@@ -37,96 +37,118 @@ internal fun BoxWithConstraintsScope.PdfPageCameraEffects(
     val screenHeight = constraints.maxHeight.toFloat()
 
     val imeBottom = imeInsets.getBottom(density)
-
     LaunchedEffect(
-        raster,
-        richTextController?.cursorPageIndex,
-        richTextController?.cursorRectInPage,
-        imeBottom,
-        pageIndex,
-        screenHeight,
-        isEditMode,
-        selectedTool,
-        density
+        raster, richTextController?.cursorPageIndex, richTextController?.cursorRectInPage,
+        imeBottom, pageIndex, screenHeight, isEditMode, selectedTool, density,
     ) {
-        val controller = richTextController ?: return@LaunchedEffect
-
-        Timber.tag("KeyboardAdjust").v(
-            "Check: Page=$pageIndex, IME=$imeBottom, EditMode=$isEditMode, OffsetY=${camera.offset.y}"
+        adjustKeyboardOffset(
+            pageIndex, externalScale, isZoomEnabled, isVerticalScroll, isEditMode, selectedTool,
+            richTextController, density, camera, raster, imeBottom, screenHeight,
         )
-
-        if (imeBottom == 0 || !isEditMode || selectedTool != InkType.TEXT) {
-            if (camera.keyboardAdjustmentOriginalOffset != null) {
-                Timber.tag("KeyboardAdjust")
-                    .i("Restoring original offset: ${camera.keyboardAdjustmentOriginalOffset}")
-                if (isZoomEnabled && !isVerticalScroll) {
-                    camera.offset = camera.offset.copy(y = camera.keyboardAdjustmentOriginalOffset!!)
-                }
-                camera.keyboardAdjustmentOriginalOffset = null
-            }
-            return@LaunchedEffect
-        }
-
-        val cursorPage = controller.cursorPageIndex
-        val cursorRect = controller.cursorRectInPage
-
-        if (cursorPage == pageIndex && cursorRect != null) {
-            if (camera.keyboardAdjustmentOriginalOffset == null) {
-                camera.keyboardAdjustmentOriginalOffset = camera.offset.y
-                Timber.tag("KeyboardAdjust").i("Snapshot original offset: ${camera.offset.y}")
-            }
-
-            val baseOffsetY = camera.keyboardAdjustmentOriginalOffset!!
-
-            val currentScale = if (isZoomEnabled && !isVerticalScroll) camera.scale else externalScale
-            val currentOffset =
-                if (isZoomEnabled && !isVerticalScroll) camera.offset.copy(y = baseOffsetY)
-                else Offset.Zero
-
-            val contentHeight = raster.actualBitmapHeightPx * currentScale
-            val centeringY = (screenHeight - contentHeight) / 2f
-
-            val cursorTopInPage = cursorRect.top * currentScale
-            val cursorBottomInPage = cursorRect.bottom * currentScale
-
-            val cursorScreenTop = centeringY + currentOffset.y + cursorTopInPage
-            val cursorScreenBottom = centeringY + currentOffset.y + cursorBottomInPage
-
-            val topSafeBuffer = with(density) { 80.dp.toPx() }
-
-            val visibleBottom = screenHeight - imeBottom
-
-            var targetAdjustment = 0f
-
-            if (cursorScreenBottom > visibleBottom) {
-                targetAdjustment = visibleBottom - cursorScreenBottom
-            } else if (cursorScreenTop < topSafeBuffer) {
-                targetAdjustment = topSafeBuffer - cursorScreenTop
-            }
-
-            Timber.tag("KeyboardAdjust").v(
-                "CursorBottom=$cursorScreenBottom, VisibleBottom=$visibleBottom, TargetAdj=$targetAdjustment"
-            )
-
-            if (kotlin.math.abs(targetAdjustment) > 1f && isZoomEnabled && !isVerticalScroll) {
-                val finalTargetY = baseOffsetY + targetAdjustment
-
-                if (camera.offset.y != finalTargetY) {
-                    Timber.tag("KeyboardAdjust").i("Applying adjustment. NewY=$finalTargetY")
-                    camera.offset = camera.offset.copy(y = finalTargetY)
-                }
-            } else if (kotlin.math.abs(targetAdjustment) <= 1f && camera.offset.y != baseOffsetY) {
-                Timber.tag("KeyboardAdjust")
-                    .i("Cursor visible, restoring base. NewY=$baseOffsetY")
-                camera.offset = camera.offset.copy(y = baseOffsetY)
-            }
-        }
     }
 
+    ObserveZoomReset(
+        pageIndex, onScaleChanged, zoomResetViewport, isVerticalScroll, isScrollLocked, lockedState,
+        camera, raster,
+    )
+}
+
+private fun adjustKeyboardOffset(
+    pageIndex: Int,
+    externalScale: Float,
+    isZoomEnabled: Boolean,
+    isVerticalScroll: Boolean,
+    isEditMode: Boolean,
+    selectedTool: InkType,
+    richTextController: RichTextController?,
+    density: Density,
+    camera: PdfPageCamera,
+    raster: PdfPageRaster,
+    imeBottom: Int,
+    screenHeight: Float,
+) {
+    val controller = richTextController ?: return
+
+
+    if (imeBottom == 0 || !isEditMode || selectedTool != InkType.TEXT) {
+        if (camera.keyboardAdjustmentOriginalOffset != null) {
+            Timber.tag("KeyboardAdjust")
+                .i("Restoring original offset: ${camera.keyboardAdjustmentOriginalOffset}")
+            if (isZoomEnabled && !isVerticalScroll) {
+                camera.offset = camera.offset.copy(y = camera.keyboardAdjustmentOriginalOffset!!)
+            }
+            camera.keyboardAdjustmentOriginalOffset = null
+        }
+        return
+    }
+
+    val cursorPage = controller.cursorPageIndex
+    val cursorRect = controller.cursorRectInPage
+
+    if (cursorPage == pageIndex && cursorRect != null) {
+        if (camera.keyboardAdjustmentOriginalOffset == null) {
+            camera.keyboardAdjustmentOriginalOffset = camera.offset.y
+            Timber.tag("KeyboardAdjust").i("Snapshot original offset: ${camera.offset.y}")
+        }
+
+        val baseOffsetY = camera.keyboardAdjustmentOriginalOffset!!
+
+        val currentScale = if (isZoomEnabled && !isVerticalScroll) camera.scale else externalScale
+        val currentOffset =
+            if (isZoomEnabled && !isVerticalScroll) camera.offset.copy(y = baseOffsetY)
+            else Offset.Zero
+
+        val contentHeight = raster.actualBitmapHeightPx * currentScale
+        val centeringY = (screenHeight - contentHeight) / 2f
+
+        val cursorTopInPage = cursorRect.top * currentScale
+        val cursorBottomInPage = cursorRect.bottom * currentScale
+
+        val cursorScreenTop = centeringY + currentOffset.y + cursorTopInPage
+        val cursorScreenBottom = centeringY + currentOffset.y + cursorBottomInPage
+
+        val topSafeBuffer = with(density) { 80.dp.toPx() }
+
+        val visibleBottom = screenHeight - imeBottom
+
+        var targetAdjustment = 0f
+
+        if (cursorScreenBottom > visibleBottom) {
+            targetAdjustment = visibleBottom - cursorScreenBottom
+        } else if (cursorScreenTop < topSafeBuffer) {
+            targetAdjustment = topSafeBuffer - cursorScreenTop
+        }
+
+
+        if (kotlin.math.abs(targetAdjustment) > 1f && isZoomEnabled && !isVerticalScroll) {
+            val finalTargetY = baseOffsetY + targetAdjustment
+
+            if (camera.offset.y != finalTargetY) {
+                        camera.offset = camera.offset.copy(y = finalTargetY)
+            }
+        } else if (kotlin.math.abs(targetAdjustment) <= 1f && camera.offset.y != baseOffsetY) {
+            Timber.tag("KeyboardAdjust")
+                .i("Cursor visible, restoring base. NewY=$baseOffsetY")
+            camera.offset = camera.offset.copy(y = baseOffsetY)
+        }
+    }
+}
+
+@Composable
+private fun BoxWithConstraintsScope.ObserveZoomReset(
+    pageIndex: Int,
+    onScaleChanged: (Float) -> Unit,
+    zoomResetViewport: Pair<Dp, Dp>?,
+    isVerticalScroll: Boolean,
+    isScrollLocked: Boolean,
+    lockedState: Triple<Float, Float, Float>?,
+    camera: PdfPageCamera,
+    raster: PdfPageRaster,
+) {
     var previousZoomResetViewport by remember { mutableStateOf<Pair<Dp, Dp>?>(null) }
     val currentZoomResetViewport = resolvePdfPageZoomResetViewport(
         stableHostViewport = zoomResetViewport,
-        pageViewport = this@PdfPageCameraEffects.maxWidth to this@PdfPageCameraEffects.maxHeight,
+        pageViewport = this.maxWidth to this.maxHeight,
     )
 
     LaunchedEffect(
