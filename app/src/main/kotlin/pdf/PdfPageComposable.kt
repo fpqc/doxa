@@ -261,7 +261,7 @@ internal fun PdfPageComposable(
     PdfPageMarkEffects(
         pageIndex, virtualPage, showAllTextHighlights, onHighlightLoading, searchQuery,
         searchResultToHighlight, isScrolling, onSearchHighlightCenterCalculated, userHighlights,
-        pdfDocumentItem, raster, isPdfPage, pdfPageIndex, camera, marks, effectiveScale,
+        pdfDocumentItem, raster, isPdfPage, pdfPageIndex, marks, effectiveScale,
     )
 
     PdfPageTileLifecycle(
@@ -462,7 +462,6 @@ private fun PdfPageMarkEffects(
     raster: PdfPageRaster,
     isPdfPage: Boolean,
     pdfPageIndex: Int,
-    camera: PdfPageCamera,
     marks: PdfPageMarks,
     effectiveScale: Float,
 ) {
@@ -476,7 +475,6 @@ private fun PdfPageMarkEffects(
         virtualPage = virtualPage,
         isPdfPage = isPdfPage,
         pdfPageIndex = pdfPageIndex,
-        camera = camera,
         effectiveScale = effectiveScale,
         isScrolling = isScrolling,
         userHighlights = userHighlights,

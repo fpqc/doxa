@@ -46,14 +46,62 @@ internal fun PdfPageMarks.HighlightEffects(
     virtualPage: VirtualPage?,
     isPdfPage: Boolean,
     pdfPageIndex: Int,
-    camera: PdfPageCamera,
     effectiveScale: Float,
     isScrolling: Boolean,
     userHighlights: List<PdfUserHighlight>,
     showAllTextHighlights: Boolean,
     onHighlightLoading: (Boolean) -> Unit,
 ) = with(raster) {
-    LaunchedEffect(raster, userHighlights, actualBitmapWidthPx, actualBitmapHeightPx, currentPageRotation, virtualPage) {
+    MapUserHighlights(raster, pdfDocumentItem, pdfPageIndex, isPdfPage, userHighlights, virtualPage)
+    val zoomed = effectiveScale > 1f
+    LaunchedEffect(
+        raster, showAllTextHighlights, pageIndex, pdfDocumentItem, pdfPageIndex, isPdfPage, virtualPage,
+        actualBitmapWidthPx, actualBitmapHeightPx, currentPageRotation, zoomed, isScrolling,
+    ) {
+        if (isPdfPage && isScrolling) return@LaunchedEffect
+        if (!isPdfPage || zoomed || !showAllTextHighlights || actualBitmapWidthPx <= 0 || actualBitmapHeightPx <= 0) {
+            allTextPageHighlightRects = emptyList()
+            return@LaunchedEffect
+        }
+        onHighlightLoading(true)
+        try {
+            allTextPageHighlightRects = mapAllText(pdfDocumentItem, pdfPageIndex,
+                actualBitmapWidthPx, actualBitmapHeightPx, currentPageRotation)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            allTextPageHighlightRects = emptyList()
+            Timber.e(e, "Error getting all-text highlights via PDFium")
+        } finally {
+            onHighlightLoading(false)
+        }
+    }
+}
+
+private suspend fun mapAllText(
+    document: ReaderDocument, index: Int, width: Int, height: Int, rotation: Int,
+): List<Rect> = withContext(Dispatchers.IO) {
+    document.openPage(index)?.use { page ->
+        page.openTextPage()?.use { text ->
+            val count = text.textPageCountChars()
+            if (count <= 0) return@withContext emptyList()
+            text.textPageGetRectsForRanges(intArrayOf(0, count)).orEmpty().mapNotNull {
+                page.mapRectToDevice(startX = 0, startY = 0, sizeX = width, sizeY = height,
+                    rotate = rotation, coords = it.rect)?.takeIf { r -> r.width() > 0 && r.height() > 0 }
+            }
+        }
+    }.orEmpty()
+}
+
+@Composable
+private fun PdfPageMarks.MapUserHighlights(
+    raster: PdfPageRaster, pdfDocumentItem: ReaderDocument, pdfPageIndex: Int, isPdfPage: Boolean,
+    userHighlights: List<PdfUserHighlight>, virtualPage: VirtualPage?,
+) = with(raster) {
+    LaunchedEffect(
+        raster, pdfDocumentItem, pdfPageIndex, isPdfPage, userHighlights, actualBitmapWidthPx,
+        actualBitmapHeightPx, currentPageRotation, virtualPage,
+    ) {
         if (!isPdfPage || actualBitmapWidthPx == 0 || actualBitmapHeightPx == 0 || userHighlights.isEmpty()) {
             userHighlightScreenRects = emptyList()
             return@LaunchedEffect
@@ -91,104 +139,10 @@ internal fun PdfPageMarks.HighlightEffects(
                     }
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 Timber.e(e, "Failed to map user highlights to screen rects")
             }
         }
-    }
-
-
-    LaunchedEffect(
-        raster,
-        showAllTextHighlights, pageIndex, pdfDocumentItem, actualBitmapWidthPx, camera.scale, isScrolling, virtualPage
-    ) {
-        if (!isPdfPage) {
-            if (allTextPageHighlightRects.isNotEmpty()) {
-                allTextPageHighlightRects = emptyList()
-            }
-            return@LaunchedEffect
-        }
-
-        if (isScrolling) {
-            return@LaunchedEffect
-        }
-
-        if (effectiveScale > 1f) {
-            if (allTextPageHighlightRects.isNotEmpty()) {
-                allTextPageHighlightRects = emptyList()
-            }
-            return@LaunchedEffect
-        }
-
-        if (!showAllTextHighlights) {
-            if (allTextPageHighlightRects.isNotEmpty()) {
-                allTextPageHighlightRects = emptyList()
-            }
-            return@LaunchedEffect
-        }
-
-        if (actualBitmapWidthPx == 0 || actualBitmapHeightPx == 0) {
-            return@LaunchedEffect
-        }
-
-        onHighlightLoading(true)
-
-        var rects: List<Rect> = emptyList()
-        var tempPage: ReaderPage? = null
-
-        try {
-            withContext(Dispatchers.IO) {
-                tempPage = pdfDocumentItem.openPage(pdfPageIndex)
-                tempPage?.openTextPage()?.use { textPage ->
-                    val charCount = textPage.textPageCountChars()
-                    if (charCount > 0) {
-                        val pdfRectsF =
-                            textPage.textPageGetRectsForRanges(intArrayOf(0, charCount))?.map {
-                                it.rect
-                            } ?: emptyList()
-
-                        if (pdfRectsF.isNotEmpty()) {
-                            val mappedScreenRects = pdfRectsF.mapNotNull { pdfRectF ->
-                                tempPage?.mapRectToDevice(
-                                    startX = 0,
-                                    startY = 0,
-                                    sizeX = actualBitmapWidthPx,
-                                    sizeY = actualBitmapHeightPx,
-                                    rotate = currentPageRotation,
-                                    coords = pdfRectF
-                                )?.takeIf { it.width() > 0 && it.height() > 0 }
-                            }
-                            if (mappedScreenRects.isNotEmpty()) {
-                                rects = mappedScreenRects
-                                Timber.d(
-                                    "Found ${rects.size} rects for all-text highlight via PDFium."
-                                )
-                            }
-                        } else {
-                            Timber.d(
-                                "PDFium's textPageGetRectsForRanges returned no rects for page $pageIndex."
-                            )
-                        }
-                    } else {
-                        Timber.d("PDFium found 0 characters on page $pageIndex.")
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Timber.e(e, "Error getting all-text highlights via PDFium")
-        } finally {
-            withContext(NonCancellable) {
-                withContext(Dispatchers.IO) {
-                    try {
-                        tempPage?.close()
-                    } catch (e: Exception) {
-                        Timber.w("Error closing tempPage in highlights: ${e.message}")
-                    }
-                }
-            }
-        }
-
-        allTextPageHighlightRects = rects
-        onHighlightLoading(false)
     }
 }
 
