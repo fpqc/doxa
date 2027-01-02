@@ -542,7 +542,7 @@ internal object SharedMarkdownConverter {
         source: String,
         footnoteReference: (String) -> String? = { null },
     ): String {
-        var result = ""
+        val result = StringBuilder(source.length)
         var cursor = 0
         val length = source.length
 
@@ -550,97 +550,30 @@ internal object SharedMarkdownConverter {
             val char = source[cursor]
             when {
                 char == '\\' && cursor + 1 < length && source[cursor + 1] in PunctuationEscapables -> {
-                    result += escapeHtmlChar(source[cursor + 1])
+                    result.append(escapeHtmlChar(source[cursor + 1]))
                     cursor += 2
                 }
                 char == '`' -> {
-                    val closing = findClosingBacktick(source, cursor)
-                    if (closing != null) {
-                        var code = source.substring(cursor + 1, closing)
-                        if (code.length >= 2 && code.startsWith(" ") && code.endsWith(" ") && code.isNotBlank()) {
-                            code = code.substring(1, code.length - 1)
-                        }
-                        result += "<code>${escapeHtml(code)}</code>"
-                        cursor = closing + 1
-                    } else {
-                        result += escapeHtmlChar(char)
-                        cursor++
-                    }
-                }
-                char == '!' && cursor + 1 < length && source[cursor + 1] == '[' -> {
-                    val image = parseLinkLike(source, cursor + 1, isImage = true)
-                    if (image != null) {
-                        val (endIndex, text, destination, title) = image
-                        val safeDestination = sanitizeUrl(destination)
-                        if (safeDestination.isBlank()) {
-                            // Unsafe destinations (javascript:, data:, …) drop the element.
-                            result += escapeHtml(text)
-                            cursor = endIndex
-                        } else {
-                            val titleAttribute = title?.let { """ title="${escapeAttribute(it)}"""" } ?: ""
-                            result += """<img src="${escapeAttribute(safeDestination)}"$titleAttribute alt="${escapeAttribute(stripMarkdown(text))}" />"""
-                            cursor = endIndex
-                        }
-                    } else {
-                        result += escapeHtmlChar(char)
-                        cursor++
-                    }
+                    cursor = result.appendCodeSpan(source, cursor)
                 }
                 char == '[' && cursor + 1 < length && source[cursor + 1] == '^' -> {
                     // A footnote reference body carries no nested inline markdown, so the
                     // first ']' closes it (`[^a.b]`, `[^1]`).
                     val closingBracket = source.indexOf(']', cursor + 2)
                     val label = if (closingBracket > cursor + 2) source.substring(cursor + 2, closingBracket) else ""
-                    val reference = label.takeIf { it.none(Char::isWhitespace) }?.let(footnoteReference)
+                    val reference = label.takeIf { it.isNotEmpty() && it.none(Char::isWhitespace) }?.let(footnoteReference)
                     if (reference != null) {
-                        result += reference
+                        result.append(reference)
                         cursor = closingBracket + 1
                     } else {
-                        result += escapeHtmlChar(char)
+                        result.append(escapeHtmlChar(char))
                         cursor++
                     }
                 }
-                char == '[' -> {
-                    val link = parseLinkLike(source, cursor, isImage = false)
-                    if (link != null) {
-                        val (endIndex, text, destination, title) = link
-                        val safeDestination = sanitizeUrl(destination)
-                        if (safeDestination.isBlank()) {
-                            result += escapeHtml(text)
-                            cursor = endIndex
-                        } else {
-                            val titleAttribute = title?.let { """ title="${escapeAttribute(it)}"""" } ?: ""
-                            result += """<a href="${escapeAttribute(safeDestination)}"$titleAttribute>""".trimEnd(' ', '"')
-                            result += renderInlines(text, footnoteReference)
-                            result += "</a>"
-                            cursor = endIndex
-                        }
-                    } else {
-                        result += escapeHtmlChar(char)
-                        cursor++
-                    }
-                }
-                char == '<' -> {
-                    val autolink = Regex("""^<(https?://[^ >]+)>""").find(source.substring(cursor))
-                    if (autolink != null) {
-                        val url = autolink.groupValues[1]
-                        result += """<a href="${escapeAttribute(url)}">${escapeHtml(url)}</a>"""
-                        cursor += autolink.value.length
-                    } else {
-                        result += "&lt;"
-                        cursor++
-                    }
-                }
-                char == '&' -> {
-                    val entity = Regex("""^&([A-Za-z][A-Za-z0-9]{1,31};|#[0-9]{1,7};|#[xX][0-9A-Fa-f]{1,6};)""").find(source.substring(cursor))
-                    if (entity != null) {
-                        result += entity.value
-                        cursor += entity.value.length
-                    } else {
-                        result += "&amp;"
-                        cursor++
-                    }
-                }
+                char == '[' || (char == '!' && source.getOrNull(cursor + 1) == '[') ->
+                    cursor = result.appendBracketLink(source, cursor, footnoteReference)
+                char == '<' || char == '&' || char == 'h' || char == 'w' ->
+                    cursor = result.appendAutomaticInline(source, cursor)
                 char in "*_" -> {
                     val runLength = source.takeWhileFrom(cursor) { it == char }.length
                     val matched = matchEmphasis(source, cursor, runLength, char)
@@ -648,42 +581,95 @@ internal object SharedMarkdownConverter {
                         val (closeIndex, useStrong, closingRun) = matched
                         val inner = renderInlines(source.substring(cursor + runLength, closeIndex), footnoteReference)
                         val tag = if (useStrong) "strong" else "em"
-                        result += "<$tag>$inner</$tag>"
+                        result.append("<$tag>$inner</$tag>")
                         cursor = closeIndex + closingRun
                     } else {
-                        result += escapeHtmlChar(char)
+                        result.append(escapeHtmlChar(char))
                         cursor++
                     }
                 }
                 char == '~' && source.takeWhileFrom(cursor) { it == '~' }.length >= 2 -> {
                     val closing = source.indexOf("~~", cursor + 2)
                     if (closing >= 0) {
-                        result += "<del>${renderInlines(source.substring(cursor + 2, closing), footnoteReference)}</del>"
+                        result.append("<del>${renderInlines(source.substring(cursor + 2, closing), footnoteReference)}</del>")
                         cursor = closing + 2
                     } else {
-                        result += escapeHtmlChar(char)
-                        cursor++
-                    }
-                }
-                char == 'h' || char == 'w' || char == 'f' -> {
-                    val bare = Regex("""^(https?://[^\s<>]+|www\.[^\s<>]+)""").find(source.substring(cursor))
-                    if (bare != null && (cursor == 0 || source[cursor - 1].isWhitespace() || source[cursor - 1] == '(')) {
-                        var url = bare.value.trimEnd('.', ')', '!', '?', ';', ':')
-                        val href = if (url.startsWith("www.")) "https://$url" else url
-                        result += """<a href="${escapeAttribute(href)}">${escapeHtml(url)}</a>"""
-                        cursor += url.length
-                    } else {
-                        result += escapeHtmlChar(char)
+                        result.append(escapeHtmlChar(char))
                         cursor++
                     }
                 }
                 else -> {
-                    result += escapeHtmlChar(char)
+                    result.append(escapeHtmlChar(char))
                     cursor++
                 }
             }
         }
-        return result
+        return result.toString()
+    }
+
+    private fun StringBuilder.appendCodeSpan(source: String, cursor: Int): Int {
+        val closing = findClosingBacktick(source, cursor)
+        if (closing == null) {
+            append('`')
+            return cursor + 1
+        }
+        var code = source.substring(cursor + 1, closing)
+        if (code.length >= 2 && code.startsWith(" ") && code.endsWith(" ") && code.isNotBlank()) {
+            code = code.substring(1, code.length - 1)
+        }
+        append("<code>${escapeHtml(code)}</code>")
+        return closing + 1
+    }
+
+    private fun StringBuilder.appendBracketLink(
+        source: String, cursor: Int, footnoteReference: (String) -> String?,
+    ): Int {
+        val image = source[cursor] == '!'
+        val link = parseLinkLike(source, if (image) cursor + 1 else cursor, isImage = image)
+        if (link == null) {
+            append(source[cursor])
+            return cursor + 1
+        }
+        val (end, text, destination, title) = link
+        val safeDestination = sanitizeUrl(destination)
+        if (safeDestination.isBlank()) {
+            append(escapeHtml(text))
+            return end
+        }
+        val titleAttribute = title?.let { """ title="${escapeAttribute(it)}"""" } ?: ""
+        if (image) {
+            append("""<img src="${escapeAttribute(safeDestination)}"$titleAttribute alt="${escapeAttribute(stripMarkdown(text))}" />""")
+        } else {
+            append("""<a href="${escapeAttribute(safeDestination)}"$titleAttribute>""")
+            append(renderInlines(text, footnoteReference))
+            append("</a>")
+        }
+        return end
+    }
+
+    private val angleUrl = Regex("""<(https?://[^ >]+)>""")
+    private val entityPattern = Regex("""&([A-Za-z][A-Za-z0-9]{1,31};|#[0-9]{1,7};|#[xX][0-9A-Fa-f]{1,6};)""")
+    private val bareUrl = Regex("""(https?://[^\s<>]+|www\.[^\s<>]+)""")
+
+    private fun StringBuilder.appendAutomaticInline(source: String, cursor: Int): Int {
+        val pattern = when (source[cursor]) {
+            '<' -> angleUrl
+            '&' -> entityPattern
+            else -> if (cursor == 0 || source[cursor - 1].isWhitespace() || source[cursor - 1] == '(') bareUrl else null
+        }
+        val match = pattern?.matchAt(source, cursor)
+        if (match == null) {
+            append(escapeHtmlChar(source[cursor]))
+            return cursor + 1
+        }
+        if (pattern === entityPattern) {
+            append(match.value)
+            return match.range.last + 1
+        }
+        val url = if (pattern === angleUrl) match.groupValues[1] else match.value.trimEnd('.', ')', '!', '?', ';', ':')
+        val href = if (url.startsWith("www.")) "https://$url" else url
+        append("""<a href="${escapeAttribute(href)}">${escapeHtml(url)}</a>""")
+        return if (pattern === angleUrl) match.range.last + 1 else cursor + url.length
     }
 
     private fun String.takeWhileFrom(start: Int, predicate: (Char) -> Boolean): String {

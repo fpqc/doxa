@@ -5,6 +5,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SharedMarkdownConverterTest {
+    @Test fun automaticLinksLeavePunctuationAndRespectWordBoundaries() {
+        assertEquals(
+            """awww.a (<a href="https://www.b">www.b</a>). &amp; <a href="https://c">https://c</a>""",
+            SharedMarkdownConverter.renderInlines("awww.a (www.b). &amp; <https://c>"),
+        )
+    }
 
     @Test
     fun headingsStartSectionsLikeAndroidMarkdownImport() {
