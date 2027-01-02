@@ -333,164 +333,29 @@ fun SharedMobileEpubAnnotationSheet(
             // header stays while typing — the policy says the keyboard takes nothing but the action
             // row — and gives the field room by scrolling.
             if (annotationLayout.editorChromeVisible) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp)
-                ) {
-                    // Top: Highlight Style + Colors
-                    SharedMobileEpubHighlightStyleRow(
-                        selectedStyle = highlight.style,
-                        effectiveText = effectiveText,
-                        onStyleSelect = onStyleChange,
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    )
-                    SharedMobileEpubHighlightColorRow(
-                        palette = palette,
-                        selectedColorArgb = highlight.effectiveArgb,
-                        onColorSelect = onColorChange,
-                        onOpenPaletteManager = onOpenPaletteManager,
-                        modifier = Modifier.padding(bottom = 16.dp)
-                    )
-
-                    // Middle: Elegant Highlight Snippet Card
-                    Surface(
-                        color = highlight.effectiveColor.copy(alpha = 0.1f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, highlight.effectiveColor.copy(alpha = 0.3f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-                            // Left colored accent bar
-                            Box(
-                                modifier = Modifier
-                                    .width(6.dp)
-                                    .fillMaxHeight()
-                                    .background(highlight.effectiveColor)
-                            )
-                            Text(
-                                text = "\"${highlight.text}\"",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
-                                maxLines = 4,
-                                overflow = TextOverflow.Ellipsis,
-                                color = effectiveText.copy(alpha = 0.9f),
-                                modifier = Modifier.padding(16.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    // Action Tools Row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        SharedMobileEpubAnnotationToolButton(
-                            icon = Res.drawable.copy,
-                            label = labels.copy,
-                            onClick = onCopy,
-                            effectiveText = effectiveText
-                        )
-                        // Android's benchmark row has exactly four actions and no read-aloud, because its
-                        // speak entry lives in the selection menu. iOS keeps the affordance here, so it is a
-                        // slot the host may leave null — on Android it does, and the row is unchanged.
-                        onSpeak?.let { speak ->
-                            SharedMobileEpubAnnotationToolButton(
-                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                label = labels.speak,
-                                onClick = speak,
-                                effectiveText = effectiveText
-                            )
-                        }
-                        SharedMobileEpubAnnotationToolButton(
-                            icon = Res.drawable.dictionary,
-                            label = labels.dictionary,
-                            onClick = onDictionary,
-                            effectiveText = effectiveText
-                        )
-                        SharedMobileEpubAnnotationToolButton(
-                            icon = Res.drawable.translate,
-                            label = labels.translate,
-                            onClick = onTranslate,
-                            effectiveText = effectiveText
-                        )
-                        SharedMobileEpubAnnotationToolButton(
-                            icon = Res.drawable.search,
-                            label = labels.search,
-                            onClick = onSearch,
-                            effectiveText = effectiveText
-                        )
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-                }
+                AnnotationHeader(
+                    highlight, palette, effectiveText, labels, onColorChange, onStyleChange,
+                    onCopy, onDictionary, onTranslate, onSearch, onOpenPaletteManager, onSpeak,
+                )
             }
 
             // Note field. Outside the scrolling header so it can never be the row that gets measured
             // away, and the same height with or without a keyboard: growing it past these five lines
             // is what let the input cover the rest of the editor.
-            OutlinedTextField(
-                value = noteText,
-                onValueChange = {
-                    noteText = it
-                    autosave.onTextChanged(it)
-                },
-                placeholder = { Text(labels.notePlaceholder, color = effectiveText.copy(alpha = 0.5f)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .heightIn(min = 100.dp),
-                maxLines = annotationLayout.noteFieldMaxLines,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = effectiveText.copy(alpha = 0.3f),
-                    focusedTextColor = effectiveText,
-                    unfocusedTextColor = effectiveText
-                ),
-                shape = RoundedCornerShape(12.dp)
-            )
+            AnnotationNote(noteText, labels, effectiveText, annotationLayout.noteFieldMaxLines) {
+                noteText = it
+                autosave.onTextChanged(it)
+            }
 
             // Bottom Actions. Outside the scrolling region on purpose: with the keyboard up, Save
             // sitting at the bottom of a scrolling body is a Save the user has to scroll to. While
             // the keyboard is actually open the row is hidden outright — the one thing the keyboard
             // takes away (see `sharedMobileAnnotationSheetLayout`).
             if (annotationLayout.bottomActionsVisible) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(top = 16.dp, bottom = 24.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = {
-                            // A cancelled confirmation leaves this editor and draft active.
-                            if (!confirmBeforeDelete) autosave.discard()
-                            onDelete()
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(labels.delete)
-                    }
-                    Button(
-                        onClick = dismissWithFlush,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Text(labels.saveNote)
-                    }
+                AnnotationActions(labels, dismissWithFlush) {
+                    // Keep the draft active if the user cancels delete confirmation.
+                    if (!confirmBeforeDelete) autosave.discard()
+                    onDelete()
                 }
             } else {
                 // The action row stepped aside, but the field keeps the same gap below it instead of
@@ -498,6 +363,116 @@ fun SharedMobileEpubAnnotationSheet(
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.AnnotationHeader(
+    highlight: UserHighlight,
+    palette: ReaderHighlightPalette,
+    effectiveText: Color,
+    labels: SharedMobileEpubAnnotationLabels = sharedMobileEpubAnnotationLabels(),
+    onColorChange: (Int) -> Unit,
+    onStyleChange: (HighlightStyle) -> Unit,
+    onCopy: () -> Unit,
+    onDictionary: () -> Unit,
+    onTranslate: () -> Unit,
+    onSearch: () -> Unit,
+    onOpenPaletteManager: (() -> Unit)? = null,
+    onSpeak: (() -> Unit)? = null,
+) {
+    Column(
+        modifier = Modifier
+            .weight(1f, fill = false)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+    ) {
+        // Top: Highlight Style + Colors
+        SharedMobileEpubHighlightStyleRow(
+            selectedStyle = highlight.style,
+            effectiveText = effectiveText,
+            onStyleSelect = onStyleChange,
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
+        SharedMobileEpubHighlightColorRow(
+            palette = palette,
+            selectedColorArgb = highlight.effectiveArgb,
+            onColorSelect = onColorChange,
+            onOpenPaletteManager = onOpenPaletteManager,
+            modifier = Modifier.padding(bottom = 16.dp)
+        )
+
+        // Middle: Elegant Highlight Snippet Card
+        Surface(
+            color = highlight.effectiveColor.copy(alpha = 0.1f),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, highlight.effectiveColor.copy(alpha = 0.3f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+                // Left colored accent bar
+                Box(
+                    modifier = Modifier
+                        .width(6.dp)
+                        .fillMaxHeight()
+                        .background(highlight.effectiveColor)
+                )
+                Text(
+                    text = "\"${highlight.text}\"",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    color = effectiveText.copy(alpha = 0.9f),
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Action Tools Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            SharedMobileEpubAnnotationToolButton(
+                icon = Res.drawable.copy,
+                label = labels.copy,
+                onClick = onCopy,
+                effectiveText = effectiveText
+            )
+            // Android's benchmark row has exactly four actions and no read-aloud, because its
+            // speak entry lives in the selection menu. iOS keeps the affordance here, so it is a
+            // slot the host may leave null — on Android it does, and the row is unchanged.
+            onSpeak?.let { speak ->
+                SharedMobileEpubAnnotationToolButton(
+                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                    label = labels.speak,
+                    onClick = speak,
+                    effectiveText = effectiveText
+                )
+            }
+            SharedMobileEpubAnnotationToolButton(
+                icon = Res.drawable.dictionary,
+                label = labels.dictionary,
+                onClick = onDictionary,
+                effectiveText = effectiveText
+            )
+            SharedMobileEpubAnnotationToolButton(
+                icon = Res.drawable.translate,
+                label = labels.translate,
+                onClick = onTranslate,
+                effectiveText = effectiveText
+            )
+            SharedMobileEpubAnnotationToolButton(
+                icon = Res.drawable.search,
+                label = labels.search,
+                onClick = onSearch,
+                effectiveText = effectiveText
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -573,4 +548,65 @@ fun SharedMobileEpubHighlightDeleteDialog(
             TextButton(onClick = onDismiss) { Text(readerString("action_cancel", "Cancel")) }
         }
     )
+}
+
+@Composable
+private fun AnnotationNote(
+    noteText: String, labels: SharedMobileEpubAnnotationLabels, effectiveText: Color,
+    maxLines: Int, onChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = noteText,
+        onValueChange = onChange,
+        placeholder = { Text(labels.notePlaceholder, color = effectiveText.copy(alpha = 0.5f)) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .heightIn(min = 100.dp),
+        maxLines = maxLines,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = effectiveText.copy(alpha = 0.3f),
+            focusedTextColor = effectiveText,
+            unfocusedTextColor = effectiveText
+        ),
+        shape = RoundedCornerShape(12.dp)
+    )
+}
+
+@Composable
+private fun AnnotationActions(
+    labels: SharedMobileEpubAnnotationLabels, dismissWithFlush: () -> Unit, delete: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .padding(top = 16.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Button(
+            onClick = delete,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer
+            )
+        ) {
+            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(labels.delete)
+        }
+        Button(
+            onClick = dismissWithFlush,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Text(labels.saveNote)
+        }
+    }
 }
