@@ -19,6 +19,8 @@
  */
 package io.github.fpqc.doxa.epubreader
 
+import io.github.fpqc.doxa.MenuActionItem
+import io.github.fpqc.doxa.SelectionActionGrid
 import android.content.Context
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -352,14 +354,6 @@ fun AnnotationBottomSheet(
     )
 }
 
-private class MenuActionItem(
-    val iconRes: Int? = null,
-    val imageVector: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    val label: String,
-    val onClick: () -> Unit,
-    val isError: Boolean = false
-)
-
 @Composable
 fun PaginatedTextSelectionMenu(
     onCopy: () -> Unit,
@@ -503,39 +497,7 @@ private fun SelectionMenuActions(
         actions.add(MenuActionItem(imageVector = Icons.Default.Delete, label = stringResource(R.string.action_remove), onClick = onDelete, isError = true))
     }
 
-    Column(modifier = Modifier.padding(bottom = 4.dp)) {
-        actions.chunked(3).forEach { rowActions ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                rowActions.forEach { action ->
-                    val tint = if (action.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                    Column(
-                        modifier = Modifier
-                            .width(56.dp)
-                            .clickable { action.onClick() }
-                            .padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        if (action.imageVector != null) {
-                            Icon(imageVector = action.imageVector, contentDescription = action.label, tint = tint, modifier = Modifier.size(22.dp))
-                        } else if (action.iconRes != null) {
-                            Icon(painter = painterResource(id = action.iconRes), contentDescription = action.label, tint = tint, modifier = Modifier.size(22.dp))
-                        }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(text = action.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
-                    }
-                }
-                repeat(3 - rowActions.size) {
-                    Spacer(modifier = Modifier.width(56.dp))
-                }
-            }
-        }
-    }
+    SelectionActionGrid(actions)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

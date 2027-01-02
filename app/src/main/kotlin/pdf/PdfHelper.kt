@@ -19,6 +19,8 @@
  */
 package io.github.fpqc.doxa.pdf
 
+import io.github.fpqc.doxa.MenuActionItem
+import io.github.fpqc.doxa.SelectionActionGrid
 import io.github.fpqc.doxa.shared.AnnotationIdentity
 import io.github.fpqc.doxa.shared.AnnotationIds
 import io.github.fpqc.doxa.shared.afterEdit
@@ -111,14 +113,6 @@ import io.github.fpqc.doxa.shared.ui.sharedMobileAnnotationSheetInsets
 import timber.log.Timber
 import java.text.DateFormat
 import java.util.Date
-
-private class MenuActionItem(
-    val iconRes: Int? = null,
-    val imageVector: ImageVector? = null,
-    val label: String,
-    val onClick: () -> Unit,
-    val isError: Boolean = false
-)
 
 typealias PdfHighlightColor = io.github.fpqc.doxa.shared.pdf.PdfHighlightColor
 
@@ -262,150 +256,14 @@ internal fun PdfSelectionMenuPopup(
                     .heightIn(max = selectionMenuMaxHeight)
                     .verticalScroll(menuScrollState)
             ) {
-                if (!menuState.note.isNullOrBlank()) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .heightIn(max = 140.dp)
-                                .verticalScroll(rememberScrollState())
-                                .padding(12.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = stringResource(R.string.label_note),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    "Note",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = menuState.note,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontStyle = FontStyle.Italic
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    HorizontalDivider()
-                }
-
+                PdfNotePreview(menuState)
                 if (menuState.isComment) {
-                    Column(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .heightIn(max = 400.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        CommentItem(author = menuState.author, text = menuState.selectedText, depth = 0)
-                        menuState.annotation?.replies?.let { CommentThread(it, 1) }
-                    }
-
-                    HorizontalDivider()
-                    TextButton(
-                        onClick = {
-                            val fullText = buildString {
-                                append("${menuState.author ?: "Unknown"}: ${menuState.selectedText}\n")
-                                fun appendReplies(replies: List<EmbeddedAnnotation>, indent: String) {
-                                    for (r in replies) {
-                                        append("$indent${r.author ?: "Unknown"}: ${r.contents ?: ""}\n")
-                                        appendReplies(r.replies, "$indent  ")
-                                    }
-                                }
-                                menuState.annotation?.replies?.let { appendReplies(it, "  ") }
-                            }.trimEnd()
-                            onCopy(fullText)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.CopyAll, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.action_copy_thread))
-                    }
+                    PdfCommentPreview(menuState, onCopy)
                 } else {
-                    Row(
-                        modifier = Modifier.padding(top = 8.dp, start = 10.dp, end = 10.dp)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        HighlightStyle.entries.forEach { style ->
-                            Box(
-                                modifier = Modifier
-                                    .padding(horizontal = 3.dp)
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        if (selectedHighlightStyle == style) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (selectedHighlightStyle == style) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .clickable {
-                                        selectedHighlightStyle = style
-                                        savePreferredPdfHighlightStyle(context, style)
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = pdfHighlightStyleIconRes(style)),
-                                    contentDescription = style.id,
-                                    tint = if (selectedHighlightStyle == style) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
+                    PdfSelectionStyles(selectedHighlightStyle, customHighlightColors, onPaletteClick, onColorSelected) {
+                        selectedHighlightStyle = it
+                        savePreferredPdfHighlightStyle(context, it)
                     }
-                    Row(
-                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        PdfHighlightColor.entries.forEach { colorEnum ->
-                            val displayColor = customHighlightColors[colorEnum] ?: colorEnum.color
-                            Box(
-                                modifier = Modifier.padding(horizontal = 4.dp).size(28.dp)
-                                    .background(displayColor, CircleShape).clip(CircleShape)
-                                    .clickable {
-                                        Timber.tag("PdfHighlightDebug")
-                                            .d("Color box clicked: $colorEnum style=$selectedHighlightStyle")
-                                        savePreferredPdfHighlightStyle(context, selectedHighlightStyle)
-                                        onColorSelected(colorEnum, selectedHighlightStyle)
-                                    })
-                        }
-                        if (onPaletteClick != null) {
-                            Box(
-                                modifier = Modifier
-                                    .padding(horizontal = 4.dp)
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .then(readerColorWheelBackground())
-                                    .clickable { onPaletteClick() },
-                                contentAlignment = Alignment.Center
-                            ) {}
-                        }
-                    }
-
-                    HorizontalDivider()
-
                     val actions = mutableListOf<MenuActionItem>()
                     actions.add(MenuActionItem(iconRes = R.drawable.copy, label = context.getString(R.string.action_copy), onClick = { onCopy(menuState.selectedText) }))
                     if (onTts != null) {
@@ -426,46 +284,172 @@ internal fun PdfSelectionMenuPopup(
                         actions.add(MenuActionItem(iconRes = R.drawable.select_all, label = context.getString(R.string.select_all), onClick = { onSelectAll() }))
                     }
                     if (menuState.isExistingHighlight) {
-                        actions.add(MenuActionItem(imageVector = Icons.Default.Delete, label = "Remove", onClick = { onDelete() }, isError = true))
+                        actions.add(MenuActionItem(imageVector = Icons.Default.Delete, label = stringResource(R.string.action_remove), onClick = { onDelete() }, isError = true))
                     }
 
-                    Column(modifier = Modifier.padding(bottom = 4.dp)) {
-                        actions.chunked(3).forEach { rowActions ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                rowActions.forEach { action ->
-                                    val tint = if (action.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                                    Column(
-                                        modifier = Modifier
-                                            .width(56.dp)
-                                            .clickable { action.onClick() }
-                                            .padding(vertical = 6.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        if (action.imageVector != null) {
-                                            Icon(imageVector = action.imageVector, contentDescription = action.label, tint = tint, modifier = Modifier.size(22.dp))
-                                        } else if (action.iconRes != null) {
-                                            Icon(painter = painterResource(id = action.iconRes), contentDescription = action.label, tint = tint, modifier = Modifier.size(22.dp))
-                                        }
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(text = action.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
-                                    }
-                                }
-                                repeat(3 - rowActions.size) {
-                                    Spacer(modifier = Modifier.width(56.dp))
-                                }
-                            }
-                        }
-                    }
+                    SelectionActionGrid(actions)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun PdfNotePreview(menuState: CustomPdfMenuState) {
+    if (!menuState.note.isNullOrBlank()) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 140.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.label_note),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Note",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = menuState.note,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontStyle = FontStyle.Italic
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        HorizontalDivider()
+    }
+}
+
+@Composable
+private fun PdfCommentPreview(menuState: CustomPdfMenuState, onCopy: (String) -> Unit) {
+    Column(
+        modifier = Modifier
+            .padding(16.dp)
+            .heightIn(max = 400.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        CommentItem(author = menuState.author, text = menuState.selectedText, depth = 0)
+        menuState.annotation?.replies?.let { CommentThread(it, 1) }
+    }
+
+    HorizontalDivider()
+    TextButton(
+        onClick = {
+            val fullText = buildString {
+                append("${menuState.author ?: "Unknown"}: ${menuState.selectedText}\n")
+                fun appendReplies(replies: List<EmbeddedAnnotation>, indent: String) {
+                    for (r in replies) {
+                        append("$indent${r.author ?: "Unknown"}: ${r.contents ?: ""}\n")
+                        appendReplies(r.replies, "$indent  ")
+                    }
+                }
+                menuState.annotation?.replies?.let { appendReplies(it, "  ") }
+            }.trimEnd()
+            onCopy(fullText)
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Icon(Icons.Default.CopyAll, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.action_copy_thread))
+    }
+}
+
+@Composable
+private fun PdfSelectionStyles(
+    selectedHighlightStyle: HighlightStyle,
+    customHighlightColors: Map<PdfHighlightColor, Color> = emptyMap(),
+    onPaletteClick: (() -> Unit)? = null,
+    onColorSelected: (PdfHighlightColor, HighlightStyle) -> Unit,
+    select: (HighlightStyle) -> Unit,
+) {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier.padding(top = 8.dp, start = 10.dp, end = 10.dp)
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        HighlightStyle.entries.forEach { style ->
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 3.dp)
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(
+                        if (selectedHighlightStyle == style) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    )
+                    .border(
+                        1.dp,
+                        if (selectedHighlightStyle == style) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        RoundedCornerShape(8.dp)
+                    )
+                    .clickable {
+                        select(style)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = pdfHighlightStyleIconRes(style)),
+                    contentDescription = style.id,
+                    tint = if (selectedHighlightStyle == style) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+    Row(
+        modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp)
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PdfHighlightColor.entries.forEach { colorEnum ->
+            val displayColor = customHighlightColors[colorEnum] ?: colorEnum.color
+            Box(
+                modifier = Modifier.padding(horizontal = 4.dp).size(28.dp)
+                    .background(displayColor, CircleShape).clip(CircleShape)
+                    .clickable {
+                        Timber.tag("PdfHighlightDebug")
+                            .d("Color box clicked: $colorEnum style=$selectedHighlightStyle")
+                        savePreferredPdfHighlightStyle(context, selectedHighlightStyle)
+                        onColorSelected(colorEnum, selectedHighlightStyle)
+                    })
+        }
+        if (onPaletteClick != null) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 4.dp)
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .then(readerColorWheelBackground())
+                    .clickable { onPaletteClick() },
+                contentAlignment = Alignment.Center
+            ) {}
+        }
+    }
+
+    HorizontalDivider()
 }
 
 @Composable
@@ -648,25 +632,13 @@ fun PdfAnnotationBottomSheet(
     onTranslate: () -> Unit,
     onSearch: () -> Unit
 ) {
-    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // Keyed on the highlight: without the key, opening the sheet for a second highlight reused the
     // first one's draft, because this composable's call site is the same for every highlight.
     var noteText by remember(highlight.id) { mutableStateOf(highlight.note ?: "") }
     var comments by remember(highlight.id) { mutableStateOf(highlight.comments) }
     var selectedSection by remember(highlight.id) { mutableStateOf(PdfAnnotationSheetSection.NOTE) }
-    var commentText by remember(highlight.id) { mutableStateOf("") }
-    var replyTargetId by remember(highlight.id) { mutableStateOf<String?>(null) }
-    var editingCommentId by remember(highlight.id) { mutableStateOf<String?>(null) }
-    var commentAuthor by remember(highlight.id) {
-        mutableStateOf(
-            highlight.comments
-                .lastOrNull { it.author.isNotBlank() }
-                ?.author
-                ?: DEFAULT_SHARED_PDF_COMMENT_AUTHOR
-        )
-    }
-
+    val draft = remember(highlight.id) { PdfCommentDraft(highlight) }
     val autosave = rememberReaderNoteAutosave(highlight.id, highlight.note.orEmpty()) { text ->
         onSave(text, comments)
     }
@@ -711,58 +683,10 @@ fun PdfAnnotationBottomSheet(
                     .padding(horizontal = 24.dp)
                     .padding(bottom = 16.dp)
             ) {
-                val displayColor = highlight.displayColor(customHighlightColors)
-
-                PdfHighlightStyleRow(
-                    selectedStyle = highlight.style,
-                    onStyleSelect = {
-                        savePreferredPdfHighlightStyle(context, it)
-                        onStyleChange(it)
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                PdfAnnotationHeader(
+                    highlight, effectiveText, customHighlightColors, onPaletteClick, onColorChange, onStyleChange,
+                    onCopy, onDictionary, onTranslate, onSearch,
                 )
-
-                PdfHighlightColorRow(
-                    selectedColor = highlight.color,
-                    customHighlightColors = customHighlightColors,
-                    onColorSelect = onColorChange,
-                    onPaletteClick = onPaletteClick,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-
-                Surface(
-                    color = displayColor.copy(alpha = 0.1f),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, displayColor.copy(alpha = 0.3f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-                        Box(modifier = Modifier.width(6.dp).fillMaxHeight().background(displayColor))
-                        Text(
-                            text = "\"${highlight.text}\"",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis,
-                            color = effectiveText.copy(alpha = 0.9f),
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    PdfBottomSheetToolButton(icon = R.drawable.copy, label = stringResource(R.string.action_copy), effectiveText = effectiveText, onClick = onCopy)
-                    PdfBottomSheetToolButton(icon = R.drawable.dictionary, label = stringResource(R.string.label_dict), effectiveText = effectiveText, onClick = onDictionary)
-                    PdfBottomSheetToolButton(icon = R.drawable.translate, label = stringResource(R.string.action_translate), effectiveText = effectiveText, onClick = onTranslate)
-                    PdfBottomSheetToolButton(icon = R.drawable.search, label = stringResource(R.string.action_search), effectiveText = effectiveText, onClick = onSearch)
-                }
-
-                Spacer(Modifier.height(16.dp))
-
                 PdfAnnotationSheetTabs(
                     selectedSection = selectedSection,
                     commentCount = comments.count { it.contents.isNotBlank() },
@@ -773,78 +697,7 @@ fun PdfAnnotationBottomSheet(
                 Spacer(Modifier.height(12.dp))
 
                 if (selectedSection == PdfAnnotationSheetSection.COMMENTS) {
-                    PdfHighlightCommentsEditor(
-                        comments = comments,
-                        commentText = commentText,
-                        commentAuthor = commentAuthor,
-                        replyTargetId = replyTargetId,
-                        editingCommentId = editingCommentId,
-                        effectiveText = effectiveText,
-                        onCommentTextChange = { commentText = it },
-                        onCommentAuthorChange = { commentAuthor = it },
-                        onReply = {
-                            editingCommentId = null
-                            replyTargetId = it.id
-                            commentText = ""
-                        },
-                        onCancelReply = { replyTargetId = null },
-                        onEdit = { comment ->
-                            editingCommentId = comment.id
-                            replyTargetId = null
-                            commentText = comment.contents
-                            commentAuthor = comment.author.ifBlank { DEFAULT_SHARED_PDF_COMMENT_AUTHOR }
-                        },
-                        onCancelEdit = {
-                            editingCommentId = null
-                            commentText = ""
-                        },
-                        onDelete = { comment ->
-                            val nextComments = comments.withoutPdfCommentThread(comment.id)
-                            persistComments(nextComments)
-                            if (replyTargetId != null && (replyTargetId == comment.id || nextComments.none { it.id == replyTargetId })) {
-                                replyTargetId = null
-                            }
-                            if (editingCommentId != null && (editingCommentId == comment.id || nextComments.none { it.id == editingCommentId })) {
-                                editingCommentId = null
-                                commentText = ""
-                            }
-                        },
-                        onAddComment = {
-                            val contents = commentText.trim()
-                            if (contents.isNotBlank()) {
-                                val now = System.currentTimeMillis()
-                                val author = commentAuthor.trim().ifBlank { DEFAULT_SHARED_PDF_COMMENT_AUTHOR }
-                                val nextComments = if (editingCommentId != null) {
-                                    comments.map { comment ->
-                                        if (comment.id == editingCommentId) {
-                                            comment.copy(
-                                                identity = comment.identity.afterEdit(comment.createdAt),
-                                                author = author,
-                                                contents = contents,
-                                                modifiedAt = now
-                                            )
-                                        } else {
-                                            comment
-                                        }
-                                    }
-                                } else {
-                                    comments + SharedPdfAnnotationComment(
-                                        id = AnnotationIds.next(),
-                                        identity = AnnotationIds.create(now),
-                                        parentId = replyTargetId,
-                                        author = author,
-                                        contents = contents,
-                                        createdAt = now,
-                                        modifiedAt = now
-                                    )
-                                }
-                                persistComments(nextComments)
-                                commentText = ""
-                                replyTargetId = null
-                                editingCommentId = null
-                            }
-                        }
-                    )
+                    draft.Editor(comments, effectiveText, ::persistComments)
                 }
             }
 
@@ -873,41 +726,203 @@ fun PdfAnnotationBottomSheet(
             // Pinned outside the scrolling body, so Done is never the row the keyboard hides... and
             // hidden outright while the keyboard is open, the one thing it takes away.
             if (annotationLayout.bottomActionsVisible) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(top = 8.dp, bottom = 24.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = {
-                            // Drop the draft first: a pending commit would write the note back onto
-                            // the highlight this button just deleted.
-                            autosave.discard()
-                            onDelete()
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.action_delete))
-                    }
-                    Button(
-                        onClick = dismissWithFlush,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        )
-                    ) {
-                        Text(stringResource(R.string.action_done))
-                    }
+                PdfNoteActions(dismissWithFlush) {
+                    autosave.discard()
+                    onDelete()
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PdfAnnotationHeader(
+    highlight: PdfUserHighlight,
+    effectiveText: Color,
+    customHighlightColors: Map<PdfHighlightColor, Color> = emptyMap(),
+    onPaletteClick: (() -> Unit)? = null,
+    onColorChange: (PdfHighlightColor) -> Unit,
+    onStyleChange: (HighlightStyle) -> Unit,
+    onCopy: () -> Unit,
+    onDictionary: () -> Unit,
+    onTranslate: () -> Unit,
+    onSearch: () -> Unit
+) {
+    val context = LocalContext.current
+    val displayColor = highlight.displayColor(customHighlightColors)
+
+    PdfHighlightStyleRow(
+        selectedStyle = highlight.style,
+        onStyleSelect = {
+            savePreferredPdfHighlightStyle(context, it)
+            onStyleChange(it)
+        },
+        modifier = Modifier.fillMaxWidth()
+    )
+
+    PdfHighlightColorRow(
+        selectedColor = highlight.color,
+        customHighlightColors = customHighlightColors,
+        onColorSelect = onColorChange,
+        onPaletteClick = onPaletteClick,
+        modifier = Modifier.padding(bottom = 16.dp)
+    )
+
+    Surface(
+        color = displayColor.copy(alpha = 0.1f),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, displayColor.copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+            Box(modifier = Modifier.width(6.dp).fillMaxHeight().background(displayColor))
+            Text(
+                text = "\"${highlight.text}\"",
+                style = MaterialTheme.typography.bodyMedium.copy(fontStyle = FontStyle.Italic),
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+                color = effectiveText.copy(alpha = 0.9f),
+                modifier = Modifier.padding(16.dp)
+            )
+        }
+    }
+
+    Spacer(Modifier.height(16.dp))
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        PdfBottomSheetToolButton(icon = R.drawable.copy, label = stringResource(R.string.action_copy), effectiveText = effectiveText, onClick = onCopy)
+        PdfBottomSheetToolButton(icon = R.drawable.dictionary, label = stringResource(R.string.label_dict), effectiveText = effectiveText, onClick = onDictionary)
+        PdfBottomSheetToolButton(icon = R.drawable.translate, label = stringResource(R.string.action_translate), effectiveText = effectiveText, onClick = onTranslate)
+        PdfBottomSheetToolButton(icon = R.drawable.search, label = stringResource(R.string.action_search), effectiveText = effectiveText, onClick = onSearch)
+    }
+
+    Spacer(Modifier.height(16.dp))
+}
+
+private class PdfCommentDraft(highlight: PdfUserHighlight) {
+    private var commentText by mutableStateOf("")
+    private var replyTargetId by mutableStateOf<String?>(null)
+    private var editingCommentId by mutableStateOf<String?>(null)
+    private var commentAuthor by mutableStateOf(
+            highlight.comments
+                .lastOrNull { it.author.isNotBlank() }
+                ?.author
+                ?: DEFAULT_SHARED_PDF_COMMENT_AUTHOR
+        )
+
+    @Composable
+    fun Editor(
+        comments: List<SharedPdfAnnotationComment>,
+        effectiveText: Color,
+        persistComments: (List<SharedPdfAnnotationComment>) -> Unit,
+    ) {
+        PdfHighlightCommentsEditor(
+            comments = comments,
+            commentText = commentText,
+            commentAuthor = commentAuthor,
+            replyTargetId = replyTargetId,
+            editingCommentId = editingCommentId,
+            effectiveText = effectiveText,
+            onCommentTextChange = { commentText = it },
+            onCommentAuthorChange = { commentAuthor = it },
+            onReply = {
+                editingCommentId = null
+                replyTargetId = it.id
+                commentText = ""
+            },
+            onCancelReply = { replyTargetId = null },
+            onEdit = { comment ->
+                editingCommentId = comment.id
+                replyTargetId = null
+                commentText = comment.contents
+                commentAuthor = comment.author.ifBlank { DEFAULT_SHARED_PDF_COMMENT_AUTHOR }
+            },
+            onCancelEdit = {
+                editingCommentId = null
+                commentText = ""
+            },
+            onDelete = { comment ->
+                val nextComments = comments.withoutPdfCommentThread(comment.id)
+                persistComments(nextComments)
+                if (replyTargetId != null && (replyTargetId == comment.id || nextComments.none { it.id == replyTargetId })) {
+                    replyTargetId = null
+                }
+                if (editingCommentId != null && (editingCommentId == comment.id || nextComments.none { it.id == editingCommentId })) {
+                    editingCommentId = null
+                    commentText = ""
+                }
+            },
+            onAddComment = {
+                val contents = commentText.trim()
+                if (contents.isNotBlank()) {
+                    val now = System.currentTimeMillis()
+                    val author = commentAuthor.trim().ifBlank { DEFAULT_SHARED_PDF_COMMENT_AUTHOR }
+                    val nextComments = if (editingCommentId != null) {
+                        comments.map { comment ->
+                            if (comment.id == editingCommentId) {
+                                comment.copy(
+                                    identity = comment.identity.afterEdit(comment.createdAt),
+                                    author = author,
+                                    contents = contents,
+                                    modifiedAt = now
+                                )
+                            } else {
+                                comment
+                            }
+                        }
+                    } else {
+                        comments + SharedPdfAnnotationComment(
+                            id = AnnotationIds.next(),
+                            identity = AnnotationIds.create(now),
+                            parentId = replyTargetId,
+                            author = author,
+                            contents = contents,
+                            createdAt = now,
+                            modifiedAt = now
+                        )
+                    }
+                    persistComments(nextComments)
+                    commentText = ""
+                    replyTargetId = null
+                    editingCommentId = null
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun PdfNoteActions(dismissWithFlush: () -> Unit, delete: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .padding(top = 8.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Button(
+            onClick = delete,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer
+            )
+        ) {
+            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.action_delete))
+        }
+        Button(
+            onClick = dismissWithFlush,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Text(stringResource(R.string.action_done))
         }
     }
 }
