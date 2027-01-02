@@ -648,14 +648,7 @@ internal fun updatedSelectionForHandleDrag(
     var activeDragHandle = currentDragHandle
     if (attachedBlocks.isEmpty()) return null
 
-    val targetBlockInfo = attachedBlocks.minByOrNull { blockInfo ->
-        val coords = blockInfo.coords
-        val rect = Rect(coords.positionInWindow(), coords.size.toSize())
-        val dx = maxOf(rect.left - windowPos.x, 0f, windowPos.x - rect.right)
-        val dy = maxOf(rect.top - windowPos.y, 0f, windowPos.y - rect.bottom)
-        dx * dx + dy * dy
-    } ?: return null
-
+    val targetBlockInfo = closestSelectionBlock(attachedBlocks, windowPos) ?: return null
     val textLayout = targetBlockInfo.layout
     val coords = targetBlockInfo.coords
     val block = targetBlockInfo.block
@@ -668,8 +661,8 @@ internal fun updatedSelectionForHandleDrag(
     var newEndIdx = if (isStartHandle) selection.endBlockIndex else block.blockIndex
     var newStartOffset = if (isStartHandle) offset else selection.startOffset
     var newEndOffset = if (isStartHandle) selection.endOffset else offset
-    var newStartCfi = if (isStartHandle) block.cfi!! else selection.startBaseCfi
-    var newEndCfi = if (isStartHandle) selection.endBaseCfi else block.cfi!!
+    var newStartCfi = if (isStartHandle) (block.cfi ?: return null) else selection.startBaseCfi
+    var newEndCfi = if (isStartHandle) selection.endBaseCfi else (block.cfi ?: return null)
     var newStartPageIdx = if (isStartHandle) targetBlockInfo.pageIndex else selection.startPageIndex
     var newEndPageIdx = if (isStartHandle) selection.endPageIndex else targetBlockInfo.pageIndex
 
@@ -700,6 +693,10 @@ internal fun updatedSelectionForHandleDrag(
     }
 
     if (
+        newStartBlockAbs == selection.startBlockCharOffset &&
+        newEndBlockAbs == selection.endBlockCharOffset &&
+        newStartCfi == selection.startBaseCfi &&
+        newEndCfi == selection.endBaseCfi &&
         newStartPageIdx == selection.startPageIndex &&
         newEndPageIdx == selection.endPageIndex &&
         newStartIdx == selection.startBlockIndex &&
@@ -723,8 +720,24 @@ internal fun updatedSelectionForHandleDrag(
         endBlockCharOffset = newEndBlockAbs
     )
 
+    return tentativeSelection.withDragText(attachedBlocks, blockLayoutMap) to activeDragHandle
+}
+
+private fun closestSelectionBlock(attachedBlocks: List<AttachedSelectionBlock>, windowPos: Offset) =
+    attachedBlocks.minByOrNull { blockInfo ->
+        val coords = blockInfo.coords
+        val rect = Rect(coords.positionInWindow(), coords.size.toSize())
+        val dx = maxOf(rect.left - windowPos.x, 0f, windowPos.x - rect.right)
+        val dy = maxOf(rect.top - windowPos.y, 0f, windowPos.y - rect.bottom)
+        dx * dx + dy * dy
+    }
+
+private fun PaginatedSelection.withDragText(
+    attachedBlocks: List<AttachedSelectionBlock>,
+    blockLayoutMap: Map<String, Triple<TextLayoutResult, LayoutCoordinates, TextContentBlock>>
+): PaginatedSelection {
     val relevantBlocks = attachedBlocks
-        .filter { isBlockSelectedOnPage(it.block, it.pageIndex, tentativeSelection) }
+        .filter { isBlockSelectedOnPage(it.block, it.pageIndex, this) }
         .sortedWith(
             compareBy<AttachedSelectionBlock> { it.pageIndex }
                 .thenBy { it.block.blockIndex }
@@ -738,27 +751,27 @@ internal fun updatedSelectionForHandleDrag(
             blockCharOffset = getTextBlockCharOffset(blockInfo.block)
         )
     }.toSet()
-    val newTextPerBlock = selection.textPerBlock.toMutableMap()
+    val newTextPerBlock = textPerBlock.toMutableMap()
     newTextPerBlock.keys.removeAll { keyStr ->
         val key = parseSelectionBlockKey(keyStr)
         keyStr in attachedKeys ||
-            (key != null && !isSelectionBlockKeyInsideSelection(key, tentativeSelection))
+            (key != null && !isSelectionBlockKeyInsideSelection(key, this))
     }
 
     for (blockInfo in relevantBlocks) {
         val txt = blockInfo.block.content.text
         val blockAbs = getTextBlockCharOffset(blockInfo.block)
         val isStartBlockPart =
-            blockInfo.pageIndex == newStartPageIdx &&
-                blockInfo.block.blockIndex == newStartIdx &&
-                blockAbs == newStartBlockAbs
+            blockInfo.pageIndex == startPageIndex &&
+                blockInfo.block.blockIndex == startBlockIndex &&
+                blockAbs == startBlockCharOffset
         val isEndBlockPart =
-            blockInfo.pageIndex == newEndPageIdx &&
-                blockInfo.block.blockIndex == newEndIdx &&
-                blockAbs == newEndBlockAbs
+            blockInfo.pageIndex == endPageIndex &&
+                blockInfo.block.blockIndex == endBlockIndex &&
+                blockAbs == endBlockCharOffset
 
-        val start = if (isStartBlockPart) newStartOffset else 0
-        val end = if (isEndBlockPart) newEndOffset else txt.length
+        val start = if (isStartBlockPart) startOffset else 0
+        val end = if (isEndBlockPart) endOffset else txt.length
         val safeStart = start.coerceIn(0, txt.length)
         val safeEnd = end.coerceIn(safeStart, txt.length)
         val key = buildSelectionBlockKey(
@@ -777,25 +790,32 @@ internal fun updatedSelectionForHandleDrag(
     val newText = newTextPerBlock.entries
         .sortedWith { first, second -> compareSelectionBlockKeys(first.key, second.key) }
         .joinToString(" ") { it.value }
-        .ifEmpty { selection.text }
+        .ifEmpty { text }
 
-    val selectionWithText = tentativeSelection.copy(
+    val selectionWithText = this.copy(
         text = newText,
         textPerBlock = newTextPerBlock
     )
 
-    val sLayout = findSelectionLayout(blockLayoutMap, newStartCfi, newStartPageIdx, newStartBlockAbs)
-    val eLayout = findSelectionLayout(blockLayoutMap, newEndCfi, newEndPageIdx, newEndBlockAbs)
+    return selectionWithText.withDragBounds(blockLayoutMap, relevantBlocks)
+}
+
+private fun PaginatedSelection.withDragBounds(
+    blockLayoutMap: Map<String, Triple<TextLayoutResult, LayoutCoordinates, TextContentBlock>>,
+    relevantBlocks: List<AttachedSelectionBlock>,
+): PaginatedSelection {
+    val sLayout = findSelectionLayout(blockLayoutMap, startBaseCfi, startPageIndex, startBlockCharOffset)
+    val eLayout = findSelectionLayout(blockLayoutMap, endBaseCfi, endPageIndex, endBlockCharOffset)
     val newRect = if (sLayout != null && eLayout != null && sLayout.second.isAttached && eLayout.second.isAttached) {
         val sMaxIdx = maxOf(0, sLayout.first.layoutInput.text.length - 1)
         val eMaxIdx = maxOf(0, eLayout.first.layoutInput.text.length - 1)
         try {
-            val sRectLocal = sLayout.first.getBoundingBox(newStartOffset.coerceIn(0, sMaxIdx))
+            val sRectLocal = sLayout.first.getBoundingBox(startOffset.coerceIn(0, sMaxIdx))
             val sRectWin = Rect(
                 sLayout.second.localToWindow(sRectLocal.topLeft),
                 sLayout.second.localToWindow(sRectLocal.bottomRight)
             )
-            val eRectLocal = eLayout.first.getBoundingBox((newEndOffset - 1).coerceIn(0, eMaxIdx))
+            val eRectLocal = eLayout.first.getBoundingBox((endOffset - 1).coerceIn(0, eMaxIdx))
             val eRectWin = Rect(
                 eLayout.second.localToWindow(eRectLocal.topLeft),
                 eLayout.second.localToWindow(eRectLocal.bottomRight)
@@ -807,13 +827,13 @@ internal fun updatedSelectionForHandleDrag(
                 eRectWin.bottom
             )
         } catch (_: Exception) {
-            selectionWindowBounds(selectionWithText, relevantBlocks)
+            selectionWindowBounds(this, relevantBlocks)
         }
     } else {
-        selectionWindowBounds(selectionWithText, relevantBlocks)
+        selectionWindowBounds(this, relevantBlocks)
     }
 
-    return selectionWithText.copy(rect = newRect) to activeDragHandle
+    return copy(rect = newRect)
 }
 
 class ReactiveBlockMap(
