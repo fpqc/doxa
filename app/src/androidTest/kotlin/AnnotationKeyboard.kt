@@ -45,6 +45,8 @@ internal fun ComposeTestRule.editAnnotation(draft: String, action: String, repla
         WindowInspector.getGlobalWindowViews().first { it.hasWindowFocus() }
             .windowInsetsController?.hide(ime)
     }
-    // Window insets can clear before the sheet finishes settling back into place.
-    waitUntil(6_000) { keyboardTop() == null && onNodeWithText(action).isDisplayed() }
+    // Insets clear and the action can reappear before the draft is back in view.
+    waitUntil(6_000) {
+        keyboardTop() == null && onNodeWithText(action).isDisplayed() && onNodeWithText(draft).isDisplayed()
+    }
 }
