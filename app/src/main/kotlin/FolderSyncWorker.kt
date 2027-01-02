@@ -24,10 +24,7 @@ import android.content.Context
 import timber.log.Timber
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
-import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
 import io.github.fpqc.doxa.data.AudiobookImporter
 import io.github.fpqc.doxa.data.FolderAudioFile
@@ -54,7 +51,6 @@ import io.github.fpqc.doxa.shared.SharedFolderScannedFile
 import io.github.fpqc.doxa.shared.SharedReaderScreenState
 import io.github.fpqc.doxa.shared.reader.ReaderBookmark
 import java.io.File
-import java.util.concurrent.TimeUnit
 import android.provider.DocumentsContract
 
 /** Allow retries of a completed copy, never replace another book's backup. */
@@ -238,12 +234,6 @@ class FolderSyncWorker(
         if (folderUriString.isBlank()) return FolderSyncOutcome(success = true, completedScan = false)
         val folderUri = folderUriString.toUri()
         val folderStart = ReaderPerfLog.nowNanos()
-        var dirsScanned = 0
-        var filesSeen = 0
-        var supportedBooksSeen = 0
-        var dbFlushes = 0
-        var sidecarsImported = 0
-        var stoppedForUnlinkedFolder = false
 
         try {
             if (!isFolderStillLinked(folderConfig)) {
@@ -262,51 +252,12 @@ class FolderSyncWorker(
             val documentTree = DocumentFile.fromTreeUri(appContext, folderUri)
                 ?.takeIf { it.isDirectory }
                 ?: return FolderSyncOutcome(success = false, completedScan = false)
-            // Rows load before the sidecars so the sidecar read can skip books whose metadata the
-            // DB already holds (see LocalSyncUtils.getAllFolderMetadata).
-            val existingFolderBooks = ReaderPerfLog.measureSuspend(
-                name = "FolderSync phase load-existing-db",
-                minLogMs = 25L
-            ) {
-                recentFilesRepository.getFilesBySourceFolder(folderUriString)
-            }
+            val (existingFolderBooks, folderMetadataMap, scanResult) = loadInventory(folderConfig, metadataOnly)
             val existingItemsMap = existingFolderBooks.associateBy { it.bookId }.toMutableMap()
-
-            val folderMetadataMap = ReaderPerfLog.measureSuspend(
-                name = "FolderSync phase metadata-sidecars",
-                minLogMs = 25L,
-                details = { "metadataOnly=$metadataOnly" }
-            ) {
-                LocalSyncUtils.getAllFolderMetadata(
-                    context = appContext,
-                    sourceFolderUri = folderUri,
-                    knownLocalTimestamps = existingFolderBooks.associate {
-                        it.bookId to it.lastModifiedTimestamp
-                    },
-                ).toMutableMap()
-            }
-            ReaderPerfLog.d(
-                "FolderSync metadata-sidecars records=${folderMetadataMap.size} metadataOnly=$metadataOnly folder=$folderUriString"
-            )
-
-            val scanResult = if (metadataOnly) {
-                AndroidFolderScanResult(scanStatus = LocalFolderScanStatus.NOT_SCANNED)
-            } else {
-                ReaderPerfLog.measureSuspend(
-                    name = "FolderSync phase scan-folder",
-                    minLogMs = 25L
-                ) {
-                    scanFolderFiles(
-                        folderUri = folderUri,
-                        folderUriString = folderUriString,
-                        allowedFileTypes = allowedFileTypes
-                    )
-                }
-            }
-            dirsScanned = scanResult.dirsScanned
-            filesSeen = scanResult.filesSeen
-            supportedBooksSeen = scanResult.files.size
-            stoppedForUnlinkedFolder = scanResult.stoppedForUnlinkedFolder
+            val dirsScanned = scanResult.dirsScanned
+            val filesSeen = scanResult.filesSeen
+            val supportedBooksSeen = scanResult.files.size
+            val stoppedForUnlinkedFolder = scanResult.stoppedForUnlinkedFolder
 
             if (isStopped || stoppedForUnlinkedFolder) {
                 ReaderPerfLog.w(
@@ -324,29 +275,7 @@ class FolderSyncWorker(
                 return FolderSyncOutcome(success = false, completedScan = false)
             }
 
-            if (!metadataOnly && scanResult.audiobookFiles.isNotEmpty()) {
-                ReaderPerfLog.measureSuspend(
-                    name = "FolderSync phase audiobooks",
-                    minLogMs = 25L
-                ) {
-                    runCatching {
-                        AudiobookImporter(appContext).importNewFolderAudio(
-                            scanResult.audiobookFiles
-                        )
-                    }.onSuccess { results ->
-                        val imported = results.count { it.isSuccess }
-                        if (imported > 0) {
-                            ReaderPerfLog.i(
-                                "FolderSync audiobooks imported=$imported folder=$folderUriString"
-                            )
-                        }
-                    }.onFailure { error ->
-                        // Audio is an auxiliary library: a bad file must never
-                        // fail the reader-book sync for the same folder.
-                        Timber.tag("FolderSync").w(error, "Audiobook import from folder failed")
-                    }
-                }
-            }
+            if (!metadataOnly) importFolderAudio(scanResult, folderUriString)
 
             val nowMillis = System.currentTimeMillis()
             val folder = SyncedFolder(
@@ -370,97 +299,25 @@ class FolderSyncWorker(
                 scanStatus = scanResult.scanStatus
             )
 
-            if (syncResult.idMigrations.isNotEmpty()) {
-                val migration = ReaderPerfLog.measureSuspend(
-                    name = "FolderSync phase migration-sidecars",
-                    minLogMs = 25L
-                ) {
-                    LocalSyncUtils.readMigrationSidecars(
-                        appContext, folderUri, null,
-                        syncResult.idMigrations.keys + syncResult.idMigrations.values,
-                    )
-                }
-                folderMetadataMap.putAll(migration.metadata)
-                val preloadedSidecars = migration.annotations
-                val migrationsSucceeded = syncResult.idMigrations.all { (oldId, newId) ->
-                    Timber.tag("FolderSync").i("Migrating folder book ID via shared engine $oldId -> $newId")
-                    migrateFolderBookId(
-                        folderUriString = folderUriString,
-                        oldId = oldId,
-                        newId = newId,
-                        folderMetadataMap = folderMetadataMap,
-                        preloadedSidecars = preloadedSidecars,
-                        existingItemsMap = existingItemsMap,
-                    )
-                }
-                if (!migrationsSucceeded) {
-                    ReaderPerfLog.w(
-                        "FolderSync folder aborted: sidecar migration could not be committed folder=$folderUriString"
-                    )
-                    return FolderSyncOutcome(success = false, completedScan = false)
-                }
+            if (!migrateRows(syncResult, folderUriString, folderMetadataMap, existingItemsMap)) {
+                ReaderPerfLog.w(
+                    "FolderSync folder aborted: sidecar migration could not be committed folder=$folderUriString"
+                )
+                return FolderSyncOutcome(success = false, completedScan = false)
             }
-
             if (!isFolderStillLinked(folderConfig)) {
                 ReaderPerfLog.w("FolderSync folder abort: folder unlinked before DB write folder=$folderUriString")
-                stoppedForUnlinkedFolder = true
                 return FolderSyncOutcome(success = true, completedScan = false)
             }
 
-            val scannedFilesById = scanResult.files.associateBy { it.stableBookId }
-            val syncedItems = syncResult.state.rawLibraryBooks.map { book ->
-                val existing = existingItemsMap[book.id]
-                val metadata = appliedMetadataFor(
-                    book = book,
-                    existing = existing,
-                    metadata = folderMetadataMap[book.id]
-                )
-                book.toFolderSyncRecentFileItem(
-                    existing = existing,
-                    appliedMetadata = metadata,
-                    scannedFile = scannedFilesById[book.id],
-                    nowMillis = nowMillis
-                )
-            }
-            val changedItems = syncedItems.filter { item -> existingItemsMap[item.bookId] != item }
-
-            changedItems
-                .filter { item ->
-                    val previous = existingItemsMap[item.bookId]
-                    previous != null && folderFileContentChanged(previous, item)
-                }
-                .forEach { item ->
-                    Timber.tag("FolderSync").i("File content changed for ${item.displayName}; refreshing extracted metadata.")
-                    recentFilesRepository.clearLocalCachesForBook(item.bookId)
-                }
-
-            if (changedItems.isNotEmpty()) {
-                recentFilesRepository.addRecentFiles(changedItems)
-                dbFlushes++
-            }
-
-            if (!metadataOnly && syncResult.removedBookIds.isNotEmpty()) {
-                Timber.tag("FolderSync").i("Cleaning up ${syncResult.removedBookIds.size} missing folder books.")
-                recentFilesRepository.retireFolderBooks(
-                    folderUriString, syncResult.removedBookIds.mapNotNull { existingItemsMap[it] },
-                )
-            }
-
-            val booksForAnnotationSync = if (metadataOnly) {
-                syncedItems
-            } else {
-                ReaderPerfLog.measureSuspend(
-                    name = "FolderSync phase load-post-scan-db",
-                    minLogMs = 25L
-                ) {
-                    recentFilesRepository.getFilesBySourceFolder(folderUriString)
-                }
-            }
+            val (booksForAnnotationSync, dbFlushes) = writeFolderRows(
+                folderUriString, syncResult, scanResult, existingItemsMap, folderMetadataMap, nowMillis, metadataOnly,
+            )
             // Clean stale Syncthing/app conflict copies even for books that are not saved again.
             // Without this sweep a conflict file can stay in the folder indefinitely, and its
             // stale payload is merged back on every scan.
             LocalSyncUtils.reconcileSidecarConflicts(appContext, folderUri)
-            sidecarsImported += importAnnotationSidecarsForBooks(
+            val sidecarsImported = importAnnotationSidecarsForBooks(
                 folderUri = folderUri,
                 folderUriString = folderUriString,
                 books = booksForAnnotationSync,
@@ -477,42 +334,190 @@ class FolderSyncWorker(
                     "dbFlushes=$dbFlushes sidecarsImported=$sidecarsImported " +
                     "unlinkedAbort=$stoppedForUnlinkedFolder folder=$folderUriString"
             )
-
-            if (!isStopped && !stoppedForUnlinkedFolder && !metadataOnly) {
-                if (recentFilesRepository.hasFolderBooksNeedingTextMetadata(folderUriString)) {
-                    ReaderPerfLog.i("FolderSync enqueue metadata extraction folder=$folderUriString")
-                    val metaRequest = OneTimeWorkRequestBuilder<MetadataExtractionWorker>()
-                        .setInputData(
-                            androidx.work.Data.Builder()
-                                .putString(MetadataExtractionWorker.KEY_SOURCE_FOLDER_URI, folderUriString)
-                                .build()
-                        )
-                        .setBackoffCriteria(
-                            BackoffPolicy.EXPONENTIAL,
-                            METADATA_EXTRACTION_RETRY_BACKOFF_SECONDS,
-                            TimeUnit.SECONDS
-                        )
-                        .build()
-                    SafeWorkManager.enqueueUniqueWork(
-                        appContext,
-                        MetadataExtractionWorker.WORK_NAME,
-                        ExistingWorkPolicy.APPEND_OR_REPLACE,
-                        metaRequest
-                    )
-                } else {
-                    ReaderPerfLog.d("FolderSync metadata extraction skipped: no pending books folder=$folderUriString")
-                }
+            if (!isStopped && !metadataOnly && recentFilesRepository.hasFolderBooksNeedingTextMetadata(folderUriString)) {
+                MetadataExtractionWorker.enqueueNextBatch(appContext, folderUriString)
             }
-
             return FolderSyncOutcome(
                 success = true,
                 completedScan = !metadataOnly && scanResult.scanStatus == LocalFolderScanStatus.COMPLETE
             )
 
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.tag("FolderSync").e(e, "Error during folder sync worker execution.")
             return FolderSyncOutcome(success = false, completedScan = false)
         }
+    }
+
+    private suspend fun importFolderAudio(scanResult: AndroidFolderScanResult, folderUriString: String) {
+        if (scanResult.audiobookFiles.isEmpty()) return
+        ReaderPerfLog.measureSuspend(
+            name = "FolderSync phase audiobooks",
+            minLogMs = 25L
+        ) {
+            runCatching {
+                AudiobookImporter(appContext).importNewFolderAudio(
+                    scanResult.audiobookFiles
+                )
+            }.onSuccess { results ->
+                val imported = results.count { it.isSuccess }
+                if (imported > 0) {
+                    ReaderPerfLog.i(
+                        "FolderSync audiobooks imported=$imported folder=$folderUriString"
+                    )
+                }
+            }.onFailure { error ->
+                if (error is kotlin.coroutines.cancellation.CancellationException) throw error
+                // Audio is an auxiliary library: a bad file must never
+                // fail the reader-book sync for the same folder.
+                Timber.tag("FolderSync").w(error, "Audiobook import from folder failed")
+            }
+        }
+    }
+
+    private suspend fun migrateRows(
+        syncResult: io.github.fpqc.doxa.shared.LocalFolderSyncResult,
+        folderUriString: String,
+        folderMetadataMap: MutableMap<String, FolderBookMetadata>,
+        existingItemsMap: MutableMap<String, RecentFileItem>,
+    ): Boolean {
+        if (syncResult.idMigrations.isEmpty()) return true
+        val folderUri = folderUriString.toUri()
+        val migration = ReaderPerfLog.measureSuspend(
+            name = "FolderSync phase migration-sidecars",
+            minLogMs = 25L
+        ) {
+            LocalSyncUtils.readMigrationSidecars(
+                appContext, folderUri, null,
+                syncResult.idMigrations.keys + syncResult.idMigrations.values,
+            )
+        }
+        folderMetadataMap.putAll(migration.metadata)
+        val preloadedSidecars = migration.annotations
+        return syncResult.idMigrations.all { (oldId, newId) ->
+            Timber.tag("FolderSync").i("Migrating folder book ID via shared engine $oldId -> $newId")
+            migrateFolderBookId(
+                folderUriString = folderUriString,
+                oldId = oldId,
+                newId = newId,
+                folderMetadataMap = folderMetadataMap,
+                preloadedSidecars = preloadedSidecars,
+                existingItemsMap = existingItemsMap,
+            )
+        }
+    }
+
+    private suspend fun writeFolderRows(
+        folderUriString: String,
+        syncResult: io.github.fpqc.doxa.shared.LocalFolderSyncResult,
+        scanResult: AndroidFolderScanResult,
+        existingItemsMap: Map<String, RecentFileItem>,
+        folderMetadataMap: Map<String, FolderBookMetadata>,
+        nowMillis: Long,
+        metadataOnly: Boolean,
+    ): Pair<List<RecentFileItem>, Int> {
+        val scannedFilesById = scanResult.files.associateBy { it.stableBookId }
+        val syncedItems = syncResult.state.rawLibraryBooks.map { book ->
+            val existing = existingItemsMap[book.id]
+            val metadata = appliedMetadataFor(
+                book = book,
+                existing = existing,
+                metadata = folderMetadataMap[book.id]
+            )
+            book.toFolderSyncRecentFileItem(
+                existing = existing,
+                appliedMetadata = metadata,
+                scannedFile = scannedFilesById[book.id],
+                nowMillis = nowMillis
+            )
+        }
+        val changedItems = syncedItems.filter { item -> existingItemsMap[item.bookId] != item }
+
+        changedItems
+            .filter { item ->
+                val previous = existingItemsMap[item.bookId]
+                previous != null && folderFileContentChanged(previous, item)
+            }
+            .forEach { item ->
+                Timber.tag("FolderSync").i("File content changed for ${item.displayName}; refreshing extracted metadata.")
+                recentFilesRepository.clearLocalCachesForBook(item.bookId)
+            }
+
+        if (changedItems.isNotEmpty()) {
+            recentFilesRepository.addRecentFiles(changedItems)
+        }
+
+        if (!metadataOnly && syncResult.removedBookIds.isNotEmpty()) {
+            Timber.tag("FolderSync").i("Cleaning up ${syncResult.removedBookIds.size} missing folder books.")
+            recentFilesRepository.retireFolderBooks(
+                folderUriString, syncResult.removedBookIds.mapNotNull { existingItemsMap[it] },
+            )
+        }
+
+        val booksForAnnotationSync = if (metadataOnly) {
+            syncedItems
+        } else {
+            ReaderPerfLog.measureSuspend(
+                name = "FolderSync phase load-post-scan-db",
+                minLogMs = 25L
+            ) {
+                recentFilesRepository.getFilesBySourceFolder(folderUriString)
+            }
+        }
+        return booksForAnnotationSync to if (changedItems.isEmpty()) 0 else 1
+    }
+
+    private data class FolderInventory(
+        val books: List<RecentFileItem>,
+        val metadata: MutableMap<String, FolderBookMetadata>,
+        val scan: AndroidFolderScanResult,
+    )
+
+    private suspend fun loadInventory(folder: SyncedFolder, metadataOnly: Boolean): FolderInventory {
+        val folderUriString = folder.uriString
+        val folderUri = folderUriString.toUri()
+        val allowedFileTypes = folder.allowedFileTypes
+        // Rows load before the sidecars so the sidecar read can skip books whose metadata the
+        // DB already holds (see LocalSyncUtils.getAllFolderMetadata).
+        val existingFolderBooks = ReaderPerfLog.measureSuspend(
+            name = "FolderSync phase load-existing-db",
+            minLogMs = 25L
+        ) {
+            recentFilesRepository.getFilesBySourceFolder(folderUriString)
+        }
+        val folderMetadataMap = ReaderPerfLog.measureSuspend(
+            name = "FolderSync phase metadata-sidecars",
+            minLogMs = 25L,
+            details = { "metadataOnly=$metadataOnly" }
+        ) {
+            LocalSyncUtils.getAllFolderMetadata(
+                context = appContext,
+                sourceFolderUri = folderUri,
+                knownLocalTimestamps = existingFolderBooks.associate {
+                    it.bookId to it.lastModifiedTimestamp
+                },
+            ).toMutableMap()
+        }
+        ReaderPerfLog.d(
+            "FolderSync metadata-sidecars records=${folderMetadataMap.size} metadataOnly=$metadataOnly folder=$folderUriString"
+        )
+
+        val scanResult = if (metadataOnly) {
+            AndroidFolderScanResult(scanStatus = LocalFolderScanStatus.NOT_SCANNED)
+        } else {
+            ReaderPerfLog.measureSuspend(
+                name = "FolderSync phase scan-folder",
+                minLogMs = 25L
+            ) {
+                scanFolderFiles(
+                    folderUri = folderUri,
+                    folderUriString = folderUriString,
+                    allowedFileTypes = allowedFileTypes
+                )
+            }
+        }
+        return FolderInventory(existingFolderBooks, folderMetadataMap, scanResult)
     }
 
     private suspend fun importAnnotationSidecarsForBooks(
