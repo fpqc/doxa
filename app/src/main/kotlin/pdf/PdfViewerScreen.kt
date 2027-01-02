@@ -6185,14 +6185,9 @@ private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.PdfAnnota
 @androidx.compose.runtime.NonSkippableComposable
 private fun androidx.compose.foundation.layout.BoxScope.AnnotationToolSettings(surfaceState: PdfViewerSurfaceState, boxMaxHeightFloat: Float) {
     val selectedTool = surfaceState.selectedTool.value
-    val statusBarHeightDp = surfaceState.statusBarHeightDp.value
-    val dockHeightPx = surfaceState.dockHeightPx.value
     val isHighlighterSnapEnabled = surfaceState.isHighlighterSnapEnabled
     val isCurrentToolHighlighter = surfaceState.isCurrentToolHighlighter
     var showToolSettings by surfaceState.showToolSettings
-    var systemUiMode by surfaceState.systemUiMode
-    val dockLocation by surfaceState.annotationDock.location
-    val dockOffset by surfaceState.annotationDock.offset
     val highlighterPalette = surfaceState.highlighterPalette
     val penPalette = surfaceState.penPalette
     val activeToolThickness = surfaceState.activeToolThickness
@@ -6202,99 +6197,11 @@ private fun androidx.compose.foundation.layout.BoxScope.AnnotationToolSettings(s
     val highlighterColor = surfaceState.highlighterColor
     val highlighterRoundColor = surfaceState.highlighterRoundColor
     val annotationSettingsRepo = surfaceState.annotationSettingsRepo
-    val isDockDragging by surfaceState.annotationDock.dragging
-    val density = LocalDensity.current
-    val annotationGlide = surfaceState.annotationDock.glide
-    val annotationWheelHeightPx = with(density) { SharedPdfSideWheelHeight.toPx() }
-    val annotationStatusTopPx = with(density) {
-        if (systemUiMode == SystemUiMode.DEFAULT) statusBarHeightDp.toPx() else 0f
-    }
-    val popupPlacementConfig =
-        remember(density, dockLocation, dockOffset, boxMaxHeightFloat, dockHeightPx, isDockDragging) {
-            val margin = 16.dp
-            val isSideDocked = isSharedPdfAnnotationDockSide(dockLocation) && !isDockDragging
-            if (isSideDocked) {
-                // Side wheels pin to the top edge; live pads beside the
-                // wheel are computed below so the popup rides the wheel.
-                Triple(
-                    if (dockLocation == DockLocation.LEFT) Alignment.TopStart else Alignment.TopEnd,
-                    0.dp,
-                    0.dp,
-                )
-            } else {
-                val dockTopY = when (dockLocation) {
-                    DockLocation.TOP -> 0f
-                    DockLocation.BOTTOM -> boxMaxHeightFloat - dockHeightPx
-                    DockLocation.LEFT, DockLocation.RIGHT -> dockOffset.y
-                    DockLocation.FLOATING -> dockOffset.y
-                }
-
-                val dockBottomY = dockTopY + dockHeightPx
-                val dockCenterY = dockTopY + (dockHeightPx / 2f)
-                val isDockInBottomHalf = dockCenterY > (boxMaxHeightFloat / 2f)
-
-                if (isDockInBottomHalf) {
-                    val distFromBottom = boxMaxHeightFloat - dockTopY
-                    val paddingBottom = with(density) { distFromBottom.toDp() } + margin
-                    Triple(Alignment.BottomCenter, 0.dp, paddingBottom.coerceAtLeast(0.dp))
-                } else {
-                    val paddingTop = with(density) { dockBottomY.toDp() } + margin
-                    Triple(Alignment.TopCenter, paddingTop.coerceAtLeast(0.dp), 0.dp)
-                }
-            }
-        }
-
-    val (popupAlign, popupTopPad, popupBottomPad) = popupPlacementConfig
-    val isAnnotationSideDocked = isSharedPdfAnnotationDockSide(dockLocation) && !isDockDragging
-    // Live wheel geometry so the tool-settings popup rides beside the
-    // wheel (top- or bottom-anchored to stay on screen).
-    val annotationWheelYpx = (dockOffset.y + annotationGlide.value.y).coerceIn(
-        annotationStatusTopPx,
-        (boxMaxHeightFloat - annotationWheelHeightPx).coerceAtLeast(annotationStatusTopPx),
-    )
-    val annotationWheelInBottomHalf =
-        annotationWheelYpx + annotationWheelHeightPx / 2f > boxMaxHeightFloat / 2f
-    val popupSidePad = if (isAnnotationSideDocked) SharedPdfSideWheelWidth + 16.dp else 0.dp
-    // Popup pads are clamped in the shared policy: the wheel is a fixed
-    // 192dp tall, so when it outlives the box (IME open, split screen)
-    // "space below the wheel" goes negative and padding throws.
-    val popupSideTopPad = if (isAnnotationSideDocked && !annotationWheelInBottomHalf) {
-        with(density) {
-            sharedPdfSideWheelPopupSidePadPx(
-                wheelYPx = annotationWheelYpx,
-                wheelHeightPx = annotationWheelHeightPx,
-                boxHeightPx = boxMaxHeightFloat,
-                wheelInBottomHalf = false,
-            ).toDp()
-        }
-    } else {
-        0.dp
-    }
-    val popupSideBottomPad = if (isAnnotationSideDocked && annotationWheelInBottomHalf) {
-        with(density) {
-            sharedPdfSideWheelPopupSidePadPx(
-                wheelYPx = annotationWheelYpx,
-                wheelHeightPx = annotationWheelHeightPx,
-                boxHeightPx = boxMaxHeightFloat,
-                wheelInBottomHalf = true,
-            ).toDp()
-        }
-    } else {
-        0.dp
-    }
     AnimatedVisibility(
         visible = showToolSettings,
         enter = fadeIn(),
         exit = fadeOut(),
-        modifier = Modifier
-            .align(popupAlign)
-            .padding(
-                top = popupTopPad + popupSideTopPad,
-                bottom = popupBottomPad + popupSideBottomPad,
-                start = if (isAnnotationSideDocked && dockLocation == DockLocation.LEFT) popupSidePad else 0.dp,
-                end = if (isAnnotationSideDocked && dockLocation == DockLocation.RIGHT) popupSidePad else 0.dp,
-            )
-            .testTag("ToolSettingsPopup")
+        modifier = annotationPopupModifier(surfaceState, boxMaxHeightFloat).testTag("ToolSettingsPopup")
     ) {
         val currentPalette =
             if (isCurrentToolHighlighter) highlighterPalette else penPalette
@@ -6331,6 +6238,59 @@ private fun androidx.compose.foundation.layout.BoxScope.AnnotationToolSettings(s
             isHighlighterSnapEnabled = isHighlighterSnapEnabled,
             onSnapToggle = { annotationSettingsRepo.updateHighlighterSnap(it) }
         )
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.annotationPopupModifier(
+    surfaceState: PdfViewerSurfaceState,
+    boxMaxHeightFloat: Float,
+): Modifier {
+    val dockLocation by surfaceState.annotationDock.location
+    val dockOffset by surfaceState.annotationDock.offset
+    val isDockDragging by surfaceState.annotationDock.dragging
+    val density = LocalDensity.current
+    if (!isDockDragging && isSharedPdfAnnotationDockSide(dockLocation)) {
+        val mode by surfaceState.systemUiMode
+        val top = with(density) {
+            if (mode == SystemUiMode.DEFAULT) surfaceState.statusBarHeightDp.value.toPx() else 0f
+        }
+        val wheelHeight = with(density) { SharedPdfSideWheelHeight.toPx() }
+        val wheelY = (dockOffset.y + surfaceState.annotationDock.glide.value.y)
+            .coerceIn(top, (boxMaxHeightFloat - wheelHeight).coerceAtLeast(top))
+        val bottom = wheelY + wheelHeight / 2f > boxMaxHeightFloat / 2f
+        val left = dockLocation == DockLocation.LEFT
+        // The wheel may be taller than the available space in split screen.
+        val pad = with(density) {
+            sharedPdfSideWheelPopupSidePadPx(wheelY, wheelHeight, boxMaxHeightFloat, bottom).toDp()
+        }
+        val anchor = when {
+            bottom && left -> Alignment.BottomStart
+            bottom -> Alignment.BottomEnd
+            left -> Alignment.TopStart
+            else -> Alignment.TopEnd
+        }
+        val inset = SharedPdfSideWheelWidth + 16.dp
+        return Modifier.align(anchor).padding(
+            top = if (bottom) 0.dp else pad,
+            bottom = if (bottom) pad else 0.dp,
+            start = if (left) inset else 0.dp,
+            end = if (left) 0.dp else inset,
+        )
+    }
+
+    val height = surfaceState.dockHeightPx.value
+    val y = when (dockLocation) {
+        DockLocation.TOP -> 0f
+        DockLocation.BOTTOM -> boxMaxHeightFloat - height
+        else -> dockOffset.y
+    }
+    return if (y + height / 2f > boxMaxHeightFloat / 2f) {
+        val pad = with(density) { (boxMaxHeightFloat - y).toDp() } + 16.dp
+        Modifier.align(Alignment.BottomCenter).padding(bottom = pad.coerceAtLeast(0.dp))
+    } else {
+        val pad = with(density) { (y + height).toDp() } + 16.dp
+        Modifier.align(Alignment.TopCenter).padding(top = pad.coerceAtLeast(0.dp))
     }
 }
 
