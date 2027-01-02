@@ -108,20 +108,7 @@ import kotlinx.coroutines.delay
 val SharedEpubSliderMarkerHeight = 48.dp
 val SharedEpubSliderRowHeight = 60.dp
 
-/**
- * EPUB page scrubber: prev/next steppers around a minimal slider, plus the
- * step-position callback that drives the host's "Page X of Y" bubble.
- *
- * Public and settings-free because Android's `EpubReaderPageSlider` delegates here. It takes the
- * two spread inputs as plain values ([isTwoPageSpread] and the three chrome colours) rather than a
- * `ReaderSettings`, so the Android benchmark — which keeps its reader settings as flat
- * `SharedPreferences` and computes its chrome separately — does not have to fabricate a
- * `ReaderSettings` just to render a slider. The spread arithmetic is [ReaderSpreadMath], the same
- * source `ReaderSpreadLayout` delegates to.
- *
- * [pageIndex] and the two callbacks are 0-based *book page* indices; the widget converts to and
- * from slider steps internally.
- */
+/** Converts zero-based book page indices to slider steps for both single pages and spreads. */
 @Composable
 fun SharedMobileEpubSlider(
     pageIndex: Int,
@@ -144,13 +131,11 @@ fun SharedMobileEpubSlider(
     overview: Boolean = false,
     previewIntervalMillis: Int = 200,
 ) {
-    val sliderStepCount = ReaderSpreadMath.sliderStepCount(pageCount, isTwoPageSpread)
-    val lastSliderPosition = (sliderStepCount - 1).coerceAtLeast(0)
+    val lastSliderPosition = (ReaderSpreadMath.sliderStepCount(pageCount, isTwoPageSpread) - 1).coerceAtLeast(0)
     // Keep a live gesture independent of page updates from an interrupted jump.
-    var scrubValue by remember(pageCount, isTwoPageSpread) { mutableStateOf<Float?>(null) }
-    val sliderValue = scrubValue ?: (ReaderSpreadMath.sliderPositionForPage(pageIndex, pageCount, isTwoPageSpread) - 1)
-        .coerceIn(0, lastSliderPosition).toFloat()
+    val scrub = remember(pageCount, isTwoPageSpread) { mutableStateOf<Float?>(null) }
     fun sliderStep(page: Int) = ReaderSpreadMath.sliderPositionForPage(page, pageCount, isTwoPageSpread) - 1
+    val sliderValue = scrub.value ?: sliderStep(pageIndex).coerceIn(0, lastSliderPosition).toFloat()
     val returnStep = returnPage?.takeIf { progress == null }?.let(::sliderStep)
     val previewStep = returnStep?.takeUnless { it == sliderValue.roundToInt() }
     val bookmarks = remember(bookmarkPages, pageCount, isTwoPageSpread, progress != null) {
@@ -200,103 +185,173 @@ fun SharedMobileEpubSlider(
                 val centers = remember(fractions, trackPx, ribbonPx, previewPx, previewStep, steps) {
                     spacedMarkerCenters(fractions, trackPx, steps.map { if (it == previewStep) previewPx else ribbonPx })
                 }
-                ReaderMinimalSlider(
-                    pageSlider = true,
-                    // 42 px at 360 dpi. The pressed thumb and touch row remain 24 and 48 dp.
-                    pageThumbDiameter = if (overview) 18.67.dp else 16.dp,
-                    progress = progress,
-                    value = sliderValue.coerceIn(0f, lastSliderPosition.coerceAtLeast(1).toFloat()),
-                    onValueChange = {
-                        scrubValue = it
-                        onScrubPositionChange(
-                            ReaderSpreadMath.pageNumberForSliderPosition(
-                                it.roundToInt().coerceIn(0, lastSliderPosition) + 1,
-                                pageCount,
-                                isTwoPageSpread
-                            ) - 1
-                        )
-                    },
-                    useTouchSlop = useTouchSlop,
-                    previewIntervalMillis = previewIntervalMillis,
-                    onValueChangeFinished = {
-                        val released = scrubValue
-                        scrubValue = null
-                        onScrubPositionChange(null)
-                        if (released != null) onPageSelected(
-                            ReaderSpreadMath.pageNumberForSliderPosition(
-                                released.roundToInt().coerceIn(0, lastSliderPosition) + 1,
-                                pageCount,
-                                isTwoPageSpread
-                            ) - 1
-                        )
-                    },
-                    valueRange = 0f..lastSliderPosition.coerceAtLeast(1).toFloat(),
-                    enabled = sliderStepCount > 1,
-                    activeColor = activeColor,
-                    inactiveColor = if (progress == null) inactiveColor else contentColor.copy(alpha = 0.32f),
-                    thumbColor = activeColor,
-                    pipOutline = MaterialTheme.colorScheme.surface,
-                    dotFractions = fractions,
-                    modifier = Modifier.absoluteOffset(y = headroom / 2).width(trackWidth)
-                        .height(48.dp),
+                ScrubTrack(
+                    pageCount, isTwoPageSpread, activeColor, inactiveColor, contentColor,
+                    onPageSelected, progress, onScrubPositionChange, useTouchSlop, overview,
+                    previewIntervalMillis, sliderValue, lastSliderPosition, fractions, trackWidth,
+                    scrub, headroom,
                 )
-                // A preview and a bookmark split overlapping targets equally, just like two
-                // ribbons. Keep their original floating-point centers until the final rounding.
-                fun boundary(i: Int) = ((centers[i] + centers[i + 1] + targetPx) / 2f).roundToInt()
-                steps.forEachIndexed { index, step ->
-                    val isReturn = step == previewStep
-                    val page = (if (isReturn) returnPage else bookmarks[step]) ?: return@forEachIndexed
-                    val label = if (isReturn) readerString("return_to_page", "Return to page %1\$d", page + 1)
-                        else readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1)
-                    Box(
-                        Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = with(density) { centers[index].toDp() })
-                            .size(target, headroom),
-                        contentAlignment = Alignment.BottomCenter,
-                    ) {
-                        if (isReturn && returnImage != null && aspect != null) {
-                            val height = minOf(40.dp, 44.dp / aspect)
-                            Image(returnImage, null, Modifier.size(previewWidth, height + 8.dp)
-                                .returnPageFrame(activeColor).padding(2.dp, 2.dp, 2.dp, 6.dp))
-                        } else if (isReturn) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(32.dp), tint = activeColor)
-                        } else {
-                            QuickBookmarkRibbon(activeColor)
-                        }
-                    }
-                    val x = centers[index]
-                    val left = if (index > 0) boundary(index - 1) else 0
-                    val right = if (index < steps.lastIndex) boundary(index) else trackPx + targetPx
-                    val start = maxOf(x.toInt(), left)
-                    val end = minOf(x.toInt() + targetPx, right)
-                    Box(Modifier.align(AbsoluteAlignment.TopLeft)
-                        .absoluteOffset(x = with(density) { start.toDp() })
-                        .size(with(density) { (end - start).toDp() }, headroom)
-                        .semantics { contentDescription = label }
-                        .clickable { onBookmarkSelected(page) })
-                }
+                PageMarkers(
+                    activeColor, returnPage, returnImage, onBookmarkSelected, target, trackPx,
+                    targetPx, headroom, steps, centers, previewStep, bookmarks, aspect, previewWidth,
+                )
             }
-            if (showBookPageCount) {
-                val bookPage = ReaderSpreadMath.pageNumberForSliderPosition(
-                    sliderValue.roundToInt().coerceIn(0, lastSliderPosition) + 1,
+            SliderPageCount(
+                pageCount, isTwoPageSpread, contentColor, showBookPageCount, progress, overview,
+                sliderValue, lastSliderPosition, headroom,
+            )
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.PageMarkers(
+    activeColor: Color,
+    returnPage: Int?,
+    returnImage: ImageBitmap?,
+    onBookmarkSelected: (Int) -> Unit,
+    target: androidx.compose.ui.unit.Dp,
+    trackPx: Int,
+    targetPx: Int,
+    headroom: androidx.compose.ui.unit.Dp,
+    steps: List<Int>,
+    centers: List<Float>,
+    previewStep: Int?,
+    bookmarks: Map<Int, Int>,
+    aspect: Float?,
+    previewWidth: androidx.compose.ui.unit.Dp,
+) {
+    val density = LocalDensity.current
+    // A preview and a bookmark split overlapping targets equally, just like two
+    // ribbons. Keep their original floating-point centers until the final rounding.
+    fun boundary(i: Int) = ((centers[i] + centers[i + 1] + targetPx) / 2f).roundToInt()
+    steps.forEachIndexed { index, step ->
+        val isReturn = step == previewStep
+        val page = (if (isReturn) returnPage else bookmarks[step]) ?: return@forEachIndexed
+        val label = if (isReturn) readerString("return_to_page", "Return to page %1\$d", page + 1)
+            else readerString("content_desc_bookmark", "Bookmark") + " " + (page + 1)
+        Box(
+            Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset(x = with(density) { centers[index].toDp() })
+                .size(target, headroom),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            if (isReturn && returnImage != null && aspect != null) {
+                val height = minOf(40.dp, 44.dp / aspect)
+                Image(returnImage, null, Modifier.size(previewWidth, height + 8.dp)
+                    .returnPageFrame(activeColor).padding(2.dp, 2.dp, 2.dp, 6.dp))
+            } else if (isReturn) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(32.dp), tint = activeColor)
+            } else {
+                QuickBookmarkRibbon(activeColor)
+            }
+        }
+        val x = centers[index]
+        val left = if (index > 0) boundary(index - 1) else 0
+        val right = if (index < steps.lastIndex) boundary(index) else trackPx + targetPx
+        val start = maxOf(x.toInt(), left)
+        val end = minOf(x.toInt() + targetPx, right)
+        Box(Modifier.align(AbsoluteAlignment.TopLeft)
+            .absoluteOffset(x = with(density) { start.toDp() })
+            .size(with(density) { (end - start).toDp() }, headroom)
+            .semantics { contentDescription = label }
+            .clickable { onBookmarkSelected(page) })
+    }
+}
+
+@Composable
+private fun ScrubTrack(
+    pageCount: Int,
+    isTwoPageSpread: Boolean,
+    activeColor: Color,
+    inactiveColor: Color,
+    contentColor: Color,
+    onPageSelected: (Int) -> Unit,
+    progress: (() -> Float)?,
+    onScrubPositionChange: (Int?) -> Unit,
+    useTouchSlop: Boolean,
+    overview: Boolean,
+    previewIntervalMillis: Int,
+    sliderValue: Float,
+    lastSliderPosition: Int,
+    fractions: List<Float>,
+    trackWidth: androidx.compose.ui.unit.Dp,
+    scrub: androidx.compose.runtime.MutableState<Float?>,
+    headroom: androidx.compose.ui.unit.Dp,
+) {
+    ReaderMinimalSlider(
+        pageSlider = true,
+        // 42 px at 360 dpi. The pressed thumb and touch row remain 24 and 48 dp.
+        pageThumbDiameter = if (overview) 18.67.dp else 16.dp,
+        progress = progress,
+        value = sliderValue.coerceIn(0f, lastSliderPosition.coerceAtLeast(1).toFloat()),
+        onValueChange = {
+            scrub.value = it
+            onScrubPositionChange(
+                ReaderSpreadMath.pageNumberForSliderPosition(
+                    it.roundToInt().coerceIn(0, lastSliderPosition) + 1,
                     pageCount,
-                    isTwoPageSpread,
+                    isTwoPageSpread
+                ) - 1
+            )
+        },
+        useTouchSlop = useTouchSlop,
+        previewIntervalMillis = previewIntervalMillis,
+        onValueChangeFinished = {
+            val released = scrub.value
+            scrub.value = null
+            onScrubPositionChange(null)
+            if (released != null) onPageSelected(
+                ReaderSpreadMath.pageNumberForSliderPosition(
+                    released.roundToInt().coerceIn(0, lastSliderPosition) + 1,
+                    pageCount,
+                    isTwoPageSpread
+                ) - 1
+            )
+        },
+        valueRange = 0f..lastSliderPosition.coerceAtLeast(1).toFloat(),
+        enabled = lastSliderPosition > 0,
+        activeColor = activeColor,
+        inactiveColor = if (progress == null) inactiveColor else contentColor.copy(alpha = 0.32f),
+        thumbColor = activeColor,
+        pipOutline = MaterialTheme.colorScheme.surface,
+        dotFractions = fractions,
+        modifier = Modifier.absoluteOffset(y = headroom / 2).width(trackWidth)
+            .height(48.dp),
+    )
+}
+
+@Composable
+private fun SliderPageCount(
+    pageCount: Int,
+    isTwoPageSpread: Boolean,
+    contentColor: Color,
+    showBookPageCount: Boolean,
+    progress: (() -> Float)?,
+    overview: Boolean,
+    sliderValue: Float,
+    lastSliderPosition: Int,
+    headroom: androidx.compose.ui.unit.Dp,
+) {
+    if (showBookPageCount) {
+        val bookPage = ReaderSpreadMath.pageNumberForSliderPosition(
+            sliderValue.roundToInt().coerceIn(0, lastSliderPosition) + 1,
+            pageCount,
+            isTwoPageSpread,
+        )
+        // Measure a stable count slot even when the provisional total crosses a digit boundary.
+        val countStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+        val countAlignment = if (overview) Alignment.Center else Alignment.CenterEnd
+        val separator = if (overview) " / " else "/"
+        Box(Modifier.absoluteOffset(y = headroom / 2), contentAlignment = countAlignment) {
+            Text("0000${separator}0000", Modifier.alpha(0f).clearAndSetSemantics {},
+                style = countStyle, maxLines = 1)
+            if (progress == null) Box(Modifier.matchParentSize(), contentAlignment = countAlignment) {
+                androidx.compose.foundation.text.BasicText(
+                    "$bookPage$separator$pageCount", style = countStyle.copy(color = contentColor), maxLines = 1,
+                    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+                        minFontSize = countStyle.fontSize / 2, maxFontSize = countStyle.fontSize
+                    )
                 )
-                // Measure a stable count slot even when the provisional total crosses a digit boundary.
-                val countStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
-                val countAlignment = if (overview) Alignment.Center else Alignment.CenterEnd
-                val separator = if (overview) " / " else "/"
-                Box(Modifier.absoluteOffset(y = headroom / 2), contentAlignment = countAlignment) {
-                    Text("0000${separator}0000", Modifier.alpha(0f).clearAndSetSemantics {},
-                        style = countStyle, maxLines = 1)
-                    if (progress == null) Box(Modifier.matchParentSize(), contentAlignment = countAlignment) {
-                        androidx.compose.foundation.text.BasicText(
-                            "$bookPage$separator$pageCount", style = countStyle.copy(color = contentColor), maxLines = 1,
-                            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-                                minFontSize = countStyle.fontSize / 2, maxFontSize = countStyle.fontSize
-                            )
-                        )
-                    }
-                }
             }
         }
     }
