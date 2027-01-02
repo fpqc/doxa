@@ -323,136 +323,146 @@ internal fun PdfHighlightsLayer(
             }
 
             // 2. Search Results - BACKGROUND (Yellow)
-            if (searchHighlightMode == SearchHighlightMode.ALL) {
-                val yellowColor = Color(0xFFFFEB3B).copy(alpha = 0.4f)
-                mergedSearchAllRects.forEach { rect ->
-                    if (rect.width() > 0 && rect.height() > 0 && isVisible(rect)) {
-                        val inflated = RectF(rect)
-                        inflated.inset(-3f, -3f) // padding
-                        drawRect(
-                            color = yellowColor,
-                            topLeft = Offset(inflated.left, inflated.top),
-                            size = Size(inflated.width(), inflated.height())
-                        )
-                    }
-                }
-            }
-
-            // 3. Search Results - FOCUSED (Orange + Border)
-            val focusedColor = Color(0xFFFF6D00).copy(alpha = 0.4f)
-            val focusedStroke = Color(0xFFFF6D00).copy(alpha = 0.9f)
-            mergedSearchFocusedRects.forEach { rect ->
-                if (rect.width() > 0 && rect.height() > 0 && isVisible(rect)) {
-                    val inflated = RectF(rect)
-                    inflated.inset(-5f, -5f) // Extra padding for focus
-
-                    // Fill
-                    drawRect(
-                        color = focusedColor,
-                        topLeft = Offset(inflated.left, inflated.top),
-                        size = Size(inflated.width(), inflated.height())
-                    )
-                    // Border
-                    drawRect(
-                        color = focusedStroke,
-                        topLeft = Offset(inflated.left, inflated.top),
-                        size = Size(inflated.width(), inflated.height()),
-                        style = Stroke(width = 3.dp.toPx())
-                    )
-                }
-            }
-
+            drawSearchHits(mergedSearchFocusedRects, mergedSearchAllRects, searchHighlightMode, ::isVisible)
             // 4. Scrim for Text Highlights
-            if (showAllTextHighlights && actualBitmapWidthPx > 0 && actualBitmapHeightPx > 0 && scrimColorForTextHighlight.alpha > 0f) {
-                with(drawContext.canvas.nativeCanvas) {
-                    val checkPoint = saveLayer(null, null)
-                    drawRect(
-                        color = scrimColorForTextHighlight, topLeft = Offset.Zero, size = Size(
-                            actualBitmapWidthPx.toFloat(), actualBitmapHeightPx.toFloat()
-                        )
-                    )
-                    mergedAllTextPageHighlightRects.forEach { rect ->
-                        if (rect.width() > 0 && rect.height() > 0) {
-                            drawRect(
-                                color = Color.Transparent,
-                                topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
-                                size = Size(rect.width().toFloat(), rect.height().toFloat()),
-                                blendMode = BlendMode.Clear
-                            )
-                        }
-                    }
-                    restoreToCount(checkPoint)
-                }
-            }
+            drawTextScrim(
+                showAllTextHighlights, actualBitmapWidthPx, actualBitmapHeightPx,
+                mergedAllTextPageHighlightRects, scrimColorForTextHighlight,
+            )
 
             // 5. All Text Highlights (Overlay)
-            mergedAllTextPageHighlightRects.forEach { rect ->
-                if (rect.width() > 0 && rect.height() > 0 && isVisible(rect)) {
-                    drawRect(
-                        color = allTextPageHighlightColor,
-                        topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
-                        size = Size(rect.width().toFloat(), rect.height().toFloat())
-                    )
-                }
-            }
-
-            // 6. TTS Highlights
-            mergedTtsHighlightRects.forEach { rect ->
-                if (rect.width() > 0 && rect.height() > 0 && isVisible(rect)) {
-                    drawRect(
-                        color = ttsHighlightColor,
-                        topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
-                        size = Size(rect.width().toFloat(), rect.height().toFloat())
-                    )
-                }
-            }
-
-            // 8. User Selection
-            mergedSelectionRects.forEach { lineRect ->
-                if (lineRect.width() > 0 && lineRect.height() > 0 && isVisible(lineRect)) {
-                    drawRect(
-                        color = selectionHighlightColor,
-                        topLeft = Offset(lineRect.left.toFloat(), lineRect.top.toFloat()),
-                        size = Size(lineRect.width().toFloat(), lineRect.height().toFloat())
-                    )
-                }
-            }
+            drawVisibleTextRects(mergedAllTextPageHighlightRects, allTextPageHighlightColor, ::isVisible)
+            drawVisibleTextRects(mergedTtsHighlightRects, ttsHighlightColor, ::isVisible)
+            drawVisibleTextRects(mergedSelectionRects, selectionHighlightColor, ::isVisible)
 
             // 9. Persistent User Highlights
-            userHighlightScreenRects.forEach { (highlight, screenRects) ->
-                val displayColor = highlight.displayColor(customHighlightColors)
-                drawPdfUserHighlight(
-                    color = displayColor,
-                    style = highlight.style,
-                    screenRects = screenRects,
-                    isVisible = ::isVisible,
+            drawNotes(userHighlightScreenRects, customHighlightColors, ::isVisible)
+        }
+    }
+}
+
+private fun DrawScope.drawSearchHits(
+    mergedSearchFocusedRects: List<Rect>,
+    mergedSearchAllRects: List<Rect>,
+    searchHighlightMode: SearchHighlightMode,
+    isVisible: (Rect) -> Boolean,
+) {
+    if (searchHighlightMode == SearchHighlightMode.ALL) {
+        val yellowColor = Color(0xFFFFEB3B).copy(alpha = 0.4f)
+        mergedSearchAllRects.forEach { rect ->
+            if (rect.width() > 0 && rect.height() > 0 && isVisible(rect)) {
+                val inflated = RectF(rect)
+                inflated.inset(-3f, -3f) // padding
+                drawRect(
+                    color = yellowColor,
+                    topLeft = Offset(inflated.left, inflated.top),
+                    size = Size(inflated.width(), inflated.height())
                 )
-                // The note mark is part of the highlight, not a second layer: it is right-aligned
-                // with the highlight's end and straddles the last line's top edge, so it needs no
-                // room of its own and covers no word the highlight itself does not already own.
-                if (!highlight.note.isNullOrBlank()) {
-                    pdfHighlightNoteBadgeBoundsForRects(
-                        screenRects.map { rect ->
-                            PdfHighlightRect.from(
-                                rect.left.toFloat(),
-                                rect.top.toFloat(),
-                                rect.right.toFloat(),
-                                rect.bottom.toFloat()
-                            )
-                        }
-                    )?.let { badge ->
-                        val badgeRect = Rect(
-                            badge.left.toInt(),
-                            badge.top.toInt(),
-                            badge.right.toInt(),
-                            badge.bottom.toInt()
-                        )
-                        if (isVisible(badgeRect)) {
-                            drawHighlightNoteBadge(badge)
-                        }
-                    }
+            }
+        }
+    }
+
+    // 3. Search Results - FOCUSED (Orange + Border)
+    val focusedColor = Color(0xFFFF6D00).copy(alpha = 0.4f)
+    val focusedStroke = Color(0xFFFF6D00).copy(alpha = 0.9f)
+    mergedSearchFocusedRects.forEach { rect ->
+        if (rect.width() > 0 && rect.height() > 0 && isVisible(rect)) {
+            val inflated = RectF(rect)
+            inflated.inset(-5f, -5f) // Extra padding for focus
+
+            // Fill
+            drawRect(
+                color = focusedColor,
+                topLeft = Offset(inflated.left, inflated.top),
+                size = Size(inflated.width(), inflated.height())
+            )
+            // Border
+            drawRect(
+                color = focusedStroke,
+                topLeft = Offset(inflated.left, inflated.top),
+                size = Size(inflated.width(), inflated.height()),
+                style = Stroke(width = 3.dp.toPx())
+            )
+        }
+    }
+
+}
+
+private fun DrawScope.drawTextScrim(
+    showAllTextHighlights: Boolean,
+    actualBitmapWidthPx: Int,
+    actualBitmapHeightPx: Int,
+    mergedAllTextPageHighlightRects: List<Rect>,
+    scrimColorForTextHighlight: Color,
+) {
+    if (showAllTextHighlights && actualBitmapWidthPx > 0 && actualBitmapHeightPx > 0 && scrimColorForTextHighlight.alpha > 0f) {
+        with(drawContext.canvas.nativeCanvas) {
+            val checkPoint = saveLayer(null, null)
+            drawRect(
+                color = scrimColorForTextHighlight, topLeft = Offset.Zero, size = Size(
+                    actualBitmapWidthPx.toFloat(), actualBitmapHeightPx.toFloat()
+                )
+            )
+            mergedAllTextPageHighlightRects.forEach { rect ->
+                if (rect.width() > 0 && rect.height() > 0) {
+                    drawRect(
+                        color = Color.Transparent,
+                        topLeft = Offset(rect.left.toFloat(), rect.top.toFloat()),
+                        size = Size(rect.width().toFloat(), rect.height().toFloat()),
+                        blendMode = BlendMode.Clear
+                    )
                 }
             }
+            restoreToCount(checkPoint)
+        }
+    }
+}
+
+private fun DrawScope.drawNotes(
+    userHighlightScreenRects: List<Pair<PdfUserHighlight, List<Rect>>>,
+    customHighlightColors: Map<PdfHighlightColor, Color>,
+    isVisible: (Rect) -> Boolean,
+) {
+    userHighlightScreenRects.forEach { (highlight, screenRects) ->
+        val displayColor = highlight.displayColor(customHighlightColors)
+        drawPdfUserHighlight(
+            color = displayColor,
+            style = highlight.style,
+            screenRects = screenRects,
+            isVisible = isVisible,
+        )
+        // The note mark is part of the highlight, not a second layer: it is right-aligned
+        // with the highlight's end and straddles the last line's top edge, so it needs no
+        // room of its own and covers no word the highlight itself does not already own.
+        if (!highlight.note.isNullOrBlank()) {
+            pdfHighlightNoteBadgeBoundsForRects(
+                screenRects.map { rect ->
+                    PdfHighlightRect.from(
+                        rect.left.toFloat(),
+                        rect.top.toFloat(),
+                        rect.right.toFloat(),
+                        rect.bottom.toFloat()
+                    )
+                }
+            )?.let { badge ->
+                val badgeRect = Rect(
+                    badge.left.toInt(),
+                    badge.top.toInt(),
+                    badge.right.toInt(),
+                    badge.bottom.toInt()
+                )
+                if (isVisible(badgeRect)) {
+                    drawHighlightNoteBadge(badge)
+                }
+            }
+        }
+    }
+}
+
+private inline fun DrawScope.drawVisibleTextRects(rects: List<Rect>, color: Color, visible: (Rect) -> Boolean) {
+    rects.forEach { rect ->
+        if (rect.width() > 0 && rect.height() > 0 && visible(rect)) {
+            drawRect(color, Offset(rect.left.toFloat(), rect.top.toFloat()), Size(rect.width().toFloat(), rect.height().toFloat()))
         }
     }
 }
@@ -1186,6 +1196,33 @@ private fun PdfPageInputFeedback(
     popupBitmap: Bitmap?,
     popupNeedsBakedRgb: Boolean,
 ) {
+    EraserFeedback(
+        staticData, scale, isEditMode, selectedTool, eraserPosition, isStylusEraserOverride,
+        activeToolThickness, eraserToolThickness,
+    )
+
+    SelectionHandles(
+        startHandlePos, endHandlePos, teardropWidthPx, teardropHeightPx, contentToScreenCoordinates,
+    )
+
+    SelectionMagnifier(
+        staticData, selectionData, startHandlePos, endHandlePos, activeDraggingHandle, showMagnifier,
+        magnifierCenterTarget, magnifierZoomFactor, layoutCoordinates, contentToScreenCoordinates,
+        density, isVerticalScroll, renderedMainTiles, popupBitmap, popupNeedsBakedRgb,
+    )
+}
+
+@Composable
+private fun EraserFeedback(
+    staticData: PageStaticData,
+    scale: Float,
+    isEditMode: Boolean,
+    selectedTool: InkType,
+    eraserPosition: Offset?,
+    isStylusEraserOverride: Boolean,
+    activeToolThickness: Float,
+    eraserToolThickness: Float,
+) {
     if (isEditMode && (selectedTool == InkType.ERASER || isStylusEraserOverride) && eraserPosition != null) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val eraserStrokeWidth = resolveEraserStrokeWidth(
@@ -1213,7 +1250,16 @@ private fun PdfPageInputFeedback(
             )
         }
     }
+}
 
+@Composable
+private fun SelectionHandles(
+    startHandlePos: Offset?,
+    endHandlePos: Offset?,
+    teardropWidthPx: Float,
+    teardropHeightPx: Float,
+    contentToScreenCoordinates: (Offset) -> Offset,
+) {
     Canvas(modifier = Modifier.fillMaxSize()) {
         val handleColor = Color.Blue
         val tiltAngleDegrees = 30f
@@ -1241,7 +1287,55 @@ private fun PdfPageInputFeedback(
             }
         }
     }
+}
 
+@Composable
+private fun rememberMagnifierPosition(
+    layoutCoordinates: LayoutCoordinates?,
+    density: Density,
+    pos: Offset,
+    magnifierOffsetAboveHandle: androidx.compose.ui.unit.Dp,
+): androidx.compose.ui.window.PopupPositionProvider {
+    return remember(pos, layoutCoordinates, density) {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: androidx.compose.ui.unit.IntRect,
+                windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                popupContentSize: androidx.compose.ui.unit.IntSize
+            ): androidx.compose.ui.unit.IntOffset {
+                val coords = layoutCoordinates?.takeIf { it.isAttached } ?: return androidx.compose.ui.unit.IntOffset.Zero
+
+                val windowPos = coords.localToWindow(pos)
+                val offsetPx = with(density) { magnifierOffsetAboveHandle.toPx() }
+
+                val x = (windowPos.x - popupContentSize.width / 2).toInt()
+                val y = (windowPos.y - popupContentSize.height - offsetPx).toInt()
+
+                return androidx.compose.ui.unit.IntOffset(x, y)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionMagnifier(
+    staticData: PageStaticData,
+    selectionData: PageSelectionData,
+    startHandlePos: Offset?,
+    endHandlePos: Offset?,
+    activeDraggingHandle: Handle?,
+    showMagnifier: Boolean,
+    magnifierCenterTarget: Offset,
+    magnifierZoomFactor: Float,
+    layoutCoordinates: LayoutCoordinates?,
+    contentToScreenCoordinates: (Offset) -> Offset,
+    density: Density,
+    isVerticalScroll: Boolean,
+    renderedMainTiles: List<PdfTile>,
+    popupBitmap: Bitmap?,
+    popupNeedsBakedRgb: Boolean,
+) {
     if (showMagnifier && activeDraggingHandle != null && staticData.bitmap.item != null) {
         val handleContentPos = when (activeDraggingHandle) {
             Handle.START -> startHandlePos
@@ -1262,26 +1356,7 @@ private fun PdfPageInputFeedback(
                 magnifierZoomFactor
             }
 
-            val popupPositionProvider = remember(pos, layoutCoordinates, density) {
-                object : androidx.compose.ui.window.PopupPositionProvider {
-                    override fun calculatePosition(
-                        anchorBounds: androidx.compose.ui.unit.IntRect,
-                        windowSize: androidx.compose.ui.unit.IntSize,
-                        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-                        popupContentSize: androidx.compose.ui.unit.IntSize
-                    ): androidx.compose.ui.unit.IntOffset {
-                        val coords = layoutCoordinates ?: return androidx.compose.ui.unit.IntOffset.Zero
-
-                        val windowPos = coords.localToWindow(pos)
-                        val offsetPx = with(density) { magnifierOffsetAboveHandle.toPx() }
-
-                        val x = (windowPos.x - popupContentSize.width / 2).toInt()
-                        val y = (windowPos.y - popupContentSize.height - offsetPx).toInt()
-
-                        return androidx.compose.ui.unit.IntOffset(x, y)
-                    }
-                }
-            }
+            val popupPositionProvider = rememberMagnifierPosition(layoutCoordinates, density, pos, magnifierOffsetAboveHandle)
 
             androidx.compose.ui.window.Popup(
                 popupPositionProvider = popupPositionProvider,
@@ -1513,118 +1588,154 @@ private fun BoxScope.PdfPageBubbleZoom(
                     }
                 }
 
-                if (animatingBubbleIndex in detectedBubbles.indices && staticData.bitmap.item != null && bubbleExpansionProgress > 0f) {
-                    val baseBitmap = popupBitmap ?: requireNotNull(staticData.bitmap.item)
-                    if (
-                        !baseBitmap.isCanvasSafeBitmap(
-                            maxBytes = PDF_MAX_DRAW_BITMAP_BYTES,
-                            maxDimension = PDF_MAX_DRAW_BITMAP_DIMENSION_PX
-                        )
-                    ) {
-                        return@Canvas
-                    }
-                    val safeExpandedBubbleRender = expandedBubbleRender?.takeIf {
-                        it.bitmap.isCanvasSafeBitmap(
-                            maxBytes = PDF_MAX_DRAW_BITMAP_BYTES,
-                            maxDimension = PDF_MAX_DRAW_BITMAP_DIMENSION_PX
-                        )
-                    }
-                    val expandedBitmap = safeExpandedBubbleRender?.let {
-                        popupExpandedBubbleBitmap ?: it.bitmap
-                    }
-                    val bubble = detectedBubbles[animatingBubbleIndex]
-                    val left = bubble.bounds.left + staticData.centeringOffsetX
-                    val top = bubble.bounds.top + staticData.centeringOffsetY
-                    val logicalWidth = bubble.bounds.width()
-                    val logicalHeight = bubble.bounds.height()
-                    val pivotX = left + logicalWidth / 2f
-                    val pivotY = top + logicalHeight / 2f
-                    val targetZoomFactor = safeExpandedBubbleRender?.zoomFactor ?: computeDynamicBubbleZoomFactor(
-                        bubbleBounds = bubble.bounds,
-                        viewportWidth = staticData.canvasWidth,
-                        viewportHeight = staticData.canvasHeight
-                    )
-                    val zoomFactor = androidx.compose.ui.util.lerp(1f, targetZoomFactor, bubbleExpansionProgress)
-
-                    withTransform({
-                        scale(zoomFactor, zoomFactor, Offset(pivotX, pivotY))
-                    }) {
-                        val dstOffset = IntOffset(left.toInt(), top.toInt())
-                        val dstSize = IntSize(logicalWidth.toInt(), logicalHeight.toInt())
-
-                        val renderScaleX = baseBitmap.width.toFloat() / staticData.targetWidth.toFloat()
-                        val renderScaleY = baseBitmap.height.toFloat() / staticData.targetHeight.toFloat()
-
-                        val srcOffset = IntOffset(
-                            (bubble.bounds.left * renderScaleX).toInt(),
-                            (bubble.bounds.top * renderScaleY).toInt()
-                        )
-                        val srcSize = IntSize(
-                            (logicalWidth * renderScaleX).toInt(),
-                            (logicalHeight * renderScaleY).toInt()
-                        )
-
-                        if (bubble.maskBitmap != null) {
-                            drawImage(
-                                image = bubble.maskBitmap.asImageBitmap(),
-                                dstOffset = IntOffset(left.toInt() + 12, top.toInt() + 12),
-                                dstSize = dstSize,
-                                colorFilter = ColorFilter.tint(Color.Black.copy(alpha = 0.5f * bubbleExpansionProgress)),
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High
-                            )
-                        } else {
-                            drawRoundRect(
-                                color = Color.Black.copy(alpha = 0.5f * bubbleExpansionProgress),
-                                topLeft = Offset(left + 12f, top + 12f),
-                                size = Size(logicalWidth, logicalHeight),
-                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f)
-                            )
-                        }
-
-                        if (bubble.maskBitmap != null) {
-                            val rect = androidx.compose.ui.geometry.Rect(
-                                dstOffset.x.toFloat(),
-                                dstOffset.y.toFloat(),
-                                dstOffset.x.toFloat() + dstSize.width,
-                                dstOffset.y.toFloat() + dstSize.height
-                            )
-                            drawContext.canvas.saveLayer(rect, androidx.compose.ui.graphics.Paint())
-                            drawImage(
-                                image = (expandedBitmap ?: baseBitmap).asImageBitmap(),
-                                srcOffset = if (expandedBitmap != null) IntOffset.Zero else srcOffset,
-                                srcSize = expandedBitmap?.let { IntSize(it.width, it.height) } ?: srcSize,
-                                dstOffset = dstOffset,
-                                dstSize = dstSize,
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High
-                            )
-                            drawImage(
-                                image = bubble.maskBitmap.asImageBitmap(),
-                                dstOffset = dstOffset,
-                                dstSize = dstSize,
-                                blendMode = BlendMode.DstIn,
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.High
-                            )
-                            drawContext.canvas.restore()
-                        } else {
-                            clipRect(left, top, left + logicalWidth, top + logicalHeight) {
-                                drawImage(
-                                    image = (expandedBitmap ?: baseBitmap).asImageBitmap(),
-                                    srcOffset = if (expandedBitmap != null) IntOffset.Zero else srcOffset,
-                                    srcSize = expandedBitmap?.let { IntSize(it.width, it.height) } ?: srcSize,
-                                    dstOffset = dstOffset,
-                                    dstSize = dstSize
-                                )
-                            }
-                            drawRect(
-                                color = Color.White.copy(alpha = 0.5f * bubbleExpansionProgress),
-                                topLeft = Offset(left, top),
-                                size = Size(logicalWidth, logicalHeight),
-                                style = Stroke(width = 4f)
-                            )
-                        }
-                    }
-                }
+                drawExpandedBubble(
+                    staticData, scale, detectedBubbles, animatingBubbleIndex, bubbleExpansionProgress,
+                    expandedBubbleRender, popupBitmap, popupExpandedBubbleBitmap,
+                )
             }
+        }
+    }
+}
+
+private fun DrawScope.drawBubblePixels(
+    bubbleExpansionProgress: Float,
+    bubble: SpeechBubble,
+    baseBitmap: Bitmap,
+    expandedBitmap: Bitmap?,
+    srcOffset: IntOffset,
+    srcSize: IntSize,
+    dstOffset: IntOffset,
+    dstSize: IntSize,
+    left: Float,
+    top: Float,
+    logicalWidth: Float,
+    logicalHeight: Float,
+) {
+    if (bubble.maskBitmap != null) {
+        drawImage(
+            image = bubble.maskBitmap.asImageBitmap(),
+            dstOffset = IntOffset(left.toInt() + 12, top.toInt() + 12),
+            dstSize = dstSize,
+            colorFilter = ColorFilter.tint(Color.Black.copy(alpha = 0.5f * bubbleExpansionProgress)),
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.High
+        )
+    } else {
+        drawRoundRect(
+            color = Color.Black.copy(alpha = 0.5f * bubbleExpansionProgress),
+            topLeft = Offset(left + 12f, top + 12f),
+            size = Size(logicalWidth, logicalHeight),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(24f, 24f)
+        )
+    }
+
+    if (bubble.maskBitmap != null) {
+        val rect = androidx.compose.ui.geometry.Rect(
+            dstOffset.x.toFloat(),
+            dstOffset.y.toFloat(),
+            dstOffset.x.toFloat() + dstSize.width,
+            dstOffset.y.toFloat() + dstSize.height
+        )
+        drawContext.canvas.saveLayer(rect, androidx.compose.ui.graphics.Paint())
+        drawImage(
+            image = (expandedBitmap ?: baseBitmap).asImageBitmap(),
+            srcOffset = if (expandedBitmap != null) IntOffset.Zero else srcOffset,
+            srcSize = expandedBitmap?.let { IntSize(it.width, it.height) } ?: srcSize,
+            dstOffset = dstOffset,
+            dstSize = dstSize,
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.High
+        )
+        drawImage(
+            image = bubble.maskBitmap.asImageBitmap(),
+            dstOffset = dstOffset,
+            dstSize = dstSize,
+            blendMode = BlendMode.DstIn,
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.High
+        )
+        drawContext.canvas.restore()
+    } else {
+        clipRect(left, top, left + logicalWidth, top + logicalHeight) {
+            drawImage(
+                image = (expandedBitmap ?: baseBitmap).asImageBitmap(),
+                srcOffset = if (expandedBitmap != null) IntOffset.Zero else srcOffset,
+                srcSize = expandedBitmap?.let { IntSize(it.width, it.height) } ?: srcSize,
+                dstOffset = dstOffset,
+                dstSize = dstSize
+            )
+        }
+        drawRect(
+            color = Color.White.copy(alpha = 0.5f * bubbleExpansionProgress),
+            topLeft = Offset(left, top),
+            size = Size(logicalWidth, logicalHeight),
+            style = Stroke(width = 4f)
+        )
+    }
+}
+
+private fun DrawScope.drawExpandedBubble(
+    staticData: PageStaticData,
+    scale: Float,
+    detectedBubbles: List<SpeechBubble>,
+    animatingBubbleIndex: Int,
+    bubbleExpansionProgress: Float,
+    expandedBubbleRender: ExpandedBubbleRender?,
+    popupBitmap: Bitmap?,
+    popupExpandedBubbleBitmap: Bitmap?,
+) {
+    if (animatingBubbleIndex in detectedBubbles.indices && staticData.bitmap.item != null && bubbleExpansionProgress > 0f) {
+        val baseBitmap = popupBitmap ?: requireNotNull(staticData.bitmap.item)
+        if (
+            !baseBitmap.isCanvasSafeBitmap(
+                maxBytes = PDF_MAX_DRAW_BITMAP_BYTES,
+                maxDimension = PDF_MAX_DRAW_BITMAP_DIMENSION_PX
+            )
+        ) {
+            return
+        }
+        val safeExpandedBubbleRender = expandedBubbleRender?.takeIf {
+            it.bitmap.isCanvasSafeBitmap(
+                maxBytes = PDF_MAX_DRAW_BITMAP_BYTES,
+                maxDimension = PDF_MAX_DRAW_BITMAP_DIMENSION_PX
+            )
+        }
+        val expandedBitmap = safeExpandedBubbleRender?.let {
+            popupExpandedBubbleBitmap ?: it.bitmap
+        }
+        val bubble = detectedBubbles[animatingBubbleIndex]
+        val left = bubble.bounds.left + staticData.centeringOffsetX
+        val top = bubble.bounds.top + staticData.centeringOffsetY
+        val logicalWidth = bubble.bounds.width()
+        val logicalHeight = bubble.bounds.height()
+        val pivotX = left + logicalWidth / 2f
+        val pivotY = top + logicalHeight / 2f
+        val targetZoomFactor = safeExpandedBubbleRender?.zoomFactor ?: computeDynamicBubbleZoomFactor(
+            bubbleBounds = bubble.bounds,
+            viewportWidth = staticData.canvasWidth,
+            viewportHeight = staticData.canvasHeight
+        )
+        val zoomFactor = androidx.compose.ui.util.lerp(1f, targetZoomFactor, bubbleExpansionProgress)
+
+        withTransform({
+            scale(zoomFactor, zoomFactor, Offset(pivotX, pivotY))
+        }) {
+            val dstOffset = IntOffset(left.toInt(), top.toInt())
+            val dstSize = IntSize(logicalWidth.toInt(), logicalHeight.toInt())
+
+            val renderScaleX = baseBitmap.width.toFloat() / staticData.targetWidth.toFloat()
+            val renderScaleY = baseBitmap.height.toFloat() / staticData.targetHeight.toFloat()
+
+            val srcOffset = IntOffset(
+                (bubble.bounds.left * renderScaleX).toInt(),
+                (bubble.bounds.top * renderScaleY).toInt()
+            )
+            val srcSize = IntSize(
+                (logicalWidth * renderScaleX).toInt(),
+                (logicalHeight * renderScaleY).toInt()
+            )
+
+            drawBubblePixels(
+                bubbleExpansionProgress, bubble, baseBitmap, expandedBitmap, srcOffset, srcSize,
+                dstOffset, dstSize, left, top, logicalWidth, logicalHeight,
+            )
         }
     }
 }
