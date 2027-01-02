@@ -120,7 +120,7 @@ fun SharedOpdsScreen(
     },
     modifier: Modifier = Modifier
 ) {
-    var selectedEntry by remember { mutableStateOf<OpdsEntry?>(null) }
+    var selectedEntry by remember(state.currentCatalog?.id, state.isViewingCatalog) { mutableStateOf<OpdsEntry?>(null) }
     var showCatalogDialog by remember { mutableStateOf(false) }
     var editingCatalog by remember { mutableStateOf<OpdsCatalog?>(null) }
     var catalogToDelete by remember { mutableStateOf<OpdsCatalog?>(null) }
@@ -161,45 +161,7 @@ fun SharedOpdsScreen(
             )
         }
 
-        state.errorMessage?.let { error ->
-            if (mobileLayout) {
-                LaunchedEffect(error) {
-                    delay(4_000)
-                    onClearError()
-                }
-            }
-            Surface(
-                color = MaterialTheme.colorScheme.errorContainer,
-                shape = sharedCardShape(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(16.dp)
-                    .then(if (mobileLayout) Modifier.padding(bottom = 70.dp) else Modifier)
-            ) {
-                if (mobileLayout) {
-                    Text(
-                        text = error,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = error,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = onClearError) {
-                            Text(readerString("action_dismiss", "Dismiss"))
-                        }
-                    }
-                }
-            }
-        }
+        OpdsError(state, onClearError, mobileLayout)
     }
 
     if (showCatalogDialog) {
@@ -223,78 +185,153 @@ fun SharedOpdsScreen(
     }
 
     catalogToDelete?.let { catalog ->
-        val streamedBooksCount = localLibraryBooks.opdsStreamBooksForCatalog(catalog.id).size
-        AlertDialog(
-            onDismissRequest = { catalogToDelete = null },
-            title = { Text(readerString("delete_catalog", "Delete catalog")) },
-            text = {
-                Column {
-                    Text(
-                        readerString(
-                            "delete_catalog_desc",
-                            "Are you sure you want to delete '%1\$s'?",
-                            catalog.title,
-                        )
-                    )
-                    if (streamedBooksCount > 0) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            readerString(
-                                "delete_catalog_warning",
-                                "Deleting this catalog will also permanently remove %1\$d streaming books associated with it from your library.",
-                                streamedBooksCount,
-                            ),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (streamedBooksCount > 0) onRemoveCatalogWithStreams(catalog)
-                        else onRemoveCatalog(catalog)
-                        catalogToDelete = null
-                    },
-                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                ) {
-                    Text(readerString("action_delete", "Delete"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { catalogToDelete = null }) {
-                    Text(readerString("action_cancel", "Cancel"))
-                }
-            }
-        )
+        ConfirmCatalogRemoval(localLibraryBooks, onRemoveCatalog, onRemoveCatalogWithStreams, catalog, { catalogToDelete = null })
     }
 
     selectedEntry?.let { entry ->
-        SharedOpdsEntryDetailsDialog(
-            entry = entry,
-            localLibraryBook = entry.findLocalBook(localLibraryBooks),
-            downloadState = state.downloadingState[entry.id],
-            onDismiss = { selectedEntry = null },
-            onDownloadBook = { acquisition -> onDownloadBook(entry, acquisition) },
-            onReadBook = onReadBook,
-            onStreamBook = {
-                onStreamBook(entry, state.currentCatalog)
-                selectedEntry = null
-            },
-            onOpenFeedUrl = { url ->
-                onOpenFeedUrl(url)
-                selectedEntry = null
-            },
-            onSearch = { query ->
-                onSearch(query)
-                selectedEntry = null
-            },
-            coverContent = coverContent,
-            mobileLayout = mobileLayout,
-        )
+        SelectedOpdsEntry(state, localLibraryBooks, onOpenFeedUrl, onSearch, onDownloadBook, onReadBook, onStreamBook, coverContent, mobileLayout, entry, { selectedEntry = null })
     }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.OpdsError(
+    state: SharedOpdsScreenState,
+    onClearError: () -> Unit,
+    mobileLayout: Boolean,
+) {
+    state.errorMessage?.let { error ->
+        if (mobileLayout) {
+            LaunchedEffect(error) {
+                delay(4_000)
+                onClearError()
+            }
+        }
+        Surface(
+            color = MaterialTheme.colorScheme.errorContainer,
+            shape = sharedCardShape(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+                .then(if (mobileLayout) Modifier.padding(bottom = 70.dp) else Modifier)
+        ) {
+            if (mobileLayout) {
+                Text(
+                    text = error,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.padding(16.dp),
+                )
+            } else {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = error,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onClearError) {
+                        Text(readerString("action_dismiss", "Dismiss"))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConfirmCatalogRemoval(
+    localLibraryBooks: List<BookItem>,
+    onRemoveCatalog: (OpdsCatalog) -> Unit,
+    onRemoveCatalogWithStreams: (OpdsCatalog) -> Unit,
+    catalog: OpdsCatalog,
+    dismiss: () -> Unit,
+) {
+    val streamedBooksCount = localLibraryBooks.opdsStreamBooksForCatalog(catalog.id).size
+    AlertDialog(
+        onDismissRequest = { dismiss() },
+        title = { Text(readerString("delete_catalog", "Delete catalog")) },
+        text = {
+            Column {
+                Text(
+                    readerString(
+                        "delete_catalog_desc",
+                        "Are you sure you want to delete '%1\$s'?",
+                        catalog.title,
+                    )
+                )
+                if (streamedBooksCount > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        readerString(
+                            "delete_catalog_warning",
+                            "Deleting this catalog will also permanently remove %1\$d streaming books associated with it from your library.",
+                            streamedBooksCount,
+                        ),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (streamedBooksCount > 0) onRemoveCatalogWithStreams(catalog)
+                    else onRemoveCatalog(catalog)
+                    dismiss()
+                },
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+            ) {
+                Text(readerString("action_delete", "Delete"))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { dismiss() }) {
+                Text(readerString("action_cancel", "Cancel"))
+            }
+        }
+    )
+}
+
+@Composable
+private fun SelectedOpdsEntry(
+    state: SharedOpdsScreenState,
+    localLibraryBooks: List<BookItem>,
+    onOpenFeedUrl: (String) -> Unit,
+    onSearch: (String) -> Unit,
+    onDownloadBook: (OpdsEntry, OpdsAcquisition) -> Unit,
+    onReadBook: (BookItem) -> Unit,
+    onStreamBook: (OpdsEntry, OpdsCatalog?) -> Unit,
+    coverContent: @Composable (OpdsEntry, Modifier) -> Unit,
+    mobileLayout: Boolean,
+    entry: OpdsEntry,
+    dismiss: () -> Unit,
+) {
+    SharedOpdsEntryDetailsDialog(
+        entry = entry,
+        localLibraryBook = entry.findLocalBook(localLibraryBooks),
+        downloadState = state.downloadingState[entry.id],
+        onDismiss = { dismiss() },
+        onDownloadBook = { acquisition -> onDownloadBook(entry, acquisition) },
+        onReadBook = onReadBook,
+        onStreamBook = {
+            onStreamBook(entry, state.currentCatalog)
+            dismiss()
+        },
+        onOpenFeedUrl = { url ->
+            onOpenFeedUrl(url)
+            dismiss()
+        },
+        onSearch = { query ->
+            onSearch(query)
+            dismiss()
+        },
+        coverContent = coverContent,
+        mobileLayout = mobileLayout,
+    )
 }
 
 @Composable
@@ -408,112 +445,10 @@ private fun SharedOpdsFeedView(
     coverContent: @Composable (OpdsEntry, Modifier) -> Unit,
     mobileLayout: Boolean
 ) {
-    var showSearch by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    val searchFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(showSearch, mobileLayout) {
-        if (mobileLayout && showSearch) {
-            delay(100)
-            searchFocusRequester.requestFocus()
-        }
-    }
     Column(Modifier.fillMaxSize()) {
         Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
             Column(Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .padding(horizontal = if (mobileLayout) 4.dp else 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = {
-                        if (showSearch) {
-                            showSearch = false
-                            query = ""
-                        } else {
-                            onNavigateBack()
-                        }
-                    }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = readerString("action_back", "Back"))
-                    }
-                    if (showSearch) {
-                        SharedStableOutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = { Text(readerString("search_catalog_placeholder", "Search catalog")) },
-                            singleLine = true,
-                            modifier = Modifier
-                                .weight(1f)
-                                .then(if (mobileLayout) Modifier.padding(vertical = 4.dp).focusRequester(searchFocusRequester) else Modifier),
-                            colors = if (mobileLayout) {
-                                TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    disabledContainerColor = Color.Transparent,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent,
-                                )
-                            } else {
-                                TextFieldDefaults.colors()
-                            },
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = {
-                                if (query.isNotBlank()) {
-                                    onSearch(query)
-                                    query = ""
-                                    showSearch = false
-                                }
-                            }),
-                            trailingIcon = {
-                                IconButton(onClick = {
-                                    if (query.isNotBlank()) {
-                                        onSearch(query)
-                                        query = ""
-                                        showSearch = false
-                                    }
-                                }) {
-                                    Icon(Icons.Default.Search, contentDescription = readerString("action_search", "Search"))
-                                }
-                            }
-                        )
-                    } else {
-                        if (mobileLayout) {
-                            Text(
-                                text = state.currentFeed?.title ?: readerString("status_loading", "Loading"),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                            )
-                        } else {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = state.currentFeed?.title ?: readerString("status_loading", "Loading"),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                state.currentCatalog?.title?.let { catalogTitle ->
-                                    Text(
-                                        catalogTitle,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                        if (state.searchUrlTemplate != null) {
-                            IconButton(onClick = { showSearch = true }) {
-                                Icon(Icons.Default.Search, contentDescription = readerString("action_search", "Search"))
-                            }
-                        }
-                    }
-                }
+                OpdsFeedToolbar(state, onNavigateBack, mobileLayout, onSearch)
                 if (state.isLoading) {
                     SharedIndeterminateProgressBar(modifier = Modifier.fillMaxWidth(), barHeight = 4.dp)
                 }
@@ -582,6 +517,121 @@ private fun SharedOpdsFeedView(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.OpdsFeedTitle(
+    state: SharedOpdsScreenState,
+    mobileLayout: Boolean,
+) {
+    if (mobileLayout) {
+        Text(
+            text = state.currentFeed?.title ?: readerString("status_loading", "Loading"),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+        )
+    } else {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = state.currentFeed?.title ?: readerString("status_loading", "Loading"),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            state.currentCatalog?.title?.let { catalogTitle ->
+                Text(
+                    catalogTitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OpdsFeedToolbar(
+    state: SharedOpdsScreenState,
+    onNavigateBack: () -> Unit,
+    mobileLayout: Boolean,
+    onSearch: (String) -> Unit,
+) {
+    var showSearch by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val searchFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(showSearch, mobileLayout) {
+        if (mobileLayout && showSearch) {
+            delay(100)
+            searchFocusRequester.requestFocus()
+        }
+    }
+    val submit: () -> Unit = {
+        if (query.isNotBlank()) {
+            onSearch(query)
+            query = ""
+            showSearch = false
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .padding(horizontal = if (mobileLayout) 4.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = {
+            if (showSearch) {
+                showSearch = false
+                query = ""
+            } else {
+                onNavigateBack()
+            }
+        }) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = readerString("action_back", "Back"))
+        }
+        if (showSearch) {
+            SharedStableOutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text(readerString("search_catalog_placeholder", "Search catalog")) },
+                singleLine = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(if (mobileLayout) Modifier.padding(vertical = 4.dp).focusRequester(searchFocusRequester) else Modifier),
+                colors = if (mobileLayout) {
+                    TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    )
+                } else {
+                    TextFieldDefaults.colors()
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { submit() }),
+                trailingIcon = {
+                    IconButton(onClick = submit) {
+                        Icon(Icons.Default.Search, contentDescription = readerString("action_search", "Search"))
+                    }
+                }
+            )
+        } else {
+            OpdsFeedTitle(state, mobileLayout)
+            if (state.searchUrlTemplate != null) {
+                IconButton(onClick = { showSearch = true }) {
+                    Icon(Icons.Default.Search, contentDescription = readerString("action_search", "Search"))
                 }
             }
         }
@@ -1232,98 +1282,9 @@ private fun SharedAndroidOpdsEntryDetailsSheet(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                coverContent(entry, Modifier.size(width = 110.dp, height = 160.dp).clip(MaterialTheme.shapes.medium))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        entry.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 28.sp,
-                    )
-                    if (entry.authors.isNotEmpty()) {
-                        Spacer(Modifier.height(4.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            entry.authors.forEach { author ->
-                                Text(
-                                    author.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable {
-                                        if (author.url != null) onOpenFeedUrl(author.url) else onSearch(author.name)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    entry.series?.takeIf(String::isNotBlank)?.let { series ->
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            if (entry.seriesIndex.isNullOrBlank()) series else "$series #${entry.seriesIndex}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clickable { onSearch(series) },
-                        )
-                    }
-                }
-            }
+            OpdsEntryHeading(entry, onOpenFeedUrl, onSearch, coverContent)
 
-            localLibraryBook?.let { book ->
-                Button(
-                    onClick = { onDismiss(); onReadBook(book) },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = readerString("action_read", "Read"))
-                    Spacer(Modifier.width(8.dp))
-                    Text(readerString("action_read", "Read"), fontWeight = FontWeight.Bold)
-                }
-            }
-
-            if (downloadState?.isDownloading == true) {
-                val progress = downloadState.progress
-                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(readerString("status_downloading", "Downloading"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
-                        progress?.let { Text("${(it * 100).toInt()}%", style = MaterialTheme.typography.titleMedium) }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    if (progress == null) {
-                        SharedIndeterminateProgressBar(modifier = Modifier.fillMaxWidth(), barHeight = 6.dp)
-                    } else {
-                        SharedProgressBar(progress = progress, modifier = Modifier.fillMaxWidth(), barHeight = 6.dp)
-                    }
-                }
-            } else if (uniqueAcquisitions.isNotEmpty() || entry.isStreamable) {
-                if (entry.isStreamable) {
-                    Button(
-                        onClick = { onStreamBook(); onDismiss() },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(readerString("action_stream_now", "Stream now"), fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.height(16.dp))
-                }
-                if (uniqueAcquisitions.isNotEmpty()) {
-                    Text(readerString("download_format", "Download format"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        uniqueAcquisitions.forEach { acquisition ->
-                            FilledTonalButton(onClick = { onDownloadBook(acquisition) }) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(acquisition.formatName, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            } else {
-                Text(readerString("no_supported_formats", "No supported formats"), color = MaterialTheme.colorScheme.error)
-            }
+            OpdsReadingOptions(entry, localLibraryBook, downloadState, uniqueAcquisitions, onDismiss, onDownloadBook, onReadBook, onStreamBook)
 
             if (entry.categories.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1357,6 +1318,121 @@ private fun SharedAndroidOpdsEntryDetailsSheet(
                 Spacer(Modifier.height(48.dp))
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OpdsEntryHeading(
+    entry: OpdsEntry,
+    onOpenFeedUrl: (String) -> Unit,
+    onSearch: (String) -> Unit,
+    coverContent: @Composable (OpdsEntry, Modifier) -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        coverContent(entry, Modifier.size(width = 110.dp, height = 160.dp).clip(MaterialTheme.shapes.medium))
+        Column(Modifier.weight(1f)) {
+            Text(
+                entry.title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 28.sp,
+            )
+            if (entry.authors.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    entry.authors.forEach { author ->
+                        Text(
+                            author.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable {
+                                if (author.url != null) onOpenFeedUrl(author.url) else onSearch(author.name)
+                            },
+                        )
+                    }
+                }
+            }
+            entry.series?.takeIf(String::isNotBlank)?.let { series ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (entry.seriesIndex.isNullOrBlank()) series else "$series #${entry.seriesIndex}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { onSearch(series) },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OpdsReadingOptions(
+    entry: OpdsEntry,
+    localLibraryBook: BookItem?,
+    downloadState: SharedOpdsDownloadState?,
+    uniqueAcquisitions: List<OpdsAcquisition>,
+    onDismiss: () -> Unit,
+    onDownloadBook: (OpdsAcquisition) -> Unit,
+    onReadBook: (BookItem) -> Unit,
+    onStreamBook: () -> Unit,
+) {
+    localLibraryBook?.let { book ->
+        Button(
+            onClick = { onDismiss(); onReadBook(book) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Icon(Icons.Default.Check, contentDescription = readerString("action_read", "Read"))
+            Spacer(Modifier.width(8.dp))
+            Text(readerString("action_read", "Read"), fontWeight = FontWeight.Bold)
+        }
+    }
+
+    if (downloadState?.isDownloading == true) {
+        val progress = downloadState.progress
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(readerString("status_downloading", "Downloading"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                progress?.let { Text("${(it * 100).toInt()}%", style = MaterialTheme.typography.titleMedium) }
+            }
+            Spacer(Modifier.height(8.dp))
+            if (progress == null) {
+                SharedIndeterminateProgressBar(modifier = Modifier.fillMaxWidth(), barHeight = 6.dp)
+            } else {
+                SharedProgressBar(progress = progress, modifier = Modifier.fillMaxWidth(), barHeight = 6.dp)
+            }
+        }
+    } else if (uniqueAcquisitions.isNotEmpty() || entry.isStreamable) {
+        if (entry.isStreamable) {
+            Button(
+                onClick = { onStreamBook(); onDismiss() },
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(readerString("action_stream_now", "Stream now"), fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+        if (uniqueAcquisitions.isNotEmpty()) {
+            Text(readerString("download_format", "Download format"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                uniqueAcquisitions.forEach { acquisition ->
+                    FilledTonalButton(onClick = { onDownloadBook(acquisition) }) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(acquisition.formatName, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    } else {
+        Text(readerString("no_supported_formats", "No supported formats"), color = MaterialTheme.colorScheme.error)
     }
 }
 
